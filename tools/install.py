@@ -108,6 +108,13 @@ def install_resource():
         install_path / "resource",
         dirs_exist_ok=True,
     )
+    bilibili_dir = working_dir / "assets" / "resource_bilibili"
+    if bilibili_dir.exists():
+        shutil.copytree(
+            bilibili_dir,
+            install_path / "resource_bilibili",
+            dirs_exist_ok=True,
+        )
     shutil.copy2(
         working_dir / "assets" / "interface.json",
         install_path,
@@ -144,6 +151,7 @@ def install_agent():
     shutil.copytree(
         working_dir / "agent",
         install_path / "agent",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         dirs_exist_ok=True,
     )
 
