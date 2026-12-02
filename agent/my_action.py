@@ -1,4 +1,5 @@
 import json
+import random
 import re
 import time
 
@@ -67,6 +68,21 @@ def _ocr_text(context: Context, node_name: str, image) -> str:
     if result and result.hit and result.best_result:
         return str(getattr(result.best_result, "text", "")).strip()
     return ""
+
+
+def _find_box(context: Context, node_name: str, image) -> tuple[int, int, int, int] | None:
+    """运行识别节点，命中时返回 (x, y, w, h)。"""
+    result = context.run_recognition(node_name, image)
+    if result and result.hit and result.box is not None:
+        return tuple(result.box)
+    return None
+
+
+def _click_with_jitter(context: Context, x: int, y: int, jitter: int = 6):
+    """带轻微随机偏移的点击，坐标裁剪在 1920x1080 内。"""
+    tx = max(0, min(1919, int(x) + random.randint(-jitter, jitter)))
+    ty = max(0, min(1079, int(y) + random.randint(-jitter, jitter)))
+    context.tasker.controller.post_click(tx, ty).wait()
 
 
 def _check_visible(context: Context, node_name: str, image) -> bool:
@@ -763,3 +779,341 @@ class ArenaCore(CustomAction):
                 return
             print(f"[Arena] 第 {i + 1} 次返回未到主页，继续")
         print("[Arena] 返回键按完仍未检测到主页，可能已停在游戏内某层界面")
+
+
+# ============================================================
+# secret_shop_core — 秘密商店自动刷书签核心循环
+# ============================================================
+
+COVENANT_PRICE = 184_000
+MYSTIC_PRICE = 280_000
+REFRESH_STONE_COST = 3
+
+
+@AgentServer.custom_action("secret_shop_core")
+class SecretShopCore(CustomAction):
+    """
+    秘密商店刷书签核心循环（需先进入秘密商店界面）：
+      1. 扫描上半屏，发现圣约书签/神秘奖牌即按相对偏移点击购买并确认
+      2. 上滑列表露出下半屏，再次扫描（本轮已买项去重）
+      3. 点击刷新并确认，计数 +1，直到达到刷新上限或资源不足/手动停止
+      4. 全程自动关闭「派遣任务完成」打断弹窗，结束时输出结算统计
+    """
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        param = _parse_param(argv.custom_action_param)
+        max_refresh = max(0, int(param.get("max_refresh", 100)))
+        buy_covenant = bool(param.get("buy_covenant", True))
+        buy_mystic = bool(param.get("buy_mystic", True))
+        auto_restart_dispatch = bool(param.get("auto_restart_dispatch", True))
+        back_to_home = bool(param.get("back_to_home", True))
+        buy_offset_x = int(param.get("buy_offset_x", 800))
+        buy_offset_y = int(param.get("buy_offset_y", 40))
+
+        print(
+            f"[SecretShop] 启动: max_refresh={max_refresh}, "
+            f"covenant={buy_covenant}, mystic={buy_mystic}, "
+            f"dispatch={auto_restart_dispatch}"
+        )
+
+        refresh_count = 0
+        covenant_count = 0
+        mystic_count = 0
+
+        try:
+            while True:
+                if context.tasker.stopping:
+                    print("[SecretShop] 收到停止信号，退出循环")
+                    break
+
+                bought_this_page = {"covenant": False, "mystic": False}
+
+                # ── 上半屏扫描（前 4 件商品）──
+                if auto_restart_dispatch:
+                    self._handle_dispatch_popup(context)
+
+                c_inc, m_inc, ok = self._scan_and_buy(
+                    context,
+                    buy_covenant=buy_covenant,
+                    buy_mystic=buy_mystic,
+                    bought_flags=bought_this_page,
+                    auto_restart_dispatch=auto_restart_dispatch,
+                    buy_offset_x=buy_offset_x,
+                    buy_offset_y=buy_offset_y,
+                )
+                covenant_count += c_inc
+                mystic_count += m_inc
+                if not ok:
+                    print("[SecretShop] 购买未完成（可能金币不足），提前结束")
+                    break
+
+                if context.tasker.stopping:
+                    break
+
+                # ── 下滑列表露出下半屏（后 2 件商品）──
+                context.tasker.controller.post_swipe(1400, 750, 1400, 250, 300).wait()
+                time.sleep(0.8)
+
+                if auto_restart_dispatch:
+                    self._handle_dispatch_popup(context)
+
+                # ── 下半屏扫描 ──
+                c_inc, m_inc, ok = self._scan_and_buy(
+                    context,
+                    buy_covenant=buy_covenant,
+                    buy_mystic=buy_mystic,
+                    bought_flags=bought_this_page,
+                    auto_restart_dispatch=auto_restart_dispatch,
+                    buy_offset_x=buy_offset_x,
+                    buy_offset_y=buy_offset_y,
+                )
+                covenant_count += c_inc
+                mystic_count += m_inc
+                if not ok:
+                    print("[SecretShop] 购买未完成（可能金币不足），提前结束")
+                    break
+
+                # ── 判断是否已达刷新上限 ──
+                if refresh_count >= max_refresh:
+                    print(f"[SecretShop] 已完成全部 {max_refresh} 次刷新")
+                    break
+
+                if context.tasker.stopping:
+                    break
+
+                # ── 执行刷新 ──
+                if not self._refresh_shop(context, auto_restart_dispatch):
+                    print("[SecretShop] 刷新失败（可能天空石不足或界面异常），提前结束")
+                    break
+
+                refresh_count += 1
+                print(
+                    f"[SecretShop] 第 {refresh_count}/{max_refresh} 次刷新完成 "
+                    f"(圣约={covenant_count}, 神秘={mystic_count})"
+                )
+        finally:
+            total_stones = refresh_count * REFRESH_STONE_COST
+            total_gold = (
+                covenant_count * COVENANT_PRICE + mystic_count * MYSTIC_PRICE
+            )
+            print("========== [SecretShop] 结算 ==========")
+            print(f"刷新次数: {refresh_count} 次 (消耗天空石: {total_stones})")
+            print(f"圣约书签: {covenant_count} 次 | 神秘奖牌: {mystic_count} 次")
+            print(f"预计消耗金币: {total_gold:,}")
+            print("======================================")
+
+        if back_to_home and not context.tasker.stopping:
+            self._back_to_home(context)
+
+        return True
+
+    def _handle_dispatch_popup(self, context: Context) -> bool:
+        """检测并关闭派遣任务完成弹窗，返回是否处理过弹窗。"""
+        handled = False
+        for _ in range(4):
+            if context.tasker.stopping:
+                return handled
+            img = _screencap(context)
+            if not _find_and_click(context, "Find_ShopDispatchRestart", img):
+                break
+            handled = True
+            print("[SecretShop] 检测到派遣完成弹窗，已点击重新开始")
+            time.sleep(0.8)
+        return handled
+
+    def _is_row_sold_out(
+        self, context: Context, img, icon_box: tuple[int, int, int, int]
+    ) -> bool:
+        """通过动态 ROI OCR 检测该行商品右侧是否已显示「购买完成 / 售罄 / 0/1」。"""
+        rx = min(1900, icon_box[0] + 120)
+        ry = max(0, icon_box[1] - 30)
+        rw = max(10, 1920 - rx)
+        rh = min(1080 - ry, icon_box[3] + 80)
+        override = {
+            "OCR_ShopRowStatus": {
+                "recognition": {
+                    "type": "OCR",
+                    "param": {
+                        "roi": [rx, ry, rw, rh],
+                    },
+                }
+            }
+        }
+        result = context.run_recognition("OCR_ShopRowStatus", img, override)
+        return result is not None and result.hit
+
+    def _scan_and_buy(
+        self,
+        context: Context,
+        buy_covenant: bool,
+        buy_mystic: bool,
+        bought_flags: dict,
+        auto_restart_dispatch: bool,
+        buy_offset_x: int,
+        buy_offset_y: int,
+    ) -> tuple[int, int, bool]:
+        """扫描当前屏幕并购买目标书签，返回 (圣约增量, 神秘增量, 是否正常继续)。"""
+        covenant_inc = 0
+        mystic_inc = 0
+        img = _screencap(context)
+
+        if buy_covenant and not bought_flags["covenant"]:
+            box = _find_box(context, "Find_ShopCovenant", img)
+            if box is not None:
+                if self._is_row_sold_out(context, img, box):
+                    print("[SecretShop] 检测到圣约书签已购买/售罄，跳过")
+                    bought_flags["covenant"] = True
+                else:
+                    print("[SecretShop] 发现圣约书签，准备购买")
+                    status = self._buy_item(
+                        context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch
+                    )
+                    if status == "abort":
+                        return covenant_inc, mystic_inc, False
+                    bought_flags["covenant"] = True
+                    if status == "bought":
+                        covenant_inc += 1
+                        img = _screencap(context)
+
+        if buy_mystic and not bought_flags["mystic"]:
+            box = _find_box(context, "Find_ShopMystic", img)
+            if box is not None:
+                if self._is_row_sold_out(context, img, box):
+                    print("[SecretShop] 检测到神秘奖牌已购买/售罄，跳过")
+                    bought_flags["mystic"] = True
+                else:
+                    print("[SecretShop] 发现神秘奖牌，准备购买")
+                    status = self._buy_item(
+                        context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch
+                    )
+                    if status == "abort":
+                        return covenant_inc, mystic_inc, False
+                    bought_flags["mystic"] = True
+                    if status == "bought":
+                        mystic_inc += 1
+
+        return covenant_inc, mystic_inc, True
+
+    def _buy_item(
+        self,
+        context: Context,
+        icon_box: tuple[int, int, int, int],
+        offset_x: int,
+        offset_y: int,
+        auto_restart_dispatch: bool,
+    ) -> str:
+        """
+        根据商品图标位置偏移点击该行购买按钮，并确认购买弹窗。
+        返回:
+          - "bought"   : 购买成功
+          - "sold_out" : 点击后未弹出确认弹窗（视为已售罄/不可买，跳过继续）
+          - "abort"    : 确认弹窗无法关闭（可能金币不足）或收到停止信号
+        """
+        buy_x = icon_box[0] + icon_box[2] // 2 + offset_x
+        buy_y = icon_box[1] + icon_box[3] // 2 + offset_y
+
+        popup_opened = False
+        for _ in range(3):
+            if context.tasker.stopping:
+                return "abort"
+            _click_with_jitter(context, buy_x, buy_y)
+            time.sleep(0.6)
+            if auto_restart_dispatch:
+                self._handle_dispatch_popup(context)
+            img = _screencap(context)
+            if _check_visible(context, "Find_ShopBuyConfirm", img):
+                popup_opened = True
+                break
+
+        if not popup_opened:
+            print("[SecretShop] 点击购买未见确认弹窗，视为已售罄跳过")
+            return "sold_out"
+
+        # 弹窗已打开：反复点击确认直到消失（容忍亚服偶发网络转圈）
+        for _ in range(12):
+            if context.tasker.stopping:
+                return "abort"
+            img = _screencap(context)
+            if not _find_and_click(context, "Find_ShopBuyConfirm", img):
+                return "bought"
+            time.sleep(0.8)
+            if auto_restart_dispatch:
+                self._handle_dispatch_popup(context)
+            after_img = _screencap(context)
+            if not _check_visible(context, "Find_ShopBuyConfirm", after_img):
+                print("[SecretShop] 购买确认成功")
+                time.sleep(0.3)
+                return "bought"
+
+        print("[SecretShop] 购买确认弹窗未消失，尝试关闭弹窗")
+        context.tasker.controller.post_press_key(KEY_BACK).wait()
+        time.sleep(0.5)
+        return "abort"
+
+    def _refresh_shop(
+        self,
+        context: Context,
+        auto_restart_dispatch: bool,
+    ) -> bool:
+        """点击「立即刷新」并确认刷新弹窗（容忍亚服偶发网络转圈）。"""
+        confirm_opened = False
+        for _ in range(15):
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if not _find_and_click(context, "Find_ShopRefreshBtn", img):
+                time.sleep(1.0)
+                continue
+            time.sleep(0.8)
+            if auto_restart_dispatch:
+                self._handle_dispatch_popup(context)
+            confirm_img = _screencap(context)
+            if _check_visible(context, "Find_ShopRefreshConfirm", confirm_img):
+                confirm_opened = True
+                break
+
+        if not confirm_opened:
+            return False
+
+        for _ in range(15):
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if not _find_and_click(context, "Find_ShopRefreshConfirm", img):
+                time.sleep(0.8)
+                return True
+            time.sleep(0.8)
+            if auto_restart_dispatch:
+                self._handle_dispatch_popup(context)
+            after_img = _screencap(context)
+            if not _check_visible(context, "Find_ShopRefreshConfirm", after_img):
+                time.sleep(0.8)
+                return True
+
+        return False
+
+    def _is_at_home(self, context: Context, img) -> bool:
+        return _check_visible(context, "HomeFlag", img) or _check_visible(
+            context, "OCR_ShopHomeEntry", img
+        )
+
+    def _back_to_home(self, context: Context):
+        """逐级按返回键并轮询主页标记，防止在主页多按弹出退出窗。"""
+        print("[SecretShop] 返回主页...")
+        img = _screencap(context)
+        if self._is_at_home(context, img):
+            return
+
+        for i in range(4):
+            if context.tasker.stopping:
+                return
+            context.tasker.controller.post_press_key(KEY_BACK).wait()
+            for _ in range(6):
+                if context.tasker.stopping:
+                    return
+                time.sleep(0.4)
+                img = _screencap(context)
+                if self._is_at_home(context, img):
+                    print("[SecretShop] 已回到主页")
+                    return
+            print(f"[SecretShop] 第 {i + 1} 次返回未到主页，继续")

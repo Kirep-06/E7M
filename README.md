@@ -20,6 +20,7 @@
 | --- | --- | --- |
 | **开启游戏** (`StartUp`) | ✅ 已支持 | 自动拉起游戏（官服 / B 服独立包名）、关闭登录公告、等待协议页点击登录、自动关闭友情点弹窗并确认进入大厅主页 |
 | **竞技场** (`ArenaDaily`) | ✅ 已支持 | 自动进入普通竞技场 → 切换 NPC 对战 → 循环挑战（支持扫荡与扫荡用尽后自动战斗双路径）、自动处理段位/装备提示弹窗、友情点购买额外旗帜及上限判定，完成后自动返回大厅主页 |
+| **秘密商店** (`SecretShop`) | ✅ 已支持 | 支持在主页通过左侧 OCR 自动进入或在商店页直接启动，支持自定义填写刷新次数，自动识别并购买圣约书签与神秘奖牌、识别跳过已售罄商品、自动处理派遣完成弹窗，结束后输出结算统计并返回主页 |
 | **夏日-幸运冲刺** (`SummerLuckySprint`) | ✅ 已支持 | 限时活动自动导航、OCR 读取当前距离/等级/饮料数、按策略表自动使用道具与奔跑、自动领取饮料及处理结算弹窗 |
 
 > 后续每完成一个阶段性新功能，本列表将同步更新。
@@ -110,4 +111,5 @@ M7A/
 - 核心驱动：**[MaaFramework](https://github.com/MaaXYZ/MaaFramework)**
 - 图形界面：**[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)**
 - 上游项目：**[zNine0414/M7A](https://github.com/zNine0414/M7A)**
+- 秘密商店逻辑与图标参考：**[steven010116/epic7autoBookmark](https://github.com/steven010116/epic7autoBookmark)**（MIT License）
 - 本项目基于 [MIT License](./LICENSE) 开源。

@@ -55,6 +55,43 @@
         {
             "name": "竞技场",
             "entry": "ArenaDaily"
+        },
+        {
+            "name": "秘密商店",
+            "entry": "SecretShop",
+            "option": [
+                "秘密商店刷新次数"
+            ]
         }
-    ]
+    ],
+
+    "option": {
+        "秘密商店刷新次数": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_refresh",
+                    "label": "刷新次数",
+                    "description": "每次刷新消耗 3 天空石，填 0 表示仅扫描当前货架",
+                    "default": "100",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                }
+            ],
+            "pipeline_override": {
+                "SecretShopRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "secret_shop_core",
+                            "custom_action_param": {
+                                "max_refresh": "{max_refresh}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
