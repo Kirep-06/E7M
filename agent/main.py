@@ -73,6 +73,7 @@ except ModuleNotFoundError as error:
     sys.exit(1)
 
 import my_action
+import hunt_action
 import my_reco
 
 
