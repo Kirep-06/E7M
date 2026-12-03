@@ -30,10 +30,9 @@
     //   5. 点击屏幕正中间，完成登录
     //   6. 确认到达主页
     //
-    // 官服与 B 服：
-    //   - resource/pipeline/startup.json（官服）：定义官服包名
-    //   - resource_bilibili/pipeline/startup.json（B 服）：仅覆写 LaunchGame 的包名
-    //   其余所有图片和流程节点均为共享资源，放在 resource/ 下
+    // 区服说明：
+    //   - 当前主资源目录 resource/ 基于亚服（简体中文）开发
+    //   - 后续扩展其他区服时，通过独立覆写目录仅覆写包名及差异节点
     // ============================================================
     "StartUp": {
         "action": "DoNothing",
@@ -44,12 +43,12 @@
             "WaitAgreement"
         ]
     },
-    // 阶段1: 启动游戏 App
+    // 阶段1: 启动游戏 App（亚服 / 国际服包名）
     "LaunchGame": {
         "action": {
             "type": "StartApp",
             "param": {
-                "package": "com.zlongame.cn.epicseven"
+                "package": "com.stove.epic7.google"
             }
         },
         "post_delay": 5000,

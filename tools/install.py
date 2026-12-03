@@ -108,13 +108,13 @@ def install_resource():
         install_path / "resource",
         dirs_exist_ok=True,
     )
-    bilibili_dir = working_dir / "assets" / "resource_bilibili"
-    if bilibili_dir.exists():
-        shutil.copytree(
-            bilibili_dir,
-            install_path / "resource_bilibili",
-            dirs_exist_ok=True,
-        )
+    for override_dir in sorted((working_dir / "assets").glob("resource_*")):
+        if override_dir.is_dir():
+            shutil.copytree(
+                override_dir,
+                install_path / override_dir.name,
+                dirs_exist_ok=True,
+            )
     shutil.copy2(
         working_dir / "assets" / "interface.json",
         install_path,
