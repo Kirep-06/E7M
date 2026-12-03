@@ -26,7 +26,8 @@ def _parse_param(custom_action_param) -> dict:
         return {}
     if isinstance(custom_action_param, str):
         try:
-            return json.loads(custom_action_param)
+            parsed = json.loads(custom_action_param)
+            return parsed if isinstance(parsed, dict) else {}
         except json.JSONDecodeError:
             return {}
     if isinstance(custom_action_param, dict):
@@ -96,6 +97,320 @@ def _check_visible(context: Context, node_name: str, image) -> bool:
     """检查识别节点是否命中。"""
     result = context.run_recognition(node_name, image)
     return result is not None and result.hit
+
+
+# ============================================================
+# 全局网络波动与断线重连恢复辅助层
+# ============================================================
+
+NET_OK = "ok"
+NET_RECOVERED_INPLACE = "recovered_inplace"
+NET_RECOVERED_HOME = "recovered_home"
+NET_FAILED = "failed"
+
+# 标题页安全点击坐标（避开右上角修复资源与底部版权区）
+NET_TITLE_TAP_X = 540
+NET_TITLE_TAP_Y = 960
+
+
+class _NeedReenterHome(Exception):
+    """内部控制信号：断线后已重连回大厅，需从大厅重新进入当前任务并续跑。"""
+
+
+class _NetRecoveryFailed(Exception):
+    """内部控制信号：断线重连超过上限或收到停止信号，需干净退出任务。"""
+
+
+def _is_login_or_title_state(context: Context, image) -> bool:
+    """判定当前画面是否处于标题页、登录公告或协议页。"""
+    return (
+        _check_visible(context, "OCR_NetTitleScreen", image)
+        or _check_visible(context, "Find_NetLoginAnnouncement", image)
+        or _check_visible(context, "Find_NetAgreement", image)
+    )
+
+
+def _try_dismiss_network_popup(context: Context, image) -> str | None:
+    """
+    同帧校验断线弹窗正文与确认/关闭按钮，避免误点普通业务弹窗。
+    返回：
+      - "system" / "ingame"             : 已识别并点击对应断线弹窗按钮
+      - "system_no_btn" / "ingame_no_btn": 识别到弹窗正文但本帧未识别到按钮
+      - None                            : 未检测到断线弹窗
+    """
+    if _check_visible(context, "OCR_NetSystemErrorPopup", image):
+        if _find_and_click(context, "OCR_NetSystemConfirmBtn", image):
+            print("[Network] 检测到系统网络出错弹窗，已点击确定")
+            return "system"
+        return "system_no_btn"
+
+    if _check_visible(context, "OCR_NetInGameDisconnect", image):
+        if _find_and_click(context, "OCR_NetPopupActionBtn", image):
+            print("[Network] 检测到游戏内断线弹窗，已点击关闭/重试")
+            return "ingame"
+        return "ingame_no_btn"
+
+    return None
+
+
+def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
+    """
+    从标题页/公告/协议状态自动重连回大厅 HomeFlag（不触发冷启动 LaunchGame）。
+    """
+    for attempt in range(1, max_retries + 1):
+        if context.tasker.stopping:
+            return False
+        print(f"[Network] 开始自动重连登录回大厅（第 {attempt}/{max_retries} 次）...")
+        deadline = time.monotonic() + 75.0
+        last_tap = 0.0
+        popup_hits = 0
+
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+
+            img = _screencap(context)
+            if img is None:
+                time.sleep(0.5)
+                continue
+
+            # 1. 优先处理登录途中再次弹出的断线弹窗
+            popup = _try_dismiss_network_popup(context, img)
+            if popup in ("system", "ingame"):
+                popup_hits += 1
+                time.sleep(1.2)
+                if popup_hits >= 6:
+                    print("[Network] 本轮重连连续出现断线弹窗过多，切换下一轮重试")
+                    break
+                continue
+            if popup in ("system_no_btn", "ingame_no_btn"):
+                time.sleep(0.5)
+                continue
+
+            # 2. 登录后友情点弹窗
+            if _check_visible(context, "Find_NetFriendPoints", img):
+                if _find_and_click(context, "Find_NetFriendPointsClose", img):
+                    print("[Network] 重连后关闭友情点弹窗")
+                    time.sleep(0.8)
+                    continue
+
+            # 3. 到达大厅 HomeFlag：二帧确认稳定
+            if _check_visible(context, "HomeFlag", img):
+                time.sleep(0.4)
+                if context.tasker.stopping:
+                    return False
+                confirm_img = _screencap(context)
+                if _check_visible(context, "Find_NetFriendPoints", confirm_img):
+                    _find_and_click(context, "Find_NetFriendPointsClose", confirm_img)
+                    time.sleep(0.8)
+                    continue
+                if _check_visible(context, "HomeFlag", confirm_img):
+                    print("[Network] 自动重连登录成功，已回到大厅")
+                    return True
+
+            # 4. 登录公告弹窗
+            if _check_visible(context, "Find_NetLoginAnnouncement", img):
+                if _find_and_click(context, "Find_NetLoginCancel", img):
+                    print("[Network] 关闭登录公告弹窗")
+                    time.sleep(0.8)
+                    continue
+
+            # 5. 协议勾选框或标题页 → 节流点击安全区域触发登录
+            if _check_visible(context, "Find_NetAgreement", img) or _check_visible(
+                context, "OCR_NetTitleScreen", img
+            ):
+                now = time.monotonic()
+                if now - last_tap >= 2.5:
+                    print(f"[Network] 检测到标题/登录页，点击 ({NET_TITLE_TAP_X}, {NET_TITLE_TAP_Y}) 进入游戏")
+                    context.tasker.controller.post_click(
+                        NET_TITLE_TAP_X, NET_TITLE_TAP_Y
+                    ).wait()
+                    last_tap = time.monotonic()
+                    time.sleep(1.0)
+                    continue
+
+            time.sleep(0.5)
+
+        print(f"[Network] 第 {attempt}/{max_retries} 次重连超时，准备重试")
+
+    print(f"[Network] 重连回大厅失败（已达最大重试次数 {max_retries}）")
+    return False
+
+
+def _recover_network(
+    context: Context,
+    image=None,
+    *,
+    expected_node: str | None = None,
+    max_retries: int = 3,
+) -> str:
+    """
+    统一网络断线检测与恢复入口（复用调用方已截取的帧，无异常时快速返回 NET_OK）。
+    """
+    if context.tasker.stopping:
+        return NET_FAILED
+
+    img = _screencap(context) if image is None else image
+    if img is None:
+        return NET_OK
+
+    popup = _try_dismiss_network_popup(context, img)
+    if popup is None:
+        if _is_login_or_title_state(context, img):
+            print("[Network] 检测到已退回标题/登录页，开始自动重连...")
+            return (
+                NET_RECOVERED_HOME
+                if _relogin_to_home(context, max_retries=max_retries)
+                else NET_FAILED
+            )
+        return NET_OK
+
+    # 检测到断线弹窗正文但首帧未点到按钮 → 短重试最多 3 帧
+    if popup in ("system_no_btn", "ingame_no_btn"):
+        clicked = False
+        for _ in range(3):
+            if context.tasker.stopping:
+                return NET_FAILED
+            time.sleep(0.35)
+            retry_img = _screencap(context)
+            res = _try_dismiss_network_popup(context, retry_img)
+            if res in ("system", "ingame"):
+                clicked = True
+                break
+            if res is None:
+                clicked = True
+                break
+        if not clicked:
+            print("[Network] 检测到断线弹窗但未能定位关闭按钮")
+            return NET_FAILED
+
+    # 关闭弹窗后有界复检：区分原地重连成功 vs 退回标题页
+    time.sleep(0.9)
+    clean_frames = 0
+    extra_popups = 0
+    post_deadline = time.monotonic() + 4.5
+    while time.monotonic() < post_deadline:
+        if context.tasker.stopping:
+            return NET_FAILED
+        chk_img = _screencap(context)
+        if chk_img is None:
+            time.sleep(0.35)
+            continue
+
+        again = _try_dismiss_network_popup(context, chk_img)
+        if again in ("system", "ingame"):
+            clean_frames = 0
+            extra_popups += 1
+            if extra_popups >= 4:
+                print("[Network] 关闭断线弹窗后持续反复弹窗，中止恢复")
+                return NET_FAILED
+            time.sleep(1.0)
+            continue
+        if again in ("system_no_btn", "ingame_no_btn"):
+            clean_frames = 0
+            time.sleep(0.35)
+            continue
+
+        if _is_login_or_title_state(context, chk_img):
+            print("[Network] 断线弹窗关闭后退回标题/登录页，开始自动重连...")
+            return (
+                NET_RECOVERED_HOME
+                if _relogin_to_home(context, max_retries=max_retries)
+                else NET_FAILED
+            )
+
+        if expected_node and _check_visible(context, expected_node, chk_img):
+            print("[Network] 断线弹窗已关闭，原页面已恢复")
+            return NET_RECOVERED_INPLACE
+
+        if _check_visible(context, "HomeFlag", chk_img):
+            if expected_node == "HomeFlag":
+                print("[Network] 断线弹窗已关闭，大厅已恢复")
+                return NET_RECOVERED_INPLACE
+            print("[Network] 断线弹窗关闭后已回到大厅")
+            return NET_RECOVERED_HOME
+
+        clean_frames += 1
+        if expected_node is None and clean_frames >= 3:
+            print("[Network] 断线弹窗已关闭，继续当前流程")
+            return NET_RECOVERED_INPLACE
+        time.sleep(0.35)
+
+    print("[Network] 断线弹窗已关闭（复检结束），尝试原地继续")
+    return NET_RECOVERED_INPLACE
+
+
+class _NetGuard:
+    """按时间节流且防重入的轻量网络守卫，仅在业务元素未命中时复用同帧检查。"""
+
+    def __init__(self, min_interval: float = 2.5):
+        self.min_interval = min_interval
+        self._last_check = 0.0
+        self._in_recovery = False
+
+    def check(
+        self,
+        context: Context,
+        image=None,
+        *,
+        expected_node: str | None = None,
+        force: bool = False,
+        max_retries: int = 3,
+    ) -> str:
+        if context.tasker.stopping:
+            return NET_FAILED
+        if self._in_recovery:
+            return NET_OK
+        now = time.monotonic()
+        if not force and (now - self._last_check) < self.min_interval:
+            return NET_OK
+        self._last_check = now
+        self._in_recovery = True
+        try:
+            return _recover_network(
+                context,
+                image,
+                expected_node=expected_node,
+                max_retries=max_retries,
+            )
+        finally:
+            self._in_recovery = False
+
+    def check_or_raise(
+        self,
+        context: Context,
+        image=None,
+        *,
+        expected_node: str | None = None,
+        force: bool = False,
+        max_retries: int = 3,
+    ) -> bool:
+        """
+        返回 True 表示发生了原地恢复（调用方应重截继续）；
+        若重连回大厅则抛出 _NeedReenterHome，恢复失败则抛出 _NetRecoveryFailed。
+        """
+        status = self.check(
+            context,
+            image,
+            expected_node=expected_node,
+            force=force,
+            max_retries=max_retries,
+        )
+        if status == NET_RECOVERED_HOME:
+            raise _NeedReenterHome()
+        if status == NET_FAILED:
+            raise _NetRecoveryFailed()
+        return status == NET_RECOVERED_INPLACE
+
+
+@AgentServer.custom_action("net_relogin_to_home")
+class NetReloginToHome(CustomAction):
+    """供纯 Pipeline 导航节点在被踢回标题页时调用的重连动作。"""
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        param = _parse_param(argv.custom_action_param)
+        max_retries = max(1, int(param.get("max_retries", 3)))
+        return _relogin_to_home(context, max_retries=max_retries)
 
 
 # ============================================================
@@ -386,59 +701,105 @@ class ArenaCore(CustomAction):
         super().__init__()
         self._bought = False   # 是否已用友情点购买过额外次数
         self._stop_flag = False  # 正常终止标记（第二次弹购买窗时置位）
+        self._net_guard = _NetGuard(min_interval=3.0)
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         max_rounds = param.get("max_rounds", 20)
         self._stop_flag = False
         self._bought = False
+        self._net_guard = _NetGuard(min_interval=3.0)
         done = 0  # 实际完成的场数
+        reentries = 0
+        max_reentries = 3
 
-        for self._round in range(max_rounds):
-            if context.tasker.stopping:
-                print("[Arena] 收到停止信号，退出")
-                break
-
-            print(f"\n[Arena] === 第 {self._round + 1} 场 ===")
-
-            # 每场最多尝试 3 次：点挑战后没进入战斗 → 快速回到列表页重试。
-            # 判定信号是 npc 切换按钮(页面标志)+ 挑战按钮,避免"点快了"：
-            # 列表未真正就绪时挑战无效,_one_fight 会在 ~1s 内发现
-            # 还停在列表页并快速失败,不用等满 8s 超时。
-            started = False
-            for attempt in range(1, 4):
+        try:
+            for self._round in range(max_rounds):
                 if context.tasker.stopping:
+                    print("[Arena] 收到停止信号，退出")
                     break
 
-                print(f"[Arena] 本场尝试 {attempt}/3：等待回到 NPC 对战页...")
-                if not self._wait_list_ready(context, 8):
-                    if self._stop_flag:
-                        break  # 第二次购买窗 → 正常终止
-                    print("[Arena] 未检测到 NPC 对战页（加载/过渡中），稍候重试")
-                    time.sleep(0.5)
-                    continue
+                print(f"\n[Arena] === 第 {self._round + 1} 场 ===")
 
-                if not self._challenge(context):
-                    print("[Arena] 发起挑战失败，重试本场")
-                    continue
+                # 每场最多尝试 3 次：点挑战后没进入战斗 → 快速回到列表页重试。
+                started = False
+                for attempt in range(1, 4):
+                    if context.tasker.stopping:
+                        break
 
-                # 点完挑战 → 完整战斗流程（扫荡 或 真实战斗+自动战斗）
-                result = self._one_fight(context)
-                if result == "ok":
-                    started = True
-                    done += 1
-                    break
-                if result == "stop" or context.tasker.stopping:
-                    break  # 第二次购买窗/停止信号 → 正常终止
-                # 'retry'：画面仍停在列表页（或已回列表）→ 直接下一尝试
+                    try:
+                        print(f"[Arena] 本场尝试 {attempt}/3：等待回到 NPC 对战页...")
+                        if not self._wait_list_ready(context, 8):
+                            if self._stop_flag:
+                                break  # 第二次购买窗 → 正常终止
+                            print("[Arena] 未检测到 NPC 对战页（加载/过渡中），稍候重试")
+                            time.sleep(0.5)
+                            continue
 
-            if not started:
-                break  # 尝试耗尽或正常终止
+                        if not self._challenge(context):
+                            print("[Arena] 发起挑战失败，重试本场")
+                            continue
+
+                        # 点完挑战 → 完整战斗流程（扫荡 或 真实战斗+自动战斗）
+                        result = self._one_fight(context)
+                        if result == "ok":
+                            started = True
+                            done += 1
+                            break
+                        if result == "stop" or context.tasker.stopping:
+                            break  # 第二次购买窗/停止信号 → 正常终止
+                    except _NeedReenterHome:
+                        reentries += 1
+                        if reentries > max_reentries:
+                            print(f"[Arena] 断线重进大厅超过上限({max_reentries})，中止任务")
+                            return False
+                        print(
+                            f"[Arena] 断线重连已回大厅，保留进度(已完成 {done} 场)，"
+                            f"重新进入 NPC 对战({reentries}/{max_reentries})..."
+                        )
+                        if not self._reenter_npc_arena(context):
+                            print("[Arena] 重进 NPC 对战失败，中止任务")
+                            return False
+                        continue
+
+                if not started:
+                    break  # 尝试耗尽或正常终止
+        except _NetRecoveryFailed:
+            print(f"[Arena] 网络断线恢复失败，已干净退出（本次已完成 {done} 场）")
+            return False
 
         # 循环结束 → 返回主页
         self._back_to_home(context)
         print(f"[Arena] 完成，共进行 {done} 场")
         return True
+
+    def _reenter_npc_arena(self, context: Context) -> bool:
+        """断线重连回大厅后，重新导航进入竞技场 NPC 对战列表页。"""
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if self._on_list_page(context, img):
+                return True
+            if _find_and_click(context, "Find_RankClose", img):
+                time.sleep(0.8)
+                continue
+            if _find_and_click(context, "Find_NpcSwitch", img):
+                time.sleep(1.5)
+                continue
+            if _find_and_click(context, "Find_NormalArenaEntry", img):
+                time.sleep(1.2)
+                continue
+            if _check_visible(context, "HomeFlag", img) and _find_and_click(
+                context, "Find_ArenaIcon", img
+            ):
+                time.sleep(1.5)
+                continue
+            if self._net_guard.check_or_raise(context, img, expected_node="HomeFlag"):
+                continue
+            time.sleep(0.5)
+        return False
 
     # ── 列表页就绪 / 发起挑战 ──
 
@@ -464,6 +825,8 @@ class ArenaCore(CustomAction):
                     return True
             else:
                 ok = 0
+                if self._net_guard.check_or_raise(context, img, expected_node="Find_NpcSwitch"):
+                    continue
             time.sleep(0.5)
         return False
 
@@ -599,6 +962,8 @@ class ArenaCore(CustomAction):
                     return "retry"
             else:
                 on_list = 0
+                if self._net_guard.check_or_raise(context, img):
+                    continue
 
             time.sleep(0.25)
         print("[Arena] 点挑战后 ~8s 未出现主按钮/弹窗,重试本场")
@@ -646,6 +1011,8 @@ class ArenaCore(CustomAction):
                 print("[Arena] 扫荡结算关闭")
                 time.sleep(1.5)  # 列表刷新缓冲（下一场仍由 _wait_list_ready 把关）
                 return "ok"
+            if self._net_guard.check_or_raise(context, img, expected_node="Find_SweepResult"):
+                continue
         print("[Arena] 等待扫荡结算超时,重试本场")
         return "retry"
 
@@ -676,6 +1043,8 @@ class ArenaCore(CustomAction):
             if _check_visible(context, "Find_InBattleIcon", img):
                 in_field = True
                 break
+            if self._net_guard.check_or_raise(context, img, expected_node="Find_InBattleIcon"):
+                continue
             time.sleep(0.5)
         if not in_field:
             print("[Arena] 点战斗开始后 25s 未进入战场,重试本场")
@@ -720,6 +1089,9 @@ class ArenaCore(CustomAction):
             if _check_visible(context, "Find_InBattleIcon", img):
                 icon_lost = 0
             else:
+                if self._net_guard.check_or_raise(context, img, expected_node="Find_InBattleIcon"):
+                    icon_lost = 0
+                    continue
                 icon_lost += 1
                 if icon_lost >= 2:  # 局内图标消失 ~3s → 战斗结束流程启动
                     print("[Arena] 局内图标消失,等待结算")
@@ -839,6 +1211,10 @@ class SecretShopCore(CustomAction):
         covenant_count = 0
         mystic_count = 0
         aborted = False
+        net_failed = False
+        reentries = 0
+        max_reentries = 3
+        self._net_guard = _NetGuard(min_interval=2.5)
 
         # 若从已滚动过的商店直接启动，先清派遣弹窗再上滑回顶，避免手势被弹窗吞掉
         if not context.tasker.stopping:
@@ -854,90 +1230,130 @@ class SecretShopCore(CustomAction):
                     print("[SecretShop] 收到停止信号，退出循环")
                     break
 
-                bought_this_page = {"covenant": False, "mystic": False}
+                try:
+                    bought_this_page = {"covenant": False, "mystic": False}
 
-                # ── 上半屏扫描（前 4 件商品）──
-                img = _screencap(context)
-                if auto_restart_dispatch:
-                    _, img = self._handle_dispatch_popup(context, img)
-                if context.tasker.stopping:
-                    break
+                    # ── 上半屏扫描（前 4 件商品）──
+                    img = _screencap(context)
+                    if auto_restart_dispatch:
+                        _, img = self._handle_dispatch_popup(context, img)
+                    if context.tasker.stopping:
+                        break
+                    # 轻量模板门卫：刷新按钮不可见时才触发断线检测，正常态零 OCR 开销
+                    if not _check_visible(context, "Find_ShopRefreshBtn", img):
+                        if self._net_guard.check_or_raise(
+                            context,
+                            img,
+                            expected_node="Find_ShopRefreshBtn",
+                            force=True,
+                        ):
+                            continue
 
-                c_inc, m_inc, ok, _ = self._scan_and_buy(
-                    context,
-                    buy_covenant=buy_covenant,
-                    buy_mystic=buy_mystic,
-                    bought_flags=bought_this_page,
-                    auto_restart_dispatch=auto_restart_dispatch,
-                    buy_offset_x=buy_offset_x,
-                    buy_offset_y=buy_offset_y,
-                    img=img,
-                )
-                covenant_count += c_inc
-                mystic_count += m_inc
-                if not ok:
-                    if not context.tasker.stopping:
+                    c_inc, m_inc, ok, _ = self._scan_and_buy(
+                        context,
+                        buy_covenant=buy_covenant,
+                        buy_mystic=buy_mystic,
+                        bought_flags=bought_this_page,
+                        auto_restart_dispatch=auto_restart_dispatch,
+                        buy_offset_x=buy_offset_x,
+                        buy_offset_y=buy_offset_y,
+                        img=img,
+                    )
+                    covenant_count += c_inc
+                    mystic_count += m_inc
+                    if not ok:
+                        if not context.tasker.stopping:
+                            aborted = True
+                            print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
+                        break
+
+                    if context.tasker.stopping:
+                        break
+
+                    # ── 下滑列表露出下半屏（后 2 件商品）──
+                    context.tasker.controller.post_swipe(1400, 750, 1400, 250, 220).wait()
+                    time.sleep(0.45)
+
+                    if context.tasker.stopping:
+                        break
+
+                    img = _screencap(context)
+                    if auto_restart_dispatch:
+                        _, img = self._handle_dispatch_popup(context, img)
+                    if context.tasker.stopping:
+                        break
+                    if not _check_visible(context, "Find_ShopRefreshBtn", img):
+                        if self._net_guard.check_or_raise(
+                            context,
+                            img,
+                            expected_node="Find_ShopRefreshBtn",
+                            force=True,
+                        ):
+                            continue
+
+                    # ── 下半屏扫描 ──
+                    c_inc, m_inc, ok, latest_img = self._scan_and_buy(
+                        context,
+                        buy_covenant=buy_covenant,
+                        buy_mystic=buy_mystic,
+                        bought_flags=bought_this_page,
+                        auto_restart_dispatch=auto_restart_dispatch,
+                        buy_offset_x=buy_offset_x,
+                        buy_offset_y=buy_offset_y,
+                        img=img,
+                    )
+                    covenant_count += c_inc
+                    mystic_count += m_inc
+                    if not ok:
+                        if not context.tasker.stopping:
+                            aborted = True
+                            print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
+                        break
+
+                    # ── 判断是否已达刷新上限 ──
+                    if refresh_count >= max_refresh:
+                        print(f"[SecretShop] 已完成全部 {max_refresh} 次刷新")
+                        break
+
+                    if context.tasker.stopping:
+                        break
+
+                    # ── 执行刷新（下半屏未发生购买时直接复用当前帧找刷新按钮）──
+                    if not self._refresh_shop(
+                        context, auto_restart_dispatch, initial_img=latest_img
+                    ):
+                        if not context.tasker.stopping:
+                            aborted = True
+                            print("[SecretShop] 刷新失败（可能天空石不足或界面异常），提前结束")
+                        break
+
+                    refresh_count += 1
+                    print(
+                        f"[SecretShop] 第 {refresh_count}/{max_refresh} 次刷新完成 "
+                        f"(圣约={covenant_count}, 神秘={mystic_count})"
+                    )
+                except _NeedReenterHome:
+                    reentries += 1
+                    if reentries > max_reentries:
                         aborted = True
-                        print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
-                    break
-
-                if context.tasker.stopping:
-                    break
-
-                # ── 下滑列表露出下半屏（后 2 件商品）──
-                context.tasker.controller.post_swipe(1400, 750, 1400, 250, 220).wait()
-                time.sleep(0.45)
-
-                if context.tasker.stopping:
-                    break
-
-                img = _screencap(context)
-                if auto_restart_dispatch:
-                    _, img = self._handle_dispatch_popup(context, img)
-                if context.tasker.stopping:
-                    break
-
-                # ── 下半屏扫描 ──
-                c_inc, m_inc, ok, latest_img = self._scan_and_buy(
-                    context,
-                    buy_covenant=buy_covenant,
-                    buy_mystic=buy_mystic,
-                    bought_flags=bought_this_page,
-                    auto_restart_dispatch=auto_restart_dispatch,
-                    buy_offset_x=buy_offset_x,
-                    buy_offset_y=buy_offset_y,
-                    img=img,
-                )
-                covenant_count += c_inc
-                mystic_count += m_inc
-                if not ok:
-                    if not context.tasker.stopping:
+                        print(f"[SecretShop] 断线重进商店超过上限({max_reentries})，提前结束")
+                        break
+                    print(
+                        f"[SecretShop] 断线重连已回大厅，保留进度"
+                        f"(已刷新 {refresh_count}/{max_refresh}, 圣约={covenant_count}, 神秘={mystic_count})，"
+                        f"重新进店({reentries}/{max_reentries})..."
+                    )
+                    if not self._reenter_shop_from_home(context, auto_restart_dispatch):
                         aborted = True
-                        print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
-                    break
-
-                # ── 判断是否已达刷新上限 ──
-                if refresh_count >= max_refresh:
-                    print(f"[SecretShop] 已完成全部 {max_refresh} 次刷新")
-                    break
-
-                if context.tasker.stopping:
-                    break
-
-                # ── 执行刷新（下半屏未发生购买时直接复用当前帧找刷新按钮）──
-                if not self._refresh_shop(
-                    context, auto_restart_dispatch, initial_img=latest_img
-                ):
-                    if not context.tasker.stopping:
-                        aborted = True
-                        print("[SecretShop] 刷新失败（可能天空石不足或界面异常），提前结束")
-                    break
-
-                refresh_count += 1
-                print(
-                    f"[SecretShop] 第 {refresh_count}/{max_refresh} 次刷新完成 "
-                    f"(圣约={covenant_count}, 神秘={mystic_count})"
-                )
+                        print("[SecretShop] 从大厅重新进入秘密商店失败，提前结束")
+                        break
+                    context.tasker.controller.post_swipe(1400, 300, 1400, 800, 220).wait()
+                    time.sleep(0.35)
+                    continue
+        except _NetRecoveryFailed:
+            aborted = True
+            net_failed = True
+            print("[SecretShop] 网络断线恢复失败，已干净退出")
         finally:
             total_stones = refresh_count * REFRESH_STONE_COST
             total_gold = (
@@ -949,10 +1365,35 @@ class SecretShopCore(CustomAction):
             print(f"预计消耗金币: {total_gold:,}")
             print("======================================")
 
-        if back_to_home and not context.tasker.stopping:
+        if back_to_home and not net_failed and not context.tasker.stopping:
             self._back_to_home(context)
 
         return not aborted
+
+    def _reenter_shop_from_home(
+        self, context: Context, auto_restart_dispatch: bool
+    ) -> bool:
+        """断线重连回大厅后重新进入秘密商店。"""
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if auto_restart_dispatch:
+                _, img = self._handle_dispatch_popup(context, img)
+            if _check_visible(context, "Find_ShopRefreshBtn", img):
+                return True
+            box = _find_box(context, "OCR_ShopHomeEntry", img)
+            if box is not None:
+                cx = box[0] + box[2] // 2
+                cy = max(20, box[1] + box[3] // 2 - 35)
+                context.tasker.controller.post_click(cx, cy).wait()
+                time.sleep(1.5)
+                continue
+            if self._net_guard.check_or_raise(context, img, expected_node="HomeFlag"):
+                continue
+            time.sleep(0.5)
+        return False
 
     def _handle_dispatch_popup(self, context: Context, img=None) -> tuple[bool, object]:
         """检测并关闭派遣任务完成弹窗，复用传入截图避免无弹窗时的冗余截屏。"""
@@ -1108,6 +1549,10 @@ class SecretShopCore(CustomAction):
                 break
 
         if confirm_box is None:
+            if last_img is not None:
+                self._net_guard.check_or_raise(
+                    context, last_img, expected_node="Find_ShopRefreshBtn", force=True
+                )
             if last_img is not None and self._is_row_sold_out(
                 context, last_img, icon_box
             ):
@@ -1165,9 +1610,16 @@ class SecretShopCore(CustomAction):
                     print("[SecretShop] 购买确认成功")
                     time.sleep(0.2)
                     return "bought"
+                if self._net_guard.check_or_raise(
+                    context, after_img, expected_node="Find_ShopRefreshBtn"
+                ):
+                    break
                 time.sleep(0.15)
 
         print("[SecretShop] 购买确认弹窗未消失，尝试关闭弹窗")
+        self._net_guard.check_or_raise(
+            context, _screencap(context), expected_node="Find_ShopRefreshBtn", force=True
+        )
         if not context.tasker.stopping:
             context.tasker.controller.post_press_key(KEY_BACK).wait()
             time.sleep(0.5)
@@ -1199,10 +1651,16 @@ class SecretShopCore(CustomAction):
                 break
 
             clicked_refresh = _find_and_click(context, "Find_ShopRefreshBtn", cur_img)
-            cur_img = None
             if not clicked_refresh:
+                if self._net_guard.check_or_raise(
+                    context, cur_img, expected_node="Find_ShopRefreshBtn"
+                ):
+                    cur_img = None
+                    continue
+                cur_img = None
                 time.sleep(0.4)
                 continue
+            cur_img = None
 
             time.sleep(0.2)
             for _ in range(6):
@@ -1268,8 +1726,15 @@ class SecretShopCore(CustomAction):
                 if _check_visible(context, "Find_ShopRefreshBtn", after_img):
                     time.sleep(0.25)
                     return True
+                if self._net_guard.check_or_raise(
+                    context, after_img, expected_node="Find_ShopRefreshBtn"
+                ):
+                    break
                 time.sleep(0.2)
 
+        self._net_guard.check_or_raise(
+            context, _screencap(context), expected_node="Find_ShopRefreshBtn", force=True
+        )
         return False
 
     def _is_at_home(self, context: Context, img) -> bool:
@@ -1310,10 +1775,7 @@ class SanctuaryCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         do_dispatch = param.get("do_dispatch", True)
-        if not self._enter_sanctuary(context, do_dispatch):
-            print("[Sanctuary] 未能从大厅进入圣域或识别圣域主界面")
-            return False
-
+        self._net_guard = _NetGuard(min_interval=2.5)
         buildings = (
             ("do_orbis", "欧勒毕斯之心", "OCR_SanctuaryOrbisEntry", "OCR_SanctuaryOrbisPage",
              ("OCR_SanctuaryOrbisCollect",)),
@@ -1322,28 +1784,56 @@ class SanctuaryCore(CustomAction):
             ("do_dispatch", "指挥总部", "OCR_SanctuaryDispatchEntry", "OCR_SanctuaryDispatchPage",
              ("OCR_SanctuaryDispatchRepeat", "OCR_SanctuaryDispatchClaim", "OCR_SanctuaryDispatchDone")),
         )
-        for option, title, entry, page, buttons in buildings:
-            if context.tasker.stopping:
-                return False
-            if not param.get(option, True):
-                continue
+        completed: set[str] = set()
+        reentries = 0
+        max_reentries = 2
 
-            opened = self._open_building(context, entry, page, do_dispatch)
-            if not opened and option == "do_dispatch" and self._dispatch_unavailable(context):
-                print("[Sanctuary] 圣域主界面未提供指挥总部，跳过派遣")
-                continue
-            if not opened or not self._collect(context, page, buttons, do_dispatch):
-                print(f"[Sanctuary] {title}未能进入或完成收取")
-                return False
-            if not self._return_to(context, "OCR_SanctuaryMain", do_dispatch):
-                print(f"[Sanctuary] 未能从{title}返回圣域主界面")
-                return False
+        try:
+            while True:
+                if context.tasker.stopping:
+                    return False
+                try:
+                    if not self._enter_sanctuary(context, do_dispatch):
+                        print("[Sanctuary] 未能从大厅进入圣域或识别圣域主界面")
+                        return False
 
-        if param.get("back_to_home", True):
-            if not self._return_to(context, "HomeFlag", do_dispatch):
-                print("[Sanctuary] 未能确认已返回大厅")
-                return False
-        return not context.tasker.stopping
+                    for option, title, entry, page, buttons in buildings:
+                        if context.tasker.stopping:
+                            return False
+                        if not param.get(option, True) or option in completed:
+                            continue
+
+                        opened = self._open_building(context, entry, page, do_dispatch)
+                        if not opened and option == "do_dispatch" and self._dispatch_unavailable(context):
+                            print("[Sanctuary] 圣域主界面未提供指挥总部，跳过派遣")
+                            completed.add(option)
+                            continue
+                        if not opened or not self._collect(context, page, buttons, do_dispatch):
+                            print(f"[Sanctuary] {title}未能进入或完成收取")
+                            return False
+                        completed.add(option)
+                        if not self._return_to(context, "OCR_SanctuaryMain", do_dispatch):
+                            print(f"[Sanctuary] 未能从{title}返回圣域主界面")
+                            return False
+
+                    if param.get("back_to_home", True):
+                        if not self._return_to(context, "HomeFlag", do_dispatch):
+                            print("[Sanctuary] 未能确认已返回大厅")
+                            return False
+                    return not context.tasker.stopping
+                except _NeedReenterHome:
+                    reentries += 1
+                    if reentries > max_reentries:
+                        print(f"[Sanctuary] 断线重进圣域超过上限({max_reentries})，中止任务")
+                        return False
+                    print(
+                        f"[Sanctuary] 断线重连已回大厅，保留已完成建筑({len(completed)})，"
+                        f"重新进入圣域({reentries}/{max_reentries})..."
+                    )
+                    continue
+        except _NetRecoveryFailed:
+            print("[Sanctuary] 网络断线恢复失败，已干净退出")
+            return False
 
     def _enter_sanctuary(self, context: Context, do_dispatch: bool) -> bool:
         deadline = time.monotonic() + 15
@@ -1359,6 +1849,9 @@ class SanctuaryCore(CustomAction):
                     continue
             elif _check_visible(context, "OCR_SanctuaryMain", img):
                 return True
+            else:
+                if self._net_guard.check_or_raise(context, img, expected_node="OCR_SanctuaryMain"):
+                    continue
             time.sleep(0.4)
         return False
 
@@ -1377,6 +1870,8 @@ class SanctuaryCore(CustomAction):
                 clicked = True
                 time.sleep(0.8)
             else:
+                if self._net_guard.check_or_raise(context, img, expected_node=page):
+                    continue
                 time.sleep(0.4)
         return False
 
@@ -1425,6 +1920,8 @@ class SanctuaryCore(CustomAction):
 
             if not _check_visible(context, page, img):
                 idle_since = None
+                if self._net_guard.check_or_raise(context, img, expected_node=page):
+                    continue
                 time.sleep(0.4)
                 continue
 
@@ -1465,6 +1962,9 @@ class SanctuaryCore(CustomAction):
                 return target == "HomeFlag"
             if target != "HomeFlag" and _check_visible(context, target, img):
                 return True
+            if self._net_guard.check_or_raise(context, img, expected_node=target):
+                next_back = time.monotonic() + 1.5
+                continue
             if img is not None and time.monotonic() >= next_back:
                 if back_count >= 4:
                     break
@@ -1493,28 +1993,55 @@ class GuildCore(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
-        if not self._enter_guild(context):
-            return False
-
-        self._check_in(context)
+        self._net_guard = _NetGuard(min_interval=2.5)
         gold = param.get("do_donate_gold", True)
         proof = param.get("do_donate_proof", True)
-        for enabled, name, step in (
-            (gold or proof, "捐赠", lambda: self._donate(context, gold, proof)),
-            (param.get("do_aid", True), "援助", lambda: self._aid(context)),
-            (param.get("do_weekly_task", True), "每周任务", lambda: self._weekly(context)),
-        ):
-            if context.tasker.stopping:
-                return False
-            if enabled:
-                if self._back_until(context, "OCR_GuildMain", 3):
-                    step()
-                else:
-                    print(f"[Guild] 未确认骑士团主界面，跳过{name}")
+        completed: set[str] = set()
+        reentries = 0
+        max_reentries = 2
 
-        if param.get("back_to_home", True):
-            return self._back_until(context, "HomeFlag", 6)
-        return self._back_until(context, "OCR_GuildMain", 3)
+        try:
+            while True:
+                if context.tasker.stopping:
+                    return False
+                try:
+                    if not self._enter_guild(context):
+                        return False
+
+                    if "checkin" not in completed:
+                        self._check_in(context)
+                        completed.add("checkin")
+
+                    for enabled, name, step in (
+                        (gold or proof, "捐赠", lambda: self._donate(context, gold, proof)),
+                        (param.get("do_aid", True), "援助", lambda: self._aid(context)),
+                        (param.get("do_weekly_task", True), "每周任务", lambda: self._weekly(context)),
+                    ):
+                        if context.tasker.stopping:
+                            return False
+                        if enabled and name not in completed:
+                            if self._back_until(context, "OCR_GuildMain", 3):
+                                step()
+                                completed.add(name)
+                            else:
+                                print(f"[Guild] 未确认骑士团主界面，跳过{name}")
+
+                    if param.get("back_to_home", True):
+                        return self._back_until(context, "HomeFlag", 6)
+                    return self._back_until(context, "OCR_GuildMain", 3)
+                except _NeedReenterHome:
+                    reentries += 1
+                    if reentries > max_reentries:
+                        print(f"[Guild] 断线重进骑士团超过上限({max_reentries})，中止任务")
+                        return False
+                    print(
+                        f"[Guild] 断线重连已回大厅，保留已完成步骤({len(completed)})，"
+                        f"重新进入骑士团({reentries}/{max_reentries})..."
+                    )
+                    continue
+        except _NetRecoveryFailed:
+            print("[Guild] 网络断线恢复失败，已干净退出")
+            return False
 
     def _enter_guild(self, context: Context) -> bool:
         menu_opened = False
@@ -1548,6 +2075,9 @@ class GuildCore(CustomAction):
                     context.tasker.controller.post_click(1860, 52).wait()
                     menu_opened = True
                     time.sleep(0.8)
+                    continue
+            else:
+                if self._net_guard.check_or_raise(context, image, expected_node="OCR_GuildMain"):
                     continue
             time.sleep(0.4)
         print("[Guild] 未找到骑士团入口或未确认进入骑士团")
@@ -1719,6 +2249,10 @@ class GuildCore(CustomAction):
                 if _find_and_click(context, "OCR_GuildPopupConfirm", image):
                     confirmed = True
                     quiet_until = time.monotonic() + 2.2
+            else:
+                if self._net_guard.check_or_raise(context, image):
+                    quiet_until = time.monotonic() + 2.2
+                    continue
             time.sleep(0.15)
         return outcome
 
@@ -1735,6 +2269,8 @@ class GuildCore(CustomAction):
             image = _screencap(context)
             if _check_visible(context, node, image):
                 return image
+            if self._net_guard.check_or_raise(context, image, expected_node=node):
+                continue
             time.sleep(0.4)
         return None
 
@@ -1778,34 +2314,61 @@ class DailyCollectCore(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
+        self._net_guard = _NetGuard(min_interval=2.5)
         steps = (
             ("do_free_summon", "免费圣约召唤", self._free_summon, True),
             ("do_reputation", "声望奖励", self._reputation, False),
             ("do_mail", "邮箱领奖", self._mail, False),
             ("do_pet_gift", "宠物礼物", self._pet_gift, False),
         )
+        reentries = 0
+        max_reentries = 2
 
-        for option, name, collect, check_summon_back in steps:
-            if context.tasker.stopping:
-                return False
-            if param.get(option, True) is False:
-                continue
+        try:
+            for option, name, collect, check_summon_back in steps:
+                if context.tasker.stopping:
+                    return False
+                if param.get(option, True) is False:
+                    continue
 
-            left_home = True
-            try:
-                msg, left_home = collect(context)
-                print(f"[DailyCollect] {name}：{msg}")
-            except Exception as exc:
-                print(f"[DailyCollect] {name}执行失败：{exc}")
+                while True:
+                    if context.tasker.stopping:
+                        return False
+                    left_home = True
+                    try:
+                        msg, left_home = collect(context)
+                        print(f"[DailyCollect] {name}：{msg}")
+                    except _NeedReenterHome:
+                        reentries += 1
+                        if reentries > max_reentries:
+                            print(f"[DailyCollect] 断线重进超过上限({max_reentries})，中止任务")
+                            return False
+                        print(
+                            f"[DailyCollect] 断线重连已回大厅，重试当前子项「{name}」"
+                            f"({reentries}/{max_reentries})..."
+                        )
+                        continue
+                    except _NetRecoveryFailed:
+                        raise
+                    except Exception as exc:
+                        print(f"[DailyCollect] {name}执行失败：{exc}")
 
-            if not self._back_to_home(
-                context,
-                back_first=left_home,
-                check_summon_back=check_summon_back,
-            ):
-                if not context.tasker.stopping:
-                    print("[DailyCollect] 未能确认返回大厅")
-                return False
+                    try:
+                        if not self._back_to_home(
+                            context,
+                            back_first=left_home,
+                            check_summon_back=check_summon_back,
+                        ):
+                            if not context.tasker.stopping:
+                                print("[DailyCollect] 未能确认返回大厅")
+                            return False
+                    except _NeedReenterHome:
+                        # 返回大厅途中已通过重连回到大厅，当前子项已完成，直接进入下一项
+                        print(f"[DailyCollect] 返回大厅途中触发断线重连，已回到大厅，继续后续子项")
+                    break
+        except _NetRecoveryFailed:
+            print("[DailyCollect] 网络断线恢复失败，已干净退出")
+            return False
 
         return not context.tasker.stopping
 
@@ -1821,8 +2384,11 @@ class DailyCollectCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
-            if recognize(context, node, _screencap(context)):
+            img = _screencap(context)
+            if recognize(context, node, img):
                 return True
+            if self._net_guard.check_or_raise(context, img, expected_node=node):
+                continue
             time.sleep(0.25)
         return False
 
@@ -1899,6 +2465,8 @@ class DailyCollectCore(CustomAction):
                 if _find_and_click(context, "OCR_DailySummonResultConfirm", img):
                     time.sleep(0.5)
                     return "已确认召唤结果"
+                if self._net_guard.check_or_raise(context, img):
+                    continue
             time.sleep(0.5)
         return "未确认召唤结果"
 
@@ -1991,6 +2559,8 @@ class DailyCollectCore(CustomAction):
                 self._click_box(context, claim_res.box)
                 handled = self._finish_rewards(context)
                 return ("已处理全部领取" if handled else "已点击全部领取（未见新弹窗）"), True
+            if self._net_guard.check_or_raise(context, img, expected_node="OCR_DailyMailReady"):
+                continue
             time.sleep(0.25)
         return "未确认进入邮箱或无全部领取按钮，跳过", True
 
@@ -2061,6 +2631,8 @@ class DailyCollectCore(CustomAction):
                         and not _check_visible(context, "OCR_DailyHomeOverlay", img)):
                     time.sleep(0.25)
                     return True
+                if self._net_guard.check_or_raise(context, img, expected_node="Find_DailyHome"):
+                    continue
                 time.sleep(0.25)
             if context.tasker.stopping:
                 return False

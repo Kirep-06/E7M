@@ -12,9 +12,39 @@
 
     "DailyCollect": {
         "action": "DoNothing",
-        "next": ["DailyCollectCore"],
+        "next": [
+            "DailyCollectCore",
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "NetRecoverDailyTitle"
+        ],
         "timeout": 10000,
         "on_error": ["DailyCollectHomeError"]
+    },
+    "NetRecoverDailyTitle": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "OCR_NetTitleScreen",
+                    "Find_NetLoginAnnouncement",
+                    "Find_NetAgreement"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "net_relogin_to_home"
+            }
+        },
+        "next": [
+            "DailyCollect"
+        ],
+        "on_error": [
+            "DailyCollectHomeError"
+        ],
+        "max_hit": 3
     },
     "DailyCollectCore": {
         "recognition": {

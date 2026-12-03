@@ -54,9 +54,11 @@
         "action": "DoNothing",
         "next": [
             "HomeFlag",
-            "LaunchGame",
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement",
-            "WaitAgreement"
+            "WaitAgreement",
+            "LaunchGame"
         ]
     },
     // 阶段1: 启动游戏 App（亚服 / 国际服包名）
@@ -69,6 +71,8 @@
         },
         "post_delay": 5000,
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement"
         ],
         "on_error": [
@@ -94,6 +98,8 @@
         },
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "CloseAnnouncement"
         ],
         "timeout": 120000
@@ -142,6 +148,8 @@
         },
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "CloseAnnouncement"
         ],
         "timeout": 1500,
@@ -162,6 +170,8 @@
         },
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "ClickScreenCenter"
         ],
         "timeout": 60000
@@ -180,6 +190,8 @@
             }
         },
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "CheckFriendPoints"
         ]
     },

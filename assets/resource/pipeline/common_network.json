@@ -1,0 +1,201 @@
+{
+    // ============================================================
+    // 全局网络波动与断线重连公共识别节点（亚服简体中文 1920×1080）
+    //   1. 纯识别节点（OCR_* / Find_*，action 均为 DoNothing），供 Python 守卫调用
+    //   2. 纯 Pipeline 弹窗处理节点（NetHandle*），供导航阶段 [JumpBack] 复用
+    // ============================================================
+
+    // ── 系统白框断线弹窗（例如：[10002] 网络出错，请确认后重试。）──
+    "OCR_NetSystemErrorPopup": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [360, 260, 1200, 480],
+                "expected": [
+                    "\\[\\d{4,6}\\].*(网络|连接|出错|错误|重试)",
+                    "网络出错|请确认后重试"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_NetSystemConfirmBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [920, 540, 580, 260],
+                "expected": [
+                    "^(确定|确认|重试)$"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // ── 游戏内断线 / 网络波动弹窗 ──
+    "OCR_NetInGameDisconnect": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [420, 220, 1080, 560],
+                "expected": [
+                    "与服务器的连接中断|与服务器断开连接|连接已断开|连接中断|网络不稳定|网络异常|连接超时|无法连接服务器|重新连接"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_NetPopupActionBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [520, 560, 880, 360],
+                "expected": [
+                    "^(点击关闭|确定|确认|重试|重新连接|关闭)$"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // ── 标题页 / 登录页识别（多特征 Or 组合）──
+    "OCR_NetTitleRepair": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1500, 0, 420, 200],
+                "expected": [
+                    "修复资源|补丁|清空缓存"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_NetTitleCopyright": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [300, 930, 1320, 150],
+                "expected": [
+                    "(?i)Smilegate|All Rights Reserved"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_NetTitleTapToStart": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [480, 680, 960, 280],
+                "expected": [
+                    "轻触画面|点击画面|点击屏幕|触碰画面|(?i)TAP TO START"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_NetTitleScreen": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "OCR_NetTitleRepair",
+                    "OCR_NetTitleCopyright",
+                    "OCR_NetTitleTapToStart"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // ── 登录流程模板纯识别节点（复用 startup.json 已有模板）──
+    "Find_NetLoginAnnouncement": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["login/LoginAnnouncement.png"],
+                "threshold": 0.6
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_NetLoginCancel": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["login/LoginCancel.png"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_NetAgreement": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["login/AgreementCheckbox.png"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_NetFriendPoints": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["home/friend_points_popup.png"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_NetFriendPointsClose": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["home/friend_points_close_btn.png"]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // ── 纯 Pipeline 导航期 [JumpBack] 断线弹窗处理（同帧校验正文与按钮）──
+    "NetHandleSystemPopup": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "OCR_NetSystemErrorPopup",
+                    "OCR_NetSystemConfirmBtn"
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 1200,
+        "max_hit": 5
+    },
+    "NetHandleInGamePopup": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "OCR_NetInGameDisconnect",
+                    "OCR_NetPopupActionBtn"
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 1200,
+        "max_hit": 5
+    }
+}

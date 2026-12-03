@@ -13,7 +13,10 @@
     "ArenaDaily": {
         "action": "DoNothing",
         "next": [
-            "CheckArenaHome"
+            "CheckArenaHome",
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "NetRecoverArenaTitle"
         ]
     },
 
@@ -27,7 +30,10 @@
         },
         "action": "DoNothing",
         "next": [
-            "ClickArenaIcon"
+            "ClickArenaIcon",
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "NetRecoverArenaTitle"
         ],
         "timeout": 10000,
         "on_error": [
@@ -59,7 +65,10 @@
         },
         "post_delay": 2000,
         "next": [
-            "ClickNormalArena"
+            "ClickNormalArena",
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "NetRecoverArenaTitle"
         ],
         "on_error": [
             "ArenaNavError"
@@ -92,11 +101,41 @@
             // 段位弹窗在 → 点关闭后 JumpBack 回来继续轮询
             "[JumpBack]ClickRankClose",
             // 无弹窗(或已关) → 切换 NPC 对战
-            "ClickNpcSwitch"
+            "ClickNpcSwitch",
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "NetRecoverArenaTitle"
         ],
         "on_error": [
             "ArenaNavError"
         ]
+    },
+
+    // 导航期被踢回标题/登录页时自动重连回大厅并重走竞技场入口
+    "NetRecoverArenaTitle": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "OCR_NetTitleScreen",
+                    "Find_NetLoginAnnouncement",
+                    "Find_NetAgreement"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "net_relogin_to_home"
+            }
+        },
+        "next": [
+            "ArenaDaily"
+        ],
+        "on_error": [
+            "ArenaNavError"
+        ],
+        "max_hit": 3
     },
 
     // 段位变化弹窗关闭(进入普通竞技场后可能弹出)
@@ -171,6 +210,34 @@
     },
 
     // ── 模板识别节点(由 Python run_recognition 调用) ──────
+    // 断线重连回大厅后重进竞技场导航用纯识别节点
+    "Find_ArenaIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["arena/arena_icon.png"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_NormalArenaEntry": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["arena/normal_arena_entry.png"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_RankClose": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["arena/rank_close_btn.png"]
+            }
+        },
+        "action": "DoNothing"
+    },
     // NPC 对战页标志:切换按钮只有该页面有,用于判定"已回到 NPC 列表页"
     "Find_NpcSwitch": {
         "recognition": {
