@@ -1189,6 +1189,8 @@ class ArenaCore(CustomAction):
 
 COVENANT_PRICE = 184_000
 MYSTIC_PRICE = 280_000
+COVENANT_UNIT = 5
+MYSTIC_UNIT = 50
 REFRESH_STONE_COST = 3
 
 
@@ -1197,16 +1199,173 @@ class SecretShopCore(CustomAction):
     """
     秘密商店刷书签核心循环（需先进入秘密商店界面）：
       1. 扫描上半屏，发现圣约书签/神秘奖牌即按相对偏移点击购买并确认
-      2. 上滑列表露出下半屏，再次扫描（本轮已买项去重）
-      3. 点击刷新并确认，计数 +1，直到达到刷新上限或资源不足/手动停止
-      4. 全程自动关闭「派遣任务完成」打断弹窗，结束时输出结算统计
+      2. 可选检测 85 级传说装备（红装），命中即停止刷新并通知用户手动操作
+      3. 上滑列表露出下半屏，再次扫描（本轮已买项去重）并检测 85 级传说装备
+      4. 点击刷新并确认，计数 +1，直到达到刷新上限或资源不足/手动停止
+      5. 全程通过 MFA 日志区实时播报刷新进度、购入商品统计与最终结算
     """
+
+    def _notify_ui(self, context: Context, html_msg: str) -> None:
+        """通过 Pipeline focus 将彩色统计消息实时推送到 MFA 任务日志面板。"""
+        try:
+            context.run_task(
+                "SecretShopNotify",
+                {
+                    "SecretShopNotify": {
+                        "action": "DoNothing",
+                        "focus": {
+                            "Node.Action.Starting": html_msg,
+                        },
+                    }
+                },
+            )
+        except Exception as e:
+            print(f"[SecretShop] UI 播报跳过: {e}")
+
+    @staticmethod
+    def _calc_totals(
+        refresh_count: int, covenant_count: int, mystic_count: int
+    ) -> tuple[int, int, int, int]:
+        total_stones = refresh_count * REFRESH_STONE_COST
+        covenant_qty = covenant_count * COVENANT_UNIT
+        mystic_qty = mystic_count * MYSTIC_UNIT
+        total_gold = covenant_count * COVENANT_PRICE + mystic_count * MYSTIC_PRICE
+        return total_stones, covenant_qty, mystic_qty, total_gold
+
+    def _notify_purchase(
+        self,
+        context: Context,
+        item_name: str,
+        item_color: str,
+        refresh_count: int,
+        max_refresh: int,
+        covenant_count: int,
+        mystic_count: int,
+    ) -> None:
+        _, cov_qty, mys_qty, total_gold = self._calc_totals(
+            refresh_count, covenant_count, mystic_count
+        )
+        self._notify_ui(
+            context,
+            f'<span style="color:{item_color};"><b>[秘密商店]</b> 购入 <b>{item_name}</b>'
+            f" | 已刷 {refresh_count}/{max_refresh} 次"
+            f" | 累计：圣约 {covenant_count} 次({cov_qty}个)、神秘 {mystic_count} 次({mys_qty}个)"
+            f" | 金币 {total_gold:,}</span>",
+        )
+
+    def _notify_progress(
+        self,
+        context: Context,
+        refresh_count: int,
+        max_refresh: int,
+        covenant_count: int,
+        mystic_count: int,
+    ) -> None:
+        total_stones, cov_qty, mys_qty, total_gold = self._calc_totals(
+            refresh_count, covenant_count, mystic_count
+        )
+        self._notify_ui(
+            context,
+            f'<span style="color:#455a64;">[秘密商店] 进度 {refresh_count}/{max_refresh} 次'
+            f"（耗石 {total_stones}）"
+            f" | 圣约 {covenant_count} 次({cov_qty}个) / 神秘 {mystic_count} 次({mys_qty}个)"
+            f" | 预计金币 {total_gold:,}</span>",
+        )
+
+    @staticmethod
+    def _has_legendary_red_border(
+        img, x: int, y: int, w: int, h: int
+    ) -> bool:
+        """在 HSV 空间校验装备图标区域是否存在高饱和传说红色边框。"""
+        if img is None or getattr(img, "ndim", 0) < 3:
+            return False
+        img_h, img_w = img.shape[:2]
+        x0 = max(0, int(x))
+        y0 = max(0, int(y))
+        x1 = min(img_w, int(x + w))
+        y1 = min(img_h, int(y + h))
+        if x1 - x0 < 30 or y1 - y0 < 30:
+            return False
+
+        patch = img[y0:y1, x0:x1]
+        hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+        mask_low = cv2.inRange(hsv, (0, 125, 110), (10, 255, 255))
+        mask_high = cv2.inRange(hsv, (170, 125, 110), (179, 255, 255))
+        red_mask = cv2.bitwise_or(mask_low, mask_high)
+
+        red_pixels = int(cv2.countNonZero(red_mask))
+        total_pixels = patch.shape[0] * patch.shape[1]
+        ratio = red_pixels / max(1, total_pixels)
+        return red_pixels >= 220 and 0.035 <= ratio <= 0.65
+
+    @staticmethod
+    def _iter_reco_boxes(result) -> list[tuple[int, int, int, int]]:
+        """提取识别结果中所有命中的矩形框（兼容 filtered_results 与 best_result）。"""
+        if result is None or not result.hit:
+            return []
+        boxes: list[tuple[int, int, int, int]] = []
+        filtered = getattr(result, "filtered_results", None) or []
+        for item in filtered:
+            box = getattr(item, "box", None)
+            if box is not None:
+                boxes.append(tuple(box))
+        if not boxes and getattr(result, "best_result", None) is not None:
+            box = getattr(result.best_result, "box", None)
+            if box is not None:
+                boxes.append(tuple(box))
+        return boxes
+
+    def _detect_85_red_equip(
+        self, context: Context, img
+    ) -> tuple[bool, str]:
+        """
+        检测当前货架是否存在未售罄的 85 级传说装备（红装）：
+          - 路径 1：右侧价格 OCR 命中 1,400,000 + 同行左侧图标区命中传说红框
+          - 路径 2：左侧图标列 OCR 命中角标 85 + 对应装备图标区命中传说红框
+        """
+        if img is None:
+            return False, ""
+
+        # 路径 1：固定售价 1,400,000 + 传说红框交叉验证
+        price_res = context.run_recognition("OCR_ShopEquipRedPrice", img)
+        for bx, by, bw, bh in self._iter_reco_boxes(price_res):
+            icon_box = (
+                780,
+                max(0, by - 95),
+                220,
+                min(1080 - max(0, by - 95), bh + 130),
+            )
+            if self._is_row_sold_out(context, img, icon_box):
+                continue
+            if self._has_legendary_red_border(img, *icon_box):
+                return True, f"价格 1,400,000 + 传说红框 (y={by})"
+
+        # 路径 2：图标左上角等级 85 角标 + 传说红框交叉验证
+        lv_res = context.run_recognition("OCR_ShopEquipLevel85", img)
+        for bx, by, bw, bh in self._iter_reco_boxes(lv_res):
+            if bw > 90 or bh > 70:
+                continue
+            ix = max(0, bx - 20)
+            iy = max(0, by - 20)
+            iw = min(1920 - ix, 155)
+            ih = min(1080 - iy, 155)
+            icon_box = (ix, iy, iw, ih)
+            if self._is_row_sold_out(context, img, icon_box):
+                continue
+            if self._has_legendary_red_border(img, *icon_box):
+                return True, f"等级 85 角标 + 传说红框 (y={by})"
+
+        return False, ""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         max_refresh = max(0, int(param.get("max_refresh", 100)))
         buy_covenant = bool(param.get("buy_covenant", True))
         buy_mystic = bool(param.get("buy_mystic", True))
+        stop_on_85_red_equip = bool(param.get("stop_on_85_red_equip", True))
+        progress_interval = max(1, int(param.get("progress_interval", 5)))
+        if max_refresh <= 10:
+            progress_interval = 1
         auto_restart_dispatch = bool(param.get("auto_restart_dispatch", True))
         back_to_home = bool(param.get("back_to_home", True))
         buy_offset_x = int(param.get("buy_offset_x", 800))
@@ -1215,12 +1374,22 @@ class SecretShopCore(CustomAction):
         print(
             f"[SecretShop] 启动: max_refresh={max_refresh}, "
             f"covenant={buy_covenant}, mystic={buy_mystic}, "
+            f"stop_on_85_red_equip={stop_on_85_red_equip}, "
             f"dispatch={auto_restart_dispatch}"
+        )
+        self._notify_ui(
+            context,
+            f'<span style="color:#1565c0;"><b>[秘密商店]</b> 启动：目标刷新 {max_refresh} 次'
+            f" | 圣约 {'✓' if buy_covenant else '✗'}"
+            f" / 神秘 {'✓' if buy_mystic else '✗'}"
+            f" / 85红装提醒 {'✓' if stop_on_85_red_equip else '✗'}</span>",
         )
 
         refresh_count = 0
         covenant_count = 0
         mystic_count = 0
+        found_85_red_equip = False
+        red_equip_reason = ""
         aborted = False
         net_failed = False
         reentries = 0
@@ -1264,7 +1433,7 @@ class SecretShopCore(CustomAction):
                         ):
                             continue
 
-                    c_inc, m_inc, ok, _ = self._scan_and_buy(
+                    c_inc, m_inc, ok, top_latest_img = self._scan_and_buy(
                         context,
                         buy_covenant=buy_covenant,
                         buy_mystic=buy_mystic,
@@ -1274,13 +1443,51 @@ class SecretShopCore(CustomAction):
                         buy_offset_y=buy_offset_y,
                         img=img,
                     )
-                    covenant_count += c_inc
-                    mystic_count += m_inc
+                    if c_inc > 0:
+                        covenant_count += c_inc
+                        self._notify_purchase(
+                            context,
+                            f"圣约书签 ×{c_inc * COVENANT_UNIT}",
+                            "#2e7d32",
+                            refresh_count,
+                            max_refresh,
+                            covenant_count,
+                            mystic_count,
+                        )
+                    if m_inc > 0:
+                        mystic_count += m_inc
+                        self._notify_purchase(
+                            context,
+                            f"神秘奖牌 ×{m_inc * MYSTIC_UNIT}",
+                            "#7b1fa2",
+                            refresh_count,
+                            max_refresh,
+                            covenant_count,
+                            mystic_count,
+                        )
                     if not ok:
                         if not context.tasker.stopping:
                             aborted = True
                             print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
                         break
+
+                    if stop_on_85_red_equip and not context.tasker.stopping:
+                        equip_img = top_latest_img
+                        if equip_img is None:
+                            equip_img = _screencap(context)
+                            if auto_restart_dispatch:
+                                _, equip_img = self._handle_dispatch_popup(context, equip_img)
+                        hit_red, reason = self._detect_85_red_equip(context, equip_img)
+                        if hit_red:
+                            found_85_red_equip = True
+                            red_equip_reason = reason
+                            print(f"[SecretShop] 上半屏发现 85 级传说装备（{reason}），停止刷新等待用户操作")
+                            self._notify_ui(
+                                context,
+                                '<span style="color:#d84315;"><b>[秘密商店] 发现 85 级传说装备（上半屏）！'
+                                "已停止刷新并停留在当前界面，请在游戏中查看并决定是否购买。</b></span>",
+                            )
+                            break
 
                     if context.tasker.stopping:
                         break
@@ -1317,13 +1524,52 @@ class SecretShopCore(CustomAction):
                         buy_offset_y=buy_offset_y,
                         img=img,
                     )
-                    covenant_count += c_inc
-                    mystic_count += m_inc
+                    if c_inc > 0:
+                        covenant_count += c_inc
+                        self._notify_purchase(
+                            context,
+                            f"圣约书签 ×{c_inc * COVENANT_UNIT}",
+                            "#2e7d32",
+                            refresh_count,
+                            max_refresh,
+                            covenant_count,
+                            mystic_count,
+                        )
+                    if m_inc > 0:
+                        mystic_count += m_inc
+                        self._notify_purchase(
+                            context,
+                            f"神秘奖牌 ×{m_inc * MYSTIC_UNIT}",
+                            "#7b1fa2",
+                            refresh_count,
+                            max_refresh,
+                            covenant_count,
+                            mystic_count,
+                        )
                     if not ok:
                         if not context.tasker.stopping:
                             aborted = True
                             print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
                         break
+
+                    if stop_on_85_red_equip and not context.tasker.stopping:
+                        equip_img = latest_img
+                        if equip_img is None:
+                            equip_img = _screencap(context)
+                            if auto_restart_dispatch:
+                                _, equip_img = self._handle_dispatch_popup(context, equip_img)
+                            latest_img = equip_img
+                        hit_red, reason = self._detect_85_red_equip(context, equip_img)
+                        if hit_red:
+                            found_85_red_equip = True
+                            red_equip_reason = reason
+                            print(f"[SecretShop] 下半屏发现 85 级传说装备（{reason}），停止刷新等待用户操作")
+                            self._notify_ui(
+                                context,
+                                '<span style="color:#d84315;"><b>[秘密商店] 发现 85 级传说装备（下半屏）！'
+                                "已停止刷新并停留在当前界面，请在游戏中查看并决定是否购买。</b></span>",
+                            )
+                            break
 
                     # ── 判断是否已达刷新上限 ──
                     if refresh_count >= max_refresh:
@@ -1348,6 +1594,17 @@ class SecretShopCore(CustomAction):
                         f"[SecretShop] 第 {refresh_count}/{max_refresh} 次刷新完成 "
                         f"(圣约={covenant_count}, 神秘={mystic_count})"
                     )
+                    if (
+                        refresh_count % progress_interval == 0
+                        or refresh_count == max_refresh
+                    ):
+                        self._notify_progress(
+                            context,
+                            refresh_count,
+                            max_refresh,
+                            covenant_count,
+                            mystic_count,
+                        )
                 except _NeedReenterHome:
                     refreshed_img = None
                     reentries += 1
@@ -1372,17 +1629,47 @@ class SecretShopCore(CustomAction):
             net_failed = True
             print("[SecretShop] 网络断线恢复失败，已干净退出")
         finally:
-            total_stones = refresh_count * REFRESH_STONE_COST
-            total_gold = (
-                covenant_count * COVENANT_PRICE + mystic_count * MYSTIC_PRICE
+            total_stones, cov_qty, mys_qty, total_gold = self._calc_totals(
+                refresh_count, covenant_count, mystic_count
             )
+            if found_85_red_equip:
+                status_text = "发现 85 级传说装备（已停留在商店）"
+                status_color = "#d84315"
+            elif context.tasker.stopping:
+                status_text = "手动停止"
+                status_color = "#616161"
+            elif aborted:
+                status_text = "资源不足或异常提前结束"
+                status_color = "crimson"
+            else:
+                status_text = "已完成全部刷新"
+                status_color = "#1b5e20"
+
             print("========== [SecretShop] 结算 ==========")
-            print(f"刷新次数: {refresh_count} 次 (消耗天空石: {total_stones})")
-            print(f"圣约书签: {covenant_count} 次 | 神秘奖牌: {mystic_count} 次")
+            print(f"结束状态: {status_text}" + (f" ({red_equip_reason})" if red_equip_reason else ""))
+            print(f"刷新次数: {refresh_count}/{max_refresh} 次 (消耗天空石: {total_stones})")
+            print(
+                f"圣约书签: {covenant_count} 次 ({cov_qty} 个) | "
+                f"神秘奖牌: {mystic_count} 次 ({mys_qty} 个)"
+            )
             print(f"预计消耗金币: {total_gold:,}")
             print("======================================")
 
-        if back_to_home and not net_failed and not context.tasker.stopping:
+            self._notify_ui(
+                context,
+                f'<span style="color:{status_color};"><b>[秘密商店结算]</b> {status_text}'
+                f" | 已刷 {refresh_count}/{max_refresh} 次（耗石 {total_stones}）"
+                f" | 圣约书签 {covenant_count} 次({cov_qty}个)"
+                f" | 神秘奖牌 {mystic_count} 次({mys_qty}个)"
+                f" | 预计金币 {total_gold:,}</span>",
+            )
+
+        if (
+            back_to_home
+            and not found_85_red_equip
+            and not net_failed
+            and not context.tasker.stopping
+        ):
             self._back_to_home(context)
 
         return not aborted
