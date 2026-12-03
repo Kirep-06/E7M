@@ -1,0 +1,195 @@
+{
+    "OCR_BattleNetworkPopup": {
+        "recognition": {
+            "type": "Or",
+            "param": {"any_of": ["OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"]}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleMentionLeif": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [485, 350, 950, 270], "expected": "生命之叶|叶子"}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleMentionSkystone": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [485, 350, 950, 270], "expected": "天空石"}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleStaminaPopup": {
+        "recognition": {"type": "OCR", "param": {"roi": [510, 265, 900, 265], "expected": "体力不足|补充体力|恢复体力|体力[购購]买"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleRefillLeif": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 535, 950, 310], "expected": "^(?:使用|消耗)?\\s*(?:\\d+\\s*)?(?:个\\s*)?(?:生命之叶|叶子)(?:\\s*[×xX]?\\s*\\d+)?(?:补充(?:体力)?)?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleRefillSkystone": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 535, 950, 310], "expected": "^(?:使用|消耗)?\\s*(?:\\d+\\s*)?(?:个\\s*)?天空石(?:\\s*[×xX]?\\s*\\d+)?(?:补充(?:体力)?)?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleSpendLeif": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 350, 950, 270], "expected": "^(?:是否|要)?\\s*(?:使用|消耗)\\s*(?:\\d+\\s*)?(?:个\\s*)?(?:生命之叶|叶子)\\s*(?:来)?(?:恢复|补充|购买)\\s*(?:\\d+\\s*点?\\s*)?体力[？?。]?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleSpendSkystone": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 350, 950, 270], "expected": "^(?:是否|要)?\\s*(?:使用|消耗)\\s*(?:\\d+\\s*)?(?:个\\s*)?天空石\\s*(?:来)?(?:恢复|补充|购买)\\s*(?:\\d+\\s*点?\\s*)?体力[？?。]?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleSpendDialog": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleSpendLeif", "OCR_BattleSpendSkystone"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePopupCancel": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 550, 620, 280], "expected": "^(取消|关闭|稍后|返回)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePopupConfirm": {
+        "recognition": {"type": "OCR", "param": {"roi": [865, 550, 570, 285], "expected": "^(确定|确认|补充|恢复)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleEquipmentFull": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 260, 950, 365], "expected": "(?:装备|饰品).{0,12}(?:已满|不足|超过上限|达到上限|没有空间)|无法再持有(?:更多)?装备"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleHeroFull": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 260, 950, 365], "expected": "(?:英雄|英雄栏).{0,12}(?:已满|不足|超过上限|达到上限|没有空间)|无法再持有(?:更多)?英雄"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleBagFull": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleEquipmentFull", "OCR_BattleHeroFull"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleBagDismiss": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 535, 950, 310], "expected": "^(取消|关闭|稍后|返回)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleClearBanner": {
+        "recognition": {"type": "OCR", "param": {"roi": [600, 300, 720, 260], "expected": "^(CLEAR|VICTORY|DEFEAT|胜利|失败)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleResultTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [1500, 20, 400, 120], "expected": "^获得的道具$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleRetry": {
+        "recognition": {"type": "OCR", "param": {"roi": [1480, 920, 420, 140], "expected": "^(重新进行|再试一次|再来一次|再次挑战|重新挑战|再次战斗)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleGoLobby": {
+        "recognition": {"type": "OCR", "param": {"roi": [260, 920, 260, 140], "expected": "^大厅$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleResultConfirm": {
+        "recognition": {"type": "OCR", "param": {"roi": [1550, 920, 320, 130], "expected": "^(确认|确定|完成|返回)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleSettlement": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleRetry", "OCR_BattleGoLobby", {"recognition": {"type": "And", "param": {"all_of": ["OCR_BattleResultTitle", "OCR_BattleResultConfirm"], "box_index": 1}}}]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetUnavailable": {
+        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(未设置宠物|未编入宠物|没有宠物|未编组宠物|未选择宠物|未解锁重复战斗)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetProgress": {
+        "recognition": {"type": "OCR", "param": {"roi": [1320, 10, 590, 290], "expected": "^(?:重复|连续)战斗(?:进度|次数)?\\s*[:：]?\\s*\\d+\\s*/\\s*\\d+$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetOn": {
+        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:宠物)?(?:重复|连续)战斗\\s*[:：]?\\s*(?:已开启|已启用|开启中|启用中|ON)|(?:关闭|停用)(?:宠物)?(?:重复|连续)战斗)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetOff": {
+        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:宠物)?(?:重复|连续)战斗\\s*[:：]?\\s*(?:已关闭|已停用|未开启|未启用|OFF)|(?:开启|启用)(?:宠物)?(?:重复|连续)战斗)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetLimit": {
+        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:最大|预计)(?:重复|连续)?战斗次数|(?:宠物)?(?:重复|连续)战斗(?:次数|上限)|(?:重复|连续)次数上限)\\s*[:：]?\\s*[1-9]\\d*\\s*次?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetFinished": {
+        "recognition": {"type": "OCR", "param": {"roi": [450, 185, 1020, 350], "expected": "^(?:宠物)?(?:重复|连续)战斗\\s*(?:已)?(?:结束|完成|终止|中断)[！!。]?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetCompletedCount": {
+        "recognition": {"type": "OCR", "param": {"roi": [480, 345, 960, 360], "expected": "^(?:(?:已完成|累计完成|实际完成|完成)(?:战斗)?(?:次数|场次)?|实际战斗次数)\\s*[:：]?\\s*\\d+\\s*(?:次|场)?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePetFinishConfirm": {
+        "recognition": {"type": "OCR", "param": {"roi": [800, 585, 620, 345], "expected": "^(确认|确定|完成|领取奖励|关闭)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleWaveCounter": {
+        "recognition": {"type": "OCR", "param": {"roi": [150, 0, 180, 65], "expected": "[1-9]\\s*/\\s*[1-9]"}},
+        "action": "DoNothing"
+    },
+
+    "Find_BattlePauseIcon": {
+        "recognition": {"type": "TemplateMatch", "param": {"roi": [1810, 5, 100, 85], "template": ["battle/pause_icon.png"], "threshold": 0.8}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleFieldText": {
+        "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(自动战斗|关闭自动战斗|开启自动战斗|暂停|跳过|SKIP|AUTO)$"}},
+        "action": "DoNothing"
+    },
+
+    "Find_BattleFieldIcon": {
+        "recognition": {"type": "TemplateMatch", "param": {"roi": [0, 0, 1920, 360], "template": ["arena/in_battle_icon.png"]}},
+        "action": "DoNothing"
+    },
+
+    "Find_BattleInProgress": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleWaveCounter", "Find_BattlePauseIcon", "OCR_BattleFieldText", "Find_BattleFieldIcon"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleAutoOff": {
+        "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(开启自动战斗|开始自动战斗|启用自动战斗)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleExitPopup": {
+        "recognition": {"type": "OCR", "param": {"roi": [485, 210, 950, 410], "expected": "^(?:暂停|(?:是否|确定要|要)(?:退出|放弃)(?:当前|本次)?战斗[？?]?)$|若放弃战斗"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleExitConfirm": {
+        "recognition": {"type": "OCR", "param": {"roi": [780, 340, 660, 490], "expected": "^(退出战斗|放弃战斗|结束|确定|确认)$"}},
+        "action": "DoNothing"
+    }
+}

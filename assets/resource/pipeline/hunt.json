@@ -1,0 +1,156 @@
+// 讨伐自动连刷流程（亚服简中 1920x1080）：
+//   主页(HomeFlag) -> 战斗 -> 讨伐 -> 选目标讨伐与难度 -> 队伍准备页 -> hunt_core 连刷 -> 返回主页
+{
+    "HuntDaily": {
+        "action": "DoNothing",
+        "timeout": 10000,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "HuntOpenBattle"],
+        "on_error": ["HuntNavFailed"]
+    },
+
+    "HuntOpenBattle": {
+        "recognition": {"type": "And", "param": {"all_of": ["HomeFlag", "OCR_HuntBattleEntry"], "box_index": 1}},
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 1200,
+        "timeout": 12000,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "HuntOpenHunt"],
+        "on_error": ["HuntNavFailed"]
+    },
+
+    "HuntOpenHunt": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_HuntBattleMenu", "OCR_HuntEntry"], "box_index": 1}},
+        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}},
+        "post_delay": 1200,
+        "timeout": 12000,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "HuntRun"],
+        "on_error": ["HuntNavFailed"]
+    },
+
+    "HuntRun": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_HuntList", "OCR_HuntPrepTitle"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "hunt_core",
+                "custom_action_param": {
+                    "hunt_type": "wyvern",
+                    "stage": 13,
+                    "max_runs": 10,
+                    "refill_mode": "none",
+                    "stop_on_full_bag": true,
+                    "pet_repeat": false
+                }
+            }
+        },
+        "on_error": ["HuntRunFailed"]
+    },
+
+    "HuntNavFailed": {
+        "action": "DoNothing",
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">讨伐导航失败，正在尝试返回主页</span>"},
+        "next": ["HuntNavReturnHome"]
+    },
+
+    "HuntNavReturnHome": {
+        "action": {"type": "Custom", "param": {"custom_action": "hunt_core", "custom_action_param": {"return_only": true}}},
+        "on_error": ["HuntRunFailed"]
+    },
+
+    "HuntRunFailed": {
+        "action": "DoNothing",
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">讨伐任务未完成，请检查当前界面与任务日志</span>"}
+    },
+
+    "OCR_HuntBattleEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 400, 290, 200], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntBattleMenu": {
+        "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^讨伐$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntHeader": {
+        "recognition": {"type": "OCR", "param": {"roi": [20, 190, 240, 130], "expected": "^讨伐$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntTypeEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [1530, 180, 380, 890], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|凯戴斯)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntList": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_HuntHeader", "OCR_HuntTypeEntry"], "box_index": 1}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntDifficultyRow": {
+        "recognition": {"type": "OCR", "param": {"roi": [1130, 190, 390, 720], "expected": "^讨伐地狱级$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntDifficultyList": {
+        "recognition": {"type": "OCR", "param": {"roi": [1130, 190, 390, 720], "expected": "^讨伐(?:中级|上级|地狱级|异界)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntPrepTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [60, 10, 260, 80], "expected": "^准备战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntPrepType": {
+        "recognition": {"type": "OCR", "param": {"roi": [1370, 95, 290, 75], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|凯戴斯)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntPrepDifficulty": {
+        "recognition": {"type": "OCR", "param": {"roi": [1370, 160, 260, 70], "expected": "^讨伐(?:中级|上级|地狱级|异界)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntQuickBattleButton": {
+        "recognition": {"type": "OCR", "param": {"roi": [1420, 930, 400, 120], "expected": "^快速战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntStartButton": {
+        "recognition": {"type": "OCR", "param": {"roi": [1420, 930, 440, 120], "expected": "^(战斗开始|开始战斗|开始|出战)(?:\\s*[×xX]?\\s*\\d+)?$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_HuntReturned": {
+        "recognition": {
+            "type": "Or",
+            "param": {"any_of": ["OCR_HuntList", "OCR_HuntPrepTitle", "OCR_HuntStartButton"]}
+        },
+        "action": "DoNothing"
+    },
+
+    "HuntClickType": {
+        "action": {"type": "Click", "param": {"target": true}}
+    },
+
+    "HuntClickDifficulty": {
+        "action": {"type": "Click", "param": {"target": true}}
+    },
+
+    "HuntToggleNormalBattle": {
+        "action": {"type": "Click", "param": {"target": [1855, 975, 1, 1]}}
+    },
+
+    "HuntScrollTypesDown": {
+        "action": {"type": "Swipe", "param": {"begin": [1720, 860, 1, 1], "end": [1720, 320, 1, 1], "duration": 450}}
+    },
+
+    "HuntScrollTypesUp": {
+        "action": {"type": "Swipe", "param": {"begin": [1720, 320, 1, 1], "end": [1720, 860, 1, 1], "duration": 450}}
+    }
+}
