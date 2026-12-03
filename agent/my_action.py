@@ -1192,6 +1192,7 @@ MYSTIC_PRICE = 280_000
 COVENANT_UNIT = 5
 MYSTIC_UNIT = 50
 REFRESH_STONE_COST = 3
+SHOP_RED_CLOSE_KERNEL = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
 
 
 @AgentServer.custom_action("secret_shop_core")
@@ -1240,22 +1241,31 @@ class SecretShopCore(CustomAction):
     def _notify_purchase(
         self,
         context: Context,
-        item_name: str,
-        item_color: str,
+        covenant_inc: int,
+        mystic_inc: int,
         refresh_count: int,
         max_refresh: int,
         covenant_count: int,
         mystic_count: int,
     ) -> None:
+        purchases = []
+        if covenant_inc:
+            purchases.append(
+                f'<b style="color:#2e7d32;">圣约书签 ×{covenant_inc * COVENANT_UNIT}</b>'
+            )
+        if mystic_inc:
+            purchases.append(
+                f'<b style="color:#7b1fa2;">神秘奖牌 ×{mystic_inc * MYSTIC_UNIT}</b>'
+            )
         _, cov_qty, mys_qty, total_gold = self._calc_totals(
             refresh_count, covenant_count, mystic_count
         )
         self._notify_ui(
             context,
-            f'<span style="color:{item_color};"><b>[秘密商店]</b> 购入 <b>{item_name}</b>'
+            f"<b>[秘密商店]</b> 购入 {' / '.join(purchases)}"
             f" | 已刷 {refresh_count}/{max_refresh} 次"
             f" | 累计：圣约 {covenant_count} 次({cov_qty}个)、神秘 {mystic_count} 次({mys_qty}个)"
-            f" | 金币 {total_gold:,}</span>",
+            f" | 金币 {total_gold:,}",
         )
 
     def _notify_progress(
@@ -1278,11 +1288,10 @@ class SecretShopCore(CustomAction):
         )
 
     @staticmethod
-    def _find_legendary_red_boxes(img) -> list[tuple[int, int, int, int]]:
-        """
-        低开销 HSV 预筛：单次扫描商品图标列，提取满足边缘红色连续性的传说装备候选框。
-        常规无红装货架耗时 < 1ms，直接跳过后续全部装备 OCR。
-        """
+    def _find_legendary_red_boxes(
+        context: Context, img
+    ) -> list[tuple[int, int, int, int]]:
+        """扫描商品图标列，提取满足红色边缘覆盖率的候选框。"""
         if img is None or getattr(img, "ndim", 0) < 3:
             return []
         img_h, img_w = img.shape[:2]
@@ -1293,50 +1302,67 @@ class SecretShopCore(CustomAction):
 
         col_patch = img[col_y0:col_y1, col_x0:col_x1]
         hsv = cv2.cvtColor(col_patch, cv2.COLOR_BGR2HSV)
-        mask_low = cv2.inRange(hsv, (0, 130, 110), (10, 255, 255))
+        red_mask = cv2.inRange(hsv, (0, 130, 110), (10, 255, 255))
         mask_high = cv2.inRange(hsv, (170, 130, 110), (179, 255, 255))
-        red_mask = cv2.bitwise_or(mask_low, mask_high)
+        cv2.bitwise_or(red_mask, mask_high, dst=red_mask)
 
-        if int(cv2.countNonZero(red_mask)) < 180:
+        # 单个候选至少需要 220 个原始红色像素，整列不足时可跳过闭运算。
+        if cv2.countNonZero(red_mask) < 220:
             return []
 
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
-        closed = cv2.morphologyEx(red_mask, cv2.MORPH_CLOSE, kernel)
+        closed = cv2.morphologyEx(red_mask, cv2.MORPH_CLOSE, SHOP_RED_CLOSE_KERNEL)
         contours, _ = cv2.findContours(
             closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
         )
 
         candidates: list[tuple[int, int, int, int]] = []
         for cnt in contours:
+            if context.tasker.stopping:
+                return []
             rx, ry, rw, rh = cv2.boundingRect(cnt)
             if not (65 <= rw <= 190 and 65 <= rh <= 190):
                 continue
             sub_mask = red_mask[ry : ry + rh, rx : rx + rw]
-            red_pixels = int(cv2.countNonZero(sub_mask))
-            ratio = red_pixels / max(1, rw * rh)
+            red_pixels = cv2.countNonZero(sub_mask)
+            ratio = red_pixels / (rw * rh)
             if red_pixels < 220 or not (0.04 <= ratio <= 0.60):
                 continue
 
             # 校验四条边带的红色连续性（至少 2 条边覆盖率 >= 22%，过滤普通红底小图案）
             band = max(8, min(14, rw // 6, rh // 6))
-            edges = (
-                sub_mask[:band, :],
-                sub_mask[-band:, :],
-                sub_mask[:, :band],
-                sub_mask[:, -band:],
+            horizontal_area = band * rw
+            vertical_area = band * rh
+            red_edges = (
+                int(cv2.countNonZero(sub_mask[:band, :]) / horizontal_area >= 0.22)
+                + int(cv2.countNonZero(sub_mask[-band:, :]) / horizontal_area >= 0.22)
             )
-            red_edges = sum(
-                1
-                for e in edges
-                if int(cv2.countNonZero(e)) / max(1, e.shape[0] * e.shape[1]) >= 0.22
-            )
-            if red_edges < 2:
-                continue
-
-            candidates.append((col_x0 + rx, col_y0 + ry, rw, rh))
+            if (
+                red_edges < 2
+                and cv2.countNonZero(sub_mask[:, :band]) / vertical_area >= 0.22
+            ):
+                red_edges += 1
+            if (
+                red_edges == 1
+                and cv2.countNonZero(sub_mask[:, -band:]) / vertical_area >= 0.22
+            ):
+                red_edges += 1
+            if red_edges == 2:
+                candidates.append((col_x0 + rx, col_y0 + ry, rw, rh))
 
         candidates.sort(key=lambda b: b[1])
         return candidates
+
+    @staticmethod
+    def _check_shop_ocr_crop(
+        context: Context, node: str, img, x: int, y: int, width: int, height: int
+    ) -> bool:
+        """状态和装备 OCR 只需要命中结果，直接传入原有 ROI 的像素。"""
+        if context.tasker.stopping:
+            return False
+        if img is None or width <= 0 or height <= 0:
+            return False
+        crop = img[y : y + height, x : x + width]
+        return crop.size > 0 and _check_visible(context, node, crop)
 
     def _is_equip_row_sold_out(
         self, context: Context, img, icon_box: tuple[int, int, int, int]
@@ -1347,18 +1373,9 @@ class SecretShopCore(CustomAction):
         ry = max(0, iy - 8)
         rw = min(440, 1920 - rx)
         rh = min(1080 - ry, ih + 24)
-        override = {
-            "OCR_ShopRowStatus": {
-                "recognition": {
-                    "type": "OCR",
-                    "param": {
-                        "roi": [rx, ry, rw, rh],
-                    },
-                }
-            }
-        }
-        result = context.run_recognition("OCR_ShopRowStatus", img, override)
-        return result is not None and result.hit
+        return self._check_shop_ocr_crop(
+            context, "OCR_ShopRowStatus", img, rx, ry, rw, rh
+        )
 
     def _detect_85_red_equip(
         self, context: Context, img
@@ -1371,30 +1388,18 @@ class SecretShopCore(CustomAction):
              - 或同行右侧小 ROI 整串命中价格 1,400,000
           3. 确认命中后最后再检查该行未售罄
         """
-        candidates = self._find_legendary_red_boxes(img)
-        if not candidates:
-            return False, ""
-
+        candidates = self._find_legendary_red_boxes(context, img)
         for ix, iy, iw, ih in candidates:
+            if context.tasker.stopping:
+                return False, ""
             # 先查该图标左上角小 ROI 是否存在 85 等级角标
             lv_x = max(0, ix - 8)
             lv_y = max(0, iy - 8)
             lv_w = min(1920 - lv_x, max(64, iw // 2 + 16))
             lv_h = min(1080 - lv_y, max(54, ih // 2 + 12))
-            lv_res = context.run_recognition(
-                "OCR_ShopEquipLevel85",
-                img,
-                {
-                    "OCR_ShopEquipLevel85": {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {"roi": [lv_x, lv_y, lv_w, lv_h]},
-                        }
-                    }
-                },
-            )
-            matched_reason = ""
-            if lv_res is not None and lv_res.hit:
+            if self._check_shop_ocr_crop(
+                context, "OCR_ShopEquipLevel85", img, lv_x, lv_y, lv_w, lv_h
+            ):
                 matched_reason = f"传说红框 + 等级 85 角标 (y={iy})"
             else:
                 # 角标漏识时兜底查该行右侧精确价格小 ROI（整串匹配 1,400,000）
@@ -1402,25 +1407,15 @@ class SecretShopCore(CustomAction):
                 pr_y = max(0, iy - 12)
                 pr_w = min(440, 1920 - pr_x)
                 pr_h = min(1080 - pr_y, ih + 36)
-                price_res = context.run_recognition(
-                    "OCR_ShopEquipRedPrice",
-                    img,
-                    {
-                        "OCR_ShopEquipRedPrice": {
-                            "recognition": {
-                                "type": "OCR",
-                                "param": {"roi": [pr_x, pr_y, pr_w, pr_h]},
-                            }
-                        }
-                    },
-                )
-                if price_res is not None and price_res.hit:
-                    matched_reason = f"传说红框 + 价格 1,400,000 (y={iy})"
-
-            if not matched_reason:
-                continue
+                if not self._check_shop_ocr_crop(
+                    context, "OCR_ShopEquipRedPrice", img, pr_x, pr_y, pr_w, pr_h
+                ):
+                    continue
+                matched_reason = f"传说红框 + 价格 1,400,000 (y={iy})"
             if self._is_equip_row_sold_out(context, img, (ix, iy, iw, ih)):
                 continue
+            if context.tasker.stopping:
+                return False, ""
             return True, matched_reason
 
         return False, ""
@@ -1458,6 +1453,7 @@ class SecretShopCore(CustomAction):
         mystic_count = 0
         found_85_red_equip = False
         red_equip_reason = ""
+        red_equip_position = ""
         completed_all = False
         aborted = False
         net_failed = False
@@ -1486,21 +1482,23 @@ class SecretShopCore(CustomAction):
                     # ── 上半屏扫描（前 4 件商品）──
                     img = refreshed_img
                     refreshed_img = None
+                    # 刷新返回的帧已通过刷新按钮和断线弹窗校验。
                     if img is None:
                         img = _screencap(context)
                         if auto_restart_dispatch:
                             _, img = self._handle_dispatch_popup(context, img)
+                        if context.tasker.stopping:
+                            break
+                        if not _check_visible(context, "Find_ShopRefreshBtn", img):
+                            if self._net_guard.check_or_raise(
+                                context,
+                                img,
+                                expected_node="Find_ShopRefreshBtn",
+                                force=True,
+                            ):
+                                continue
                     if context.tasker.stopping:
                         break
-                    # 轻量模板门卫：刷新按钮不可见时才触发断线检测，正常态零 OCR 开销
-                    if not _check_visible(context, "Find_ShopRefreshBtn", img):
-                        if self._net_guard.check_or_raise(
-                            context,
-                            img,
-                            expected_node="Find_ShopRefreshBtn",
-                            force=True,
-                        ):
-                            continue
 
                     c_inc, m_inc, ok, top_latest_img = self._scan_and_buy(
                         context,
@@ -1512,23 +1510,13 @@ class SecretShopCore(CustomAction):
                         buy_offset_y=buy_offset_y,
                         img=img,
                     )
-                    if c_inc > 0:
-                        covenant_count += c_inc
+                    covenant_count += c_inc
+                    mystic_count += m_inc
+                    if c_inc or m_inc:
                         self._notify_purchase(
                             context,
-                            f"圣约书签 ×{c_inc * COVENANT_UNIT}",
-                            "#2e7d32",
-                            refresh_count,
-                            max_refresh,
-                            covenant_count,
-                            mystic_count,
-                        )
-                    if m_inc > 0:
-                        mystic_count += m_inc
-                        self._notify_purchase(
-                            context,
-                            f"神秘奖牌 ×{m_inc * MYSTIC_UNIT}",
-                            "#7b1fa2",
+                            c_inc,
+                            m_inc,
                             refresh_count,
                             max_refresh,
                             covenant_count,
@@ -1537,7 +1525,7 @@ class SecretShopCore(CustomAction):
                     if not ok:
                         if not context.tasker.stopping:
                             aborted = True
-                            print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
+                            print("[SecretShop] 购买流程异常或货架未恢复，提前结束")
                         break
 
                     pending_top_red_reason = ""
@@ -1590,23 +1578,13 @@ class SecretShopCore(CustomAction):
                         buy_offset_y=buy_offset_y,
                         img=img,
                     )
-                    if c_inc > 0:
-                        covenant_count += c_inc
+                    covenant_count += c_inc
+                    mystic_count += m_inc
+                    if c_inc or m_inc:
                         self._notify_purchase(
                             context,
-                            f"圣约书签 ×{c_inc * COVENANT_UNIT}",
-                            "#2e7d32",
-                            refresh_count,
-                            max_refresh,
-                            covenant_count,
-                            mystic_count,
-                        )
-                    if m_inc > 0:
-                        mystic_count += m_inc
-                        self._notify_purchase(
-                            context,
-                            f"神秘奖牌 ×{m_inc * MYSTIC_UNIT}",
-                            "#7b1fa2",
+                            c_inc,
+                            m_inc,
                             refresh_count,
                             max_refresh,
                             covenant_count,
@@ -1615,7 +1593,7 @@ class SecretShopCore(CustomAction):
                     if not ok:
                         if not context.tasker.stopping:
                             aborted = True
-                            print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
+                            print("[SecretShop] 购买流程异常或货架未恢复，提前结束")
                         break
 
                     if stop_on_85_red_equip and not context.tasker.stopping:
@@ -1629,28 +1607,16 @@ class SecretShopCore(CustomAction):
                         if hit_red:
                             found_85_red_equip = True
                             red_equip_reason = reason
-                            print(f"[SecretShop] 下半屏发现 85 级传说装备（{reason}），停止刷新等待用户操作")
-                            self._notify_ui(
-                                context,
-                                '<span style="color:#d84315;"><b>[秘密商店] 发现 85 级传说装备（下半屏）！'
-                                "已停止刷新并停留在当前界面，请在游戏中查看并决定是否购买。</b></span>",
-                            )
+                            red_equip_position = "下半屏"
                             break
                         if pending_top_red_reason:
                             # 滑回上半屏展示目标红装，避免用户还需手动翻页寻找
+                            if context.tasker.stopping:
+                                break
                             context.tasker.controller.post_swipe(1400, 300, 1400, 800, 220).wait()
-                            time.sleep(0.35)
                             found_85_red_equip = True
                             red_equip_reason = pending_top_red_reason
-                            print(
-                                f"[SecretShop] 已买齐本轮书签并回到上半屏，等待用户处理 85 级传说装备"
-                                f"（{pending_top_red_reason}）"
-                            )
-                            self._notify_ui(
-                                context,
-                                '<span style="color:#d84315;"><b>[秘密商店] 发现 85 级传说装备（上半屏）！'
-                                "已停止刷新并回到上半屏，请在游戏中查看并决定是否购买。</b></span>",
-                            )
+                            red_equip_position = "上半屏"
                             break
 
                     # ── 判断是否已达刷新上限 ──
@@ -1673,14 +1639,14 @@ class SecretShopCore(CustomAction):
                         break
 
                     refresh_count += 1
-                    print(
-                        f"[SecretShop] 第 {refresh_count}/{max_refresh} 次刷新完成 "
-                        f"(圣约={covenant_count}, 神秘={mystic_count})"
-                    )
                     if (
                         refresh_count % progress_interval == 0
                         or refresh_count == max_refresh
                     ):
+                        print(
+                            f"[SecretShop] 第 {refresh_count}/{max_refresh} 次刷新完成 "
+                            f"(圣约={covenant_count}, 神秘={mystic_count})"
+                        )
                         self._notify_progress(
                             context,
                             refresh_count,
@@ -1716,7 +1682,10 @@ class SecretShopCore(CustomAction):
                 refresh_count, covenant_count, mystic_count
             )
             if found_85_red_equip:
-                status_text = "发现 85 级传说装备（已停留在商店）"
+                status_text = (
+                    f"发现 85 级传说装备（{red_equip_position}），"
+                    "已停刷并留在商店，请在游戏中查看并决定是否购买"
+                )
                 status_color = "#d84315"
             elif context.tasker.stopping:
                 status_text = "手动停止"
@@ -1812,18 +1781,9 @@ class SecretShopCore(CustomAction):
         ry = max(0, icon_box[1] - 30)
         rw = max(10, min(520, 1920 - rx))
         rh = min(1080 - ry, icon_box[3] + 80)
-        override = {
-            "OCR_ShopRowStatus": {
-                "recognition": {
-                    "type": "OCR",
-                    "param": {
-                        "roi": [rx, ry, rw, rh],
-                    },
-                }
-            }
-        }
-        result = context.run_recognition("OCR_ShopRowStatus", img, override)
-        return result is not None and result.hit
+        return self._check_shop_ocr_crop(
+            context, "OCR_ShopRowStatus", img, rx, ry, rw, rh
+        )
 
     def _scan_and_buy(
         self,
@@ -1840,7 +1800,6 @@ class SecretShopCore(CustomAction):
         covenant_inc = 0
         mystic_inc = 0
         cur_img = _screencap(context) if img is None else img
-        frame_dirty = False
 
         if buy_covenant and not bought_flags["covenant"]:
             box = _find_box(context, "Find_ShopCovenant", cur_img)
@@ -1851,25 +1810,16 @@ class SecretShopCore(CustomAction):
                 else:
                     print("[SecretShop] 发现圣约书签，准备购买")
                     status, post_img = self._buy_item(
-                        context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch
+                        context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch, cur_img
                     )
                     if status == "abort":
                         return covenant_inc, mystic_inc, False, None
                     bought_flags["covenant"] = True
                     if status == "bought":
                         covenant_inc += 1
-                    if post_img is not None:
-                        cur_img = post_img
-                        frame_dirty = False
-                    else:
-                        frame_dirty = True
-                        if buy_mystic and not bought_flags["mystic"]:
-                            cur_img = _screencap(context)
-                            if auto_restart_dispatch:
-                                _, cur_img = self._handle_dispatch_popup(context, cur_img)
-                            if context.tasker.stopping:
-                                return covenant_inc, mystic_inc, False, None
-                            frame_dirty = False
+                    if post_img is None:
+                        return covenant_inc, mystic_inc, False, None
+                    cur_img = post_img
 
         if buy_mystic and not bought_flags["mystic"]:
             box = _find_box(context, "Find_ShopMystic", cur_img)
@@ -1880,20 +1830,18 @@ class SecretShopCore(CustomAction):
                 else:
                     print("[SecretShop] 发现神秘奖牌，准备购买")
                     status, post_img = self._buy_item(
-                        context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch
+                        context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch, cur_img
                     )
                     if status == "abort":
                         return covenant_inc, mystic_inc, False, None
                     bought_flags["mystic"] = True
                     if status == "bought":
                         mystic_inc += 1
-                    if post_img is not None:
-                        cur_img = post_img
-                        frame_dirty = False
-                    else:
-                        frame_dirty = True
+                    if post_img is None:
+                        return covenant_inc, mystic_inc, False, None
+                    cur_img = post_img
 
-        return covenant_inc, mystic_inc, True, (None if frame_dirty else cur_img)
+        return covenant_inc, mystic_inc, True, cur_img
 
     def _buy_item(
         self,
@@ -1902,11 +1850,12 @@ class SecretShopCore(CustomAction):
         offset_x: int,
         offset_y: int,
         auto_restart_dispatch: bool,
+        shelf_img,
     ) -> tuple[str, object | None]:
         """
         根据商品图标位置偏移点击该行购买按钮，并确认购买弹窗。
         返回 (status, reusable_img):
-          - "bought"   : 购买成功（弹窗关闭且商店恢复可操作/该行已售罄）
+          - "bought"   : 购买成功；提示遮挡超时则截图为空，由调用方保留购买统计并停刷
           - "sold_out" : 明确识别到该行已售罄，跳过继续
           - "abort"    : 未弹出确认窗且非售罄、弹窗无法关闭（可能金币不足）或收到停止信号
         """
@@ -2001,14 +1950,13 @@ class SecretShopCore(CustomAction):
                     pending_box = still_box
                     time.sleep(0.15)
                     break
-                # 先查轻量模板刷新按钮（确认弹窗已关闭且商店稳定，可直接复用该帧），未命中再兜底 OCR 售罄状态
-                if _check_visible(context, "Find_ShopRefreshBtn", after_img):
+                if _check_visible(
+                    context, "Find_ShopRefreshBtn", after_img
+                ) or self._is_row_sold_out(context, after_img, icon_box):
                     print("[SecretShop] 购买确认成功")
-                    return "bought", after_img
-                if self._is_row_sold_out(context, after_img, icon_box):
-                    print("[SecretShop] 购买确认成功")
-                    time.sleep(0.15)
-                    return "bought", None
+                    return "bought", self._wait_for_purchase_shelf(
+                        context, shelf_img, after_img, auto_restart_dispatch
+                    )
                 if self._net_guard.check_or_raise(
                     context, after_img, expected_node="Find_ShopRefreshBtn"
                 ):
@@ -2023,6 +1971,34 @@ class SecretShopCore(CustomAction):
             context.tasker.controller.post_press_key(KEY_BACK).wait()
             time.sleep(0.5)
         return "abort", None
+
+    def _wait_for_purchase_shelf(
+        self, context: Context, before_img, after_img, auto_restart_dispatch: bool
+    ):
+        """等待购入提示退场，再将无遮挡货架交给书签和红装识别。"""
+        # 提示蓝光横跨货架上方；取商品名称与价格之间的区域，避开售罄按钮。
+        toast_area = (slice(105, 245), slice(1250, 1450))
+        baseline = before_img[toast_area]
+        deadline = time.monotonic() + 4.0
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            if after_img is not None:
+                patch = after_img[toast_area]
+                if (
+                    patch.shape == baseline.shape
+                    and patch.size
+                    and cv2.norm(baseline, patch, cv2.NORM_L1) / patch.size <= 3.0
+                    and _check_visible(context, "Find_ShopRefreshBtn", after_img)
+                ):
+                    return after_img
+            time.sleep(0.15)
+            if context.tasker.stopping:
+                return None
+            after_img = _screencap(context)
+            if auto_restart_dispatch:
+                _, after_img = self._handle_dispatch_popup(context, after_img)
+        if not context.tasker.stopping:
+            print("[SecretShop] 购买后未恢复无遮挡货架，提前停止刷新")
+        return None
 
     def _refresh_shop(
         self,
@@ -2045,6 +2021,7 @@ class SecretShopCore(CustomAction):
             return frame[shelf_y0:shelf_y1, shelf_x0:shelf_x1]
 
         before_shelf = None
+        before_stones = None
         confirm_box = None
         dismissed_stale_confirm = False
         cur_img = initial_img
@@ -2091,6 +2068,10 @@ class SecretShopCore(CustomAction):
                     cur_img = None
                     time.sleep(0.2)
                     continue
+                before_stones = self._read_shop_skystones(context, cur_img)
+                if before_stones is None or before_stones < 3:
+                    print("[SecretShop] 刷新前天空石余额无法确认或不足 3，停止刷新")
+                    return None
                 before_shelf = shelf_snap.copy()
             if context.tasker.stopping:
                 return None
@@ -2123,7 +2104,7 @@ class SecretShopCore(CustomAction):
                 context, timeout_img, expected_node="Find_ShopRefreshBtn", force=True
             )
             return None
-        if before_shelf is None:
+        if before_shelf is None or before_stones is None:
             print("[SecretShop] 警告：确认弹窗已打开，缺少刷新前货架截图，停止刷新")
             return None
 
@@ -2166,12 +2147,13 @@ class SecretShopCore(CustomAction):
                 ):
                     previous_shelf = None
                 else:
-                    shelf_diff = float(cv2.absdiff(before_shelf, shelf).mean())
+                    # 截图为 uint8，用 L1 差值和直接计算均值，避免分配差分图。
+                    shelf_diff = cv2.norm(before_shelf, shelf, cv2.NORM_L1) / shelf.size
                     if shelf_diff < changed_threshold:
                         previous_shelf = None
                     else:
                         if previous_shelf is not None and (
-                            float(cv2.absdiff(previous_shelf, shelf).mean())
+                            cv2.norm(previous_shelf, shelf, cv2.NORM_L1) / shelf.size
                             <= stable_threshold
                         ):
                             # 接纳候选帧前确认无断线弹窗遮挡，防止把遮挡帧误判为新货架
@@ -2188,7 +2170,9 @@ class SecretShopCore(CustomAction):
                                     )
                                     recovery_extended = True
                                 continue
-                            return after_img
+                            # 确认框关闭后旧货架也可能短暂稳定，等扣款同步再接纳新帧。
+                            if self._read_shop_skystones(context, after_img) == before_stones - 3:
+                                return after_img
                         previous_shelf = shelf
             else:
                 previous_shelf = None
@@ -2214,12 +2198,18 @@ class SecretShopCore(CustomAction):
         if not context.tasker.stopping:
             if confirm_closed:
                 print(
-                    "[SecretShop] 警告：刷新确认后 12 秒内未检测到稳定的新货架，"
+                    "[SecretShop] 警告：刷新确认后未同时确认新货架稳定和扣除 3 颗天空石，"
                     f"最近一次货架平均像素差为 {shelf_diff:.2f}，停止刷新"
                 )
             else:
                 print("[SecretShop] 警告：刷新确认后 12 秒内未恢复商店界面，停止刷新")
         return None
+
+    @staticmethod
+    def _read_shop_skystones(context: Context, img) -> int | None:
+        text = _ocr_text(context, "OCR_ShopSkystoneBalance", img)
+        digits = re.sub(r"[^0-9]", "", text)
+        return int(digits) if digits else None
 
     def _is_at_home(self, context: Context, img) -> bool:
         return _check_visible(context, "HomeFlag", img) or _check_visible(
