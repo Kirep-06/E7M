@@ -819,6 +819,12 @@ class SecretShopCore(CustomAction):
         refresh_count = 0
         covenant_count = 0
         mystic_count = 0
+        aborted = False
+
+        # 若从已滚动过的商店直接启动，先上滑回顶，避免漏扫上半屏
+        if not context.tasker.stopping:
+            context.tasker.controller.post_swipe(1400, 300, 1400, 800, 300).wait()
+            time.sleep(0.5)
 
         try:
             while True:
@@ -844,7 +850,9 @@ class SecretShopCore(CustomAction):
                 covenant_count += c_inc
                 mystic_count += m_inc
                 if not ok:
-                    print("[SecretShop] 购买未完成（可能金币不足），提前结束")
+                    if not context.tasker.stopping:
+                        aborted = True
+                        print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
                     break
 
                 if context.tasker.stopping:
@@ -853,6 +861,9 @@ class SecretShopCore(CustomAction):
                 # ── 下滑列表露出下半屏（后 2 件商品）──
                 context.tasker.controller.post_swipe(1400, 750, 1400, 250, 300).wait()
                 time.sleep(0.8)
+
+                if context.tasker.stopping:
+                    break
 
                 if auto_restart_dispatch:
                     self._handle_dispatch_popup(context)
@@ -870,7 +881,9 @@ class SecretShopCore(CustomAction):
                 covenant_count += c_inc
                 mystic_count += m_inc
                 if not ok:
-                    print("[SecretShop] 购买未完成（可能金币不足），提前结束")
+                    if not context.tasker.stopping:
+                        aborted = True
+                        print("[SecretShop] 购买未完成（可能金币不足或界面异常），提前结束")
                     break
 
                 # ── 判断是否已达刷新上限 ──
@@ -883,7 +896,9 @@ class SecretShopCore(CustomAction):
 
                 # ── 执行刷新 ──
                 if not self._refresh_shop(context, auto_restart_dispatch):
-                    print("[SecretShop] 刷新失败（可能天空石不足或界面异常），提前结束")
+                    if not context.tasker.stopping:
+                        aborted = True
+                        print("[SecretShop] 刷新失败（可能天空石不足或界面异常），提前结束")
                     break
 
                 refresh_count += 1
@@ -905,7 +920,7 @@ class SecretShopCore(CustomAction):
         if back_to_home and not context.tasker.stopping:
             self._back_to_home(context)
 
-        return True
+        return not aborted
 
     def _handle_dispatch_popup(self, context: Context) -> bool:
         """检测并关闭派遣任务完成弹窗，返回是否处理过弹窗。"""
@@ -924,10 +939,10 @@ class SecretShopCore(CustomAction):
     def _is_row_sold_out(
         self, context: Context, img, icon_box: tuple[int, int, int, int]
     ) -> bool:
-        """通过动态 ROI OCR 检测该行商品右侧是否已显示「购买完成 / 售罄 / 0/1」。"""
-        rx = min(1900, icon_box[0] + 120)
+        """通过动态 ROI OCR 检测该行右侧购买区是否已显示「购买完成 / 售罄 / 0/1」。"""
+        rx = min(1900, icon_box[0] + 580)
         ry = max(0, icon_box[1] - 30)
-        rw = max(10, 1920 - rx)
+        rw = max(10, min(520, 1920 - rx))
         rh = min(1080 - ry, icon_box[3] + 80)
         override = {
             "OCR_ShopRowStatus": {
@@ -1005,49 +1020,74 @@ class SecretShopCore(CustomAction):
         """
         根据商品图标位置偏移点击该行购买按钮，并确认购买弹窗。
         返回:
-          - "bought"   : 购买成功
-          - "sold_out" : 点击后未弹出确认弹窗（视为已售罄/不可买，跳过继续）
-          - "abort"    : 确认弹窗无法关闭（可能金币不足）或收到停止信号
+          - "bought"   : 购买成功（弹窗关闭且商店恢复可操作/该行已售罄）
+          - "sold_out" : 明确识别到该行已售罄，跳过继续
+          - "abort"    : 未弹出确认窗且非售罄、弹窗无法关闭（可能金币不足）或收到停止信号
         """
         buy_x = icon_box[0] + icon_box[2] // 2 + offset_x
         buy_y = icon_box[1] + icon_box[3] // 2 + offset_y
 
         popup_opened = False
+        last_img = None
         for _ in range(3):
             if context.tasker.stopping:
                 return "abort"
+            if auto_restart_dispatch:
+                self._handle_dispatch_popup(context)
+            pre_img = _screencap(context)
+            if _check_visible(context, "OCR_ShopBuyConfirm", pre_img):
+                popup_opened = True
+                break
             _click_with_jitter(context, buy_x, buy_y)
             time.sleep(0.6)
             if auto_restart_dispatch:
                 self._handle_dispatch_popup(context)
-            img = _screencap(context)
-            if _check_visible(context, "Find_ShopBuyConfirm", img):
+            last_img = _screencap(context)
+            if _check_visible(context, "OCR_ShopBuyConfirm", last_img):
                 popup_opened = True
                 break
 
         if not popup_opened:
-            print("[SecretShop] 点击购买未见确认弹窗，视为已售罄跳过")
-            return "sold_out"
+            if last_img is not None and self._is_row_sold_out(
+                context, last_img, icon_box
+            ):
+                print("[SecretShop] 复检该行已显示售罄，跳过")
+                return "sold_out"
+            print("[SecretShop] 点击购买未见确认弹窗且未识别到售罄，提前中止以防漏买")
+            return "abort"
 
-        # 弹窗已打开：反复点击确认直到消失（容忍亚服偶发网络转圈）
+        # 弹窗已打开：点击确认并校验弹窗关闭且回到可操作商店/同行已售罄（容忍亚服偶发转圈）
         for _ in range(12):
             if context.tasker.stopping:
                 return "abort"
             img = _screencap(context)
-            if not _find_and_click(context, "Find_ShopBuyConfirm", img):
-                return "bought"
-            time.sleep(0.8)
+            if _check_visible(context, "OCR_ShopBuyConfirm", img):
+                _find_and_click(context, "OCR_ShopBuyConfirm", img)
+                time.sleep(0.8)
+            else:
+                time.sleep(0.4)
+
             if auto_restart_dispatch:
                 self._handle_dispatch_popup(context)
-            after_img = _screencap(context)
-            if not _check_visible(context, "Find_ShopBuyConfirm", after_img):
-                print("[SecretShop] 购买确认成功")
-                time.sleep(0.3)
-                return "bought"
+
+            for _ in range(3):
+                if context.tasker.stopping:
+                    return "abort"
+                after_img = _screencap(context)
+                if _check_visible(context, "OCR_ShopBuyConfirm", after_img):
+                    break
+                if self._is_row_sold_out(
+                    context, after_img, icon_box
+                ) or _check_visible(context, "Find_ShopRefreshBtn", after_img):
+                    print("[SecretShop] 购买确认成功")
+                    time.sleep(0.3)
+                    return "bought"
+                time.sleep(0.4)
 
         print("[SecretShop] 购买确认弹窗未消失，尝试关闭弹窗")
-        context.tasker.controller.post_press_key(KEY_BACK).wait()
-        time.sleep(0.5)
+        if not context.tasker.stopping:
+            context.tasker.controller.post_press_key(KEY_BACK).wait()
+            time.sleep(0.5)
         return "abort"
 
     def _refresh_shop(
@@ -1055,12 +1095,18 @@ class SecretShopCore(CustomAction):
         context: Context,
         auto_restart_dispatch: bool,
     ) -> bool:
-        """点击「立即刷新」并确认刷新弹窗（容忍亚服偶发网络转圈）。"""
+        """点击「立即刷新」并确认刷新弹窗（容忍迟到弹窗与亚服偶发网络转圈）。"""
         confirm_opened = False
         for _ in range(15):
             if context.tasker.stopping:
                 return False
+            if auto_restart_dispatch:
+                self._handle_dispatch_popup(context)
             img = _screencap(context)
+            # 先检查确认弹窗是否已弹出（防止迟到弹窗遮住刷新按钮导致死循环）
+            if _check_visible(context, "Find_ShopRefreshConfirm", img):
+                confirm_opened = True
+                break
             if not _find_and_click(context, "Find_ShopRefreshBtn", img):
                 time.sleep(1.0)
                 continue
@@ -1079,16 +1125,26 @@ class SecretShopCore(CustomAction):
             if context.tasker.stopping:
                 return False
             img = _screencap(context)
-            if not _find_and_click(context, "Find_ShopRefreshConfirm", img):
+            if _check_visible(context, "Find_ShopRefreshConfirm", img):
+                _find_and_click(context, "Find_ShopRefreshConfirm", img)
                 time.sleep(0.8)
-                return True
-            time.sleep(0.8)
+            else:
+                time.sleep(0.4)
+
             if auto_restart_dispatch:
                 self._handle_dispatch_popup(context)
-            after_img = _screencap(context)
-            if not _check_visible(context, "Find_ShopRefreshConfirm", after_img):
-                time.sleep(0.8)
-                return True
+
+            # 确认刷新弹窗已关闭且左下角刷新按钮重新可见，说明新货架已加载就绪
+            for _ in range(5):
+                if context.tasker.stopping:
+                    return False
+                after_img = _screencap(context)
+                if _check_visible(context, "Find_ShopRefreshConfirm", after_img):
+                    break
+                if _check_visible(context, "Find_ShopRefreshBtn", after_img):
+                    time.sleep(0.4)
+                    return True
+                time.sleep(0.5)
 
         return False
 
