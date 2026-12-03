@@ -85,8 +85,13 @@ def _find_match(context: Context, node_name: str, image) -> tuple[tuple[int, int
 
 @AgentServer.custom_action("pet_daily_core")
 class PetDailyCore(CustomAction):
+    def __init__(self):
+        super().__init__()
+        self._last_net_check = 0.0
+
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         options = _parse_param(argv.custom_action_param)
+        self._last_net_check = 0.0
         if context.tasker.stopping:
             return False
 
@@ -140,15 +145,29 @@ class PetDailyCore(CustomAction):
             print("[PetDaily] 未能确认返回大厅")
         return complete and home and not context.tasker.stopping
 
-    @staticmethod
-    def _capture(context: Context):
+    def _capture(self, context: Context, *, check_network: bool = False):
         image = _screencap(context)
         if image is None:
             return None
+        now = time.monotonic()
+        if check_network or (now - self._last_net_check >= 3.0):
+            self._last_net_check = now
+            network = _recover_network(context, image)
+            if network == NET_FAILED:
+                raise _NetRecoveryFailed()
+            return image if network == NET_OK else None
+        return image
+
+    def _check_network_on_miss(self, context: Context, image) -> bool:
+        """当前帧未命中预期业务界面时，立即补充一次网络弹窗恢复检测。"""
+        now = time.monotonic()
+        if now - self._last_net_check < 1.2:
+            return False
+        self._last_net_check = now
         network = _recover_network(context, image)
         if network == NET_FAILED:
             raise _NetRecoveryFailed()
-        return image if network == NET_OK else None
+        return network != NET_OK
 
     @staticmethod
     def _in_house(context: Context, image) -> bool:
@@ -170,14 +189,14 @@ class PetDailyCore(CustomAction):
         )
 
     def _open_quick_menu(self, context: Context) -> bool:
-        deadline = time.monotonic() + 7.0
+        deadline = time.monotonic() + 6.0
         tapped = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
             image = self._capture(context)
             if image is None:
-                time.sleep(0.35)
+                time.sleep(0.25)
                 continue
             if _check_visible(context, MENU_ENTRY, image):
                 return True
@@ -185,7 +204,10 @@ class PetDailyCore(CustomAction):
                 return False
             if not tapped and _check_visible(context, HOME, image):
                 tapped = _safe_click(context, *QUICK_MENU_BTN)
-            time.sleep(0.4)
+                time.sleep(0.55)
+                continue
+            self._check_network_on_miss(context, image)
+            time.sleep(0.25)
         return False
 
     def _claim_lobby_gift(self, context: Context) -> tuple[bool, str]:
@@ -196,22 +218,20 @@ class PetDailyCore(CustomAction):
         if not self._open_quick_menu(context):
             return True, "未打开快捷菜单，跳过大厅礼物检查"
 
-        deadline = time.monotonic() + 2.5
-        while time.monotonic() < deadline:
+        # 快捷菜单已展开，检测 2 帧礼物气泡即可（无气泡立即放行）
+        for attempt in range(2):
             if context.tasker.stopping:
                 return False, "已停止"
             image = self._capture(context)
-            if image is None:
-                time.sleep(0.3)
-                continue
-            if _safe_find_and_click(context, MENU_GIFT_BUBBLE, image):
-                time.sleep(1.2)
+            if image is not None and _safe_find_and_click(context, MENU_GIFT_BUBBLE, image):
+                time.sleep(1.0)
                 return True, "已点击快捷菜单宠物礼物气泡领取"
-            time.sleep(0.3)
+            if attempt == 0:
+                time.sleep(0.2)
         return True, "当前无待领大厅宠物礼物，跳过"
 
     def _enter_house(self, context: Context, *, target_page: str | None = None) -> bool:
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + 9.0
         clicked_menu_open = False
         clicked_house = False
         next_back = 0.0
@@ -221,53 +241,57 @@ class PetDailyCore(CustomAction):
                 return False
             image = self._capture(context)
             if image is None:
-                time.sleep(0.35)
+                time.sleep(0.25)
                 continue
 
             if target_page and _check_visible(context, target_page, image):
                 return True
             if self._in_house(context, image):
                 return True
-            if _check_visible(context, COST, image):
-                _safe_find_and_click(context, CANCEL, image)
-                time.sleep(0.35)
-                continue
-            if self._on_subpage(context, image) and time.monotonic() >= next_back:
-                if context.tasker.stopping:
-                    return False
-                context.tasker.controller.post_click_key(KEY_BACK).wait()
-                next_back = time.monotonic() + 1.5
-            elif _check_visible(context, MENU_ENTRY, image):
+            if _check_visible(context, MENU_ENTRY, image):
                 if not clicked_house:
                     box = _find_box(context, MENU_ENTRY, image)
                     if box is not None and not context.tasker.stopping:
                         action = context.run_action("PetDailyClickMenuIcon", box)
                         clicked_house = action is not None and action.success
+                        time.sleep(0.75)
+                        continue
+            elif _check_visible(context, COST, image):
+                _safe_find_and_click(context, CANCEL, image)
+                time.sleep(0.25)
+                continue
+            elif self._on_subpage(context, image) and time.monotonic() >= next_back:
+                if context.tasker.stopping:
+                    return False
+                context.tasker.controller.post_click_key(KEY_BACK).wait()
+                next_back = time.monotonic() + 1.1
             elif not clicked_menu_open and _check_visible(context, HOME, image):
                 clicked_menu_open = _safe_click(context, *QUICK_MENU_BTN)
-            time.sleep(0.35)
+                time.sleep(0.55)
+                continue
+            else:
+                self._check_network_on_miss(context, image)
+            time.sleep(0.25)
         return False
 
     def _do_free_adopt(self, context: Context) -> tuple[bool, str]:
-        deadline = time.monotonic() + 8.0
+        deadline = time.monotonic() + 7.0
         entered = False
         seen_page = False
+        missed_free_frames = 0
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False, "已停止"
             image = self._capture(context)
             if image is None:
-                time.sleep(0.35)
+                time.sleep(0.25)
                 continue
-            if _check_visible(context, COST, image):
-                _safe_find_and_click(context, CANCEL, image)
-                return True, "检测到消耗提示，跳过"
-            if _check_visible(context, FULL, image):
-                return self._dismiss_full(context, image)
 
             if _check_visible(context, ADOPT_PAGE, image):
                 seen_page = True
+                if _check_visible(context, FULL, image):
+                    return self._dismiss_full(context, image)
                 if _check_visible(context, ADOPT_USED, image):
                     return True, "今日免费领养次数已用尽，跳过"
                 free_match = _find_match(context, FREE_ADOPT, image)
@@ -283,12 +307,21 @@ class PetDailyCore(CustomAction):
                         return False, "已停止"
                     _click_box(context, free_box)
                     return self._finish_adopt(context)
-                # 兜底：若已出现领养页但未识别到「免费」，等待最多 2 秒后直接跳过，严禁盲点付费领养
-                if time.monotonic() > deadline - 5.0 and not _check_visible(context, FREE_ADOPT_BUBBLE, image):
+                missed_free_frames += 1
+                if missed_free_frames >= 2 and not _check_visible(context, FREE_ADOPT_BUBBLE, image):
                     return True, "未识别到「免费」领养标识，跳过"
+            elif _check_visible(context, COST, image):
+                _safe_find_and_click(context, CANCEL, image)
+                return True, "检测到消耗提示，跳过"
+            elif _check_visible(context, FULL, image):
+                return self._dismiss_full(context, image)
             elif not entered and not seen_page and self._in_house(context, image):
                 entered = _safe_find_and_click(context, ADOPT_ENTRY, image)
-            time.sleep(0.35)
+                time.sleep(0.65)
+                continue
+            else:
+                self._check_network_on_miss(context, image)
+            time.sleep(0.25)
 
         if seen_page:
             return True, "未识别到可用的免费领养选项，跳过"
@@ -297,14 +330,14 @@ class PetDailyCore(CustomAction):
     def _finish_adopt(self, context: Context) -> tuple[bool, str]:
         deadline = time.monotonic() + 18.0
         saw_left_adopt_page = False
-        time.sleep(0.8)
+        time.sleep(0.7)
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False, "已停止"
             image = self._capture(context)
             if image is None:
-                time.sleep(0.35)
+                time.sleep(0.25)
                 continue
             if _check_visible(context, COST, image):
                 _safe_find_and_click(context, CANCEL, image)
@@ -314,29 +347,26 @@ class PetDailyCore(CustomAction):
 
             if _check_visible(context, ADOPT_PAGE, image):
                 if saw_left_adopt_page:
-                    # 领养结算关闭后已回到领养宠物弹窗
                     return True, "免费领养完成"
                 if _check_visible(context, ADOPT_USED, image) or not _check_visible(context, FREE_ADOPT, image):
                     return True, "免费领养完成"
             else:
                 saw_left_adopt_page = True
                 if _safe_find_and_click(context, CLOSE, image):
-                    time.sleep(0.6)
+                    time.sleep(0.5)
                     continue
                 if _safe_find_and_click(context, CONFIRM, image):
-                    time.sleep(0.6)
+                    time.sleep(0.5)
                     continue
-                # 领养结果展示页可能仅显示新宠物立绘与点击空白关闭提示
                 if _check_visible(context, ADOPT_RESULT, image):
                     _safe_click(context, 960, 1020)
-                    time.sleep(0.6)
+                    time.sleep(0.5)
                     continue
-                # 动画播放完毕后轻点底部空白推进结算（避开领养按钮与再领养按钮）
-                if time.monotonic() > deadline - 13.0:
+                if time.monotonic() > deadline - 13.5:
                     _safe_click(context, 960, 1035)
-                    time.sleep(0.6)
+                    time.sleep(0.5)
                     continue
-            time.sleep(0.4)
+            time.sleep(0.3)
         return saw_left_adopt_page, "免费领养流程已结束" if saw_left_adopt_page else "未能确认免费领养结果"
 
     def _do_stigma_care(self, context: Context) -> tuple[bool, str]:
@@ -348,7 +378,7 @@ class PetDailyCore(CustomAction):
                 if context.tasker.stopping:
                     return False, "已停止"
                 _safe_click(context, px, py)
-                time.sleep(0.9)
+                time.sleep(0.45 if idx > 0 else 0.7)
                 img = self._capture(context)
                 if img is None:
                     continue
@@ -357,62 +387,59 @@ class PetDailyCore(CustomAction):
                 if _check_visible(context, AFFINITY_MAX, img):
                     continue
                 if _safe_find_and_click(context, CARE_ENTRY, img):
-                    time.sleep(0.9)
+                    time.sleep(0.65)
                     check_img = self._capture(context)
                     if check_img is not None and _check_visible(context, CARE_MODAL, check_img):
                         opened_modal = True
                         break
-                    # 若点击「照顾」未弹出窗口（如全部满级或今日已用完），检查一次后退出
                     if idx >= 1:
                         break
             if not opened_modal:
                 return True, "未找到可照顾的未满好感宠物或今日已照顾，跳过"
 
-        # 2. 在「照顾宠物」弹窗严格校验 50 雌蕊圣叶（默认选中第一项，严禁点选宠物玩具）
-        deadline = time.monotonic() + 8.0
+        # 2. 在「照顾宠物」弹窗严格校验 50 雌蕊圣叶（优先校验 50 消耗数字，快速拦截宠物玩具）
+        deadline = time.monotonic() + 7.0
         clicked_care = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False, "已停止"
             image = self._capture(context)
             if image is None:
-                time.sleep(0.35)
+                time.sleep(0.25)
                 continue
-            if _check_visible(context, COST, image):
-                _safe_find_and_click(context, CANCEL, image)
-                return True, "检测到异常消耗提示，已取消"
 
             if not _check_visible(context, CARE_MODAL, image):
                 if clicked_care:
                     return True, "已完成每日 50 雌蕊圣叶照顾"
                 return True, "照顾宠物弹窗已关闭，跳过"
 
-            if _check_visible(context, CARE_USED, image):
-                _safe_find_and_click(context, CANCEL, image)
-                time.sleep(0.4)
-                return True, "今日雌蕊圣叶照顾次数已用尽，跳过"
-
             if not clicked_care:
                 if (
-                    _check_visible(context, CARE_STIGMA, image)
+                    _check_visible(context, CARE_STIGMA_COST, image)
+                    and _check_visible(context, CARE_STIGMA, image)
                     and _check_visible(context, CARE_ONCE_HINT, image)
-                    and _check_visible(context, CARE_STIGMA_COST, image)
                 ):
+                    if _check_visible(context, CARE_USED, image):
+                        _safe_find_and_click(context, CANCEL, image)
+                        time.sleep(0.3)
+                        return True, "今日雌蕊圣叶照顾次数已用尽，跳过"
                     if _safe_find_and_click(context, CARE_CONFIRM, image):
                         clicked_care = True
-                        time.sleep(1.0)
+                        time.sleep(0.8)
                         continue
                 else:
                     _safe_find_and_click(context, CANCEL, image)
-                    time.sleep(0.4)
+                    time.sleep(0.3)
                     return True, "未确认 50 雌蕊圣叶照顾选项，已取消并跳过"
             else:
-                # 若点击照顾后弹窗仍未关闭，通常表示今日次数已用尽或雌蕊圣叶不足
-                if time.monotonic() > deadline - 4.0:
+                if _check_visible(context, COST, image):
                     _safe_find_and_click(context, CANCEL, image)
-                    time.sleep(0.4)
+                    return True, "检测到异常消耗提示，已取消"
+                if time.monotonic() > deadline - 3.5:
+                    _safe_find_and_click(context, CANCEL, image)
+                    time.sleep(0.3)
                     return True, "点击照顾后弹窗未关闭（可能今日已照顾），已取消"
-            time.sleep(0.35)
+            time.sleep(0.25)
 
         return True, "好感度照顾已结束"
 
@@ -420,20 +447,20 @@ class PetDailyCore(CustomAction):
     def _dismiss_full(context: Context, image) -> tuple[bool, str]:
         if _check_visible(context, COST, image):
             _safe_find_and_click(context, CANCEL, image)
-            time.sleep(0.35)
+            time.sleep(0.3)
             return True, "检测到消耗提示，跳过"
         if not _safe_find_and_click(context, CLOSE, image):
             if not _safe_find_and_click(context, CANCEL, image):
                 _safe_find_and_click(context, CONFIRM, image)
-        time.sleep(0.35)
+        time.sleep(0.3)
         return True, "宠物空间不足，跳过"
 
     def _return_to(self, context: Context, *, allow_house: bool = False) -> bool:
         presses = 0
         now = time.monotonic()
-        next_press = now + 0.6
+        next_press = now + 0.25
         next_cancel = 0.0
-        deadline = now + 20.0
+        deadline = now + 18.0
         saw_exit_prompt = False
 
         while time.monotonic() < deadline:
@@ -441,22 +468,21 @@ class PetDailyCore(CustomAction):
                 return False
             image = self._capture(context)
             if image is None:
-                time.sleep(0.35)
+                time.sleep(0.25)
                 continue
 
-            if _check_visible(context, EXIT_PROMPT, image):
+            if presses > 0 and _check_visible(context, EXIT_PROMPT, image):
                 saw_exit_prompt = True
                 if time.monotonic() >= next_cancel and _safe_find_and_click(context, CANCEL, image):
-                    next_cancel = time.monotonic() + 1.2
-                    next_press = time.monotonic() + 2.4
+                    next_cancel = time.monotonic() + 1.0
+                    next_press = time.monotonic() + 2.0
             elif _check_visible(context, MENU_ENTRY, image):
-                # 快捷菜单处于展开状态，按一次返回关闭菜单即可回到大厅
                 if time.monotonic() >= next_press:
                     if context.tasker.stopping:
                         return False
                     context.tasker.controller.post_click_key(KEY_BACK).wait()
                     presses += 1
-                    next_press = time.monotonic() + 1.5
+                    next_press = time.monotonic() + 1.0
             elif _check_visible(context, HOME, image):
                 return True
             elif (
@@ -466,16 +492,13 @@ class PetDailyCore(CustomAction):
                 and not _check_visible(context, COST, image)
             ):
                 return True
-            elif (
-                not saw_exit_prompt
-                and presses < 7
-                and time.monotonic() >= next_press
-                and (self._in_house(context, image) or self._on_subpage(context, image) or presses == 0)
-            ):
+            elif not saw_exit_prompt and presses < 7 and time.monotonic() >= next_press:
                 if context.tasker.stopping:
                     return False
                 context.tasker.controller.post_click_key(KEY_BACK).wait()
                 presses += 1
-                next_press = time.monotonic() + 2.0
-            time.sleep(0.35)
+                next_press = time.monotonic() + 1.15
+            else:
+                self._check_network_on_miss(context, image)
+            time.sleep(0.25)
         return False
