@@ -47,6 +47,10 @@
             "option": [
                 "秘密商店刷新次数"
             ]
+        },
+        {
+            "name": "圣域收菜",
+            "entry": "SanctuaryDaily"
         }
     ],
 

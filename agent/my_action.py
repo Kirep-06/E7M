@@ -40,7 +40,7 @@ def _screencap(context: Context):
 
 
 def _find_and_click(context: Context, node_name: str, image) -> bool:
-    """模板匹配并点击中心。"""
+    """识别并点击匹配区域的中心。"""
     result = context.run_recognition(node_name, image)
     if result and result.hit and result.box is not None:
         box = result.box
@@ -93,7 +93,7 @@ def _click_with_jitter(context: Context, x: int, y: int, jitter: int = 6):
 
 
 def _check_visible(context: Context, node_name: str, image) -> bool:
-    """检查模板是否可见。"""
+    """检查识别节点是否命中。"""
     result = context.run_recognition(node_name, image)
     return result is not None and result.hit
 
@@ -1297,3 +1297,187 @@ class SecretShopCore(CustomAction):
                     print("[SecretShop] 已回到主页")
                     return
             print(f"[SecretShop] 第 {i + 1} 次返回未到主页，继续")
+
+
+# ============================================================
+# sanctuary_core — 圣域一键收菜与派遣续派
+# ============================================================
+
+@AgentServer.custom_action("sanctuary_core")
+class SanctuaryCore(CustomAction):
+    """依次收取圣域资源并处理已完成的派遣任务。"""
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        param = _parse_param(argv.custom_action_param)
+        do_dispatch = param.get("do_dispatch", True)
+        if not self._enter_sanctuary(context, do_dispatch):
+            print("[Sanctuary] 未能从大厅进入圣域或识别圣域主界面")
+            return False
+
+        buildings = (
+            ("do_orbis", "欧勒毕斯之心", "OCR_SanctuaryOrbisEntry", "OCR_SanctuaryOrbisPage",
+             ("OCR_SanctuaryOrbisCollect",)),
+            ("do_forest", "精灵之森", "OCR_SanctuaryForestEntry", "OCR_SanctuaryForestPage",
+             ("OCR_SanctuaryForestHarvestAll", "OCR_SanctuaryForestHarvest")),
+            ("do_dispatch", "指挥总部", "OCR_SanctuaryDispatchEntry", "OCR_SanctuaryDispatchPage",
+             ("OCR_SanctuaryDispatchRepeat", "OCR_SanctuaryDispatchClaim", "OCR_SanctuaryDispatchDone")),
+        )
+        for option, title, entry, page, buttons in buildings:
+            if context.tasker.stopping:
+                return False
+            if not param.get(option, True):
+                continue
+
+            opened = self._open_building(context, entry, page, do_dispatch)
+            if not opened and option == "do_dispatch" and self._dispatch_unavailable(context):
+                print("[Sanctuary] 圣域主界面未提供指挥总部，跳过派遣")
+                continue
+            if not opened or not self._collect(context, page, buttons, do_dispatch):
+                print(f"[Sanctuary] {title}未能进入或完成收取")
+                return False
+            if not self._return_to(context, "OCR_SanctuaryMain", do_dispatch):
+                print(f"[Sanctuary] 未能从{title}返回圣域主界面")
+                return False
+
+        if param.get("back_to_home", True):
+            if not self._return_to(context, "HomeFlag", do_dispatch):
+                print("[Sanctuary] 未能确认已返回大厅")
+                return False
+        return not context.tasker.stopping
+
+    def _enter_sanctuary(self, context: Context, do_dispatch: bool) -> bool:
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if self._handle_dispatch_popup(context, img, do_dispatch):
+                continue
+            if self._on_home(context, img):
+                if _find_and_click(context, "OCR_SanctuaryLobbyEntry", img):
+                    time.sleep(0.8)
+                    continue
+            elif _check_visible(context, "OCR_SanctuaryMain", img):
+                return True
+            time.sleep(0.4)
+        return False
+
+    def _open_building(self, context: Context, entry: str, page: str, do_dispatch: bool) -> bool:
+        deadline = time.monotonic() + 8
+        clicked = False
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if self._handle_dispatch_popup(context, img, do_dispatch):
+                continue
+            if clicked and _ocr_text(context, page, img):
+                return True
+            if _check_visible(context, "OCR_SanctuaryMain", img) and _find_and_click(context, entry, img):
+                clicked = True
+                time.sleep(0.8)
+            else:
+                time.sleep(0.4)
+        return False
+
+    def _dispatch_unavailable(self, context: Context) -> bool:
+        if context.tasker.stopping:
+            return False
+        img = _screencap(context)
+        return (
+            _check_visible(context, "OCR_SanctuaryMain", img)
+            and _check_visible(context, "OCR_SanctuaryAlchemyEntry", img)
+            and not _check_visible(context, "OCR_SanctuaryLegacyWorkshop", img)
+            and not _check_visible(context, "OCR_SanctuaryDispatchEntry", img)
+            and not _check_visible(context, "OCR_SanctuaryDispatchPopup", img)
+        )
+
+    def _handle_dispatch_popup(self, context: Context, img, do_dispatch: bool) -> bool:
+        if not _check_visible(context, "OCR_SanctuaryDispatchPopup", img):
+            return False
+
+        if not context.tasker.stopping:
+            if do_dispatch:
+                if not _find_and_click(context, "OCR_SanctuaryDispatchRepeat", img):
+                    _find_and_click(context, "OCR_SanctuaryDispatchConfirm", img)
+            elif not _find_and_click(context, "OCR_SanctuaryDispatchDismiss", img):
+                context.tasker.controller.post_press_key(KEY_BACK).wait()
+            time.sleep(0.7)
+        return True
+
+    def _collect(self, context: Context, page: str, buttons: tuple[str, ...], do_dispatch: bool) -> bool:
+        deadline = time.monotonic() + 20
+        idle_since = None
+        altar_opened = False
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if self._handle_dispatch_popup(context, img, do_dispatch):
+                idle_since = None
+                continue
+            if _check_visible(context, "OCR_SanctuaryRewardPopup", img):
+                if not _find_and_click(context, "OCR_SanctuaryRewardClose", img):
+                    context.tasker.controller.post_press_key(KEY_BACK).wait()
+                idle_since = None
+                time.sleep(0.7)
+                continue
+
+            if not _check_visible(context, page, img):
+                idle_since = None
+                time.sleep(0.4)
+                continue
+
+            for button in buttons:
+                if context.tasker.stopping:
+                    return False
+                if _find_and_click(context, button, img):
+                    idle_since = None
+                    time.sleep(0.7)
+                    break
+            else:
+                now = time.monotonic()
+                if idle_since is None:
+                    idle_since = now
+                elif now - idle_since >= 1.2:
+                    if page == "OCR_SanctuaryForestPage" and not altar_opened:
+                        altar_opened = _find_and_click(context, "OCR_SanctuaryForestAltar", img)
+                        if altar_opened:
+                            idle_since = None
+                            time.sleep(0.7)
+                            continue
+                    return True
+                time.sleep(0.4)
+        return False
+
+    def _return_to(self, context: Context, target: str, do_dispatch: bool) -> bool:
+        deadline = time.monotonic() + 20
+        next_back = time.monotonic()
+        back_count = 0
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if self._handle_dispatch_popup(context, img, do_dispatch):
+                next_back = time.monotonic() + 2.5
+                continue
+            if self._on_home(context, img):
+                return target == "HomeFlag"
+            if target != "HomeFlag" and _check_visible(context, target, img):
+                return True
+            if img is not None and time.monotonic() >= next_back:
+                if back_count >= 4:
+                    break
+                context.tasker.controller.post_press_key(KEY_BACK).wait()
+                back_count += 1
+                next_back = time.monotonic() + 2.5
+            time.sleep(0.4)
+        return False
+
+    def _on_home(self, context: Context, img) -> bool:
+        # 大厅背景变化会影响 HomeFlag，补查左右两侧的固定菜单文字。
+        return _check_visible(context, "HomeFlag", img) or (
+            _check_visible(context, "OCR_SanctuaryLobbyEntry", img)
+            and _check_visible(context, "OCR_SanctuaryLobbyEpisode", img)
+            and _check_visible(context, "OCR_SanctuaryLobbyArena", img)
+        )
