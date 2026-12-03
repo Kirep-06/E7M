@@ -61,6 +61,22 @@
             "entry": "DailyCollect"
         },
         {
+            "name": "宠物日常",
+            "entry": "PetDaily"
+        },
+        {
+            "name": "每日商店",
+            "entry": "DailyShop"
+        },
+        {
+            "name": "深渊净化",
+            "entry": "AbyssPurify"
+        },
+        {
+            "name": "世界首领",
+            "entry": "WorldBossDaily"
+        },
+        {
             "name": "讨伐连刷",
             "entry": "HuntDaily",
             "option": [
