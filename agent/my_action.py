@@ -1518,8 +1518,8 @@ class GuildCore(CustomAction):
 
     def _enter_guild(self, context: Context) -> bool:
         menu_opened = False
-        entry_clicked = False
-        deadline = time.monotonic() + 12
+        last_entry_click = 0.0
+        deadline = time.monotonic() + 18
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
@@ -1530,12 +1530,25 @@ class GuildCore(CustomAction):
                 or _check_visible(context, "OCR_GuildMain", image)
             ):
                 return True
-            if not entry_clicked and (on_home or menu_opened):
-                entry_clicked = _find_and_click(context, "OCR_GuildLobbyEntry", image)
-                if not entry_clicked and on_home and not menu_opened:
+            if on_home or menu_opened:
+                now = time.monotonic()
+                if now - last_entry_click >= 2.5:
+                    entry = context.run_recognition("OCR_GuildLobbyEntry", image)
+                    if entry is not None and entry.hit and entry.box:
+                        x, y, w, h = entry.box
+                        # 侧边菜单的图标位于文字正上方约 45px，点击图标中心更稳妥
+                        context.tasker.controller.post_click(
+                            x + w // 2, max(120, y + h // 2 - 45)
+                        ).wait()
+                        last_entry_click = time.monotonic()
+                        time.sleep(1.0)
+                        continue
+                if on_home and not menu_opened:
                     # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标。
                     context.tasker.controller.post_click(1860, 52).wait()
                     menu_opened = True
+                    time.sleep(0.8)
+                    continue
             time.sleep(0.4)
         print("[Guild] 未找到骑士团入口或未确认进入骑士团")
         return False
@@ -1557,6 +1570,12 @@ class GuildCore(CustomAction):
             time.sleep(0.4)
 
     def _donate(self, context: Context, gold: bool, proof: bool):
+        init_img = _screencap(context)
+        if _check_visible(context, "OCR_GuildActivityEntry", init_img) and not _check_visible(
+            context, "OCR_GuildDonateEntry", init_img
+        ):
+            print("[Guild] 新版骑士团主界面无旧版捐赠入口，跳过捐赠")
+            return
         for enabled, name, button, label, row in (
             (gold, "金币", "OCR_GuildDonateGold", "OCR_GuildGoldLabel", "OCR_GuildDonateGoldRow"),
             (proof, "勇气证据", "OCR_GuildDonateProof", "OCR_GuildProofLabel", "OCR_GuildDonateProofRow"),
@@ -1595,19 +1614,46 @@ class GuildCore(CustomAction):
                 return self._wait_visible(context, "OCR_GuildDonatePage", 5)
         return self._open_page(context, "OCR_GuildDonateEntry", "OCR_GuildDonatePage", image)
 
+    def _open_activity_modal(self, context: Context):
+        """打开新版骑士团「骑士团活动」弹窗（内含资源支援与每周任务）。"""
+        image = _screencap(context)
+        if _check_visible(context, "OCR_GuildActivityModal", image):
+            return image
+        entry = context.run_recognition("OCR_GuildActivityEntry", image)
+        if entry is not None and entry.hit and entry.box:
+            x, y, w, h = entry.box
+            context.tasker.controller.post_click(x + w // 2, max(120, y + h // 2 - 35)).wait()
+            return self._wait_visible(context, "OCR_GuildActivityModal", 5)
+        return None
+
     def _aid(self, context: Context):
         image = _screencap(context)
-        if not _check_visible(context, "OCR_GuildAidEntry", image):
-            image = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", image)
-        if image is not None:
-            image = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", image)
+        if _check_visible(context, "OCR_GuildActivityEntry", image) or _check_visible(
+            context, "OCR_GuildActivityModal", image
+        ):
+            image = self._open_activity_modal(context)
+            if image is not None and not _check_visible(context, "OCR_GuildAidPage", image):
+                image = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", image)
+        else:
+            if not _check_visible(context, "OCR_GuildAidEntry", image):
+                image = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", image)
+            if image is not None:
+                image = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", image)
         if image is None:
             print("[Guild] 未确认援助页面，跳过")
             return
         self._click_rows(context, "OCR_GuildAidPage", "OCR_GuildAidSupport", "OCR_GuildAidConfirm")
 
     def _weekly(self, context: Context):
-        image = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", _screencap(context))
+        image = _screencap(context)
+        if _check_visible(context, "OCR_GuildActivityEntry", image) or _check_visible(
+            context, "OCR_GuildActivityModal", image
+        ):
+            image = self._open_activity_modal(context)
+            if image is not None and not _check_visible(context, "OCR_GuildWeeklyPage", image):
+                image = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", image)
+        else:
+            image = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", image)
         if image is None:
             print("[Guild] 未确认每周任务页面，跳过")
             return
@@ -1701,8 +1747,13 @@ class GuildCore(CustomAction):
                 return True
             if attempt == max_presses or (target != "HomeFlag" and _check_visible(context, "HomeFlag", image)):
                 return False
-            context.tasker.controller.post_press_key(KEY_BACK).wait()
-            time.sleep(0.4)
+            if _find_and_click(context, "OCR_GuildActivityClose", image):
+                pass
+            elif target == "HomeFlag" and _check_visible(context, "OCR_GuildHeader", image):
+                context.tasker.controller.post_click(55, 50).wait()
+            else:
+                context.tasker.controller.post_click_key(KEY_BACK).wait()
+            time.sleep(0.5)
             if self._wait_visible(context, target, 2.5) is not None:
                 return True
         return False

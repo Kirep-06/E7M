@@ -33,10 +33,48 @@
         },
         "action": "DoNothing"
     },
+    "OCR_GuildHeader": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [40, 0, 240, 110], "expected": "^骑士团$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildActivityEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 340, 280, 260], "expected": "^骑士团活动$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildActivityModal": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [40, 40, 360, 140], "expected": "^骑士团活动$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildActivityClose": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [700, 960, 520, 120], "expected": "点击关闭"}
+        },
+        "action": "DoNothing"
+    },
     "OCR_GuildMain": {
         "recognition": {
-            "type": "And",
-            "param": {"all_of": ["OCR_GuildMembersEntry", "OCR_GuildMainMenu"]}
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "OCR_GuildActivityEntry",
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {"all_of": ["OCR_GuildMembersEntry", "OCR_GuildMainMenu"]}
+                        }
+                    }
+                ]
+            }
         },
         "action": "DoNothing"
     },
@@ -76,7 +114,7 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    {"type": "OCR", "param": {"roi": [480, 150, 960, 420], "expected": "^(骑士团)?签到(奖励|成功|完成)?$"}},
+                    {"type": "OCR", "param": {"roi": [480, 150, 960, 420], "expected": "^(骑士团)?签到(达成度)?(奖励|成功|完成)?$"}},
                     "OCR_GuildPopupConfirm"
                 ]
             }
@@ -177,21 +215,21 @@
     "OCR_GuildAidEntry": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [0, 230, 1920, 850], "expected": "^(团员)?援助$"}
+            "param": {"roi": [0, 140, 1920, 880], "expected": "^(资源支援|(团员)?援助)$"}
         },
         "action": "DoNothing"
     },
     "OCR_GuildAidPage": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [0, 0, 1920, 280], "expected": "^(骑士团|团员)?援助(列表)?$"}
+            "param": {"roi": [400, 40, 1100, 200], "expected": "^(资源支援|(骑士团|团员)?援助(列表)?)$"}
         },
         "action": "DoNothing"
     },
     "OCR_GuildAidSupport": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [400, 220, 1500, 810], "expected": "^支援$", "order_by": "Vertical"}
+            "param": {"roi": [1440, 220, 440, 760], "expected": "^支援(\\d+个?)?$", "order_by": "Vertical"}
         },
         "action": "DoNothing"
     },
@@ -216,7 +254,7 @@
     "OCR_GuildWeeklyPage": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [0, 0, 1920, 230], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
+            "param": {"roi": [400, 40, 1100, 200], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
         },
         "action": "DoNothing"
     },
@@ -250,7 +288,7 @@
                 "expected": [
                     "^(确认|确定|好的)$",
                     "^(领取|签到)$",
-                    "^(关闭|点击(任意处|空白处|画面)关闭)$"
+                    "^(关闭|点击(任意处|空白处|画面)?关闭)$"
                 ],
                 "order_by": "Expected"
             }
