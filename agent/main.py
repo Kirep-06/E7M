@@ -1,7 +1,76 @@
+import os
+import subprocess
 import sys
+from pathlib import Path
 
-from maa.agent.agent_server import AgentServer
-from maa.toolkit import Toolkit
+
+def find_agent_python():
+    current_python = Path(sys.executable)
+    configured_python = os.environ.get("M7A_PYTHON")
+    if configured_python:
+        candidate = Path(configured_python).absolute()
+        if candidate.is_file() and not candidate.samefile(current_python):
+            return candidate
+
+    script_path = Path(sys.argv[0])
+    script_dirs = (
+        script_path.resolve(strict=False).parent,
+        script_path.absolute().parent,
+        Path(__file__).resolve().parent,
+    )
+    roots = dict.fromkeys(
+        root
+        for directory in script_dirs
+        for root in (directory, directory.parent, directory.parent.parent)
+    )
+    python_paths = (
+        ".venv/Scripts/python.exe",
+        ".venv/bin/python",
+        "venv/Scripts/python.exe",
+        "venv/bin/python",
+        "python/python.exe",
+        "python/bin/python3",
+    )
+    for root in roots:
+        for python_path in python_paths:
+            candidate = root / python_path
+            if not candidate.is_file() or candidate.samefile(current_python):
+                continue
+
+            env_dir = candidate.parent
+            if env_dir.name in ("Scripts", "bin"):
+                env_dir = env_dir.parent
+            if (env_dir / "Lib/site-packages/maa").is_dir() or any(
+                package.is_dir()
+                for package in env_dir.glob("lib/python*/site-packages/maa")
+            ):
+                return candidate
+    return None
+
+
+try:
+    from maa.agent.agent_server import AgentServer
+    from maa.toolkit import Toolkit
+except ModuleNotFoundError as error:
+    if error.name != "maa":
+        raise
+
+    if os.environ.get("M7A_AGENT_REEXEC") != "1":
+        candidate = find_agent_python()
+        if candidate is not None:
+            result = subprocess.run(
+                [str(candidate), *sys.argv],
+                env={**os.environ, "M7A_AGENT_REEXEC": "1"},
+            )
+            sys.exit(result.returncode)
+
+    print(
+        f"当前 Python（{sys.executable}）缺少 maa 模块。请运行 "
+        "pip install -r tools/requirements.txt，或在 interface.json 中配置 "
+        "agent.child_exec，指向已安装 maafw 的 Python。",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 
 import my_action
 import my_reco
