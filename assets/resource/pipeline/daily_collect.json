@@ -1,0 +1,361 @@
+{
+    // 日常领奖：大厅 → 免费圣约单抽 → 声望 → 邮箱 → 宠物礼物。
+    // 前提：简体中文大厅，16:9 横屏，按 1920×1080 坐标识别。
+    // 优先复用 HomeFlag。大厅模板未命中时，校验右栏的竞技场、召唤和商店。
+    // 各子项结束后由 daily_collect_core 确认回到大厅。
+    //
+    // 可选补图（相对 image/，仅在实测需要时添加）：
+    //   daily_collect/mail_icon.png：大厅右上角信封，紧裁图标，避开红点和未读数。
+    //   daily_collect/quick_menu_icon.png：大厅右上角四格菜单，避开红点和背景。
+    //   daily_collect/pet_gift_icon.png：大厅宠物旁或快捷菜单的礼物图标，避开动态背景和倒计时。
+    //   daily_collect/free_single.png：圣约页免费单抽按钮，保留免费字样，避开活动剩余次数。
+
+    "DailyCollect": {
+        "action": "DoNothing",
+        "next": ["DailyCollectCore"],
+        "timeout": 10000,
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyCollectCore": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["Find_DailyHome"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_collect_core",
+                "custom_action_param": {
+                    "do_free_summon": true,
+                    "do_reputation": true,
+                    "do_mail": true,
+                    "do_pet_gift": true
+                }
+            }
+        },
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyCollectHomeError": {
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">日常领奖未能确认大厅，请返回大厅后重试</span>"
+        }
+    },
+
+    // 大厅入口及背景变动时的右栏文字校验。
+    "Find_DailyHome": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["HomeFlag", "OCR_DailyHomeMenu"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyHomeMenu": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_DailyHomeArena", "OCR_DailySummonEntry", "OCR_DailyHomeShop"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyHomeArena": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1640, 530, 280, 100],
+                "expected": "^竞技场$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailySummonEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1640, 614, 280, 126],
+                "expected": "^召唤$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyHomeShop": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1640, 737, 280, 120],
+                "expected": "^商店$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // 圣约召唤。免费匹配只覆盖单抽按钮区。
+    "OCR_DailyCovenantTab": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [0, 115, 530, 860],
+                "expected": "^[圣誓]约\\s*召唤$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyCovenantTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [530, 100, 1340, 615],
+                "expected": "^[圣誓]约\\s*召唤$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyFreeSingle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [870, 735, 1030, 325],
+                "expected": "^(免费|免费\\s*(召唤)?\\s*[1１一]\\s*次|[1１一]\\s*次\\s*免费(召唤)?|召唤\\s*[1１一]\\s*次\\s*[（(]?免费[）)]?)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailySummonCost": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [465, 290, 990, 430],
+                "expected": "购买|不足|消耗|使用.{0,12}书签"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyFreeSummonPrompt": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [465, 290, 990, 340],
+                "expected": "^(是否|要)?\\s*(进行)?\\s*([1１一]\\s*次\\s*)?免费\\s*([圣誓]约)?\\s*召唤(\\s*[1１一]\\s*次)?\\s*[?？。]?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailySummonSkip": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1520, 0, 400, 245],
+                "expected": "^(跳过|略过)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailySummonTap": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [520, 460, 900, 585],
+                "expected": "^(请)?(点击|触碰|轻触)(屏幕|画面).{0,6}$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailySummonResultConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1260, 810, 660, 270],
+                "expected": "^(确认|确定)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailySummonResult": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [390, 75, 1140, 420],
+                "expected": "^(召唤结果|召唤完成|召唤成功)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 声望入口、页签与领奖按钮。
+    "OCR_DailyReputationEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [0, 130, 1910, 925],
+                "expected": "^(声望|声誉)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyReputationPage": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [0, 0, 1280, 165],
+                "expected": "^(声望|声誉|声望任务|声誉任务)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyReputationDaily": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [0, 105, 1570, 800],
+                "expected": "^(日常|每日)(任务|声望|声誉)?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyReputationWeekly": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [0, 105, 1570, 800],
+                "expected": "^(每周|周常)(任务|声望|声誉)?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyReputationPhantom": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [0, 105, 1570, 800],
+                "expected": "^特务幻影队$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyReputationClaimAll": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [820, 140, 1100, 940],
+                "expected": "^(全部领取|一键领取)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyReputationClaim": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1000, 210, 920, 865],
+                "expected": "^领取$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 邮箱与宠物礼物。
+    "OCR_DailyMailPage": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [140, 75, 1640, 375],
+                "expected": "^(邮箱|邮件|收件箱|邮件箱)(\\s*[（(]?\\d+(\\s*/\\s*\\d+)?[）)]?)?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyMailClaimAll": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [700, 675, 1200, 405],
+                "expected": "^(全部领取|一键领取)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyMailReady": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["OCR_DailyMailPage", "OCR_DailyMailClaimAll"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyPetGiftEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [120, 140, 1780, 840],
+                "expected": "^(宠物礼物|宠物赠礼|大厅宠物礼物|大厅礼物|每日礼物)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyPetGift": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [380, 210, 1160, 485],
+                "expected": "宠物(的|送来的|赠送的|每日)?礼物|宠物赠礼|大厅(宠物)?礼物|^每日礼物$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyPetClaim": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [530, 515, 860, 410],
+                "expected": "^(领取|领取礼物|确认|确定)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 领取后的确认或奖励弹窗。
+    "OCR_DailyRewardPopup": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [380, 190, 1160, 485],
+                "expected": "^(获得奖励|奖励获得|领取奖励|领取成功|领取确认|获得道具|获得物品|领取全部|全部领取|奖励|获得)$|是否.{0,8}领取|领取.{0,6}(邮件|奖励)|获得.{0,8}礼物"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyDialogConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [503, 480, 914, 440],
+                "expected": "^(确认|确定|好的|关闭)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyRewardTap": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [485, 540, 950, 540],
+                "expected": "^(请)?(点击|触碰|轻触)(屏幕|画面|空白处).{0,6}$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 大厅模板可能在弹窗或快捷菜单背后命中。
+    "OCR_DailyHomeOverlay": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [300, 90, 1615, 820],
+                "expected": "^(快捷菜单|宠物小屋|宠物礼物|宠物赠礼|大厅宠物礼物|大厅礼物|每日礼物|邮箱|邮件|收件箱|邮件箱|获得奖励|领取确认|退出游戏)$"
+            }
+        },
+        "action": "DoNothing"
+    }
+}

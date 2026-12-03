@@ -55,6 +55,10 @@
         {
             "name": "骑士团日常",
             "entry": "GuildDaily"
+        },
+        {
+            "name": "日常领奖",
+            "entry": "DailyCollect"
         }
     ],
 
