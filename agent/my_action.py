@@ -3,6 +3,7 @@ import random
 import re
 import time
 
+import cv2
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
@@ -1224,6 +1225,7 @@ class SecretShopCore(CustomAction):
         net_failed = False
         reentries = 0
         max_reentries = 3
+        refreshed_img = None
         self._net_guard = _NetGuard(min_interval=2.5)
 
         # 若从已滚动过的商店直接启动，先清派遣弹窗再上滑回顶，避免手势被弹窗吞掉
@@ -1244,9 +1246,12 @@ class SecretShopCore(CustomAction):
                     bought_this_page = {"covenant": False, "mystic": False}
 
                     # ── 上半屏扫描（前 4 件商品）──
-                    img = _screencap(context)
-                    if auto_restart_dispatch:
-                        _, img = self._handle_dispatch_popup(context, img)
+                    img = refreshed_img
+                    refreshed_img = None
+                    if img is None:
+                        img = _screencap(context)
+                        if auto_restart_dispatch:
+                            _, img = self._handle_dispatch_popup(context, img)
                     if context.tasker.stopping:
                         break
                     # 轻量模板门卫：刷新按钮不可见时才触发断线检测，正常态零 OCR 开销
@@ -1329,9 +1334,10 @@ class SecretShopCore(CustomAction):
                         break
 
                     # ── 执行刷新（下半屏未发生购买时直接复用当前帧找刷新按钮）──
-                    if not self._refresh_shop(
+                    refreshed_img = self._refresh_shop(
                         context, auto_restart_dispatch, initial_img=latest_img
-                    ):
+                    )
+                    if refreshed_img is None:
                         if not context.tasker.stopping:
                             aborted = True
                             print("[SecretShop] 刷新失败（可能天空石不足或界面异常），提前结束")
@@ -1343,6 +1349,7 @@ class SecretShopCore(CustomAction):
                         f"(圣约={covenant_count}, 神秘={mystic_count})"
                     )
                 except _NeedReenterHome:
+                    refreshed_img = None
                     reentries += 1
                     if reentries > max_reentries:
                         aborted = True
@@ -1640,28 +1647,53 @@ class SecretShopCore(CustomAction):
         context: Context,
         auto_restart_dispatch: bool,
         initial_img=None,
-    ) -> bool:
-        """点击「立即刷新」并确认刷新弹窗（容忍迟到弹窗与亚服偶发网络转圈）。"""
+    ) -> object | None:
+        """刷新并等待新货架稳定，成功时返回可用于扫描的截图。"""
+        # 取右侧商品列表核心区域，避开左侧立绘、倒计时及右下角转圈。
+        shelf_y0, shelf_y1 = 120, 880
+        shelf_x0, shelf_x1 = 820, 1800
+        changed_threshold = 5.0
+        stable_threshold = 1.0
+
+        def _extract_shelf(frame):
+            if frame is None or getattr(frame, "ndim", 0) < 2:
+                return None
+            if frame.shape[0] < shelf_y1 or frame.shape[1] < shelf_x1:
+                return None
+            return frame[shelf_y0:shelf_y1, shelf_x0:shelf_x1]
+
+        before_shelf = None
         confirm_box = None
+        dismissed_stale_confirm = False
         cur_img = initial_img
-        open_deadline = time.time() + 15.0
-        while time.time() < open_deadline:
+        open_deadline = time.monotonic() + 15.0
+        while time.monotonic() < open_deadline:
             if context.tasker.stopping:
-                return False
+                return None
             if cur_img is None:
                 cur_img = _screencap(context)
                 if auto_restart_dispatch:
                     _, cur_img = self._handle_dispatch_popup(context, cur_img)
                 if context.tasker.stopping:
-                    return False
+                    return None
 
             # 先检查确认弹窗是否已弹出（防止迟到弹窗遮住刷新按钮导致死循环）
             confirm_box = _find_box(context, "Find_ShopRefreshConfirm", cur_img)
             if confirm_box is not None:
+                if before_shelf is None and not dismissed_stale_confirm:
+                    # 缺少刷新前货架快照时，先关闭残留确认框以重新采集无遮挡基准
+                    dismissed_stale_confirm = True
+                    confirm_box = None
+                    cur_img = None
+                    if context.tasker.stopping:
+                        return None
+                    context.tasker.controller.post_press_key(KEY_BACK).wait()
+                    time.sleep(0.35)
+                    continue
                 break
 
-            clicked_refresh = _find_and_click(context, "Find_ShopRefreshBtn", cur_img)
-            if not clicked_refresh:
+            refresh_box = _find_box(context, "Find_ShopRefreshBtn", cur_img)
+            if refresh_box is None:
                 if self._net_guard.check_or_raise(
                     context, cur_img, expected_node="Find_ShopRefreshBtn"
                 ):
@@ -1670,17 +1702,28 @@ class SecretShopCore(CustomAction):
                 cur_img = None
                 time.sleep(0.4)
                 continue
+
+            if before_shelf is None:
+                shelf_snap = _extract_shelf(cur_img)
+                if shelf_snap is None:
+                    cur_img = None
+                    time.sleep(0.2)
+                    continue
+                before_shelf = shelf_snap.copy()
+            if context.tasker.stopping:
+                return None
+            _click_box(context, refresh_box)
             cur_img = None
 
             time.sleep(0.2)
             for _ in range(6):
                 if context.tasker.stopping:
-                    return False
+                    return None
                 confirm_img = _screencap(context)
                 if auto_restart_dispatch:
                     _, confirm_img = self._handle_dispatch_popup(context, confirm_img)
                 if context.tasker.stopping:
-                    return False
+                    return None
                 confirm_box = _find_box(context, "Find_ShopRefreshConfirm", confirm_img)
                 if confirm_box is not None:
                     break
@@ -1688,64 +1731,113 @@ class SecretShopCore(CustomAction):
             if confirm_box is not None:
                 break
 
+        if context.tasker.stopping:
+            return None
         if confirm_box is None:
-            return False
-
-        confirm_clicked = False
-        pending_box = confirm_box
-        confirm_deadline = time.time() + 12.0
-        while time.time() < confirm_deadline:
+            timeout_img = _screencap(context)
             if context.tasker.stopping:
-                return False
-            if pending_box is not None:
-                _click_box(context, pending_box)
-                pending_box = None
-                confirm_clicked = True
-                time.sleep(0.45)
-            else:
-                img = _screencap(context)
-                if auto_restart_dispatch:
-                    _, img = self._handle_dispatch_popup(context, img)
-                if context.tasker.stopping:
-                    return False
-                box = _find_box(context, "Find_ShopRefreshConfirm", img)
-                if box is not None:
-                    _click_box(context, box)
-                    confirm_clicked = True
-                    time.sleep(0.45)
+                return None
+            self._net_guard.check_or_raise(
+                context, timeout_img, expected_node="Find_ShopRefreshBtn", force=True
+            )
+            return None
+        if before_shelf is None:
+            print("[SecretShop] 警告：确认弹窗已打开，缺少刷新前货架截图，停止刷新")
+            return None
+
+        _click_box(context, confirm_box)
+        confirmed_at = time.monotonic()
+        confirm_deadline = confirmed_at + 12.0
+        next_confirm_click = confirmed_at + 0.45
+        confirm_closed = False
+        recovery_extended = False
+        previous_shelf = None
+        shelf_diff = 0.0
+        while time.monotonic() < confirm_deadline:
+            if context.tasker.stopping:
+                return None
+            after_img = _screencap(context)
+            if auto_restart_dispatch:
+                handled, after_img = self._handle_dispatch_popup(context, after_img)
+                if handled:
+                    previous_shelf = None
+            if context.tasker.stopping:
+                return None
+            if time.monotonic() >= confirm_deadline:
+                break
+
+            still_box = _find_box(context, "Find_ShopRefreshConfirm", after_img)
+            if still_box is not None:
+                previous_shelf = None
+                if not confirm_closed and time.monotonic() >= next_confirm_click:
+                    if context.tasker.stopping:
+                        return None
+                    _click_box(context, still_box)
+                    next_confirm_click = time.monotonic() + 0.45
+            elif _check_visible(context, "Find_ShopRefreshBtn", after_img):
+                confirm_closed = True
+                shelf = _extract_shelf(after_img)
+                if (
+                    shelf is None
+                    or shelf.shape != before_shelf.shape
+                    or shelf.dtype != before_shelf.dtype
+                ):
+                    previous_shelf = None
                 else:
-                    time.sleep(0.2)
-
-            if not confirm_clicked:
-                continue
-
-            # 确认刷新弹窗已关闭且左下角刷新按钮重新可见，说明新货架已加载就绪
-            for _ in range(5):
-                if context.tasker.stopping:
-                    return False
-                after_img = _screencap(context)
-                if auto_restart_dispatch:
-                    _, after_img = self._handle_dispatch_popup(context, after_img)
-                if context.tasker.stopping:
-                    return False
-                still_box = _find_box(context, "Find_ShopRefreshConfirm", after_img)
-                if still_box is not None:
-                    pending_box = still_box
-                    time.sleep(0.15)
-                    break
-                if _check_visible(context, "Find_ShopRefreshBtn", after_img):
-                    time.sleep(0.25)
-                    return True
+                    shelf_diff = float(cv2.absdiff(before_shelf, shelf).mean())
+                    if shelf_diff < changed_threshold:
+                        previous_shelf = None
+                    else:
+                        if previous_shelf is not None and (
+                            float(cv2.absdiff(previous_shelf, shelf).mean())
+                            <= stable_threshold
+                        ):
+                            # 接纳候选帧前确认无断线弹窗遮挡，防止把遮挡帧误判为新货架
+                            if self._net_guard.check_or_raise(
+                                context,
+                                after_img,
+                                expected_node="Find_ShopRefreshBtn",
+                                force=True,
+                            ):
+                                previous_shelf = None
+                                if not recovery_extended:
+                                    confirm_deadline = max(
+                                        confirm_deadline, time.monotonic() + 8.0
+                                    )
+                                    recovery_extended = True
+                                continue
+                            return after_img
+                        previous_shelf = shelf
+            else:
+                previous_shelf = None
                 if self._net_guard.check_or_raise(
                     context, after_img, expected_node="Find_ShopRefreshBtn"
                 ):
-                    break
-                time.sleep(0.2)
+                    if not recovery_extended:
+                        confirm_deadline = max(
+                            confirm_deadline, time.monotonic() + 8.0
+                        )
+                        recovery_extended = True
+                    continue
+            time.sleep(0.15)
 
+        if context.tasker.stopping:
+            return None
+        timeout_img = _screencap(context)
+        if context.tasker.stopping:
+            return None
         self._net_guard.check_or_raise(
-            context, _screencap(context), expected_node="Find_ShopRefreshBtn", force=True
+            context, timeout_img, expected_node="Find_ShopRefreshBtn", force=True
         )
-        return False
+        if not context.tasker.stopping:
+            if confirm_closed:
+                print(
+                    "[SecretShop] 警告：刷新确认后 12 秒内未检测到稳定的新货架，"
+                    f"最近一次货架平均像素差为 {shelf_diff:.2f}，停止刷新"
+                )
+            else:
+                print("[SecretShop] 警告：刷新确认后 12 秒内未恢复商店界面，停止刷新")
+        return None
 
     def _is_at_home(self, context: Context, img) -> bool:
         return _check_visible(context, "HomeFlag", img) or _check_visible(
