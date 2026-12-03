@@ -13,9 +13,9 @@
     "ArenaDaily": {
         "action": "DoNothing",
         "next": [
-            "CheckArenaHome",
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
+            "CheckArenaHome",
             "NetRecoverArenaTitle"
         ]
     },

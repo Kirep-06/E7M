@@ -13,9 +13,9 @@
     "DailyCollect": {
         "action": "DoNothing",
         "next": [
-            "DailyCollectCore",
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
+            "DailyCollectCore",
             "NetRecoverDailyTitle"
         ],
         "timeout": 10000,
