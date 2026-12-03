@@ -1,0 +1,276 @@
+{
+    // 简体中文大厅 → 商店 → 友情、征服点数每日商品 → 大厅。
+    "DailyShop": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "ClickDailyShopEntry",
+            "DailyShopRun"
+        ],
+        "timeout": 10000,
+        "rate_limit": 150,
+        "on_error": ["DailyShopNavError"]
+    },
+    "ClickDailyShopEntry": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_DailyHomeShop", "HomeFlag"],
+                "box_index": 0
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {"target": true}
+        },
+        "post_delay": 0,
+        "rate_limit": 150,
+        "timeout": 6000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyShopRun"
+        ]
+    },
+    "DailyShopRun": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_shop_core",
+                "custom_action_param": {
+                    "buy_friendship_energy": true,
+                    "buy_friendship_flag": true,
+                    "buy_conquest_energy": true
+                }
+            }
+        }
+    },
+    "DailyShopNavError": {
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">每日商店导航失败，请确认当前位于大厅或商店</span>"
+        }
+    },
+    "OCR_DailyShopSection": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [96, 515, 154, 224],
+                "expected": "^(商店|交易所)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopTab": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [470, 122, 267, 82],
+                "expected": "^(一般|竞技场)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopGeneralActive": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [548, 128, 103, 80],
+                "template": "daily_shop/general_active.png",
+                "threshold": 0.9
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopArenaActive": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [539, 128, 126, 80],
+                "template": "daily_shop/arena_active.png",
+                "threshold": 0.9
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopBack": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [15, 9, 79, 79],
+                "template": "daily_shop/shop_back.png",
+                "threshold": 0.92
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopItem": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [460, 233, 1459, 48],
+                "expected": "^(40\\s*点\\s*行动力|5\\s*面\\s*旗帜)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopQuota": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [650, 282, 81, 45],
+                "expected": "^[0-3]\\s*[/／]\\s*[13]$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopCardFooter": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [479, 472, 242, 94],
+                "expected": "^每日购买$|^\\d+$|售[罄磬]|已购买|不足|达上限|超过持有上限|后可购买"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopBalance": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [656, 28, 75, 45],
+                "expected": "^\\d[\\d,，]*$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopDialogTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [810, 149, 310, 128],
+                "expected": "^购买商品$|不足|已售[罄磬]|购买上限"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopDialogItem": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [954, 445, 332, 169],
+                "expected": "^(40\\s*点\\s*行动力|5\\s*面\\s*旗帜|剩余可购买次数\\s*[:：]?\\s*[1-3]\\s*次)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopButtons": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [630, 736, 681, 181],
+                "expected": "^(取消|购买)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopQuantity": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [907, 611, 107, 79],
+                "expected": "^[1-3]\\s*[/／]\\s*[23]$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopQuantityControls": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1203, 674, 214, 73],
+                "expected": "^(\\+\\s*1|最多)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopPrice": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [986, 738, 105, 58],
+                "expected": "^\\d+$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopFriendshipCurrency": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [878, 719, 105, 208],
+                "template": "daily_shop/friendship_currency.png",
+                "threshold": 0.86
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopConquestCurrency": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [875, 719, 105, 208],
+                "template": "daily_shop/conquest_currency.png",
+                "threshold": 0.85
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopRewardTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [625, 145, 670, 310],
+                "expected": "^(购买成功|购买完成|获得道具|获得奖励|获得商品)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopRewardClose": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [540, 645, 840, 365],
+                "expected": "^((点击|轻触|触碰)(屏幕|画面|空白处)?关闭|关闭|确认|确定)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopNotice": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [570, 272, 780, 430],
+                "expected": "(友情点数|征服点数|货币|余额).{0,8}不足|已达(到)?购买上限|已售[罄磬]"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyShopNoticeClose": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [790, 555, 350, 370],
+                "expected": "^(确认|确定|关闭)$"
+            }
+        },
+        "action": "DoNothing"
+    }
+}

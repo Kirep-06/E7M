@@ -76,6 +76,7 @@ import my_action
 import hunt_action
 import my_reco
 import pet_daily_action
+import daily_shop_action
 
 
 def main():
