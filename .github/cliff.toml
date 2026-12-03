@@ -90,12 +90,5 @@ commit_parsers = [
     { message = "^revert", group = "<!-- 10 -->◀️ 撤销" },
 ]
 
-# 忽略这些提交
-ignore_tags = "rc"
-
 # 排序规则
 sort_commits = "oldest"
-
-# 启用GitHub集成
-[git.github]
-commits = true

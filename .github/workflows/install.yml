@@ -23,7 +23,11 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -46,20 +50,31 @@ jobs:
       - name: Determine tag and release flags
         id: set_tag
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
 
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+          # 仅标签推送触发正式/预发布 Release，手动 workflow_dispatch 仅产出 CI 测试包
+          if [[ "${EVENT_NAME}" == "push" && "${REF}" == refs/tags/v* ]]; then
+            if [[ ! "${REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "Invalid release tag format: ${REF_NAME}" >&2
+              echo "Expected semantic version like v1.0.0 or v1.0.0-beta.1" >&2
+              exit 1
+            fi
             is_release="true"
-            tag="${{ github.ref_name }}"
+            tag="${REF_NAME}"
           else
             is_release="false"
-            base_tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo 'v0.0.0')"
+            base_tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo 'v0.0.0')"
+            base_tag="${base_tag%%-*}"
             tag="${base_tag}-ci.$(date '+%y%m%d')-$(git rev-parse --short HEAD)"
           fi
 
           is_prerelease="false"
-          if [[ "${tag}" =~ (alpha|beta|rc|dev|-ci) ]]; then
+          if [[ "${tag}" == *-* ]]; then
             is_prerelease="true"
             echo "Detected pre-release version: ${tag}"
           fi
@@ -78,9 +93,6 @@ jobs:
         os: [win]
         arch: [x86_64]
       fail-fast: false
-    env:
-      RESOLVED_MAAFW_VERSION: ${{ inputs.maafw_version || env.MAAFW_VERSION }}
-      RESOLVED_MFAA_VERSION: ${{ inputs.mfaa_version || env.MFAA_VERSION }}
 
     steps:
       - name: Checkout
@@ -99,9 +111,9 @@ jobs:
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
-          fileName: "MAA-${{ matrix.os }}-${{ matrix.arch }}*"
-          latest: ${{ env.RESOLVED_MAAFW_VERSION == '' }}
-          tag: ${{ env.RESOLVED_MAAFW_VERSION }}
+          fileName: "MAA-${{ matrix.os }}-${{ matrix.arch }}-*"
+          latest: ${{ (inputs.maafw_version || env.MAAFW_VERSION) == '' }}
+          tag: ${{ inputs.maafw_version || env.MAAFW_VERSION }}
           out-file-path: "deps"
           extract: true
 
@@ -112,43 +124,50 @@ jobs:
         with:
           repository: SweetSmellFox/MFAAvalonia
           fileName: "MFAAvalonia-*-${{ (matrix.os == 'win' && 'win') || (matrix.os == 'macos' && 'osx') || (matrix.os == 'linux' && 'linux') }}-${{ (matrix.arch == 'x86_64' && 'x64') || (matrix.arch == 'aarch64' && 'arm64') }}*"
-          latest: ${{ env.RESOLVED_MFAA_VERSION == '' }}
-          tag: ${{ env.RESOLVED_MFAA_VERSION }}
+          latest: ${{ (inputs.mfaa_version || env.MFAA_VERSION) == '' }}
+          tag: ${{ inputs.mfaa_version || env.MFAA_VERSION }}
           out-file-path: "MFA"
           extract: true
 
-      - name: Clean up MFAAvalonia archive and built-in runtime
+      - name: Clean up MFAAvalonia archives and built-in runtime
         if: matrix.os != 'android'
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE_FILE_PATH="${{ fromJson(steps.download_mfa.outputs.downloaded_files)[0] }}"
-          rm -f "${ARCHIVE_FILE_PATH}"
+          find MFA -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.7z' \) -delete
           rm -rf MFA/runtimes
 
       - name: Assemble package
         shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+          TARGET_OS: ${{ matrix.os }}
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          if [[ "${{ matrix.os }}" != "android" && -d "MFA" ]]; then
+          if [[ "${TARGET_OS}" != "android" && -d "MFA" ]]; then
             mkdir -p install
             rsync -av --ignore-existing MFA/ install/
           fi
 
           python -m pip install --upgrade pip
           python -m pip install -r tools/requirements.txt
-          python tools/install.py "${{ needs.meta.outputs.tag }}" "${{ matrix.os }}" "${{ matrix.arch }}"
+          python tools/install.py "${RELEASE_TAG}" "${TARGET_OS}" "${TARGET_ARCH}"
 
       - name: Verify assembled package
         shell: bash
+        env:
+          TARGET_OS: ${{ matrix.os }}
         run: |
           set -euo pipefail
           test -f install/interface.json
           test -f install/agent/main.py
           test -d install/resource/pipeline
-          test -d install/resource/model/ocr
-          if [[ "${{ matrix.os }}" != "android" ]]; then
-            test -d install/runtimes
+          test -f install/resource/model/ocr/det.onnx
+          test -f install/resource/model/ocr/rec.onnx
+          test -f install/resource/model/ocr/keys.txt
+          if [[ "${TARGET_OS}" != "android" ]]; then
+            test -n "$(find install/runtimes -maxdepth 3 -type f | head -n 1)"
           fi
           ls -la install
 
@@ -178,7 +197,7 @@ jobs:
         with:
           config: .github/cliff.toml
           args: >-
-            -vv --latest --strip header
+            -vv --current --strip header
             ${{ needs.meta.outputs.is_prerelease == 'false' && '--tag-pattern "^v[0-9]+\\.[0-9]+\\.[0-9]+$"' || '' }}
         env:
           OUTPUT: CHANGES.md
@@ -189,6 +208,8 @@ jobs:
     if: ${{ needs.meta.outputs.is_release == 'true' }}
     needs: [meta, install, changelog]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
@@ -197,13 +218,17 @@ jobs:
 
       - name: Archive packages and generate SHA256SUMS
         shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
         run: |
           set -euo pipefail
           cd dist
+          test -d "M7A-win-x86_64"
           for d in */; do
             pkg_name="${d%/}"
-            (cd "${pkg_name}" && zip -r "../${pkg_name}-${{ needs.meta.outputs.tag }}.zip" .)
+            (cd "${pkg_name}" && zip -r "../${pkg_name}-${RELEASE_TAG}.zip" .)
           done
+          test -f "M7A-win-x86_64-${RELEASE_TAG}.zip"
           sha256sum ./*.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -213,6 +238,7 @@ jobs:
           files: |
             dist/*.zip
             dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
           tag_name: ${{ needs.meta.outputs.tag }}
           body: ${{ needs.changelog.outputs.release_body }}
           draft: false
