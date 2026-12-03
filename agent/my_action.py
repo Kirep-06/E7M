@@ -1768,6 +1768,13 @@ class DailyCollectCore(CustomAction):
     QUICK_MENU = (1860, 49)
     MAIL_ICON = (1688, 48)
     PET_AREA = (450, 935)
+    REPUTATION_ICON_TABS = (
+        (85, 165),
+        (85, 285),
+        (85, 405),
+        (85, 520),
+        (85, 640),
+    )
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
@@ -1853,7 +1860,8 @@ class DailyCollectCore(CustomAction):
                 # 中央确认弹窗未识别到免费文案时，留给返回键关闭。
                 if _check_visible(context, "OCR_DailyDialogConfirm", img):
                     return "未识别到免费确认，跳过"
-                if _find_and_click(context, "OCR_DailySummonResultConfirm", img):
+                if (_find_and_click(context, "OCR_DailySummonResultConfirm", img)
+                        or _find_and_click(context, "OCR_DailySummonBack", img)):
                     time.sleep(0.75)
                     return "已确认召唤结果"
                 if (not _find_and_click(context, "OCR_DailySummonTap", img)
@@ -1864,15 +1872,29 @@ class DailyCollectCore(CustomAction):
         return "未确认召唤结果"
 
     def _reputation(self, context: Context) -> str:
-        if not self._wait_for(context, "OCR_DailyReputationEntry", 2, click=True):
+        entered = False
+        if not self._wait_for(context, "OCR_DailyReputationEntry", 1.5, click=True):
             if context.tasker.stopping:
                 return "已停止"
             context.tasker.controller.post_click(*self.QUICK_MENU).wait()
-            if not self._wait_for(context, "OCR_DailyReputationEntry", 4, click=True):
-                return "未找到声望入口"
+            time.sleep(0.6)
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                if context.tasker.stopping:
+                    return "已停止"
+                res = context.run_recognition("OCR_DailyReputationEntry", _screencap(context))
+                if res and res.hit and res.box is not None:
+                    cx = res.box[0] + res.box[2] // 2
+                    cy = max(20, res.box[1] + res.box[3] // 2 - 45)
+                    context.tasker.controller.post_click(cx, cy).wait()
+                    entered = True
+                    break
+                time.sleep(0.35)
+            if not entered:
+                return "未找到声望/成就入口"
 
         if not self._wait_for(context, "OCR_DailyReputationPage", 5):
-            return "未确认进入声望页面"
+            return "未确认进入声望/成就页面"
         time.sleep(0.6)
 
         claimed = False
@@ -1887,16 +1909,28 @@ class DailyCollectCore(CustomAction):
                 if self._claim_reputation_page(context):
                     claimed = True
         if not found_tab:
-            claimed = self._claim_reputation_page(context)
+            # 新版成就页左侧为纯图标页签，依次切换检查。
+            for idx, (tx, ty) in enumerate(self.REPUTATION_ICON_TABS):
+                if context.tasker.stopping:
+                    return "已停止"
+                if idx > 0:
+                    context.tasker.controller.post_click(tx, ty).wait()
+                    time.sleep(0.6)
+                if self._claim_reputation_page(context):
+                    claimed = True
         return "已处理可领取奖励" if claimed else "未检测到可领取奖励"
 
     def _claim_reputation_page(self, context: Context) -> bool:
         if context.tasker.stopping:
             return False
+        claimed = False
         img = _screencap(context)
-        claimed = _find_and_click(context, "OCR_DailyReputationClaimAll", img)
-        if claimed and not self._finish_rewards(context):
-            return True
+        if not _check_visible(context, "OCR_DailyReputationClaim", img):
+            return False
+        if _find_and_click(context, "OCR_DailyReputationClaimAll", img):
+            claimed = True
+            if self._wait_reward_popup(context, 2.5):
+                self._finish_rewards(context)
 
         for _ in range(10):
             if context.tasker.stopping:
@@ -1909,10 +1943,25 @@ class DailyCollectCore(CustomAction):
                 break
         return claimed
 
+    def _wait_reward_popup(self, context: Context, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            img = _screencap(context)
+            if (_check_visible(context, "OCR_DailyRewardPopup", img)
+                    or _check_visible(context, "OCR_DailyRewardTap", img)
+                    or _check_visible(context, "OCR_DailyDialogConfirm", img)):
+                return True
+            time.sleep(0.3)
+        return False
+
     def _mail(self, context: Context) -> str:
         context.tasker.controller.post_click(*self.MAIL_ICON).wait()
         if not self._wait_for(context, "OCR_DailyMailReady", 5):
             return "未确认进入邮箱"
+        if _check_visible(context, "OCR_DailyMailEmpty", _screencap(context)):
+            return "暂无可领取邮件，跳过"
         if not self._wait_for(context, "OCR_DailyMailClaimAll", 3, click=True):
             return "未检测到全部领取按钮，跳过"
         return "已处理全部领取" if self._finish_rewards(context) else "未确认领取结果"
@@ -1970,5 +2019,6 @@ class DailyCollectCore(CustomAction):
             if context.tasker.stopping:
                 return False
             if attempt < 6:
-                context.tasker.controller.post_press_key(KEY_BACK).wait()
+                if not _find_and_click(context, "OCR_DailySummonBack", _screencap(context)):
+                    context.tasker.controller.post_click_key(KEY_BACK).wait()
         return False

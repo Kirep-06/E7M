@@ -109,8 +109,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [530, 100, 1340, 615],
-                "expected": "^[圣誓]约\\s*召唤$"
+                "roi": [530, 100, 1340, 860],
+                "expected": "^[圣誓]约\\s*召唤$|愿望单|可免费召唤"
             }
         },
         "action": "DoNothing"
@@ -119,7 +119,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [870, 735, 1030, 325],
+                "roi": [1100, 920, 420, 145],
                 "expected": "^(免费|免费\\s*(召唤)?\\s*[1１一]\\s*次|[1１一]\\s*次\\s*免费(召唤)?|召唤\\s*[1１一]\\s*次\\s*[（(]?免费[）)]?)$"
             }
         },
@@ -160,7 +160,7 @@
             "type": "OCR",
             "param": {
                 "roi": [520, 460, 900, 585],
-                "expected": "^(请)?(点击|触碰|轻触)(屏幕|画面).{0,6}$"
+                "expected": "^((请)?(点击|触碰|轻触)(屏幕|画面|空白处|关闭).{0,6}|点击关闭)$"
             }
         },
         "action": "DoNothing"
@@ -175,6 +175,16 @@
         },
         "action": "DoNothing"
     },
+    "OCR_DailySummonBack": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [20, 910, 440, 160],
+                "expected": "^返回$"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_DailySummonResult": {
         "recognition": {
             "type": "OCR",
@@ -185,13 +195,13 @@
         },
         "action": "DoNothing"
     },
-    // 声望入口、页签与领奖按钮。
+    // 成就/声望入口、页签与领奖按钮。
     "OCR_DailyReputationEntry": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [0, 130, 1910, 925],
-                "expected": "^(声望|声誉)$"
+                "roi": [1250, 130, 660, 820],
+                "expected": "^(成就|声望|声誉)$"
             }
         },
         "action": "DoNothing"
@@ -201,7 +211,7 @@
             "type": "OCR",
             "param": {
                 "roi": [0, 0, 1280, 165],
-                "expected": "^(声望|声誉|声望任务|声誉任务)$"
+                "expected": "^(成就|声望|声誉|声望任务|声誉任务)$"
             }
         },
         "action": "DoNothing"
@@ -277,11 +287,21 @@
         },
         "action": "DoNothing"
     },
+    "OCR_DailyMailEmpty": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [720, 460, 620, 220],
+                "expected": "没有可领取的邮件|没有邮件|暂无邮件"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_DailyMailReady": {
         "recognition": {
             "type": "Or",
             "param": {
-                "any_of": ["OCR_DailyMailPage", "OCR_DailyMailClaimAll"]
+                "any_of": ["OCR_DailyMailPage", "OCR_DailyMailClaimAll", "OCR_DailyMailEmpty"]
             }
         },
         "action": "DoNothing"
@@ -322,7 +342,7 @@
             "type": "OCR",
             "param": {
                 "roi": [380, 190, 1160, 485],
-                "expected": "^(获得奖励|奖励获得|领取奖励|领取成功|领取确认|获得道具|获得物品|领取全部|全部领取|奖励|获得)$|是否.{0,8}领取|领取.{0,6}(邮件|奖励)|获得.{0,8}礼物"
+                "expected": "^(获得奖励|奖励获得|领取奖励|领取成功|领取确认|获得道具|获得物品|领取全部|全部领取|奖励|获得)$|是否.{0,8}领取|获得.{0,8}礼物|成就奖励"
             }
         },
         "action": "DoNothing"
@@ -342,7 +362,7 @@
             "type": "OCR",
             "param": {
                 "roi": [485, 540, 950, 540],
-                "expected": "^(请)?(点击|触碰|轻触)(屏幕|画面|空白处).{0,6}$"
+                "expected": "^((请)?(点击|触碰|轻触)(屏幕|画面|空白处|关闭).{0,6}|点击关闭)$"
             }
         },
         "action": "DoNothing"
