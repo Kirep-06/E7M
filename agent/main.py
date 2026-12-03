@@ -75,6 +75,7 @@ except ModuleNotFoundError as error:
 import my_action
 import hunt_action
 import my_reco
+import pet_daily_action
 
 
 def main():
