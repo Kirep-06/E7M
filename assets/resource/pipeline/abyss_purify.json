@@ -3,6 +3,9 @@
     // 净化和入场券识别用于仍保留该功能的界面。新版深渊无净化入口时直接收尾。
     "AbyssPurify": {
         "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -35,6 +38,9 @@
             }
         },
         "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -70,9 +76,10 @@
         "recognition": {"type": "And", "param": {"all_of": ["OCR_AbyssPurifyBattleList"]}},
         "action": {
             "type": "Swipe",
-            "param": {"begin": [1370, 690], "end": [460, 690], "duration": 420}
+            "param": {"begin": [1370, 690], "end": [460, 690], "duration": 320}
         },
-        "post_delay": 800,
+        "pre_delay": 0,
+        "post_delay": 400,
         "max_hit": 2
     },
     "AbyssPurifyOpenOverview": {
@@ -91,7 +98,10 @@
                 "box_index": 1
             }
         },
-        "action": {"type": "Click", "param": {"target_offset": [-65, 0, 0, 0]}},
+        "action": {"type": "Click", "param": {"target_offset": [40, 180, -20, 0]}},
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -121,6 +131,9 @@
             "param": {"all_of": ["OCR_AbyssPurifyTitle", "OCR_AbyssPurifyNormalCard"], "box_index": 1}
         },
         "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -132,7 +145,7 @@
     "OCR_AbyssPurifyFloorPanel": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [1525, 285, 355, 142], "expected": "^第\\s*[0-9０-９]+\\s*层$"}
+            "param": {"roi": [1533, 300, 332, 112], "expected": "^第\\s*[0-9０-９]+\\s*层$"}
         },
         "action": "DoNothing"
     },
@@ -142,14 +155,18 @@
             "param": {"all_of": ["OCR_AbyssPurifyTitle", "OCR_AbyssPurifyFloorPanel"]}
         },
         "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "AbyssPurifyEmpty",
-            "AbyssPurifyClick"
+            "AbyssPurifyClick",
+            "AbyssPurifyUnavailable"
         ],
         "timeout": 3000,
-        "on_error": ["AbyssPurifyUnavailable", "AbyssPurifyFailed"]
+        "on_error": ["AbyssPurifyFailed"]
     },
     "OCR_AbyssPurifyNoTickets": {
         "recognition": {
@@ -167,6 +184,8 @@
             "param": {"all_of": ["OCR_AbyssPurifyTitle", "OCR_AbyssPurifyNoTickets"]}
         },
         "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 0,
         "focus": {"Node.Action.Starting": "深渊入场券已用完，返回大厅"},
         "next": ["AbyssPurifyReturn"]
     },
@@ -188,7 +207,7 @@
                         "recognition": {
                             "type": "OCR",
                             "param": {
-                                "roi": [1560, 955, 250, 72],
+                                "roi": [1585, 955, 195, 69],
                                 "expected": "^(选择队伍|重新进行|挑战)$"
                             }
                         }
@@ -196,7 +215,9 @@
                 ]
             }
         },
-        "action": "DoNothing",
+        "action": {"type": "Click", "param": {"target": [33, 24, 44, 48]}},
+        "pre_delay": 0,
+        "post_delay": 250,
         "focus": {"Node.Action.Starting": "当前深渊界面没有可用的净化入口，返回大厅"},
         "next": ["AbyssPurifyReturn"]
     },
@@ -209,6 +230,9 @@
             }
         },
         "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -230,6 +254,8 @@
             "param": {"all_of": ["OCR_AbyssPurifyTitle", "OCR_AbyssPurifyFloorPanel"]}
         },
         "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 0,
         "focus": {"Node.Action.Starting": "未能确认净化结果，请检查入场券，返回大厅"},
         "next": ["AbyssPurifyReturn"]
     },
@@ -260,6 +286,8 @@
             }
         },
         "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 200,
         "focus": {"Node.Action.Starting": "深渊入场券已用完，返回大厅"},
         "next": ["AbyssPurifyReturn"]
     },
@@ -283,6 +311,9 @@
             }
         },
         "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -325,7 +356,8 @@
             }
         },
         "action": "Click",
-        "post_delay": 600,
+        "pre_delay": 0,
+        "post_delay": 250,
         "max_hit": 3,
         "next": ["AbyssPurifyReturn"]
     },
@@ -338,7 +370,8 @@
             }
         },
         "action": "Click",
-        "post_delay": 600,
+        "pre_delay": 0,
+        "post_delay": 250,
         "max_hit": 3,
         "next": ["AbyssPurifyReturn"]
     },
@@ -351,32 +384,37 @@
             }
         },
         "action": "Click",
-        "post_delay": 600,
+        "pre_delay": 0,
+        "post_delay": 250,
         "max_hit": 2,
         "next": ["AbyssPurifyReturn"]
     },
     "AbyssPurifyReturn": {
         "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
+            "HomeFlag",
             "AbyssPurifyReward",
             "AbyssPurifyRewardTapOnly",
             "AbyssPurifyRecoverCancel",
-            "HomeFlag",
             "AbyssPurifyBack"
         ],
         "timeout": 10000,
         "on_error": ["AbyssPurifyFailed"]
     },
     "AbyssPurifyBack": {
-        // 仅在仍识别到战斗列表或深渊页面时按返回，过场期间等待 HomeFlag。
+        // 战斗列表和深渊页面共用左上返回按钮，过场期间等待 HomeFlag。
         "recognition": {
             "type": "Or",
             "param": {"any_of": ["OCR_AbyssPurifyBattleList", "OCR_AbyssPurifyTitle"]}
         },
-        "action": {"type": "ClickKey", "param": {"key": 4}},
-        "post_delay": 1200,
+        "action": {"type": "Click", "param": {"target": [33, 24, 44, 48]}},
+        "pre_delay": 0,
+        "post_delay": 250,
         "max_hit": 5,
         "next": ["AbyssPurifyReturn"],
         "on_error": ["AbyssPurifyFailed"]
