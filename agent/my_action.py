@@ -1481,3 +1481,228 @@ class SanctuaryCore(CustomAction):
             and _check_visible(context, "OCR_SanctuaryLobbyEpisode", img)
             and _check_visible(context, "OCR_SanctuaryLobbyArena", img)
         )
+
+
+# ============================================================
+# guild_core — 骑士团日常签到、捐赠、支援与每周领奖
+# ============================================================
+
+@AgentServer.custom_action("guild_core")
+class GuildCore(CustomAction):
+    """骑士团签到、捐赠、援助和每周任务。"""
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        param = _parse_param(argv.custom_action_param)
+        if not self._enter_guild(context):
+            return False
+
+        self._check_in(context)
+        gold = param.get("do_donate_gold", True)
+        proof = param.get("do_donate_proof", True)
+        for enabled, name, step in (
+            (gold or proof, "捐赠", lambda: self._donate(context, gold, proof)),
+            (param.get("do_aid", True), "援助", lambda: self._aid(context)),
+            (param.get("do_weekly_task", True), "每周任务", lambda: self._weekly(context)),
+        ):
+            if context.tasker.stopping:
+                return False
+            if enabled:
+                if self._back_until(context, "OCR_GuildMain", 3):
+                    step()
+                else:
+                    print(f"[Guild] 未确认骑士团主界面，跳过{name}")
+
+        if param.get("back_to_home", True):
+            return self._back_until(context, "HomeFlag", 6)
+        return self._back_until(context, "OCR_GuildMain", 3)
+
+    def _enter_guild(self, context: Context) -> bool:
+        menu_opened = False
+        entry_clicked = False
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            image = _screencap(context)
+            on_home = _check_visible(context, "HomeFlag", image)
+            if not on_home and (
+                _check_visible(context, "OCR_GuildSigninPopup", image)
+                or _check_visible(context, "OCR_GuildMain", image)
+            ):
+                return True
+            if not entry_clicked and (on_home or menu_opened):
+                entry_clicked = _find_and_click(context, "OCR_GuildLobbyEntry", image)
+                if not entry_clicked and on_home and not menu_opened:
+                    # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标。
+                    context.tasker.controller.post_click(1860, 52).wait()
+                    menu_opened = True
+            time.sleep(0.4)
+        print("[Guild] 未找到骑士团入口或未确认进入骑士团")
+        return False
+
+    def _check_in(self, context: Context):
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return
+            image = _screencap(context)
+            if _check_visible(context, "OCR_GuildSigninPopup", image):
+                self._settle(context, signin=True)
+                return
+            if _check_visible(context, "OCR_GuildMain", image) and _find_and_click(
+                context, "OCR_GuildSignin", image
+            ):
+                self._settle(context, signin=True)
+                return
+            time.sleep(0.4)
+
+    def _donate(self, context: Context, gold: bool, proof: bool):
+        for enabled, name, button, label, row in (
+            (gold, "金币", "OCR_GuildDonateGold", "OCR_GuildGoldLabel", "OCR_GuildDonateGoldRow"),
+            (proof, "勇气证据", "OCR_GuildDonateProof", "OCR_GuildProofLabel", "OCR_GuildDonateProofRow"),
+        ):
+            if context.tasker.stopping:
+                return
+            if not enabled:
+                continue
+            image = self._donate_page(context)
+            if image is None:
+                print(f"[Guild] 未确认捐赠页面，跳过{name}捐赠")
+                continue
+            clicked = _find_and_click(context, button, image)
+            if not clicked and _check_visible(context, label, image):
+                clicked = _find_and_click(context, row, image)
+            if clicked:
+                self._settle(context, confirm="OCR_GuildDonateConfirm")
+            else:
+                print(f"[Guild] 未找到{name}捐赠按钮，跳过")
+
+    def _donate_page(self, context: Context):
+        if context.tasker.stopping:
+            return None
+        image = _screencap(context)
+        if _check_visible(context, "OCR_GuildDonatePage", image):
+            return image
+        if not _check_visible(context, "OCR_GuildMembersPage", image):
+            if not self._back_until(context, "OCR_GuildMain", 3):
+                return None
+            image = _screencap(context)
+            if not _find_and_click(context, "OCR_GuildDonateEntry", image):
+                image = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", image)
+                if image is None:
+                    return None
+            else:
+                return self._wait_visible(context, "OCR_GuildDonatePage", 5)
+        return self._open_page(context, "OCR_GuildDonateEntry", "OCR_GuildDonatePage", image)
+
+    def _aid(self, context: Context):
+        image = _screencap(context)
+        if not _check_visible(context, "OCR_GuildAidEntry", image):
+            image = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", image)
+        if image is not None:
+            image = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", image)
+        if image is None:
+            print("[Guild] 未确认援助页面，跳过")
+            return
+        self._click_rows(context, "OCR_GuildAidPage", "OCR_GuildAidSupport", "OCR_GuildAidConfirm")
+
+    def _weekly(self, context: Context):
+        image = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", _screencap(context))
+        if image is None:
+            print("[Guild] 未确认每周任务页面，跳过")
+            return
+        if _find_and_click(context, "OCR_GuildWeeklyClaimAll", image):
+            self._settle(context)
+        self._click_rows(context, "OCR_GuildWeeklyPage", "OCR_GuildWeeklyClaim")
+
+    def _click_rows(self, context: Context, page: str, button: str, confirm: str | None = None):
+        attempted = []
+        for _ in range(24):
+            if context.tasker.stopping:
+                return
+            image = self._wait_visible(context, page, 2.5)
+            if image is None:
+                return
+            result = context.run_recognition(button, image)
+            if not result or not result.hit:
+                return
+            for match in result.filtered_results:
+                if context.tasker.stopping:
+                    return
+                x, y, w, h = match.box
+                cx, cy = x + w // 2, y + h // 2
+                if any(abs(cx - px) < 30 and abs(cy - py) < 24 for px, py in attempted):
+                    continue
+                attempted.append((cx, cy))
+                context.tasker.controller.post_click(cx, cy).wait()
+                break
+            else:
+                return
+            outcome = self._settle(context, confirm=confirm)
+            if outcome == "limit":
+                return
+            if outcome == "reward":
+                # 领取后列表可能重排，当前坐标可能已是下一条。
+                attempted.clear()
+
+    def _settle(self, context: Context, confirm: str | None = None, signin: bool = False) -> str:
+        outcome = ""
+        confirmed = False
+        deadline = time.monotonic() + 7
+        quiet_until = time.monotonic() + 2.2
+        while time.monotonic() < min(deadline, quiet_until):
+            if context.tasker.stopping:
+                return outcome
+            time.sleep(0.35)
+            if context.tasker.stopping:
+                return outcome
+            image = _screencap(context)
+            limit = _ocr_text(context, "OCR_GuildLimit", image) if confirm else ""
+            if limit:
+                print(f"[Guild] {limit}")
+                if _find_and_click(context, "OCR_GuildPopupConfirm", image):
+                    time.sleep(0.5)
+                return "limit"
+            if _check_visible(context, "OCR_GuildRewardPopup", image) or (
+                signin and _check_visible(context, "OCR_GuildSigninPopup", image)
+            ):
+                if _find_and_click(context, "OCR_GuildPopupConfirm", image):
+                    outcome = "reward"
+                    quiet_until = time.monotonic() + 2.2
+            elif confirm and not confirmed and _check_visible(context, confirm, image):
+                if _find_and_click(context, "OCR_GuildPopupConfirm", image):
+                    confirmed = True
+                    quiet_until = time.monotonic() + 2.2
+            time.sleep(0.15)
+        return outcome
+
+    def _open_page(self, context: Context, entry: str, page: str, image):
+        if context.tasker.stopping or not _find_and_click(context, entry, image):
+            return None
+        return self._wait_visible(context, page, 5)
+
+    def _wait_visible(self, context: Context, node: str, timeout: float):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return None
+            image = _screencap(context)
+            if _check_visible(context, node, image):
+                return image
+            time.sleep(0.4)
+        return None
+
+    def _back_until(self, context: Context, target: str, max_presses: int) -> bool:
+        for attempt in range(max_presses + 1):
+            if context.tasker.stopping:
+                return False
+            image = _screencap(context)
+            if _check_visible(context, target, image):
+                return True
+            if attempt == max_presses or (target != "HomeFlag" and _check_visible(context, "HomeFlag", image)):
+                return False
+            context.tasker.controller.post_press_key(KEY_BACK).wait()
+            time.sleep(0.4)
+            if self._wait_visible(context, target, 2.5) is not None:
+                return True
+        return False

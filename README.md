@@ -22,6 +22,7 @@
 | **竞技场** (`ArenaDaily`) | ✅ 已支持 | 自动进入普通竞技场 → 切换 NPC 对战 → 循环挑战（支持扫荡与扫荡用尽后自动战斗双路径）、自动处理段位/装备提示弹窗、友情点购买额外旗帜及上限判定，完成后自动返回大厅主页 |
 | **秘密商店** (`SecretShop`) | ✅ 已支持 | 支持在主页通过左侧 OCR 自动进入或在商店页直接启动，支持自定义填写刷新次数，自动识别并购买圣约书签与神秘奖牌、识别跳过已售罄商品、自动处理派遣完成弹窗，结束后输出结算统计并返回主页 |
 | **圣域收菜** (`SanctuaryDaily`) | ✅ 已支持 | 从大厅或圣域主界面启动，依次收取欧勒毕斯之心与精灵之森的可领取资源。仍有指挥总部的版本可处理已完成的派遣，优先再次派遣。完成后默认返回大厅 |
+| **骑士团日常** (`GuildDaily`) | 🚧 待实机验证 | 从大厅或骑士团主界面开始，依次签到、捐赠金币与勇气证据、支援团员并领取每周任务奖励 |
 
 > 后续每完成一个阶段性新功能，本列表将同步更新。
 
@@ -84,6 +85,8 @@
 5. **启动运行**：
    - 使用 **VS Code** 安装 `MaaSupport` 扩展，直接加载 `assets/interface.json` 进行单步调试或运行；
    - 或下载 [MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia/releases)，将本项目作为资源目录加载（注意 `assets/interface.json` 中 `agent.child_exec` 需指向已安装 `maafw` 的 Python 环境）。
+
+运行「骑士团日常」前需先加入骑士团，并停在大厅或骑士团主界面。金币捐赠、勇气证据捐赠、援助、每周领奖和返回大厅默认开启，可在 `assets/resource/pipeline/guild.json` 的 `GuildDaily` 节点内分别调整 `do_donate_gold`、`do_donate_proof`、`do_aid`、`do_weekly_task` 和 `back_to_home`。
 
 ---
 

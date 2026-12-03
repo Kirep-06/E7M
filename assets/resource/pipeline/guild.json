@@ -1,0 +1,260 @@
+{
+    // 大厅或已加入骑士团的主界面 → 签到 → 捐赠 → 援助 → 每周任务 → 按设置返回大厅。
+    // 识别使用简体中文、1920×1080 横屏界面。大厅没有文字入口时，先打开右上角总菜单。
+    // 可选补图（相对 image/）：guild/main_menu.png 裁大厅右上角四宫格，避开红点；
+    // guild/reward_close.png 裁骑士团奖励弹窗关闭图标，避开奖励内容和动态背景。
+    "GuildDaily": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "guild_core",
+                "custom_action_param": {
+                    "do_donate_gold": true,
+                    "do_donate_proof": true,
+                    "do_aid": true,
+                    "do_weekly_task": true,
+                    "back_to_home": true
+                }
+            }
+        },
+        "on_error": ["GuildDailyError"]
+    },
+    "GuildDailyError": {
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">骑士团页面确认失败，请检查当前界面</span>"
+        }
+    },
+
+    "OCR_GuildLobbyEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 95, 1920, 985], "expected": "^骑士团$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildMain": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_GuildMembersEntry", "OCR_GuildMainMenu"]}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildMainMenu": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [0, 230, 1920, 850],
+                "expected": "^(援助|团员援助|每周任务|骑士团任务|骑士团商店|骑士团战)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildMembersEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 230, 1920, 850], "expected": "^(骑士团团员|团员|骑士团成员|成员)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildMembersPage": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 0, 1920, 230], "expected": "^(骑士团团员|团员列表|团员|骑士团成员|成员列表|成员)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildSignin": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 230, 1920, 850], "expected": "^(签到|立即签到|骑士团签到)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildSigninPopup": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {"type": "OCR", "param": {"roi": [480, 150, 960, 420], "expected": "^(骑士团)?签到(奖励|成功|完成)?$"}},
+                    "OCR_GuildPopupConfirm"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_GuildDonateEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 230, 1920, 850], "expected": "^(骑士团)?捐[赠献]$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildDonatePage": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [300, 35, 1320, 510], "expected": "^(骑士团)?捐[赠献]$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildDonateGold": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [280, 245, 1360, 705], "expected": "^(捐[赠献]\\s*金币|金币\\s*捐[赠献])$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildDonateProof": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [280, 245, 1360, 705], "expected": "^(捐[赠献]\\s*勇气证据|勇气证据\\s*捐[赠献])$"}
+        },
+        "action": "DoNothing"
+    },
+    // 通用捐赠按钮按同排的资源名定位，避免金币和勇气证据互相串行。
+    "OCR_GuildGoldLabel": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [280, 245, 1040, 705], "expected": "^金币$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildProofLabel": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [280, 245, 1040, 705], "expected": "^勇气证据$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildDonateGoldRow": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "OCR_GuildGoldLabel",
+                "roi_offset": [65, -35, 720, 70],
+                "expected": "^捐[赠献]$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildDonateProofRow": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "OCR_GuildProofLabel",
+                "roi_offset": [120, -35, 665, 70],
+                "expected": "^捐[赠献]$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildDonateConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [430, 175, 1060, 470],
+                "expected": "(^(捐[赠献]确认|确认捐[赠献])$|(?:确认|确定|是否|要).{0,24}捐[赠献])"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildLimit": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [430, 175, 1060, 470],
+                "expected": [
+                    "(?:捐[赠献]|支援|援助).{0,16}(?:已达.{0,6}上限|次数已用完|次数不足)",
+                    "(?:已达.{0,4}|达到)(?:今日|每日)?.{0,12}(?:捐[赠献]|支援|援助).{0,8}上限",
+                    "^(?:已达(?:到)?(?:今日|每日)|(?:今日|每日)已达(?:到)?)(?:次数)?上限[。！!]?$"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_GuildAidEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 230, 1920, 850], "expected": "^(团员)?援助$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildAidPage": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 0, 1920, 280], "expected": "^(骑士团|团员)?援助(列表)?$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildAidSupport": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [400, 220, 1500, 810], "expected": "^支援$", "order_by": "Vertical"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildAidConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [430, 175, 1060, 470],
+                "expected": "(^(支援确认|确认支援)$|(?:确认|确定|是否|要).{0,24}支援)"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_GuildWeeklyEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 230, 1920, 850], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildWeeklyPage": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 0, 1920, 230], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildWeeklyClaimAll": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [230, 230, 1690, 850], "expected": "^(全部|一键)领取$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildWeeklyClaim": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [420, 230, 1500, 810], "expected": "^领取$", "order_by": "Vertical"}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_GuildRewardPopup": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [550, 140, 820, 450], "expected": "^(获得奖励|奖励获得|领取奖励|奖励领取成功|签到奖励|已获得奖励)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildPopupConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [470, 490, 980, 550],
+                "expected": [
+                    "^(确认|确定|好的)$",
+                    "^(领取|签到)$",
+                    "^(关闭|点击(任意处|空白处|画面)关闭)$"
+                ],
+                "order_by": "Expected"
+            }
+        },
+        "action": "DoNothing"
+    }
+}

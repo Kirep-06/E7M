@@ -51,6 +51,10 @@
         {
             "name": "圣域收菜",
             "entry": "SanctuaryDaily"
+        },
+        {
+            "name": "骑士团日常",
+            "entry": "GuildDaily"
         }
     ],
 
