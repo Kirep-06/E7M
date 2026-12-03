@@ -3,15 +3,22 @@
     // 大厅 → 骑士团 → 战场或世界首领直达入口 → 支援、配置、战斗与结算 → 大厅。
     "WorldBossDaily": {
         "action": "DoNothing",
+        "next": ["WorldBossFromHome", "WorldBossResume"],
+        "rate_limit": 250,
+        "on_error": ["WorldBossNavigationError"]
+    },
+    "WorldBossResume": {
+        "action": "DoNothing",
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
-            "WorldBossRunCore",
+            "WorldBossFromHome",
             "WorldBossEnterFromGuild",
             "WorldBossOpenBattlefield",
-            "WorldBossFromHome"
+            "WorldBossRunCore"
         ],
+        "rate_limit": 250,
         "timeout": 12000,
         "on_error": ["WorldBossNavigationError"]
     },
@@ -24,12 +31,14 @@
             "WorldBossOpenGuild",
             "WorldBossOpenHomeMenu"
         ],
+        "rate_limit": 250,
         "on_error": ["WorldBossNavigationError"]
     },
     "WorldBossOpenHomeMenu": {
         "recognition": {"type": "And", "param": {"all_of": ["HomeFlag"]}},
         "action": {"type": "Click", "param": {"target": [1860, 52, 1, 1]}},
-        "post_delay": 600,
+        "post_delay": 300,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -38,16 +47,20 @@
         "on_error": ["WorldBossNavigationError"]
     },
     "WorldBossOpenGuild": {
-        "recognition": {"type": "And", "param": {"all_of": ["OCR_GuildLobbyEntry"]}},
-        "action": {"type": "Click", "param": {"target_offset": [0, -45, 0, 0]}},
-        "post_delay": 900,
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1510, 540, 235, 125], "expected": "^骑士团$"}
+        },
+        "action": {"type": "Click", "param": {"target": [1618, 558, 1, 1]}},
+        "post_delay": 150,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
-            "WorldBossRunCore",
             "WorldBossEnterFromGuild",
-            "WorldBossOpenBattlefield"
+            "WorldBossOpenBattlefield",
+            "WorldBossRunLobby"
         ],
         "timeout": 15000,
         "on_error": ["WorldBossNavigationError"]
@@ -75,7 +88,7 @@
             }
         },
         "action": {"type": "Click", "param": {"target": true}},
-        "post_delay": 800,
+        "post_delay": 350,
         "max_hit": 6
     },
     "WorldBossOpenBattlefield": {
@@ -87,13 +100,14 @@
             }
         },
         "action": {"type": "Click", "param": {"target_offset": [0, -45, 0, 0]}},
-        "post_delay": 700,
+        "post_delay": 150,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
-            "WorldBossRunCore",
-            "WorldBossEnterFromGuild"
+            "WorldBossEnterFromGuild",
+            "WorldBossRunLobby"
         ],
         "timeout": 12000,
         "on_error": ["WorldBossNavigationError"]
@@ -115,15 +129,24 @@
             }
         },
         "action": {"type": "Click", "param": {"target_offset": [0, -45, 0, 0]}},
-        "post_delay": 900,
+        "post_delay": 150,
+        "rate_limit": 250,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
-            "WorldBossRunCore"
+            "WorldBossRunLobby"
         ],
         "timeout": 15000,
         "on_error": ["WorldBossNavigationError"]
+    },
+    "WorldBossRunLobby": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_WorldBossLobbyTitle"]}
+        },
+        "action": {"type": "Custom", "param": {"custom_action": "world_boss_core"}},
+        "on_error": ["WorldBossCoreError"]
     },
     "WorldBossRunCore": {
         "recognition": {
@@ -134,11 +157,11 @@
                     "OCR_WorldBossSupportTitle",
                     "OCR_WorldBossAutoConfigure",
                     "OCR_WorldBossStart",
-                    "OCR_WorldBossSkip",
                     "OCR_WorldBossSkipConfirm",
-                    "OCR_WorldBossResult",
                     "OCR_WorldBossRewardPopup",
                     "OCR_WorldBossReturnConfirm",
+                    "OCR_WorldBossResult",
+                    "OCR_WorldBossSkip",
                     "OCR_WorldBossStaminaBlocked"
                 ]
             }
@@ -186,7 +209,7 @@
     "OCR_WorldBossEntry": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [0, 155, 1920, 890], "expected": "^世界首领$"}
+            "param": {"roi": [0, 155, 1920, 890], "expected": "^世界首领战?$"}
         },
         "action": "DoNothing"
     },
@@ -195,29 +218,31 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {"roi": [35, 0, 1850, 235], "expected": "^世界首领$"}
-                        }
-                    },
+                    "OCR_WorldBossLobbyTitle",
                     {
                         "recognition": {
                             "type": "Or",
                             "param": {
                                 "any_of": [
                                     "OCR_WorldBossClosed",
-                                    "OCR_WorldBossStaminaBlocked",
-                                    "OCR_WorldBossExhausted",
                                     "OCR_WorldBossChallenge",
+                                    "OCR_WorldBossExhausted",
                                     "OCR_WorldBossRemaining",
-                                    "OCR_WorldBossSupportEntry"
+                                    "OCR_WorldBossSupportEntry",
+                                    "OCR_WorldBossStaminaBlocked"
                                 ]
                             }
                         }
                     }
                 ]
             }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WorldBossLobbyTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [35, 0, 550, 150], "expected": "^世界首领战?$"}
         },
         "action": "DoNothing"
     },
@@ -253,6 +278,25 @@
         "action": "DoNothing"
     },
     "OCR_WorldBossClosed": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["OCR_WorldBossCooldown", "OCR_WorldBossClosedNotice"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WorldBossCooldown": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [335, 815, 345, 145],
+                "expected": "^距离下次战斗还剩下?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WorldBossClosedNotice": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -295,43 +339,21 @@
     },
     "OCR_WorldBossSupportChoice": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "OCR_WorldBossSupportTitle",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [100, 240, 1720, 710],
-                                "expected": "^(选择|使用|选用|选择该团员)$",
-                                "order_by": "Vertical"
-                            }
-                        }
-                    }
-                ],
-                "box_index": 1
+                "roi": [100, 240, 1720, 710],
+                "expected": "^(选择|使用|选用|选择该团员)$",
+                "order_by": "Vertical"
             }
         },
         "action": "DoNothing"
     },
     "OCR_WorldBossSupportApply": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "OCR_WorldBossSupportTitle",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [500, 600, 1270, 460],
-                                "expected": "^(确认(选择|支援|团员)|确定选择|应用|确认|确定)$"
-                            }
-                        }
-                    }
-                ],
-                "box_index": 1
+                "roi": [500, 600, 1270, 460],
+                "expected": "^(确认(选择|支援|团员)|确定选择|应用|确认|确定)$"
             }
         },
         "action": "DoNothing"
@@ -371,21 +393,10 @@
     },
     "OCR_WorldBossPurchaseCancel": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "OCR_WorldBossStaminaBlocked",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [385, 475, 1150, 525],
-                                "expected": "^(取消|关闭|返回|稍后|放弃购买)$"
-                            }
-                        }
-                    }
-                ],
-                "box_index": 1
+                "roi": [385, 475, 1150, 525],
+                "expected": "^(取消|关闭|返回|稍后|放弃购买)$"
             }
         },
         "action": "DoNothing"
@@ -402,26 +413,31 @@
     },
     "OCR_WorldBossExitGameCancel": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "OCR_WorldBossExitGamePopup",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [420, 520, 1080, 380],
-                                "expected": "^(取消|否|返回|继续游戏)$"
-                            }
-                        }
-                    }
-                ],
-                "box_index": 1
+                "roi": [420, 520, 1080, 380],
+                "expected": "^(取消|否|返回|继续游戏)$"
             }
         },
         "action": "DoNothing"
     },
     "OCR_WorldBossSkip": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["OCR_WorldBossSkipCorner", "OCR_WorldBossSkipFull"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WorldBossSkipCorner": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1200, 0, 720, 330], "expected": "^(跳过(战斗|演出)?|跳过\\s*»)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WorldBossSkipFull": {
         "recognition": {
             "type": "OCR",
             "param": {"roi": [0, 0, 1920, 1080], "expected": "^(跳过(战斗|演出)?|跳过\\s*»)$"}
@@ -458,31 +474,14 @@
         "action": "DoNothing"
     },
 
-    "OCR_WorldBossNamedResult": {
+    "OCR_WorldBossResult": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [220, 0, 1480, 600],
-                "expected": "^世界首领\\s*(战斗)?(结果|结算|评级|奖励)$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_WorldBossResult": {
-        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    "OCR_WorldBossNamedResult",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [250, 0, 1420, 645],
-                                "expected": "^((最终|战斗|首领|本次)(评级|评分|评价)|战斗(结果|结算)|评级奖励|宝箱奖励)\\s*[:：]?(\\s*[SABC]+\\+?)?$"
-                            }
-                        }
-                    }
+                "roi": [220, 0, 1480, 645],
+                "expected": [
+                    "^世界首领\\s*(战斗)?(结果|结算|评级|奖励)$",
+                    "^((最终|战斗|首领|本次)(评级|评分|评价)|战斗(结果|结算)|评级奖励|宝箱奖励)\\s*[:：]?(\\s*[SABC]+\\+?)?$"
                 ]
             }
         },
@@ -515,46 +514,24 @@
     },
     "OCR_WorldBossRewardClose": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "OCR_WorldBossRewardPopup",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [440, 540, 1040, 540],
-                                "expected": "^(确认|确定|关闭|点击(任意处|空白处|画面)?关闭|点击(任意处|画面)?继续)$"
-                            }
-                        }
-                    }
-                ],
-                "box_index": 1
+                "roi": [440, 540, 1040, 540],
+                "expected": "^(确认|确定|关闭|点击(任意处|空白处|画面)?关闭|点击(任意处|画面)?继续)$"
             }
         },
         "action": "DoNothing"
     },
     "OCR_WorldBossResultReturn": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "OCR_WorldBossResult",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [450, 550, 1470, 530],
-                                "expected": [
-                                    "^(确认返回|确认并返回|返回(世界首领|战场)?|返回列表)$",
-                                    "^(确认|确定|完成|继续)$"
-                                ],
-                                "order_by": "Expected"
-                            }
-                        }
-                    }
+                "roi": [450, 550, 1470, 530],
+                "expected": [
+                    "^(确认返回|确认并返回|返回(世界首领|战场)?|返回列表)$",
+                    "^(确认|确定|完成|继续)$"
                 ],
-                "box_index": 1
+                "order_by": "Expected"
             }
         },
         "action": "DoNothing"
