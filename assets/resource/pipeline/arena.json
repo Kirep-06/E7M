@@ -17,15 +17,12 @@
         ]
     },
 
-    // 确认在主页
+    // 确认在主页（复用 startup.json 的 HomeFlag）
     "CheckArenaHome": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "home/left_events.png",
-                    "home/right_events.png"
-                ]
+                "all_of": ["HomeFlag"]
             }
         },
         "action": "DoNothing",
@@ -298,20 +295,14 @@
         },
         "action": "DoNothing"
     },
-    "Find_EquipTipPopup": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["arena/equip_tip_popup.png"]
-            }
-        },
-        "action": "DoNothing"
-    },
+    // 未配戴装备提示弹窗的"不再显示"按钮:仅限定右下按钮 ROI,避开上方半透明文字透色与复杂画面误识
     "Find_EquipTipConfirm": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/equip_tip_confirm.png"]
+                "template": ["arena/equip_tip_confirm.png"],
+                "roi": [1120, 740, 330, 180],
+                "threshold": 0.78
             }
         },
         "action": "DoNothing"

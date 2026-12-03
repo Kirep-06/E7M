@@ -536,6 +536,14 @@ class ArenaCore(CustomAction):
         time.sleep(0.8)
         return True
 
+    def _handle_equip_tip(self, context: Context, img) -> bool:
+        """处理"未配戴装备的英雄"弹窗:直接限定 ROI 匹配右下角"不再显示"按钮并点击。"""
+        if not _find_and_click(context, "Find_EquipTipConfirm", img):
+            return False
+        print("[Arena] 未配戴装备提示弹窗 → 点击不再显示")
+        time.sleep(0.5)
+        return True
+
     def _one_fight(self, context: Context) -> str:
         """点完确定挑战后的完整战斗流程。返回：
           'ok'    本场完成（扫荡结算 或 真实战斗自动打完）
@@ -567,12 +575,9 @@ class ArenaCore(CustomAction):
                 on_list = 0
                 continue
 
-            # 装备提示弹窗（每日首次）
-            if _check_visible(context, "Find_EquipTipPopup", img):
-                print("[Arena] 装备提示弹窗 → 确认")
-                _find_and_click(context, "Find_EquipTipConfirm", img)
+            # 装备提示弹窗（每日首次,直接匹配限定 ROI 的"不再显示"按钮）
+            if self._handle_equip_tip(context, img):
                 on_list = 0
-                time.sleep(0.5)
                 continue
 
             # 扫荡键在 → 扫荡路径（秒结算）
@@ -617,12 +622,14 @@ class ArenaCore(CustomAction):
                 print("[Arena] 找不到扫荡按钮,重试本场")
                 return "retry"
 
-        # 等扫荡结算弹窗并关闭
+        # 等扫荡结算弹窗并关闭（点扫荡后也可能弹出未配戴装备提示）
         for _ in range(60):  # 60 × 0.3s ≈ 30s（扫荡通常瞬时完成）
             if context.tasker.stopping:
                 return "stop"
             time.sleep(0.3)
             img = _screencap(context)
+            if self._handle_equip_tip(context, img):
+                continue
             if _check_visible(context, "Find_SweepResult", img):
                 time.sleep(0.3)
                 _find_and_click(context, "Find_SweepConfirm", img)
@@ -651,10 +658,7 @@ class ArenaCore(CustomAction):
                 if not self._handle_buy_popup(context):
                     return "stop"
                 continue
-            if _check_visible(context, "Find_EquipTipPopup", img):
-                print("[Arena] 装备提示弹窗 → 确认")
-                _find_and_click(context, "Find_EquipTipConfirm", img)
-                time.sleep(0.5)
+            if self._handle_equip_tip(context, img):
                 continue
             if self._on_list_page(context, img):
                 print("[Arena] 未进战场已回列表页")
@@ -732,9 +736,7 @@ class ArenaCore(CustomAction):
                 if not self._handle_buy_popup(context):
                     return "stop"
                 continue
-            if _check_visible(context, "Find_EquipTipPopup", img):
-                print("[Arena] 装备提示弹窗 → 确认")
-                _find_and_click(context, "Find_EquipTipConfirm", img)
+            if self._handle_equip_tip(context, img):
                 continue
             # 自动战斗完成确认:真实战斗结算(与扫荡弹窗二选一,优先级更高)
             if _check_visible(context, "Find_AutoDoneConfirm", img):

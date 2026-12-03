@@ -29,15 +29,12 @@
         ]
     },
 
-    // 确认在主页
+    // 确认在主页（复用 startup.json 的 HomeFlag）
     "HomeCheck": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "home/left_events.png",
-                    "home/right_events.png"
-                ]
+                "all_of": ["HomeFlag"]
             }
         },
         "action": "DoNothing",

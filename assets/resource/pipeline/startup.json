@@ -1,17 +1,33 @@
 {
     // ============================================================
-    // 主页检测（仿 M9A HomeFlag 模式）
-    //   left_events.png  — 左侧活动/入口图标
-    //   right_events.png — 右侧文字入口（Episode、战斗、竞技场、召唤、商店等）
-    //   任一张匹配即认为已到达主页，后续可追加更多版本截图
+    // 主页检测（右侧常驻入口小 ROI OCR 组合判定）
+    //   1) 右上固定区域命中 "Episode"（永无红点/角标、跨背景稳定）
+    //   2) 右中下固定区域命中 "竞技场" / "召唤" / "商店" 任一（容错单个漏识）
+    //   双条件同时命中才认定在大厅，兼顾防误判与防漏判
     // ============================================================
     "HomeFlag": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "home/left_events.png",
-                    "home/right_events.png"
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [1620, 200, 290, 150],
+                                "expected": ["Episode"]
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [1620, 420, 290, 460],
+                                "expected": ["竞技场", "召唤", "商店"]
+                            }
+                        }
+                    }
                 ]
             }
         },
@@ -233,15 +249,12 @@
         "max_hit": 5
     },
 
-    // 阶段7: 确认到达主页
+    // 阶段7: 确认到达主页（复用 HomeFlag）
     "WaitHomeAfterLogin": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "home/left_events.png",
-                    "home/right_events.png"
-                ]
+                "all_of": ["HomeFlag"]
             }
         },
         "action": "DoNothing",
