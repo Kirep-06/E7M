@@ -1,4 +1,4 @@
-name: check
+name: CI Check
 
 on:
   push:
@@ -7,53 +7,92 @@ on:
     paths:
       - ".github/workflows/check.yml"
       - "assets/**"
-      - "**.py"
+      - "agent/**"
+      - "tools/**"
+      - "check_resource.py"
+      - "package.json"
+      - "package-lock.json"
+      - "maatools.config.mts"
   pull_request:
     branches:
       - "**"
     paths:
       - ".github/workflows/check.yml"
       - "assets/**"
-      - "**.py"
+      - "agent/**"
+      - "tools/**"
+      - "check_resource.py"
+      - "package.json"
+      - "package-lock.json"
+      - "maatools.config.mts"
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   resource:
+    name: Validate Resource & Code
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Use Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Use Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
 
-      - name: Run maa-checker
+      - name: Run maa-tools check
         run: |
           npm ci
           npx @nekosu/maa-tools check
 
-      - name: Install maafw
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --upgrade "maafw>=5.0"
+          python -m pip install -r tools/requirements.txt
+          python -m pip install jsonschema==4.26.0 referencing==0.37.0
 
       - name: Check Resource Loading
         run: |
-          python check_resource.py assets/resource
+          RESOURCE_DIRS=(assets/resource)
+          for d in assets/resource_*; do
+            if [ -d "$d" ]; then
+              RESOURCE_DIRS+=("$d")
+            fi
+          done
+          python check_resource.py "${RESOURCE_DIRS[@]}"
 
       - name: Check Python Syntax
         run: |
-          python -m py_compile agent/*.py
+          python -m py_compile agent/*.py tools/*.py check_resource.py
 
       - name: Validate JSON Schema
         run: |
-          python -m pip install jsonschema==4.26.0 referencing==0.37.0
-          python tools/validate_schema.py --schema-dir deps/tools --resource-dirs assets/resource --exclude-dirs assets/resource/announcement --interface-files assets/interface.json
+          RESOURCE_DIRS=(assets/resource)
+          for d in assets/resource_*; do
+            if [ -d "$d" ]; then
+              RESOURCE_DIRS+=("$d")
+            fi
+          done
+          python tools/validate_schema.py \
+            --schema-dir deps/tools \
+            --resource-dirs "${RESOURCE_DIRS[@]}" \
+            --exclude-dirs assets/resource/announcement \
+            --interface-files assets/interface.json
