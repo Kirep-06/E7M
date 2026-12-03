@@ -199,6 +199,8 @@ class BattleSession:
             ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
             ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
             ("OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"),
+            ("OCR_BattleClearBanner", "OCR_BattleClearBanner"),
+            ("OCR_BattleGoLobby", "OCR_BattleGoLobby"),
             ("OCR_BattleSettlement", "OCR_BattleResultConfirm"),
             ("OCR_BattleExitPopup", "OCR_BattleExitConfirm"),
         ):
@@ -264,22 +266,23 @@ class RepeatedBattle:
     def _configure_pet(self, image, remaining):
         on = self.ui.recognize("OCR_BattlePetOn", image)
         off = self.ui.recognize("OCR_BattlePetOff", image)
-        if not on and not off and self.ui.recognize("OCR_BattlePetUnavailable", image):
-            if self.options.pet_repeat:
-                print("[Battle] 当前队伍没有可用宠物，由脚本逐场结算")
+        if not self.options.pet_repeat:
+            if on and not off:
+                image = self._toggle_pet("OCR_BattlePetOn", "OCR_BattlePetOff", image)
+            return 0, image
+        if not on and not off:
+            print("[Battle] 当前界面未检测到常驻宠物连刷开关，由脚本逐场结算")
             return 0, image
         if bool(on) == bool(off):
-            raise BattleError("无法确认宠物重复战斗开关状态或空宠物位")
-        if self.options.pet_repeat:
-            if off:
-                image = self._toggle_pet("OCR_BattlePetOff", "OCR_BattlePetOn", image)
-            limit = self._read_pet_count("OCR_BattlePetLimit", image)
-            if limit is not None and 1 <= limit <= min(30, remaining):
-                return limit, image
-            print("[Battle] 宠物批次上限无法验证或超过剩余场次，由脚本逐场结算")
-            on = True
-        if on:
-            image = self._toggle_pet("OCR_BattlePetOn", "OCR_BattlePetOff", image)
+            print("[Battle] 无法唯一确认宠物连刷开关状态，由脚本逐场结算")
+            return 0, image
+        if off:
+            image = self._toggle_pet("OCR_BattlePetOff", "OCR_BattlePetOn", image)
+        limit = self._read_pet_count("OCR_BattlePetLimit", image)
+        if limit is not None and 1 <= limit <= min(30, remaining):
+            return limit, image
+        print("[Battle] 宠物批次上限无法验证或超过剩余场次，由脚本逐场结算")
+        image = self._toggle_pet("OCR_BattlePetOn", "OCR_BattlePetOff", image)
         return 0, image
 
     def _toggle_pet(self, current, target, image):
@@ -330,12 +333,15 @@ class RepeatedBattle:
         bag_dismissed = False
         resume_launch = False
         resume_frames = 0
+        clear_click_at = 0.0
+        reward_confirm_at = 0.0
         launch_deadline = time.monotonic() + 45
         self.ui.sleep(0.8)
         for image in self.ui.frames(45 + 300 * max(1, pet_limit), interval=1.0):
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
-            if not in_battle and time.monotonic() >= launch_deadline:
+            now = time.monotonic()
+            if not in_battle and now >= launch_deadline:
                 raise BattleError("开战后未看到新战斗或结算")
             if self.ui.recognize("HomeFlag", image):
                 raise BattleError("战斗中已返回主页，场次无法核对")
@@ -376,6 +382,24 @@ class RepeatedBattle:
                     continue
                 return count, None
 
+            # 战斗结束过场 CLEAR 画面需点击推进至结算页。
+            if in_battle and not pet_limit and self.ui.recognize("OCR_BattleClearBanner", image):
+                if now - clear_click_at >= 2.0:
+                    self.ui.click("OCR_BattleClearBanner", image)
+                    clear_click_at = now
+                continue
+
+            # 结算第二屏（含「重新进行」或「大厅」）：确认本场完成并返回。
+            if in_battle and not pet_limit:
+                if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
+                    return 1, image
+                # 结算第一屏（获得的道具 + 确认）：点击确认推进到操作选择页。
+                if self.ui.recognize("OCR_BattleResultTitle", image) and self.ui.recognize("OCR_BattleResultConfirm", image):
+                    if now - reward_confirm_at >= 2.0:
+                        self.ui.click("OCR_BattleResultConfirm", image)
+                        reward_confirm_at = now
+                    continue
+
             settled = self.ui.recognize("OCR_BattleSettlement", image)
             field = not settled and self.ui.recognize("Find_BattleInProgress", image)
             if field or (pet_limit and self.ui.recognize("OCR_BattlePetProgress", image)):
@@ -395,9 +419,6 @@ class RepeatedBattle:
                 launch_deadline = time.monotonic() + 45
                 continue
             resume_frames = 0
-            # 仅在确认进入过新战斗后才计入单场结算，防止旧结算页重复计次。
-            if settled and not pet_limit and in_battle:
-                return 1, image
         raise BattleError("等待战斗结算超时")
 
     def _refill(self, image):
@@ -440,6 +461,12 @@ class RepeatedBattle:
             if self.ui.recognize("OCR_BattlePetFinished", image):
                 if clicks < 3 and now - last_click_at >= 2.5:
                     if self.ui.click("OCR_BattlePetFinishConfirm", image):
+                        clicks += 1
+                        last_click_at = now
+                continue
+            if self.ui.recognize("OCR_BattleGoLobby", image):
+                if clicks < 3 and now - last_click_at >= 2.5:
+                    if self.ui.click("OCR_BattleGoLobby", image):
                         clicks += 1
                         last_click_at = now
                 continue

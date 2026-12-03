@@ -83,23 +83,33 @@
         "action": "DoNothing"
     },
 
+    "OCR_BattleClearBanner": {
+        "recognition": {"type": "OCR", "param": {"roi": [600, 300, 720, 260], "expected": "^(CLEAR|VICTORY|DEFEAT|胜利|失败)$"}},
+        "action": "DoNothing"
+    },
+
     "OCR_BattleResultTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [475, 95, 970, 350], "expected": "^(?:(?:讨伐|战斗|挑战)\\s*)?(?:胜利|失败|成功|战斗结果|战斗结算|挑战结果)$|^(VICTORY|DEFEAT)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1500, 20, 400, 120], "expected": "^获得的道具$"}},
         "action": "DoNothing"
     },
 
     "OCR_BattleRetry": {
-        "recognition": {"type": "OCR", "param": {"roi": [670, 820, 820, 245], "expected": "^(再试一次|再来一次|再次挑战|重新挑战|再次战斗)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1480, 920, 420, 140], "expected": "^(重新进行|再试一次|再来一次|再次挑战|重新挑战|再次战斗)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleGoLobby": {
+        "recognition": {"type": "OCR", "param": {"roi": [260, 920, 260, 140], "expected": "^大厅$"}},
         "action": "DoNothing"
     },
 
     "OCR_BattleResultConfirm": {
-        "recognition": {"type": "OCR", "param": {"roi": [1100, 815, 800, 255], "expected": "^(确认|确定|完成|返回)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1550, 920, 320, 130], "expected": "^(确认|确定|完成|返回)$"}},
         "action": "DoNothing"
     },
 
     "OCR_BattleSettlement": {
-        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleRetry", {"recognition": {"type": "And", "param": {"all_of": ["OCR_BattleResultTitle", "OCR_BattleResultConfirm"], "box_index": 1}}}]}},
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleRetry", "OCR_BattleGoLobby", {"recognition": {"type": "And", "param": {"all_of": ["OCR_BattleResultTitle", "OCR_BattleResultConfirm"], "box_index": 1}}}]}},
         "action": "DoNothing"
     },
 
@@ -143,6 +153,16 @@
         "action": "DoNothing"
     },
 
+    "OCR_BattleWaveCounter": {
+        "recognition": {"type": "OCR", "param": {"roi": [150, 0, 180, 65], "expected": "[1-9]\\s*/\\s*[1-9]"}},
+        "action": "DoNothing"
+    },
+
+    "Find_BattlePauseIcon": {
+        "recognition": {"type": "TemplateMatch", "param": {"roi": [1810, 5, 100, 85], "template": ["battle/pause_icon.png"], "threshold": 0.8}},
+        "action": "DoNothing"
+    },
+
     "OCR_BattleFieldText": {
         "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(自动战斗|关闭自动战斗|开启自动战斗|暂停|跳过|SKIP|AUTO)$"}},
         "action": "DoNothing"
@@ -154,7 +174,7 @@
     },
 
     "Find_BattleInProgress": {
-        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleFieldText", "Find_BattleFieldIcon"]}},
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleWaveCounter", "Find_BattlePauseIcon", "OCR_BattleFieldText", "Find_BattleFieldIcon"]}},
         "action": "DoNothing"
     },
 
@@ -164,12 +184,12 @@
     },
 
     "OCR_BattleExitPopup": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 350, 950, 270], "expected": "^(?:是否|确定要|要)(?:退出|放弃)(?:当前|本次)?战斗[？?]?$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [485, 210, 950, 410], "expected": "^(?:暂停|(?:是否|确定要|要)(?:退出|放弃)(?:当前|本次)?战斗[？?]?)$|若放弃战斗"}},
         "action": "DoNothing"
     },
 
     "OCR_BattleExitConfirm": {
-        "recognition": {"type": "OCR", "param": {"roi": [905, 540, 535, 290], "expected": "^(退出战斗|放弃战斗)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [780, 340, 660, 490], "expected": "^(退出战斗|放弃战斗|结束|确定|确认)$"}},
         "action": "DoNothing"
     }
 }
