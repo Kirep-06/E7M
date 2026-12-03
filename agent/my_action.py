@@ -1779,29 +1779,41 @@ class DailyCollectCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         steps = (
-            ("do_free_summon", "免费圣约召唤", self._free_summon),
-            ("do_reputation", "声望奖励", self._reputation),
-            ("do_mail", "邮箱领奖", self._mail),
-            ("do_pet_gift", "宠物礼物", self._pet_gift),
+            ("do_free_summon", "免费圣约召唤", self._free_summon, True),
+            ("do_reputation", "声望奖励", self._reputation, False),
+            ("do_mail", "邮箱领奖", self._mail, False),
+            ("do_pet_gift", "宠物礼物", self._pet_gift, False),
         )
 
-        for option, name, collect in steps:
+        for option, name, collect, check_summon_back in steps:
             if context.tasker.stopping:
                 return False
             if param.get(option, True) is False:
                 continue
 
+            left_home = True
             try:
-                print(f"[DailyCollect] {name}：{collect(context)}")
+                msg, left_home = collect(context)
+                print(f"[DailyCollect] {name}：{msg}")
             except Exception as exc:
                 print(f"[DailyCollect] {name}执行失败：{exc}")
 
-            if not self._back_to_home(context):
+            if not self._back_to_home(
+                context,
+                back_first=left_home,
+                check_summon_back=check_summon_back,
+            ):
                 if not context.tasker.stopping:
                     print("[DailyCollect] 未能确认返回大厅")
                 return False
 
         return not context.tasker.stopping
+
+    @staticmethod
+    def _click_box(context: Context, box, dy: int = 0):
+        cx = box[0] + box[2] // 2
+        cy = max(20, box[1] + box[3] // 2 + dy)
+        context.tasker.controller.post_click(cx, cy).wait()
 
     def _wait_for(self, context: Context, node: str, timeout: float, *, click=False) -> bool:
         recognize = _find_and_click if click else _check_visible
@@ -1811,35 +1823,54 @@ class DailyCollectCore(CustomAction):
                 return False
             if recognize(context, node, _screencap(context)):
                 return True
-            time.sleep(0.35)
+            time.sleep(0.25)
         return False
 
-    def _free_summon(self, context: Context) -> str:
-        if not self._wait_for(context, "OCR_DailySummonEntry", 4, click=True):
-            return "未找到召唤入口"
-        time.sleep(0.8)
-        if not self._wait_for(context, "OCR_DailyCovenantTitle", 2):
-            if not self._wait_for(context, "OCR_DailyCovenantTab", 5, click=True):
-                return "未找到圣约召唤页签"
-            time.sleep(0.75)
+    def _free_summon(self, context: Context) -> tuple[str, bool]:
+        if not self._wait_for(context, "OCR_DailySummonEntry", 3.5, click=True):
+            return "未找到召唤入口", False
+        time.sleep(0.5)
 
-        deadline = time.monotonic() + 5
+        # 同帧并行判断：已在圣约页则直接进入检测，否则点击左侧圣约召唤页签。
+        tab_clicked = False
+        deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             if context.tasker.stopping:
-                return "已停止"
+                return "已停止", True
             img = _screencap(context)
             if _check_visible(context, "OCR_DailyCovenantTitle", img):
-                free_text = _ocr_text(context, "OCR_DailyFreeSingle", img)
-                if free_text and _find_and_click(context, "OCR_DailyFreeSingle", img):
-                    time.sleep(0.8)
-                    return self._finish_summon(context)
-            time.sleep(0.35)
-        return "未检测到可用的免费单抽，跳过"
+                break
+            tab_res = context.run_recognition("OCR_DailyCovenantTab", img)
+            if tab_res and tab_res.hit and tab_res.box is not None:
+                self._click_box(context, tab_res.box)
+                tab_clicked = True
+                time.sleep(0.55)
+                break
+            time.sleep(0.25)
+        else:
+            if not tab_clicked:
+                return "未找到圣约召唤页签", True
+
+        # 同帧识别免费态与付费态：看到付费单抽立即跳过，不再空等。
+        deadline = time.monotonic() + 4.5
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return "已停止", True
+            img = _screencap(context)
+            if _check_visible(context, "OCR_DailyCovenantTitle", img):
+                free_res = context.run_recognition("OCR_DailyFreeSingle", img)
+                if free_res and free_res.hit and free_res.box is not None:
+                    self._click_box(context, free_res.box)
+                    time.sleep(0.6)
+                    return self._finish_summon(context), True
+                if _check_visible(context, "OCR_DailyPaidSingle", img):
+                    return "确认无免费单抽，跳过", True
+            time.sleep(0.25)
+        return "未检测到可用的免费单抽，跳过", True
 
     def _finish_summon(self, context: Context) -> str:
-        deadline = time.monotonic() + 22
+        deadline = time.monotonic() + 20.0
         confirmed = False
-        animation_taps = 0
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return "已停止"
@@ -1851,74 +1882,65 @@ class DailyCollectCore(CustomAction):
                     confirmed = _find_and_click(context, "OCR_DailyDialogConfirm", img)
             elif (_check_visible(context, "OCR_DailySummonResult", img)
                   and _find_and_click(context, "OCR_DailyDialogConfirm", img)):
-                time.sleep(0.75)
+                time.sleep(0.5)
                 return "已确认召唤结果"
-            elif (not _find_and_click(context, "OCR_DailySummonSkip", img)
-                  and not _check_visible(context, "OCR_DailyCovenantTitle", img)):
+            elif _find_and_click(context, "OCR_DailySummonBack", img):
+                time.sleep(0.5)
+                return "已确认召唤结果"
+            elif _find_and_click(context, "OCR_DailySummonSkip", img):
+                pass
+            elif _find_and_click(context, "OCR_DailySummonTap", img):
+                pass
+            elif not _check_visible(context, "OCR_DailyCovenantTitle", img):
                 if _check_visible(context, "Find_DailyHome", img):
                     return "已回大厅，未检测到召唤结果"
-                # 中央确认弹窗未识别到免费文案时，留给返回键关闭。
                 if _check_visible(context, "OCR_DailyDialogConfirm", img):
                     return "未识别到免费确认，跳过"
-                if (_find_and_click(context, "OCR_DailySummonResultConfirm", img)
-                        or _find_and_click(context, "OCR_DailySummonBack", img)):
-                    time.sleep(0.75)
+                if _find_and_click(context, "OCR_DailySummonResultConfirm", img):
+                    time.sleep(0.5)
                     return "已确认召唤结果"
-                if (not _find_and_click(context, "OCR_DailySummonTap", img)
-                        and animation_taps < 6):
-                    context.tasker.controller.post_click(960, 540).wait()
-                    animation_taps += 1
-            time.sleep(0.7)
+            time.sleep(0.5)
         return "未确认召唤结果"
 
-    def _reputation(self, context: Context) -> str:
+    def _reputation(self, context: Context) -> tuple[str, bool]:
         entered = False
-        if not self._wait_for(context, "OCR_DailyReputationEntry", 1.5, click=True):
+        menu_opened = False
+        for attempt in range(2):
             if context.tasker.stopping:
-                return "已停止"
+                return "已停止", menu_opened
             context.tasker.controller.post_click(*self.QUICK_MENU).wait()
-            time.sleep(0.6)
-            deadline = time.monotonic() + 4
+            time.sleep(0.45)
+            deadline = time.monotonic() + 1.8
             while time.monotonic() < deadline:
                 if context.tasker.stopping:
-                    return "已停止"
+                    return "已停止", True
                 res = context.run_recognition("OCR_DailyReputationEntry", _screencap(context))
                 if res and res.hit and res.box is not None:
-                    cx = res.box[0] + res.box[2] // 2
-                    cy = max(20, res.box[1] + res.box[3] // 2 - 45)
-                    context.tasker.controller.post_click(cx, cy).wait()
+                    menu_opened = True
+                    self._click_box(context, res.box, dy=-45)
                     entered = True
                     break
-                time.sleep(0.35)
-            if not entered:
-                return "未找到声望/成就入口"
+                time.sleep(0.25)
+            if entered:
+                break
+        if not entered:
+            return "未找到声望/成就入口", menu_opened
 
-        if not self._wait_for(context, "OCR_DailyReputationPage", 5):
-            return "未确认进入声望/成就页面"
-        time.sleep(0.6)
+        if not self._wait_for(context, "OCR_DailyReputationPage", 4.5):
+            return "未确认进入声望/成就页面", True
+        time.sleep(0.35)
 
         claimed = False
-        found_tab = False
-        for tab in ("OCR_DailyReputationDaily", "OCR_DailyReputationWeekly", "OCR_DailyReputationPhantom"):
+        # 新版成就页左侧为 5 个纯图标页签，直接按顺序检查；免去多次大 ROI 文字页签空扫。
+        for idx, (tx, ty) in enumerate(self.REPUTATION_ICON_TABS):
             if context.tasker.stopping:
-                return "已停止"
-            img = _screencap(context)
-            if _find_and_click(context, tab, img):
-                found_tab = True
-                time.sleep(0.65)
-                if self._claim_reputation_page(context):
-                    claimed = True
-        if not found_tab:
-            # 新版成就页左侧为纯图标页签，依次切换检查。
-            for idx, (tx, ty) in enumerate(self.REPUTATION_ICON_TABS):
-                if context.tasker.stopping:
-                    return "已停止"
-                if idx > 0:
-                    context.tasker.controller.post_click(tx, ty).wait()
-                    time.sleep(0.6)
-                if self._claim_reputation_page(context):
-                    claimed = True
-        return "已处理可领取奖励" if claimed else "未检测到可领取奖励"
+                return "已停止", True
+            if idx > 0:
+                context.tasker.controller.post_click(tx, ty).wait()
+                time.sleep(0.35)
+            if self._claim_reputation_page(context):
+                claimed = True
+        return ("已领取可领奖励" if claimed else "确认无可领取奖励"), True
 
     def _claim_reputation_page(self, context: Context) -> bool:
         if context.tasker.stopping:
@@ -1928,9 +1950,8 @@ class DailyCollectCore(CustomAction):
         if not _check_visible(context, "OCR_DailyReputationClaim", img):
             return False
         if _find_and_click(context, "OCR_DailyReputationClaimAll", img):
-            claimed = True
             if self._wait_reward_popup(context, 2.5):
-                self._finish_rewards(context)
+                claimed = self._finish_rewards(context) or True
 
         for _ in range(10):
             if context.tasker.stopping:
@@ -1953,72 +1974,100 @@ class DailyCollectCore(CustomAction):
                     or _check_visible(context, "OCR_DailyRewardTap", img)
                     or _check_visible(context, "OCR_DailyDialogConfirm", img)):
                 return True
-            time.sleep(0.3)
+            time.sleep(0.25)
         return False
 
-    def _mail(self, context: Context) -> str:
+    def _mail(self, context: Context) -> tuple[str, bool]:
         context.tasker.controller.post_click(*self.MAIL_ICON).wait()
-        if not self._wait_for(context, "OCR_DailyMailReady", 5):
-            return "未确认进入邮箱"
-        if _check_visible(context, "OCR_DailyMailEmpty", _screencap(context)):
-            return "暂无可领取邮件，跳过"
-        if not self._wait_for(context, "OCR_DailyMailClaimAll", 3, click=True):
-            return "未检测到全部领取按钮，跳过"
-        return "已处理全部领取" if self._finish_rewards(context) else "未确认领取结果"
-
-    def _pet_gift(self, context: Context) -> str:
-        context.tasker.controller.post_click(*self.PET_AREA).wait()
-        if not self._wait_for(context, "OCR_DailyPetGift", 2):
+        deadline = time.monotonic() + 4.5
+        while time.monotonic() < deadline:
             if context.tasker.stopping:
-                return "已停止"
-            if not _check_visible(context, "Find_DailyHome", _screencap(context)):
-                return "未检测到宠物礼物"
-            context.tasker.controller.post_click(*self.QUICK_MENU).wait()
-            if not self._wait_for(context, "OCR_DailyPetGiftEntry", 2, click=True):
-                return "未检测到宠物礼物"
-            if not self._wait_for(context, "OCR_DailyPetGift", 3):
-                return "未确认宠物礼物弹窗"
+                return "已停止", True
+            img = _screencap(context)
+            if _check_visible(context, "OCR_DailyMailEmpty", img):
+                return "暂无可领取邮件，跳过", True
+            claim_res = context.run_recognition("OCR_DailyMailClaimAll", img)
+            if claim_res and claim_res.hit and claim_res.box is not None:
+                self._click_box(context, claim_res.box)
+                handled = self._finish_rewards(context)
+                return ("已处理全部领取" if handled else "已点击全部领取（未见新弹窗）"), True
+            time.sleep(0.25)
+        return "未确认进入邮箱或无全部领取按钮，跳过", True
 
-        if not self._wait_for(context, "OCR_DailyPetClaim", 2, click=True):
-            return "未检测到可领取的宠物礼物"
-        return "已处理礼物领取" if self._finish_rewards(context) else "未确认领取结果"
+    def _pet_gift(self, context: Context) -> tuple[str, bool]:
+        context.tasker.controller.post_click(*self.PET_AREA).wait()
+        if not self._wait_for(context, "OCR_DailyPetGift", 1.0):
+            if context.tasker.stopping:
+                return "已停止", False
+            if not _check_visible(context, "Find_DailyHome", _screencap(context)):
+                return "未检测到宠物礼物", True
+            context.tasker.controller.post_click(*self.QUICK_MENU).wait()
+            if not self._wait_for(context, "OCR_DailyPetGiftEntry", 1.0, click=True):
+                return "未检测到宠物礼物", True
+            if not self._wait_for(context, "OCR_DailyPetGift", 2.5):
+                return "未确认宠物礼物弹窗", True
+
+        if not self._wait_for(context, "OCR_DailyPetClaim", 2.0, click=True):
+            return "未检测到可领取的宠物礼物", True
+        handled = self._finish_rewards(context)
+        return ("已处理礼物领取" if handled else "已点击礼物领取（未见新弹窗）"), True
 
     def _finish_rewards(self, context: Context) -> bool:
-        # 领取后可能先弹确认，再弹奖励结果。每次点击后重新截图。
-        time.sleep(0.7)
-        deadline = time.monotonic() + 5
+        # 领取后可能先弹确认，再弹奖励结果；返回是否真实关闭过弹窗。
+        time.sleep(0.5)
+        deadline = time.monotonic() + 4.5
         quiet_frames = 0
+        handled = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
             img = _screencap(context)
             if _check_visible(context, "OCR_DailyRewardPopup", img):
                 quiet_frames = 0
+                handled = True
                 if not _find_and_click(context, "OCR_DailyDialogConfirm", img):
                     _find_and_click(context, "OCR_DailyRewardTap", img)
             elif _find_and_click(context, "OCR_DailyRewardTap", img):
                 quiet_frames = 0
+                handled = True
             else:
                 quiet_frames += 1
-                if quiet_frames >= 3:
-                    return True
-            time.sleep(0.4)
-        return False
+                if quiet_frames >= 2:
+                    return handled
+            time.sleep(0.3)
+        return handled
 
-    def _back_to_home(self, context: Context) -> bool:
-        for attempt in range(7):
-            deadline = time.monotonic() + (2.5 if attempt else 0.7)
+    def _back_to_home(
+        self,
+        context: Context,
+        *,
+        back_first: bool = True,
+        check_summon_back: bool = False,
+    ) -> bool:
+        if back_first:
+            if check_summon_back and _find_and_click(context, "OCR_DailySummonBack", _screencap(context)):
+                time.sleep(0.4)
+            else:
+                context.tasker.controller.post_click_key(KEY_BACK).wait()
+                time.sleep(0.35)
+
+        for attempt in range(6):
+            deadline = time.monotonic() + (1.8 if attempt else 1.2)
             while time.monotonic() < deadline:
                 if context.tasker.stopping:
                     return False
                 img = _screencap(context)
                 if (_check_visible(context, "Find_DailyHome", img)
                         and not _check_visible(context, "OCR_DailyHomeOverlay", img)):
+                    time.sleep(0.25)
                     return True
-                time.sleep(0.35)
+                time.sleep(0.25)
             if context.tasker.stopping:
                 return False
-            if attempt < 6:
-                if not _find_and_click(context, "OCR_DailySummonBack", _screencap(context)):
+            if attempt < 5:
+                if check_summon_back and _find_and_click(context, "OCR_DailySummonBack", _screencap(context)):
+                    time.sleep(0.4)
+                else:
                     context.tasker.controller.post_click_key(KEY_BACK).wait()
+                    time.sleep(0.35)
         return False

@@ -125,6 +125,16 @@
         },
         "action": "DoNothing"
     },
+    "OCR_DailyPaidSingle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1100, 920, 420, 145],
+                "expected": "^召唤\\s*[1１一]\\s*次$"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_DailySummonCost": {
         "recognition": {
             "type": "OCR",
@@ -310,7 +320,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [120, 140, 1780, 840],
+                "roi": [1260, 140, 650, 720],
                 "expected": "^(宠物礼物|宠物赠礼|大厅宠物礼物|大厅礼物|每日礼物)$"
             }
         },
@@ -372,8 +382,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [300, 90, 1615, 820],
-                "expected": "^(快捷菜单|宠物小屋|宠物礼物|宠物赠礼|大厅宠物礼物|大厅礼物|每日礼物|邮箱|邮件|收件箱|邮件箱|获得奖励|领取确认|退出游戏)$"
+                "roi": [420, 140, 1480, 740],
+                "expected": "^(快捷菜单|宠物小屋|宠物礼物|宠物赠礼|大厅宠物礼物|大厅礼物|每日礼物|邮箱|邮件|收件箱|邮件箱|获得奖励|领取确认|退出游戏)$|确定要结束游戏|结束游戏"
             }
         },
         "action": "DoNothing"
