@@ -421,8 +421,8 @@ class NetReloginToHome(CustomAction):
 class ClickScreenCenter(CustomAction):
     """点击屏幕正中间位置。"""
 
-    DEFAULT_CENTER_X = 540
-    DEFAULT_CENTER_Y = 960
+    DEFAULT_CENTER_X = 960
+    DEFAULT_CENTER_Y = 540
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
@@ -434,10 +434,20 @@ class ClickScreenCenter(CustomAction):
         ty = self.DEFAULT_CENTER_Y + offset_y
         print(f"[ClickScreenCenter] 点击 ({tx}, {ty})")
 
-        context.tasker.controller.post_click(tx, ty).wait()
-        if post_delay > 0:
-            time.sleep(post_delay / 1000.0)
-        return True
+        if context.tasker.stopping:
+            return False
+        click_job = context.tasker.controller.post_click(tx, ty).wait()
+        if not click_job.succeeded:
+            return False
+
+        remaining_ms = post_delay
+        while remaining_ms > 0:
+            if context.tasker.stopping:
+                return False
+            interval_ms = min(100, remaining_ms)
+            time.sleep(interval_ms / 1000.0)
+            remaining_ms -= interval_ms
+        return not context.tasker.stopping
 
 
 # ============================================================

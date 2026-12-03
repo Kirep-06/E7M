@@ -34,34 +34,20 @@
         "action": "DoNothing"
     },
 
-    // ============================================================
-    // 开启游戏流程
-    // ============================================================
-    // 流程概述：
-    //   0. 如果已在主页 → 直接结束
-    //   1. 通过模拟器启动游戏 App
-    //   2. 等待游戏加载，直到公告弹窗出现
-    //   3. 关闭公告弹窗（点击 X 关闭按钮）
-    //   4. 等待"同意协议"勾选框出现
-    //   5. 点击屏幕正中间，完成登录
-    //   6. 确认到达主页
-    //
-    // 区服说明：
-    //   - 当前主资源目录 resource/ 基于亚服（简体中文）开发
-    //   - 后续扩展其他区服时，通过独立覆写目录仅覆写包名及差异节点
-    // ============================================================
+    // 优先接管当前游戏画面，最后尝试启动亚服 App。
     "StartUp": {
         "action": "DoNothing",
         "next": [
-            "HomeFlag",
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement",
+            "CheckFriendPoints",
+            "HomeFlag",
             "WaitAgreement",
+            "WaitStartTitle",
             "LaunchGame"
         ]
     },
-    // 阶段1: 启动游戏 App（亚服 / 国际服包名）
     "LaunchGame": {
         "action": {
             "type": "StartApp",
@@ -69,11 +55,15 @@
                 "package": "com.stove.epic7.google"
             }
         },
-        "post_delay": 5000,
+        "timeout": 120000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
-            "WaitAnnouncement"
+            "WaitAnnouncement",
+            "CheckFriendPoints",
+            "HomeFlag",
+            "WaitAgreement",
+            "WaitStartTitle"
         ],
         "on_error": [
             "LaunchGameFailed"
@@ -85,7 +75,6 @@
             "Node.Action.Starting": "<span style=\"color:crimson;\">启动游戏失败，请检查是否已连接模拟器</span>"
         }
     },
-    // 阶段2: 等待公告弹窗出现
     "WaitAnnouncement": {
         "recognition": {
             "type": "TemplateMatch",
@@ -100,20 +89,27 @@
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
-            "CloseAnnouncement"
-        ],
-        "timeout": 120000
+            "[JumpBack]CloseAnnouncement",
+            "CheckAnnouncementGone"
+        ]
     },
-    // 阶段3: 点击关闭按钮，关闭公告（重试直到公告消失）
-    //   LoginCancel.png 模板尺寸 96×88，target_offset 缩到中心 50% 区域避免点到边缘
-    //   若找不到关闭按钮（公告已消失）→ 直接跳到检测用户协议
+    // 同时确认公告和关闭按钮，以便登录等待阶段也能安全复用。
     "CloseAnnouncement": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "login/LoginCancel.png"
-                ]
+                "all_of": [
+                    "WaitAnnouncement",
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "template": ["login/LoginCancel.png"]
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -129,36 +125,28 @@
             }
         },
         "post_delay": 800,
-        "next": [
-            "CheckAnnouncementGone"
-        ],
-        "on_error": [
-            "WaitAgreement"
-        ]
+        "max_hit": 10
     },
     "CheckAnnouncementGone": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "login/LoginAnnouncement.png"
-                ],
-                "threshold": 0.6
+                "all_of": ["WaitAnnouncement"]
             }
         },
+        "inverse": true,
         "action": "DoNothing",
+        "timeout": 60000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
-            "CloseAnnouncement"
-        ],
-        "timeout": 1500,
-        "on_error": [
-            "WaitAgreement"
-        ],
-        "max_hit": 10
+            "[JumpBack]CloseAnnouncement",
+            "CheckFriendPoints",
+            "HomeFlag",
+            "WaitAgreement",
+            "WaitStartTitle"
+        ]
     },
-    // 阶段4: 等待"同意协议"勾选框
     "WaitAgreement": {
         "recognition": {
             "type": "TemplateMatch",
@@ -173,33 +161,39 @@
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "ClickScreenCenter"
-        ],
-        "timeout": 60000
+        ]
     },
-    // 阶段5: 点击屏幕正中间完成登录
+    "WaitStartTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [680, 820, 560, 140],
+                "expected": ["轻触画面开始", "画面开始"]
+            }
+        },
+        "action": "DoNothing",
+        "next": [
+            "ClickScreenCenter"
+        ]
+    },
     "ClickScreenCenter": {
         "action": {
             "type": "Custom",
             "param": {
                 "custom_action": "click_screen_center",
                 "custom_action_param": {
-                    "offset_x": 0,
-                    "offset_y": 0,
-                    "post_delay": 1000
+                    "post_delay": 0
                 }
             }
         },
+        "post_delay": 2500,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
-            "CheckFriendPoints"
+            "WaitHomeAfterLogin"
         ]
     },
 
-    // 阶段6: 处理登录后可能出现的"友情点"弹窗
-    //   先确认弹窗标题存在（避免误触其他页面的关闭按钮）
-    //   再点击关闭按钮 → 确认弹窗消失 → 继续
-    //   若弹窗不存在 → 直接进入主页判定
     "CheckFriendPoints": {
         "recognition": {
             "type": "TemplateMatch",
@@ -211,20 +205,26 @@
         },
         "action": "DoNothing",
         "next": [
-            "CloseFriendPoints"
-        ],
-        "timeout": 3000,
-        "on_error": [
-            "WaitHomeAfterLogin"
+            "[JumpBack]CloseFriendPoints",
+            "CheckFriendPointsGone"
         ]
     },
     "CloseFriendPoints": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "home/friend_points_close_btn.png"
-                ]
+                "all_of": [
+                    "CheckFriendPoints",
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "template": ["home/friend_points_close_btn.png"]
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -234,46 +234,66 @@
             }
         },
         "post_delay": 800,
-        "next": [
-            "CheckFriendPointsGone"
-        ],
-        "on_error": [
-            "WaitHomeAfterLogin"
-        ]
+        "max_hit": 5
     },
     "CheckFriendPointsGone": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "home/friend_points_popup.png"
-                ]
+                "all_of": ["CheckFriendPoints"]
             }
         },
+        "inverse": true,
         "action": "DoNothing",
         "next": [
-            "CloseFriendPoints"
-        ],
-        "timeout": 1500,
-        "on_error": [
             "WaitHomeAfterLogin"
-        ],
-        "max_hit": 5
+        ]
     },
 
-    // 阶段7: 确认到达主页（复用 HomeFlag）
+    // 等待主页期间处理弹窗，协议或标题仍可见时才补点。
     "WaitHomeAfterLogin": {
+        "action": "DoNothing",
+        "timeout": 60000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]CloseAnnouncement",
+            "[JumpBack]CloseFriendPoints",
+            "HomeFlag",
+            "[JumpBack]RetryAgreement",
+            "[JumpBack]RetryStartTitle"
+        ]
+    },
+    "RetryAgreement": {
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["HomeFlag"]
+                "all_of": ["WaitAgreement"]
             }
         },
-        "action": "DoNothing",
-        "timeout": 30000,
-        "on_error": [
-            "ClickScreenCenter"
-        ],
-        "max_hit": 5
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [960, 540, 1, 1]
+            }
+        },
+        "post_delay": 2500,
+        "max_hit": 2
+    },
+    "RetryStartTitle": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["WaitStartTitle"]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 2500,
+        "max_hit": 2
     }
 }
