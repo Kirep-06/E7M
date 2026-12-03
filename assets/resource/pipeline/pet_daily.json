@@ -1,6 +1,8 @@
 {
-    // 亚服简体中文，1920×1080 横屏。支持从大厅或宠物小屋启动。
-    // 领养与互动仅点击各自的免费标识，确认弹窗须再次识别免费文案。
+    // 亚服简体中文，1920×1080 横屏。支持从插画/酒馆大厅、快捷菜单或宠物小屋子页启动。
+    // 1. 快捷菜单「宠物小屋」礼物气泡直领；
+    // 2. 免费领养严格校验左下按钮「免费」文案，严禁消耗领养券或天空石；
+    // 3. 照顾宠物严格限定每日 1 次「50 雌蕊圣叶」，严禁消耗宠物玩具。
     "PetDaily": {
         "action": "DoNothing",
         "next": [
@@ -11,15 +13,27 @@
         "timeout": 8000,
         "on_error": ["PetDailyFailed"]
     },
+    "PetDailyHome": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["HomeFlag", "OCR_DailyHomeMenu"]
+            }
+        },
+        "action": "DoNothing"
+    },
     "PetDailyCore": {
         "recognition": {
             "type": "Or",
             "param": {
                 "any_of": [
                     "HomeFlag",
+                    "OCR_DailyHomeMenu",
+                    "OCR_PetDailyMenuEntry",
                     "OCR_PetDailyHouse",
                     "OCR_PetDailyAdoptPage",
-                    "OCR_PetDailyInteractPage"
+                    "OCR_PetDailyPetDetail",
+                    "OCR_PetDailyCareModal"
                 ]
             }
         },
@@ -37,7 +51,7 @@
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
-            "HomeFlag"
+            "PetDailyHome"
         ],
         "timeout": 8000,
         "on_error": ["PetDailyFailed"]
@@ -48,32 +62,45 @@
             "Node.Action.Starting": "<span style=\"color:crimson;\">宠物日常未完成，请检查当前界面和任务日志</span>"
         }
     },
-    "PetDailyClickLobbyIcon": {
+    "PetDailyClickMenuIcon": {
         "action": {
             "type": "Click",
             "param": {
                 "target": true,
-                "target_offset": [0, -35, 0, 0]
+                "target_offset": [0, -40, 0, 0]
             }
         }
     },
 
-    // 大厅入口带图标，点击位置从文字框上移；小屋内文字按钮点击识别框中心。
-    "OCR_PetDailyLobbyEntry": {
+    // 快捷菜单入口与每日礼物气泡
+    "OCR_PetDailyMenuEntry": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [0, 720, 1530, 360],
-                "expected": "^宠物(小屋)?$"
+                "roi": [1480, 370, 260, 100],
+                "expected": "^宠物\\s*小屋$"
             }
         },
         "action": "DoNothing"
     },
+    "Find_PetDailyMenuGiftBubble": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["pet_daily/menu_gift_bubble.png"],
+                "roi": [1600, 260, 160, 130],
+                "threshold": 0.75
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // 宠物小屋与免费领养
     "OCR_PetDailyHouse": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [35, 0, 900, 165],
+                "roi": [60, 0, 340, 110],
                 "expected": "^宠物\\s*小屋$"
             }
         },
@@ -83,8 +110,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1080, 485, 840, 270],
-                "expected": "^(领养宠物|宠物领养|领养)$"
+                "roi": [1160, 930, 370, 120],
+                "expected": "^领养$"
             }
         },
         "action": "DoNothing"
@@ -93,8 +120,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [35, 0, 1485, 320],
-                "expected": "^(领养宠物|宠物领养|领养)$"
+                "roi": [290, 80, 320, 100],
+                "expected": "^领养宠物$"
             }
         },
         "action": "DoNothing"
@@ -103,18 +130,18 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1000, 755, 920, 325],
-                "expected": "^免费$|^免费\\s*领养(\\s*[1１一]\\s*次)?$"
+                "roi": [540, 865, 420, 105],
+                "expected": "^免费$|免费\\s*领养"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_PetDailyFreeAdoptPrompt": {
+    "OCR_PetDailyFreeAdoptBubble": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [500, 290, 920, 315],
-                "expected": "^(是否|要|确定要)?\\s*免费\\s*领养(宠物|\\s*[1１一]\\s*次)?\\s*[?？。]?$"
+                "roi": [580, 780, 360, 95],
+                "expected": "可免费领养\\s*[1-9１-９]"
             }
         },
         "action": "DoNothing"
@@ -123,8 +150,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [490, 280, 1400, 770],
-                "expected": "免费\\s*领养.{0,8}(已用完|已用尽|已使用|次数不足|剩余\\s*[0０]\\s*次)|今日已免费领养"
+                "roi": [540, 780, 420, 190],
+                "expected": "可免费领养\\s*[0０]|免费\\s*领养.{0,8}(已用完|已用尽|已使用|次数不足)"
             }
         },
         "action": "DoNothing"
@@ -143,88 +170,112 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [290, 70, 1340, 525],
-                "expected": "^(宠物领养结果|领养结果|领养成功|获得(了)?(新)?宠物)[！!。]?$"
+                "roi": [290, 70, 1340, 980],
+                "expected": "(宠物领养结果|领养结果|领养成功|获得(了)?(新)?宠物|点击(空白处|屏幕|画面)?(关闭|继续)|再领养|确认)"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_PetDailyInteractEntry": {
+
+    // 宠物详情与每日 50 雌蕊圣叶照顾
+    "OCR_PetDailyPetDetail": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [710, 400, 1190, 220],
-                "expected": "^(亲密度|互动|宠物互动|亲密度互动)$"
+                "roi": [1100, 250, 280, 100],
+                "expected": "^好感度$"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_PetDailyInteractPage": {
+    "OCR_PetDailyAffinityMax": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [350, 70, 1220, 330],
-                "expected": "^(亲密度|提升亲密度|互动|宠物互动|亲密度互动)$"
+                "roi": [1120, 325, 280, 65],
+                "expected": "^Max$"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_PetDailyFreeInteract": {
+    "OCR_PetDailyCareEntry": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [730, 620, 1160, 430],
-                "expected": "^免费\\s*互动$|^免费\\s*互动\\s*[（(]?\\s*(剩余\\s*)?[1-9１-９][0-9０-９]*\\s*(/\\s*[1-9１-９][0-9０-９]*)?\\s*次?\\s*[）)]?$"
+                "roi": [50, 945, 350, 110],
+                "expected": "^照顾$"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_PetDailyInteractUsed": {
+    "OCR_PetDailyCareModal": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [490, 280, 1400, 770],
-                "expected": "(已互动|已进行.{0,4}互动|互动.{0,6}次数.{0,4}(已用完|已用尽|已达上限|不足)|(剩余|次数)[：:\\s]*[0０](\\s*[/次]|\\s*$)|免费\\s*互动\\s*[（(]?\\s*[0０]\\s*[/次）)]|今日.{0,6}(无法互动|互动完毕))"
+                "roi": [760, 190, 400, 90],
+                "expected": "^照顾宠物$"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_PetDailyFreeInteractPrompt": {
+    "OCR_PetDailyCareStigma": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [500, 290, 920, 315],
-                "expected": "^(是否|要|确定要)?\\s*免费\\s*(与宠物)?互动(\\s*[1１一]\\s*次)?\\s*[?？。]?$"
+                "roi": [550, 400, 380, 160],
+                "expected": "雌蕊圣叶"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_PetDailyInteractResult": {
+    "OCR_PetDailyCareOnceHint": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [450, 160, 1020, 640],
-                "expected": "^(互动成功|互动完成|亲密度(已)?(提升|增加)(\\s*[+＋]?\\s*[0-9０-９]+)?)[！!。]?$"
+                "roi": [550, 470, 420, 110],
+                "expected": "一天仅能使用\\s*[1１]\\s*次"
             }
         },
         "action": "DoNothing"
     },
+    "OCR_PetDailyCareStigmaCost": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [960, 780, 160, 120],
+                "expected": "^50$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_PetDailyCareConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1120, 780, 240, 120],
+                "expected": "^照顾$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_PetDailyCareUsed": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [460, 280, 1000, 620],
+                "expected": "(已使用|今日已|无法使用|次数已用|已达上限|明天再)"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // 通用弹窗与保护节点
     "OCR_PetDailyCostPrompt": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [450, 225, 1020, 500],
-                "expected": "((是否|确定要|将要|需要)\\s*(消耗|使用|购买)|消耗.{0,15}(天空石|领养券|道具|宠物零食)|使用.{0,15}(天空石|领养券|道具|宠物零食)|天空石|领养券|宠物零食|道具不足)"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_PetDailyActionPaidHint": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [730, 620, 1190, 460],
-                "expected": "(领养券|天空石|宠物零食|消耗|购买)"
+                "roi": [450, 225, 1020, 480],
+                "expected": "((是否|确定要|将要|需要)\\s*(消耗|使用|购买).{0,12}(天空石|领养券|宠物玩具)|天空石不足|领养券不足|宠物玩具不足)"
             }
         },
         "action": "DoNothing"
@@ -233,7 +284,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [700, 540, 755, 430],
+                "roi": [680, 540, 780, 450],
                 "expected": "^(确认|确定)$"
             }
         },
@@ -243,7 +294,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [400, 480, 1480, 590],
+                "roi": [400, 480, 1480, 600],
                 "expected": "^(关闭|好的|完成|点击关闭|点击(空白处|屏幕|画面)(关闭|继续))$"
             }
         },
