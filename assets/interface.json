@@ -59,6 +59,13 @@
         {
             "name": "日常领奖",
             "entry": "DailyCollect"
+        },
+        {
+            "name": "讨伐连刷",
+            "entry": "HuntDaily",
+            "option": [
+                "讨伐设置"
+            ]
         }
     ],
 
@@ -84,6 +91,79 @@
                             "custom_action": "secret_shop_core",
                             "custom_action_param": {
                                 "max_refresh": "{max_refresh}"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "讨伐设置": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "hunt_type",
+                    "label": "讨伐类型",
+                    "description": "可选 wyvern（双足飞龙）/ golem（魔像）/ banshee（报丧妖）/ azimanak（阿吉玛纳克）/ caides（凯戴斯）",
+                    "default": "wyvern",
+                    "pipeline_type": "string",
+                    "verify": "^(wyvern|golem|banshee|azimanak|caides)$",
+                    "pattern_msg": "请输入 wyvern、golem、banshee、azimanak 或 caides"
+                },
+                {
+                    "name": "difficulty",
+                    "label": "讨伐难度",
+                    "description": "可选 hell（讨伐地狱级）/ otherworldly（讨伐异界）/ advanced（讨伐上级）/ intermediate（讨伐中级）",
+                    "default": "hell",
+                    "pipeline_type": "string",
+                    "verify": "^(intermediate|advanced|hell|otherworldly)$",
+                    "pattern_msg": "请输入 intermediate、advanced、hell 或 otherworldly"
+                },
+                {
+                    "name": "max_runs",
+                    "label": "最大场次",
+                    "description": "填 0 时按 100 场保底上限执行",
+                    "default": "10",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                },
+                {
+                    "name": "refill_mode",
+                    "label": "补体策略",
+                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
+                    "default": "none",
+                    "pipeline_type": "string",
+                    "verify": "^(none|leif|skystone)$",
+                    "pattern_msg": "请输入 none、leif 或 skystone"
+                },
+                {
+                    "name": "stop_on_full_bag",
+                    "label": "满包停机",
+                    "description": "装备或英雄背包已满时自动停机（true / false）",
+                    "default": "true",
+                    "pipeline_type": "bool"
+                },
+                {
+                    "name": "pet_repeat",
+                    "label": "宠物重复战斗",
+                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
+                    "default": "false",
+                    "pipeline_type": "bool"
+                }
+            ],
+            "pipeline_override": {
+                "HuntRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "hunt_core",
+                            "custom_action_param": {
+                                "hunt_type": "{hunt_type}",
+                                "difficulty": "{difficulty}",
+                                "max_runs": "{max_runs}",
+                                "refill_mode": "{refill_mode}",
+                                "stop_on_full_bag": "{stop_on_full_bag}",
+                                "pet_repeat": "{pet_repeat}"
                             }
                         }
                     }
