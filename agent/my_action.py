@@ -821,10 +821,13 @@ class SecretShopCore(CustomAction):
         mystic_count = 0
         aborted = False
 
-        # 若从已滚动过的商店直接启动，先上滑回顶，避免漏扫上半屏
+        # 若从已滚动过的商店直接启动，先清派遣弹窗再上滑回顶，避免手势被弹窗吞掉
         if not context.tasker.stopping:
-            context.tasker.controller.post_swipe(1400, 300, 1400, 800, 300).wait()
-            time.sleep(0.5)
+            if auto_restart_dispatch:
+                self._handle_dispatch_popup(context)
+            if not context.tasker.stopping:
+                context.tasker.controller.post_swipe(1400, 300, 1400, 800, 300).wait()
+                time.sleep(0.5)
 
         try:
             while True:
@@ -1056,19 +1059,23 @@ class SecretShopCore(CustomAction):
             print("[SecretShop] 点击购买未见确认弹窗且未识别到售罄，提前中止以防漏买")
             return "abort"
 
-        # 弹窗已打开：点击确认并校验弹窗关闭且回到可操作商店/同行已售罄（容忍亚服偶发转圈）
+        # 弹窗已打开：确保至少执行过一次确认点击后，再校验弹窗关闭且回到商店/同行已售罄
+        confirm_clicked = False
         for _ in range(12):
             if context.tasker.stopping:
                 return "abort"
             img = _screencap(context)
-            if _check_visible(context, "OCR_ShopBuyConfirm", img):
-                _find_and_click(context, "OCR_ShopBuyConfirm", img)
+            if _find_and_click(context, "OCR_ShopBuyConfirm", img):
+                confirm_clicked = True
                 time.sleep(0.8)
             else:
                 time.sleep(0.4)
 
             if auto_restart_dispatch:
                 self._handle_dispatch_popup(context)
+
+            if not confirm_clicked:
+                continue
 
             for _ in range(3):
                 if context.tasker.stopping:
@@ -1121,18 +1128,22 @@ class SecretShopCore(CustomAction):
         if not confirm_opened:
             return False
 
+        confirm_clicked = False
         for _ in range(15):
             if context.tasker.stopping:
                 return False
             img = _screencap(context)
-            if _check_visible(context, "Find_ShopRefreshConfirm", img):
-                _find_and_click(context, "Find_ShopRefreshConfirm", img)
+            if _find_and_click(context, "Find_ShopRefreshConfirm", img):
+                confirm_clicked = True
                 time.sleep(0.8)
             else:
                 time.sleep(0.4)
 
             if auto_restart_dispatch:
                 self._handle_dispatch_popup(context)
+
+            if not confirm_clicked:
+                continue
 
             # 确认刷新弹窗已关闭且左下角刷新按钮重新可见，说明新货架已加载就绪
             for _ in range(5):
