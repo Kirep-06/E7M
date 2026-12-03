@@ -622,12 +622,22 @@ class ArenaCore(CustomAction):
                 print("[Arena] 找不到扫荡按钮,重试本场")
                 return "retry"
 
-        # 等扫荡结算弹窗并关闭（点扫荡后也可能弹出未配戴装备提示）
+        # 等扫荡结算弹窗并关闭（点扫荡后可能弹出购买旗帜/次数上限/未配戴装备提示）
         for _ in range(60):  # 60 × 0.3s ≈ 30s（扫荡通常瞬时完成）
             if context.tasker.stopping:
                 return "stop"
             time.sleep(0.3)
             img = _screencap(context)
+            if self._handle_limit_popup(context, img):
+                return "stop"
+            if _check_visible(context, "Find_BuyFlagPopup", img):
+                if not self._handle_buy_popup(context):
+                    return "stop"
+                # 购旗后若留在准备页而非自动开打,补点一次扫荡键
+                img_after = _screencap(context)
+                if _check_visible(context, "Find_SweepBtn", img_after):
+                    _find_and_click(context, "Find_SweepBtn", img_after)
+                continue
             if self._handle_equip_tip(context, img):
                 continue
             if _check_visible(context, "Find_SweepResult", img):

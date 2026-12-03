@@ -231,12 +231,15 @@
         },
         "action": "DoNothing"
     },
-    // 购买弹窗的取消键:无购买次数时点击 → 回到 NPC 列表页
+    // 购买弹窗的取消键:限定左侧按钮 ROI 并按得分排序,避免与右侧购买键互误
     "Find_BuyCancelBtn": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/buy_cancel_btn.png"]
+                "template": ["arena/buy_cancel_btn.png"],
+                "roi": [640, 740, 320, 160],
+                "threshold": 0.80,
+                "order_by": "Score"
             }
         },
         "action": "DoNothing"
@@ -286,11 +289,15 @@
         },
         "action": "DoNothing"
     },
+    // 购买弹窗的购买键:限定右侧按钮 ROI 并按得分排序,防止 Horizontal 排序误点左侧取消键
     "Find_BuyFlagBtn": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/buy_flag_btn.png"]
+                "template": ["arena/buy_flag_btn.png"],
+                "roi": [960, 740, 320, 160],
+                "threshold": 0.82,
+                "order_by": "Score"
             }
         },
         "action": "DoNothing"
