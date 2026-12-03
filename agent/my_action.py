@@ -78,6 +78,13 @@ def _find_box(context: Context, node_name: str, image) -> tuple[int, int, int, i
     return None
 
 
+def _click_box(context: Context, box: tuple[int, int, int, int]):
+    """点击识别框中心。"""
+    cx = box[0] + box[2] // 2
+    cy = box[1] + box[3] // 2
+    context.tasker.controller.post_click(cx, cy).wait()
+
+
 def _click_with_jitter(context: Context, x: int, y: int, jitter: int = 6):
     """带轻微随机偏移的点击，坐标裁剪在 1920x1080 内。"""
     tx = max(0, min(1919, int(x) + random.randint(-jitter, jitter)))
@@ -826,8 +833,8 @@ class SecretShopCore(CustomAction):
             if auto_restart_dispatch:
                 self._handle_dispatch_popup(context)
             if not context.tasker.stopping:
-                context.tasker.controller.post_swipe(1400, 300, 1400, 800, 300).wait()
-                time.sleep(0.5)
+                context.tasker.controller.post_swipe(1400, 300, 1400, 800, 220).wait()
+                time.sleep(0.35)
 
         try:
             while True:
@@ -838,10 +845,13 @@ class SecretShopCore(CustomAction):
                 bought_this_page = {"covenant": False, "mystic": False}
 
                 # ── 上半屏扫描（前 4 件商品）──
+                img = _screencap(context)
                 if auto_restart_dispatch:
-                    self._handle_dispatch_popup(context)
+                    _, img = self._handle_dispatch_popup(context, img)
+                if context.tasker.stopping:
+                    break
 
-                c_inc, m_inc, ok = self._scan_and_buy(
+                c_inc, m_inc, ok, _ = self._scan_and_buy(
                     context,
                     buy_covenant=buy_covenant,
                     buy_mystic=buy_mystic,
@@ -849,6 +859,7 @@ class SecretShopCore(CustomAction):
                     auto_restart_dispatch=auto_restart_dispatch,
                     buy_offset_x=buy_offset_x,
                     buy_offset_y=buy_offset_y,
+                    img=img,
                 )
                 covenant_count += c_inc
                 mystic_count += m_inc
@@ -862,17 +873,20 @@ class SecretShopCore(CustomAction):
                     break
 
                 # ── 下滑列表露出下半屏（后 2 件商品）──
-                context.tasker.controller.post_swipe(1400, 750, 1400, 250, 300).wait()
-                time.sleep(0.8)
+                context.tasker.controller.post_swipe(1400, 750, 1400, 250, 220).wait()
+                time.sleep(0.45)
 
                 if context.tasker.stopping:
                     break
 
+                img = _screencap(context)
                 if auto_restart_dispatch:
-                    self._handle_dispatch_popup(context)
+                    _, img = self._handle_dispatch_popup(context, img)
+                if context.tasker.stopping:
+                    break
 
                 # ── 下半屏扫描 ──
-                c_inc, m_inc, ok = self._scan_and_buy(
+                c_inc, m_inc, ok, latest_img = self._scan_and_buy(
                     context,
                     buy_covenant=buy_covenant,
                     buy_mystic=buy_mystic,
@@ -880,6 +894,7 @@ class SecretShopCore(CustomAction):
                     auto_restart_dispatch=auto_restart_dispatch,
                     buy_offset_x=buy_offset_x,
                     buy_offset_y=buy_offset_y,
+                    img=img,
                 )
                 covenant_count += c_inc
                 mystic_count += m_inc
@@ -897,8 +912,10 @@ class SecretShopCore(CustomAction):
                 if context.tasker.stopping:
                     break
 
-                # ── 执行刷新 ──
-                if not self._refresh_shop(context, auto_restart_dispatch):
+                # ── 执行刷新（下半屏未发生购买时直接复用当前帧找刷新按钮）──
+                if not self._refresh_shop(
+                    context, auto_restart_dispatch, initial_img=latest_img
+                ):
                     if not context.tasker.stopping:
                         aborted = True
                         print("[SecretShop] 刷新失败（可能天空石不足或界面异常），提前结束")
@@ -925,19 +942,24 @@ class SecretShopCore(CustomAction):
 
         return not aborted
 
-    def _handle_dispatch_popup(self, context: Context) -> bool:
-        """检测并关闭派遣任务完成弹窗，返回是否处理过弹窗。"""
+    def _handle_dispatch_popup(self, context: Context, img=None) -> tuple[bool, object]:
+        """检测并关闭派遣任务完成弹窗，复用传入截图避免无弹窗时的冗余截屏。"""
         handled = False
+        cur_img = img
         for _ in range(4):
             if context.tasker.stopping:
-                return handled
-            img = _screencap(context)
-            if not _find_and_click(context, "Find_ShopDispatchRestart", img):
+                return handled, cur_img
+            if cur_img is None:
+                cur_img = _screencap(context)
+            if not _find_and_click(context, "Find_ShopDispatchRestart", cur_img):
                 break
             handled = True
             print("[SecretShop] 检测到派遣完成弹窗，已点击重新开始")
-            time.sleep(0.8)
-        return handled
+            time.sleep(0.5)
+            cur_img = None
+        if cur_img is None and not context.tasker.stopping:
+            cur_img = _screencap(context)
+        return handled, cur_img
 
     def _is_row_sold_out(
         self, context: Context, img, icon_box: tuple[int, int, int, int]
@@ -969,16 +991,18 @@ class SecretShopCore(CustomAction):
         auto_restart_dispatch: bool,
         buy_offset_x: int,
         buy_offset_y: int,
-    ) -> tuple[int, int, bool]:
-        """扫描当前屏幕并购买目标书签，返回 (圣约增量, 神秘增量, 是否正常继续)。"""
+        img=None,
+    ) -> tuple[int, int, bool, object]:
+        """扫描当前屏幕并购买目标书签，返回 (圣约增量, 神秘增量, 是否正常继续, 可复用最新帧)。"""
         covenant_inc = 0
         mystic_inc = 0
-        img = _screencap(context)
+        cur_img = _screencap(context) if img is None else img
+        frame_dirty = False
 
         if buy_covenant and not bought_flags["covenant"]:
-            box = _find_box(context, "Find_ShopCovenant", img)
+            box = _find_box(context, "Find_ShopCovenant", cur_img)
             if box is not None:
-                if self._is_row_sold_out(context, img, box):
+                if self._is_row_sold_out(context, cur_img, box):
                     print("[SecretShop] 检测到圣约书签已购买/售罄，跳过")
                     bought_flags["covenant"] = True
                 else:
@@ -987,16 +1011,23 @@ class SecretShopCore(CustomAction):
                         context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch
                     )
                     if status == "abort":
-                        return covenant_inc, mystic_inc, False
+                        return covenant_inc, mystic_inc, False, None
                     bought_flags["covenant"] = True
+                    frame_dirty = True
                     if status == "bought":
                         covenant_inc += 1
-                        img = _screencap(context)
+                    if buy_mystic and not bought_flags["mystic"]:
+                        cur_img = _screencap(context)
+                        if auto_restart_dispatch:
+                            _, cur_img = self._handle_dispatch_popup(context, cur_img)
+                        if context.tasker.stopping:
+                            return covenant_inc, mystic_inc, False, None
+                        frame_dirty = False
 
         if buy_mystic and not bought_flags["mystic"]:
-            box = _find_box(context, "Find_ShopMystic", img)
+            box = _find_box(context, "Find_ShopMystic", cur_img)
             if box is not None:
-                if self._is_row_sold_out(context, img, box):
+                if self._is_row_sold_out(context, cur_img, box):
                     print("[SecretShop] 检测到神秘奖牌已购买/售罄，跳过")
                     bought_flags["mystic"] = True
                 else:
@@ -1005,12 +1036,13 @@ class SecretShopCore(CustomAction):
                         context, box, buy_offset_x, buy_offset_y, auto_restart_dispatch
                     )
                     if status == "abort":
-                        return covenant_inc, mystic_inc, False
+                        return covenant_inc, mystic_inc, False, None
                     bought_flags["mystic"] = True
+                    frame_dirty = True
                     if status == "bought":
                         mystic_inc += 1
 
-        return covenant_inc, mystic_inc, True
+        return covenant_inc, mystic_inc, True, (None if frame_dirty else cur_img)
 
     def _buy_item(
         self,
@@ -1030,27 +1062,40 @@ class SecretShopCore(CustomAction):
         buy_x = icon_box[0] + icon_box[2] // 2 + offset_x
         buy_y = icon_box[1] + icon_box[3] // 2 + offset_y
 
-        popup_opened = False
+        confirm_box = None
         last_img = None
-        for _ in range(3):
+        for attempt in range(3):
             if context.tasker.stopping:
                 return "abort"
-            if auto_restart_dispatch:
-                self._handle_dispatch_popup(context)
-            pre_img = _screencap(context)
-            if _check_visible(context, "OCR_ShopBuyConfirm", pre_img):
-                popup_opened = True
-                break
+            if attempt > 0:
+                pre_img = _screencap(context)
+                if auto_restart_dispatch:
+                    _, pre_img = self._handle_dispatch_popup(context, pre_img)
+                if context.tasker.stopping:
+                    return "abort"
+                confirm_box = _find_box(context, "OCR_ShopBuyConfirm", pre_img)
+                if confirm_box is not None:
+                    break
+
             _click_with_jitter(context, buy_x, buy_y)
-            time.sleep(0.6)
-            if auto_restart_dispatch:
-                self._handle_dispatch_popup(context)
-            last_img = _screencap(context)
-            if _check_visible(context, "OCR_ShopBuyConfirm", last_img):
-                popup_opened = True
+            time.sleep(0.2)
+
+            for _ in range(5):
+                if context.tasker.stopping:
+                    return "abort"
+                last_img = _screencap(context)
+                if auto_restart_dispatch:
+                    _, last_img = self._handle_dispatch_popup(context, last_img)
+                if context.tasker.stopping:
+                    return "abort"
+                confirm_box = _find_box(context, "OCR_ShopBuyConfirm", last_img)
+                if confirm_box is not None:
+                    break
+                time.sleep(0.15)
+            if confirm_box is not None:
                 break
 
-        if not popup_opened:
+        if confirm_box is None:
             if last_img is not None and self._is_row_sold_out(
                 context, last_img, icon_box
             ):
@@ -1059,37 +1104,56 @@ class SecretShopCore(CustomAction):
             print("[SecretShop] 点击购买未见确认弹窗且未识别到售罄，提前中止以防漏买")
             return "abort"
 
-        # 弹窗已打开：确保至少执行过一次确认点击后，再校验弹窗关闭且回到商店/同行已售罄
+        # 弹窗已打开：直接复用已识别的确认按钮坐标点击，再按墙钟超时短轮询验证关闭
         confirm_clicked = False
-        for _ in range(12):
+        pending_box = confirm_box
+        confirm_deadline = time.time() + 10.0
+        while time.time() < confirm_deadline:
             if context.tasker.stopping:
                 return "abort"
-            img = _screencap(context)
-            if _find_and_click(context, "OCR_ShopBuyConfirm", img):
+            if pending_box is not None:
+                _click_box(context, pending_box)
+                pending_box = None
                 confirm_clicked = True
-                time.sleep(0.8)
+                time.sleep(0.35)
             else:
-                time.sleep(0.4)
-
-            if auto_restart_dispatch:
-                self._handle_dispatch_popup(context)
+                img = _screencap(context)
+                if auto_restart_dispatch:
+                    _, img = self._handle_dispatch_popup(context, img)
+                if context.tasker.stopping:
+                    return "abort"
+                box = _find_box(context, "OCR_ShopBuyConfirm", img)
+                if box is not None:
+                    _click_box(context, box)
+                    confirm_clicked = True
+                    time.sleep(0.45)
+                else:
+                    time.sleep(0.2)
 
             if not confirm_clicked:
                 continue
 
-            for _ in range(3):
+            for _ in range(4):
                 if context.tasker.stopping:
                     return "abort"
                 after_img = _screencap(context)
-                if _check_visible(context, "OCR_ShopBuyConfirm", after_img):
+                if auto_restart_dispatch:
+                    _, after_img = self._handle_dispatch_popup(context, after_img)
+                if context.tasker.stopping:
+                    return "abort"
+                still_box = _find_box(context, "OCR_ShopBuyConfirm", after_img)
+                if still_box is not None:
+                    pending_box = still_box
+                    time.sleep(0.15)
                     break
-                if self._is_row_sold_out(
-                    context, after_img, icon_box
-                ) or _check_visible(context, "Find_ShopRefreshBtn", after_img):
+                # 先查轻量模板刷新按钮，未命中再兜底 OCR 售罄状态
+                if _check_visible(
+                    context, "Find_ShopRefreshBtn", after_img
+                ) or self._is_row_sold_out(context, after_img, icon_box):
                     print("[SecretShop] 购买确认成功")
-                    time.sleep(0.3)
+                    time.sleep(0.2)
                     return "bought"
-                time.sleep(0.4)
+                time.sleep(0.15)
 
         print("[SecretShop] 购买确认弹窗未消失，尝试关闭弹窗")
         if not context.tasker.stopping:
@@ -1101,46 +1165,76 @@ class SecretShopCore(CustomAction):
         self,
         context: Context,
         auto_restart_dispatch: bool,
+        initial_img=None,
     ) -> bool:
         """点击「立即刷新」并确认刷新弹窗（容忍迟到弹窗与亚服偶发网络转圈）。"""
-        confirm_opened = False
-        for _ in range(15):
+        confirm_box = None
+        cur_img = initial_img
+        open_deadline = time.time() + 15.0
+        while time.time() < open_deadline:
             if context.tasker.stopping:
                 return False
-            if auto_restart_dispatch:
-                self._handle_dispatch_popup(context)
-            img = _screencap(context)
+            if cur_img is None:
+                cur_img = _screencap(context)
+                if auto_restart_dispatch:
+                    _, cur_img = self._handle_dispatch_popup(context, cur_img)
+                if context.tasker.stopping:
+                    return False
+
             # 先检查确认弹窗是否已弹出（防止迟到弹窗遮住刷新按钮导致死循环）
-            if _check_visible(context, "Find_ShopRefreshConfirm", img):
-                confirm_opened = True
-                break
-            if not _find_and_click(context, "Find_ShopRefreshBtn", img):
-                time.sleep(1.0)
-                continue
-            time.sleep(0.8)
-            if auto_restart_dispatch:
-                self._handle_dispatch_popup(context)
-            confirm_img = _screencap(context)
-            if _check_visible(context, "Find_ShopRefreshConfirm", confirm_img):
-                confirm_opened = True
+            confirm_box = _find_box(context, "Find_ShopRefreshConfirm", cur_img)
+            if confirm_box is not None:
                 break
 
-        if not confirm_opened:
+            clicked_refresh = _find_and_click(context, "Find_ShopRefreshBtn", cur_img)
+            cur_img = None
+            if not clicked_refresh:
+                time.sleep(0.4)
+                continue
+
+            time.sleep(0.2)
+            for _ in range(6):
+                if context.tasker.stopping:
+                    return False
+                confirm_img = _screencap(context)
+                if auto_restart_dispatch:
+                    _, confirm_img = self._handle_dispatch_popup(context, confirm_img)
+                if context.tasker.stopping:
+                    return False
+                confirm_box = _find_box(context, "Find_ShopRefreshConfirm", confirm_img)
+                if confirm_box is not None:
+                    break
+                time.sleep(0.15)
+            if confirm_box is not None:
+                break
+
+        if confirm_box is None:
             return False
 
         confirm_clicked = False
-        for _ in range(15):
+        pending_box = confirm_box
+        confirm_deadline = time.time() + 12.0
+        while time.time() < confirm_deadline:
             if context.tasker.stopping:
                 return False
-            img = _screencap(context)
-            if _find_and_click(context, "Find_ShopRefreshConfirm", img):
+            if pending_box is not None:
+                _click_box(context, pending_box)
+                pending_box = None
                 confirm_clicked = True
-                time.sleep(0.8)
+                time.sleep(0.45)
             else:
-                time.sleep(0.4)
-
-            if auto_restart_dispatch:
-                self._handle_dispatch_popup(context)
+                img = _screencap(context)
+                if auto_restart_dispatch:
+                    _, img = self._handle_dispatch_popup(context, img)
+                if context.tasker.stopping:
+                    return False
+                box = _find_box(context, "Find_ShopRefreshConfirm", img)
+                if box is not None:
+                    _click_box(context, box)
+                    confirm_clicked = True
+                    time.sleep(0.45)
+                else:
+                    time.sleep(0.2)
 
             if not confirm_clicked:
                 continue
@@ -1150,12 +1244,19 @@ class SecretShopCore(CustomAction):
                 if context.tasker.stopping:
                     return False
                 after_img = _screencap(context)
-                if _check_visible(context, "Find_ShopRefreshConfirm", after_img):
+                if auto_restart_dispatch:
+                    _, after_img = self._handle_dispatch_popup(context, after_img)
+                if context.tasker.stopping:
+                    return False
+                still_box = _find_box(context, "Find_ShopRefreshConfirm", after_img)
+                if still_box is not None:
+                    pending_box = still_box
+                    time.sleep(0.15)
                     break
                 if _check_visible(context, "Find_ShopRefreshBtn", after_img):
-                    time.sleep(0.4)
+                    time.sleep(0.25)
                     return True
-                time.sleep(0.5)
+                time.sleep(0.2)
 
         return False
 
