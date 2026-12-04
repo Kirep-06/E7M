@@ -2171,17 +2171,23 @@ class SecretShopCore(CustomAction):
 
     def _new_shelf(self, context: Context, txn: _ShopTransaction, view: _ShopView) -> bool:
         """用旧货架六槽位排除纯滚动和旧货架回显。"""
-        novel = 0
-        for row in view.rows:
-            if context.tasker.stopping:
-                raise _ShopStop("手动停止")
-            if all(
-                self._distance(row.icon, old.icon) >= 22.0
-                and self._distance(row.label, old.label) >= 14.0
-                for old in txn.old_shelf.values()
-            ):
-                novel += 1
-        return novel >= 1
+        if not view.rows:
+            return False
+
+        # 旧货架滚动后仍会显示连续同序的槽位，名称指纹允许轻微的背景渐变。
+        for start in range(_SHOP_SLOT_COUNT - len(view.rows) + 1):
+            for slot, row in enumerate(view.rows, start):
+                if context.tasker.stopping:
+                    raise _ShopStop("手动停止")
+                old = txn.old_shelf[slot]
+                if (
+                    self._distance(row.icon, old.icon) >= 22.0
+                    or self._distance(row.label, old.label) >= 18.0
+                ):
+                    break
+            else:
+                return False
+        return True
 
     def _commit(
         self, context: Context, state: _ShopRun, txn: _ShopTransaction,
