@@ -1220,6 +1220,7 @@ _SHOP_KINDS = {
 _SHOP_STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷新")
 _SHOP_TIMING_ITEMS = ("截图", "识别", "等待")
 _SHOP_SLOT_COUNT = 6
+_SHOP_SHELF_ROI = np.s_[65:1055, 795:1315]
 _SHOP_BOX = tuple[int, int, int, int]
 _SHOP_SKYSTONE_DEFAULT_ROI = (1070, 26, 382, 48)
 _SHOP_GOLD_NUMBER = re.compile(r"(?:0|[1-9][0-9]{0,9}|[1-9][0-9]{0,2}(?:[,，][0-9]{3}){1,3})")
@@ -1436,7 +1437,7 @@ class SecretShopCore(CustomAction):
 
     def _observe(
         self, context: Context, state: _ShopRun, *, skip_bg_when_obscured: bool = False,
-        timing: dict[str, float] | None = None,
+        timing: dict[str, float] | None = None, extract_rows: bool = True,
     ) -> _ShopView | None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
@@ -1481,7 +1482,7 @@ class SecretShopCore(CustomAction):
             self._dispatch(context, state, view, timing)
             if state.pending is None and (refresh is None or obscured):
                 self._close_residual_confirm(context, state, view)
-        if refresh is not None and not obscured:
+        if extract_rows and refresh is not None and not obscured:
             view.rows = self._timed(timing, "识别", self._rows, context, image)
         return view
 
@@ -1536,9 +1537,7 @@ class SecretShopCore(CustomAction):
             state.refresh_box = view.refresh
 
     @staticmethod
-    def _rows(
-        context: Context, image, *, diag: dict[str, object] | None = None
-    ) -> tuple[_ShopRow, ...]:
+    def _rows(context: Context, image) -> tuple[_ShopRow, ...]:
         """从同列完整图标外框提取等间距槽位，裁边区域不参与覆盖计数。"""
         x0, y0 = 748, 50
         column = image[y0:1065, x0:1030]
@@ -1571,85 +1570,78 @@ class SecretShopCore(CustomAction):
         for cy, cx, area in sorted(candidates, key=lambda item: -item[2]):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if all(abs(cy - old_y) > 31 for old_y, _, _ in centers):
+            if all(
+                abs(cy - old_y) > 31 or abs(cx - old_x) > 22
+                for old_y, old_x, _ in centers
+            ):
                 centers.append((cy, cx, area))
         centers.sort()
-        if not 2 <= len(centers) <= 5:
-            if diag is not None:
-                diag.update(
-                    stage="centers_count",
-                    cand=len(candidates),
-                    centers=[(c[1], c[0]) for c in centers],
-                )
+        if len(centers) < 2:
             return ()
-
-        # 剔除底边/顶边轮廓粘连造成的异常偏移行，以干净的等距核心行重建精确网格。
-        if len(centers) >= 4:
-            p0 = [centers[i + 1][0] - centers[i][0] for i in range(len(centers) - 1)]
-            med = float(np.median(p0))
-            if abs(p0[-1] - med) > 7 and all(abs(p - med) <= 6 for p in p0[:-1]):
-                centers.pop()
-            elif abs(p0[0] - med) > 7 and all(abs(p - med) <= 6 for p in p0[1:]):
-                centers.pop(0)
-
-        ys_raw = [item[0] for item in centers]
-        xs = [item[1] for item in centers]
-        if np.ptp(xs) > 22:
-            if diag is not None:
-                diag.update(
-                    stage="x_ptp",
-                    cand=len(candidates),
-                    xs=xs,
-                    ys=ys_raw,
-                    x_ptp=int(np.ptp(xs)),
+        geometry = np.asarray(centers)[:, :2].astype(np.int32)
+        ys, xs = geometry.T
+        best = None
+        best_count = 1
+        ambiguous = False
+        fitted = set()
+        # 由相邻或隔一行的轮廓定出候选网格，偏离网格的轮廓不参与拟合。
+        for i, (y, x) in enumerate(geometry):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            for end_y, end_x in geometry[i + 1:]:
+                if context.tasker.stopping:
+                    raise _ShopStop("手动停止")
+                gap = end_y - y
+                if abs(end_x - x) > 22 or not (205 <= gap <= 230 or 410 <= gap <= 460):
+                    continue
+                pitch = gap if gap <= 230 else gap / 2
+                indices = np.rint((ys - y) / pitch).astype(np.int32)
+                aligned = (
+                    (np.abs(ys - (y + indices * pitch)) <= 8)
+                    & (np.abs(xs - (x + end_x) / 2) <= 16)
                 )
+                slots = indices[aligned]
+                if len(slots) < max(2, best_count) or np.unique(slots).size != len(slots):
+                    continue
+                members = tuple(np.flatnonzero(aligned).tolist())
+                if members in fitted:
+                    continue
+                fitted.add(members)
+                sample_x = int(np.median(xs[aligned]))
+                pitch, origin = np.polyfit(slots, ys[aligned], 1)
+                if not 205 <= round(pitch) <= 230:
+                    continue
+                first = min(int(slots[0]), int(np.ceil((150 - origin) / pitch)))
+                last = max(int(slots[-1]), int(np.floor((985 - origin) / pitch)))
+                grid = np.rint(origin + np.arange(first, last + 1) * pitch).astype(int)
+                if len(grid) > 5 or grid[0] < 126 or grid[-1] > 990:
+                    continue
+                if len(slots) > best_count:
+                    best = sample_x, grid, ys[aligned]
+                    best_count = len(slots)
+                    ambiguous = False
+                elif (
+                    abs(sample_x - best[0]) > 12
+                    or grid.shape != best[1].shape
+                    or np.max(np.abs(grid - best[1])) > 8
+                ):
+                    ambiguous = True
+        if best is None or ambiguous:
             return ()
-
-        # 统一支持 1x 步长 (205..230) 与中间单行缺失的 2x 步长 (418..456)。
-        unit_pitches = []
-        gaps = []
-        for i in range(len(ys_raw) - 1):
-            d = ys_raw[i + 1] - ys_raw[i]
-            if 205 <= d <= 230:
-                unit_pitches.append(float(d))
-                gaps.append(1)
-            elif 418 <= d <= 456:
-                unit_pitches.append(d / 2.0)
-                gaps.append(2)
-            else:
-                if diag is not None:
-                    diag.update(
-                        stage="pitch_range",
-                        cand=len(candidates),
-                        ys=ys_raw,
-                        dys=[ys_raw[k + 1] - ys_raw[k] for k in range(len(ys_raw) - 1)],
-                    )
-                return ()
-        if np.ptp(unit_pitches) > 12:
-            if diag is not None:
-                diag.update(
-                    stage="pitch_ptp",
-                    cand=len(candidates),
-                    ys=ys_raw,
-                    unit_pitches=[round(p, 1) for p in unit_pitches],
-                    unit_ptp=round(float(np.ptp(unit_pitches)), 1),
-                )
+        sample_x, grid, detected = best
+        rows = SecretShopCore._sample_rows(context, image, sample_x, grid)
+        supported = []
+        for index, row in enumerate(rows):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if np.min(np.abs(detected - row.y)) <= 8 or SecretShopCore._row_has_content(row):
+                supported.append(index)
+        if len(supported) < 2 or supported != list(range(supported[0], supported[-1] + 1)):
             return ()
+        return rows[supported[0]:supported[-1] + 1]
 
-        pitch = int(round(float(np.median(unit_pitches))))
-        sample_x = int(np.median(xs))
-        ys = [ys_raw[0]]
-        for idx, step in enumerate(gaps):
-            if step == 2:
-                ys.append(ys_raw[idx] + pitch)
-            ys.append(ys_raw[idx + 1])
-
-        if 205 <= pitch <= 230:
-            while len(ys) < 4 and ys[0] - pitch >= 150:
-                ys.insert(0, ys[0] - pitch)
-            while len(ys) < 4 and ys[-1] + pitch <= 985:
-                ys.append(ys[-1] + pitch)
-
+    @staticmethod
+    def _sample_rows(context: Context, image, sample_x: int, ys) -> tuple[_ShopRow, ...]:
         rows = []
         for cy in ys:
             if context.tasker.stopping:
@@ -1674,6 +1666,16 @@ class SecretShopCore(CustomAction):
             rows.append(_ShopRow(sample_x, cy, icon, border, label, price))
         return tuple(rows)
 
+    @staticmethod
+    def _row_has_content(row: _ShopRow) -> bool:
+        """补齐轮廓缺失的行时复核图标和名称区域的局部纹理。"""
+        icon = cv2.cvtColor(row.icon, cv2.COLOR_BGR2GRAY)
+        label = cv2.cvtColor(row.label, cv2.COLOR_BGR2GRAY)
+        return (
+            cv2.norm(icon[:, 1:], icon[:, :-1], cv2.NORM_L1) / (16 * 15) >= 2.0
+            and cv2.norm(label[:, 1:], label[:, :-1], cv2.NORM_L1) / (12 * 39) >= 1.3
+        )
+
     def _same_item(self, a: _ShopRow, b: _ShopRow) -> bool:
         return (
             abs(a.x - b.x) <= 19
@@ -1682,6 +1684,14 @@ class SecretShopCore(CustomAction):
         )
 
     def _steady(self, a: _ShopView | None, b: _ShopView) -> bool:
+        if a is None:
+            return False
+        left = a.image[_SHOP_SHELF_ROI][::2, ::4]
+        right = b.image[_SHOP_SHELF_ROI][::2, ::4]
+        delta = cv2.absdiff(left, right).reshape(5, -1)
+        return bool(np.max(delta.mean(axis=1)) <= 1.5)
+
+    def _steady_rows(self, a: _ShopView | None, b: _ShopView) -> bool:
         if a is None or not a.rows or len(a.rows) != len(b.rows):
             return False
         return all(
@@ -1694,7 +1704,7 @@ class SecretShopCore(CustomAction):
         )
 
     def _shift(self, context: Context, before: _ShopView, after: _ShopView) -> int | None:
-        """至少两个保持次序的商品槽位必须支持同一个位移。"""
+        """用两个不同行的商品指纹提供位移佐证。"""
         matches = []
         for i, left in enumerate(before.rows):
             if context.tasker.stopping:
@@ -1703,21 +1713,111 @@ class SecretShopCore(CustomAction):
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
                 if self._same_item(left, right):
-                    matches.append((j - i, right.y - left.y))
+                    matches.append((right.y - left.y, i, j))
 
         solutions = []
-        for index, dy in matches:
+        for dy, i, j in matches:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            support = [
-                delta for offset, delta in matches
-                if offset == index and abs(delta - dy) <= 9
-            ]
-            if len(support) >= 2:
-                solutions.append(int(np.median(support)))
+            for other, k, l in matches:
+                if context.tasker.stopping:
+                    raise _ShopStop("手动停止")
+                if i < k and j < l and abs(other - dy) <= 9:
+                    solutions.append(round((dy + other) / 2))
         if solutions and max(solutions) - min(solutions) <= 9:
             return int(np.median(solutions))
         return None
+
+    @staticmethod
+    def _registration_image(view: _ShopView) -> np.ndarray:
+        roi = view.image[_SHOP_SHELF_ROI]
+        gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+        narrow = cv2.resize(gray, (80, gray.shape[0]), interpolation=cv2.INTER_AREA)
+        return cv2.Sobel(narrow, cv2.CV_32F, 1, 0, ksize=1)
+
+    def _register(
+        self, context: Context, reference: np.ndarray, view: _ShopView,
+        row_dy: int | None,
+    ) -> tuple[int | None, float, float, bool]:
+        """在图标和名称区匹配多条纵向分离的条带，排除重复货架纹理的次峰。"""
+        current = self._registration_image(view)
+        limit, height = 650, 128
+        scores = np.full((7, 2 * limit + 1), -1.0, dtype=np.float32)
+        for index, y in enumerate(range(32, 801, height)):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            patch = reference[y:y + height]
+            if patch.std() < 5.0:
+                continue
+            start = max(0, y - limit)
+            end = min(current.shape[0], y + limit + height)
+            corr = cv2.matchTemplate(current[start:end], patch, cv2.TM_CCOEFF_NORMED)
+            offset = start - y + limit
+            scores[index, offset:offset + corr.size] = corr.ravel()
+
+        # 至少两条互不重叠的图像证据，单条高分或大位移下重叠过少均不成立。
+        best_two = np.sort(scores, axis=0)[-2:]
+        combined = best_two.mean(axis=0)
+        combined[best_two[0] < 0.72] = -1.0
+        peak = int(np.argmax(combined))
+        confidence = float(combined[peak])
+        if confidence < 0:
+            return None, 0.0, 0.0, False
+        dy = peak - limit
+        runner_up = max(
+            float(combined[:max(0, peak - 7)].max(initial=-1.0)),
+            float(combined[peak + 8:].max(initial=-1.0)),
+        )
+        margin = confidence - runner_up
+        corroborated = row_dy is not None and abs(row_dy - dy) <= 9
+        strong = confidence >= 0.86 and best_two[0, peak] >= 0.79 and margin >= 0.045
+        supported = abs(dy) >= 8 and corroborated and confidence >= 0.81 and margin >= 0.025
+        conflicting = row_dy is not None and not corroborated
+        return dy, confidence, margin, (strong or supported) and not conflicting
+
+    def _cover_bottom(
+        self, context: Context, top: _ShopView, view: _ShopView, dy: int,
+    ) -> bool:
+        count = len(top.rows)
+        if count < 3 or top.slots != tuple(range(count)):
+            return False
+        pitch = float(np.median(np.diff([row.y for row in top.rows])))
+        predicted = np.rint(top.rows[0].y + dy + np.arange(_SHOP_SLOT_COUNT) * pitch)
+        predicted[:count] = [row.y + dy for row in top.rows]
+        sample_x = top.rows[0].x
+        observed = {}
+        for row in view.rows:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            slot = int(np.argmin(np.abs(predicted - row.y)))
+            if abs(predicted[slot] - row.y) > 10 or abs(sample_x - row.x) > 19:
+                return False
+            if slot in observed:
+                return False
+            observed[slot] = row
+
+        # 用已验证的上屏坐标和位移补齐缺轮廓的完整行，裁边行不得计入覆盖。
+        full_rows = (predicted >= 150) & (predicted <= 985)
+        full_rows[list(observed)] = True
+        slots = tuple(np.flatnonzero(full_rows).tolist())
+        if (
+            not slots or not 0 < slots[0] < count
+            or slots != tuple(range(slots[0], _SHOP_SLOT_COUNT))
+        ):
+            return False
+        rows = []
+        for slot in slots:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            row = observed.get(slot)
+            if row is None:
+                row, = self._sample_rows(context, view.image, sample_x, (int(predicted[slot]),))
+                if not self._row_has_content(row):
+                    return False
+            rows.append(row)
+        view.rows = tuple(rows)
+        view.slots = slots
+        return True
 
     def _wait_view(
         self,
@@ -1728,61 +1828,93 @@ class SecretShopCore(CustomAction):
         direction: int = 0,
         first: _ShopView | None = None,
         timing: dict[str, float] | None = None,
-    ) -> tuple[_ShopView, int]:
+        stage: str = "货架定位",
+        cover_bottom: bool = False,
+    ) -> tuple[_ShopView, int, float]:
         started = time.monotonic()
         deadline = started + 3.0
         previous = None
         last = None
-        checked_network_view = None
-        delay = 0.03
-        saw_motion = False
+        reference = None
+        resampling = False
+        reason = "未取得相邻的无遮挡稳态帧"
+        dy, confidence, margin = None, 0.0, 0.0
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            view = first if first is not None else self._observe(context, state, timing=timing)
+            view = first if first is not None else self._observe(
+                context, state, timing=timing, extract_rows=False,
+            )
             first = None
-            if view is not None:
-                last = view
-                if view.rows:
-                    dy = (
-                        self._timed(timing, "识别", self._shift, context, before, view)
-                        if before is not None else 0
-                    )
-                    if dy is not None and abs(dy) > 5:
-                        saw_motion = True
-                    steady = self._timed(timing, "识别", self._steady, previous, view)
-                    if steady and dy is not None:
-                        moving = direction != 0 and dy * direction >= 8
-                        still = abs(dy) <= 3 and (
-                            before is None
-                            or saw_motion
-                            or time.monotonic() - started >= 0.24
-                        )
-                        if moving or still:
-                            return view, dy
-                    previous = view
-                else:
-                    previous = None
-                    # 刷新按钮清晰且无遮挡时，仅重截等待货架网格稳定，避免同步网络检测耗尽轮询预算。
-                    if view.refresh is None or view.obscured:
-                        self._network(context, state, view.image)
-                        checked_network_view = view
-            else:
+            last = view
+            if view is None or view.refresh is None or view.obscured:
                 previous = None
-            self._timed(timing, "等待", self._pause, deadline, delay)
+                if view is not None:
+                    self._network(context, state, view.image)
+            elif self._timed(timing, "识别", self._steady, previous, view):
+                view.rows = self._timed(timing, "识别", self._rows, context, view.image)
+                if before is None:
+                    if view.rows:
+                        return view, 0, 0.0
+                    reason = "画面已停稳，槽位网格证据不足"
+                else:
+                    if reference is None:
+                        reference = self._timed(
+                            timing, "识别", self._registration_image, before
+                        )
+                    row_dy = self._timed(timing, "识别", self._shift, context, before, view)
+                    dy, confidence, margin, verified = self._timed(
+                        timing, "识别", self._register, context, reference, view, row_dy
+                    )
+                    if not verified:
+                        reason = "画面已停稳，配准重叠不足、次峰相近或行指纹冲突"
+                    elif abs(dy) <= 3:
+                        remaining = started + 0.24 - time.monotonic()
+                        if direction and remaining > 0 and not resampling:
+                            previous = view
+                            self._timed(timing, "等待", self._pause, deadline, remaining)
+                            continue
+                        if not view.rows and before.rows:
+                            ys = [row.y + dy for row in before.rows]
+                            if ys[0] >= 126 and ys[-1] <= 990:
+                                view.rows = self._timed(
+                                    timing, "识别", self._sample_rows, context, view.image,
+                                    before.rows[0].x, ys,
+                                )
+                        if view.rows and (not direction or remaining <= 0):
+                            return view, dy, confidence
+                        reason = "位移接近零，槽位网格或静止时长不足"
+                    elif dy * direction >= 8:
+                        if cover_bottom:
+                            if self._timed(
+                                timing, "识别", self._cover_bottom, context, before, view, dy
+                            ):
+                                return view, dy, confidence
+                            reason = "滑动已确认，上下屏未证明连续覆盖六个完整槽位"
+                        else:
+                            return view, dy, confidence
+                    else:
+                        reason = "配准位移方向不符或落在判定间隙"
+                if resampling:
+                    break
+                resampling = True
+                previous = view
+                self._timed(timing, "等待", self._pause, deadline, 0.03)
+                continue
+            else:
+                previous = view
+            if resampling:
+                reason += "，重采样未再次取得稳态帧"
+                break
+            self._timed(timing, "等待", self._pause, deadline, 0.03)
 
-        if last is not None and last is not checked_network_view:
+        if last is not None and (last.refresh is None or last.obscured):
             self._network(context, state, last.image, force=True)
-        if (
-            last is not None
-            and not last.rows
-            and last.refresh is not None
-            and not last.obscured
-        ):
-            diag: dict[str, object] = {}
-            self._rows(context, last.image, diag=diag)
-            print(f"[SecretShop] 货架网格提取失败诊断：{diag or 'unknown'}")
-        raise _ShopStop("未取得可验证的货架位移或稳定帧")
+        displacement = "未知" if dy is None else f"{dy:+d}px"
+        raise _ShopStop(
+            f"{stage}：{reason}（位移 {displacement}，"
+            f"置信度 {confidence:.3f}，峰间差 {margin:.3f}）"
+        )
 
     @staticmethod
     def _swipe(context: Context, direction: int) -> None:
@@ -1798,15 +1930,17 @@ class SecretShopCore(CustomAction):
         self, context: Context, state: _ShopRun, initial: _ShopView | None = None,
         *, assume_top: bool = False, timing: dict[str, float] | None = None,
     ) -> _ShopView:
-        if assume_top and initial is not None and initial.rows:
+        if assume_top and initial is not None and len(initial.rows) >= 3:
             self._clear_view(context, state, initial, timing=timing)
             initial.slots = tuple(range(len(initial.rows)))
             return initial
-        view, _ = self._wait_view(context, state, first=initial, timing=timing)
+        view, _, _ = self._wait_view(context, state, first=initial, timing=timing, stage="上屏定位")
+        still = False
         for _ in range(4):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            self._clear_view(context, state, view, timing=timing)
+            if view.rows:
+                self._clear_view(context, state, view, timing=timing)
             if (
                 state.gold_reserve and state.targets
                 and state.last_gold is None and state.pending is None
@@ -1814,45 +1948,43 @@ class SecretShopCore(CustomAction):
                 self._budget_balance(context, state, view)
                 self._check_gold_reserve(state)
             self._swipe(context, 1)
-            view, dy = self._wait_view(context, state, before=view, direction=1, timing=timing)
-            if abs(dy) <= 3:
+            view, dy, confidence = self._wait_view(
+                context, state, before=view, direction=1, timing=timing, stage="上滑稳态",
+            )
+            at_rest = abs(dy) <= 3
+            # 单次触控未生效也会得到零位移，第二次同向手势复核顶部边界。
+            if at_rest and still:
+                if len(view.rows) < 3:
+                    raise _ShopStop(
+                        f"上滑稳态：顶部完整槽位不足（位移 {dy:+d}px，置信度 {confidence:.3f}）"
+                    )
                 self._clear_view(context, state, view, timing=timing)
                 view.slots = tuple(range(len(view.rows)))
                 return view
-        raise _ShopStop("未能验证货架顶部边界")
+            still = at_rest
+        raise _ShopStop(
+            f"上滑稳态：四次手势内未确认顶部边界（末次位移 {dy:+d}px，置信度 {confidence:.3f}）"
+        )
 
     def _bottom(
         self, context: Context, state: _ShopRun, top: _ShopView,
         timing: dict[str, float] | None = None,
     ) -> _ShopView:
-        before = top
+        self._clear_view(context, state, top, timing=timing)
         for _ in range(3):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            self._clear_view(context, state, before, timing=timing)
             self._swipe(context, -1)
-            view, dy = self._wait_view(context, state, before=before, direction=-1, timing=timing)
-            first = _SHOP_SLOT_COUNT - len(view.rows)
-            overlap = len(top.rows) - first
-            if 0 < first and overlap >= 2:
-                shared = tuple(zip(top.rows[first:], view.rows[:overlap]))
-                shifts = [right.y - left.y for left, right in shared]
-                if (
-                    all(
-                        self._timed(timing, "识别", self._same_item, left, right)
-                        for left, right in shared
-                    )
-                    and max(shifts) <= -40
-                    and max(shifts) - min(shifts) <= 9
-                    and len(top.rows) + len(view.rows) - overlap == _SHOP_SLOT_COUNT
-                ):
-                    self._clear_view(context, state, view, timing=timing)
-                    view.slots = tuple(range(first, _SHOP_SLOT_COUNT))
-                    return view
-            if abs(dy) <= 3:
-                break
-            before = view
-        raise _ShopStop("下屏未证明与上屏连续覆盖六个槽位")
+            view, dy, confidence = self._wait_view(
+                context, state, before=top, direction=-1, timing=timing,
+                stage="下滑稳态", cover_bottom=True,
+            )
+            if abs(dy) > 3:
+                self._clear_view(context, state, view, timing=timing)
+                return view
+        raise _ShopStop(
+            f"下滑稳态：三次手势均已确认未移动（末次位移 {dy:+d}px，置信度 {confidence:.3f}）"
+        )
 
     def _targets(self, context: Context, state: _ShopRun, view: _ShopView):
         targets = {}
@@ -2195,6 +2327,40 @@ class SecretShopCore(CustomAction):
             return box
         return None
 
+    def _bind_purchase_rows(
+        self, context: Context, origin: _ShopView, view: _ShopView,
+        changed_slot: int | None,
+    ) -> None:
+        if view.refresh is None or view.obscured:
+            return
+        if len(view.rows) == len(origin.rows) and all(
+            abs(new.y - old.y) <= 6 for old, new in zip(origin.rows, view.rows)
+        ):
+            view.slots = origin.slots
+            return
+
+        # 购买过程中没有滚动，缺轮廓时只允许用同位置的相邻商品复核原槽位。
+        for row in view.rows:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if all(abs(row.y - old.y) > 8 for old in origin.rows):
+                return
+        rows = self._sample_rows(
+            context, view.image, origin.rows[0].x, [row.y for row in origin.rows],
+        )
+        matched = 0
+        for slot, old, row in zip(origin.slots, origin.rows, rows):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if slot == changed_slot:
+                continue
+            if not self._same_item(old, row):
+                return
+            matched += 1
+        if matched >= 2:
+            view.rows = rows
+            view.slots = origin.slots
+
     def _purchase_row(
         self, context: Context, txn: _ShopTransaction, view: _ShopView
     ) -> _ShopRow | None:
@@ -2308,13 +2474,18 @@ class SecretShopCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if view is not None and view.rows:
+            if view is not None:
+                self._bind_purchase_rows(context, first, view, None)
+            if view is not None and view.slots == before.slots:
                 patch = view.image[105:245:7, 1250:1450:7]
-                if self._steady(previous, view) and self._distance(toast, patch) <= 4.0:
+                if (
+                    self._steady_rows(previous, view)
+                    and self._distance(toast, patch) <= 4.0
+                ):
                     self._clear_view(context, state, view)
                     view.slots = before.slots
                     return view
-            elif view is not None:
+            elif view is not None and (view.refresh is None or view.obscured):
                 self._network(context, state, view.image)
             previous = view
             self._pause(deadline, 0.075)
@@ -2394,14 +2565,10 @@ class SecretShopCore(CustomAction):
                     continue
                 self._dispatch(context, state, view, timing)
 
+            if txn.confirmed and not is_refresh:
+                self._bind_purchase_rows(context, origin, view, txn.slot)
             if txn.confirmed and view.rows:
-                if txn.kind != "refresh":
-                    if len(view.rows) == len(origin.rows) and all(
-                        abs(new.y - old.y) <= 6
-                        for old, new in zip(origin.rows, view.rows)
-                    ):
-                        view.slots = origin.slots
-                steady = self._timed(timing, "识别", self._steady, previous, view)
+                steady = self._timed(timing, "识别", self._steady_rows, previous, view)
                 if steady and txn.before_stone_roi is not None and self._distance(
                     txn.before_stone_crop,
                     self._skystone_crop(view.image, txn.before_stone_roi),
@@ -2643,8 +2810,10 @@ class SecretShopCore(CustomAction):
         hit, uncertain = self._red_check(context, view)
         if hit or not uncertain:
             return hit
-        retry, _ = self._wait_view(context, state, before=view)
-        if any(abs(old.y - new.y) > 3 for old, new in zip(view.rows, retry.rows)):
+        retry, _, _ = self._wait_view(context, state, before=view, stage="红装复检")
+        if len(view.rows) != len(retry.rows) or any(
+            abs(old.y - new.y) > 3 for old, new in zip(view.rows, retry.rows)
+        ):
             raise _ShopRescan("红装复检时货架移动")
         retry.slots = view.slots
         self._clear_view(context, state, retry)
