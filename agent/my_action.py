@@ -1829,7 +1829,6 @@ class SecretShopCore(CustomAction):
         first: _ShopView | None = None,
         timing: dict[str, float] | None = None,
         stage: str = "货架定位",
-        cover_bottom: bool = False,
     ) -> tuple[_ShopView, int, float]:
         started = time.monotonic()
         deadline = started + 3.0
@@ -1885,14 +1884,7 @@ class SecretShopCore(CustomAction):
                             return view, dy, confidence
                         reason = "位移接近零，槽位网格或静止时长不足"
                     elif dy * direction >= 8:
-                        if cover_bottom:
-                            if self._timed(
-                                timing, "识别", self._cover_bottom, context, before, view, dy
-                            ):
-                                return view, dy, confidence
-                            reason = "滑动已确认，上下屏未证明连续覆盖六个完整槽位"
-                        else:
-                            return view, dy, confidence
+                        return view, dy, confidence
                     else:
                         reason = "配准位移方向不符或落在判定间隙"
                 if resampling:
@@ -1971,19 +1963,34 @@ class SecretShopCore(CustomAction):
         timing: dict[str, float] | None = None,
     ) -> _ShopView:
         self._clear_view(context, state, top, timing=timing)
+        current = top
+        total_dy = 0
+        last_dy = 0
+        last_conf = 0.0
         for _ in range(3):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             self._swipe(context, -1)
-            view, dy, confidence = self._wait_view(
-                context, state, before=top, direction=-1, timing=timing,
-                stage="下滑稳态", cover_bottom=True,
+            view, step_dy, confidence = self._wait_view(
+                context, state, before=current, direction=-1, timing=timing,
+                stage="下滑稳态",
             )
-            if abs(dy) > 3:
-                self._clear_view(context, state, view, timing=timing)
-                return view
+            last_dy, last_conf = step_dy, confidence
+            if abs(step_dy) > 3:
+                total_dy += step_dy
+                if self._timed(
+                    timing, "识别", self._cover_bottom, context, top, view, total_dy
+                ):
+                    self._clear_view(context, state, view, timing=timing)
+                    return view
+                current = view
+        if total_dy == 0:
+            raise _ShopStop(
+                f"下滑稳态：三次手势均已确认未移动（末次位移 {last_dy:+d}px，置信度 {last_conf:.3f}）"
+            )
         raise _ShopStop(
-            f"下滑稳态：三次手势均已确认未移动（末次位移 {dy:+d}px，置信度 {confidence:.3f}）"
+            f"下滑稳态：累计位移 {total_dy:+d}px 后仍未证明上下屏连续覆盖六个完整槽位"
+            f"（末次位移 {last_dy:+d}px，置信度 {last_conf:.3f}）"
         )
 
     def _targets(self, context: Context, state: _ShopRun, view: _ShopView):
