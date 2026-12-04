@@ -1373,7 +1373,9 @@ class SecretShopCore(CustomAction):
             delay = min(0.22, delay * 1.6)
         raise _ShopStop("派遣弹窗未退场")
 
-    def _observe(self, context: Context, state: _ShopRun) -> _ShopView | None:
+    def _observe(
+        self, context: Context, state: _ShopRun, *, skip_bg_when_obscured: bool = False
+    ) -> _ShopView | None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
         image = _screencap(context)
@@ -1381,6 +1383,7 @@ class SecretShopCore(CustomAction):
             return None
         refresh = None
         chrome = None
+        obscured = False
         if state.chrome is not None and state.refresh_box is not None:
             x, y, w, h = state.refresh_box
             probe = image[
@@ -1390,7 +1393,10 @@ class SecretShopCore(CustomAction):
             if self._distance(state.chrome, probe) <= 9.0:
                 refresh = state.refresh_box
                 chrome = probe.copy()
-        if refresh is None:
+            elif skip_bg_when_obscured:
+                obscured = True
+                chrome = probe.copy()
+        if refresh is None and not obscured:
             refresh = _find_box(context, "Find_ShopRefreshBtn", image)
             if refresh is not None:
                 x, y, w, h = refresh
@@ -1400,10 +1406,13 @@ class SecretShopCore(CustomAction):
                 ].copy()
         view = _ShopView(image, refresh, chrome=chrome)
 
-        obscured = state.chrome is not None and self._distance(
-            state.chrome, view.chrome
-        ) > 9.0
-        if refresh is None or obscured or state.chrome is None:
+        obscured = obscured or (
+            state.chrome is not None
+            and self._distance(state.chrome, view.chrome) > 9.0
+        )
+        if not skip_bg_when_obscured and (
+            refresh is None or obscured or state.chrome is None
+        ):
             self._dispatch(context, state, view)
         if refresh is not None and not obscured:
             view.rows = self._rows(context, image)
@@ -1414,13 +1423,14 @@ class SecretShopCore(CustomAction):
     ) -> None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
-        self._dispatch(context, state, view)
-        if not view.rows or view.refresh is None:
-            self._network(context, state, view.image, force=True)
-            raise _ShopStop("无法验证无遮挡货架")
         obscured = state.chrome is None or self._distance(
             state.chrome, view.chrome
         ) > 9.0
+        if obscured:
+            self._dispatch(context, state, view)
+        if not view.rows or view.refresh is None:
+            self._network(context, state, view.image, force=True)
+            raise _ShopStop("无法验证无遮挡货架")
         if obscured and (
             self._box(context, view, "Find_ShopRefreshConfirm") is not None
             or self._box(context, view, "OCR_ShopBuyConfirm") is not None
@@ -1469,7 +1479,7 @@ class SecretShopCore(CustomAction):
             if all(abs(cy - old_y) > 31 for old_y, _, _ in centers):
                 centers.append((cy, cx, area))
         centers.sort()
-        if not 3 <= len(centers) <= 5:
+        if not 2 <= len(centers) <= 5:
             return ()
 
         # 剔除底边/顶边轮廓粘连造成的异常偏移行，以干净的等距核心行重建精确网格。
@@ -1481,19 +1491,35 @@ class SecretShopCore(CustomAction):
             elif abs(p0[0] - med) > 7 and all(abs(p - med) <= 6 for p in p0[1:]):
                 centers.pop(0)
 
-        ys = [item[0] for item in centers]
+        ys_raw = [item[0] for item in centers]
         xs = [item[1] for item in centers]
-        pitches = np.diff(ys)
-        if (
-            np.ptp(xs) > 22
-            or pitches.min() < 145
-            or pitches.max() > 300
-            or np.ptp(pitches) > 18
-        ):
+        if np.ptp(xs) > 22:
             return ()
 
-        pitch = int(round(float(np.median(pitches))))
+        # 统一支持 1x 步长 (205..230) 与中间单行缺失的 2x 步长 (418..456)。
+        unit_pitches = []
+        gaps = []
+        for i in range(len(ys_raw) - 1):
+            d = ys_raw[i + 1] - ys_raw[i]
+            if 205 <= d <= 230:
+                unit_pitches.append(float(d))
+                gaps.append(1)
+            elif 418 <= d <= 456:
+                unit_pitches.append(d / 2.0)
+                gaps.append(2)
+            else:
+                return ()
+        if np.ptp(unit_pitches) > 12:
+            return ()
+
+        pitch = int(round(float(np.median(unit_pitches))))
         sample_x = int(np.median(xs))
+        ys = [ys_raw[0]]
+        for idx, step in enumerate(gaps):
+            if step == 2:
+                ys.append(ys_raw[idx] + pitch)
+            ys.append(ys_raw[idx + 1])
+
         if 205 <= pitch <= 230:
             while len(ys) < 4 and ys[0] - pitch >= 150:
                 ys.insert(0, ys[0] - pitch)
@@ -1582,7 +1608,7 @@ class SecretShopCore(CustomAction):
         deadline = started + 3.0
         previous = None
         last = None
-        delay = 0.035
+        delay = 0.03
         saw_motion = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
@@ -1611,7 +1637,6 @@ class SecretShopCore(CustomAction):
             else:
                 previous = None
             self._pause(deadline, delay)
-            delay = min(0.065, delay * 1.2)
 
         if last is not None:
             self._network(context, state, last.image, force=True)
@@ -1677,11 +1702,13 @@ class SecretShopCore(CustomAction):
 
     def _targets(self, context: Context, state: _ShopRun, view: _ShopView):
         targets = {}
+        strip_x, strip_y = 810, 50
+        strip = view.image[strip_y:1065, strip_x:995]
         for kind in state.targets:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             node = _SHOP_KINDS[kind][0]
-            result = context.run_recognition(node, view.image)
+            result = context.run_recognition(node, strip)
             if result is None:
                 raise _ShopStop(f"书签识别节点未执行 {node}")
             if not result.hit:
@@ -1692,9 +1719,10 @@ class SecretShopCore(CustomAction):
             for match in boxes:
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
-                x, y, w, h = match.box
+                mx, my, w, h = match.box
                 if w <= 0 or h <= 0:
                     continue
+                x, y = mx + strip_x, my + strip_y
                 cx, cy = x + w // 2, y + h // 2
                 index = min(range(len(view.rows)), key=lambda i: abs(view.rows[i].y - cy))
                 row = view.rows[index]
@@ -1750,7 +1778,7 @@ class SecretShopCore(CustomAction):
         return None
 
     def _balance(self, context: Context, state: _ShopRun, view: _ShopView) -> int | None:
-        pixels = view.image[30:75, 1320:1465]
+        pixels = view.image[25:77, 1235:1385]
         if state.balance_pixels is not None and np.array_equal(pixels, state.balance_pixels):
             return state.balance
         amount = self._digits(_ocr_text(context, "OCR_ShopSkystoneBalance", view.image))
@@ -1759,11 +1787,24 @@ class SecretShopCore(CustomAction):
             state.balance = amount
         return amount
 
-    def _gold_shortage(self, context: Context, view: _ShopView) -> bool:
-        return bool(
-            self._crop_text(context, "OCR_ShopGoldShortage", view.image, (620, 300, 760, 405))
-            or self._crop_text(context, "OCR_ShopGoldShortage", view.image, (600, 100, 850, 170))
-        )
+    def _gold_shortage(
+        self, context: Context, view: _ShopView, cache: dict[int, np.ndarray] | None = None
+    ) -> bool:
+        regions = ((620, 300, 760, 405), (600, 100, 850, 170))
+        for idx, rect in enumerate(regions):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            x, y, w, h = rect
+            sample = view.image[y:y + h:6, x:x + w:6]
+            if cache is not None:
+                prev = cache.get(idx)
+                if prev is not None and self._distance(prev, sample) <= 3.0:
+                    continue
+            if self._crop_text(context, "OCR_ShopGoldShortage", view.image, rect):
+                return True
+            if cache is not None:
+                cache[idx] = sample.copy()
+        return False
 
     def _confirm_box(
         self, context: Context, txn: _ShopTransaction, view: _ShopView
@@ -1797,9 +1838,7 @@ class SecretShopCore(CustomAction):
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
                 amounts.add(self._digits(number))
-        if not other_name and (not amounts or amounts == {price}) and (
-            right_name or amounts == {price}
-        ):
+        if not other_name and right_name and amounts == {price}:
             return box
         return None
 
@@ -1911,6 +1950,7 @@ class SecretShopCore(CustomAction):
         previous = None
         last = None
         next_gold_check = 0.0
+        gold_cache: dict[int, np.ndarray] = {}
         origin = txn.origin
         panel = origin.image[280:785:9, 680:1360:9]
         toast = origin.image[100:270:8, 610:1450:8]
@@ -1918,7 +1958,10 @@ class SecretShopCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            view = self._observe(context, state)
+            view = self._observe(
+                context, state,
+                skip_bg_when_obscured=(not txn.confirmed and confirm_allowed),
+            )
             if view is None:
                 previous = None
                 self._pause(deadline, 0.05)
@@ -1935,14 +1978,13 @@ class SecretShopCore(CustomAction):
             if txn.kind != "refresh" and now >= next_gold_check and (
                 panel_changed or toast_changed or not view.rows
             ):
-                next_gold_check = now + 0.22
-                if self._gold_shortage(context, view):
+                next_gold_check = now + 0.35
+                if self._gold_shortage(context, view, gold_cache):
                     if not txn.confirmed:
                         state.pending = None
                     raise _ShopStop("金币不足，已停刷")
 
             if not txn.confirmed and confirm_allowed and panel_changed:
-                self._dispatch(context, state, view)
                 box = self._confirm_box(context, txn, view)
                 if box is not None:
                     if context.tasker.stopping:
@@ -1953,7 +1995,17 @@ class SecretShopCore(CustomAction):
                     started = time.monotonic()
                     deadline = started + 12.0
                     previous = None
+                    gold_cache.clear()
                     continue
+                self._dispatch(context, state, view)
+
+            if txn.confirmed and txn.kind == "refresh" and txn.stones is not None:
+                if state.balance != txn.stones - REFRESH_STONE_COST:
+                    bal_patch = view.image[25:77, 1235:1385]
+                    if state.balance_pixels is None or not np.array_equal(
+                        bal_patch, state.balance_pixels
+                    ):
+                        self._balance(context, state, view)
 
             if txn.confirmed and view.rows:
                 if txn.kind != "refresh":
