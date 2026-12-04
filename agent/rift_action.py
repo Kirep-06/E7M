@@ -244,8 +244,8 @@ class RiftRepeatedBattle(RepeatedBattle):
                 resume_clicked = False
 
             if in_battle and not pet_limit:
-                if self.ui.recognize("OCR_RiftRewardTap", image):
-                    if now - clear_click_at >= 1.5 and self.ui.click("OCR_RiftRewardTap", image):
+                if (not pause_visible or now >= next_resume_check - 1.5) and self.ui.recognize("OCR_RiftRewardTap", image):
+                    if now - clear_click_at >= 1.0 and self.ui.click("OCR_RiftRewardTap", image):
                         clear_click_at = now
                     continue
                 if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
