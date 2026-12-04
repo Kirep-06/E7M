@@ -38,7 +38,9 @@
             "entry": "SecretShop",
             "option": [
                 "秘密商店刷新次数",
-                "85级红装是否停止"
+                "85级红装是否停止",
+                "金币保留额",
+                "只买神秘"
             ]
         }
     ],
@@ -50,7 +52,7 @@
                 {
                     "name": "max_refresh",
                     "label": "刷新次数",
-                    "description": "每次刷新消耗 3 天空石，填 0 表示仅扫描当前货架",
+                    "description": "每次刷新消耗 3 天空石，填 0 只扫描当前货架，仍会按设置购买目标商品",
                     "default": "100",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
@@ -95,6 +97,57 @@
                         "SecretShopRedEquipConfig": {
                             "attach": {
                                 "stop_on_85_red_equip": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "金币保留额": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "min_gold_reserve",
+                    "label": "金币保留额",
+                    "description": "购买后至少保留这么多金币，填 0 关闭保留额检查",
+                    "default": "0",
+                    "pipeline_type": "string",
+                    "verify": "^[0-9]{1,12}$",
+                    "pattern_msg": "请输入 1 到 12 位数字"
+                }
+            ],
+            "pipeline_override": {
+                "SecretShopGoldReserveConfig": {
+                    "attach": {
+                        "min_gold_reserve": "{min_gold_reserve}"
+                    }
+                }
+            }
+        },
+        "只买神秘": {
+            "type": "switch",
+            "label": "只买神秘",
+            "description": "开启后只购买神秘奖牌，关闭时购买圣约书签和神秘奖牌",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启（只买神秘奖牌）",
+                    "pipeline_override": {
+                        "SecretShopPurchaseModeConfig": {
+                            "attach": {
+                                "mystic_only": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭（两种都买）",
+                    "pipeline_override": {
+                        "SecretShopPurchaseModeConfig": {
+                            "attach": {
+                                "mystic_only": false
                             }
                         }
                     }
