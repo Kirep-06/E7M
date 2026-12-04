@@ -54,9 +54,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
       - name: Install Android SDK components
         run: |
-          (set +o pipefail; yes | sdkmanager --licenses >/dev/null)
           sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" \
             "ndk;$BUILD_NDK_VERSION" "cmake;3.22.1"
           ninja --version
