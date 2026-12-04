@@ -2504,6 +2504,31 @@ class SecretShopCore(CustomAction):
         )
         return elapsed
 
+    @staticmethod
+    def _parse_bool(value, default: bool = True) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return bool(value)
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in ("true", "1", "yes", "y", "on"):
+                return True
+            if normalized in ("false", "0", "no", "n", "off"):
+                return False
+        return default
+
+    @classmethod
+    def _red_stop_enabled(cls, context: Context, param: dict) -> bool:
+        if "stop_on_85_red_equip" in param:
+            return cls._parse_bool(param.get("stop_on_85_red_equip"), True)
+        node_data = context.get_node_data("SecretShopRedEquipConfig")
+        if isinstance(node_data, dict):
+            attach = node_data.get("attach")
+            if isinstance(attach, dict) and "stop_on_85_red_equip" in attach:
+                return cls._parse_bool(attach.get("stop_on_85_red_equip"), True)
+        return True
+
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         limit = max(0, int(param.get("max_refresh", 100)))
@@ -2515,7 +2540,7 @@ class SecretShopCore(CustomAction):
             int(param.get("buy_offset_x", 800)),
             int(param.get("buy_offset_y", 40)),
         )
-        red_enabled = bool(param.get("stop_on_85_red_equip", True))
+        red_enabled = self._red_stop_enabled(context, param)
         back_home = bool(param.get("back_to_home", True))
         round_log = _ShopRound(0)
         totals = dict.fromkeys(_SHOP_STAGES, 0.0)
