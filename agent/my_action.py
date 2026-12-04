@@ -1076,10 +1076,21 @@ class ArenaCore(CustomAction):
                 if _check_visible(context, "Find_BuyFlagPopup", img):
                     if not self._handle_buy_popup(context, img, limit_checked=True):
                         return "stop"
-                    # 购旗后若留在准备页而非自动开打,补点一次扫荡键
-                    img_after = _screencap(context)
-                    _find_and_click(context, "Find_SweepBtn", img_after)
-                    sweep_start = time.monotonic()
+                    # 等购旗弹窗收起，准备页恢复后补点扫荡键。
+                    buy_deadline = time.monotonic() + 3.0
+                    while time.monotonic() < buy_deadline:
+                        if context.tasker.stopping:
+                            return "stop"
+                        img_after = _screencap(context)
+                        if self._handle_limit_popup(context, img_after):
+                            return "stop"
+                        if _check_visible(context, "Find_SweepResult", img_after):
+                            break
+                        if _find_and_click(context, "Find_SweepBtn", img_after):
+                            sweep_start = time.monotonic()
+                            deadline = sweep_start + 20.0
+                            break
+                        time.sleep(0.15)
                     continue
                 if self._handle_equip_tip(context, img):
                     sweep_start = time.monotonic()
@@ -1112,6 +1123,23 @@ class ArenaCore(CustomAction):
             if _check_visible(context, "Find_BuyFlagPopup", img):
                 if not self._handle_buy_popup(context, img, limit_checked=True):
                     return "stop"
+                # 等购旗弹窗收起，仍在准备页时补点战斗开始键。
+                buy_deadline = time.monotonic() + 3.0
+                while time.monotonic() < buy_deadline:
+                    if context.tasker.stopping:
+                        return "stop"
+                    img_after = _screencap(context)
+                    if self._handle_limit_popup(context, img_after):
+                        return "stop"
+                    if _check_visible(context, "Find_InBattleIcon", img_after):
+                        in_field = True
+                        break
+                    if _find_and_click(context, "Find_BattleStartBtn", img_after):
+                        field_deadline = time.monotonic() + 25.0
+                        break
+                    time.sleep(0.15)
+                if in_field:
+                    break
                 continue
             if self._handle_equip_tip(context, img):
                 continue
