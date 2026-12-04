@@ -127,13 +127,17 @@ jobs:
           out-file-path: "MFA"
           extract: true
 
-      - name: Clean up MFAAvalonia archives and built-in runtime
+      - name: Clean up MFAAvalonia archives and duplicated dependencies
         if: matrix.os != 'android'
         shell: bash
         run: |
           set -euo pipefail
           find MFA -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.7z' \) -delete
           rm -rf MFA/runtimes
+          if [[ "${{ matrix.os }}" == "win" && "${{ matrix.arch }}" == "x86_64" ]]; then
+            # MFAAvalonia's ADB controller uses libs/MaaAgentBinary, staged by install.py.
+            rm -rf MFA/MaaAgentBinary
+          fi
 
       - name: Assemble package
         shell: bash
@@ -155,11 +159,13 @@ jobs:
       - name: Verify assembled package
         shell: bash
         env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
           TARGET_OS: ${{ matrix.os }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          test -f install/interface.json
+          jq -e --arg tag "${RELEASE_TAG}" \
+            '.version == $tag and .github == "https://github.com/Kirep-06/M7A"' install/interface.json
           test -f install/agent/main.py
           test -d install/resource/pipeline
           test -f install/resource/model/ocr/det.onnx
@@ -182,7 +188,7 @@ jobs:
 
   portable-windows:
     name: Package and test standalone Windows x64
-    needs: install
+    needs: [install, meta]
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
@@ -214,6 +220,37 @@ jobs:
       - name: Boot the package with a conflicting system environment
         shell: pwsh
         run: ./tools/verify_windows_portable.ps1 -PackagePath install -Mode Conflicting
+
+      # Resource ZIPs reuse the installed runtime. Review the upgrade path before
+      # changing MFAAvalonia, MaaFramework, or the bundled Python dependencies.
+      - name: Archive Windows x64 resource update
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $interface = Get-Content install/interface.json -Raw | ConvertFrom-Json
+          if ($interface.version -ne $env:RELEASE_TAG -or
+              $interface.agent.child_exec -ne './python/python.exe' -or
+              $interface.agent.child_args[0] -ne './agent/main.py') {
+            throw 'The resource update must keep the portable Agent entry point and release version.'
+          }
+          $null = New-Item -ItemType Directory -Path resource-update
+          Push-Location install
+          try {
+            # MFAAvalonia replaces both directories, including resource/model/ocr.
+            python -m zipfile -c "../resource-update/M7A-Resource-win-x86_64-$env:RELEASE_TAG.zip" interface.json resource agent
+            if ($LASTEXITCODE -ne 0) { throw 'Could not archive the resource update.' }
+          } finally {
+            Pop-Location
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M7A-resource-update
+          path: resource-update/*.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
@@ -279,7 +316,13 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: M7A-*
+          name: M7A-win-x86_64
+          path: portable
+
+      - name: Download resource update archive
+        uses: actions/download-artifact@v4
+        with:
+          name: M7A-resource-update
           path: dist
 
       - name: Archive packages and generate SHA256SUMS
@@ -288,13 +331,10 @@ jobs:
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
         run: |
           set -euo pipefail
+          test -s "dist/M7A-Resource-win-x86_64-${RELEASE_TAG}.zip"
+          # Only the resource ZIP matches the updater's win-x86_64 pattern.
+          (cd portable && zip -9 -r "../dist/M7A-Portable-Windows_x64-${RELEASE_TAG}.zip" .)
           cd dist
-          test -d "M7A-win-x86_64"
-          for d in */; do
-            pkg_name="${d%/}"
-            (cd "${pkg_name}" && zip -r "../${pkg_name}-${RELEASE_TAG}.zip" .)
-          done
-          test -f "M7A-win-x86_64-${RELEASE_TAG}.zip"
           sha256sum ./*.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -306,6 +346,10 @@ jobs:
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           tag_name: ${{ needs.meta.outputs.tag }}
-          body: ${{ needs.changelog.outputs.release_body }}
+          body: |
+            - 首次安装或更换便携运行库，请下载 `M7A-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 并完整解压。
+            - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `M7A-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
+
+            ${{ needs.changelog.outputs.release_body }}
           draft: false
           prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}

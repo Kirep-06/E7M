@@ -74,14 +74,35 @@ try {
     # The embedded runtime ignores the system's Python settings and only uses these paths.
     @('python313.zip', '.', 'Lib\site-packages', '..\agent') |
         Set-Content -LiteralPath (Join-Path $pythonDir 'python313._pth') -Encoding ascii
+    $sitePackages = Join-Path $pythonDir 'Lib\site-packages'
     $pipArguments = @(
         '-m', 'pip', '--isolated', 'install', '--disable-pip-version-check', '--no-compile', '--only-binary=:all:',
         '--platform', 'win_amd64', '--python-version', '3.13', '--implementation', 'cp', '--abi', 'cp313',
-        '--target', (Join-Path $pythonDir 'Lib\site-packages'),
+        '--target', $sitePackages,
         '--requirement', (Join-Path $PSScriptRoot 'requirements-portable-win-x64.txt')
     )
     & $BuildPython @pipArguments
     if ($LASTEXITCODE -ne 0) { throw 'Installing Python wheels into the package failed.' }
+
+    # The portable Agent loads the same MaaFramework DLLs as the desktop app.
+    $wheelBin = Join-Path $sitePackages 'maa\bin'
+    $desktopBin = Join-Path $package 'runtimes\win-x64\native'
+    $wheelDlls = @(Get-ChildItem -LiteralPath $wheelBin -Filter '*.dll' -File)
+    if (-not ($wheelDlls | Where-Object Name -eq 'MaaAgentServer.dll')) {
+        throw 'The maafw wheel no longer contains the expected Windows Agent Server.'
+    }
+    foreach ($dll in $wheelDlls) {
+        $sharedDll = Join-Path $desktopBin $dll.Name
+        if (-not (Test-Path -LiteralPath $sharedDll -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $dll.FullName).Hash -ne (Get-FileHash -LiteralPath $sharedDll).Hash) {
+            throw "MaaFramework DLL differs between the staging directory and the Python wheel: $($dll.Name)."
+        }
+    }
+    Remove-Item -LiteralPath $wheelDlls.FullName -Force
+
+    # The Agent processes screenshot arrays and never opens video files or streams.
+    Get-ChildItem -LiteralPath (Join-Path $sitePackages 'cv2') -Filter 'opencv_videoio_ffmpeg*_64.dll' -File |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
 
     # Create a GUI apphost for the existing upstream DLL. AppRelative excludes global
     # installations and DOTNET_ROOT from its runtime search.

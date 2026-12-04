@@ -4,6 +4,13 @@ import sys
 from pathlib import Path
 
 
+def use_portable_maa_libraries():
+    package = Path(__file__).resolve().parent.parent
+    embedded_python = package / "python" / "python.exe"
+    if sys.platform == "win32" and Path(sys.executable).resolve() == embedded_python:
+        os.environ["MAAFW_BINARY_PATH"] = str(package / "runtimes" / "win-x64" / "native")
+
+
 def find_agent_python():
     current_python = Path(sys.executable)
     configured_python = os.environ.get("M7A_PYTHON")
@@ -48,6 +55,7 @@ def find_agent_python():
     return None
 
 
+use_portable_maa_libraries()
 try:
     from maa.agent.agent_server import AgentServer
     from maa.toolkit import Toolkit

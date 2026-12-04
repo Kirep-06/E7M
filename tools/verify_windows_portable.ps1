@@ -14,7 +14,7 @@ $testRoot = Split-Path -Parent $source
 $scratch = Join-Path $testRoot ('m7a-portable-test-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $scratch
 $app = $null
-$envNames = @('PATH', 'DOTNET_ROOT', 'DOTNET_ROOT_X64', 'PYTHONHOME', 'PYTHONPATH', 'M7A_PYTHON')
+$envNames = @('PATH', 'DOTNET_ROOT', 'DOTNET_ROOT_X64', 'PYTHONHOME', 'PYTHONPATH', 'M7A_PYTHON', 'MAAFW_BINARY_PATH')
 $oldEnv = @{}
 foreach ($name in $envNames) {
     $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
@@ -64,9 +64,15 @@ try {
     $python = Join-Path $appDir 'python\python.exe'
     $probe = @'
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+root = Path(sys.executable).resolve().parent.parent
+native = root / "runtimes" / "win-x64" / "native"
+os.environ["MAAFW_BINARY_PATH"] = str(native)
+
 import cv2
 import jsonc
 import maa
@@ -74,9 +80,10 @@ from maa.agent_client import AgentClient
 from maa.resource import Resource
 from maa.toolkit import Toolkit
 
-root = Path(sys.executable).resolve().parent.parent
 site = root / "python" / "Lib" / "site-packages"
 assert sys.flags.isolated
+assert not list((site / "maa" / "bin").glob("*.dll")), "MaaFramework DLLs were duplicated"
+assert not list((site / "cv2").glob("opencv_videoio_ffmpeg*_64.dll")), "Unexpected OpenCV video plug-in"
 for module in (cv2, jsonc, maa):
     assert Path(module.__file__).resolve().is_relative_to(site), module.__file__
 agent_script = root / "agent" / "main.py"
@@ -86,7 +93,8 @@ resource = Resource()
 client = AgentClient()
 client.bind(resource)
 client.set_timeout(7000)
-with subprocess.Popen([sys.executable, str(agent_script), client.identifier], cwd=root) as agent:
+agent_env = {**os.environ, "MAAFW_BINARY_PATH": str(root / "missing-runtime")}
+with subprocess.Popen([sys.executable, str(agent_script), client.identifier], cwd=root, env=agent_env) as agent:
     try:
         assert client.connect(), "Could not connect to the packaged Agent"
         assert "secret_shop_core" in client.custom_action_list, client.custom_action_list
