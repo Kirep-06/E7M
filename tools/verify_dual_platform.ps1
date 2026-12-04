@@ -24,7 +24,10 @@ param(
     [int]$TimeoutMinutes = 90,
 
     [ValidateRange(15, 120)]
-    [int]$PollSeconds = 30
+    [int]$PollSeconds = 30,
+
+    [Parameter(ParameterSetName = 'Dispatch')]
+    [switch]$NoWait
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,7 +41,11 @@ function Invoke-RepositoryGit {
 }
 
 function Get-GitHubJson([string]$Endpoint) {
-    $output = & gh api --hostname github.com $Endpoint
+    for ($attempt = 0; $attempt -le 3; $attempt++) {
+        if ($attempt -gt 0) { Start-Sleep -Seconds (2 * $attempt) }
+        $output = & gh api --hostname github.com $Endpoint
+        if ($LASTEXITCODE -eq 0) { break }
+    }
     if ($LASTEXITCODE -ne 0) { throw "GitHub query failed: $Endpoint (exit $LASTEXITCODE)." }
     $output | ConvertFrom-Json
 }
@@ -73,6 +80,15 @@ if ($PSCmdlet.ParameterSetName -eq 'Dispatch') {
 }
 
 Write-Host "Run: $runBase/$RunId (resume with -RunId $RunId)"
+if ($NoWait) {
+    [ordered]@{
+        commit = $approved
+        runId = $RunId
+        url = "$runBase/$RunId"
+        status = 'dispatched'
+    } | ConvertTo-Json -Compress
+    exit 0
+}
 $endpoint = "repos/$repo/actions/runs/$RunId"
 $deadline = [DateTime]::UtcNow.AddMinutes($TimeoutMinutes)
 $lastStatus = ''
@@ -83,7 +99,7 @@ while ([DateTime]::UtcNow -lt $deadline) {
         $run = Get-GitHubJson $endpoint
         $queryErrors = 0
     } catch {
-        if (++$queryErrors -ge 3) { throw }
+        if (++$queryErrors -ge 6) { throw }
         Start-Sleep -Seconds $PollSeconds
         continue
     }
