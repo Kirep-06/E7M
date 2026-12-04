@@ -276,7 +276,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/in_battle_icon.png"]
+                "template": ["arena/in_battle_icon.png"],
+                "roi": [810, 0, 300, 200]
             }
         },
         "action": "DoNothing"
@@ -286,7 +287,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/auto_battle_btn.png"]
+                "template": ["arena/auto_battle_btn.png"],
+                "roi": [1580, 0, 220, 140]
             }
         },
         "action": "DoNothing"
@@ -296,7 +298,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/auto_battle_done_confirm.png"]
+                "template": ["arena/auto_battle_done_confirm.png"],
+                "roi": [1560, 880, 360, 200]
             }
         },
         "action": "DoNothing"
@@ -307,7 +310,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["arena/buy_limit_flag.png"],
-                "roi": [520, 280, 880, 520]
+                "roi": [560, 410, 380, 220]
             }
         },
         "action": "DoNothing"
