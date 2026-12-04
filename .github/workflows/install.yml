@@ -1,11 +1,7 @@
 name: Build & Release
 
 env:
-  # 版本控制：
-  # - 留空时默认下载 latest 版本
-  # - 填写具体版本号（如 v5.16.1）时下载指定版本
-  MAAFW_VERSION: ""
-  MFAA_VERSION: ""
+  MFAA_VERSION: "v2.16.6"
 
 on:
   push:
@@ -19,11 +15,11 @@ on:
         required: false
         default: false
       maafw_version:
-        description: "MaaFramework 版本（留空为 latest）"
+        description: "Windows MaaFramework 版本（仅接受便携包锁定版本，留空自动读取）"
         required: false
         default: ""
       mfaa_version:
-        description: "MFAAvalonia 版本（留空为 latest）"
+        description: "MFAAvalonia 版本（留空使用工作流固定版本）"
         required: false
         default: ""
 
@@ -46,11 +42,31 @@ jobs:
       tag: ${{ steps.set_tag.outputs.tag }}
       is_release: ${{ steps.set_tag.outputs.is_release }}
       is_prerelease: ${{ steps.set_tag.outputs.is_prerelease }}
+      maafw_version: ${{ steps.windows_runtime.outputs.maafw_version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Validate Windows MaaFramework version
+        id: windows_runtime
+        shell: bash
+        env:
+          REQUESTED_MAAFW_VERSION: ${{ inputs.maafw_version }}
+        run: |
+          set -euo pipefail
+          wheel_version="$(sed -n 's/^maafw==//p' tools/requirements-portable-win-x64.txt)"
+          if [[ ! "$wheel_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected one exact maafw wheel pin in tools/requirements-portable-win-x64.txt." >&2
+            exit 1
+          fi
+          locked_tag="v$wheel_version"
+          if [[ -n "$REQUESTED_MAAFW_VERSION" && "$REQUESTED_MAAFW_VERSION" != "$locked_tag" ]]; then
+            echo "Windows maafw_version must be $locked_tag to match the portable wheel. Received: $REQUESTED_MAAFW_VERSION" >&2
+            exit 1
+          fi
+          echo "maafw_version=$locked_tag" >> "$GITHUB_OUTPUT"
 
       - name: Determine tag and release flags
         id: set_tag
@@ -117,8 +133,7 @@ jobs:
         with:
           repository: MaaXYZ/MaaFramework
           fileName: "MAA-${{ matrix.os }}-${{ matrix.arch }}-*"
-          latest: ${{ (inputs.maafw_version || env.MAAFW_VERSION) == '' }}
-          tag: ${{ inputs.maafw_version || env.MAAFW_VERSION }}
+          tag: ${{ needs.meta.outputs.maafw_version }}
           out-file-path: "deps"
           extract: true
 
@@ -127,20 +142,24 @@ jobs:
         id: download_mfa
         uses: robinraju/release-downloader@v1
         with:
-          repository: SweetSmellFox/MFAAvalonia
+          repository: MaaXYZ/MFAAvalonia
           fileName: "MFAAvalonia-*-${{ (matrix.os == 'win' && 'win') || (matrix.os == 'macos' && 'osx') || (matrix.os == 'linux' && 'linux') }}-${{ (matrix.arch == 'x86_64' && 'x64') || (matrix.arch == 'aarch64' && 'arm64') }}*"
           latest: ${{ (inputs.mfaa_version || env.MFAA_VERSION) == '' }}
           tag: ${{ inputs.mfaa_version || env.MFAA_VERSION }}
           out-file-path: "MFA"
           extract: true
 
-      - name: Clean up MFAAvalonia archives and built-in runtime
+      - name: Clean up MFAAvalonia archives and duplicated dependencies
         if: matrix.os != 'android'
         shell: bash
         run: |
           set -euo pipefail
           find MFA -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.7z' \) -delete
           rm -rf MFA/runtimes
+          if [[ "${{ matrix.os }}" == "win" && "${{ matrix.arch }}" == "x86_64" ]]; then
+            # MFAAvalonia's ADB controller uses libs/MaaAgentBinary, staged by install.py.
+            rm -rf MFA/MaaAgentBinary
+          fi
 
       - name: Assemble package
         shell: bash
@@ -162,11 +181,13 @@ jobs:
       - name: Verify assembled package
         shell: bash
         env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
           TARGET_OS: ${{ matrix.os }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          test -f install/interface.json
+          jq -e --arg tag "${RELEASE_TAG}" \
+            '.version == $tag and .github == "https://github.com/Kirep-06/M7A"' install/interface.json
           test -f install/agent/main.py
           test -d install/resource/pipeline
           test -f install/resource/model/ocr/det.onnx
@@ -183,7 +204,78 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: M7A-${{ matrix.os }}-${{ matrix.arch }}
+          name: base-${{ matrix.os }}-${{ matrix.arch }}
+          path: install
+          retention-days: 1
+
+  portable-windows:
+    name: Package and test standalone Windows x64
+    needs: [install, meta]
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: base-win-x86_64
+          path: install
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-portable-win-x64.txt
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.404"
+
+      - name: Bundle Python, .NET and Visual C++ runtime files
+        shell: pwsh
+        run: ./tools/package_windows_portable.ps1 -PackagePath install
+
+      - name: Boot the package with no Python or .NET on PATH
+        shell: pwsh
+        run: ./tools/verify_windows_portable.ps1 -PackagePath install -Mode CleanPath
+
+      - name: Boot the package with a conflicting system environment
+        shell: pwsh
+        run: ./tools/verify_windows_portable.ps1 -PackagePath install -Mode Conflicting
+
+      # Resource ZIPs reuse the installed runtime. Review the upgrade path before
+      # changing MFAAvalonia, MaaFramework, or the bundled Python dependencies.
+      - name: Archive Windows x64 resource update
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $interface = Get-Content install/interface.json -Raw | ConvertFrom-Json
+          if ($interface.version -ne $env:RELEASE_TAG -or
+              -not (Test-Path -LiteralPath install/agent/launch-windows.cmd -PathType Leaf)) {
+            throw 'The resource update must include the Windows Agent launcher and release version.'
+          }
+          $null = New-Item -ItemType Directory -Path resource-update
+          Push-Location install
+          try {
+            # MFAAvalonia replaces both directories, including resource/model/ocr.
+            python -m zipfile -c "../resource-update/M7A-Resource-win-x86_64-$env:RELEASE_TAG.zip" interface.json resource agent
+            if ($LASTEXITCODE -ne 0) { throw 'Could not archive the resource update.' }
+          } finally {
+            Pop-Location
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M7A-resource-update
+          path: resource-update/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M7A-win-x86_64
           path: install
           retention-days: 14
 
@@ -245,7 +337,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: ${{ needs.meta.outputs.is_release == 'true' }}
-    needs: [meta, install, android, changelog]
+    needs: [meta, portable-windows, android, changelog]
     runs-on: ubuntu-latest
     concurrency:
       group: github-release-publish
@@ -256,7 +348,13 @@ jobs:
       - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: M7A-win-*
+          name: M7A-win-x86_64
+          path: portable
+
+      - name: Download resource update archive
+        uses: actions/download-artifact@v4
+        with:
+          name: M7A-resource-update
           path: dist
 
       - name: Download Android Release APK
@@ -271,14 +369,10 @@ jobs:
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
         run: |
           set -euo pipefail
+          test -s "dist/M7A-Resource-win-x86_64-${RELEASE_TAG}.zip"
+          # Only the resource ZIP matches the updater's win-x86_64 pattern.
+          (cd portable && zip -9 -r "../dist/M7A-Portable-Windows_x64-${RELEASE_TAG}.zip" .)
           cd dist
-          test -d "M7A-win-x86_64"
-          for d in M7A-win-*/; do
-            pkg_name="${d%/}"
-            (cd "${pkg_name}" && zip -r "../${pkg_name}-${RELEASE_TAG}.zip" .)
-          done
-          test -f "M7A-win-x86_64-${RELEASE_TAG}.zip"
-
           if [[ -f android/app-release.apk ]]; then
             apk_name="M7A-android-${RELEASE_TAG}.apk"
             mv android/app-release.apk "$apk_name"
@@ -286,6 +380,7 @@ jobs:
             apk_name="M7A-android-${RELEASE_TAG}-unsigned.apk"
             mv android/app-release-unsigned.apk "$apk_name"
           fi
+          test -s "$apk_name"
           sha256sum ./*.zip "./${apk_name}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -298,6 +393,10 @@ jobs:
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           tag_name: ${{ needs.meta.outputs.tag }}
-          body: ${{ needs.changelog.outputs.release_body }}
+          body: |
+            - 首次安装、从旧版非便携安装迁移或更换便携运行库，请将 `M7A-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 完整解压到新目录。
+            - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `M7A-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
+
+            ${{ needs.changelog.outputs.release_body }}
           draft: false
           prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}

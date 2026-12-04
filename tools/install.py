@@ -19,7 +19,6 @@ from package_assets import copy_agent, copy_resources
 
 working_dir = Path(__file__).parent.parent.resolve()
 install_path = working_dir / Path("install")
-version = len(sys.argv) > 1 and sys.argv[1] or "v0.0.1"
 
 # the first parameter is self name
 if sys.argv.__len__() < 4:
@@ -27,8 +26,7 @@ if sys.argv.__len__() < 4:
     print("Example: python install.py v1.0.0 win x86_64")
     sys.exit(1)
 
-os_name = sys.argv[2]
-arch = sys.argv[3]
+version, os_name, arch = sys.argv[1:4]
 
 
 def get_dotnet_platform_tag():

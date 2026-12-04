@@ -33,7 +33,7 @@
 - **安卓模拟器**：推荐 **MuMu 模拟器**（其他支持 ADB 的模拟器亦可）
   - 分辨率要求：**16:9 横屏**，建议 `1920×1080`（短边 `1080`，DPI 默认）
   - 需在模拟器设置中开启 **ADB 调试**
-- **Python 环境**：Python `3.10` ~ `3.12`（因部分复杂任务依赖 Python 自定义 Agent）
+- **Python 环境**：从源码运行或使用旧版非便携安装时，需安装 Python `3.10` ~ `3.12` 及项目依赖。便携包自带 Python。
 
 ---
 
@@ -41,18 +41,27 @@
 
 ### 方式一：下载 Release 整合包（推荐日常使用）
 
-1. 前往本仓库的 [Releases](https://github.com/Kirep-06/M7A/releases) 页面，下载最新的 `M7A-win-x86_64-*.zip` 并解压到**纯英文路径**（如 `D:\M7A`）。
-2. 确保本机已安装 Python，并安装运行 Agent 所需的依赖：
-   ```powershell
-   pip install maafw>=5.0 opencv-python json-with-comments
-   ```
-3. 启动安卓模拟器并确保分辨率为 `1920×1080`（16:9 横屏）。
-4. 双击运行解压目录中的 `MFAAvalonia.exe`：
+1. 前往本仓库的 [Releases](https://github.com/Kirep-06/M7A/releases) 页面，下载 `M7A-Portable-Windows_x64-*.zip` 并完整解压（例如 `D:\M7A`）。较早版本的整合包名为 `M7A-win-x86_64-*.zip`。从 v0.0.11 起，Windows x64 包内置 Python、.NET 和所需的 Visual C++ 运行库，可以直接启动。
+2. 启动已开启 ADB 调试的安卓模拟器，建议分辨率为 `1920×1080`（16:9 横屏）。
+3. 双击运行解压目录中的 `MFAAvalonia.exe`：
    - 在控制器设置中选择你的模拟器 ADB 设备；
    - 在资源包选项中选择 **亚服（简体中文）**；
    - 勾选「秘密商店」并设置刷新次数。每次刷新消耗 3 天空石，填 `0` 时只扫描当前货架，仍会按设置购买目标商品。
    - 「金币保留额」填购买后至少要剩下的金币数，填 `0`（默认）关闭该检查。开启检查后，若无法核实金币余额，或剩余可用金币买不起任何已选商品，任务会停止。
    - 「只买神秘」默认关闭，此时会买圣约书签和神秘奖牌。开启后只买神秘奖牌。按需设置「85级红装是否停止」，然后点击开始。
+
+#### 更新已安装的便携包
+
+- 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」。MFAAvalonia v2.16.6 会优先选中 `M7A-Resource-win-x86_64-*.zip`。它更新 `interface.json` 并替换整个 `resource/` 和 `agent/`，因此包含 OCR 模型。包内 Python、.NET、MaaFramework 和配置目录均保留。自行修改过的资源或 Agent 文件请先备份。
+- 从旧版非便携安装迁移、旧包仍指向模板仓库，或发布说明要求升级运行库时，请下载 `M7A-Portable-Windows_x64-*.zip` 并完整解压到新目录。资源 ZIP 仅包含项目资源与 Agent。「更新软件」连接的是 MFAAvalonia 官方发行源。
+- 若已将资源 ZIP 覆盖到旧安装，Agent 会依次查找包内 Python、`M7A_PYTHON`、安装目录或上一级目录的 `.venv` / `venv`，最后使用 PATH 上的 Python。旧安装若使用了自定义 Python 路径，请将 `M7A_PYTHON` 设为原来已安装项目依赖的 `python.exe` 完整路径，然后重启 MFAAvalonia。
+- GitHub 连接较慢时，可在「版本更新」设置已有的 HTTP 或 SOCKS5 代理。客户端用该代理访问 GitHub API 和下载资产。
+
+#### Mirror酱接入（维护者）
+
+先准备带发布包的 Release，按 [Mirror酱接入指南](https://github.com/MirrorChyan/docs) 提交仓库地址、MFAAvalonia v2.16.6 和 Windows x64 的分发需求。服务方确认真实 RID、平台和上传规则后，按接入 PR 配置仓库 Secret `MirrorChyanUploadToken`，在 `assets/interface.json` 填入 `mirrorchyan_rid`。只有服务方按系统和架构区分产物时才将 `mirrorchyan_multiplatform` 设为 `true`，此时 Windows x64 客户端会发送 `os=windows&arch=amd64`。
+
+上传流程应明确选取同一种 ZIP 作为各版本的基线。若选用资源 ZIP，需在接入时确认兼容的便携底座和已发布版本的基线，避免把含运行库的历史整合包与资源 ZIP 混用并产生运行库删除项。Mirror酱会对已上传的 ZIP 按版本生成增量和 `changes.json`。服务端缺少可用的版本基线时可回退到全量包。接入并验证后，用户可在「版本更新」里选择 Mirror酱、填写 CDK，再点击「更新资源」。
 
 ### 方式二：从源码运行（推荐二次开发 / 尝鲜）
 
@@ -89,7 +98,7 @@
 
 ## Android 后台运行
 
-M7A 提供基于 MaaFwApp 的 Android APK 构建。通过 Shizuku 在 1920×1080 虚拟屏运行游戏，安装和构建步骤见 [Android 指南](./docs/android_guide.md)。
+M7A 提供基于 MaaFwApp 的 Android APK 构建，APK 与 Windows 包在同一个 Release 发布。通过 Shizuku 在 1920×1080 虚拟屏运行游戏，安装和构建步骤见 [Android 指南](./docs/android_guide.md)。
 
 ---
 
