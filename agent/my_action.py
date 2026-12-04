@@ -1722,16 +1722,15 @@ class SecretShopCore(CustomAction):
         self, context: Context, state: _ShopRun, view: _ShopView, row: _ShopRow,
         icon: _SHOP_BOX, kind: str,
     ) -> tuple[int, int] | None:
-        """在当前行内绑定目标价格 OCR 锚点与购买落点，避免依赖易断边的按钮轮廓。"""
-        x0, y0 = 1420, max(0, row.y - 62)
-        y1 = min(view.image.shape[0], row.y + 71)
+        """在当前行内绑定上方价格 OCR 锚点与下方购买按钮落点（价格在 row.y-44，按钮在 row.y+30）。"""
+        x0, y0 = 1420, max(0, row.y - 78)
+        y1 = min(view.image.shape[0], row.y + 72)
         crop = view.image[y0:y1, x0:1890]
         result = context.run_recognition("OCR_ShopRowPrice", crop)
         if result is None or not result.hit:
             return None
         ix, iy, iw, ih = icon
         px = ix + iw // 2 + state.offset_x - x0
-        py = iy + ih // 2 + state.offset_y - y0
         expected = _SHOP_KINDS[kind][2]
 
         for match in result.filtered_results:
@@ -1743,10 +1742,11 @@ class SecretShopCore(CustomAction):
             if mw <= 0 or mh <= 0:
                 continue
             mcx = mx + mw // 2
-            mcy = my + mh // 2
-            # 确认偏移落点与价格数字处于同一按钮水平/垂直范围内；优先点价格中心以防偏移漂移
-            if abs(mcy - py) <= 45 and abs(mcx - px) <= 180:
-                return x0 + mcx, y0 + mcy
+            abs_mcy = y0 + my + mh // 2
+            # 确认价格数字位于该行上方价格区，并返回正下方绿色购买按钮中心。
+            if abs(abs_mcy - (row.y - 44)) <= 35 and abs(mcx - px) <= 180:
+                btn_y = min(view.image.shape[0] - 10, row.y + 30)
+                return x0 + mcx, btn_y
         return None
 
     def _balance(self, context: Context, state: _ShopRun, view: _ShopView) -> int | None:
@@ -2140,7 +2140,7 @@ class SecretShopCore(CustomAction):
             if self._digits(label) == 85:
                 return f"槽位 {view.slots[index] + 1} 的传说装备等级 85", False
 
-            area = (1420, row.y - 62, 470, 133)
+            area = (1420, max(0, row.y - 78), 470, 150)
             if self._crop_text(context, "OCR_ShopEquipRedPrice", view.image, area):
                 return f"槽位 {view.slots[index] + 1} 的传说装备价格 1,400,000", False
             if not label and not self._crop_text(
