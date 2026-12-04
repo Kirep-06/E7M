@@ -1217,6 +1217,10 @@ _SHOP_STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷�
 _SHOP_TIMING_ITEMS = ("截图", "识别", "等待")
 _SHOP_SLOT_COUNT = 6
 _SHOP_BOX = tuple[int, int, int, int]
+_SHOP_SKYSTONE_DEFAULT_ROI = (1070, 26, 382, 48)
+_SHOP_SKYSTONE_NUMBER = re.compile(
+    r"(?:0|[1-9][0-9]{0,7}|[1-9][0-9]{0,2}[,，][0-9]{3}|[1-9][0-9]?(?:[,，][0-9]{3}){2})"
+)
 
 
 @dataclass(eq=False)
@@ -1247,6 +1251,8 @@ class _ShopTransaction:
     origin: _ShopView
     slot: int | None = None
     stones: int | None = None
+    before_stone_roi: _SHOP_BOX | None = None
+    before_stone_crop: np.ndarray | None = None
     old_shelf: dict[int, _ShopRow] = field(default_factory=dict)
     confirmed: bool = False
 
@@ -1267,10 +1273,18 @@ class _ShopRun:
     top_rows: dict[int, _ShopRow] = field(default_factory=dict)
     chrome: np.ndarray | None = None
     refresh_box: _SHOP_BOX | None = None
-    balance_pixels: np.ndarray | None = None
-    balance: int | None = None
+    _skystone_wide_roi: _SHOP_BOX | None = None
+    _skystone_tight_roi: _SHOP_BOX | None = None
+    _skystone_icon_sample: tuple[_SHOP_BOX, np.ndarray] | None = None
+    _cached_skystones: int | None = None
     pending: _ShopTransaction | None = None
     sequence: int = 0
+
+    def clear_skystones(self) -> None:
+        self._skystone_wide_roi = None
+        self._skystone_tight_roi = None
+        self._skystone_icon_sample = None
+        self._cached_skystones = None
 
 
 @dataclass
@@ -1344,12 +1358,12 @@ class SecretShopCore(CustomAction):
             round_log.times[stage] += max(0.0, elapsed)
 
     @staticmethod
-    def _timed(timing: dict[str, float] | None, item: str, operation, *args):
+    def _timed(timing: dict[str, float] | None, item: str, operation, *args, **kwargs):
         if timing is None:
-            return operation(*args)
+            return operation(*args, **kwargs)
         started = time.perf_counter()
         try:
-            return operation(*args)
+            return operation(*args, **kwargs)
         finally:
             timing[item] += time.perf_counter() - started
 
@@ -1357,9 +1371,23 @@ class SecretShopCore(CustomAction):
     def _network(context: Context, state: _ShopRun, image, *, force=False) -> None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
+        txn = state.pending
+        if txn is not None and txn.kind == "refresh" and txn.confirmed:
+            # 刷新确认已发出。断线弹窗的重试可能再次提交扣款请求。
+            if image is not None and (
+                _check_visible(context, "OCR_NetSystemErrorPopup", image)
+                or _check_visible(context, "OCR_NetInGameDisconnect", image)
+                or _is_login_or_title_state(context, image)
+            ):
+                state.clear_skystones()
+                raise _ShopStop(f"刷新交易 {txn.number} 确认后断线，已停刷，请核对余额")
+            if image is not None and _check_visible(context, "HomeFlag", image):
+                raise _NeedReenterHome()
+            return
         if state.net.check_or_raise(
             context, image, expected_node="Find_ShopRefreshBtn", force=force
         ):
+            state.clear_skystones()
             raise _ShopRescan("网络原地恢复")
 
     def _dispatch(
@@ -1439,9 +1467,30 @@ class SecretShopCore(CustomAction):
             refresh is None or obscured or state.chrome is None
         ):
             self._dispatch(context, state, view, timing)
+            if state.pending is None and (refresh is None or obscured):
+                self._close_residual_confirm(context, state, view)
         if refresh is not None and not obscured:
             view.rows = self._timed(timing, "识别", self._rows, context, image)
         return view
+
+    def _close_residual_confirm(
+        self, context: Context, state: _ShopRun, view: _ShopView
+    ) -> None:
+        refresh = self._box(context, view, "Find_ShopRefreshConfirm") is not None
+        if refresh:
+            visible = _check_visible(context, "OCR_ShopRefreshDetails", view.image)
+        else:
+            visible = (
+                self._box(context, view, "OCR_ShopBuyConfirm") is not None
+                and _check_visible(context, "OCR_ShopBuyDetails", view.image)
+            )
+        if not visible:
+            return
+        if context.tasker.stopping:
+            raise _ShopStop("手动停止")
+        state.clear_skystones()
+        context.tasker.controller.post_press_key(KEY_BACK).wait()
+        raise _ShopRescan("已退出残留确认弹窗，重新验证货架和余额")
 
     def _clear_view(
         self, context: Context, state: _ShopRun, view: _ShopView, *, network=False,
@@ -1465,6 +1514,8 @@ class SecretShopCore(CustomAction):
                 timing, "识别", self._box, context, view, "OCR_ShopBuyConfirm"
             ) is not None
         ):
+            if state.pending is None:
+                self._close_residual_confirm(context, state, view)
             raise _ShopStop("货架上存在未绑定的确认弹窗")
         if network or state.chrome is None:
             self._network(context, state, view.image, force=True)
@@ -1818,15 +1869,159 @@ class SecretShopCore(CustomAction):
                 return x0 + mcx, btn_y
         return None
 
-    def _balance(self, context: Context, state: _ShopRun, view: _ShopView) -> int | None:
-        pixels = view.image[25:77, 1235:1385]
-        if state.balance_pixels is not None and np.array_equal(pixels, state.balance_pixels):
-            return state.balance
-        amount = self._digits(_ocr_text(context, "OCR_ShopSkystoneBalance", view.image))
-        if amount is not None:
-            state.balance_pixels = pixels.copy()
-            state.balance = amount
+    @staticmethod
+    def _skystone_crop(image, roi: _SHOP_BOX) -> np.ndarray:
+        x, y, w, h = roi
+        return image[y:y + h, x:x + w]
+
+    def _align_shop_skystones(self, state: _ShopRun, image) -> None:
+        if state._skystone_icon_sample is None:
+            return
+        roi, before = state._skystone_icon_sample
+        if self._distance(before, self._skystone_crop(image, roi)) <= 8.0:
+            return
+        # 顶栏右对齐，单个数字宽度变化就可能带动晶体平移数像素。
+        x, y, w, h = roi
+        radius = 9
+        search = image[y - radius:y + h + radius, x - radius:x + w + radius]
+        scores = cv2.matchTemplate(search, before, cv2.TM_SQDIFF_NORMED)
+        _, _, (mx, my), _ = cv2.minMaxLoc(scores)
+        dx, dy = mx - radius, my - radius
+        shifted = (x + dx, y + dy, w, h)
+        if self._distance(before, self._skystone_crop(image, shifted)) > 8.0:
+            state.clear_skystones()
+            return
+
+        state._skystone_icon_sample = (shifted, before)
+        if state._skystone_wide_roi != _SHOP_SKYSTONE_DEFAULT_ROI:
+            left, top, width, height = state._skystone_wide_roi
+            state._skystone_wide_roi = (left + dx, top + dy, width - dx, height)
+        if state._skystone_tight_roi is not None:
+            left, top, width, height = state._skystone_tight_roi
+            right = min(left + dx + width, 1452)
+            state._skystone_tight_roi = (left + dx, top + dy, right - left - dx, height)
+
+    def _anchor_shop_skystones(
+        self, context: Context, state: _ShopRun, image
+    ) -> _SHOP_BOX:
+        box = _find_box(context, "Find_ShopSkystoneIcon", image)
+        if box is None:
+            return _SHOP_SKYSTONE_DEFAULT_ROI
+        x, y, w, h = box
+        left = x + w
+        # 为 8 位数字及两个千分位留空间，限制在顶栏资源带内。
+        right = min(left + 190, 1452)
+        # 计时图标高出数字行。用其上缘收紧右界，顶部加号在探测区左侧。
+        probe_left = left + 24
+        right_controls = image[y - 23:y - 7, probe_left:right]
+        if right_controls.shape[1] >= 4:
+            white = cv2.inRange(right_controls, (215, 215, 215), (255, 255, 255))
+            solid = np.count_nonzero(white, axis=0) >= 5
+            runs = np.flatnonzero(solid[:-3] & solid[1:-2] & solid[2:-1] & solid[3:])
+            if runs.size:
+                right = probe_left + int(runs[0]) - 8
+        if right - left < 28:
+            return _SHOP_SKYSTONE_DEFAULT_ROI
+        sample = (x + 5, y + 3, w - 10, h - 8)
+        state._skystone_icon_sample = (sample, self._skystone_crop(image, sample).copy())
+        return left, y - 13, right - left, h + 13
+
+    def _skystone_ocr(
+        self, context: Context, image, roi: _SHOP_BOX, *, only_rec: bool
+    ):
+        _, _, w, h = roi
+        # 只向识别端传余额裁图，识别框坐标相对于裁图。
+        result = context.run_recognition(
+            "OCR_ShopSkystoneBalance",
+            self._skystone_crop(image, roi),
+            {"OCR_ShopSkystoneBalance": {
+                "recognition": {"param": {"roi": [0, 0, w, h], "only_rec": only_rec}},
+            }},
+        )
+        return result.filtered_results if result is not None and result.hit else ()
+
+    def _read_shop_skystones(
+        self, context: Context, state: _ShopRun, image, *,
+        before: int | None = None, allow_fast: bool = True,
+    ) -> int | None:
+        if context.tasker.stopping:
+            raise _ShopStop("手动停止")
+        self._align_shop_skystones(state, image)
+        if state._skystone_wide_roi is None:
+            state._skystone_wide_roi = self._anchor_shop_skystones(context, state, image)
+
+        tight = state._skystone_tight_roi
+        expected = before - REFRESH_STONE_COST if before is not None else None
+        # 已知降位时直接找新字框，防止旧紧框截断重新对齐的数字。
+        if (
+            allow_fast and tight is not None and expected is not None
+            and len(str(before)) == len(str(expected))
+        ):
+            matches = self._skystone_ocr(context, image, tight, only_rec=True)
+            if len(matches) == 1:
+                text = matches[0].text
+                if _SHOP_SKYSTONE_NUMBER.fullmatch(text) and self._digits(text) == expected:
+                    return expected
+
+        wide = state._skystone_wide_roi
+        detected = self._detect_shop_skystones(context, image, wide)
+        if detected is None and wide != _SHOP_SKYSTONE_DEFAULT_ROI:
+            # 图标和数字相对位置异常时，用默认宽框重新确认货币归属。
+            wide = _SHOP_SKYSTONE_DEFAULT_ROI
+            detected = self._detect_shop_skystones(context, image, wide)
+        if detected is None:
+            return None
+
+        amount, box, fallback_sample = detected
+        if expected is not None and amount != expected:
+            return None
+        if fallback_sample is not None:
+            state._skystone_icon_sample = fallback_sample
+        state._skystone_wide_roi = wide
+        left, top, width, height = wide
+        x, y, w, h = box
+        # 检测框膨胀可能贴到晶体右缘，紧框收掉加号所在的左上边缘。
+        anchored = wide != _SHOP_SKYSTONE_DEFAULT_ROI
+        x0, y0 = max(6 if anchored else 0, x - 9), max(5 if anchored else 0, y - 5)
+        x1, y1 = min(width, x + w + 9), min(height, y + h + 5)
+        state._skystone_tight_roi = (left + x0, top + y0, x1 - x0, y1 - y0)
         return amount
+
+    def _detect_shop_skystones(
+        self, context: Context, image, wide: _SHOP_BOX
+    ) -> tuple[int, _SHOP_BOX, tuple[_SHOP_BOX, np.ndarray] | None] | None:
+        left, top, width, _ = wide
+        anchored = wide != _SHOP_SKYSTONE_DEFAULT_ROI
+        matches = self._skystone_ocr(context, image, wide, only_rec=False)
+        candidate = None
+        fallback_sample = None
+        for match in matches:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            x, y, w, h = match.box
+            if (
+                not _SHOP_SKYSTONE_NUMBER.fullmatch(match.text)
+                or not (0 <= x and x + w <= width - 3 and w > 0 and h > 0)
+            ):
+                continue
+            if anchored:
+                # 天空石数字紧邻晶体。排除宽框远端的数字和徽标。
+                if x > 28:
+                    continue
+            else:
+                sample = (left + x - 42, top + 13, 31, 33)
+                patch = self._skystone_crop(image, sample)
+                hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+                blue = cv2.inRange(hsv, (87, 105, 115), (133, 255, 255))
+                if cv2.countNonZero(blue) < 75:
+                    continue
+                fallback_sample = (sample, patch.copy())
+            if candidate is not None:
+                return None
+            number = int(match.text.replace(",", "").replace("，", ""))
+            candidate = number, (x, y, w, h), fallback_sample
+
+        return candidate
 
     def _gold_shortage(
         self, context: Context, view: _ShopView, cache: dict[int, np.ndarray] | None = None
@@ -1942,21 +2137,27 @@ class SecretShopCore(CustomAction):
 
     def _receipt(
         self, context: Context, state: _ShopRun, txn: _ShopTransaction,
-        view: _ShopView, timing: dict[str, float] | None = None,
+        view: _ShopView, *, allow_fast_balance: bool = True,
+        timing: dict[str, float] | None = None,
     ) -> bool:
         if txn.kind == "refresh":
-            amount = self._timed(timing, "识别", self._balance, context, state, view)
-            if (
-                amount is None or txn.stones is None
-                or amount != txn.stones - REFRESH_STONE_COST
-                or not self._timed(timing, "识别", self._new_shelf, context, txn, view)
+            if txn.stones is None or not self._timed(
+                timing, "识别", self._new_shelf, context, txn, view
             ):
+                return False
+            amount = self._timed(
+                timing, "识别", self._read_shop_skystones, context, state, view.image,
+                before=txn.stones, allow_fast=allow_fast_balance,
+            )
+            if amount is None:
                 return False
         elif self._purchase_row(context, txn, view) is None:
             return False
 
         self._clear_view(context, state, view, network=False, timing=timing)
         self._commit(context, state, txn)
+        if txn.kind == "refresh":
+            state._cached_skystones = amount
         return True
 
     def _uncovered(
@@ -1991,6 +2192,7 @@ class SecretShopCore(CustomAction):
         previous = None
         last = None
         next_gold_check = 0.0
+        unchanged_stone_frames = 0
         gold_cache: dict[int, np.ndarray] = {}
         origin = txn.origin
         panel = origin.image[280:785:9, 680:1360:9]
@@ -2006,6 +2208,7 @@ class SecretShopCore(CustomAction):
             )
             if view is None:
                 previous = None
+                unchanged_stone_frames = 0
                 self._timed(timing, "等待", self._pause, deadline, 0.05)
                 continue
             last = view
@@ -2041,14 +2244,6 @@ class SecretShopCore(CustomAction):
                     continue
                 self._dispatch(context, state, view, timing)
 
-            if txn.confirmed and txn.kind == "refresh" and txn.stones is not None:
-                if state.balance != txn.stones - REFRESH_STONE_COST:
-                    bal_patch = view.image[25:77, 1235:1385]
-                    if state.balance_pixels is None or not np.array_equal(
-                        bal_patch, state.balance_pixels
-                    ):
-                        self._timed(timing, "识别", self._balance, context, state, view)
-
             if txn.confirmed and view.rows:
                 if txn.kind != "refresh":
                     if len(view.rows) == len(origin.rows) and all(
@@ -2057,13 +2252,27 @@ class SecretShopCore(CustomAction):
                     ):
                         view.slots = origin.slots
                 steady = self._timed(timing, "识别", self._steady, previous, view)
-                if steady and self._receipt(context, state, txn, view, timing):
+                if steady and txn.before_stone_roi is not None and self._distance(
+                    txn.before_stone_crop,
+                    self._skystone_crop(view.image, txn.before_stone_roi),
+                ) <= 0.25:
+                    unchanged_stone_frames += 1
+                    # 连续两帧略过未更新的顶栏，第三帧强制尝试对账。
+                    steady = unchanged_stone_frames % 3 == 0
+                else:
+                    unchanged_stone_frames = 0
+                if steady and self._receipt(
+                    context, state, txn, view,
+                    allow_fast_balance=unchanged_stone_frames == 0,
+                    timing=timing,
+                ):
                     if txn.kind == "refresh":
                         return view
                     return self._uncovered(context, state, origin, view)
                 previous = view
             else:
                 previous = None
+                unchanged_stone_frames = 0
             if not view.rows and not panel_changed and now - started >= 0.8:
                 self._network(context, state, view.image)
             self._timed(timing, "等待", self._pause, deadline, 0.025 if txn.confirmed else 0.02)
@@ -2130,15 +2339,27 @@ class SecretShopCore(CustomAction):
         if old_shelf.keys() != set(range(_SHOP_SLOT_COUNT)):
             raise _ShopStop("本轮货架覆盖不完整")
         self._clear_view(context, state, bottom, timing=timing)
-        amount = self._timed(timing, "识别", self._balance, context, state, bottom)
+        if state._cached_skystones is not None:
+            self._timed(timing, "识别", self._align_shop_skystones, state, bottom.image)
+        if state._cached_skystones is None:
+            state._cached_skystones = self._timed(
+                timing, "识别", self._read_shop_skystones, context, state, bottom.image
+            )
+        amount = state._cached_skystones
         if amount is None or amount < REFRESH_STONE_COST:
             raise _ShopStop("天空石余额不可读或不足 3")
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
 
+        before_stone_roi = state._skystone_tight_roi
+        before_stone_crop = (
+            self._skystone_crop(bottom.image, before_stone_roi).copy()
+            if before_stone_roi is not None else None
+        )
         state.sequence += 1
         txn = _ShopTransaction(
-            state.sequence, "refresh", bottom, stones=amount, old_shelf=old_shelf
+            state.sequence, "refresh", bottom, stones=amount, old_shelf=old_shelf,
+            before_stone_roi=before_stone_roi, before_stone_crop=before_stone_crop,
         )
         state.pending = txn
         _click_box(context, bottom.refresh)
@@ -2158,7 +2379,9 @@ class SecretShopCore(CustomAction):
         with self._measure(round_log, stage):
             top = self._top(context, state, timing=timing if txn.kind == "refresh" else None)
             if txn.kind == "refresh":
-                amount = self._timed(timing, "识别", self._balance, context, state, top)
+                amount = self._timed(
+                    timing, "识别", self._read_shop_skystones, context, state, top.image
+                )
                 if amount != txn.stones or not all(
                     self._timed(timing, "识别", self._same_item, txn.old_shelf[slot], row)
                     for slot, row in zip(top.slots, top.rows)
@@ -2262,7 +2485,6 @@ class SecretShopCore(CustomAction):
     def _reenter(self, context: Context, state: _ShopRun) -> _ShopView:
         state.chrome = None
         state.refresh_box = None
-        state.balance_pixels = None
         clicked = False
         deadline = time.monotonic() + 16.0
         delay = 0.055
@@ -2347,6 +2569,31 @@ class SecretShopCore(CustomAction):
         )
         return elapsed
 
+    @staticmethod
+    def _parse_bool(value, default: bool = True) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return bool(value)
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in ("true", "1", "yes", "y", "on"):
+                return True
+            if normalized in ("false", "0", "no", "n", "off"):
+                return False
+        return default
+
+    @classmethod
+    def _red_stop_enabled(cls, context: Context, param: dict) -> bool:
+        if "stop_on_85_red_equip" in param:
+            return cls._parse_bool(param.get("stop_on_85_red_equip"), True)
+        node_data = context.get_node_data("SecretShopRedEquipConfig")
+        if isinstance(node_data, dict):
+            attach = node_data.get("attach")
+            if isinstance(attach, dict) and "stop_on_85_red_equip" in attach:
+                return cls._parse_bool(attach.get("stop_on_85_red_equip"), True)
+        return True
+
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         limit = max(0, int(param.get("max_refresh", 100)))
@@ -2358,7 +2605,7 @@ class SecretShopCore(CustomAction):
             int(param.get("buy_offset_x", 800)),
             int(param.get("buy_offset_y", 40)),
         )
-        red_enabled = bool(param.get("stop_on_85_red_equip", True))
+        red_enabled = self._red_stop_enabled(context, param)
         back_home = bool(param.get("back_to_home", True))
         round_log = _ShopRound(0)
         totals = dict.fromkeys(_SHOP_STAGES, 0.0)
@@ -2443,6 +2690,7 @@ class SecretShopCore(CustomAction):
                         initial_is_top = True
 
                 except _NeedReenterHome:
+                    state.clear_skystones()
                     reentries += 1
                     if reentries > 3:
                         raise _ShopStop("断线重进超过三次")
