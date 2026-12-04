@@ -1214,6 +1214,7 @@ _SHOP_KINDS = {
     "mystic": ("Find_ShopMystic", "神秘奖牌", MYSTIC_PRICE, MYSTIC_UNIT),
 }
 _SHOP_STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷新")
+_SHOP_TIMING_ITEMS = ("截图", "识别", "等待")
 _SHOP_SLOT_COUNT = 6
 _SHOP_BOX = tuple[int, int, int, int]
 
@@ -1279,6 +1280,12 @@ class _ShopRound:
     times: dict[str, float] = field(
         default_factory=lambda: dict.fromkeys(_SHOP_STAGES, 0.0)
     )
+    details: dict[str, dict[str, float]] = field(
+        default_factory=lambda: {
+            stage: dict.fromkeys(_SHOP_TIMING_ITEMS, 0.0)
+            for stage in ("下滑稳态", "刷新")
+        }
+    )
 
 
 @AgentServer.custom_action("secret_shop_core")
@@ -1337,6 +1344,16 @@ class SecretShopCore(CustomAction):
             round_log.times[stage] += max(0.0, elapsed)
 
     @staticmethod
+    def _timed(timing: dict[str, float] | None, item: str, operation, *args):
+        if timing is None:
+            return operation(*args)
+        started = time.perf_counter()
+        try:
+            return operation(*args)
+        finally:
+            timing[item] += time.perf_counter() - started
+
+    @staticmethod
     def _network(context: Context, state: _ShopRun, image, *, force=False) -> None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
@@ -1345,11 +1362,16 @@ class SecretShopCore(CustomAction):
         ):
             raise _ShopRescan("网络原地恢复")
 
-    def _dispatch(self, context: Context, state: _ShopRun, view: _ShopView) -> None:
+    def _dispatch(
+        self, context: Context, state: _ShopRun, view: _ShopView,
+        timing: dict[str, float] | None = None,
+    ) -> None:
         if view.dispatch_checked:
             return
         view.dispatch_checked = True
-        box = self._box(context, view, "Find_ShopDispatchRestart")
+        box = self._timed(
+            timing, "识别", self._box, context, view, "Find_ShopDispatchRestart"
+        )
         if box is None:
             return
         if context.tasker.stopping:
@@ -1363,22 +1385,23 @@ class SecretShopCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            image = _screencap(context)
-            if image is not None and not _check_visible(
-                context, "Find_ShopDispatchRestart", image
+            image = self._timed(timing, "截图", _screencap, context)
+            if image is not None and not self._timed(
+                timing, "识别", _check_visible, context, "Find_ShopDispatchRestart", image
             ):
                 print("[SecretShop] 派遣弹窗已退场，重新验证货架位置")
                 raise _ShopRescan("派遣弹窗退场")
-            self._pause(deadline, delay)
+            self._timed(timing, "等待", self._pause, deadline, delay)
             delay = min(0.22, delay * 1.6)
         raise _ShopStop("派遣弹窗未退场")
 
     def _observe(
-        self, context: Context, state: _ShopRun, *, skip_bg_when_obscured: bool = False
+        self, context: Context, state: _ShopRun, *, skip_bg_when_obscured: bool = False,
+        timing: dict[str, float] | None = None,
     ) -> _ShopView | None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
-        image = _screencap(context)
+        image = self._timed(timing, "截图", _screencap, context)
         if image is None or image.shape[:2] != (1080, 1920):
             return None
         refresh = None
@@ -1397,7 +1420,9 @@ class SecretShopCore(CustomAction):
                 obscured = True
                 chrome = probe.copy()
         if refresh is None and not obscured:
-            refresh = _find_box(context, "Find_ShopRefreshBtn", image)
+            refresh = self._timed(
+                timing, "识别", _find_box, context, "Find_ShopRefreshBtn", image
+            )
             if refresh is not None:
                 x, y, w, h = refresh
                 chrome = image[
@@ -1413,13 +1438,14 @@ class SecretShopCore(CustomAction):
         if not skip_bg_when_obscured and (
             refresh is None or obscured or state.chrome is None
         ):
-            self._dispatch(context, state, view)
+            self._dispatch(context, state, view, timing)
         if refresh is not None and not obscured:
-            view.rows = self._rows(context, image)
+            view.rows = self._timed(timing, "识别", self._rows, context, image)
         return view
 
     def _clear_view(
-        self, context: Context, state: _ShopRun, view: _ShopView, *, network=False
+        self, context: Context, state: _ShopRun, view: _ShopView, *, network=False,
+        timing: dict[str, float] | None = None,
     ) -> None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
@@ -1427,13 +1453,17 @@ class SecretShopCore(CustomAction):
             state.chrome, view.chrome
         ) > 9.0
         if obscured:
-            self._dispatch(context, state, view)
+            self._dispatch(context, state, view, timing)
         if not view.rows or view.refresh is None:
             self._network(context, state, view.image, force=True)
             raise _ShopStop("无法验证无遮挡货架")
         if obscured and (
-            self._box(context, view, "Find_ShopRefreshConfirm") is not None
-            or self._box(context, view, "OCR_ShopBuyConfirm") is not None
+            self._timed(
+                timing, "识别", self._box, context, view, "Find_ShopRefreshConfirm"
+            ) is not None
+            or self._timed(
+                timing, "识别", self._box, context, view, "OCR_ShopBuyConfirm"
+            ) is not None
         ):
             raise _ShopStop("货架上存在未绑定的确认弹窗")
         if network or state.chrome is None:
@@ -1603,6 +1633,7 @@ class SecretShopCore(CustomAction):
         before: _ShopView | None = None,
         direction: int = 0,
         first: _ShopView | None = None,
+        timing: dict[str, float] | None = None,
     ) -> tuple[_ShopView, int]:
         started = time.monotonic()
         deadline = started + 3.0
@@ -1613,15 +1644,19 @@ class SecretShopCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            view = first if first is not None else self._observe(context, state)
+            view = first if first is not None else self._observe(context, state, timing=timing)
             first = None
             if view is not None:
                 last = view
                 if view.rows:
-                    dy = self._shift(context, before, view) if before is not None else 0
+                    dy = (
+                        self._timed(timing, "识别", self._shift, context, before, view)
+                        if before is not None else 0
+                    )
                     if dy is not None and abs(dy) > 5:
                         saw_motion = True
-                    if self._steady(previous, view) and dy is not None:
+                    steady = self._timed(timing, "识别", self._steady, previous, view)
+                    if steady and dy is not None:
                         moving = direction != 0 and dy * direction >= 8
                         still = abs(dy) <= 3 and (
                             before is None
@@ -1636,7 +1671,7 @@ class SecretShopCore(CustomAction):
                     self._network(context, state, view.image)
             else:
                 previous = None
-            self._pause(deadline, delay)
+            self._timed(timing, "等待", self._pause, deadline, delay)
 
         if last is not None:
             self._network(context, state, last.image, force=True)
@@ -1654,45 +1689,51 @@ class SecretShopCore(CustomAction):
 
     def _top(
         self, context: Context, state: _ShopRun, initial: _ShopView | None = None,
-        *, assume_top: bool = False,
+        *, assume_top: bool = False, timing: dict[str, float] | None = None,
     ) -> _ShopView:
         if assume_top and initial is not None and initial.rows:
-            self._clear_view(context, state, initial)
+            self._clear_view(context, state, initial, timing=timing)
             initial.slots = tuple(range(len(initial.rows)))
             return initial
-        view, _ = self._wait_view(context, state, first=initial)
+        view, _ = self._wait_view(context, state, first=initial, timing=timing)
         for _ in range(4):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            self._clear_view(context, state, view)
+            self._clear_view(context, state, view, timing=timing)
             self._swipe(context, 1)
-            view, dy = self._wait_view(context, state, before=view, direction=1)
+            view, dy = self._wait_view(context, state, before=view, direction=1, timing=timing)
             if abs(dy) <= 3:
-                self._clear_view(context, state, view)
+                self._clear_view(context, state, view, timing=timing)
                 view.slots = tuple(range(len(view.rows)))
                 return view
         raise _ShopStop("未能验证货架顶部边界")
 
-    def _bottom(self, context: Context, state: _ShopRun, top: _ShopView) -> _ShopView:
+    def _bottom(
+        self, context: Context, state: _ShopRun, top: _ShopView,
+        timing: dict[str, float] | None = None,
+    ) -> _ShopView:
         before = top
         for _ in range(3):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            self._clear_view(context, state, before)
+            self._clear_view(context, state, before, timing=timing)
             self._swipe(context, -1)
-            view, dy = self._wait_view(context, state, before=before, direction=-1)
+            view, dy = self._wait_view(context, state, before=before, direction=-1, timing=timing)
             first = _SHOP_SLOT_COUNT - len(view.rows)
             overlap = len(top.rows) - first
             if 0 < first and overlap >= 2:
                 shared = tuple(zip(top.rows[first:], view.rows[:overlap]))
                 shifts = [right.y - left.y for left, right in shared]
                 if (
-                    all(self._same_item(left, right) for left, right in shared)
+                    all(
+                        self._timed(timing, "识别", self._same_item, left, right)
+                        for left, right in shared
+                    )
                     and max(shifts) <= -40
                     and max(shifts) - min(shifts) <= 9
                     and len(top.rows) + len(view.rows) - overlap == _SHOP_SLOT_COUNT
                 ):
-                    self._clear_view(context, state, view)
+                    self._clear_view(context, state, view, timing=timing)
                     view.slots = tuple(range(first, _SHOP_SLOT_COUNT))
                     return view
             if abs(dy) <= 3:
@@ -1901,20 +1942,20 @@ class SecretShopCore(CustomAction):
 
     def _receipt(
         self, context: Context, state: _ShopRun, txn: _ShopTransaction,
-        view: _ShopView,
+        view: _ShopView, timing: dict[str, float] | None = None,
     ) -> bool:
         if txn.kind == "refresh":
-            amount = self._balance(context, state, view)
+            amount = self._timed(timing, "识别", self._balance, context, state, view)
             if (
                 amount is None or txn.stones is None
                 or amount != txn.stones - REFRESH_STONE_COST
-                or not self._new_shelf(context, txn, view)
+                or not self._timed(timing, "识别", self._new_shelf, context, txn, view)
             ):
                 return False
         elif self._purchase_row(context, txn, view) is None:
             return False
 
-        self._clear_view(context, state, view, network=False)
+        self._clear_view(context, state, view, network=False, timing=timing)
         self._commit(context, state, txn)
         return True
 
@@ -1943,7 +1984,7 @@ class SecretShopCore(CustomAction):
 
     def _drive(
         self, context: Context, state: _ShopRun, txn: _ShopTransaction,
-        *, confirm_allowed: bool,
+        *, confirm_allowed: bool, timing: dict[str, float] | None = None,
     ) -> _ShopView:
         started = time.monotonic()
         deadline = started + (3.2 if confirm_allowed else 7.0)
@@ -1961,10 +2002,11 @@ class SecretShopCore(CustomAction):
             view = self._observe(
                 context, state,
                 skip_bg_when_obscured=(not txn.confirmed and confirm_allowed),
+                timing=timing,
             )
             if view is None:
                 previous = None
-                self._pause(deadline, 0.05)
+                self._timed(timing, "等待", self._pause, deadline, 0.05)
                 continue
             last = view
             now = time.monotonic()
@@ -1985,7 +2027,7 @@ class SecretShopCore(CustomAction):
                     raise _ShopStop("金币不足，已停刷")
 
             if not txn.confirmed and confirm_allowed and panel_changed:
-                box = self._confirm_box(context, txn, view)
+                box = self._timed(timing, "识别", self._confirm_box, context, txn, view)
                 if box is not None:
                     if context.tasker.stopping:
                         raise _ShopStop("手动停止")
@@ -1997,7 +2039,7 @@ class SecretShopCore(CustomAction):
                     previous = None
                     gold_cache.clear()
                     continue
-                self._dispatch(context, state, view)
+                self._dispatch(context, state, view, timing)
 
             if txn.confirmed and txn.kind == "refresh" and txn.stones is not None:
                 if state.balance != txn.stones - REFRESH_STONE_COST:
@@ -2005,7 +2047,7 @@ class SecretShopCore(CustomAction):
                     if state.balance_pixels is None or not np.array_equal(
                         bal_patch, state.balance_pixels
                     ):
-                        self._balance(context, state, view)
+                        self._timed(timing, "识别", self._balance, context, state, view)
 
             if txn.confirmed and view.rows:
                 if txn.kind != "refresh":
@@ -2014,9 +2056,8 @@ class SecretShopCore(CustomAction):
                         for old, new in zip(origin.rows, view.rows)
                     ):
                         view.slots = origin.slots
-                if self._steady(previous, view) and self._receipt(
-                    context, state, txn, view
-                ):
+                steady = self._timed(timing, "识别", self._steady, previous, view)
+                if steady and self._receipt(context, state, txn, view, timing):
                     if txn.kind == "refresh":
                         return view
                     return self._uncovered(context, state, origin, view)
@@ -2025,7 +2066,7 @@ class SecretShopCore(CustomAction):
                 previous = None
             if not view.rows and not panel_changed and now - started >= 0.8:
                 self._network(context, state, view.image)
-            self._pause(deadline, 0.025 if txn.confirmed else 0.02)
+            self._timed(timing, "等待", self._pause, deadline, 0.025 if txn.confirmed else 0.02)
 
         if last is not None:
             self._network(context, state, last.image, force=True)
@@ -2081,14 +2122,15 @@ class SecretShopCore(CustomAction):
                 view = self._start_purchase(context, state, view, *selected)
 
     def _refresh(
-        self, context: Context, state: _ShopRun, top: _ShopView, bottom: _ShopView
+        self, context: Context, state: _ShopRun, top: _ShopView, bottom: _ShopView,
+        timing: dict[str, float],
     ) -> _ShopView:
         old_shelf = dict(zip(top.slots, top.rows))
         old_shelf.update(zip(bottom.slots, bottom.rows))
         if old_shelf.keys() != set(range(_SHOP_SLOT_COUNT)):
             raise _ShopStop("本轮货架覆盖不完整")
-        self._clear_view(context, state, bottom)
-        amount = self._balance(context, state, bottom)
+        self._clear_view(context, state, bottom, timing=timing)
+        amount = self._timed(timing, "识别", self._balance, context, state, bottom)
         if amount is None or amount < REFRESH_STONE_COST:
             raise _ShopStop("天空石余额不可读或不足 3")
         if context.tasker.stopping:
@@ -2100,23 +2142,25 @@ class SecretShopCore(CustomAction):
         )
         state.pending = txn
         _click_box(context, bottom.refresh)
-        return self._drive(context, state, txn, confirm_allowed=True)
+        return self._drive(context, state, txn, confirm_allowed=True, timing=timing)
 
     def _reconcile(
         self, context: Context, state: _ShopRun, txn: _ShopTransaction,
         round_log: _ShopRound,
     ) -> _ShopView | None:
         print(f"[SecretShop] 对账交易 {txn.number}")
+        timing = round_log.details["刷新"]
         if txn.kind == "refresh" and txn.confirmed:
             with self._measure(round_log, "刷新"):
-                return self._drive(context, state, txn, confirm_allowed=False)
+                return self._drive(context, state, txn, confirm_allowed=False, timing=timing)
 
         stage = "刷新" if txn.kind == "refresh" else "购买"
         with self._measure(round_log, stage):
-            top = self._top(context, state)
+            top = self._top(context, state, timing=timing if txn.kind == "refresh" else None)
             if txn.kind == "refresh":
-                if self._balance(context, state, top) != txn.stones or not all(
-                    self._same_item(txn.old_shelf[slot], row)
+                amount = self._timed(timing, "识别", self._balance, context, state, top)
+                if amount != txn.stones or not all(
+                    self._timed(timing, "识别", self._same_item, txn.old_shelf[slot], row)
                     for slot, row in zip(top.slots, top.rows)
                 ):
                     raise _ShopStop(f"未确认的刷新交易 {txn.number} 账面发生变化")
@@ -2288,6 +2332,19 @@ class SecretShopCore(CustomAction):
             f"[SecretShop] 第 {round_log.opening_count + 1} 轮 {status} "
             f"{' / '.join(entries)} / 合计 {elapsed:.2f}s"
         )
+        # 等待只计轮询休眠，手势、点击和网络恢复仍反映在阶段总耗时里。
+        scroll = round_log.details["下滑稳态"]
+        refresh = round_log.details["刷新"]
+        scroll_detail = " ".join(
+            f"{item} {seconds * 1000:.1f}ms" for item, seconds in scroll.items()
+        )
+        refresh_detail = " ".join(
+            f"{item} {seconds * 1000:.1f}ms" for item, seconds in refresh.items()
+        )
+        print(
+            f"[SecretShop] 第 {round_log.opening_count + 1} 轮分项 "
+            f"下滑稳态[{scroll_detail}] / 刷新对账[{refresh_detail}]"
+        )
         return elapsed
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
@@ -2361,7 +2418,7 @@ class SecretShopCore(CustomAction):
                         top_red = self._red(context, state, top) if red_enabled else ""
 
                     with self._measure(round_log, "下滑稳态"):
-                        bottom = self._bottom(context, state, top)
+                        bottom = self._bottom(context, state, top, round_log.details["下滑稳态"])
                     with self._measure(round_log, "下屏扫描"):
                         bottom = self._scan_and_buy(context, state, bottom, round_log)
                         found_red = self._red(context, state, bottom) if red_enabled else ""
@@ -2382,7 +2439,7 @@ class SecretShopCore(CustomAction):
                         break
 
                     with self._measure(round_log, "刷新"):
-                        initial = self._refresh(context, state, top, bottom)
+                        initial = self._refresh(context, state, top, bottom, round_log.details["刷新"])
                         initial_is_top = True
 
                 except _NeedReenterHome:
