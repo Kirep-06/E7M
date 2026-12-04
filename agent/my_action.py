@@ -1265,6 +1265,7 @@ class _ShopRun:
     settled: dict[int, str] = field(default_factory=dict)
     top_rows: dict[int, _ShopRow] = field(default_factory=dict)
     chrome: np.ndarray | None = None
+    refresh_box: _SHOP_BOX | None = None
     balance_pixels: np.ndarray | None = None
     balance: int | None = None
     pending: _ShopTransaction | None = None
@@ -1378,14 +1379,26 @@ class SecretShopCore(CustomAction):
         image = _screencap(context)
         if image is None or image.shape[:2] != (1080, 1920):
             return None
-        refresh = _find_box(context, "Find_ShopRefreshBtn", image)
-        view = _ShopView(image, refresh)
-        if refresh is not None:
-            x, y, w, h = refresh
-            view.chrome = image[
+        refresh = None
+        chrome = None
+        if state.chrome is not None and state.refresh_box is not None:
+            x, y, w, h = state.refresh_box
+            probe = image[
                 y + h // 4:y + 3 * h // 4:4,
                 x + w // 4:x + 3 * w // 4:4,
-            ].copy()
+            ]
+            if self._distance(state.chrome, probe) <= 9.0:
+                refresh = state.refresh_box
+                chrome = probe.copy()
+        if refresh is None:
+            refresh = _find_box(context, "Find_ShopRefreshBtn", image)
+            if refresh is not None:
+                x, y, w, h = refresh
+                chrome = image[
+                    y + h // 4:y + 3 * h // 4:4,
+                    x + w // 4:x + 3 * w // 4:4,
+                ].copy()
+        view = _ShopView(image, refresh, chrome=chrome)
 
         obscured = state.chrome is not None and self._distance(
             state.chrome, view.chrome
@@ -1405,7 +1418,10 @@ class SecretShopCore(CustomAction):
         if not view.rows or view.refresh is None:
             self._network(context, state, view.image, force=True)
             raise _ShopStop("无法验证无遮挡货架")
-        if (
+        obscured = state.chrome is None or self._distance(
+            state.chrome, view.chrome
+        ) > 9.0
+        if obscured and (
             self._box(context, view, "Find_ShopRefreshConfirm") is not None
             or self._box(context, view, "OCR_ShopBuyConfirm") is not None
         ):
@@ -1414,12 +1430,13 @@ class SecretShopCore(CustomAction):
             self._network(context, state, view.image, force=True)
         if state.chrome is None:
             state.chrome = view.chrome
+            state.refresh_box = view.refresh
 
     @staticmethod
     def _rows(context: Context, image) -> tuple[_ShopRow, ...]:
         """从同列完整图标外框提取等间距槽位，裁边区域不参与覆盖计数。"""
         x0, y0 = 748, 50
-        column = image[y0:1050, x0:1030]
+        column = image[y0:1065, x0:1030]
         gray = cv2.cvtColor(column, cv2.COLOR_BGR2GRAY)
         edges = cv2.Canny(gray, 35, 105)
         edges = cv2.morphologyEx(
@@ -1437,7 +1454,7 @@ class SecretShopCore(CustomAction):
             if not (84 <= w <= 168 and 84 <= h <= 168):
                 continue
             cx, cy = x0 + x + w // 2, y0 + y + h // 2
-            if not (808 <= cx <= 981 and 126 <= cy <= 960):
+            if not (808 <= cx <= 981 and 126 <= cy <= 990):
                 continue
             area = abs(cv2.contourArea(contour))
             if area < 0.44 * w * h:
@@ -1455,8 +1472,17 @@ class SecretShopCore(CustomAction):
         if not 3 <= len(centers) <= 5:
             return ()
 
-        ys = np.array([item[0] for item in centers])
-        xs = np.array([item[1] for item in centers])
+        # 剔除底边/顶边轮廓粘连造成的异常偏移行，以干净的等距核心行重建精确网格。
+        if len(centers) >= 4:
+            p0 = [centers[i + 1][0] - centers[i][0] for i in range(len(centers) - 1)]
+            med = float(np.median(p0))
+            if abs(p0[-1] - med) > 7 and all(abs(p - med) <= 6 for p in p0[:-1]):
+                centers.pop()
+            elif abs(p0[0] - med) > 7 and all(abs(p - med) <= 6 for p in p0[1:]):
+                centers.pop(0)
+
+        ys = [item[0] for item in centers]
+        xs = [item[1] for item in centers]
         pitches = np.diff(ys)
         if (
             np.ptp(xs) > 22
@@ -1466,24 +1492,43 @@ class SecretShopCore(CustomAction):
         ):
             return ()
 
-        rows = []
+        pitch = int(round(float(np.median(pitches))))
         sample_x = int(np.median(xs))
-        for cy, cx, _ in centers:
+        if 205 <= pitch <= 230:
+            while len(ys) < 4 and ys[0] - pitch >= 150:
+                ys.insert(0, ys[0] - pitch)
+            while len(ys) < 4 and ys[-1] + pitch <= 985:
+                ys.append(ys[-1] + pitch)
+
+        rows = []
+        for cy in ys:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            # 固定横坐标使滚动前后的相对采样位置一致。
-            icon = image[cy - 43:cy + 44:6, sample_x - 42:sample_x + 43:6]
-            border = image[cy - 56:cy + 57:6, sample_x - 56:sample_x - 45:3]
-            label = image[cy - 40:cy + 15:5, 990:1315:8]
-            price = image[cy + 13:cy + 70:5, 1450:1860:8]
-            rows.append(_ShopRow(cx, cy, icon.copy(), border.copy(), label.copy(), price.copy()))
+            # 使用 INTER_AREA 抗混叠降采样，避免 1-2px 轮廓量化误差引发跳点混叠。
+            icon = cv2.resize(
+                image[cy - 43:cy + 44, sample_x - 42:sample_x + 43],
+                (16, 16), interpolation=cv2.INTER_AREA,
+            )
+            border = cv2.resize(
+                image[cy - 56:cy + 57, sample_x - 56:sample_x - 45],
+                (4, 18), interpolation=cv2.INTER_AREA,
+            )
+            label = cv2.resize(
+                image[cy - 40:cy + 15, 990:1315],
+                (40, 12), interpolation=cv2.INTER_AREA,
+            )
+            price = cv2.resize(
+                image[cy + 13:cy + 70, 1450:1860],
+                (48, 12), interpolation=cv2.INTER_AREA,
+            )
+            rows.append(_ShopRow(sample_x, cy, icon, border, label, price))
         return tuple(rows)
 
     def _same_item(self, a: _ShopRow, b: _ShopRow) -> bool:
         return (
             abs(a.x - b.x) <= 19
-            and self._distance(a.icon, b.icon) <= 17.0
-            and self._distance(a.label, b.label) <= 13.0
+            and self._distance(a.icon, b.icon) <= 18.0
+            and self._distance(a.label, b.label) <= 14.0
         )
 
     def _steady(self, a: _ShopView | None, b: _ShopView) -> bool:
@@ -1491,10 +1536,10 @@ class SecretShopCore(CustomAction):
             return False
         return all(
             abs(left.y - right.y) <= 2
-            and self._distance(left.icon, right.icon) <= 4.0
-            and self._distance(left.border, right.border) <= 6.0
-            and self._distance(left.label, right.label) <= 4.0
-            and self._distance(left.price, right.price) <= 4.0
+            and self._distance(left.icon, right.icon) <= 5.5
+            and self._distance(left.border, right.border) <= 7.5
+            and self._distance(left.label, right.label) <= 5.5
+            and self._distance(left.price, right.price) <= 5.0
             for left, right in zip(a.rows, b.rows)
         )
 
@@ -1537,7 +1582,7 @@ class SecretShopCore(CustomAction):
         deadline = started + 3.0
         previous = None
         last = None
-        delay = 0.04
+        delay = 0.035
         saw_motion = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
@@ -1552,10 +1597,10 @@ class SecretShopCore(CustomAction):
                         saw_motion = True
                     if self._steady(previous, view) and dy is not None:
                         moving = direction != 0 and dy * direction >= 8
-                        still = (
-                            abs(dy) <= 3
-                            and not saw_motion
-                            and (before is None or time.monotonic() - started >= 0.24)
+                        still = abs(dy) <= 3 and (
+                            before is None
+                            or saw_motion
+                            or time.monotonic() - started >= 0.24
                         )
                         if moving or still:
                             return view, dy
@@ -1566,7 +1611,7 @@ class SecretShopCore(CustomAction):
             else:
                 previous = None
             self._pause(deadline, delay)
-            delay = min(0.15, delay * 1.3)
+            delay = min(0.065, delay * 1.2)
 
         if last is not None:
             self._network(context, state, last.image, force=True)
@@ -1576,8 +1621,8 @@ class SecretShopCore(CustomAction):
     def _swipe(context: Context, direction: int) -> None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
-        start, end = (850, 220) if direction < 0 else (195, 910)
-        job = context.tasker.controller.post_swipe(1400, start, 1400, end, 185)
+        start, end = (745, 390) if direction < 0 else (350, 750)
+        job = context.tasker.controller.post_swipe(1400, start, 1400, end, 215)
         job.wait()
         if job.failed:
             raise _ShopStop("控制器未完成商店滚动手势")
@@ -1613,7 +1658,7 @@ class SecretShopCore(CustomAction):
             view, dy = self._wait_view(context, state, before=before, direction=-1)
             first = _SHOP_SLOT_COUNT - len(view.rows)
             overlap = len(top.rows) - first
-            if 0 < first and overlap >= 2 and dy <= -8:
+            if 0 < first and overlap >= 2:
                 shared = tuple(zip(top.rows[first:], view.rows[:overlap]))
                 shifts = [right.y - left.y for left, right in shared]
                 if (
@@ -1830,7 +1875,7 @@ class SecretShopCore(CustomAction):
         elif self._purchase_row(context, txn, view) is None:
             return False
 
-        self._clear_view(context, state, view, network=True)
+        self._clear_view(context, state, view, network=False)
         self._commit(context, state, txn)
         return True
 
@@ -1861,7 +1906,8 @@ class SecretShopCore(CustomAction):
         self, context: Context, state: _ShopRun, txn: _ShopTransaction,
         *, confirm_allowed: bool,
     ) -> _ShopView:
-        deadline = time.monotonic() + (3.2 if confirm_allowed else 7.0)
+        started = time.monotonic()
+        deadline = started + (3.2 if confirm_allowed else 7.0)
         previous = None
         last = None
         next_gold_check = 0.0
@@ -1904,7 +1950,8 @@ class SecretShopCore(CustomAction):
                     # 发出确认前先保留未决状态，任何后续恢复只走对账。
                     txn.confirmed = True
                     _click_box(context, box)
-                    deadline = time.monotonic() + 12.0
+                    started = time.monotonic()
+                    deadline = started + 12.0
                     previous = None
                     continue
 
@@ -1924,9 +1971,9 @@ class SecretShopCore(CustomAction):
                 previous = view
             else:
                 previous = None
-            if not view.rows and not panel_changed:
+            if not view.rows and not panel_changed and now - started >= 0.8:
                 self._network(context, state, view.image)
-            self._pause(deadline, 0.065 if txn.confirmed else 0.045)
+            self._pause(deadline, 0.025 if txn.confirmed else 0.02)
 
         if last is not None:
             self._network(context, state, last.image, force=True)
@@ -2050,7 +2097,7 @@ class SecretShopCore(CustomAction):
     @staticmethod
     def _red_boxes(context: Context, image) -> list[_SHOP_BOX]:
         x0, y0 = 780, 60
-        hsv = cv2.cvtColor(image[y0:1020, x0:1000], cv2.COLOR_BGR2HSV)
+        hsv = cv2.cvtColor(image[y0:1060, x0:1000], cv2.COLOR_BGR2HSV)
         mask = cv2.inRange(hsv, (0, 130, 110), (10, 255, 255))
         cv2.bitwise_or(
             mask, cv2.inRange(hsv, (170, 130, 110), (179, 255, 255)), dst=mask
@@ -2118,6 +2165,7 @@ class SecretShopCore(CustomAction):
 
     def _reenter(self, context: Context, state: _ShopRun) -> _ShopView:
         state.chrome = None
+        state.refresh_box = None
         state.balance_pixels = None
         clicked = False
         deadline = time.monotonic() + 16.0
