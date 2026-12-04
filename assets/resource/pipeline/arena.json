@@ -13,9 +13,9 @@
     "ArenaDaily": {
         "action": "DoNothing",
         "next": [
+            "CheckArenaHome",
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
-            "CheckArenaHome",
             "NetRecoverArenaTitle"
         ]
     },
@@ -48,7 +48,8 @@
             "param": {
                 "template": [
                     "arena/arena_icon.png"
-                ]
+                ],
+                "roi": [1680, 500, 240, 170]
             }
         },
         "action": {
@@ -63,7 +64,8 @@
                 ]
             }
         },
-        "post_delay": 2000,
+        "rate_limit": 150,
+        "post_delay": 300,
         "next": [
             "ClickNormalArena",
             "[JumpBack]NetHandleSystemPopup",
@@ -82,7 +84,8 @@
             "param": {
                 "template": [
                     "arena/normal_arena_entry.png"
-                ]
+                ],
+                "roi": [440, 890, 530, 190]
             }
         },
         "action": {
@@ -97,6 +100,8 @@
                 ]
             }
         },
+        "rate_limit": 150,
+        "post_delay": 300,
         "next": [
             // 段位弹窗在 → 点关闭后 JumpBack 回来继续轮询
             "[JumpBack]ClickRankClose",
@@ -146,7 +151,8 @@
             "param": {
                 "template": [
                     "arena/rank_close_btn.png"
-                ]
+                ],
+                "roi": [550, 140, 850, 820]
             }
         },
         "action": {
@@ -155,7 +161,7 @@
                 "target": true
             }
         },
-        "post_delay": 800
+        "post_delay": 400
     },
 
     // 切换到 NPC 对战
@@ -165,7 +171,8 @@
             "param": {
                 "template": [
                     "arena/npc_switch_btn.png"
-                ]
+                ],
+                "roi": [1450, 200, 460, 250]
             }
         },
         "action": {
@@ -180,7 +187,8 @@
                 ]
             }
         },
-        "post_delay": 2000,
+        "rate_limit": 150,
+        "post_delay": 250,
         "next": [
             "ArenaCore"
         ],
@@ -215,7 +223,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/arena_icon.png"]
+                "template": ["arena/arena_icon.png"],
+                "roi": [1680, 500, 240, 170]
             }
         },
         "action": "DoNothing"
@@ -224,7 +233,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/normal_arena_entry.png"]
+                "template": ["arena/normal_arena_entry.png"],
+                "roi": [440, 890, 530, 190]
             }
         },
         "action": "DoNothing"
@@ -233,7 +243,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/rank_close_btn.png"]
+                "template": ["arena/rank_close_btn.png"],
+                "roi": [550, 140, 850, 820]
             }
         },
         "action": "DoNothing"
@@ -243,7 +254,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/npc_switch_btn.png"]
+                "template": ["arena/npc_switch_btn.png"],
+                "roi": [1450, 200, 460, 250]
             }
         },
         "action": "DoNothing"
@@ -253,7 +265,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/battle_start_btn.png"]
+                "template": ["arena/battle_start_btn.png"],
+                "roi": [1060, 880, 840, 200]
             }
         },
         "action": "DoNothing"
@@ -293,7 +306,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/buy_limit_flag.png"]
+                "template": ["arena/buy_limit_flag.png"],
+                "roi": [520, 280, 880, 520]
             }
         },
         "action": "DoNothing"
@@ -315,7 +329,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/confirm_btn.png"]
+                "template": ["arena/confirm_btn.png"],
+                "roi": [700, 890, 520, 190]
             }
         },
         "action": "DoNothing"
@@ -324,7 +339,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/sweep_btn.png"]
+                "template": ["arena/sweep_btn.png"],
+                "roi": [1060, 890, 390, 190]
             }
         },
         "action": "DoNothing"
@@ -333,7 +349,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/sweep_result.png"]
+                "template": ["arena/sweep_result.png"],
+                "roi": [540, 30, 870, 470]
             }
         },
         "action": "DoNothing"
@@ -342,7 +359,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/sweep_confirm.png"]
+                "template": ["arena/sweep_confirm.png"],
+                "roi": [900, 850, 440, 200]
             }
         },
         "action": "DoNothing"
@@ -351,7 +369,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/buy_flag_popup.png"]
+                "template": ["arena/buy_flag_popup.png"],
+                "roi": [560, 260, 800, 500]
             }
         },
         "action": "DoNothing"
