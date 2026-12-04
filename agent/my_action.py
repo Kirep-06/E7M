@@ -1245,6 +1245,7 @@ class _ShopView:
     rows: tuple[_ShopRow, ...] = ()
     slots: tuple[int, ...] = ()
     chrome: np.ndarray | None = None
+    obscured: bool = False
     dispatch_checked: bool = False
     gold: int | None = None
     boxes: dict[str, _SHOP_BOX | None] = field(default_factory=dict)
@@ -1473,6 +1474,7 @@ class SecretShopCore(CustomAction):
             state.chrome is not None
             and self._distance(state.chrome, view.chrome) > 9.0
         )
+        view.obscured = obscured
         if not skip_bg_when_obscured and (
             refresh is None or obscured or state.chrome is None
         ):
@@ -1534,7 +1536,9 @@ class SecretShopCore(CustomAction):
             state.refresh_box = view.refresh
 
     @staticmethod
-    def _rows(context: Context, image) -> tuple[_ShopRow, ...]:
+    def _rows(
+        context: Context, image, *, diag: dict[str, object] | None = None
+    ) -> tuple[_ShopRow, ...]:
         """从同列完整图标外框提取等间距槽位，裁边区域不参与覆盖计数。"""
         x0, y0 = 748, 50
         column = image[y0:1065, x0:1030]
@@ -1571,6 +1575,12 @@ class SecretShopCore(CustomAction):
                 centers.append((cy, cx, area))
         centers.sort()
         if not 2 <= len(centers) <= 5:
+            if diag is not None:
+                diag.update(
+                    stage="centers_count",
+                    cand=len(candidates),
+                    centers=[(c[1], c[0]) for c in centers],
+                )
             return ()
 
         # 剔除底边/顶边轮廓粘连造成的异常偏移行，以干净的等距核心行重建精确网格。
@@ -1585,6 +1595,14 @@ class SecretShopCore(CustomAction):
         ys_raw = [item[0] for item in centers]
         xs = [item[1] for item in centers]
         if np.ptp(xs) > 22:
+            if diag is not None:
+                diag.update(
+                    stage="x_ptp",
+                    cand=len(candidates),
+                    xs=xs,
+                    ys=ys_raw,
+                    x_ptp=int(np.ptp(xs)),
+                )
             return ()
 
         # 统一支持 1x 步长 (205..230) 与中间单行缺失的 2x 步长 (418..456)。
@@ -1599,8 +1617,23 @@ class SecretShopCore(CustomAction):
                 unit_pitches.append(d / 2.0)
                 gaps.append(2)
             else:
+                if diag is not None:
+                    diag.update(
+                        stage="pitch_range",
+                        cand=len(candidates),
+                        ys=ys_raw,
+                        dys=[ys_raw[k + 1] - ys_raw[k] for k in range(len(ys_raw) - 1)],
+                    )
                 return ()
         if np.ptp(unit_pitches) > 12:
+            if diag is not None:
+                diag.update(
+                    stage="pitch_ptp",
+                    cand=len(candidates),
+                    ys=ys_raw,
+                    unit_pitches=[round(p, 1) for p in unit_pitches],
+                    unit_ptp=round(float(np.ptp(unit_pitches)), 1),
+                )
             return ()
 
         pitch = int(round(float(np.median(unit_pitches))))
@@ -1700,6 +1733,7 @@ class SecretShopCore(CustomAction):
         deadline = started + 3.0
         previous = None
         last = None
+        checked_network_view = None
         delay = 0.03
         saw_motion = False
         while time.monotonic() < deadline:
@@ -1729,13 +1763,25 @@ class SecretShopCore(CustomAction):
                     previous = view
                 else:
                     previous = None
-                    self._network(context, state, view.image)
+                    # 刷新按钮清晰且无遮挡时，仅重截等待货架网格稳定，避免同步网络检测耗尽轮询预算。
+                    if view.refresh is None or view.obscured:
+                        self._network(context, state, view.image)
+                        checked_network_view = view
             else:
                 previous = None
             self._timed(timing, "等待", self._pause, deadline, delay)
 
-        if last is not None:
+        if last is not None and last is not checked_network_view:
             self._network(context, state, last.image, force=True)
+        if (
+            last is not None
+            and not last.rows
+            and last.refresh is not None
+            and not last.obscured
+        ):
+            diag: dict[str, object] = {}
+            self._rows(context, last.image, diag=diag)
+            print(f"[SecretShop] 货架网格提取失败诊断：{diag or 'unknown'}")
         raise _ShopStop("未取得可验证的货架位移或稳定帧")
 
     @staticmethod
