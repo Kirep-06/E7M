@@ -42,6 +42,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
+            "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "WaitStartTitle",
             "WaitAgreement",
@@ -62,6 +63,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
+            "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "WaitStartTitle",
             "WaitAgreement"
@@ -166,6 +168,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseAnnouncement",
             "CheckFriendPoints",
+            "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "WaitStartTitle",
             "WaitAgreement"
@@ -275,6 +278,25 @@
         ]
     },
 
+    // 关闭大厅半透明覆盖弹窗（如「增益效果」等底部带「× 点击关闭」的弹窗），防止 HomeFlag 隔着遮罩误判。
+    "CloseLobbyClickClose": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [780, 980, 360, 100],
+                "expected": ["点击关闭"]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 500,
+        "max_hit": 5
+    },
+
     // 点击入场后先观察 2.2s（仅处理弹窗与大厅，不触发补点，兼顾快速交接与防过渡帧误补点）。
     "WaitHomeQuick": {
         "action": "DoNothing",
@@ -285,6 +307,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
+            "[JumpBack]CloseLobbyClickClose",
             "HomeFlag"
         ],
         "on_error": [
@@ -302,6 +325,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
+            "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "[JumpBack]RetryStartTitle",
             "[JumpBack]RetryAgreement"
