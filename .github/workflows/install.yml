@@ -1,11 +1,9 @@
 name: Build & Release
 
 env:
-  # 版本控制：
-  # - 留空时默认下载 latest 版本
-  # - 填写具体版本号（如 v5.16.1）时下载指定版本
-  MAAFW_VERSION: ""
-  MFAA_VERSION: ""
+  # Keep MaaFramework aligned with the packaged maafw wheel.
+  MAAFW_VERSION: "v5.16.1"
+  MFAA_VERSION: "v2.16.6"
 
 on:
   push:
@@ -14,11 +12,11 @@ on:
   workflow_dispatch:
     inputs:
       maafw_version:
-        description: "MaaFramework 版本（留空为 latest）"
+        description: "MaaFramework 版本（留空使用工作流固定版本）"
         required: false
         default: ""
       mfaa_version:
-        description: "MFAAvalonia 版本（留空为 latest）"
+        description: "MFAAvalonia 版本（留空使用工作流固定版本）"
         required: false
         default: ""
 
@@ -178,7 +176,48 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: M7A-${{ matrix.os }}-${{ matrix.arch }}
+          name: base-${{ matrix.os }}-${{ matrix.arch }}
+          path: install
+          retention-days: 1
+
+  portable-windows:
+    name: Package and test standalone Windows x64
+    needs: install
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: base-win-x86_64
+          path: install
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-portable-win-x64.txt
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.404"
+
+      - name: Bundle Python, .NET and Visual C++ runtime files
+        shell: pwsh
+        run: ./tools/package_windows_portable.ps1 -PackagePath install
+
+      - name: Boot the package with no Python or .NET on PATH
+        shell: pwsh
+        run: ./tools/verify_windows_portable.ps1 -PackagePath install -Mode CleanPath
+
+      - name: Boot the package with a conflicting system environment
+        shell: pwsh
+        run: ./tools/verify_windows_portable.ps1 -PackagePath install -Mode Conflicting
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M7A-win-x86_64
           path: install
           retention-days: 14
 
@@ -229,7 +268,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: ${{ needs.meta.outputs.is_release == 'true' }}
-    needs: [meta, install, changelog]
+    needs: [meta, portable-windows, changelog]
     runs-on: ubuntu-latest
     concurrency:
       group: github-release-publish
@@ -240,6 +279,7 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: M7A-*
           path: dist
 
       - name: Archive packages and generate SHA256SUMS

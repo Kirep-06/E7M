@@ -41,13 +41,9 @@
 
 ### 方式一：下载 Release 整合包（推荐日常使用）
 
-1. 前往本仓库的 [Releases](https://github.com/Kirep-06/M7A/releases) 页面，下载最新的 `M7A-win-x86_64-*.zip` 并解压到**纯英文路径**（如 `D:\M7A`）。
-2. 确保本机已安装 Python，并安装运行 Agent 所需的依赖：
-   ```powershell
-   pip install maafw>=5.0 opencv-python json-with-comments
-   ```
-3. 启动安卓模拟器并确保分辨率为 `1920×1080`（16:9 横屏）。
-4. 双击运行解压目录中的 `MFAAvalonia.exe`：
+1. 前往本仓库的 [Releases](https://github.com/Kirep-06/M7A/releases) 页面，下载最新的 `M7A-win-x86_64-*.zip` 并完整解压（例如 `D:\M7A`）。从 v0.0.11 起，Windows x64 包内置 Python、.NET 和所需的 Visual C++ 运行库，可以直接启动。
+2. 启动已开启 ADB 调试的安卓模拟器，建议分辨率为 `1920×1080`（16:9 横屏）。
+3. 双击运行解压目录中的 `MFAAvalonia.exe`：
    - 在控制器设置中选择你的模拟器 ADB 设备；
    - 在资源包选项中选择 **亚服（简体中文）**；
    - 勾选「秘密商店」并设置刷新次数。每次刷新消耗 3 天空石，填 `0` 时只扫描当前货架，仍会按设置购买目标商品。
