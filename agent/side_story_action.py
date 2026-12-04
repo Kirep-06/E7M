@@ -77,6 +77,12 @@ class SideStorySession(BattleSession):
         self.run_action(action, result.box)
         return True
 
+    def recognize(self, node, image, override=None):
+        result = super().recognize(node, image, override)
+        if result is None and node == "OCR_BattleClearBanner" and override is None:
+            return super().recognize("OCR_SideStoryClearBanner", image)
+        return result
+
     def click(self, node, image):
         if node == START_NODE:
             start = self.preparation.validate_launch(image)
@@ -168,11 +174,22 @@ class SideStoryPreparation:
         })
 
     def _identity(self, image):
+        tab = recognized_text(self.ui.recognize("OCR_SideStoryTeamTab", image))
+        if tab:
+            return re.sub(r"\d*队$", "", tab).strip()
         text = recognized_text(self.ui.recognize("OCR_SideStoryIdentity", image))
         return re.sub(r"^(?:未记载的故事|后记)", "后记", text)
 
     def _stage(self, image):
-        return recognized_text(self.ui.recognize("OCR_SideStoryStageTitle", image))
+        text = recognized_text(self.ui.recognize("OCR_SideStoryStageTitle", image))
+        if text:
+            return text
+        fallback = self.ui.recognize(
+            "OCR_SideStoryStageTitle",
+            image,
+            {"OCR_SideStoryStageTitle": {"recognition": {"type": "OCR", "param": {"roi": [1360, 155, 380, 80], "expected": ".+"}}}},
+        )
+        return recognized_text(fallback)
 
     def _check_stage(self, stage):
         if not stage:
@@ -184,7 +201,7 @@ class SideStoryPreparation:
         identity = self._identity(image)
         if (
             not identity
-            or (self.mode == "epilogue" and not identity.startswith("后记"))
+            or (self.mode == "epilogue" and not (identity.startswith("后记") or identity.startswith("Episode")))
             or (self.identity is not None and identity != self.identity)
             or self.ui.recognize("OCR_HuntPrepDifficulty", image)
             or self.ui.recognize("OCR_HuntPrepType", image)
@@ -221,9 +238,9 @@ class SideStoryPreparation:
     def _navigate(self, image, home):
         if home:
             return (
-                self._click("OCR_SideStoryShortcut", image, "SideStoryClickIcon")
+                self._click("OCR_SideStoryHomeAdventure", image, "SideStoryClickIcon")
+                or self._click("OCR_SideStoryShortcut", image, "SideStoryClickIcon")
                 or self._click("OCR_SideStoryHomeBattle", image, "SideStoryClickIcon")
-                or self._click("OCR_SideStoryHomeAdventure", image, "SideStoryClickIcon")
             )
         if self.ui.recognize("OCR_SideStoryHeader", image):
             return self._click("OCR_SideStoryEpilogueEntry", image)
@@ -231,7 +248,8 @@ class SideStoryPreparation:
             return self._click("OCR_SideStoryBattleMenuEntry", image, "SideStoryClickBattleCard")
         if self.ui.recognize("OCR_SideStoryAdventureHeader", image):
             return (
-                self._click("OCR_SideStoryShortcut", image, "SideStoryClickIcon")
+                self._click("OCR_SideStoryPrepareButton", image)
+                or self._click("OCR_SideStoryShortcut", image, "SideStoryClickIcon")
                 or self._click("OCR_SideStoryEpilogueEntry", image)
             )
         return False
@@ -251,10 +269,7 @@ class SideStoryPreparation:
             ):
                 raise BattleError("结算后无法确认原支线或冒险地图")
 
-        stage = self._stage(image)
-        self._check_stage(stage)
         if self.ui.click_result(prepare):
-            self.stage = stage
             return True
         return False
 
@@ -278,7 +293,7 @@ class SideStoryPreparation:
         opening_stage = False
         navigated = False
 
-        for image in self.ui.frames(40, interval=0.25):
+        for image in self.ui.frames(40, interval=0.18):
             self.ui.check_stopping()
             now = time.monotonic()
             blocker = self.ui.resource_blocker(image)
@@ -303,7 +318,7 @@ class SideStoryPreparation:
                 if bag_clear_frames < 2:
                     continue
 
-            if now - last_click < 0.65:
+            if now - last_click < 0.40:
                 continue
 
             if difficulty_opened and self.ui.recognize(
@@ -324,9 +339,27 @@ class SideStoryPreparation:
                     continue
 
             if self.ui.recognize("OCR_SideStoryPrepTitle", image):
+                if self.ui.recognize("OCR_SideStorySelectTeam", image):
+                    if self.difficulty and not difficulty_chosen:
+                        diff_btn = self._match(
+                            "OCR_SideStoryRegionDiff",
+                            image,
+                            rf"^{self.difficulty}(?:难度|级)?$",
+                        )
+                        if diff_btn is not None and self.ui.click_result(diff_btn):
+                            difficulty_chosen = True
+                            last_click = now
+                            continue
+                    if self._click("OCR_SideStorySelectTeam", image):
+                        navigated = True
+                        last_click = now
+                    continue
                 identity, stage = self._preparation_target(image)
                 start = self.ui.recognize(START_NODE, image)
                 if start is None:
+                    if self.ui.recognize("OCR_SideStoryQuickBattle", image):
+                        self.ui.run_action("SideStoryToggleNormalBattle")
+                        last_click = now
                     continue
                 if self._selected_difficulty(image):
                     self.identity = identity

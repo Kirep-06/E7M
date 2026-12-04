@@ -39,7 +39,7 @@
         "action": "DoNothing"
     },
     "OCR_SideStoryHomeAdventure": {
-        "recognition": {"type": "OCR", "param": {"roi": [1560, 180, 350, 240], "expected": "^冒险$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1560, 180, 350, 200], "expected": "^(?:Episode|冒险)$"}},
         "action": "DoNothing"
     },
     "OCR_SideStoryShortcut": {
@@ -51,7 +51,7 @@
         "action": "DoNothing"
     },
     "OCR_SideStoryAdventureHeader": {
-        "recognition": {"type": "OCR", "param": {"roi": [40, 0, 340, 120], "expected": "^冒险$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [40, 0, 420, 120], "expected": "^(?:Episode(?:\\s*\\d+)?|冒险)$"}},
         "action": "DoNothing"
     },
     "OCR_SideStoryBattleMenuEntry": {
@@ -67,7 +67,23 @@
         "action": "DoNothing"
     },
     "OCR_SideStoryEpilogueTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [35, 0, 650, 175], "expected": "^(?:未记载的故事|后记)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [35, 0, 650, 175], "expected": "^(?:Episode(?:\\s*\\d+)?|未记载的故事|后记)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryTeamTab": {
+        "recognition": {"type": "OCR", "param": {"roi": [0, 100, 260, 110], "expected": "^(?:Episode|支线故事|冒险|未记载的故事|后记)\\s*\\d*队$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStorySelectTeam": {
+        "recognition": {"type": "OCR", "param": {"roi": [1400, 915, 480, 145], "expected": "^选择队伍$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryQuickBattle": {
+        "recognition": {"type": "OCR", "param": {"roi": [1420, 925, 420, 130], "expected": "^快速战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryRegionDiff": {
+        "recognition": {"type": "OCR", "param": {"roi": [15, 140, 290, 720], "expected": "^(?:普通|困难|地狱)(?:难度|级)?$"}},
         "action": "DoNothing"
     },
     "OCR_SideStoryFirstStage": {
@@ -182,6 +198,18 @@
         },
         "action": "DoNothing"
     },
+    "OCR_SideStoryClearBanner": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {"recognition": {"type": "OCR", "param": {"roi": [600, 550, 720, 160], "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|DEFEAT|胜利|失败)$"}}},
+                    {"recognition": {"type": "OCR", "param": {"roi": [260, 760, 1400, 160], "expected": "^关卡任务$"}}}
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_SideStoryBattleControls": {
         "recognition": {
             "type": "OCR",
@@ -212,7 +240,10 @@
         "action": {"type": "Click", "param": {"target": true}}
     },
     "SideStoryClickIcon": {
-        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, -35, 0, 0]}}
+        "action": {"type": "Click", "param": {"target": true}}
+    },
+    "SideStoryToggleNormalBattle": {
+        "action": {"type": "Click", "param": {"target": [1855, 975, 1, 1]}}
     },
     "SideStoryClickBattleCard": {
         "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}}
