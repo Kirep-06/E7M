@@ -55,6 +55,7 @@
                 "package": "com.stove.epic7.google"
             }
         },
+        "rate_limit": 300,
         "timeout": 120000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
@@ -93,13 +94,12 @@
             "CheckAnnouncementGone"
         ]
     },
-    // 同时确认公告和关闭按钮，以便登录等待阶段也能安全复用。
+    // 同时确认关闭按钮和公告（小模板前置短路），以便登录等待阶段也能安全复用。
     "CloseAnnouncement": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
-                    "WaitAnnouncement",
                     {
                         "recognition": {
                             "type": "TemplateMatch",
@@ -107,9 +107,10 @@
                                 "template": ["login/LoginCancel.png"]
                             }
                         }
-                    }
+                    },
+                    "WaitAnnouncement"
                 ],
-                "box_index": 1
+                "box_index": 0
             }
         },
         "action": {
@@ -136,6 +137,7 @@
         },
         "inverse": true,
         "action": "DoNothing",
+        "rate_limit": 300,
         "timeout": 60000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
@@ -178,12 +180,9 @@
     },
     "ClickScreenCenter": {
         "action": {
-            "type": "Custom",
+            "type": "Click",
             "param": {
-                "custom_action": "click_screen_center",
-                "custom_action_param": {
-                    "post_delay": 0
-                }
+                "target": [960, 540, 1, 1]
             }
         },
         "post_delay": 2500,
@@ -214,7 +213,6 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    "CheckFriendPoints",
                     {
                         "recognition": {
                             "type": "TemplateMatch",
@@ -222,9 +220,10 @@
                                 "template": ["home/friend_points_close_btn.png"]
                             }
                         }
-                    }
+                    },
+                    "CheckFriendPoints"
                 ],
-                "box_index": 1
+                "box_index": 0
             }
         },
         "action": {

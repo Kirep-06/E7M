@@ -157,16 +157,16 @@
         "action": "DoNothing"
     },
 
-    // ── 纯 Pipeline 导航期 [JumpBack] 断线弹窗处理（同帧校验正文与按钮）──
+    // ── 纯 Pipeline 导航期 [JumpBack] 断线弹窗处理（先查较小按钮 ROI 短路，同帧校验正文与按钮）──
     "NetHandleSystemPopup": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
-                    "OCR_NetSystemErrorPopup",
-                    "OCR_NetSystemConfirmBtn"
+                    "OCR_NetSystemConfirmBtn",
+                    "OCR_NetSystemErrorPopup"
                 ],
-                "box_index": 1
+                "box_index": 0
             }
         },
         "action": {
@@ -183,10 +183,10 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    "OCR_NetInGameDisconnect",
-                    "OCR_NetPopupActionBtn"
+                    "OCR_NetPopupActionBtn",
+                    "OCR_NetInGameDisconnect"
                 ],
-                "box_index": 1
+                "box_index": 0
             }
         },
         "action": {
