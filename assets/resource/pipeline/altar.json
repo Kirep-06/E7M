@@ -1,0 +1,311 @@
+// 精灵祭坛自动连刷（亚服简中 1920×1080）。
+// 大厅 → 战斗列表 → 精灵祭坛。可从祭坛列表或已识别的祭坛准备页接管。
+// 大厅备用锚点、开放状态、难度面板标题、弹窗布局和点击偏移需实机核对。
+{
+    "AltarDaily": {
+        "action": "DoNothing",
+        "timeout": 12000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "AltarRun",
+            "AltarOpenList",
+            "AltarOpenBattle"
+        ],
+        "on_error": ["AltarNavFailed"]
+    },
+
+    "AltarOpenBattle": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "Or",
+                            "param": {"any_of": ["HomeFlag", "OCR_AltarLobbyAnchors"]}
+                        }
+                    },
+                    "OCR_AltarHomeBattle"
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {"type": "Click", "param": {"target": true}},
+        "timeout": 12000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "AltarRun",
+            "AltarOpenList",
+            "AltarSelectNormalTab"
+        ],
+        "on_error": ["AltarNavFailed"]
+    },
+
+    "AltarSelectNormalTab": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_AltarBattleMenu", "OCR_AltarNormalTab"], "box_index": 1}
+        },
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 500,
+        "max_hit": 2,
+        "timeout": 8000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "AltarRun",
+            "AltarOpenList"
+        ],
+        "on_error": ["AltarNavFailed"]
+    },
+
+    "AltarOpenList": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_AltarBattleMenu", "OCR_AltarBattleEntry"], "box_index": 1}
+        },
+        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}},
+        "timeout": 12000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "AltarRun"
+        ],
+        "on_error": ["AltarNavFailed"]
+    },
+
+    "AltarRun": {
+        "recognition": {
+            "type": "Or",
+            "param": {"any_of": ["OCR_AltarList", "OCR_AltarPrep"]}
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "altar_core",
+                "custom_action_param": {
+                    "altar_type": "auto",
+                    "difficulty": "hell",
+                    "max_runs": 10,
+                    "refill_mode": "none",
+                    "stop_on_full_bag": true,
+                    "pet_repeat": false
+                }
+            }
+        },
+        "on_error": ["AltarRunFailed"]
+    },
+
+    "AltarNavFailed": {
+        "action": "DoNothing",
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">精灵祭坛导航失败，正在尝试返回主页</span>"},
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "AltarNavReturnHome"
+        ]
+    },
+
+    "AltarNavReturnHome": {
+        "action": {
+            "type": "Custom",
+            "param": {"custom_action": "altar_core", "custom_action_param": {"return_only": true}}
+        },
+        "on_error": ["AltarRunFailed"]
+    },
+
+    "AltarRunFailed": {
+        "action": "DoNothing",
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">精灵祭坛任务未完成，请检查当前界面与任务日志</span>"}
+    },
+
+    "OCR_AltarLobbyArena": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 420, 290, 460], "expected": "^竞技场$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarLobbyServices": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 420, 290, 460], "expected": "^(?:召唤|商店)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarLobbyAnchors": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_AltarLobbyArena", "OCR_AltarLobbyServices"]}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarLobby": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_AltarLobbyAnchors", "OCR_AltarHomeBattle"]}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarHomeBattle": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 390, 290, 270], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarBattleMenu": {
+        "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarNormalTab": {
+        "recognition": {"type": "OCR", "param": {"roi": [30, 130, 320, 90], "expected": "^一般$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarBattleEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^精灵祭坛$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarHeader": {
+        "recognition": {"type": "OCR", "param": {"roi": [20, 10, 420, 300], "expected": "^精灵祭坛$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarList": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_AltarHeader", "OCR_AltarTypeEntry"]}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarTypeEntry": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1530, 170, 380, 900],
+                "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)(?:(?:精灵)?祭坛)?|(?:精灵)?祭坛\\s*[:：]?\\s*(?:暗黑|火焰|寒气|自然|光明))(?:\\s*[:：·-]?\\s*(?:今日开放|已开放|开放中|未开放|未解锁|已关闭|锁定))?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarRowOpen": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1530, 170, 380, 900],
+                "expected": "(?:^|祭坛|暗黑|火焰|寒气|自然|光明)\\s*[:：·-]?\\s*(?:今日开放|已开放|开放中|剩余开放时间)(?:$|\\s|[:：0-9])"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarRowUnavailable": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1530, 170, 380, 900],
+                "expected": "未开放|未开启|未解锁|已关闭|关闭中|锁定|后开放|后开启|付费开启|消耗.{0,12}(?:天空石|生命之叶|叶子)"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarPanelOwner": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1130, 100, 390, 180],
+                "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)(?:精灵)?祭坛|(?:精灵)?祭坛\\s*[:：]?\\s*(?:暗黑|火焰|寒气|自然|光明))$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarDifficultyRow": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1130, 190, 390, 720], "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)?(?:精灵)?祭坛\\s*)?(?:初级|中级|上级|地狱级)$"}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarClosedPopup": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [500, 265, 920, 365],
+                "expected": "祭坛.{0,16}(?:未开放|未开启|未解锁|已关闭|锁定)|(?:未开放|未开启|未解锁|已关闭|锁定)的?祭坛|^(?:(?:今日|今天|当前|暂时|尚)?未开放|尚未开启|未解锁|锁定)[！!。]?$|(?:开启|解锁).{0,15}(?:祭坛|天空石|生命之叶|叶子)|(?:天空石|生命之叶|叶子).{0,16}(?:开启|解锁)"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarPrepTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [60, 10, 260, 80], "expected": "^准备战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarPrepType": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1320, 90, 570, 160],
+                "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)(?:(?:精灵)?祭坛)?|(?:精灵)?祭坛\\s*[:：]?\\s*(?:暗黑|火焰|寒气|自然|光明))(?:\\s*[-—·:：]?\\s*(?:精灵祭坛\\s*)?(?:中级|上级|地狱级))?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarPrepDifficulty": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1350, 155, 540, 90], "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)?(?:精灵)?祭坛\\s*)?(?:初级|中级|上级|地狱级)$"}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarPrep": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_AltarPrepTitle", "OCR_AltarPrepType"]}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarQuickBattle": {
+        "recognition": {"type": "OCR", "param": {"roi": [1420, 930, 400, 120], "expected": "^快速战斗$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarStartButton": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1420, 930, 440, 120], "expected": "^(?:战斗开始|开始战斗)(?:\\s*[×xX]?\\s*\\d+)?$"}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AltarReturned": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_AltarList", "OCR_AltarPrep"]}},
+        "action": "DoNothing"
+    },
+
+    "AltarClickMatch": {
+        "action": {"type": "Click", "param": {"target": true}}
+    },
+
+    "AltarToggleNormalBattle": {
+        "action": {"type": "Click", "param": {"target": [1855, 975, 1, 1]}}
+    },
+
+    "AltarScrollTypesDown": {
+        "action": {"type": "Swipe", "param": {"begin": [1720, 860, 1, 1], "end": [1720, 320, 1, 1], "duration": 400}}
+    },
+
+    "AltarScrollTypesUp": {
+        "action": {"type": "Swipe", "param": {"begin": [1720, 320, 1, 1], "end": [1720, 860, 1, 1], "duration": 400}}
+    }
+}
