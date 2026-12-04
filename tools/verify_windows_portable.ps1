@@ -7,8 +7,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 $source = (Resolve-Path -LiteralPath $PackagePath).Path
-$scratch = Join-Path ([IO.Path]::GetTempPath()) ('m7a-portable-test-' + [Guid]::NewGuid().ToString('N'))
+# Upstream MFAAvalonia refuses to start from the Windows temp directory.
+$testRoot = Split-Path -Parent $source
+$scratch = Join-Path $testRoot ('m7a-portable-test-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $scratch
 $app = $null
 $envNames = @('PATH', 'DOTNET_ROOT', 'DOTNET_ROOT_X64', 'PYTHONHOME', 'PYTHONPATH', 'M7A_PYTHON')
@@ -27,7 +30,8 @@ try {
         }
     }
     $appDir = Join-Path $scratch 'M7A Windows x64'
-    Copy-Item -LiteralPath $source -Destination $appDir -Recurse
+    & robocopy.exe $source $appDir /E /MT:8 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+    if ($LASTEXITCODE -ge 8) { throw 'Could not copy the package into the Windows test directory.' }
     $interface = Get-Content -LiteralPath (Join-Path $appDir 'interface.json') -Raw | ConvertFrom-Json
     if ($interface.agent.child_exec -ne './python/python.exe' -or
         @($interface.task).Count -ne 1 -or $interface.task[0].entry -ne 'SecretShop') {
@@ -59,13 +63,13 @@ try {
 
     $python = Join-Path $appDir 'python\python.exe'
     $probe = @'
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 import cv2
 import jsonc
 import maa
-import main
 from maa.agent_client import AgentClient
 from maa.resource import Resource
 from maa.toolkit import Toolkit
@@ -75,13 +79,14 @@ site = root / "python" / "Lib" / "site-packages"
 assert sys.flags.isolated
 for module in (cv2, jsonc, maa):
     assert Path(module.__file__).resolve().is_relative_to(site), module.__file__
-assert Path(main.__file__).resolve() == root / "agent" / "main.py"
+agent_script = root / "agent" / "main.py"
+assert Path(importlib.util.find_spec("main").origin).resolve() == agent_script
 Toolkit.init_option(str(root))
 resource = Resource()
 client = AgentClient()
 client.bind(resource)
 client.set_timeout(7000)
-with subprocess.Popen([sys.executable, main.__file__, client.identifier], cwd=root) as agent:
+with subprocess.Popen([sys.executable, str(agent_script), client.identifier], cwd=root) as agent:
     try:
         assert client.connect(), "Could not connect to the packaged Agent"
         assert "secret_shop_core" in client.custom_action_list, client.custom_action_list
@@ -116,6 +121,7 @@ print(f"Embedded Python {sys.version.split()[0]} loaded the packaged Agent and c
         Start-Sleep -Milliseconds 500
     }
     if (-not $started) {
+        Write-Host "MFAAvalonia window: $($app.MainWindowTitle)"
         Get-ChildItem -LiteralPath $logDir -Filter '*.log' -File -ErrorAction SilentlyContinue |
             ForEach-Object { Get-Content -LiteralPath $_.FullName -Tail 12 }
         throw 'MFAAvalonia did not initialize from the standalone package.'
@@ -128,9 +134,8 @@ print(f"Embedded Python {sys.version.split()[0]} loaded the packaged Agent and c
     foreach ($name in $envNames) {
         [Environment]::SetEnvironmentVariable($name, $oldEnv[$name], 'Process')
     }
-    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
-    if ([IO.Path]::GetDirectoryName($resolvedScratch) -eq $tempRoot.TrimEnd('\') -and
+    if ([IO.Path]::GetDirectoryName($resolvedScratch) -eq $testRoot -and
         [IO.Path]::GetFileName($resolvedScratch) -like 'm7a-portable-test-*') {
         Remove-Item -LiteralPath $resolvedScratch -Recurse -Force
     }
