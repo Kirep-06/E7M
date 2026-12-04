@@ -1,0 +1,251 @@
+// 亚服简中 1920×1080。支线身份、关卡和开战按钮在同一帧核对。
+{
+    "SideStoryDaily": {
+        "action": "DoNothing",
+        "timeout": 8000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "SideStoryRun"
+        ],
+        "on_error": ["SideStoryFailed"]
+    },
+    "SideStoryRun": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "side_story_core",
+                "custom_action_param": {
+                    "mode": "epilogue",
+                    "difficulty": "auto",
+                    "max_runs": 10,
+                    "refill_mode": "none",
+                    "stop_on_full_bag": true,
+                    "pet_repeat": false
+                }
+            }
+        },
+        "on_error": ["SideStoryFailed"]
+    },
+    "SideStoryFailed": {
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">支线连刷未完成，请查看任务日志</span>"
+        }
+    },
+
+    "OCR_SideStoryHomeBattle": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 400, 290, 200], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryHomeAdventure": {
+        "recognition": {"type": "OCR", "param": {"roi": [1560, 180, 350, 200], "expected": "^(?:Episode|冒险)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryShortcut": {
+        "recognition": {"type": "OCR", "param": {"roi": [1050, 155, 860, 750], "expected": "^支线故事$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryBattleMenu": {
+        "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryAdventureHeader": {
+        "recognition": {"type": "OCR", "param": {"roi": [40, 0, 420, 120], "expected": "^(?:Episode(?:\\s*\\d+)?|冒险)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryBattleMenuEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^支线故事$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryHeader": {
+        "recognition": {"type": "OCR", "param": {"roi": [35, 0, 440, 125], "expected": "^支线故事$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryEpilogueEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [70, 140, 1780, 785], "expected": "^(?:未记载的故事|后记)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryEpilogueTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [35, 0, 650, 175], "expected": "^(?:Episode(?:\\s*\\d+)?|未记载的故事|后记)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryTeamTab": {
+        "recognition": {"type": "OCR", "param": {"roi": [0, 100, 260, 110], "expected": "^(?:Episode|支线故事|冒险|未记载的故事|后记)\\s*\\d*队$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStorySelectTeam": {
+        "recognition": {"type": "OCR", "param": {"roi": [1400, 915, 480, 145], "expected": "^选择队伍$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryQuickBattle": {
+        "recognition": {"type": "OCR", "param": {"roi": [1420, 925, 420, 130], "expected": "^快速战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryRegionDiff": {
+        "recognition": {"type": "OCR", "param": {"roi": [15, 140, 290, 720], "expected": "^(?:普通|困难|地狱)(?:难度|级)?$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryFirstStage": {
+        "recognition": {"type": "OCR", "param": {"roi": [100, 175, 1650, 730], "expected": "^1(?:[.．、]\\s*\\D.+)?$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryIdentity": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1190, 85, 680, 250],
+                "expected": "^(?:未记载的故事|后记|支线故事|冒险)(?:\\s*[-—:：]\\s*\\S.*)?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryStageTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1190, 85, 680, 280],
+                "expected": "^(?:关卡\\s*)?[1-9]\\d?(?:\\s*[-–－]\\s*[1-9]\\d?)?(?:[.．、:：]\\s*|\\s+)\\D.+$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryPrepareButton": {
+        "recognition": {"type": "OCR", "param": {"roi": [1340, 815, 550, 245], "expected": "^准备战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryStagePanel": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_SideStoryStageTitle", "OCR_SideStoryPrepareButton"], "box_index": 1}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryPrepTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [55, 5, 300, 100], "expected": "^准备战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryStart": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1420, 925, 455, 135],
+                "expected": "^(?:战斗开始|开始战斗|开始|出战)(?:\\s*[×xX]?\\s*\\d+)?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryReturned": {
+        "recognition": {
+            "type": "Or",
+            "param": {"any_of": ["OCR_SideStoryPrepTitle", "OCR_SideStoryStagePanel", "OCR_SideStoryEpilogueTitle"]}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStoryDifficultyPickerTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [480, 210, 960, 230], "expected": "^(?:请选择难度|选择难度|难度选择)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryDifficultyOption": {
+        "recognition": {"type": "OCR", "param": {"roi": [455, 400, 1010, 415], "expected": "^(?:普通|困难|地狱)(?:难度|级)?$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryDifficultyControl": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1280, 205, 595, 340],
+                "expected": "^(?:选择难度|难度选择|(?:(?:当前)?难度\\s*[:：]?\\s*)?(?:普通|困难|地狱)(?:难度|级)?)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStorySkip": {
+        "recognition": {"type": "OCR", "param": {"roi": [1590, 0, 325, 155], "expected": "^(?:跳过(?:剧情|故事)?|(?i:SKIP))$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStorySkipPrompt": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [485, 265, 950, 350],
+                "expected": "(?:是否|确定|确认|要)\\s*(?:要)?跳过(?:当前|本段)?(?:剧情|故事|对话)"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStorySkipConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [900, 550, 475, 245], "expected": "^(?:确定|确认|跳过(?:剧情|故事|对话)?)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryPreparePrompt": {
+        "recognition": {"type": "OCR", "param": {"roi": [550, 240, 820, 170], "expected": "^准备战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryPrepareContinue": {
+        "recognition": {"type": "OCR", "param": {"roi": [900, 550, 475, 245], "expected": "^准备战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryPrepareConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [900, 550, 475, 245], "expected": "^(?:准备战斗|开始战斗|战斗开始|确定|确认)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryClearBanner": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {"recognition": {"type": "OCR", "param": {"roi": [600, 550, 720, 160], "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|DEFEAT|胜利|失败)$"}}},
+                    {"recognition": {"type": "OCR", "param": {"roi": [260, 760, 1400, 160], "expected": "^关卡任务$"}}}
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryBattleControls": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1360, 5, 555, 245],
+                "expected": "^(?:自动战斗|关闭自动战斗|开启自动战斗|暂停|(?i:AUTO))$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_SideStoryBattleStarted": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "Find_BattlePauseIcon",
+                    "OCR_BattleWaveCounter",
+                    "OCR_BattlePetProgress",
+                    "OCR_SideStoryBattleControls",
+                    "Find_BattleFieldIcon"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "SideStoryClickText": {
+        "action": {"type": "Click", "param": {"target": true}}
+    },
+    "SideStoryClickIcon": {
+        "action": {"type": "Click", "param": {"target": true}}
+    },
+    "SideStoryToggleNormalBattle": {
+        "action": {"type": "Click", "param": {"target": [1855, 975, 1, 1]}}
+    },
+    "SideStoryClickBattleCard": {
+        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}}
+    }
+}
