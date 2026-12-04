@@ -165,18 +165,21 @@ class AltarPreparation:
                     print(f"[Altar] {name}祭坛今日未开放或处于锁定状态")
                     break
 
-                # 只有同一行的正向开放文案才允许点击。仅有属性名称时无法排除图标锁定。
-                if self._ocr("OCR_AltarRowOpen", image, roi=roi):
-                    return name, box
+                # 未命中锁定/未开放提示即视为可进入祭坛（新版开放卡片无独立“今日开放”文案，仅位于可进入区域）。
+                return name, box
         return None
 
     def _difficulty_row(self, image, selected):
+        expected = rf"^{selected}(?:精灵)?祭坛\s*{self.difficulty}$"
+        row = self._ocr("OCR_AltarDifficultyRow", image, expected=expected)
+        if row is not None:
+            return row
         owner = matched_text(self.ui.recognize("OCR_AltarPanelOwner", image))
         element = ELEMENT_RE.search(owner)
         if element is None or element.group() != selected:
             return None
-        expected = rf"^(?:精灵祭坛\s*)?{self.difficulty}$"
-        return self._ocr("OCR_AltarDifficultyRow", image, expected=expected)
+        fallback = rf"^(?:精灵祭坛\s*)?{self.difficulty}$"
+        return self._ocr("OCR_AltarDifficultyRow", image, expected=fallback)
 
     def _unavailable(self):
         if len(self.candidates) == 1:

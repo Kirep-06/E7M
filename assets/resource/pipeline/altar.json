@@ -31,8 +31,27 @@
                 "box_index": 1
             }
         },
-        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, -35, 0, 0]}},
+        "action": {"type": "Click", "param": {"target": true}},
         "timeout": 12000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "AltarRun",
+            "AltarOpenList",
+            "AltarSelectNormalTab"
+        ],
+        "on_error": ["AltarNavFailed"]
+    },
+
+    "AltarSelectNormalTab": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_AltarBattleMenu", "OCR_AltarNormalTab"], "box_index": 1}
+        },
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 500,
+        "max_hit": 2,
+        "timeout": 8000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -138,6 +157,11 @@
         "action": "DoNothing"
     },
 
+    "OCR_AltarNormalTab": {
+        "recognition": {"type": "OCR", "param": {"roi": [30, 130, 320, 90], "expected": "^一般$"}},
+        "action": "DoNothing"
+    },
+
     "OCR_AltarBattleEntry": {
         "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^精灵祭坛$"}},
         "action": "DoNothing"
@@ -203,7 +227,7 @@
     "OCR_AltarDifficultyRow": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [1130, 190, 390, 720], "expected": "^(?:精灵祭坛\\s*)?(?:中级|上级|地狱级)$"}
+            "param": {"roi": [1130, 190, 390, 720], "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)?(?:精灵)?祭坛\\s*)?(?:初级|中级|上级|地狱级)$"}
         },
         "action": "DoNothing"
     },
@@ -238,7 +262,7 @@
     "OCR_AltarPrepDifficulty": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [1320, 90, 570, 160], "expected": "^(?:精灵祭坛\\s*)?(?:中级|上级|地狱级)$"}
+            "param": {"roi": [1350, 155, 540, 90], "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)?(?:精灵)?祭坛\\s*)?(?:初级|中级|上级|地狱级)$"}
         },
         "action": "DoNothing"
     },
