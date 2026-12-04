@@ -712,14 +712,14 @@ class ArenaCore(CustomAction):
         super().__init__()
         self._bought = False   # 是否已用友情点购买过额外次数
         self._stop_flag = False  # 正常终止标记（第二次弹购买窗时置位）
-        self._net_guard = _NetGuard(min_interval=3.0)
+        self._net_guard = _NetGuard(min_interval=8.0)
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         max_rounds = param.get("max_rounds", 20)
         self._stop_flag = False
         self._bought = False
-        self._net_guard = _NetGuard(min_interval=3.0)
+        self._net_guard = _NetGuard(min_interval=8.0)
         done = 0  # 实际完成的场数
         reentries = 0
         max_reentries = 3
@@ -740,16 +740,19 @@ class ArenaCore(CustomAction):
 
                     try:
                         print(f"[Arena] 本场尝试 {attempt}/3：等待回到 NPC 对战页...")
-                        if not self._wait_list_ready(context, 8):
+                        ready = self._wait_list_ready(context, 8)
+                        if ready == "prepare":
+                            print("[Arena] 已处于战斗准备页，直接衔接出战")
+                        elif ready is None:
                             if self._stop_flag:
                                 break  # 第二次购买窗 → 正常终止
                             print("[Arena] 未检测到 NPC 对战页（加载/过渡中），稍候重试")
-                            time.sleep(0.5)
+                            time.sleep(0.25)
                             continue
-
-                        if not self._challenge(context):
-                            print("[Arena] 发起挑战失败，重试本场")
-                            continue
+                        else:
+                            if not self._challenge(context, ready):
+                                print("[Arena] 发起挑战失败，重试本场")
+                                continue
 
                         # 点完挑战 → 完整战斗流程（扫荡 或 真实战斗+自动战斗）
                         result = self._one_fight(context)
@@ -794,73 +797,88 @@ class ArenaCore(CustomAction):
             if self._on_list_page(context, img):
                 return True
             if _find_and_click(context, "Find_RankClose", img):
-                time.sleep(0.8)
+                time.sleep(0.35)
                 continue
             if _find_and_click(context, "Find_NpcSwitch", img):
-                time.sleep(1.5)
+                time.sleep(0.4)
                 continue
             if _find_and_click(context, "Find_NormalArenaEntry", img):
-                time.sleep(1.2)
+                time.sleep(0.4)
                 continue
             if _check_visible(context, "HomeFlag", img) and _find_and_click(
                 context, "Find_ArenaIcon", img
             ):
-                time.sleep(1.5)
+                time.sleep(0.4)
                 continue
             if self._net_guard.check_or_raise(context, img, expected_node="HomeFlag"):
                 continue
-            time.sleep(0.5)
+            time.sleep(0.25)
         return False
 
     # ── 列表页就绪 / 发起挑战 ──
 
-    def _wait_list_ready(self, context: Context, timeout_s: float) -> bool:
-        """等 NPC 对战列表页就绪。
-        单看挑战按钮不可靠——按钮随页面先渲染,列表数据还在刷新时点它会无效。
-        改用页面强标志 npc 切换按钮(只有 NPC 对战页有它)+ 挑战按钮双信号,
-        连续 2 帧稳定 + 缓冲后才放行,保证点下去的时机不会太早。"""
+    def _wait_list_ready(
+        self, context: Context, timeout_s: float
+    ) -> tuple[int, int, int, int] | str | None:
+        """等 NPC 对战列表页就绪，返回 Find_ArenaConfirm 的识别框；
+        若当前已在准备页（前次挑战延迟切入）则返回 'prepare' 直接衔接。
+        用切换按钮 + 挑战按钮双信号连续 2 帧确认页面稳定，避免列表卡片尚未就位就误点。"""
         ok = 0
-        deadline = time.time() + timeout_s
-        while time.time() < deadline:
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
             if context.tasker.stopping:
-                return False
+                return None
             img = _screencap(context)
-            # 上限弹窗兜底:列表页被挡无法就绪时 → 点取消直接结束
-            if self._handle_limit_popup(context, img):
-                return False
-            if _check_visible(context, "Find_NpcSwitch", img) and \
-                    _check_visible(context, "Find_ArenaConfirm", img):
-                ok += 1
-                if ok >= 2:  # 连续 2 帧 ≈ 1s,画面稳定不是动画瞬闪
-                    time.sleep(0.5)  # 列表卡片就位缓冲
-                    return True
-            else:
-                ok = 0
-                if self._net_guard.check_or_raise(context, img, expected_node="Find_NpcSwitch"):
+            # 先判列表页双信号（~14ms），命中则无需扫购旗上限弹窗
+            if _check_visible(context, "Find_NpcSwitch", img):
+                confirm_box = _find_box(context, "Find_ArenaConfirm", img)
+                if confirm_box is not None:
+                    ok += 1
+                    if ok >= 3:  # 连续 3 帧 (~0.36s) 确保结算后列表卡片刷新就位，避免点选 NPC 落空重试
+                        return confirm_box
+                    time.sleep(0.12)
                     continue
-            time.sleep(0.5)
-        return False
+            ok = 0
+            # 非列表页时检查上限弹窗 / 残留结算弹窗 / 准备页衔接
+            if self._handle_limit_popup(context, img):
+                return None
+            if _check_visible(context, "Find_SweepResult", img):
+                self._confirm_sweep_result(context, img)
+                continue
+            if _check_visible(context, "Find_SweepBtn", img) or \
+                    _check_visible(context, "Find_BattleStartBtn", img):
+                return "prepare"
+            if self._net_guard.check_or_raise(context, img, expected_node="Find_NpcSwitch"):
+                continue
+            time.sleep(0.15)
+        return None
 
-    def _challenge(self, context: Context) -> bool:
+    def _challenge(
+        self,
+        context: Context,
+        confirm_box: tuple[int, int, int, int] | None = None,
+    ) -> bool:
         """固定点选 NPC 槽位，再点确定挑战。返回 False 表示本场无法开始。"""
-        img = _screencap(context)
-        if not _check_visible(context, "Find_ArenaConfirm", img):
-            return False
+        if confirm_box is None:
+            img = _screencap(context)
+            if not _check_visible(context, "Find_ArenaConfirm", img):
+                return False
 
         print(f"[Arena] 固定点击 NPC 槽位 ({ARENA_NPC_SLOT_X}, {ARENA_NPC_SLOT_Y})")
         context.tasker.controller.post_click(ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y).wait()
-        time.sleep(0.5)
+        time.sleep(0.18)
 
-        # 点确定挑战（点击后可能触发购买窗/装备提示,由 _one_fight 处理）
+        # 点确定挑战（点击后可能触发购买窗/装备提示，由 _one_fight 处理）
         img = _screencap(context)
         if _find_and_click(context, "Find_ArenaConfirm", img):
             return True
 
-        # 选中动画/列表仍在加载 → 等待重试
-        for _ in range(6):  # ~3 秒
+        # 选中动画/列表仍在加载 → 短轮询等待重试
+        deadline = time.monotonic() + 2.7
+        while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
-            time.sleep(0.5)
+            time.sleep(0.15)
             img = _screencap(context)
             if _find_and_click(context, "Find_ArenaConfirm", img):
                 return True
@@ -877,37 +895,58 @@ class ArenaCore(CustomAction):
         print("[Arena] 购买次数已达上限 → 点取消,结束挑战")
         _find_and_click(context, "Find_BuyCancelBtn", img)
         self._stop_flag = True
-        time.sleep(0.8)
+        time.sleep(0.35)
         return True
 
-    def _handle_buy_popup(self, context: Context) -> bool:
+    def _handle_buy_popup(
+        self, context: Context, img=None, limit_checked: bool = False
+    ) -> bool:
         """处理购买旗帜弹窗。返回 False = 应结束任务。
         弹窗有两种状态,以"购买次数上限"提示图判断还能不能买：
           - 上限提示可见 → 友情点购买次数已用完 → 点取消键回到
             NPC 列表页 → 结束（挑战次数 + 购买次数都耗尽,任务完成）
-          - 无上限提示 → 点购买键用友情点买一次额外次数（+5）
+          - 无上限提示 → 仅认 Find_BuyFlagBtn 点击购买额外次数（+5），
+            未确认点中购买键绝不置位 _bought 也不盲点其他按钮。
         """
-        img = _screencap(context)
+        if img is None:
+            img = _screencap(context)
+            limit_checked = False
 
         # 购买次数已达上限 → 点取消,回列表页后结束任务
-        if self._handle_limit_popup(context, img):
+        if not limit_checked and self._handle_limit_popup(context, img):
             return False
 
-        # 兜底保险：没显示上限提示但本会话已买过（理论上不会同时出现）
+        # 兜底保险：没显示上限提示但本会话已买过
         if self._bought:
             print("[Arena] 额外次数已购买过,再次弹购买窗 → 点取消结束")
             _find_and_click(context, "Find_BuyCancelBtn", img)
             self._stop_flag = True
-            time.sleep(0.8)
+            time.sleep(0.35)
             return False
 
         clicked = _find_and_click(context, "Find_BuyFlagBtn", img)
         if not clicked:
-            # 兜底：尝试通用确认按钮
-            _find_and_click(context, "Find_EquipTipConfirm", img)
+            for _ in range(2):
+                if context.tasker.stopping:
+                    return False
+                time.sleep(0.15)
+                img = _screencap(context)
+                if self._handle_limit_popup(context, img):
+                    return False
+                if _find_and_click(context, "Find_BuyFlagBtn", img):
+                    clicked = True
+                    break
+
+        if not clicked:
+            print("[Arena] 未识别到购旗按钮 → 点取消结束，避免误点")
+            _find_and_click(context, "Find_BuyCancelBtn", img)
+            self._stop_flag = True
+            time.sleep(0.35)
+            return False
+
         self._bought = True
         print("[Arena] 友情点购买额外挑战次数 → 进入战斗")
-        time.sleep(0.8)
+        time.sleep(0.35)
         return True
 
     def _handle_equip_tip(self, context: Context, img) -> bool:
@@ -915,7 +954,7 @@ class ArenaCore(CustomAction):
         if not _find_and_click(context, "Find_EquipTipConfirm", img):
             return False
         print("[Arena] 未配戴装备提示弹窗 → 点击不再显示")
-        time.sleep(0.5)
+        time.sleep(0.25)
         return True
 
     def _one_fight(self, context: Context) -> str:
@@ -923,105 +962,145 @@ class ArenaCore(CustomAction):
           'ok'    本场完成（扫荡结算 或 真实战斗自动打完）
           'retry' 挑战未生效/画面异常,应回到列表页重新点（主循环接手）
           'stop'  第二次购买窗/停止信号 → 终止全部
-
-        点挑战后可能出现的画面：
-          - 弹窗：购买旗帜（挑战次数用尽）/ 装备提示（每日首次）
-          - 准备页主按钮：有扫荡次数 → 扫荡键(点后秒结算)；
-            无扫荡次数(每日 10 次用尽) → "战斗开始"键 → 进真实战斗
-        弹窗全排除仍能看到 npc 切换按钮 = 挑战点击没生效、
-        画面还停在 NPC 列表页 → 连续 3 帧确认后快速返回 'retry',
-        主循环重新点 NPC,不等满超时——"点快了"时的快速自救路径。
         """
-        on_list = 0  # 连续观测到"停在列表页"的帧数
-        for _ in range(32):  # 32 × 0.25s ≈ 8s
+        on_list_since = None  # 连续观测到"仍停在可点列表页"的起始时刻
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return "stop"
             img = _screencap(context)
 
-            # 购买次数上限弹窗（样式不同需独立识别,优先级最高）
+            # 弹窗优先检查（小 ROI 成本极低，避免遮挡底层按钮造成误点）
             if self._handle_limit_popup(context, img):
                 return "stop"
 
-            # 购买旗帜弹窗（扫荡/真实战斗前都可能弹）
             if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context):
+                if not self._handle_buy_popup(context, img, limit_checked=True):
                     return "stop"
-                on_list = 0
+                on_list_since = None
                 continue
 
-            # 装备提示弹窗（每日首次,直接匹配限定 ROI 的"不再显示"按钮）
             if self._handle_equip_tip(context, img):
-                on_list = 0
+                on_list_since = None
                 continue
 
-            # 扫荡键在 → 扫荡路径（秒结算）
-            if _check_visible(context, "Find_SweepBtn", img):
-                return self._fight_sweep(context)
+            # 扫荡键在 → 复用当前帧识别框直接点击，避免 _fight_sweep 重复截屏识别
+            sweep_box = _find_box(context, "Find_SweepBtn", img)
+            if sweep_box is not None:
+                print("[Arena] 扫荡作战")
+                _click_box(context, sweep_box)
+                return self._fight_sweep(context, clicked=True)
 
-            # 战斗开始键在（扫荡次数用尽）→ 真实战斗路径
-            if _check_visible(context, "Find_BattleStartBtn", img):
+            # 战斗开始键在（扫荡次数用尽）→ 直接点击进真实战斗
+            start_box = _find_box(context, "Find_BattleStartBtn", img)
+            if start_box is not None:
                 print("[Arena] 扫荡次数用尽 → 点战斗开始,进真实战斗")
-                if not _find_and_click(context, "Find_BattleStartBtn", img):
-                    continue  # 按钮动画帧没点上 → 下一帧再试
+                _click_box(context, start_box)
                 return self._fight_real(context)
 
-            # 无弹窗无主按钮仍见切换钮 → 挑战未生效,还停在列表页
-            if _check_visible(context, "Find_NpcSwitch", img):
-                on_list += 1
-                if on_list >= 3:  # 连续 ~0.75s,过滤弹窗关闭等动画帧
+            # 仅当切换钮与挑战钮同时存在并持续 >= 2.2s，才判定点击未生效需快速重试；
+            # 若挑战钮已消失说明正在切页，继续等准备页出现即可。
+            if self._on_list_page(context, img):
+                now = time.monotonic()
+                if on_list_since is None:
+                    on_list_since = now
+                elif now - on_list_since >= 2.2:
                     print("[Arena] 挑战未生效仍停在列表页,快速重试")
                     return "retry"
             else:
-                on_list = 0
+                on_list_since = None
                 if self._net_guard.check_or_raise(context, img):
                     continue
 
-            time.sleep(0.25)
+            time.sleep(0.12)
         print("[Arena] 点挑战后 ~8s 未出现主按钮/弹窗,重试本场")
         return "retry"
 
     # ── 扫荡路径 / 真实战斗路径 ──
 
-    def _fight_sweep(self, context: Context) -> str:
-        """扫荡路径：点扫荡键 → 等结算弹窗 → 关闭（回列表由下一轮把关）。"""
-        print("[Arena] 扫荡作战")
-        img = _screencap(context)
-        if not _find_and_click(context, "Find_SweepBtn", img):
-            for _ in range(20):  # ~10s 等待按钮可点
+    def _confirm_sweep_result(self, context: Context, img) -> bool:
+        """点击扫荡结算确认按钮并核实结算弹窗确实关闭；
+        弹窗刚出现时先留 0.30s 入场动画窗口避免首击被吞，若 0.45s 后仍未消失则自动补点。"""
+        time.sleep(0.30)
+        deadline = time.monotonic() + 4.0
+        cur = _screencap(context)
+        if not _check_visible(context, "Find_SweepResult", cur):
+            return True
+        clicked_at = None
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+            if clicked_at is None:
+                if _find_and_click(context, "Find_SweepConfirm", cur):
+                    clicked_at = time.monotonic()
+            else:
+                if not _check_visible(context, "Find_SweepResult", cur):
+                    return True
+                if time.monotonic() - clicked_at >= 0.45:
+                    if _find_and_click(context, "Find_SweepConfirm", cur):
+                        clicked_at = time.monotonic()
+            time.sleep(0.15)
+            cur = _screencap(context)
+            if clicked_at is None and not _check_visible(context, "Find_SweepResult", cur):
+                return True
+        return False
+
+    def _fight_sweep(self, context: Context, clicked: bool = False) -> str:
+        """扫荡路径：点扫荡键 → 等结算弹窗 → 确认点中关闭按钮后返回。"""
+        if not clicked:
+            print("[Arena] 扫荡作战")
+            btn_deadline = time.monotonic() + 8.0
+            while time.monotonic() < btn_deadline:
                 if context.tasker.stopping:
                     return "stop"
-                time.sleep(0.5)
                 img = _screencap(context)
                 if _find_and_click(context, "Find_SweepBtn", img):
                     break
+                time.sleep(0.15)
             else:
                 print("[Arena] 找不到扫荡按钮,重试本场")
                 return "retry"
 
-        # 等扫荡结算弹窗并关闭（点扫荡后可能弹出购买旗帜/次数上限/未配戴装备提示）
-        for _ in range(60):  # 60 × 0.3s ≈ 30s（扫荡通常瞬时完成）
+        # 等扫荡结算弹窗并关闭（点扫荡后 2.2s 内保留弹窗优先检查，进入结算动画期后聚焦结算弹窗）
+        sweep_start = time.monotonic()
+        deadline = sweep_start + 20.0
+        while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return "stop"
-            time.sleep(0.3)
+            time.sleep(0.15)
             img = _screencap(context)
-            if self._handle_limit_popup(context, img):
-                return "stop"
-            if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context):
+            elapsed = time.monotonic() - sweep_start
+            if elapsed < 2.2 or not _check_visible(context, "Find_SweepResult", img):
+                if self._handle_limit_popup(context, img):
                     return "stop"
-                # 购旗后若留在准备页而非自动开打,补点一次扫荡键
-                img_after = _screencap(context)
-                if _check_visible(context, "Find_SweepBtn", img_after):
-                    _find_and_click(context, "Find_SweepBtn", img_after)
-                continue
-            if self._handle_equip_tip(context, img):
-                continue
+                if _check_visible(context, "Find_BuyFlagPopup", img):
+                    if not self._handle_buy_popup(context, img, limit_checked=True):
+                        return "stop"
+                    # 等购旗弹窗收起，准备页恢复后补点扫荡键。
+                    buy_deadline = time.monotonic() + 3.0
+                    while time.monotonic() < buy_deadline:
+                        if context.tasker.stopping:
+                            return "stop"
+                        img_after = _screencap(context)
+                        if self._handle_limit_popup(context, img_after):
+                            return "stop"
+                        if _check_visible(context, "Find_SweepResult", img_after):
+                            break
+                        if _find_and_click(context, "Find_SweepBtn", img_after):
+                            sweep_start = time.monotonic()
+                            deadline = sweep_start + 20.0
+                            break
+                        time.sleep(0.15)
+                    continue
+                if self._handle_equip_tip(context, img):
+                    sweep_start = time.monotonic()
+                    continue
             if _check_visible(context, "Find_SweepResult", img):
-                time.sleep(0.3)
-                _find_and_click(context, "Find_SweepConfirm", img)
-                print("[Arena] 扫荡结算关闭")
-                time.sleep(1.5)  # 列表刷新缓冲（下一场仍由 _wait_list_ready 把关）
-                return "ok"
+                if self._confirm_sweep_result(context, img):
+                    print("[Arena] 扫荡结算关闭")
+                    return "ok"
+                print("[Arena] 扫荡结算确认暂未命中，继续等待关闭避免重打")
+                continue
             if self._net_guard.check_or_raise(context, img, expected_node="Find_SweepResult"):
                 continue
         print("[Arena] 等待扫荡结算超时,重试本场")
@@ -1033,18 +1112,34 @@ class ArenaCore(CustomAction):
         → 战斗进行中等结束信号 → 处理结算 → 回列表。"""
         # ── 阶段1: 等战场(局内图标),途中弹窗一并处理 ≤25s ──
         in_field = False
-        for _ in range(50):  # 50 × 0.5s = 25s
+        field_deadline = time.monotonic() + 25.0
+        while time.monotonic() < field_deadline:
             if context.tasker.stopping:
                 return "stop"
             img = _screencap(context)
 
-            # 上限弹窗独立识别(优先级最高,样式与可购买弹窗不同)
             if self._handle_limit_popup(context, img):
                 return "stop"
-
             if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context):
+                if not self._handle_buy_popup(context, img, limit_checked=True):
                     return "stop"
+                # 等购旗弹窗收起，仍在准备页时补点战斗开始键。
+                buy_deadline = time.monotonic() + 3.0
+                while time.monotonic() < buy_deadline:
+                    if context.tasker.stopping:
+                        return "stop"
+                    img_after = _screencap(context)
+                    if self._handle_limit_popup(context, img_after):
+                        return "stop"
+                    if _check_visible(context, "Find_InBattleIcon", img_after):
+                        in_field = True
+                        break
+                    if _find_and_click(context, "Find_BattleStartBtn", img_after):
+                        field_deadline = time.monotonic() + 25.0
+                        break
+                    time.sleep(0.15)
+                if in_field:
+                    break
                 continue
             if self._handle_equip_tip(context, img):
                 continue
@@ -1056,39 +1151,37 @@ class ArenaCore(CustomAction):
                 break
             if self._net_guard.check_or_raise(context, img, expected_node="Find_InBattleIcon"):
                 continue
-            time.sleep(0.5)
+            time.sleep(0.25)
         if not in_field:
             print("[Arena] 点战斗开始后 25s 未进入战场,重试本场")
             return "retry"
 
         # ── 阶段2: 点"开始自动战斗"(AI 托管),按钮动画中可重试 ~6s ──
-        for _ in range(6):
+        auto_deadline = time.monotonic() + 6.0
+        while time.monotonic() < auto_deadline:
             if context.tasker.stopping:
                 return "stop"
             img = _screencap(context)
             if _find_and_click(context, "Find_AutoBattleBtn", img):
                 print("[Arena] 已点击开始自动战斗")
                 break
-            time.sleep(1.0)
+            time.sleep(0.35)
         else:
             print("[Arena] 未找到开始自动战斗按钮,仍按战斗流程继续等待")
 
-        # ── 阶段3: 战斗进行中(慢轮询),等结束信号 ≤240s ──
-        # 结束信号：自动战斗完成确认图标 / 局内图标消失 / 直接回列表
+        # ── 阶段3: 战斗进行中(温和轮询),等结束信号 ≤240s ──
         icon_lost = 0
-        fight_deadline = time.time() + 240
-        while time.time() < fight_deadline:
+        fight_deadline = time.monotonic() + 240.0
+        while time.monotonic() < fight_deadline:
             if context.tasker.stopping:
                 return "stop"
-            time.sleep(1.5)
+            time.sleep(1.0)
             img = _screencap(context)
 
-            # 上限弹窗独立识别(战斗结束后若挑战额度也尽可能再弹)
             if self._handle_limit_popup(context, img):
                 return "stop"
-
             if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context):
+                if not self._handle_buy_popup(context, img, limit_checked=True):
                     return "stop"
                 continue
             if self._on_list_page(context, img):
@@ -1104,46 +1197,40 @@ class ArenaCore(CustomAction):
                     icon_lost = 0
                     continue
                 icon_lost += 1
-                if icon_lost >= 2:  # 局内图标消失 ~3s → 战斗结束流程启动
+                if icon_lost >= 3:  # 局内图标消失 ~3s → 战斗结束流程启动
                     print("[Arena] 局内图标消失,等待结算")
                     break
         else:
             print("[Arena] 等待战斗结束超时(240s),重试本场")
             return "retry"
 
-        # ── 阶段4: 结算段(高频轮询):点确认图标/结算弹窗 → 等回列表 ≤60s ──
-        settle_deadline = time.time() + 60
-        while time.time() < settle_deadline:
+        # ── 阶段4: 结算段(短轮询):点确认图标/结算弹窗 → 等回列表 ≤60s ──
+        settle_deadline = time.monotonic() + 60.0
+        while time.monotonic() < settle_deadline:
             if context.tasker.stopping:
                 return "stop"
-            time.sleep(0.5)
+            time.sleep(0.2)
             img = _screencap(context)
 
             if self._on_list_page(context, img):
                 print("[Arena] 结算完毕,已回列表页")
                 return "ok"
-            # 上限弹窗独立识别
             if self._handle_limit_popup(context, img):
                 return "stop"
             if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context):
+                if not self._handle_buy_popup(context, img, limit_checked=True):
                     return "stop"
                 continue
             if self._handle_equip_tip(context, img):
                 continue
-            # 自动战斗完成确认:真实战斗结算(与扫荡弹窗二选一,优先级更高)
-            if _check_visible(context, "Find_AutoDoneConfirm", img):
-                time.sleep(0.3)
-                _find_and_click(context, "Find_AutoDoneConfirm", img)
+            if _find_and_click(context, "Find_AutoDoneConfirm", img):
                 print("[Arena] 自动战斗确认已点击,返回列表页")
-                time.sleep(1.5)
+                time.sleep(0.35)
                 continue
-            # 扫荡同款结算弹窗(兜底兼容)
             if _check_visible(context, "Find_SweepResult", img):
-                time.sleep(0.3)
-                _find_and_click(context, "Find_SweepConfirm", img)
-                print("[Arena] 战斗结算关闭")
-                time.sleep(1.5)
+                if self._confirm_sweep_result(context, img):
+                    print("[Arena] 战斗结算关闭")
+                    time.sleep(0.35)
         print("[Arena] 结算 60s 未见回列表,重试本场")
         return "retry"
 
@@ -1152,34 +1239,96 @@ class ArenaCore(CustomAction):
         return _check_visible(context, "Find_NpcSwitch", img) and \
             _check_visible(context, "Find_ArenaConfirm", img)
 
+    def _arena_subpage_tag(self, context: Context, img) -> str | None:
+        """识别当前处于哪一层可安全返回的竞技场子页面。"""
+        if _check_visible(context, "Find_BuyFlagPopup", img) or \
+                _check_visible(context, "Find_BuyLimitFlag", img):
+            return "buy_popup"
+        if _check_visible(context, "Find_SweepResult", img):
+            return "sweep_result"
+        if _check_visible(context, "Find_SweepBtn", img) or \
+                _check_visible(context, "Find_BattleStartBtn", img):
+            return "prepare"
+        if _check_visible(context, "Find_NpcSwitch", img) or \
+                _check_visible(context, "Find_ArenaConfirm", img):
+            return "npc_list"
+        if _check_visible(context, "Find_NormalArenaEntry", img):
+            return "arena_select"
+        return None
+
     # ── 返回主页 ──
 
     def _back_to_home(self, context: Context):
-        """按一次返回键 → 轮询检测主页最多 ~2.5s，确认已回主页才停；
-        未回主页才按下一次，避免在主页多按弹出"退出游戏"确认框。"""
+        """按返回键逐级回主页：
+        - 命中 HomeFlag 立即停止；
+        - 仅在明确处于可返回子页时才发送 KEY_BACK，未知过渡态只观察不盲按，避免在大厅触发退出框；
+        - 识别到已切至下一层明确子页时立即进入下一次返回，避免每层白等满超时。"""
         print("[Arena] 逐级返回主页...")
         img = _screencap(context)
         if _check_visible(context, "HomeFlag", img):
             return
 
+        cur_tag = self._arena_subpage_tag(context, img)
         for i in range(6):
             if context.tasker.stopping:
                 return
-            context.tasker.controller.post_press_key(KEY_BACK).wait()
-            # 按键后轮询：页面动画/加载需要时间，多截几次确认是否已回主页
-            back_home = False
-            for _ in range(6):  # 6 × 0.4s ≈ 2.5s
+            if _find_and_click(context, "Find_RankClose", img):
+                time.sleep(0.3)
+            elif cur_tag == "buy_popup":
+                _find_and_click(context, "Find_BuyCancelBtn", img)
+                time.sleep(0.25)
+            elif cur_tag == "sweep_result":
+                self._confirm_sweep_result(context, img)
+                time.sleep(0.25)
+            elif cur_tag is not None:
+                context.tasker.controller.post_press_key(KEY_BACK).wait()
+            else:
+                # 未知界面（可能正处于进大厅过渡帧）：只观察不盲按 KEY_BACK
+                obs_deadline = time.monotonic() + 2.0
+                while time.monotonic() < obs_deadline:
+                    if context.tasker.stopping:
+                        return
+                    time.sleep(0.15)
+                    img = _screencap(context)
+                    if _check_visible(context, "HomeFlag", img):
+                        print("[Arena] 已回到主页")
+                        return
+                    cur_tag = self._arena_subpage_tag(context, img)
+                    if cur_tag is not None:
+                        break
+                if cur_tag is None:
+                    print("[Arena] 未知界面且未命中主页，停止发送返回键以防误触退出")
+                    return
+                continue
+
+            press_at = time.monotonic()
+            wait_deadline = press_at + 1.4
+            next_tag = None
+            while time.monotonic() < wait_deadline:
                 if context.tasker.stopping:
                     return
-                time.sleep(0.4)
+                time.sleep(0.15)
                 img = _screencap(context)
                 if _check_visible(context, "HomeFlag", img):
-                    back_home = True
-                    break
-            if back_home:
-                print("[Arena] 已回到主页")
-                return
-            print(f"[Arena] 第 {i + 1} 次返回未到主页，继续")
+                    print("[Arena] 已回到主页")
+                    return
+                elapsed = time.monotonic() - press_at
+                if elapsed >= 0.3:
+                    tag = self._arena_subpage_tag(context, img)
+                    if tag is not None and tag != cur_tag:
+                        next_tag = tag
+                        break
+                    # 超过 0.85s 仍停在同一个明确子页（按键被动画吞掉），提前重试
+                    if elapsed >= 0.85 and tag == cur_tag and cur_tag is not None:
+                        next_tag = tag
+                        break
+            if next_tag is not None:
+                cur_tag = next_tag
+                print(f"[Arena] 第 {i + 1} 次返回到达子页({cur_tag})，继续")
+                continue
+
+            cur_tag = self._arena_subpage_tag(context, img)
+            print(f"[Arena] 第 {i + 1} 次返回后状态({cur_tag or 'unknown'})，继续")
         print("[Arena] 返回键按完仍未检测到主页，可能已停在游戏内某层界面")
 
 
