@@ -1354,6 +1354,19 @@ class SecretShopCore(CustomAction):
     def _network(context: Context, state: _ShopRun, image, *, force=False) -> None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
+        txn = state.pending
+        if txn is not None and txn.kind == "refresh" and txn.confirmed:
+            # 刷新确认已发出。断线弹窗的重试可能再次提交扣款请求。
+            if image is not None and (
+                _check_visible(context, "OCR_NetSystemErrorPopup", image)
+                or _check_visible(context, "OCR_NetInGameDisconnect", image)
+                or _is_login_or_title_state(context, image)
+            ):
+                state.clear_skystones()
+                raise _ShopStop(f"刷新交易 {txn.number} 确认后断线，已停刷，请核对余额")
+            if image is not None and _check_visible(context, "HomeFlag", image):
+                raise _NeedReenterHome()
+            return
         if state.net.check_or_raise(
             context, image, expected_node="Find_ShopRefreshBtn", force=force
         ):
@@ -1820,11 +1833,32 @@ class SecretShopCore(CustomAction):
         x, y, w, h = roi
         return image[y:y + h, x:x + w]
 
-    def _skystone_anchor_moved(self, state: _ShopRun, image) -> bool:
+    def _align_shop_skystones(self, state: _ShopRun, image) -> None:
         if state._skystone_icon_sample is None:
-            return False
+            return
         roi, before = state._skystone_icon_sample
-        return self._distance(before, self._skystone_crop(image, roi)) > 8.0
+        if self._distance(before, self._skystone_crop(image, roi)) <= 8.0:
+            return
+        # 顶栏右对齐，单个数字宽度变化就可能带动晶体平移数像素。
+        x, y, w, h = roi
+        radius = 9
+        search = image[y - radius:y + h + radius, x - radius:x + w + radius]
+        scores = cv2.matchTemplate(search, before, cv2.TM_SQDIFF_NORMED)
+        _, _, (mx, my), _ = cv2.minMaxLoc(scores)
+        dx, dy = mx - radius, my - radius
+        shifted = (x + dx, y + dy, w, h)
+        if self._distance(before, self._skystone_crop(image, shifted)) > 8.0:
+            state.clear_skystones()
+            return
+
+        state._skystone_icon_sample = (shifted, before)
+        if state._skystone_wide_roi != _SHOP_SKYSTONE_DEFAULT_ROI:
+            left, top, width, height = state._skystone_wide_roi
+            state._skystone_wide_roi = (left + dx, top + dy, width - dx, height)
+        if state._skystone_tight_roi is not None:
+            left, top, width, height = state._skystone_tight_roi
+            right = min(left + dx + width, 1452)
+            state._skystone_tight_roi = (left + dx, top + dy, right - left - dx, height)
 
     def _anchor_shop_skystones(
         self, context: Context, state: _ShopRun, image
@@ -1871,8 +1905,7 @@ class SecretShopCore(CustomAction):
     ) -> int | None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
-        if self._skystone_anchor_moved(state, image):
-            state.clear_skystones()
+        self._align_shop_skystones(state, image)
         if state._skystone_wide_roi is None:
             state._skystone_wide_roi = self._anchor_shop_skystones(context, state, image)
 
@@ -1906,7 +1939,9 @@ class SecretShopCore(CustomAction):
         state._skystone_wide_roi = wide
         left, top, width, height = wide
         x, y, w, h = box
-        x0, y0 = max(0, x - 9), max(0, y - 5)
+        # 检测框膨胀可能贴到晶体右缘，紧框收掉加号所在的左上边缘。
+        anchored = wide != _SHOP_SKYSTONE_DEFAULT_ROI
+        x0, y0 = max(6 if anchored else 0, x - 9), max(5 if anchored else 0, y - 5)
         x1, y1 = min(width, x + w + 9), min(height, y + h + 5)
         state._skystone_tight_roi = (left + x0, top + y0, x1 - x0, y1 - y0)
         return amount
@@ -1925,7 +1960,7 @@ class SecretShopCore(CustomAction):
             x, y, w, h = match.box
             if (
                 not _SHOP_SKYSTONE_NUMBER.fullmatch(match.text)
-                or not (2 <= x and x + w <= width - 3 and w > 0 and h > 0)
+                or not (0 <= x and x + w <= width - 3 and w > 0 and h > 0)
             ):
                 continue
             if anchored:
@@ -2257,8 +2292,8 @@ class SecretShopCore(CustomAction):
         if old_shelf.keys() != set(range(_SHOP_SLOT_COUNT)):
             raise _ShopStop("本轮货架覆盖不完整")
         self._clear_view(context, state, bottom)
-        if self._skystone_anchor_moved(state, bottom.image):
-            state.clear_skystones()
+        if state._cached_skystones is not None:
+            self._align_shop_skystones(state, bottom.image)
         if state._cached_skystones is None:
             state._cached_skystones = self._read_shop_skystones(context, state, bottom.image)
         amount = state._cached_skystones
