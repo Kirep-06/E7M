@@ -1,0 +1,53 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt b/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt
+@@ -39,6 +39,8 @@
+     fun MaaAndroidNativeControllerCreate(configJson: String): Pointer?
+
+     fun MaaControllerDestroy(ctrl: Pointer?)
++
++    fun MaaControllerSetOption(ctrl: Pointer?, key: Int, value: Pointer?, valueSize: Long): Byte
+
+     fun MaaControllerAddSink(ctrl: Pointer?, sink: MaaEventCallback?, transArg: Pointer?): Long
+
+@@ -135,6 +137,11 @@ object MaaGlobalOption {
+     const val SAVE_ON_ERROR = 7
+ }
+
++/** MaaCtrlOptionEnum */
++object MaaControllerOption {
++    const val SCREENSHOT_USE_RAW_SIZE = 3
++}
++
+ /** `MaaLoggingLevelEnum` */
+ object MaaLoggingLevel {
+     const val OFF = 0
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+@@ -6,6 +6,7 @@
+ import com.aliothmoon.maafw.constant.DisplayMode
+ import com.aliothmoon.maafw.maa.MaaAgentClientLibrary
+ import com.aliothmoon.maafw.maa.MaaAgentClientLoader
++import com.aliothmoon.maafw.maa.MaaControllerOption
+ import com.aliothmoon.maafw.maa.MaaFrameworkLibrary
+ import com.aliothmoon.maafw.maa.MaaFrameworkLoader
+ import com.aliothmoon.maafw.maa.MaaGlobalOption
+@@ -405,6 +406,17 @@
+             val config = buildControllerConfig(payload, displayId)
+             val ctrl = lib.MaaAndroidNativeControllerCreate(config)
+                 ?: return PrepareFailure.of(PrepareFailureCode.CONTROLLER_CREATE, "MaaAndroidNativeControllerCreate failed: $config")
++            if (payload.displayMode == DisplayMode.BACKGROUND) {
++                // M7A's recognition regions and touch coordinates use the virtual display's native size.
++                val rawSizeSet = Memory(1).use { enabled ->
++                    enabled.setByte(0, 1)
++                    lib.MaaControllerSetOption(ctrl, MaaControllerOption.SCREENSHOT_USE_RAW_SIZE, enabled, 1).toInt() != 0
++                }
++                if (!rawSizeSet) {
++                    lib.MaaControllerDestroy(ctrl)
++                    return PrepareFailure.of(PrepareFailureCode.CONTROLLER_CREATE, "unable to enable raw-size screenshots")
++                }
++            }
+             lib.MaaControllerAddSink(ctrl, eventSink, null)
+             val ctrlId = lib.MaaControllerPostConnection(ctrl)
+             if (ctrlId == INVALID_ID || lib.MaaControllerWait(

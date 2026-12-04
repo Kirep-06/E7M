@@ -33,9 +33,11 @@ try {
     & robocopy.exe $source $appDir /E /MT:8 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw 'Could not copy the package into the Windows test directory.' }
     $interface = Get-Content -LiteralPath (Join-Path $appDir 'interface.json') -Raw | ConvertFrom-Json
-    if ($interface.agent.child_exec -ne './python/python.exe' -or
+    if ($interface.agent.child_exec -ne 'cmd.exe' -or
+        ($interface.agent.child_args -join '|') -ne '/d|/c|.\agent\launch-windows.cmd' -or
+        -not (Test-Path -LiteralPath (Join-Path $appDir 'agent\launch-windows.cmd') -PathType Leaf) -or
         @($interface.task).Count -ne 1 -or $interface.task[0].entry -ne 'SecretShop') {
-        throw 'The package does not use its own Python or has an unexpected list of public tasks.'
+        throw 'The package has an unexpected Windows Agent entry point or list of public tasks.'
     }
 
     $missing = Join-Path $scratch 'missing-runtime'
@@ -64,6 +66,7 @@ try {
     $python = Join-Path $appDir 'python\python.exe'
     $probe = @'
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -80,7 +83,7 @@ from maa.agent_client import AgentClient
 from maa.resource import Resource
 from maa.toolkit import Toolkit
 
-site = root / "python" / "Lib" / "site-packages"
+site = Path(sys.executable).parent / "Lib" / "site-packages"
 assert sys.flags.isolated
 assert not list((site / "maa" / "bin").glob("*.dll")), "MaaFramework DLLs were duplicated"
 assert not list((site / "cv2").glob("opencv_videoio_ffmpeg*_64.dll")), "Unexpected OpenCV video plug-in"
@@ -93,19 +96,38 @@ resource = Resource()
 client = AgentClient()
 client.bind(resource)
 client.set_timeout(7000)
-agent_env = {**os.environ, "MAAFW_BINARY_PATH": str(root / "missing-runtime")}
-with subprocess.Popen([sys.executable, str(agent_script), client.identifier], cwd=root, env=agent_env) as agent:
+entry = json.loads((root / "interface.json").read_text(encoding="utf-8-sig"))["agent"]
+command = [entry["child_exec"], *entry["child_args"], client.identifier]
+agent_env = dict(os.environ)
+if Path(sys.executable).parent.name == "python":
+    agent_env["MAAFW_BINARY_PATH"] = str(root / "missing-runtime")
+with subprocess.Popen(command, cwd=root, env=agent_env) as agent:
     try:
         assert client.connect(), "Could not connect to the packaged Agent"
         assert "secret_shop_core" in client.custom_action_list, client.custom_action_list
     finally:
         client.disconnect()
         if agent.poll() is None:
-            agent.terminate()
-print(f"Embedded Python {sys.version.split()[0]} loaded the packaged Agent and completed its handshake")
+            subprocess.run(["taskkill.exe", "/pid", str(agent.pid), "/t", "/f"], check=False)
+print(f"{sys.executable} loaded the packaged Agent and completed its handshake")
 '@
     & $python -c $probe
     if ($LASTEXITCODE -ne 0) { throw 'The packaged Python or Agent failed its startup check.' }
+
+    if ($Mode -eq 'Conflicting') {
+        $pythonDir = Split-Path -Parent $python
+        $legacyDir = Join-Path $appDir 'legacy-python'
+        Move-Item -LiteralPath $pythonDir -Destination $legacyDir
+        try {
+            # The same updated interface must start on an installation without python\python.exe.
+            $env:M7A_PYTHON = Join-Path $legacyDir 'python.exe'
+            & $env:M7A_PYTHON -c $probe
+            if ($LASTEXITCODE -ne 0) { throw 'The Agent failed to start with external Python.' }
+        } finally {
+            $env:M7A_PYTHON = Join-Path $missing 'python.exe'
+            Move-Item -LiteralPath $legacyDir -Destination $pythonDir
+        }
+    }
 
     $appExe = Join-Path $appDir 'MFAAvalonia.exe'
     $app = Start-Process -FilePath $appExe -WorkingDirectory $appDir -WindowStyle Hidden -PassThru

@@ -27,13 +27,13 @@
 
 ---
 
-## 运行环境要求
+## Windows 运行环境要求
 
 - **操作系统**：Windows 10 / 11（64 位）
 - **安卓模拟器**：推荐 **MuMu 模拟器**（其他支持 ADB 的模拟器亦可）
   - 分辨率要求：**16:9 横屏**，建议 `1920×1080`（短边 `1080`，DPI 默认）
   - 需在模拟器设置中开启 **ADB 调试**
-- **Python 环境**：Python `3.10` ~ `3.12`（因部分复杂任务依赖 Python 自定义 Agent）
+- **Python 环境**：从源码运行或使用旧版非便携安装时，需安装 Python `3.10` ~ `3.12` 及项目依赖。便携包自带 Python。
 
 ---
 
@@ -53,7 +53,8 @@
 #### 更新已安装的便携包
 
 - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」。MFAAvalonia v2.16.6 会优先选中 `M7A-Resource-win-x86_64-*.zip`。它更新 `interface.json` 并替换整个 `resource/` 和 `agent/`，因此包含 OCR 模型。包内 Python、.NET、MaaFramework 和配置目录均保留。自行修改过的资源或 Agent 文件请先备份。
-- v0.0.11 及更早的旧包如果仍指向模板仓库，或者发布说明要求升级便携底座，请下载新版整合包并解压到新目录。M7A 的便携底座由整合包分发。「更新软件」连接的是 MFAAvalonia 官方发行源。
+- 从旧版非便携安装迁移、旧包仍指向模板仓库，或发布说明要求升级运行库时，请下载 `M7A-Portable-Windows_x64-*.zip` 并完整解压到新目录。资源 ZIP 仅包含项目资源与 Agent。「更新软件」连接的是 MFAAvalonia 官方发行源。
+- 若已将资源 ZIP 覆盖到旧安装，Agent 会依次查找包内 Python、`M7A_PYTHON`、安装目录或上一级目录的 `.venv` / `venv`，最后使用 PATH 上的 Python。旧安装若使用了自定义 Python 路径，请将 `M7A_PYTHON` 设为原来已安装项目依赖的 `python.exe` 完整路径，然后重启 MFAAvalonia。
 - GitHub 连接较慢时，可在「版本更新」设置已有的 HTTP 或 SOCKS5 代理。客户端用该代理访问 GitHub API 和下载资产。
 
 #### Mirror酱接入（维护者）
@@ -92,6 +93,12 @@
 5. **启动运行**：
    - 使用 **VS Code** 安装 `MaaSupport` 扩展，直接加载 `assets/interface.json` 进行单步调试或运行；
    - 或下载 [MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia/releases)，将本项目作为资源目录加载（注意 `assets/interface.json` 中 `agent.child_exec` 需指向已安装 `maafw` 的 Python 环境）。
+
+---
+
+## Android 后台运行
+
+M7A 提供基于 MaaFwApp 的 Android APK 构建，APK 与 Windows 包在同一个 Release 发布。通过 Shizuku 在 1920×1080 虚拟屏运行游戏，安装和构建步骤见 [Android 指南](./docs/android_guide.md)。
 
 ---
 

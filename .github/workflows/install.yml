@@ -1,8 +1,6 @@
 name: Build & Release
 
 env:
-  # Keep MaaFramework aligned with the packaged maafw wheel.
-  MAAFW_VERSION: "v5.16.1"
   MFAA_VERSION: "v2.16.6"
 
 on:
@@ -11,8 +9,13 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      build_android:
+        description: "同时构建 Android APK"
+        type: boolean
+        required: false
+        default: false
       maafw_version:
-        description: "MaaFramework 版本（留空使用工作流固定版本）"
+        description: "Windows MaaFramework 版本（仅接受便携包锁定版本，留空自动读取）"
         required: false
         default: ""
       mfaa_version:
@@ -39,11 +42,31 @@ jobs:
       tag: ${{ steps.set_tag.outputs.tag }}
       is_release: ${{ steps.set_tag.outputs.is_release }}
       is_prerelease: ${{ steps.set_tag.outputs.is_prerelease }}
+      maafw_version: ${{ steps.windows_runtime.outputs.maafw_version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Validate Windows MaaFramework version
+        id: windows_runtime
+        shell: bash
+        env:
+          REQUESTED_MAAFW_VERSION: ${{ inputs.maafw_version }}
+        run: |
+          set -euo pipefail
+          wheel_version="$(sed -n 's/^maafw==//p' tools/requirements-portable-win-x64.txt)"
+          if [[ ! "$wheel_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected one exact maafw wheel pin in tools/requirements-portable-win-x64.txt." >&2
+            exit 1
+          fi
+          locked_tag="v$wheel_version"
+          if [[ -n "$REQUESTED_MAAFW_VERSION" && "$REQUESTED_MAAFW_VERSION" != "$locked_tag" ]]; then
+            echo "Windows maafw_version must be $locked_tag to match the portable wheel. Received: $REQUESTED_MAAFW_VERSION" >&2
+            exit 1
+          fi
+          echo "maafw_version=$locked_tag" >> "$GITHUB_OUTPUT"
 
       - name: Determine tag and release flags
         id: set_tag
@@ -110,8 +133,7 @@ jobs:
         with:
           repository: MaaXYZ/MaaFramework
           fileName: "MAA-${{ matrix.os }}-${{ matrix.arch }}-*"
-          latest: ${{ (inputs.maafw_version || env.MAAFW_VERSION) == '' }}
-          tag: ${{ inputs.maafw_version || env.MAAFW_VERSION }}
+          tag: ${{ needs.meta.outputs.maafw_version }}
           out-file-path: "deps"
           extract: true
 
@@ -231,9 +253,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $interface = Get-Content install/interface.json -Raw | ConvertFrom-Json
           if ($interface.version -ne $env:RELEASE_TAG -or
-              $interface.agent.child_exec -ne './python/python.exe' -or
-              $interface.agent.child_args[0] -ne './agent/main.py') {
-            throw 'The resource update must keep the portable Agent entry point and release version.'
+              -not (Test-Path -LiteralPath install/agent/launch-windows.cmd -PathType Leaf)) {
+            throw 'The resource update must include the Windows Agent launcher and release version.'
           }
           $null = New-Item -ItemType Directory -Path resource-update
           Push-Location install
@@ -257,6 +278,17 @@ jobs:
           name: M7A-win-x86_64
           path: install
           retention-days: 14
+
+  android:
+    name: Build Android APK
+    needs: [check, meta]
+    if: ${{ needs.meta.outputs.is_release == 'true' || inputs.build_android }}
+    uses: ./.github/workflows/build-android.yml
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   changelog:
     name: Generate Changelog
@@ -305,7 +337,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: ${{ needs.meta.outputs.is_release == 'true' }}
-    needs: [meta, portable-windows, changelog]
+    needs: [meta, portable-windows, android, changelog]
     runs-on: ubuntu-latest
     concurrency:
       group: github-release-publish
@@ -313,7 +345,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download build artifacts
+      - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
           name: M7A-win-x86_64
@@ -325,7 +357,13 @@ jobs:
           name: M7A-resource-update
           path: dist
 
-      - name: Archive packages and generate SHA256SUMS
+      - name: Download Android Release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: M7A-Android-release
+          path: dist/android
+
+      - name: Prepare release assets and generate SHA256SUMS
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
@@ -335,7 +373,15 @@ jobs:
           # Only the resource ZIP matches the updater's win-x86_64 pattern.
           (cd portable && zip -9 -r "../dist/M7A-Portable-Windows_x64-${RELEASE_TAG}.zip" .)
           cd dist
-          sha256sum ./*.zip > SHA256SUMS.txt
+          if [[ -f android/app-release.apk ]]; then
+            apk_name="M7A-android-${RELEASE_TAG}.apk"
+            mv android/app-release.apk "$apk_name"
+          else
+            apk_name="M7A-android-${RELEASE_TAG}-unsigned.apk"
+            mv android/app-release-unsigned.apk "$apk_name"
+          fi
+          test -s "$apk_name"
+          sha256sum ./*.zip "./${apk_name}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create GitHub Release
@@ -343,11 +389,12 @@ jobs:
         with:
           files: |
             dist/*.zip
+            dist/*.apk
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           tag_name: ${{ needs.meta.outputs.tag }}
           body: |
-            - 首次安装或更换便携运行库，请下载 `M7A-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 并完整解压。
+            - 首次安装、从旧版非便携安装迁移或更换便携运行库，请将 `M7A-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 完整解压到新目录。
             - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `M7A-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
 
             ${{ needs.changelog.outputs.release_body }}

@@ -123,8 +123,11 @@ try {
     Copy-Item -LiteralPath $vcFiles.FullName -Destination $package -Force
     Copy-Item -LiteralPath $vcFiles.FullName -Destination $pythonDir -Force
 
+    Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launch-windows.cmd') |
+        Set-Content -LiteralPath (Join-Path $package 'agent\launch-windows.cmd') -Encoding ascii
     $interface = Get-Content -LiteralPath $interfacePath -Raw | ConvertFrom-Json -AsHashtable
-    $interface.agent.child_exec = './python/python.exe'
+    $interface.agent.child_exec = 'cmd.exe'
+    $interface.agent.child_args = @('/d', '/c', '.\agent\launch-windows.cmd')
     $interface | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $interfacePath -Encoding utf8
 } finally {
     $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())

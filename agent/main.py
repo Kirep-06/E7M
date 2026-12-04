@@ -1,5 +1,4 @@
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -63,9 +62,14 @@ except ModuleNotFoundError as error:
     if error.name != "maa":
         raise
 
+    if sys.platform == "android":
+        sys.exit("Android Agent 运行时缺少 maa 模块，请检查 APK 中的 Agent 内核。")
+
     if os.environ.get("M7A_AGENT_REEXEC") != "1":
         candidate = find_agent_python()
         if candidate is not None:
+            import subprocess
+
             result = subprocess.run(
                 [str(candidate), *sys.argv],
                 env={**os.environ, "M7A_AGENT_REEXEC": "1"},
