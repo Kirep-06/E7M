@@ -2233,6 +2233,8 @@ class SecretShopCore(CustomAction):
         deadline = started + (3.2 if confirm_allowed else 7.0)
         previous = None
         last = None
+        is_refresh = txn.kind == "refresh"
+        next_full_refresh_probe = 0.0
         next_gold_check = 0.0
         unchanged_stone_frames = 0
         gold_cache: dict[int, np.ndarray] = {}
@@ -2243,9 +2245,15 @@ class SecretShopCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
+            cycle_started = time.monotonic()
+            refresh_waiting = is_refresh and txn.confirmed
+            use_light_probe = refresh_waiting and cycle_started < next_full_refresh_probe
+            if refresh_waiting and not use_light_probe:
+                # 遮罩仍在时复用刷新按钮锚点，每 120ms 完整探测一次以处理弹窗或锚点变化。
+                next_full_refresh_probe = cycle_started + 0.12
             view = self._observe(
                 context, state,
-                skip_bg_when_obscured=(not txn.confirmed and confirm_allowed),
+                skip_bg_when_obscured=use_light_probe or (not txn.confirmed and confirm_allowed),
             )
             if view is None:
                 previous = None
@@ -2257,12 +2265,9 @@ class SecretShopCore(CustomAction):
             panel_changed = self._distance(
                 panel, view.image[280:785:9, 680:1360:9]
             ) > 7.0
-            toast_changed = self._distance(
-                toast, view.image[100:270:8, 610:1450:8]
-            ) > 5.0
-
-            if txn.kind != "refresh" and now >= next_gold_check and (
-                panel_changed or toast_changed or not view.rows
+            if not is_refresh and now >= next_gold_check and (
+                panel_changed or not view.rows
+                or self._distance(toast, view.image[100:270:8, 610:1450:8]) > 5.0
             ):
                 next_gold_check = now + 0.35
                 if self._gold_shortage(context, view, gold_cache):
@@ -2322,7 +2327,11 @@ class SecretShopCore(CustomAction):
                 unchanged_stone_frames = 0
             if not view.rows and not panel_changed and now - started >= 0.8:
                 self._network(context, state, view.image)
-            self._pause(deadline, 0.025 if txn.confirmed else 0.02)
+            if refresh_waiting:
+                # 40ms 周期包含截图与识别耗时，避免在慢截图后再固定等待。
+                self._pause(deadline, 0.04 - (time.monotonic() - cycle_started))
+            else:
+                self._pause(deadline, 0.025 if txn.confirmed else 0.02)
 
         if last is not None:
             self._network(context, state, last.image, force=True)
