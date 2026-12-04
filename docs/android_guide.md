@@ -4,7 +4,7 @@
 
 需要 Android 10 或更新版本，并安装亚服简体中文《第七史诗》（`com.stove.epic7.google`）。APK 支持 `arm64-v8a` 和 `x86_64`。先打开游戏并完成账号登录。
 
-1. 在仓库的 **Actions → Build Android APK** 运行详情下载 `M7A-Android-debug`，解压并安装其中的 APK。首次侧载时，系统可能要求给文件管理器授予「安装未知应用」权限。
+1. 在仓库的 **Releases** 下载并安装签名版 `M7A-android-<版本标签>.apk`。测试时也可以在 **Actions → Build Android APK** 的运行详情下载 `M7A-Android-debug`，解压后安装其中的 APK。首次侧载时，系统可能要求给文件管理器授予「安装未知应用」权限。
 2. 安装并打开 Shizuku。Android 11 及以上可在开发者选项开启「USB 调试」和「无线调试」，在 Shizuku 点「配对」，用系统无线调试中的配对码完成配对，再回 Shizuku 点「启动」。Android 10 用 USB 调试连接电脑，执行 Shizuku 显示的启动命令。非 Root 启动需要在每次重启后重新启动 Shizuku。详见 [Shizuku 官方指南](https://shizuku.rikka.app/zh_Hans/guide/setup/)。
 3. 打开 M7A，授予通知权限，在提权方式中选择 Shizuku 并允许授权，等待服务连接与资源解包。选择「亚服（简体中文）」，把「启动游戏（后台）」放在任务队列首项并运行，确认虚拟屏能进入游戏主页。
 4. 验证 Agent 与识别时，把「启动游戏（后台）」和「秘密商店」放在同一队列中，把刷新次数设为 0。当前店铺已出现的目标道具仍可能被购买。查看运行日志确认 Agent 已连接、任务顺利结束，并在运行时切回桌面确认手机仍可正常使用。
@@ -17,9 +17,37 @@
 - 若小米、POCO 或 Redmi 设备已连接 Shizuku 但截屏或输入失败，检查开发者选项中的「USB 调试（安全设置）」。若 OPPO 或一加设备限制 ADB 权限，按 Shizuku 官方指南检查开发者选项中的「权限监控」。系统选项名称随 ROM 版本变化。 [Shizuku 常见问题](https://shizuku.rikka.app/zh_Hans/guide/setup/#%E9%80%9A%E8%BF%87%E6%97%A0%E7%BA%BF%E8%B0%83%E8%AF%95%E5%90%AF%E5%8A%A8-%E9%80%9A%E8%BF%87%E8%BF%9E%E6%8E%A5%E7%94%B5%E8%84%91%E5%90%AF%E5%8A%A8-adb-%E7%9A%84%E6%9D%83%E9%99%90%E5%8F%97%E9%99%90)。
 - 如游戏未进入虚拟屏，先核对游戏包名与「启动游戏（后台）」的排队位置，再从 M7A 导出运行日志。
 
-## 构建
+## GitHub Actions 构建与发布
 
-工作流进入默认分支后，可以在 GitHub Actions 手动选择构建分支。推送指向包含该工作流的提交的 `v*` 标签也会自动出包。每次运行上传可直接安装的 Debug APK 和未签名的 Release APK。测试时优先安装 Debug APK。若后续测试包的签名和已装版本不同，Android 会要求卸载旧包或使用同一密钥签名后再安装。卸载前先备份需要保留的配置并导出日志。
+推送指向包含发布工作流的提交的 `v*` 版本标签（如 `v1.2.3` 或 `v1.2.3-beta.1`）后，**Build & Release** 会构建 Windows 和 Android，在同一个 GitHub Release 上传 Windows ZIP、Android Release APK 和覆盖两者的 `SHA256SUMS.txt`。带预发布后缀的版本会标记为预发布。
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+手动运行 **Build & Release** 默认只构建 Windows。勾选 `build_android` 可同时构建 Android，两种手动运行方式均通过 Actions 提供构建产物。也可手动运行 **Build Android APK** 单独构建 Android，推送 `feat/android-maafwapp` 分支同样会触发它。
+
+### 配置 APK 签名
+
+用 JDK 的 `keytool` 创建发布密钥库。已发布过签名版时，继续使用原有密钥库和别名，确保用户可以覆盖安装。
+
+```bash
+keytool -genkeypair -keystore m7a-release.jks -storetype JKS -alias m7a-release -keyalg RSA -keysize 2048 -validity 10000
+```
+
+在 Bash 中执行 `base64 < m7a-release.jks | tr -d '\r\n'` 得到单行 Base64，也可在 PowerShell 中执行 `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\m7a-release.jks).Path))`。在 GitHub 仓库的 **Settings → Secrets and variables → Actions → Repository secrets** 添加以下四项，妥善备份密钥库和密码，并避免将它们提交到仓库。
+
+| Secret | 值 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | 密钥库文件的 Base64 内容 |
+| `ANDROID_KEYSTORE_PASSWORD` | 密钥库密码 |
+| `ANDROID_KEY_ALIAS` | 密钥别名，如 `m7a-release` |
+| `ANDROID_KEY_PASSWORD` | 该别名对应的私钥密码 |
+
+四项齐全时，工作流会对齐、签名并校验 APK，发布为 `M7A-android-<版本标签>.apk`。如有任一项为空，构建仍会完成，APK 将以 `M7A-android-<版本标签>-unsigned.apk` 发布，签名后才可安装。Android 构建还会上传单独的 Debug APK 供测试。已装版本和待安装 APK 签名不同时，Android 会要求卸载旧包或改用同一密钥签名的 APK。卸载前请备份配置并导出日志。
+
+## 本地构建
 
 本地构建需要 JDK 17、Python 3.12、Git、Ninja 和 Android SDK 命令行工具。先用 Android Studio SDK Manager 或 `sdkmanager` 安装 `platforms;android-37.0`、`build-tools;36.0.0`、`ndk;28.2.13676358` 和 `cmake;3.22.1`，并配置 `ANDROID_HOME`。下面命令从 M7A 根目录运行，示例使用 Bash。重新打包资源时，将 `M7A_ANDROID_ASSETS` 指向新的输出目录。
 

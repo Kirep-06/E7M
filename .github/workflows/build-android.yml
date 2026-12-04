@@ -1,12 +1,20 @@
 name: Build Android APK
 
 on:
+  workflow_call:
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
   workflow_dispatch:
   push:
     branches:
       - feat/android-maafwapp
-    tags:
-      - "v*"
 
 permissions:
   contents: read
@@ -15,6 +23,7 @@ env:
   MAAFWAPP_REVISION: 1736e50deef562dc7bc0addf7c232a64897b55ac
   MAAFW_VERSION: v5.15.0
   AGENT_CORE_VERSION: 3.13.15-maafw5.15.0
+  BUILD_TOOLS_VERSION: "36.0.0"
   BUILD_NDK_VERSION: "28.2.13676358"
   PI_PROFILE: ${{ github.workspace }}/android/pi-profile.yaml
   M7A_ANDROID_ASSETS: ${{ github.workspace }}/android-bundle
@@ -62,7 +71,7 @@ jobs:
 
       - name: Install Android SDK components
         run: |
-          sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" \
+          sdkmanager --install "platforms;android-37.0" "build-tools;$BUILD_TOOLS_VERSION" \
             "ndk;$BUILD_NDK_VERSION" "cmake;3.22.1"
           ninja --version
 
@@ -93,6 +102,39 @@ jobs:
         working-directory: MaaFwApp
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
 
+      - name: Prepare Release APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unsigned_apk="MaaFwApp/app/build/outputs/apk/release/app-release-unsigned.apk"
+          apk_dir="$RUNNER_TEMP/m7a-release-apk"
+          mkdir -p "$apk_dir"
+
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" ||
+                -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "::warning::Android signing secrets are incomplete. Uploading an unsigned Release APK."
+            cp "$unsigned_apk" "$apk_dir/app-release-unsigned.apk"
+            exit 0
+          fi
+
+          build_tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/m7a-signing.XXXXXX")"
+          trap 'rm -rf -- "$signing_dir"' EXIT
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$signing_dir/release.keystore"
+          "$build_tools/zipalign" -P 16 -f 4 "$unsigned_apk" "$signing_dir/aligned.apk"
+          "$build_tools/apksigner" sign \
+            --ks "$signing_dir/release.keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$signing_dir/app-release.apk" "$signing_dir/aligned.apk"
+          "$build_tools/apksigner" verify "$signing_dir/app-release.apk"
+          mv "$signing_dir/app-release.apk" "$apk_dir/app-release.apk"
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -104,7 +146,7 @@ jobs:
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: M7A-Android-release-unsigned
-          path: MaaFwApp/app/build/outputs/apk/release/*.apk
+          name: M7A-Android-release
+          path: ${{ runner.temp }}/m7a-release-apk/*.apk
           if-no-files-found: error
           compression-level: 0

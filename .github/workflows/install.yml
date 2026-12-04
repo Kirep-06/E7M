@@ -13,6 +13,11 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      build_android:
+        description: "同时构建 Android APK"
+        type: boolean
+        required: false
+        default: false
       maafw_version:
         description: "MaaFramework 版本（留空为 latest）"
         required: false
@@ -182,6 +187,17 @@ jobs:
           path: install
           retention-days: 14
 
+  android:
+    name: Build Android APK
+    needs: [check, meta]
+    if: ${{ needs.meta.outputs.is_release == 'true' || inputs.build_android }}
+    uses: ./.github/workflows/build-android.yml
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
   changelog:
     name: Generate Changelog
     if: ${{ needs.meta.outputs.is_release == 'true' }}
@@ -229,7 +245,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: ${{ needs.meta.outputs.is_release == 'true' }}
-    needs: [meta, install, changelog]
+    needs: [meta, install, android, changelog]
     runs-on: ubuntu-latest
     concurrency:
       group: github-release-publish
@@ -237,12 +253,19 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download build artifacts
+      - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: M7A-win-*
           path: dist
 
-      - name: Archive packages and generate SHA256SUMS
+      - name: Download Android Release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: M7A-Android-release
+          path: dist/android
+
+      - name: Prepare release assets and generate SHA256SUMS
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
@@ -250,12 +273,20 @@ jobs:
           set -euo pipefail
           cd dist
           test -d "M7A-win-x86_64"
-          for d in */; do
+          for d in M7A-win-*/; do
             pkg_name="${d%/}"
             (cd "${pkg_name}" && zip -r "../${pkg_name}-${RELEASE_TAG}.zip" .)
           done
           test -f "M7A-win-x86_64-${RELEASE_TAG}.zip"
-          sha256sum ./*.zip > SHA256SUMS.txt
+
+          if [[ -f android/app-release.apk ]]; then
+            apk_name="M7A-android-${RELEASE_TAG}.apk"
+            mv android/app-release.apk "$apk_name"
+          else
+            apk_name="M7A-android-${RELEASE_TAG}-unsigned.apk"
+            mv android/app-release-unsigned.apk "$apk_name"
+          fi
+          sha256sum ./*.zip "./${apk_name}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create GitHub Release
@@ -263,6 +294,7 @@ jobs:
         with:
           files: |
             dist/*.zip
+            dist/*.apk
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           tag_name: ${{ needs.meta.outputs.tag }}
