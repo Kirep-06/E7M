@@ -1205,6 +1205,10 @@ class _ShopStop(Exception):
     """界面或交易证据不足，停止本次刷取。"""
 
 
+class _ShopGoldReserveReached(_ShopStop):
+    """可用金币已不足以购买任何目标商品。"""
+
+
 class _ShopRescan(Exception):
     """界面已被打断，重新验证位置并处理未决交易。"""
 
@@ -1218,6 +1222,7 @@ _SHOP_TIMING_ITEMS = ("截图", "识别", "等待")
 _SHOP_SLOT_COUNT = 6
 _SHOP_BOX = tuple[int, int, int, int]
 _SHOP_SKYSTONE_DEFAULT_ROI = (1070, 26, 382, 48)
+_SHOP_GOLD_NUMBER = re.compile(r"(?:0|[1-9][0-9]{0,9}|[1-9][0-9]{0,2}(?:[,，][0-9]{3}){1,3})")
 _SHOP_SKYSTONE_NUMBER = re.compile(
     r"(?:0|[1-9][0-9]{0,7}|[1-9][0-9]{0,2}[,，][0-9]{3}|[1-9][0-9]?(?:[,，][0-9]{3}){2})"
 )
@@ -1241,6 +1246,7 @@ class _ShopView:
     slots: tuple[int, ...] = ()
     chrome: np.ndarray | None = None
     dispatch_checked: bool = False
+    gold: int | None = None
     boxes: dict[str, _SHOP_BOX | None] = field(default_factory=dict)
 
 
@@ -1250,6 +1256,7 @@ class _ShopTransaction:
     kind: str
     origin: _ShopView
     slot: int | None = None
+    gold_before: int | None = None
     stones: int | None = None
     before_stone_roi: _SHOP_BOX | None = None
     before_stone_crop: np.ndarray | None = None
@@ -1264,7 +1271,10 @@ class _ShopRun:
     dispatch: bool
     offset_x: int
     offset_y: int
+    gold_reserve: int = 0
     net: _NetGuard = field(default_factory=lambda: _NetGuard(min_interval=2.5))
+    opening_gold: int | None = None
+    last_gold: int | None = None
     refreshes: int = 0
     purchases: dict[str, int] = field(
         default_factory=lambda: {"covenant": 0, "mystic": 0}
@@ -1751,6 +1761,12 @@ class SecretShopCore(CustomAction):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             self._clear_view(context, state, view, timing=timing)
+            if (
+                state.gold_reserve and state.targets
+                and state.last_gold is None and state.pending is None
+            ):
+                self._budget_balance(context, state, view)
+                self._check_gold_reserve(state)
             self._swipe(context, 1)
             view, dy = self._wait_view(context, state, before=view, direction=1, timing=timing)
             if abs(dy) <= 3:
@@ -2023,6 +2039,61 @@ class SecretShopCore(CustomAction):
 
         return candidate
 
+    def _read_shop_gold(
+        self, context: Context, view: _ShopView, *, dimmed: bool = False
+    ) -> int | None:
+        if context.tasker.stopping:
+            raise _ShopStop("手动停止")
+        if view.gold is not None:
+            return view.gold
+        coin = self._box(context, view, "Find_ShopGoldIcon")
+        crystal = self._box(context, view, "Find_ShopSkystoneIcon")
+        if coin is None or crystal is None:
+            return None
+        x, y, w, _ = coin
+        left, right = x + w, crystal[0] - 8
+        width = right - left
+        if not 24 <= width <= 260:
+            return None
+        # 两种货币图标夹出金币数字，兼容余额位数及顶栏活动图标横移。
+        crop = view.image[y - 12:y + 34, left:right]
+        if dimmed:
+            crop = cv2.convertScaleAbs(crop, alpha=1.65)
+        result = context.run_recognition("OCR_ShopGoldBalance", crop)
+        matches = result.filtered_results if result is not None and result.hit else ()
+        if len(matches) != 1:
+            return None
+        match = matches[0]
+        bx, _, bw, bh = match.box
+        if (
+            not _SHOP_GOLD_NUMBER.fullmatch(match.text)
+            or not 0 <= bx <= 28 or not 2 <= width - bx - bw <= 38
+            or bw <= 0 or bh < 13 or match.score < 0.9
+        ):
+            return None
+        view.gold = self._digits(match.text)
+        return view.gold
+
+    def _budget_balance(self, context: Context, state: _ShopRun, view: _ShopView) -> int:
+        balance = self._read_shop_gold(context, view)
+        if balance is None:
+            raise _ShopStop("金币余额无法核验，已停刷")
+        if state.opening_gold is None:
+            state.opening_gold = balance
+        state.last_gold = balance
+        return balance
+
+    @staticmethod
+    def _check_gold_reserve(state: _ShopRun) -> None:
+        if not state.gold_reserve or not state.targets or state.last_gold is None:
+            return
+        min_price = min(_SHOP_KINDS[kind][2] for kind in state.targets)
+        if state.last_gold - min_price < state.gold_reserve:
+            raise _ShopGoldReserveReached(
+                f"金币余额 {state.last_gold:,}，保留 {state.gold_reserve:,} 后"
+                f"不足以购买任一目标商品（最低 {min_price:,}），已停刷"
+            )
+
     def _gold_shortage(
         self, context: Context, view: _ShopView, cache: dict[int, np.ndarray] | None = None
     ) -> bool:
@@ -2112,7 +2183,10 @@ class SecretShopCore(CustomAction):
                 novel += 1
         return novel >= 1
 
-    def _commit(self, context: Context, state: _ShopRun, txn: _ShopTransaction) -> None:
+    def _commit(
+        self, context: Context, state: _ShopRun, txn: _ShopTransaction,
+        *, balance_after: int | None,
+    ) -> None:
         if state.pending is not txn or not txn.confirmed:
             raise _ShopStop("交易提交顺序异常")
         if txn.kind == "refresh":
@@ -2120,7 +2194,11 @@ class SecretShopCore(CustomAction):
             state.settled.clear()
             state.top_rows.clear()
             state.pending = None
-            print(f"[SecretShop] 刷新交易 {txn.number} 已入账")
+            state._cached_skystones = balance_after
+            print(
+                f"[SecretShop] 刷新交易 {txn.number} 已入账，"
+                f"天空石 {txn.stones:,} → {balance_after:,}"
+            )
             return
 
         if txn.slot is None or txn.slot in state.settled:
@@ -2129,10 +2207,14 @@ class SecretShopCore(CustomAction):
         state.settled[txn.slot] = txn.kind
         state.pending = None
         _, name, price, unit = _SHOP_KINDS[txn.kind]
+        balance_text = ""
+        if balance_after is not None:
+            state.last_gold = balance_after
+            balance_text = f"，金币余额 {txn.gold_before:,} → {balance_after:,}"
         self._notify(
             context,
             f"购入 {name} ×{unit}，金币 {price:,}，槽位 {txn.slot + 1}，"
-            f"交易 {txn.number}，已刷 {state.refreshes}/{state.limit}",
+            f"交易 {txn.number}，已刷 {state.refreshes}/{state.limit}{balance_text}",
         )
 
     def _receipt(
@@ -2140,6 +2222,7 @@ class SecretShopCore(CustomAction):
         view: _ShopView, *, allow_fast_balance: bool = True,
         timing: dict[str, float] | None = None,
     ) -> bool:
+        amount = None
         if txn.kind == "refresh":
             if txn.stones is None or not self._timed(
                 timing, "识别", self._new_shelf, context, txn, view
@@ -2154,10 +2237,13 @@ class SecretShopCore(CustomAction):
         elif self._purchase_row(context, txn, view) is None:
             return False
 
+        elif txn.gold_before is not None:
+            amount = self._read_shop_gold(context, view)
+            if amount != txn.gold_before - _SHOP_KINDS[txn.kind][2]:
+                return False
+
         self._clear_view(context, state, view, network=False, timing=timing)
-        self._commit(context, state, txn)
-        if txn.kind == "refresh":
-            state._cached_skystones = amount
+        self._commit(context, state, txn, balance_after=amount)
         return True
 
     def _uncovered(
@@ -2191,6 +2277,8 @@ class SecretShopCore(CustomAction):
         deadline = started + (3.2 if confirm_allowed else 7.0)
         previous = None
         last = None
+        is_refresh = txn.kind == "refresh"
+        next_full_refresh_probe = 0.0
         next_gold_check = 0.0
         unchanged_stone_frames = 0
         gold_cache: dict[int, np.ndarray] = {}
@@ -2201,9 +2289,15 @@ class SecretShopCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
+            cycle_started = time.monotonic()
+            refresh_waiting = is_refresh and txn.confirmed
+            use_light_probe = refresh_waiting and cycle_started < next_full_refresh_probe
+            if refresh_waiting and not use_light_probe:
+                # 遮罩仍在时复用刷新按钮锚点，每 120ms 完整探测一次以处理弹窗或锚点变化。
+                next_full_refresh_probe = cycle_started + 0.12
             view = self._observe(
                 context, state,
-                skip_bg_when_obscured=(not txn.confirmed and confirm_allowed),
+                skip_bg_when_obscured=use_light_probe or (not txn.confirmed and confirm_allowed),
                 timing=timing,
             )
             if view is None:
@@ -2216,12 +2310,9 @@ class SecretShopCore(CustomAction):
             panel_changed = self._distance(
                 panel, view.image[280:785:9, 680:1360:9]
             ) > 7.0
-            toast_changed = self._distance(
-                toast, view.image[100:270:8, 610:1450:8]
-            ) > 5.0
-
-            if txn.kind != "refresh" and now >= next_gold_check and (
-                panel_changed or toast_changed or not view.rows
+            if not is_refresh and now >= next_gold_check and (
+                panel_changed or not view.rows
+                or self._distance(toast, view.image[100:270:8, 610:1450:8]) > 5.0
             ):
                 next_gold_check = now + 0.35
                 if self._gold_shortage(context, view, gold_cache):
@@ -2234,6 +2325,13 @@ class SecretShopCore(CustomAction):
                 if box is not None:
                     if context.tasker.stopping:
                         raise _ShopStop("手动停止")
+                    if txn.gold_before is not None:
+                        balance = self._read_shop_gold(context, view, dimmed=True)
+                        if context.tasker.stopping:
+                            raise _ShopStop("手动停止")
+                        if balance != txn.gold_before:
+                            context.tasker.controller.post_press_key(KEY_BACK).wait()
+                            raise _ShopStop("购买确认时金币余额无法复核或已变化，未确认购买")
                     # 发出确认前先保留未决状态，任何后续恢复只走对账。
                     txn.confirmed = True
                     _click_box(context, box)
@@ -2275,7 +2373,11 @@ class SecretShopCore(CustomAction):
                 unchanged_stone_frames = 0
             if not view.rows and not panel_changed and now - started >= 0.8:
                 self._network(context, state, view.image)
-            self._timed(timing, "等待", self._pause, deadline, 0.025 if txn.confirmed else 0.02)
+            delay = 0.025 if txn.confirmed else 0.02
+            if refresh_waiting:
+                # 40ms 周期包含截图与识别耗时，避免在慢截图后再固定等待。
+                delay = 0.04 - (time.monotonic() - cycle_started)
+            self._timed(timing, "等待", self._pause, deadline, delay)
 
         if last is not None:
             self._network(context, state, last.image, force=True)
@@ -2292,7 +2394,10 @@ class SecretShopCore(CustomAction):
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
         state.sequence += 1
-        txn = _ShopTransaction(state.sequence, kind, view, slot=slot)
+        txn = _ShopTransaction(
+            state.sequence, kind, view, slot=slot,
+            gold_before=view.gold if state.gold_reserve else None,
+        )
         state.pending = txn
         context.tasker.controller.post_click(*point).wait()
         return self._drive(context, state, txn, confirm_allowed=True)
@@ -2300,9 +2405,12 @@ class SecretShopCore(CustomAction):
     def _scan_and_buy(
         self, context: Context, state: _ShopRun, view: _ShopView, round_log: _ShopRound
     ) -> _ShopView:
+        if state.gold_reserve and state.targets and state.last_gold is None:
+            self._budget_balance(context, state, view)
         while True:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
+            self._check_gold_reserve(state)
             targets = self._targets(context, state, view)
             selected = None
             for slot, (kind, icon, _) in sorted(targets.items()):
@@ -2319,6 +2427,16 @@ class SecretShopCore(CustomAction):
                     continue
                 if sold:
                     continue
+                if state.gold_reserve:
+                    balance = self._budget_balance(context, state, view)
+                    self._check_gold_reserve(state)
+                    _, name, price, _ = _SHOP_KINDS[kind]
+                    if balance - price < state.gold_reserve:
+                        print(
+                            f"[SecretShop] 槽位 {slot + 1} 跳过 {name}，"
+                            f"余额 {balance:,}，价格 {price:,}，保留额 {state.gold_reserve:,}"
+                        )
+                        continue
                 point = self._buy_point(context, state, view, row, icon, kind)
                 if point is None:
                     raise _ShopStop(f"槽位 {slot + 1} 未同时确认价格和购买落点")
@@ -2334,6 +2452,7 @@ class SecretShopCore(CustomAction):
         self, context: Context, state: _ShopRun, top: _ShopView, bottom: _ShopView,
         timing: dict[str, float],
     ) -> _ShopView:
+        self._check_gold_reserve(state)
         old_shelf = dict(zip(top.slots, top.rows))
         old_shelf.update(zip(bottom.slots, bottom.rows))
         if old_shelf.keys() != set(range(_SHOP_SLOT_COUNT)):
@@ -2541,13 +2660,11 @@ class SecretShopCore(CustomAction):
 
     @staticmethod
     def _round_log(
-        context: Context, round_log: _ShopRound, totals: dict[str, float], status: str
+        round_log: _ShopRound, totals: dict[str, float], status: str
     ) -> float:
         elapsed = time.monotonic() - round_log.started
         entries = []
         for stage, seconds in round_log.times.items():
-            if context.tasker.stopping:
-                break
             totals[stage] += seconds
             entries.append(f"{stage} {seconds:.2f}s")
         print(
@@ -2583,29 +2700,40 @@ class SecretShopCore(CustomAction):
                 return False
         return default
 
-    @classmethod
-    def _red_stop_enabled(cls, context: Context, param: dict) -> bool:
-        if "stop_on_85_red_equip" in param:
-            return cls._parse_bool(param.get("stop_on_85_red_equip"), True)
-        node_data = context.get_node_data("SecretShopRedEquipConfig")
-        if isinstance(node_data, dict):
-            attach = node_data.get("attach")
-            if isinstance(attach, dict) and "stop_on_85_red_equip" in attach:
-                return cls._parse_bool(attach.get("stop_on_85_red_equip"), True)
-        return True
+    @staticmethod
+    def _option(context: Context, param: dict, node: str, key: str, default):
+        if key in param:
+            return param[key]
+        node_data = context.get_node_data(node)
+        attach = node_data.get("attach") if isinstance(node_data, dict) else None
+        return attach.get(key, default) if isinstance(attach, dict) else default
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         limit = max(0, int(param.get("max_refresh", 100)))
         interval = 1 if limit <= 10 else max(1, int(param.get("progress_interval", 5)))
+        mystic_only = self._parse_bool(self._option(
+            context, param, "SecretShopPurchaseModeConfig", "mystic_only", False
+        ), False)
+        targets = ("mystic",) if mystic_only else tuple(
+            kind for kind in _SHOP_KINDS if self._parse_bool(param.get(f"buy_{kind}", True))
+        )
+        reserve_raw = self._option(
+            context, param, "SecretShopGoldReserveConfig", "min_gold_reserve", 0
+        )
+        if not re.fullmatch(r"[0-9]{1,12}", str(reserve_raw)):
+            self._notify(context, "金币保留额设置无效，秘密商店已停止")
+            return False
         state = _ShopRun(
-            limit,
-            tuple(kind for kind in _SHOP_KINDS if param.get(f"buy_{kind}", True)),
+            limit, targets,
             bool(param.get("auto_restart_dispatch", True)),
             int(param.get("buy_offset_x", 800)),
             int(param.get("buy_offset_y", 40)),
+            gold_reserve=int(reserve_raw),
         )
-        red_enabled = self._red_stop_enabled(context, param)
+        red_enabled = self._parse_bool(self._option(
+            context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True
+        ))
         back_home = bool(param.get("back_to_home", True))
         round_log = _ShopRound(0)
         totals = dict.fromkeys(_SHOP_STAGES, 0.0)
@@ -2621,7 +2749,12 @@ class SecretShopCore(CustomAction):
         success = False
         network_failed = False
 
-        self._notify(context, f"秘密商店开始，目标刷新 {limit} 次")
+        started = time.monotonic()
+        target_text = "、".join(_SHOP_KINDS[kind][1] for kind in state.targets) or "无"
+        reserve_text = f"，金币保留额 {state.gold_reserve:,}" if state.gold_reserve else ""
+        self._notify(
+            context, f"秘密商店开始，目标刷新 {limit} 次，购买 {target_text}{reserve_text}"
+        )
         try:
             while True:
                 if context.tasker.stopping:
@@ -2636,7 +2769,7 @@ class SecretShopCore(CustomAction):
                         initial_is_top = initial is not None
 
                     if state.refreshes > round_log.opening_count:
-                        round_seconds += self._round_log(context, round_log, totals, "已刷新")
+                        round_seconds += self._round_log(round_log, totals, "已刷新")
                         round_count += 1
                         round_log = _ShopRound(state.refreshes)
                         interruptions = 0
@@ -2691,6 +2824,7 @@ class SecretShopCore(CustomAction):
 
                 except _NeedReenterHome:
                     state.clear_skystones()
+                    state.last_gold = None
                     reentries += 1
                     if reentries > 3:
                         raise _ShopStop("断线重进超过三次")
@@ -2706,15 +2840,21 @@ class SecretShopCore(CustomAction):
                     initial = None
                     initial_is_top = False
 
+        except _ShopGoldReserveReached as exc:
+            status = str(exc)
+            success = True
         except _ShopStop as exc:
             status = str(exc)
         except _NetRecoveryFailed:
             status = "网络恢复失败"
             network_failed = True
+        except Exception as exc:
+            status = f"执行异常：{type(exc).__name__} {exc}"
+            raise
         finally:
             if context.tasker.stopping:
                 status = "手动停止"
-            round_seconds += self._round_log(context, round_log, totals, status)
+            round_seconds += self._round_log(round_log, totals, status)
             round_count += 1
             print(
                 "[SecretShop] 阶段汇总 "
@@ -2727,14 +2867,27 @@ class SecretShopCore(CustomAction):
             pending = state.pending
             pending_text = ""
             if pending is not None:
-                phase = "已发确认、待对账" if pending.confirmed else "未发确认"
-                pending_text = f" | 交易 {pending.number} {phase}"
+                phase = "已发确认，待核实" if pending.confirmed else "未发确认"
+                if pending.kind == "refresh":
+                    item = f"刷新 {REFRESH_STONE_COST} 天空石"
+                else:
+                    _, name, price, _ = _SHOP_KINDS[pending.kind]
+                    item = f"槽位 {pending.slot + 1} {name} {price:,} 金币"
+                pending_text = f" | 未入账：交易 {pending.number} {item}（{phase}）"
+            gold_text = ""
+            if state.gold_reserve:
+                opening = f"{state.opening_gold:,}" if state.opening_gold is not None else "未核实"
+                last = f"{state.last_gold:,}" if state.last_gold is not None else "未核实"
+                gold_text = f" | 保留 {state.gold_reserve:,}，开局金币 {opening}，最近核验 {last}"
             self._notify(
                 context,
-                f"{status} | 已刷 {state.refreshes}/{limit}，耗石 "
-                f"{state.refreshes * REFRESH_STONE_COST} | "
-                f"圣约 {covenant * COVENANT_UNIT} 个，神秘 {mystic * MYSTIC_UNIT} 个 | "
-                f"金币 {gold:,}{pending_text}",
+                f"{status} | 用时 {time.monotonic() - started:.2f}s | "
+                f"已核实刷新 {state.refreshes}/{limit} 次 × {REFRESH_STONE_COST}，"
+                f"耗石 {state.refreshes * REFRESH_STONE_COST} | "
+                f"圣约 {covenant} 笔 / {covenant * COVENANT_UNIT} 个，"
+                f"神秘 {mystic} 笔 / {mystic * MYSTIC_UNIT} 个 | "
+                f"已入账金币 {covenant * COVENANT_PRICE:,} + "
+                f"{mystic * MYSTIC_PRICE:,} = {gold:,}{gold_text}{pending_text}",
             )
 
         if (
