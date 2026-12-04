@@ -24,15 +24,24 @@ $BuildPython = (Get-Command $BuildPython -CommandType Application -TotalCount 1)
 $BuildDotnet = (Get-Command $BuildDotnet -CommandType Application -TotalCount 1).Source
 if (-not $VCRuntimeDirectory) {
     $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $redistDll = & $vswhere -latest -products '*' -find 'VC\Redist\MSVC\**\x64\Microsoft.VC*.CRT\msvcp140.dll' |
+    $redistDll = & $vswhere -all -products '*' -find 'VC\Redist\MSVC\**\x64\Microsoft.VC*.CRT\msvcp140.dll' |
+        ForEach-Object { Get-Item -LiteralPath $_ } |
+        Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending |
         Select-Object -First 1
     if (-not $redistDll) { throw 'The MSVC x64 redistributable files were not found in Visual Studio.' }
-    $VCRuntimeDirectory = Split-Path -Parent $redistDll
+    $VCRuntimeDirectory = $redistDll.DirectoryName
 }
 $vcFiles = @(Get-ChildItem -LiteralPath $VCRuntimeDirectory -Filter '*.dll' -File)
-foreach ($required in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
-    if ($vcFiles.Name -notcontains $required) { throw "The MSVC redistribution folder is missing $required." }
+$minimumVC = [version] '14.51.36231.0'
+foreach ($required in 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'concrt140.dll') {
+    $dll = $vcFiles | Where-Object Name -eq $required
+    if (-not $dll) { throw "The MSVC redistribution folder is missing $required." }
+    if ($dll.VersionInfo.FileVersionRaw -lt $minimumVC) {
+        throw "$required is $($dll.VersionInfo.FileVersionRaw). The portable package requires a verified runtime at or above $minimumVC."
+    }
 }
+Write-Host "Bundling MSVC x64 runtime from $VCRuntimeDirectory"
+$vcFiles | Where-Object Name -eq 'msvcp140.dll' | ForEach-Object { Write-Host "MSVC version: $($_.VersionInfo.FileVersionRaw)" }
 
 $pythonVersion = '3.13.17'
 $pythonHash = '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38'
