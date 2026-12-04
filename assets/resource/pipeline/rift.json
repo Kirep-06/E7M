@@ -1,0 +1,242 @@
+// 龟裂自动连刷（亚服简中 1920×1080）。
+// 从主页、战斗列表或已识别的龟裂界面开始。开战前需开放赛季并完成控能与核心选择。
+{
+    "RiftDaily": {
+        "action": "DoNothing",
+        "timeout": 10000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "RiftRun",
+            "RiftOpenBattle",
+            "RiftOpenRift",
+            "RiftSwipeRight",
+            "RiftSwipeLeft"
+        ],
+        "on_error": ["RiftNavFailed"]
+    },
+    "RiftOpenBattle": {
+        "recognition": {"type": "And", "param": {"all_of": ["HomeFlag", "OCR_RiftBattleEntry"], "box_index": 1}},
+        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, -35, 0, 0]}},
+        "post_delay": 500,
+        "max_hit": 3,
+        "timeout": 8500,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "RiftRun",
+            "RiftOpenRift",
+            "RiftOpenBattle",
+            "RiftSwipeRight",
+            "RiftSwipeLeft"
+        ],
+        "on_error": ["RiftNavFailed"]
+    },
+    "RiftOpenRift": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_RiftBattleMenu", "OCR_RiftCard"], "box_index": 1}},
+        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}},
+        "post_delay": 500,
+        "timeout": 8500,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "RiftRun",
+            "RiftOpenBattle"
+        ],
+        "on_error": ["RiftNavFailed"]
+    },
+    "RiftSwipeRight": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_RiftBattleMenu"]}},
+        "action": {
+            "type": "Swipe",
+            "param": {"begin": [520, 600, 1, 1], "end": [1510, 600, 1, 1], "duration": 360}
+        },
+        "post_delay": 370,
+        "max_hit": 3,
+        "timeout": 3000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "RiftOpenBattle",
+            "RiftOpenRift",
+            "RiftSwipeRight",
+            "RiftSwipeLeft"
+        ],
+        "on_error": ["RiftNavFailed"]
+    },
+    "RiftSwipeLeft": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_RiftBattleMenu"]}},
+        "action": {
+            "type": "Swipe",
+            "param": {"begin": [1510, 600, 1, 1], "end": [520, 600, 1, 1], "duration": 360}
+        },
+        "post_delay": 370,
+        "max_hit": 6,
+        "timeout": 3000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "RiftOpenBattle",
+            "RiftOpenRift",
+            "RiftSwipeLeft"
+        ],
+        "on_error": ["RiftNavFailed"]
+    },
+    "RiftRun": {
+        "recognition": {
+            "type": "Or",
+            "param": {"any_of": ["OCR_RiftReturned", "OCR_RiftSeasonClosed", "OCR_RiftSetupRequired"]}
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "rift_core",
+                "custom_action_param": {
+                    "max_runs": 10,
+                    "refill_mode": "none",
+                    "stop_on_full_bag": true,
+                    "pet_repeat": false,
+                    "return_only": false
+                }
+            }
+        },
+        "on_error": ["RiftRunFailed"]
+    },
+    "RiftNavFailed": {
+        "action": "DoNothing",
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">未能进入龟裂，请检查赛季及入口状态。正在返回主页。</span>"},
+        "next": ["RiftNavReturnHome"]
+    },
+    "RiftNavReturnHome": {
+        "action": {"type": "Custom", "param": {"custom_action": "rift_core", "custom_action_param": {"return_only": true}}},
+        "on_error": ["RiftRunFailed"]
+    },
+    "RiftRunFailed": {
+        "action": "DoNothing",
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">龟裂任务未完成，请查看任务日志。</span>"}
+    },
+    "OCR_RiftBattleEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 400, 290, 200], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftBattleMenu": {
+        "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftCard": {
+        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^龟裂$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftLobby": {
+        "recognition": {"type": "OCR", "param": {"roi": [20, 10, 310, 110], "expected": "^龟裂$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftEnterPrep": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1410, 880, 490, 180], "expected": "^(?:准备战斗|战斗开始|开始战斗)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftPrepTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^(?:龟裂\\s*)?准备战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftPrepMode": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {"recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^龟裂\\s*准备战斗$"}}},
+                    {"recognition": {"type": "OCR", "param": {"roi": [1280, 75, 610, 205], "expected": "^龟裂(?:\\s*[·：:]\\s*\\S+)?$"}}}
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftStartButton": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1420, 930, 450, 125], "expected": "^(?:战斗开始|开始战斗|开始|出战)(?:\\s*[×xX]?\\s*\\d+)?$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftTeamStart": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_RiftPrepTitle", "OCR_RiftStartButton"], "box_index": 1}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftReady": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_RiftTeamStart", "OCR_RiftPrepMode"], "box_index": 0}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftSeasonClosed": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [460, 235, 1000, 485],
+                "expected": "龟裂.{0,10}(?:未开放|尚未开启|已关闭|无法进入)|赛季.{0,8}(?:未开放|尚未开放|尚未开始|已结束|未开启)"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftSetupRequired": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {"recognition": {"type": "OCR", "param": {"roi": [450, 235, 1020, 480], "expected": "(?:请先?|尚未|未)\\s*(?:选择|设置|编入).{0,8}(?:控能|核心)|(?:控能|核心).{0,5}(?:未选择|未设置)"}}},
+                    {"recognition": {"type": "OCR", "param": {"roi": [1280, 360, 610, 530], "expected": "(?:请先?|尚未|未)\\s*(?:选择|设置|编入).{0,8}(?:控能|核心)|(?:控能|核心).{0,5}(?:未选择|未设置)"}}}
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftResume": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [470, 220, 990, 405],
+                                "expected": "(?:龟裂|首领|目标|怪物).{0,10}(?:剩余生命值|剩余体力|保留.*生命值)|(?:保留|继承|维持).{0,12}(?:首领|怪物|龟裂).{0,8}(?:生命值|血量)|^继续挑战龟裂[？?]?$"
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [790, 540, 660, 260],
+                                "expected": "^(?:继续|继续战斗|继续挑战|确认|确定)$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftResultContinue": {
+        "recognition": {"type": "OCR", "param": {"roi": [1460, 910, 430, 155], "expected": "^继续$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftResultRetry": {
+        "recognition": {"type": "OCR", "param": {"roi": [1330, 915, 550, 150], "expected": "^再次挑战$"}},
+        "action": "DoNothing"
+    },
+    // 结算锚点采用公共奖励标题或同帧出现的大厅与重试按钮，需用实机截图核对覆盖范围。
+    "OCR_RiftReturned": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_RiftLobby", "OCR_RiftReady"]}},
+        "action": "DoNothing"
+    }
+}
