@@ -1558,7 +1558,7 @@ class SecretShopCore(CustomAction):
             if not (84 <= w <= 168 and 84 <= h <= 168):
                 continue
             cx, cy = x0 + x + w // 2, y0 + y + h // 2
-            if not (808 <= cx <= 981 and 126 <= cy <= 990):
+            if not (808 <= cx <= 981 and 126 <= cy <= 1005):
                 continue
             area = abs(cv2.contourArea(contour))
             if area < 0.44 * w * h:
@@ -1612,9 +1612,9 @@ class SecretShopCore(CustomAction):
                 if not 205 <= round(pitch) <= 230:
                     continue
                 first = min(int(slots[0]), int(np.ceil((150 - origin) / pitch)))
-                last = max(int(slots[-1]), int(np.floor((985 - origin) / pitch)))
+                last = max(int(slots[-1]), int(np.floor((1000 - origin) / pitch)))
                 grid = np.rint(origin + np.arange(first, last + 1) * pitch).astype(int)
-                if len(grid) > 5 or grid[0] < 126 or grid[-1] > 990:
+                if len(grid) > 5 or grid[0] < 126 or grid[-1] > 1005:
                     continue
                 if len(slots) > best_count:
                     best = sample_x, grid, ys[aligned]
@@ -1782,22 +1782,27 @@ class SecretShopCore(CustomAction):
         if count < 3 or top.slots != tuple(range(count)):
             return False
         pitch = float(np.median(np.diff([row.y for row in top.rows])))
-        predicted = np.rint(top.rows[0].y + dy + np.arange(_SHOP_SLOT_COUNT) * pitch)
+        predicted = np.empty(_SHOP_SLOT_COUNT, dtype=np.float64)
         predicted[:count] = [row.y + dy for row in top.rows]
+        if count < _SHOP_SLOT_COUNT:
+            predicted[count:] = np.rint(
+                top.rows[-1].y + dy
+                + np.arange(1, _SHOP_SLOT_COUNT - count + 1) * pitch
+            )
         sample_x = top.rows[0].x
         observed = {}
         for row in view.rows:
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             slot = int(np.argmin(np.abs(predicted - row.y)))
-            if abs(predicted[slot] - row.y) > 10 or abs(sample_x - row.x) > 19:
+            if abs(predicted[slot] - row.y) > 14 or abs(sample_x - row.x) > 19:
                 return False
             if slot in observed:
                 return False
             observed[slot] = row
 
         # 用已验证的上屏坐标和位移补齐缺轮廓的完整行，裁边行不得计入覆盖。
-        full_rows = (predicted >= 150) & (predicted <= 985)
+        full_rows = (predicted >= 150) & (predicted <= 1005)
         full_rows[list(observed)] = True
         slots = tuple(np.flatnonzero(full_rows).tolist())
         if (
@@ -1875,7 +1880,7 @@ class SecretShopCore(CustomAction):
                             continue
                         if not view.rows and before.rows:
                             ys = [row.y + dy for row in before.rows]
-                            if ys[0] >= 126 and ys[-1] <= 990:
+                            if ys[0] >= 126 and ys[-1] <= 1005:
                                 view.rows = self._timed(
                                     timing, "识别", self._sample_rows, context, view.image,
                                     before.rows[0].x, ys,
@@ -1988,9 +1993,12 @@ class SecretShopCore(CustomAction):
             raise _ShopStop(
                 f"下滑稳态：三次手势均已确认未移动（末次位移 {last_dy:+d}px，置信度 {last_conf:.3f}）"
             )
+        top_ys = [row.y for row in top.rows]
+        view_ys = [row.y for row in current.rows]
         raise _ShopStop(
             f"下滑稳态：累计位移 {total_dy:+d}px 后仍未证明上下屏连续覆盖六个完整槽位"
-            f"（末次位移 {last_dy:+d}px，置信度 {last_conf:.3f}）"
+            f"（末次位移 {last_dy:+d}px，置信度 {last_conf:.3f}，"
+            f"上屏y={top_ys}，下屏y={view_ys}）"
         )
 
     def _targets(self, context: Context, state: _ShopRun, view: _ShopView):
