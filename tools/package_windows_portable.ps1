@@ -20,8 +20,8 @@ if ($runtimeConfig.runtimeOptions.tfm -ne 'net10.0' -or
     throw 'The staged MFAAvalonia uses a different .NET runtime. Review the portable runtime before upgrading MFAAvalonia.'
 }
 
-$BuildPython = (Get-Command $BuildPython -CommandType Application).Source
-$BuildDotnet = (Get-Command $BuildDotnet -CommandType Application).Source
+$BuildPython = (Get-Command $BuildPython -CommandType Application -TotalCount 1).Source
+$BuildDotnet = (Get-Command $BuildDotnet -CommandType Application -TotalCount 1).Source
 if (-not $VCRuntimeDirectory) {
     $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
     $redistDll = & $vswhere -latest -products '*' -find 'VC\Redist\MSVC\**\x64\Microsoft.VC*.CRT\msvcp140.dll' |
