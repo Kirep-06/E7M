@@ -27,7 +27,7 @@
 
 ---
 
-## 运行环境要求
+## Windows 运行环境要求
 
 - **操作系统**：Windows 10 / 11（64 位）
 - **安卓模拟器**：推荐 **MuMu 模拟器**（其他支持 ADB 的模拟器亦可）
@@ -84,6 +84,12 @@
 5. **启动运行**：
    - 使用 **VS Code** 安装 `MaaSupport` 扩展，直接加载 `assets/interface.json` 进行单步调试或运行；
    - 或下载 [MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia/releases)，将本项目作为资源目录加载（注意 `assets/interface.json` 中 `agent.child_exec` 需指向已安装 `maafw` 的 Python 环境）。
+
+---
+
+## Android 后台运行
+
+M7A 提供基于 MaaFwApp 的 Android APK 构建。通过 Shizuku 在 1920×1080 虚拟屏运行游戏，安装和构建步骤见 [Android 指南](./docs/android_guide.md)。
 
 ---
 

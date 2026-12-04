@@ -1,0 +1,34 @@
+assets: "${M7A_ANDROID_ASSETS:-../android-bundle}"
+include:
+  - interface.json
+  - resource/**
+  - resource_*/**
+  - agent/**
+  - LICENSE
+
+app:
+  id: m7a
+  label: M7A
+  icon: icon.png
+
+display:
+  foreground: false
+  presets:
+    - label: 1080P
+      width: 1920
+      height: 1080
+      dpi: 280
+
+agent:
+  sourceDir: "${M7A_ANDROID_AGENT_DIST:-../android-agent-dist}"
+  abi: [arm64-v8a, x86_64]
+  runtimes:
+    - name: M7A Python Agent
+      location: bundle
+      executable: bin/python3
+      args: [-u, agent/main.py]
+      env:
+        PYTHONHOME: "{bundle}/prefix"
+        PYTHONPATH: "{bundle}/site-packages/pure.zip:{bundle}/site-packages"
+        LD_LIBRARY_PATH: "{bundle}/prefix/lib:{nativeLibs}"
+        MAAFW_BINARY_PATH: "{nativeLibs}"
