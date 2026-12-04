@@ -1340,6 +1340,18 @@ class SecretShopCore(CustomAction):
     def _network(context: Context, state: _ShopRun, image, *, force=False) -> None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
+        txn = state.pending
+        if txn is not None and txn.kind == "refresh" and txn.confirmed:
+            # 刷新确认已发出。断线弹窗的重试可能再次提交扣款请求。
+            if image is not None and (
+                _check_visible(context, "OCR_NetSystemErrorPopup", image)
+                or _check_visible(context, "OCR_NetInGameDisconnect", image)
+                or _is_login_or_title_state(context, image)
+            ):
+                raise _ShopStop(f"刷新交易 {txn.number} 确认后断线，已停刷，请核对余额")
+            if image is not None and _check_visible(context, "HomeFlag", image):
+                raise _NeedReenterHome()
+            return
         if state.net.check_or_raise(
             context, image, expected_node="Find_ShopRefreshBtn", force=force
         ):
