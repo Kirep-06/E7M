@@ -200,7 +200,7 @@ class AltarPreparation:
         next_toggle = 0.0
         scrolls = 0
 
-        for image in self.ui.frames(55, interval=0.35):
+        for image in self.ui.frames(55, interval=0.22):
             self.ui.check_stopping()
             now = time.monotonic()
 
@@ -279,6 +279,16 @@ class AltarPreparation:
             if candidate is not None:
                 selected, box = candidate
                 attempts[selected] = attempts.get(selected, 0) + 1
+                row = self._difficulty_row(image, selected)
+                if row is not None and row.box is not None:
+                    _, ry, _, rheight = row.box
+                    top = max(190, ry - 20)
+                    bottom = min(910, ry + rheight + 36)
+                    if not self._ocr("OCR_AltarRowUnavailable", image, roi=[1130, top, 390, bottom - top]):
+                        self.ui.run_action("AltarClickMatch", row.box)
+                        difficulty_clicked = True
+                        select_deadline = now + 5
+                        continue
                 self.ui.run_action("AltarClickMatch", box)
                 difficulty_clicked = False
                 select_deadline = now + 3
