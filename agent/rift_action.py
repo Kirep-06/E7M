@@ -15,7 +15,12 @@ from battle_common import (
 )
 
 
-RIFT_PARAMS = {"max_runs", "refill_mode", "stop_on_full_bag", "pet_repeat", "return_only"}
+RIFT_PARAMS = {"difficulty", "max_runs", "refill_mode", "stop_on_full_bag", "pet_repeat", "return_only"}
+RIFT_DIFFICULTIES = {
+    "intermediate": "中级",
+    "advanced": "上级",
+    "hell": "地狱级",
+}
 
 
 class RiftSession(BattleSession):
@@ -42,6 +47,7 @@ class RiftSession(BattleSession):
             button = self.recognize("OCR_RiftRetryButton", image)
             if button and (
                 self.recognize("OCR_BattleResultTitle", image)
+                or self.recognize("OCR_RiftCompleteTitle", image)
                 or super().recognize("OCR_BattleGoLobby", image)
             ):
                 return button
@@ -49,6 +55,7 @@ class RiftSession(BattleSession):
             button = super().recognize(node, image)
             if button and (
                 self.recognize("OCR_BattleResultTitle", image)
+                or self.recognize("OCR_RiftCompleteTitle", image)
                 or self.recognize("OCR_RiftRetryButton", image)
             ):
                 return button
@@ -102,8 +109,20 @@ class RiftSession(BattleSession):
 
 
 class RiftPreparation:
-    def __init__(self, session: RiftSession):
+    def __init__(self, session: RiftSession, difficulty: str = "地狱级"):
         self.ui = session
+        self.difficulty = difficulty
+
+    def _click_difficulty(self, image):
+        result = self.ui.recognize(
+            "OCR_RiftDifficulty",
+            image,
+            {"OCR_RiftDifficulty": {"recognition": {"type": "OCR", "param": {"expected": f"^{self.difficulty}$"}}}},
+        )
+        if result is None or result.box is None:
+            return False
+        x, y, w, h = result.box
+        return self.ui.context.tasker.controller.post_click(x + w // 2, y + h // 2).wait().succeeded
 
     def prepare(self):
         opened_at = None
@@ -123,9 +142,10 @@ class RiftPreparation:
                 if time.monotonic() - opened_at >= 6:
                     break
                 continue
-            if self.ui.recognize("OCR_RiftLobby", image) and self.ui.click("OCR_RiftEnterPrep", image):
-                opened_at = time.monotonic()
-                self.ui.sleep(0.35)
+            if self.ui.recognize("OCR_RiftLobby", image):
+                if self._click_difficulty(image) or self.ui.click("OCR_RiftEnterPrep", image):
+                    opened_at = time.monotonic()
+                    self.ui.sleep(0.35)
 
         if opened_at is not None:
             raise BattleError("点击龟裂入口后未进入队伍准备页，请检查赛季及控能、核心设置")
@@ -223,9 +243,14 @@ class RiftRepeatedBattle(RepeatedBattle):
                     continue
                 resume_clicked = False
 
-            if in_battle and not pet_limit and not pause_visible:
+            if in_battle and not pet_limit:
+                if self.ui.recognize("OCR_RiftRewardTap", image):
+                    if now - clear_click_at >= 1.5 and self.ui.click("OCR_RiftRewardTap", image):
+                        clear_click_at = now
+                    continue
                 if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
                     return 1, image
+            if in_battle and not pet_limit and not pause_visible:
                 if self.ui.recognize("OCR_BattleResultConfirm", image):
                     if reward_confirm_at is None or now - reward_confirm_at >= 2.0:
                         if self.ui.click("OCR_BattleResultConfirm", image):
@@ -290,6 +315,10 @@ class RiftCore(CustomAction):
             return_only = bool_param(param.get("return_only", False), "return_only")
             if "refill_mode" in param and not isinstance(param["refill_mode"], str):
                 raise ValueError("refill_mode 必须为 none、leif 或 skystone")
+            raw_diff = param.get("difficulty", "hell")
+            if not isinstance(raw_diff, str) or raw_diff.strip().lower() not in RIFT_DIFFICULTIES:
+                raise ValueError("difficulty 必须为 intermediate、advanced 或 hell")
+            difficulty = RIFT_DIFFICULTIES[raw_diff.strip().lower()]
             options = BattleOptions.from_param(param)
         except (BattleError, ValueError) as error:
             print(f"[Rift] {error}")
@@ -299,8 +328,8 @@ class RiftCore(CustomAction):
         returned = False
         try:
             if not return_only:
-                preparation = RiftPreparation(session)
-                print(f"[Rift] 开始龟裂连刷，最多 {options.max_runs} 场")
+                preparation = RiftPreparation(session, difficulty)
+                print(f"[Rift] 开始异界之隙连刷（{difficulty}），最多 {options.max_runs} 场")
                 RiftRepeatedBattle(session, options).run(
                     preparation.prepare, "OCR_RiftTeamStart", "OCR_RiftReturned"
                 )

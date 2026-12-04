@@ -17,7 +17,7 @@
     },
     "RiftOpenBattle": {
         "recognition": {"type": "And", "param": {"all_of": ["HomeFlag", "OCR_RiftBattleEntry"], "box_index": 1}},
-        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, -35, 0, 0]}},
+        "action": {"type": "Click", "param": {"target": true}},
         "post_delay": 500,
         "max_hit": 3,
         "timeout": 8500,
@@ -27,8 +27,8 @@
             "RiftRun",
             "RiftOpenRift",
             "RiftOpenBattle",
-            "RiftSwipeRight",
-            "RiftSwipeLeft"
+            "RiftSwipeLeft",
+            "RiftSwipeRight"
         ],
         "on_error": ["RiftNavFailed"]
     },
@@ -124,11 +124,26 @@
         "action": "DoNothing"
     },
     "OCR_RiftCard": {
-        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^龟裂$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^(?:龟裂|异界之隙)$"}},
         "action": "DoNothing"
     },
     "OCR_RiftLobby": {
-        "recognition": {"type": "OCR", "param": {"roi": [20, 10, 310, 110], "expected": "^龟裂$"}},
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {"recognition": {"type": "OCR", "param": {"roi": [20, 10, 310, 110], "expected": "^(?:龟裂|异界之隙)$"}}},
+                    {"recognition": {"type": "OCR", "param": {"roi": [740, 760, 360, 90], "expected": "^闸门内部效果$"}}}
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_RiftDifficulty": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [1340, 340, 540, 610], "expected": "^(?:中级|上级|地狱级)$"}
+        },
         "action": "DoNothing"
     },
     "OCR_RiftEnterPrep": {
@@ -147,8 +162,10 @@
             "type": "Or",
             "param": {
                 "any_of": [
+                    {"recognition": {"type": "OCR", "param": {"roi": [0, 105, 240, 95], "expected": "^异界之隙队$"}}},
+                    {"recognition": {"type": "OCR", "param": {"roi": [1360, 365, 320, 75], "expected": "^闸门内部效果$"}}},
                     {"recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^龟裂\\s*准备战斗$"}}},
-                    {"recognition": {"type": "OCR", "param": {"roi": [1280, 75, 610, 205], "expected": "^龟裂(?:\\s*[·：:]\\s*\\S+)?$"}}}
+                    {"recognition": {"type": "OCR", "param": {"roi": [1280, 75, 610, 205], "expected": "^(?:龟裂|异界之隙)(?:\\s*[·：:]\\s*\\S+)?$"}}}
                 ]
             }
         },
@@ -224,6 +241,14 @@
                 "box_index": 1
             }
         },
+        "action": "DoNothing"
+    },
+    "OCR_RiftRewardTap": {
+        "recognition": {"type": "OCR", "param": {"roi": [680, 840, 560, 120], "expected": "请轻触屏幕领取奖励"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftCompleteTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [780, 300, 360, 110], "expected": "^完成奖励$"}},
         "action": "DoNothing"
     },
     "OCR_RiftResultContinue": {
