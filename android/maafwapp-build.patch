@@ -1,0 +1,23 @@
+diff --git a/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt b/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt
+--- a/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt
++++ b/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt
+@@ -58,7 +58,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
+             android.defaultConfig {
+                 applicationId = maafwApplicationId()
+                 targetSdk = TARGET_SDK
+-                versionCode = gitVersionCode()
++                versionCode = textSetting("build.versionCode", "BUILD_VERSION_CODE")?.toInt() ?: gitVersionCode()
+                 val pinnedVersionName = textSetting("build.versionName", "BUILD_VERSION_NAME")
+                 versionName = pinnedVersionName ?: gitVersionName()
+
+diff --git a/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidCommon.kt b/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidCommon.kt
+--- a/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidCommon.kt
++++ b/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidCommon.kt
+@@ -19,6 +19,7 @@ internal val JVM_TARGET = JvmTarget.JVM_17
+  */
+ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
+     extension.compileSdk = COMPILE_SDK
++    extension.compileSdkMinor = 0
+     extension.defaultConfig.minSdk = MIN_SDK
+     extension.compileOptions.sourceCompatibility = JAVA_VERSION
+     extension.compileOptions.targetCompatibility = JAVA_VERSION

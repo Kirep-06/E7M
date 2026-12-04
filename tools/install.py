@@ -14,6 +14,7 @@ except ModuleNotFoundError as e:
     ) from e
 
 from configure import configure_ocr_model
+from package_assets import copy_agent, copy_resources
 
 
 working_dir = Path(__file__).parent.parent.resolve()
@@ -104,18 +105,7 @@ def install_resource():
 
     configure_ocr_model()
 
-    shutil.copytree(
-        working_dir / "assets" / "resource",
-        install_path / "resource",
-        dirs_exist_ok=True,
-    )
-    for override_dir in sorted((working_dir / "assets").glob("resource_*")):
-        if override_dir.is_dir():
-            shutil.copytree(
-                override_dir,
-                install_path / override_dir.name,
-                dirs_exist_ok=True,
-            )
+    copy_resources(working_dir / "assets", install_path)
     shutil.copy2(
         working_dir / "assets" / "interface.json",
         install_path,
@@ -165,12 +155,7 @@ def install_chores():
 
 
 def install_agent():
-    shutil.copytree(
-        working_dir / "agent",
-        install_path / "agent",
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-        dirs_exist_ok=True,
-    )
+    copy_agent(working_dir / "agent", install_path)
 
 
 if __name__ == "__main__":

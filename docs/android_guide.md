@@ -1,0 +1,59 @@
+# M7A Android 客户端
+
+## 安装与首次运行
+
+需要 Android 10 或更新版本，并安装亚服简体中文《第七史诗》（`com.stove.epic7.google`）。APK 支持 `arm64-v8a` 和 `x86_64`。先打开游戏并完成账号登录。
+
+1. 在仓库的 **Actions → Build Android APK** 运行详情下载 `M7A-Android-debug`，解压并安装其中的 APK。首次侧载时，系统可能要求给文件管理器授予「安装未知应用」权限。
+2. 安装并打开 Shizuku。Android 11 及以上可在开发者选项开启「USB 调试」和「无线调试」，在 Shizuku 点「配对」，用系统无线调试中的配对码完成配对，再回 Shizuku 点「启动」。Android 10 用 USB 调试连接电脑，执行 Shizuku 显示的启动命令。非 Root 启动需要在每次重启后重新启动 Shizuku。详见 [Shizuku 官方指南](https://shizuku.rikka.app/zh_Hans/guide/setup/)。
+3. 打开 M7A，授予通知权限，在提权方式中选择 Shizuku 并允许授权，等待服务连接与资源解包。选择「亚服（简体中文）」，把「启动游戏（后台）」放在任务队列首项并运行，确认虚拟屏能进入游戏主页。
+4. 验证 Agent 与识别时，把「启动游戏（后台）」和「秘密商店」放在同一队列中，把刷新次数设为 0。当前店铺已出现的目标道具仍可能被购买。查看运行日志确认 Agent 已连接、任务顺利结束，并在运行时切回桌面确认手机仍可正常使用。
+
+## 虚拟屏与系统权限
+
+配方启用后台模式，默认虚拟屏为 1920×1080、280 dpi、16:9 横屏。游戏画面在虚拟屏中运行，手机主屏可继续使用。任务要从虚拟屏内启动游戏，因此每组队列都将「启动游戏（后台）」排在最前。
+
+- 若切换应用后服务中断，在系统电池设置中给 M7A 和 Shizuku 允许后台运行，按 ROM 提供的选项开启自启动。保留运行通知，首次验证时保持亮屏。
+- 若小米、POCO 或 Redmi 设备已连接 Shizuku 但截屏或输入失败，检查开发者选项中的「USB 调试（安全设置）」。若 OPPO 或一加设备限制 ADB 权限，按 Shizuku 官方指南检查开发者选项中的「权限监控」。系统选项名称随 ROM 版本变化。 [Shizuku 常见问题](https://shizuku.rikka.app/zh_Hans/guide/setup/#%E9%80%9A%E8%BF%87%E6%97%A0%E7%BA%BF%E8%B0%83%E8%AF%95%E5%90%AF%E5%8A%A8-%E9%80%9A%E8%BF%87%E8%BF%9E%E6%8E%A5%E7%94%B5%E8%84%91%E5%90%AF%E5%8A%A8-adb-%E7%9A%84%E6%9D%83%E9%99%90%E5%8F%97%E9%99%90)。
+- 如游戏未进入虚拟屏，先核对游戏包名与「启动游戏（后台）」的排队位置，再从 M7A 导出运行日志。
+
+## 构建
+
+工作流进入默认分支后，可以在 GitHub Actions 手动选择构建分支。推送指向包含该工作流的提交的 `v*` 标签也会自动出包。每次运行上传可直接安装的 Debug APK 和未签名的 Release APK。测试时优先安装 Debug APK。若后续测试包的签名和已装版本不同，Android 会要求卸载旧包或使用同一密钥签名后再安装。卸载前先备份需要保留的配置并导出日志。
+
+本地构建需要 JDK 17、Python 3.12、Git、Ninja 和 Android SDK 命令行工具。先用 Android Studio SDK Manager 或 `sdkmanager` 安装 `platforms;android-37.0`、`build-tools;36.0.0`、`ndk;28.2.13676358` 和 `cmake;3.22.1`，并配置 `ANDROID_HOME`。下面命令从 M7A 根目录运行，示例使用 Bash。重新打包资源时，将 `M7A_ANDROID_ASSETS` 指向新的输出目录。
+
+```bash
+git submodule update --init assets/MaaCommonAssets
+
+export PI_PROFILE="$PWD/android/pi-profile.yaml"
+export M7A_ANDROID_ASSETS="$PWD/android-bundle"
+export M7A_ANDROID_AGENT_DIST="$PWD/android-agent-dist"
+export BUILD_NDK_VERSION=28.2.13676358
+version=$(git describe --always --tags --match 'v[0-9]*.[0-9]*.[0-9]*')
+export BUILD_VERSION_NAME=$(printf '%s' "${version#v}" | tr -c 'A-Za-z0-9._+-' '-')
+export BUILD_VERSION_CODE=$(git rev-list --count HEAD)
+
+python -m pip install json-with-comments
+python tools/prepare_android_bundle.py "$M7A_ANDROID_ASSETS" --version "$BUILD_VERSION_NAME"
+
+git clone --no-checkout https://github.com/Aliothmoon/MaaFwApp.git ../MaaFwApp
+git -C ../MaaFwApp switch --detach 1736e50deef562dc7bc0addf7c232a64897b55ac
+git -C ../MaaFwApp apply "$PWD/android/maafwapp-build.patch" \
+  "$PWD/android/maafwapp-resolution.patch"
+
+m7a="$PWD"
+cd ../MaaFwApp
+python scripts/setup_maa_framework.py --tag v5.15.0
+python scripts/build_agent_bundle.py --out "$M7A_ANDROID_AGENT_DIST" \
+  --core-tag 3.13.15-maafw5.15.0 --abi arm64-v8a --abi x86_64
+python "$m7a/android/build_opencv.py" --agent-dist "$M7A_ANDROID_AGENT_DIST" \
+  --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+./gradlew :app:assembleDebug :app:assembleRelease
+```
+
+APK 位于 MaaFwApp 的 `app/build/outputs/apk/{debug,release}/`。从 Windows PowerShell 构建时，使用 `$env:变量名` 设置环境变量，使用 `.\gradlew.bat` 运行 Gradle，CMake 路径使用 `bin/cmake.exe`。需要可安装的 Release 包时，在 Gradle 构建前通过环境变量设置 `KEYSTORE_PATH`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
+
+APK 的版本名取自 M7A 的 Git 标签或提交，版本代码取自提交计数。连续发布使用同一条 Git 历史及同一签名。若用同一提交反复构建资源，更新 APK 后在 M7A 设置内执行「重新解压资源」，再跑任务。
+
+Android 包在构建时复制资源并生成独立的 Project Interface。MaaFwApp 从资源根目录启动 `agent/main.py`，由 Agent Core 提供 CPython 3.13.15、`maa` 和 NumPy。OpenCV 由 NDK 为两个 ABI 构建，提供 Agent 使用的 `cv2`。 [MaaFwApp 资源接入](https://github.com/Aliothmoon/MaaFwApp/blob/1736e50deef562dc7bc0addf7c232a64897b55ac/INTEGRATION.md) · [MaaAgentCoreAndroid 运行时](https://github.com/Aliothmoon/MaaAgentCoreAndroid/releases/tag/3.13.15-maafw5.15.0)
