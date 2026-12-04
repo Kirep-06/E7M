@@ -78,6 +78,8 @@ try {
     # installations and DOTNET_ROOT from its runtime search.
     $project = Join-Path $scratch 'apphost'
     $published = Join-Path $scratch 'published'
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
     & $BuildDotnet new console --framework net10.0 --no-restore --output $project
     if ($LASTEXITCODE -ne 0) { throw 'Creating the .NET apphost project failed.' }
     $publishArguments = @(
