@@ -43,8 +43,8 @@
             "WaitAnnouncement",
             "CheckFriendPoints",
             "HomeFlag",
-            "WaitAgreement",
             "WaitStartTitle",
+            "WaitAgreement",
             "LaunchGame"
         ]
     },
@@ -63,8 +63,8 @@
             "WaitAnnouncement",
             "CheckFriendPoints",
             "HomeFlag",
-            "WaitAgreement",
-            "WaitStartTitle"
+            "WaitStartTitle",
+            "WaitAgreement"
         ],
         "on_error": [
             "LaunchGameFailed"
@@ -78,12 +78,34 @@
     },
     "WaitAnnouncement": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "template": [
-                    "login/LoginAnnouncement.png"
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [100, 0, 1720, 420],
+                                "expected": [
+                                    "最新消息"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [100, 0, 1720, 420],
+                                "expected": [
+                                    "活动专区",
+                                    "常见问答"
+                                ]
+                            }
+                        }
+                    }
                 ],
-                "threshold": 0.6
+                "box_index": 0
             }
         },
         "action": "DoNothing",
@@ -94,12 +116,13 @@
             "CheckAnnouncementGone"
         ]
     },
-    // 同时确认关闭按钮和公告（小模板前置短路），以便登录等待阶段也能安全复用。
+    // 先用轻量 OCR 判定公告（未命中直接短路跳过全屏模板），命中后再定位关闭按钮。
     "CloseAnnouncement": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
+                    "WaitAnnouncement",
                     {
                         "recognition": {
                             "type": "TemplateMatch",
@@ -107,10 +130,9 @@
                                 "template": ["login/LoginCancel.png"]
                             }
                         }
-                    },
-                    "WaitAnnouncement"
+                    }
                 ],
-                "box_index": 0
+                "box_index": 1
             }
         },
         "action": {
@@ -145,14 +167,15 @@
             "[JumpBack]CloseAnnouncement",
             "CheckFriendPoints",
             "HomeFlag",
-            "WaitAgreement",
-            "WaitStartTitle"
+            "WaitStartTitle",
+            "WaitAgreement"
         ]
     },
     "WaitAgreement": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
+                "roi": [0, 500, 1920, 580],
                 "template": [
                     "login/AgreementCheckbox.png"
                 ]
@@ -185,20 +208,22 @@
                 "target": [960, 540, 1, 1]
             }
         },
-        "post_delay": 2500,
+        "post_delay": 400,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
-            "WaitHomeAfterLogin"
+            "WaitHomeQuick"
         ]
     },
 
     "CheckFriendPoints": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "OCR",
             "param": {
-                "template": [
-                    "home/friend_points_popup.png"
+                "roi": [300, 60, 1320, 520],
+                "expected": [
+                    "辅助英雄友情点数抵达",
+                    "友情点数抵达"
                 ]
             }
         },
@@ -208,11 +233,13 @@
             "CheckFriendPointsGone"
         ]
     },
+    // 先用轻量 OCR 判定友情点弹窗（未命中直接短路跳过全屏模板），命中后再定位关闭按钮。
     "CloseFriendPoints": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
+                    "CheckFriendPoints",
                     {
                         "recognition": {
                             "type": "TemplateMatch",
@@ -220,10 +247,9 @@
                                 "template": ["home/friend_points_close_btn.png"]
                             }
                         }
-                    },
-                    "CheckFriendPoints"
+                    }
                 ],
-                "box_index": 0
+                "box_index": 1
             }
         },
         "action": {
@@ -249,9 +275,27 @@
         ]
     },
 
-    // 等待主页期间处理弹窗，协议或标题仍可见时才补点。
+    // 点击入场后先观察 2.2s（仅处理弹窗与大厅，不触发补点，兼顾快速交接与防过渡帧误补点）。
+    "WaitHomeQuick": {
+        "action": "DoNothing",
+        "rate_limit": 250,
+        "timeout": 2200,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]CloseAnnouncement",
+            "[JumpBack]CloseFriendPoints",
+            "HomeFlag"
+        ],
+        "on_error": [
+            "WaitHomeAfterLogin"
+        ]
+    },
+
+    // 冷却结束后继续等待主页，协议或标题仍可见时才补点。
     "WaitHomeAfterLogin": {
         "action": "DoNothing",
+        "rate_limit": 300,
         "timeout": 60000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
@@ -259,8 +303,8 @@
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
             "HomeFlag",
-            "[JumpBack]RetryAgreement",
-            "[JumpBack]RetryStartTitle"
+            "[JumpBack]RetryStartTitle",
+            "[JumpBack]RetryAgreement"
         ]
     },
     "RetryAgreement": {
