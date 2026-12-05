@@ -4,6 +4,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from auto_battle import AutoBattleGuard
 from battle_common import (
     BattleError,
     BattleOptions,
@@ -165,7 +166,7 @@ class RiftRepeatedBattle(RepeatedBattle):
         self._returned_from_result = False
         retry_launch = launch_node == "OCR_BattleRetry"
         in_battle = False
-        auto_clicked = False
+        auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
         pending_launch = False
@@ -313,7 +314,8 @@ class RiftRepeatedBattle(RepeatedBattle):
             # 奖励已推进时继续等结算目的页，避免将过场识别为新战斗。
             if reward_confirm_at is not None:
                 continue
-            field = (not self.ui.recognize("OCR_BattleSettlement", image)
+            settled = self.ui.recognize("OCR_BattleSettlement", image)
+            field = (not settled
                      and not (self.ui.pending and self.ui.recognize(launch_node, image))
                      and (pause_visible or self.ui.recognize("Find_BattleInProgress", image)))
             if field or (pet_limit and self.ui.recognize("OCR_BattlePetProgress", image)):
@@ -324,9 +326,15 @@ class RiftRepeatedBattle(RepeatedBattle):
                 self._resolve_pending(OperationStatus.CONFIRMED, "已进入龟裂战斗")
                 in_battle = True
                 pending_launch = False
-                if field and not auto_clicked:
-                    auto_clicked = self.ui.click("OCR_BattleAutoOff", image)
+                # 奖励过场开始时，暂停图标可能仍然可见。
+                ending = settled or (
+                    field and not auto_battle.confirmed_on and not pet_limit
+                    and (self.ui.recognize("OCR_RiftRewardTap", image)
+                         or self.ui.recognize("OCR_BattleClearBanner", image))
+                )
+                self._step_auto_battle(auto_battle, image, battle_ready=field, battle_ending=ending)
             else:
+                self._step_auto_battle(auto_battle, image, battle_ready=False, battle_ending=settled)
                 resume_field_frames = 0
                 self._sample_launch_debit(image, now)
 

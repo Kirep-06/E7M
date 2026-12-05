@@ -1,0 +1,167 @@
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+
+from auto_battle import AutoBattleGuard
+from my_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
+from weak_net import Frame
+
+
+class AutoBattleGuardTests(unittest.TestCase):
+    def setUp(self):
+        self.guard = AutoBattleGuard()
+        self.box = (1660, 22, 58, 52)
+        self.find_off_box = Mock(return_value=self.box)
+        self.click_box = Mock()
+        self.is_stopping = Mock(return_value=False)
+        self.white = self.image_with_icon((255, 255, 255))
+        self.dark = self.image_with_icon((0, 0, 0))
+        self.green = self.image_with_icon((0, 255, 0))
+
+    def image_with_icon(self, color):
+        image = np.zeros((140, 1800, 3), dtype=np.uint8)
+        x, y, w, h = self.box
+        image[y:y + h, x:x + w] = color
+        return image
+
+    def step(self, now, image=None, *, ready=True, ending=False):
+        self.guard.step(
+            self.white if image is None else image,
+            battle_ready=ready, battle_ending=ending, find_off_box=self.find_off_box,
+            click_box=self.click_box, is_stopping=self.is_stopping, now=now,
+        )
+
+    def test_click_then_two_misses_confirm_and_lock_until_reset(self):
+        self.step(0)
+        self.click_box.assert_not_called()
+        self.step(0.25)
+        self.click_box.assert_called_once_with(self.box)
+        self.find_off_box.return_value = None
+        self.step(0.75, self.dark)
+        self.assertFalse(self.guard.confirmed_on)
+        self.step(1.25, self.dark)
+        self.assertTrue(self.guard.confirmed_on)
+        self.find_off_box.reset_mock(return_value=True)
+        self.find_off_box.return_value = self.box
+        self.step(2)
+        self.find_off_box.assert_not_called()
+        self.guard.reset()
+        self.assertFalse(self.guard.confirmed_on)
+        self.step(3)
+        self.step(4)
+        self.assertEqual(self.click_box.call_count, 2)
+
+    def test_swallowed_click_retries_after_cooldown_up_to_limit(self):
+        self.step(0)
+        self.step(0.25)
+        self.step(0.5)
+        self.step(1.24)
+        self.click_box.assert_called_once_with(self.box)
+        self.step(1.25)
+        self.assertEqual(self.click_box.call_count, 2)
+        for now in (1.5, 2.25, 2.5, 3.25, 3.5, 4.25, 5.25):
+            self.step(now)
+        self.assertEqual(self.click_box.call_args_list, [call(self.box)] * 4)
+
+    def test_rotating_icon_and_already_enabled_green_icon_are_not_clicked(self):
+        self.step(0)
+        self.step(0.25, self.image_with_icon((240, 240, 240)))
+        self.find_off_box.return_value = None
+        self.step(0.5, self.green)
+        self.assertTrue(self.guard.confirmed_on)
+        self.click_box.assert_not_called()
+
+    def test_victory_fade_blocks_white_icon_even_without_confirmation(self):
+        self.step(0)
+        self.find_off_box.reset_mock()
+        self.step(1, ending=True)
+        self.step(2, ending=True)
+        self.find_off_box.assert_not_called()
+        self.click_box.assert_not_called()
+
+    def test_stopping_blocks_recognition_and_click(self):
+        self.step(0)
+        self.find_off_box.reset_mock()
+        self.is_stopping.return_value = True
+        self.step(1)
+        self.find_off_box.assert_not_called()
+        self.click_box.assert_not_called()
+
+        self.is_stopping.return_value = False
+        self.step(2)
+        self.is_stopping.side_effect = [False, True]
+        self.step(3)
+        self.click_box.assert_not_called()
+
+    def test_missing_icon_during_transition_stays_unknown_without_click(self):
+        self.find_off_box.return_value = None
+        self.step(0, self.dark)
+        self.assertFalse(self.guard.confirmed_on)
+        self.find_off_box.reset_mock()
+        self.step(0.25, self.green, ready=False)
+        self.find_off_box.assert_not_called()
+        self.step(0.5, self.dark)
+        self.step(0.75, self.dark)
+        self.assertFalse(self.guard.confirmed_on)
+        self.click_box.assert_not_called()
+
+
+class ArenaChallengeTests(unittest.TestCase):
+    def setUp(self):
+        self.arena = ArenaCore()
+        self.arena.screen = Mock()
+        self.arena.screen.context.tasker.stopping = False
+        self.arena._network_popup = Mock(return_value=None)
+        self.arena._flag_count = Mock(return_value=5)
+        self.arena._on_list_page = Mock(side_effect=lambda frame: frame.image == "list")
+        self.arena._visible = Mock(side_effect=lambda frame, node: frame.image == "selected"
+                                   and node == "Find_NpcSwitch")
+        self.arena._send = Mock()
+        self.box = (800, 935, 200, 90)
+        self.arena.screen.recognize.side_effect = self.recognize
+        self.initial = Frame("list", 0, 0)
+
+    def recognize(self, frame, node):
+        self.assertEqual(node, "Find_ArenaConfirmReady")
+        return SimpleNamespace(hit=True, box=self.box) if frame.image == "selected" else None
+
+    def challenge(self, *frames):
+        self.arena._frames = Mock(return_value=iter(frames))
+        with patch("my_action.time.monotonic", return_value=0):
+            return self.arena._challenge(self.initial)
+
+    def test_retries_slot_once_on_list_then_submits_selected_button(self):
+        too_early = Frame("list", 0.54, 1)
+        outside_list = Frame("transition", 0.55, 1)
+        retry = Frame("list", 0.65, 1)
+        still_unselected = Frame("list", 0.80, 2)
+        selected = Frame("selected", 1.0, 2)
+        self.assertTrue(self.challenge(too_early, outside_list, retry, still_unselected, selected))
+        self.assertEqual(self.arena.screen.click_at.call_args_list, [
+            call(self.initial, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y),
+            call(retry, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y),
+        ])
+        self.arena._send.assert_called_once_with(
+            selected, "发起挑战", "Find_ArenaConfirmReady", self.box, before=5,
+        )
+
+    def test_selected_button_has_priority_over_slot_retry(self):
+        selected = Frame("selected", 0.55, 1)
+        self.assertTrue(self.challenge(selected))
+        self.arena.screen.click_at.assert_called_once_with(self.initial, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y)
+        self.arena._send.assert_called_once()
+
+    def test_unselected_button_never_submits(self):
+        self.assertFalse(self.challenge(Frame("list", 0.7, 1), Frame("list", 1.0, 2)))
+        self.assertEqual(self.arena.screen.click_at.call_count, 2)
+        self.arena._send.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

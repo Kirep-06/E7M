@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from maa.context import Context
 
+from auto_battle import AutoBattleGuard
 from my_action import KEY_BACK, NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
 from weak_net import FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
@@ -447,7 +448,7 @@ class RepeatedBattle:
 
     def _wait_round(self, launch_node, pet_limit):
         in_battle = False
-        auto_clicked = False
+        auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
         resume_launch = False
@@ -543,9 +544,9 @@ class RepeatedBattle:
                 self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗")
                 in_battle = True
                 resume_launch = False
-                if field and not auto_clicked:
-                    auto_clicked = self.ui.click("OCR_BattleAutoOff", image)
+                self._step_auto_battle(auto_battle, image, battle_ready=field, battle_ending=settled)
                 continue
+            self._step_auto_battle(auto_battle, image, battle_ready=False, battle_ending=settled)
 
             self._sample_launch_debit(image, now)
             if resume_launch and self.ui.recognize(launch_node, image):
@@ -559,6 +560,20 @@ class RepeatedBattle:
                 continue
             resume_frames = 0
         raise BattleError("等待战斗结算超时")
+
+    def _step_auto_battle(self, guard, frame, *, battle_ready, battle_ending):
+        if guard.confirmed_on:
+            return
+
+        def find_off_box(_image):
+            result = self.ui.recognize("Find_BattleAutoOff", frame)
+            return result.box if result is not None else None
+
+        guard.step(
+            frame.image, battle_ready=battle_ready, battle_ending=battle_ending,
+            find_off_box=find_off_box, click_box=lambda box: self.ui.screen.click_box(frame, box),
+            is_stopping=lambda: self.ui.context.tasker.stopping,
+        )
 
     def _refill(self, image, launch_node, before_stamina=None):
         suffix = "Leif" if self.options.refill_mode == "leif" else "Skystone"
