@@ -2,6 +2,7 @@ name: Build & Release
 
 env:
   MFAA_VERSION: "v2.16.6"
+  WINDOWS_DOTNET_SDK_VERSION: "10.0.404"
 
 on:
   push:
@@ -47,7 +48,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
 
       - name: Validate Windows MaaFramework version
         id: windows_runtime
@@ -113,7 +114,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          fetch-depth: 1
           submodules: true
+
+      - name: Restore Windows runtime
+        id: runtime-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: install
+          key: windows-2025-x64-runtime-v1-${{ inputs.mfaa_version || env.MFAA_VERSION }}-${{ needs.meta.outputs.maafw_version }}-${{ env.WINDOWS_DOTNET_SDK_VERSION }}-${{ hashFiles('tools/requirements.txt', 'tools/requirements-portable-win-x64.txt', 'tools/package_windows_portable.ps1', 'tools/install.py') }}
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -125,11 +134,13 @@ jobs:
             tools/requirements-portable-win-x64.txt
 
       - name: Setup .NET
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.404"
+          dotnet-version: ${{ env.WINDOWS_DOTNET_SDK_VERSION }}
 
       - name: Download MaaFramework
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
@@ -139,33 +150,50 @@ jobs:
           extract: true
 
       - name: Download MFAAvalonia
-        id: download_mfa
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MFAAvalonia
           fileName: "MFAAvalonia-*-win-x64*"
-          latest: ${{ (inputs.mfaa_version || env.MFAA_VERSION) == '' }}
           tag: ${{ inputs.mfaa_version || env.MFAA_VERSION }}
           out-file-path: "MFA"
           extract: true
 
-      - name: Assemble and verify Windows package
+      - name: Assemble Windows runtime on cache miss
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
         shell: pwsh
         env:
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
-          Get-ChildItem -Path MFA -File | Where-Object { $_.Extension -in '.zip', '.gz', '.7z' } | Remove-Item -Force
-          if (Test-Path MFA/runtimes) { Remove-Item MFA/runtimes -Recurse -Force }
-          if (Test-Path MFA/MaaAgentBinary) { Remove-Item MFA/MaaAgentBinary -Recurse -Force }
-
           New-Item -ItemType Directory -Path install -Force | Out-Null
-          Copy-Item -Path 'MFA\*' -Destination 'install\' -Recurse -Force
+          Get-ChildItem -LiteralPath MFA -Force | Where-Object {
+            $_.Name -notmatch '^(interface\.json|resource(_.*)?|agent|runtimes|MaaAgentBinary|README\.md|LICENSE)$' -and
+            ($_.PSIsContainer -or $_.Extension -notin '.zip', '.gz', '.7z')
+          } | Copy-Item -Destination install -Recurse -Force
 
-          python -m pip install -r tools/requirements.txt
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to install build requirements.' }
-          python tools/install.py $env:RELEASE_TAG win x86_64
-          if ($LASTEXITCODE -ne 0) { throw 'tools/install.py failed.' }
+          python tools/install.py $env:RELEASE_TAG win x86_64 --runtime-only
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage MaaFramework.' }
+          ./tools/package_windows_portable.ps1 -PackagePath install -RuntimeOnly
+
+      - name: Save Windows runtime
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: install
+          key: ${{ steps.runtime-cache.outputs.cache-primary-key }}
+
+      - name: Refresh and verify Windows package resources
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install -c tools/requirements-portable-win-x64.txt json-with-comments
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install the resource packaging dependency.' }
+          python tools/install.py $env:RELEASE_TAG win x86_64 --resources-only
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage the project resources.' }
+          ./tools/package_windows_portable.ps1 -PackagePath install -ResourcesOnly
 
           $interface = Get-Content install/interface.json -Raw | ConvertFrom-Json
           if ($interface.version -ne $env:RELEASE_TAG -or $interface.github -ne 'https://github.com/Kirep-06/M7A') {
@@ -185,17 +213,21 @@ jobs:
             throw 'Missing MFA executable in install/'
           }
 
-      - name: Bundle Python, .NET and Visual C++ runtime files
+      - name: Run both Windows boot smoke tests in parallel
         shell: pwsh
-        run: ./tools/package_windows_portable.ps1 -PackagePath install
-
-      - name: Boot the package with no Python or .NET on PATH
-        shell: pwsh
-        run: ./tools/verify_windows_portable.ps1 -PackagePath install -Mode CleanPath
-
-      - name: Boot the package with a conflicting system environment
-        shell: pwsh
-        run: ./tools/verify_windows_portable.ps1 -PackagePath install -Mode Conflicting
+        run: |
+          $jobs = foreach ($mode in 'CleanPath', 'Conflicting') {
+            Start-Job -Name $mode -ArgumentList $PWD.Path, $mode -ScriptBlock {
+              param($workspace, $mode)
+              $ErrorActionPreference = 'Stop'
+              pwsh -NoProfile -File "$workspace/tools/verify_windows_portable.ps1" -PackagePath "$workspace/install" -Mode $mode
+              if ($LASTEXITCODE -ne 0) { throw "$mode smoke test exited with code $LASTEXITCODE." }
+            }
+          }
+          $jobs | Wait-Job | Out-Null
+          $jobs | Receive-Job -ErrorAction Continue
+          $failed = @($jobs | Where-Object State -ne 'Completed')
+          if ($failed.Count) { throw "Windows smoke tests failed: $($failed.Name -join ', ')" }
 
       # Resource ZIPs reuse the installed runtime. Review the upgrade path before
       # changing MFAAvalonia, MaaFramework, or the bundled Python dependencies.
@@ -231,6 +263,7 @@ jobs:
         with:
           name: M7A-win-x86_64
           path: install
+          compression-level: 0
           retention-days: 14
 
   android:
@@ -327,7 +360,7 @@ jobs:
           set -euo pipefail
           test -s "dist/M7A-Resource-win-x86_64-${RELEASE_TAG}.zip"
           # Only the resource ZIP matches the updater's win-x86_64 pattern.
-          (cd portable && zip -9 -r "../dist/M7A-Portable-Windows_x64-${RELEASE_TAG}.zip" .)
+          (cd portable && zip -1 -r "../dist/M7A-Portable-Windows_x64-${RELEASE_TAG}.zip" .)
           cd dist
           if [[ -f android/app-release.apk ]]; then
             apk_name="M7A-android-${RELEASE_TAG}.apk"

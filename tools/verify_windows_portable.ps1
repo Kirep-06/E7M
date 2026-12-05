@@ -14,13 +14,18 @@ $testRoot = Split-Path -Parent $source
 $scratch = Join-Path $testRoot ('m7a-portable-test-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $scratch
 $app = $null
-$envNames = @('PATH', 'DOTNET_ROOT', 'DOTNET_ROOT_X64', 'PYTHONHOME', 'PYTHONPATH', 'M7A_PYTHON', 'MAAFW_BINARY_PATH')
+$envNames = @('PATH', 'DOTNET_ROOT', 'DOTNET_ROOT_X64', 'PYTHONHOME', 'PYTHONPATH', 'M7A_PYTHON',
+    'MAAFW_BINARY_PATH', 'TEMP', 'TMP', 'APPDATA', 'LOCALAPPDATA')
 $oldEnv = @{}
 foreach ($name in $envNames) {
     $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 
 try {
+    $env:TEMP = (New-Item -ItemType Directory -Path (Join-Path $scratch 'temp')).FullName
+    $env:TMP = $env:TEMP
+    $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $scratch 'appdata')).FullName
+    $env:LOCALAPPDATA = (New-Item -ItemType Directory -Path (Join-Path $scratch 'localappdata')).FullName
     if ($RequireCleanWindows) {
         $systemDotnet = Join-Path $env:ProgramFiles 'dotnet\shared\Microsoft.NETCore.App'
         if ((Test-Path -LiteralPath $systemDotnet) -or

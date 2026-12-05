@@ -1,14 +1,34 @@
+[CmdletBinding(DefaultParameterSetName = 'Full')]
 param(
     [Parameter(Mandatory)]
     [string] $PackagePath,
     [string] $BuildPython = 'python',
     [string] $BuildDotnet = 'dotnet',
-    [string] $VCRuntimeDirectory
+    [string] $VCRuntimeDirectory,
+    [Parameter(Mandatory, ParameterSetName = 'Runtime')]
+    [switch] $RuntimeOnly,
+    [Parameter(Mandatory, ParameterSetName = 'Resources')]
+    [switch] $ResourcesOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $package = (Resolve-Path -LiteralPath $PackagePath).Path
-$interfacePath = Join-Path $package 'interface.json'
+
+function Set-PortableAgentLauncher {
+    $interfacePath = Join-Path $package 'interface.json'
+    Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launch-windows.cmd') |
+        Set-Content -LiteralPath (Join-Path $package 'agent\launch-windows.cmd') -Encoding ascii
+    $interface = Get-Content -LiteralPath $interfacePath -Raw | ConvertFrom-Json -AsHashtable
+    $interface.agent.child_exec = 'cmd.exe'
+    $interface.agent.child_args = @('/d', '/c', '.\agent\launch-windows.cmd')
+    $interface | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $interfacePath -Encoding utf8
+}
+
+if ($ResourcesOnly) {
+    Set-PortableAgentLauncher
+    return
+}
+
 $desktopDll = Join-Path $package 'MFAAvalonia.dll'
 $runtimeConfigPath = Join-Path $package 'MFAAvalonia.runtimeconfig.json'
 if (-not (Test-Path -LiteralPath $desktopDll -PathType Leaf)) {
@@ -123,12 +143,7 @@ try {
     Copy-Item -LiteralPath $vcFiles.FullName -Destination $package -Force
     Copy-Item -LiteralPath $vcFiles.FullName -Destination $pythonDir -Force
 
-    Get-Content -LiteralPath (Join-Path $PSScriptRoot 'launch-windows.cmd') |
-        Set-Content -LiteralPath (Join-Path $package 'agent\launch-windows.cmd') -Encoding ascii
-    $interface = Get-Content -LiteralPath $interfacePath -Raw | ConvertFrom-Json -AsHashtable
-    $interface.agent.child_exec = 'cmd.exe'
-    $interface.agent.child_args = @('/d', '/c', '.\agent\launch-windows.cmd')
-    $interface | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $interfacePath -Encoding utf8
+    if (-not $RuntimeOnly) { Set-PortableAgentLauncher }
 } finally {
     $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
