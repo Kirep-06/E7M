@@ -9,6 +9,7 @@ from auto_battle import AutoBattleGuard
 from battle_common import (
     BattleError, BattleReturnedHome, BattleSession, BattleStopped, bool_param, int_param, parse_strict_param,
 )
+from my_action import KEY_BACK
 from weak_net import OperationStatus, PendingOperation, RecoveryStatus
 
 
@@ -36,8 +37,10 @@ class ArenaPvpOptions:
 class ArenaPvpSession(BattleSession):
     ACTIVE_PHASES = ("launch", "purchase", "equip", "field")
     FIELD_NODES = ("Find_BattleInProgress", "Find_InBattleIcon")
-    FLAG_POPUPS = ("ArenaPvpFlagLimit", "OCR_ArenaPvpFriendshipShortage")
-    BATTLE_POPUPS = (*FLAG_POPUPS, "ArenaPvpFlagOffer", "ArenaPvpEquipPopup")
+    FLAG_POPUPS = ("ArenaPvpFlagLimit", "ArenaPvpFlagOffer")
+    BATTLE_POPUPS = (*FLAG_POPUPS, "ArenaPvpEquipPopup")
+    FRIENDSHIP_SHORTAGE = "OCR_ArenaPvpFriendshipShortage"
+    SHORTAGE_PHASES = ("launch", "purchase")
 
     def __init__(self, context, options):
         super().__init__(context)
@@ -74,12 +77,13 @@ class ArenaPvpSession(BattleSession):
                 return ("OCR_ArenaPvpRefreshCooldown",)
             return ("ArenaPvpPlayerList",)
         if self.phase == "prepare":
-            return ("ArenaPvpStart", *self.BATTLE_POPUPS)
+            return (*self.BATTLE_POPUPS, "ArenaPvpStart")
         if self.phase == "settlement":
             returned = ("ArenaPvpRankPopup", "ArenaPvpPlayerList")
             return returned if self.result_exit_sent else ("OCR_ArenaPvpOutcome", *returned)
-        popups = self.FLAG_POPUPS if self.phase == "equip" else (*self.FLAG_POPUPS, "ArenaPvpEquipPopup")
-        return (*self.FIELD_NODES, "OCR_ArenaPvpOutcome", "ArenaPvpFlagOffer", *popups)
+        popups = self.FLAG_POPUPS if self.phase == "equip" else self.BATTLE_POPUPS
+        shortage = (self.FRIENDSHIP_SHORTAGE,) if self.phase in self.SHORTAGE_PHASES else ()
+        return (*popups, *self.FIELD_NODES, *shortage, "OCR_ArenaPvpOutcome")
 
     def click(self, node, frame):
         return self.click_result(frame, self.recognize(node, frame))
@@ -120,13 +124,41 @@ class ArenaPvpSession(BattleSession):
             self.pending.evidence["界面"] = evidence
             self.pending = None
 
-    def _dismiss_on_exit(self, frame):
-        if (any(self.recognize(node, frame) for node in self.FLAG_POPUPS)
-                or self.recognize("ArenaPvpFlagOffer", frame)):
-            return self.click("ArenaPvpFlagCancel", frame)
-        if self.recognize("ArenaPvpRankPopup", frame):
-            return self.click("ArenaPvpRankClose", frame)
-        return super()._dismiss_on_exit(frame)
+    def _return_home(self):
+        close_buttons = dict.fromkeys(self.FLAG_POPUPS, "ArenaPvpFlagCancel")
+        close_buttons["ArenaPvpRankPopup"] = "ArenaPvpRankClose"
+        if self.phase in self.SHORTAGE_PHASES:
+            close_buttons[self.FRIENDSHIP_SHORTAGE] = "ArenaPvpFlagCancel"
+        expected = (
+            "HomeFlag", *close_buttons, "ArenaPvpStart", "ArenaPvpPlayerList",
+            "ArenaPvpNormalEntry", "OCR_ArenaPvpArenaTitle", "OCR_ArenaPvpBattleMenu",
+        )
+        previous = None
+        for attempt in range(8):
+            self.check_stopping()
+            for frame in self.frames(2, interval=0.15, expected=expected):
+                self.check_stopping()
+                state = next((node for node in expected if self.recognize(node, frame)), "")
+                if state == "HomeFlag":
+                    return True
+                # 动作发出后等待新层级，避免对过渡帧连续按返回。
+                if previous is not None and (not state or state == previous):
+                    continue
+                if not state and self.recovery_gate.misses < self.recovery_gate.threshold:
+                    continue
+                if attempt == 7:
+                    return False
+                if state in close_buttons:
+                    if not self.click(close_buttons[state], frame):
+                        continue
+                elif state or not super()._dismiss_on_exit(frame):
+                    self.screen.key(frame, "post_click_key", KEY_BACK)
+                previous = state
+                self.sleep(0.15)
+                break
+            else:
+                previous = None
+        return False
 
     def handle_popup(self, frame):
         if self.phase in ("navigate", "settlement") and self.recognize("ArenaPvpRankPopup", frame):
@@ -137,12 +169,15 @@ class ArenaPvpSession(BattleSession):
         self.rank_dismissed = False
         if self.phase not in ("prepare", *self.ACTIVE_PHASES):
             return False
-        if any(self.recognize(node, frame) for node in self.FLAG_POPUPS):
+        popup = next((node for node in self.BATTLE_POPUPS if self.recognize(node, frame)), None)
+        if popup == "ArenaPvpFlagLimit" or (
+            self.phase in self.SHORTAGE_PHASES and self.recognize(self.FRIENDSHIP_SHORTAGE, frame)
+        ):
             self.step_auto_battle(frame, battle_ending=True)
             self.resolve_pending(OperationStatus.NOT_EXECUTED, "购买上限或友情点不足")
             self.click("ArenaPvpFlagCancel", frame)
             raise BattleStopped("友情点不足或旗帜购买次数已达上限")
-        if self.recognize("ArenaPvpFlagOffer", frame):
+        if popup == "ArenaPvpFlagOffer":
             self.step_auto_battle(frame, battle_ending=True)
             if self.pending is not None and self.pending.kind == "购旗":
                 return True
@@ -168,7 +203,7 @@ class ArenaPvpSession(BattleSession):
                 self.purchase_sent = True
                 self.set_phase("purchase")
             return True
-        if self.recognize("ArenaPvpEquipPopup", frame):
+        if popup == "ArenaPvpEquipPopup":
             self.step_auto_battle(frame, battle_ending=True)
             if self.phase in ("launch", "purchase") and self.pending is not None:
                 button = self.recognize("ArenaPvpEquipContinue", frame)
@@ -241,7 +276,6 @@ class ArenaPvpSession(BattleSession):
     def play_from_list(self, frame):
         if self.completed + self.uncertain_runs >= self.options.max_runs:
             raise BattleStopped("已达场次上限")
-        opponent = None if self.loss_refresh_pending else self.recognize("OCR_ArenaPvpOpponentBattle", frame)
         if self.opponent_selected:
             if self.click("OCR_ArenaPvpChallengeBtn", frame):
                 self.opponent_selected = False
@@ -249,6 +283,7 @@ class ArenaPvpSession(BattleSession):
                 self.auto_battle.reset()
                 self.set_phase("prepare")
             return
+        opponent = None if self.loss_refresh_pending else self.recognize("OCR_ArenaPvpOpponentBattle", frame)
         if opponent:
             self.list_frames = 0
             self.opponent_selected = self.click_result(frame, opponent)
@@ -287,7 +322,7 @@ class ArenaPvpSession(BattleSession):
         now = time.monotonic()
         if now < max(self.next_field_probe, self.next_click):
             return
-        self.next_field_probe = now + 0.8
+        self.next_field_probe = now + (0.8 if self.auto_battle.confirmed_on else 0.35)
         in_battle = any(self.recognize(node, frame) for node in self.FIELD_NODES)
         if in_battle and self.phase != "field":
             if self.recognize("ArenaPvpStart", frame):
@@ -295,6 +330,8 @@ class ArenaPvpSession(BattleSession):
             self.resolve_pending(OperationStatus.CONFIRMED, "已进入战斗")
             self.set_phase("field")
         self.step_auto_battle(frame, battle_ready=in_battle)
+        if self.auto_battle.confirmed_on:
+            self.next_field_probe = now + 0.8
 
     def returned_home(self):
         self.step_auto_battle(battle_ending=True)
@@ -375,7 +412,7 @@ class ArenaPvpSession(BattleSession):
                 operation = PendingOperation("开战", target="ArenaPvpStart", phase="等待战斗")
                 if self.send_operation(frame, start, operation):
                     self.set_phase("launch")
-                    self.next_field_probe = time.monotonic() + 1.0
+                    self.next_field_probe = time.monotonic() + 0.5
             elif self.phase in self.ACTIVE_PHASES:
                 self.probe_field(frame)
             else:

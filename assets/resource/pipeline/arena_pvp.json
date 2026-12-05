@@ -106,8 +106,8 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    "OCR_ArenaPvpStart",
-                    "Find_BattleStartBtn"
+                    "Find_BattleStartBtn",
+                    "OCR_ArenaPvpStart"
                 ]
             }
         },
