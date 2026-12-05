@@ -1,4 +1,4 @@
-assets: "${M7A_ANDROID_ASSETS:-../android-bundle}"
+assets: "${E7M_ANDROID_ASSETS:-../android-bundle}"
 include:
   - interface.json
   - resource/**
@@ -7,8 +7,8 @@ include:
   - LICENSE
 
 app:
-  id: m7a
-  label: M7A
+  id: e7m
+  label: E7M
   icon: icon.png
 
 display:
@@ -20,10 +20,10 @@ display:
       dpi: 280
 
 agent:
-  sourceDir: "${M7A_ANDROID_AGENT_DIST:-../android-agent-dist}"
+  sourceDir: "${E7M_ANDROID_AGENT_DIST:-../android-agent-dist}"
   abi: [arm64-v8a]
   runtimes:
-    - name: M7A Python Agent
+    - name: E7M Python Agent
       location: bundle
       executable: bin/python3
       args: [-u, agent/main.py]

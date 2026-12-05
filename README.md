@@ -1,155 +1,149 @@
 <!-- markdownlint-disable MD033 MD041 -->
 <p align="center">
-  <img alt="LOGO" src="https://cdn.jsdelivr.net/gh/MaaAssistantArknights/design@main/v1/icons/maa-logo_512x512.png" width="200" height="200" />
+  <img alt="E7M Logo" src="./assets/logo.png" width="180" height="180" />
 </p>
 
-<h1 align="center">M7A</h1>
+<h1 align="center">E7M</h1>
 
 <p align="center">
-  基于 <strong>MaaFramework v5</strong> 的《第七史诗》（亚服・简体中文）自动化辅助工具<br />
+  基于 <strong>MaaFramework v5</strong> 的《第七史诗》（Epic Seven）自动化工具<br />
+  支持 <strong>Windows 电脑（模拟器）</strong> 与 <strong>Android 手机（免 Root 后台虚拟屏）</strong><br />
   <sub>基于 <a href="https://github.com/zNine0414/M7A">zNine0414/M7A</a> 二次开发</sub>
 </p>
 
+<p align="center">
+  <a href="#电脑端使用windows--mumu-模拟器">电脑端使用</a> ·
+  <a href="#手机端使用android-后台挂机">手机端使用</a> ·
+  <a href="#功能一览">功能一览</a> ·
+  <a href="#反馈与交流">反馈与交流</a>
+</p>
+
 ---
 
-## 功能列表
+## 支持范围
 
-当前基于 **亚服（简体中文）** 开发，仅支持亚服（后续将逐步补充其他区服覆写层）。
+| 项目 | 说明 |
+| --- | --- |
+| **电脑端** | Windows 10 / 11（64 位）+ 安卓模拟器（推荐 MuMu，16:9 横屏 `1920×1080`） |
+| **手机端** | Android 10 及以上（64 位 `arm64-v8a` 真机），配合 Shizuku 在后台虚拟屏运行 |
+| **区服支持** | 以 **亚服（简体中文）** 为主；**国服（简体中文）**、**国服 B站（简体中文）** 已初步可用 |
+
+> [!TIP]
+> 首次运行前，请先在模拟器或手机上手动打开游戏并完成账号登录。
+
+---
+
+## 电脑端使用（Windows + MuMu 模拟器）
+
+### 1. 准备模拟器
+
+- 推荐使用 **MuMu 模拟器**（其他支持 ADB 的模拟器也可使用）。
+- 将分辨率设置为 **16:9 横屏 `1920×1080`**（短边 `1080`，DPI 保持默认）。
+- 在 MuMu 模拟器的 **设备设置 → 开发者设置** 中，将 **ADB 调试** 设为 **开启本地连接**（其他模拟器开启对应 ADB 调试即可）。
+
+### 2. 下载并启动
+
+1. 前往 [Releases](https://github.com/Kirep-06/E7M/releases) 页面，下载最新版 **`E7M-Portable-Windows_x64-*.zip`**，解压到**纯英文路径**（不要包含中文、空格或特殊符号，例如 `D:\E7M`）。
+2. 启动模拟器，双击解压目录中的 **`MFAAvalonia.exe`** 启动软件。
+3. 在控制器设置中选择你的模拟器 ADB 设备，在资源包中选择对应区服（默认推荐 **亚服（简体中文）**）。
+4. 勾选需要的任务并按需调整右侧参数，点击开始即可运行。
+
+### 3. 日常更新
+
+- 日常小更新只需打开软件的 **「版本更新」** → 选择 **GitHub** → 点击 **「更新资源」**。
+- 只有当新版本的发布说明特别提示「需要重新下载完整包」时，才需要去 Releases 重新下载最新版 `E7M-Portable-Windows_x64-*.zip` 解压使用。
+
+---
+
+## 手机端使用（Android 后台挂机）
+
+Android 端基于 MaaFwApp 构建，通过 Shizuku 在 **1920×1080 后台虚拟屏** 中运行游戏。任务在后台运行，不影响正常使用手机。
+
+### 1. 下载安装
+
+- 在 [Releases](https://github.com/Kirep-06/E7M/releases) 页面下载 **`E7M-android-<版本号>.apk`** 并安装到手机。
+- 首次安装时，按系统提示授予文件管理器「安装未知应用」权限。
+
+### 2. 启动 Shizuku（免 Root）
+
+安装并打开 Shizuku（详细图文见 [Shizuku 官方指南](https://shizuku.rikka.app/zh_Hans/guide/setup/)）：
+
+- **Android 11 及以上（无线调试）**：
+  1. 在手机「开发者选项」中开启 **USB 调试** 和 **无线调试**。
+  2. 打开 Shizuku 点击 **「配对」**，按通知栏提示输入无线调试里的 6 位配对码。**需要连接 Wi-Fi，不能使用移动流量。**
+  3. 返回 Shizuku 点击 **「启动」**，确认状态显示「正在运行」。
+- **Android 10**：开启 USB 调试并连接电脑，按 Shizuku 页面提示执行启动命令。
 
 > [!NOTE]
-> 以下 13 项任务均已在 `assets/interface.json` 对外开放；已整合进复合日常的单一功能在代码层保留实现，当前不单独开放入口（详见下方说明）。
+> 非 Root 方式启动的 Shizuku 在**每次重启手机后**都需要重新配置一次。
 
-| 任务名称 | 状态 | 功能说明 |
-| --- | --- | --- |
-| **开启游戏** (`StartUp`) | ✅ 对外开放 | 自动拉起亚服客户端，处理标题页进入、用户协议、公告弹窗、友情点弹窗、大厅半透明遮罩弹窗以及断线弹窗，直至稳定到达大厅（`HomeFlag`）。 |
-| **秘密商店** (`SecretShop`) | ✅ 对外开放 | 支持从主页自动进店或在商店页直接启动，可设置刷新次数和金币保留额，默认购买圣约书签与神秘奖牌，也可只买神秘奖牌。可配置遇到 85 级传说装备时停在商店（默认开启），正常完成后返回主页。自动跳过已售罄商品并处理派遣弹窗。运行中实时彩色播报，结算汇总已核实的消耗与购入数量，并单列待核实交易。 |
-| **秘密商店定时检查** (`SecretShopScheduledCheck`) | ✅ 对外开放 | 根据本地记录的下次自动刷新时间跳过未到点的重复进店检查；到期或开启「手动核验下次时间」时免费扫描当前货架（不消耗天空石刷新），并按界面倒计时（读取分钟 +1）更新下次检查时间。 |
-| **日常领奖** (`DailyCollect`) | ✅ 对外开放 | 检查免费圣约单抽、成就、邮箱和宠物礼物，免费领养宠物，用友情点、征服点购买每日体力，并前往迷宫（混乱的提雷尔城 1 区域）胡奇商店购买强化石、圣约书签、神秘奖牌与友情点数；仅在识别到「可免费召唤 1/1」及免费按钮时召唤，购买前核对商品与金币余额，结束后返回大厅。 |
-| **圣域收菜** (`SanctuaryDaily`) | ✅ 对外开放 | 收取精灵之森已完成的资源，并返回大厅。 |
-| **骑士团日常** (`GuildDaily`) | ✅ 对外开放 | 已加入骑士团时处理签到、资源支援、每周任务和世界首领，结束后返回大厅。世界首领的挑战和领奖已分段实测，更新后的完整单场流程待复验。 |
-| **竞技场 NPC 对战** (`ArenaDaily`) | ✅ 对外开放 | 自动进入竞技场 NPC 对战，支持扫荡与真实自动战斗双路径（接入共用自动战斗守护与弱网对账），清完可挑战 NPC 后返回大厅。 |
-| **竞技场玩家对战** (`ArenaPvp`) | ✅ 对外开放 | 自动进入新手/普通竞技场交战对手列表，支持配置最大场次、友情点购旗、免费刷新次数上限与连败保护阈值，局内自动守护自动战斗并在结束或无旗后返回大厅。 |
-| **深渊净化** (`AbyssPurify`) | ✅ 对外开放 | 自动进入深渊执行每日净化，兼容新版无净化入口时安全幂等返回大厅。 |
-| **讨伐连刷** (`HuntDaily`) | ✅ 对外开放 | 支持双足飞龙、魔像、报丧妖、阿吉玛纳克、凯戴斯五种讨伐与四档难度，可配置最大场次、补体策略、满包停机与宠物重复战斗。 |
-| **精灵祭坛** (`AltarDaily`) | ✅ 对外开放 | 支持自动选择当日开放祭坛或指定属性与三档难度连刷，可配置最大场次、补体策略、满包停机与宠物重复战斗。 |
-| **异界之隙** (`RiftDaily`) | ✅ 对外开放 | 支持亚服新版异界之隙三档难度连刷、轻触领奖与完成奖励结算，可配置最大场次、补体策略、满包停机与宠物重复战斗。 |
-| **冒险与支线** (`SideStoryDaily`) | ✅ 对外开放 | 支持从大厅进入 Episode/后记当前关卡（`epilogue`）或接管当前准备页（`current`），适配两步准备页与下移结算页，可配置关卡难度、最大场次、补体策略、满包停机与宠物重复战斗。 |
+### 3. 授权并运行任务
 
-### 代码已实现但当前不单独开放的单一功能
+1. 打开 **E7M**，授予通知权限，提权方式选择 **Shizuku** 并允许授权，等待服务连接与资源解包完成。
+2. 选择对应的区服资源包（例如 **亚服（简体中文）**）。
+3. **将「开启游戏」放在任务队列第一位**，后面按需添加日常、秘密商店或刷图任务，点击开始。
+4. 游戏会在后台虚拟屏内自动启动，待进入运行后即可切回主屏自由使用手机。
 
-以下模块在仓库的 `assets/resource/pipeline/` 与 `agent/` 中均保留完整实现，但由于核心日常流程已被上述复合任务包含，为避免界面入口重复，当前不在 `assets/interface.json` 中单独开放：
+> [!TIP]
+> **首次体验建议**：先只勾选 **「开启游戏」+「秘密商店」** 并把刷新次数设为 `0` 跑一次，确认后台虚拟屏与识别均正常。
 
-| 模块名称 | 代码入口 | 已被包含于 | 说明 |
-| --- | --- | --- | --- |
-| **世界首领** | `WorldBossDaily` | 骑士团日常 (`GuildDaily`) | `GuildDaily` 在骑士团日常收尾后直接衔接世界首领流程；代码保留独立入口便于单独调试。 |
-| **迷宫胡奇商店** | `LabyrinthShop` | 日常领奖 (`DailyCollect`) | 已作为 `DailyCollect` 的收尾环节自动执行；代码保留独立入口。 |
-| **每日商店** | `DailyShop` | 日常领奖 (`DailyCollect`) | 核心的友情点体力与征服点体力购买已整合进 `DailyCollect`；代码保留独立入口（含友情点买旗帜选项），当前不单独开放。 |
-| **宠物日常** | `PetDaily` | 日常领奖 (`DailyCollect`) | 核心的宠物每日礼物与免费领养已整合进 `DailyCollect`；代码保留独立入口（含雌蕊圣叶照顾），当前不单独开放。 |
+### 4. 后台保活与常见机型设置
 
-> 各功能在亚服实机环境下的参考耗时与性能基线请参阅 [各功能参考耗时文档](./docs/performance.md)。
+- **防止切后台被杀**：在系统电池设置中允许 **E7M** 和 **Shizuku** 后台无限制运行，按系统选项开启自启动，并保留通知栏常驻通知。
+- **小米、Redmi、POCO**：若 Shizuku 已连接但无法截图或点击，请在开发者选项中开启 **「USB 调试（安全设置）」**。
+- **OPPO、一加**：若提示 ADB 权限受限，请在开发者选项中关闭 **「权限监控」**。
 
 ---
 
-## Windows 运行环境要求
+## 功能一览
 
-- **操作系统**：Windows 10 / 11（64 位）
-- **安卓模拟器**：推荐 **MuMu 模拟器**（其他支持 ADB 的模拟器亦可）
-  - 分辨率要求：**16:9 横屏**，建议 `1920×1080`（短边 `1080`，DPI 默认）
-  - 需在模拟器设置中开启 **ADB 调试**
-- **Python 环境**：从源码运行或使用旧版非便携安装时，需安装 Python `3.10` ~ `3.12` 及项目依赖。便携包自带 Python。
+日常类任务默认从游戏大厅出发，结束后自动返回大厅；手机端运行时请始终把 **「开启游戏」** 排在队列最前。
 
----
+### 基础与日常
 
-## 在本机使用指南
+| 任务名称 | 功能说明 |
+| --- | --- |
+| **开启游戏** | 自动拉起游戏，直至稳定进入大厅。 |
+| **日常任务** | 一键处理免费圣约单抽、成就、邮箱、宠物礼物与免费领养、友情点/征服点每日体力，以及迷宫商店购买（强化石、圣约书签、神秘奖牌、友情点数）。 |
+| **圣域** | 收取精灵之森已完成的资源并返回大厅。 |
+| **骑士团日常** | 处理骑士团签到、资源支援与请求支援（默认企鹅）、每周任务及世界首领。 |
 
-### 方式一：下载 Release 整合包（推荐日常使用）
+### 秘密商店
 
-1. 前往本仓库的 [Releases](https://github.com/Kirep-06/M7A/releases) 页面，下载 `M7A-Portable-Windows_x64-*.zip` 并完整解压（例如 `D:\M7A`）。较早版本的整合包名为 `M7A-win-x86_64-*.zip`。从 v0.0.11 起，Windows x64 包内置 Python、.NET 和所需的 Visual C++ 运行库，可以直接启动。
-2. 启动已开启 ADB 调试的安卓模拟器，建议分辨率为 `1920×1080`（16:9 横屏）。
-3. 双击运行解压目录中的 `MFAAvalonia.exe`：
-   - 在控制器设置中选择你的模拟器 ADB 设备；
-   - 在资源包选项中选择 **亚服（简体中文）**；
-   - 日常任务从游戏大厅启动，可按需勾选「日常领奖」「圣域收菜」和「骑士团日常」；
-   - 勾选「秘密商店」并设置刷新次数。每次刷新消耗 3 天空石，填 `0` 时只扫描当前货架，仍会按设置购买目标商品。
-   - 「金币保留额」填购买后至少要剩下的金币数，填 `0`（默认）关闭该检查。开启检查后，若无法核实金币余额，或剩余可用金币买不起任何已选商品，任务会停止。
-   - 「只买神秘」默认关闭，此时会买圣约书签和神秘奖牌。开启后只买神秘奖牌。按需设置「85级红装是否停止」，然后点击开始。
+| 任务名称 | 功能说明 |
+| --- | --- |
+| **秘密商店** | 自动刷新并购买圣约书签、神秘奖牌；支持设置刷新次数、金币保留额、只买神秘、遇到 85 级红装停刷，平均每刷约 3s。 |
+| **秘密商店定时检查** | 按本地记录的下次免费刷新时间自动跳过未到点检查；到期后免费进店扫描购买（不消耗天空石刷新）。 |
 
-#### 更新已安装的便携包
+### 竞技场 PVE 与 PVP
 
-- 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」。MFAAvalonia v2.16.6 会优先选中 `M7A-Resource-win-x86_64-*.zip`。它更新 `interface.json` 并替换整个 `resource/` 和 `agent/`，因此包含 OCR 模型。包内 Python、.NET、MaaFramework 和配置目录均保留。自行修改过的资源或 Agent 文件请先备份。
-- 从旧版非便携安装迁移、旧包仍指向模板仓库，或发布说明要求升级运行库时，请下载 `M7A-Portable-Windows_x64-*.zip` 并完整解压到新目录。资源 ZIP 仅包含项目资源与 Agent。「更新软件」连接的是 MFAAvalonia 官方发行源。
-- 若已将资源 ZIP 覆盖到旧安装，Agent 会依次查找包内 Python、`M7A_PYTHON`、安装目录或上一级目录的 `.venv` / `venv`，最后使用 PATH 上的 Python。旧安装若使用了自定义 Python 路径，请将 `M7A_PYTHON` 设为原来已安装项目依赖的 `python.exe` 完整路径，然后重启 MFAAvalonia。
-- GitHub 连接较慢时，可在「版本更新」设置已有的 HTTP 或 SOCKS5 代理。客户端用该代理访问 GitHub API 和下载资产。
+- 支持 **竞技场 NPC 对战**（自动清理可挑战 NPC）与 **竞技场玩家对战**（可配置最大场次、友情点购旗、免费刷新次数与连败保护）。
 
-#### Mirror酱接入（维护者）
+### 副本
 
-先准备带发布包的 Release，按 [Mirror酱接入指南](https://github.com/MirrorChyan/docs) 提交仓库地址、MFAAvalonia v2.16.6 和 Windows x64 的分发需求。服务方确认真实 RID、平台和上传规则后，按接入 PR 配置仓库 Secret `MirrorChyanUploadToken`，在 `assets/interface.json` 填入 `mirrorchyan_rid`。只有服务方按系统和架构区分产物时才将 `mirrorchyan_multiplatform` 设为 `true`，此时 Windows x64 客户端会发送 `os=windows&arch=amd64`。
-
-上传流程应明确选取同一种 ZIP 作为各版本的基线。若选用资源 ZIP，需在接入时确认兼容的便携底座和已发布版本的基线，避免把含运行库的历史整合包与资源 ZIP 混用并产生运行库删除项。Mirror酱会对已上传的 ZIP 按版本生成增量和 `changes.json`。服务端缺少可用的版本基线时可回退到全量包。接入并验证后，用户可在「版本更新」里选择 Mirror酱、填写 CDK，再点击「更新资源」。
-
-### 方式二：从源码运行（推荐二次开发 / 尝鲜）
-
-1. **克隆仓库**（包含 `MaaCommonAssets` 子模块，用于提供 OCR 模型）：
-   ```powershell
-   git clone --recursive https://github.com/Kirep-06/M7A.git
-   cd M7A
-   ```
-   > 如果克隆时漏了 `--recursive`，可补跑：`git submodule update --init --recursive`
-
-2. **创建 Python 虚拟环境并安装依赖**：
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\activate
-   pip install -r tools/requirements.txt
-   ```
-
-3. **配置本地 OCR 模型**（自动将 `ppocr_v6/small` 复制到 `assets/resource/model/ocr/`）：
-   ```powershell
-   python tools/configure.py
-   ```
-
-4. **校验资源包完整性**：
-   ```powershell
-   python check_resource.py assets/resource
-   ```
-   看到 `All directories checked.` 即表示资源均可正常加载。
-
-5. **启动运行**：
-   - 使用 **VS Code** 安装 `MaaSupport` 扩展，直接加载 `assets/interface.json` 进行单步调试或运行；
-   - 或下载 [MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia/releases)，将本项目作为资源目录加载（注意 `assets/interface.json` 中 `agent.child_exec` 需指向已安装 `maafw` 的 Python 环境）。
+- 支持 **讨伐、精灵祭坛、异界之隙、冒险与支线** 自动连刷，可按需配置最大场次、补体策略（缺体停机 / 生命之叶 / 天空石）、满包停机与宠物重复战斗。
 
 ---
 
-## Android 后台运行
+## 反馈与交流
 
-M7A 提供基于 MaaFwApp 的 Android APK 构建，APK 与 Windows 包在同一个 Release 发布。通过 Shizuku 在 1920×1080 虚拟屏运行游戏，安装和构建步骤见 [Android 指南](./docs/android_guide.md)。
-
----
-
-## 项目结构
-
-```text
-M7A/
-├── assets/
-│   ├── interface.json            # 任务入口、控制器与区服资源配置
-│   └── resource/                 # 亚服（简体中文）主资源目录（pipeline / image / model）
-├── agent/                        # Python 自定义 Agent（复杂状态机与策略逻辑）
-├── tools/                        # OCR 配置、打包脚本、Schema 与截图裁剪工具
-└── check_resource.py             # 资源包加载校验脚本
-```
+- **QQ 交流群**：`1076889910`
+- **问题反馈**：[GitHub Issues](https://github.com/Kirep-06/E7M/issues)（反馈异常时建议附上运行日志与问题界面截图）
 
 ---
 
-## 常见问题
+## 开发者文档与许可
 
-遇到连接、识别或环境问题，请先查阅 [常见问题](./docs/zh_cn/develop/faq.md)。
+如果你希望从源码运行、二次开发或自行构建 Android APK，请参阅：
 
----
+- [开发者指南](./docs/development.md)（源码运行、项目结构、内置模块与发布维护说明）
+- [Android 构建与发布指南](./docs/android_guide.md)（本地构建、Actions 发布与 APK 签名配置）
 
-## 致谢与许可
+### 致谢与开源许可
 
-- 核心驱动：**[MaaFramework](https://github.com/MaaXYZ/MaaFramework)**
-- 图形界面：**[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)**
-- 上游项目：**[zNine0414/M7A](https://github.com/zNine0414/M7A)**
-- 秘密商店逻辑与图标参考：**[steven010116/epic7autoBookmark](https://github.com/steven010116/epic7autoBookmark)**（MIT License）
-- 本项目基于 [MIT License](./LICENSE) 开源。
+- 核心驱动：[MaaFramework](https://github.com/MaaXYZ/MaaFramework)
+- 电脑端界面：[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)
+- 手机端壳体：[MaaFwApp](https://github.com/Aliothmoon/MaaFwApp)
+- 上游项目：[zNine0414/M7A](https://github.com/zNine0414/M7A)
+- 秘密商店逻辑与图标参考：[steven010116/epic7autoBookmark](https://github.com/steven010116/epic7autoBookmark)（MIT License）
+- 本项目基于 [GNU AGPL-3.0](./LICENSE) 开源（上游原有代码及参考组件保留其原 MIT 许可声明）。

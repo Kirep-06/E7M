@@ -1,4 +1,4 @@
-"""Repack a cached MaaFwApp APK with a freshly prepared M7A assets/pi.zip."""
+"""Repack a cached MaaFwApp APK with a freshly prepared E7M assets/pi.zip."""
 
 import argparse
 from copy import copy
@@ -77,7 +77,7 @@ def copy_zip_entry(src: ZipFile, dst: ZipFile, info: ZipInfo) -> None:
 
 def repack_apk(base_apk: Path, pi_zip: Path, out_apk: Path) -> None:
     out_apk.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".m7a-repack-", dir=out_apk.parent) as temp_dir:
+    with TemporaryDirectory(prefix=".e7m-repack-", dir=out_apk.parent) as temp_dir:
         staged_apk = Path(temp_dir) / out_apk.name
         with ZipFile(base_apk, "r") as src, ZipFile(staged_apk, "w") as dst:
             for info in src.infolist():
@@ -92,12 +92,12 @@ def repack_apk(base_apk: Path, pi_zip: Path, out_apk: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-apk", required=True, type=Path, help="cached MaaFwApp APK")
-    parser.add_argument("--bundle-dir", required=True, type=Path, help="prepared M7A bundle directory")
+    parser.add_argument("--bundle-dir", required=True, type=Path, help="prepared E7M bundle directory")
     parser.add_argument("--out-apk", required=True, type=Path, help="repacked output APK path")
     args = parser.parse_args()
 
     args.out_apk.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".m7a-pi-", dir=args.out_apk.parent) as temp_dir:
+    with TemporaryDirectory(prefix=".e7m-pi-", dir=args.out_apk.parent) as temp_dir:
         pi_zip = Path(temp_dir) / "pi.zip"
         build_pi_archive(args.bundle_dir, pi_zip)
         repack_apk(args.base_apk, pi_zip, args.out_apk)

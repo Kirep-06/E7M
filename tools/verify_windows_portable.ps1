@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [string] $PackagePath,
     [ValidateSet('CleanPath', 'Conflicting')]
@@ -11,10 +11,10 @@ $PSNativeCommandUseErrorActionPreference = $false
 $source = (Resolve-Path -LiteralPath $PackagePath).Path
 # Upstream MFAAvalonia refuses to start from the Windows temp directory.
 $testRoot = Split-Path -Parent $source
-$scratch = Join-Path $testRoot ('m7a-portable-test-' + [Guid]::NewGuid().ToString('N'))
+$scratch = Join-Path $testRoot ('e7m-portable-test-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $scratch
 $app = $null
-$envNames = @('PATH', 'DOTNET_ROOT', 'DOTNET_ROOT_X64', 'PYTHONHOME', 'PYTHONPATH', 'M7A_PYTHON',
+$envNames = @('PATH', 'DOTNET_ROOT', 'DOTNET_ROOT_X64', 'PYTHONHOME', 'PYTHONPATH', 'E7M_PYTHON', 'M7A_PYTHON',
     'MAAFW_BINARY_PATH', 'TEMP', 'TMP', 'APPDATA', 'LOCALAPPDATA')
 $oldEnv = @{}
 foreach ($name in $envNames) {
@@ -34,7 +34,7 @@ try {
             throw 'Run the clean Windows check in a fresh Windows installation or Windows Sandbox.'
         }
     }
-    $appDir = Join-Path $scratch 'M7A Windows x64'
+    $appDir = Join-Path $scratch 'E7M Windows x64'
     & robocopy.exe $source $appDir /E /MT:8 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw 'Could not copy the package into the Windows test directory.' }
     $interface = Get-Content -LiteralPath (Join-Path $appDir 'interface.json') -Raw | ConvertFrom-Json
@@ -70,6 +70,7 @@ try {
         $env:DOTNET_ROOT_X64 = $env:DOTNET_ROOT
         $env:PYTHONHOME = $missing
         $env:PYTHONPATH = $missing
+        $env:E7M_PYTHON = Join-Path $missing 'python.exe'
         $env:M7A_PYTHON = Join-Path $missing 'python.exe'
     }
 
@@ -130,11 +131,11 @@ print(f"{sys.executable} loaded the packaged Agent and completed its handshake")
         Move-Item -LiteralPath $pythonDir -Destination $legacyDir
         try {
             # The same updated interface must start on an installation without python\python.exe.
-            $env:M7A_PYTHON = Join-Path $legacyDir 'python.exe'
-            & $env:M7A_PYTHON -c $probe
+            $env:E7M_PYTHON = Join-Path $legacyDir 'python.exe'
+            & $env:E7M_PYTHON -c $probe
             if ($LASTEXITCODE -ne 0) { throw 'The Agent failed to start with external Python.' }
         } finally {
-            $env:M7A_PYTHON = Join-Path $missing 'python.exe'
+            $env:E7M_PYTHON = Join-Path $missing 'python.exe'
             Move-Item -LiteralPath $legacyDir -Destination $pythonDir
         }
     }
@@ -176,7 +177,7 @@ print(f"{sys.executable} loaded the packaged Agent and completed its handshake")
     }
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ([IO.Path]::GetDirectoryName($resolvedScratch) -eq $testRoot -and
-        [IO.Path]::GetFileName($resolvedScratch) -like 'm7a-portable-test-*') {
+        [IO.Path]::GetFileName($resolvedScratch) -like 'e7m-portable-test-*') {
         Remove-Item -LiteralPath $resolvedScratch -Recurse -Force
     }
 }

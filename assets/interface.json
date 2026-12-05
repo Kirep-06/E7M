@@ -1,11 +1,11 @@
 {
     "interface_version": 2,
-    "name": "M7A",
+    "name": "E7M",
     "description": "游戏自动登录工具",
     "contact": "QQ：863308328",
     "license": "MIT",
-    "welcome": "欢迎使用 M7A!",
-    "github": "https://github.com/Kirep-06/M7A",
+    "welcome": "欢迎使用 E7M!",
+    "github": "https://github.com/Kirep-06/E7M",
     "version": "v0.0.0",
 
     "controller": [
@@ -94,10 +94,6 @@
             "option": [
                 "竞技场PVP设置"
             ]
-        },
-        {
-            "name": "深渊净化",
-            "entry": "AbyssPurify"
         },
         {
             "name": "讨伐连刷",

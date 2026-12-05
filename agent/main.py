@@ -12,7 +12,7 @@ def use_portable_maa_libraries():
 
 def find_agent_python():
     current_python = Path(sys.executable)
-    configured_python = os.environ.get("M7A_PYTHON")
+    configured_python = os.environ.get("E7M_PYTHON") or os.environ.get("M7A_PYTHON")
     if configured_python:
         candidate = Path(configured_python).absolute()
         if candidate.is_file() and not candidate.samefile(current_python):
@@ -65,14 +65,14 @@ except ModuleNotFoundError as error:
     if sys.platform == "android":
         sys.exit("Android Agent 运行时缺少 maa 模块，请检查 APK 中的 Agent 内核。")
 
-    if os.environ.get("M7A_AGENT_REEXEC") != "1":
+    if os.environ.get("E7M_AGENT_REEXEC") != "1":
         candidate = find_agent_python()
         if candidate is not None:
             import subprocess
 
             result = subprocess.run(
                 [str(candidate), *sys.argv],
-                env={**os.environ, "M7A_AGENT_REEXEC": "1"},
+                env={**os.environ, "E7M_AGENT_REEXEC": "1"},
             )
             sys.exit(result.returncode)
 

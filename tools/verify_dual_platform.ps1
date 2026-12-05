@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Push an approved M7A master commit and verify both build targets without a tag.
+Push an approved E7M master commit and verify both build targets without a tag.
 .EXAMPLE
 .\tools\verify_dual_platform.ps1 -ExpectedCommit cbc3a9d
 .EXAMPLE
@@ -123,7 +123,7 @@ if ($run.status -ne 'completed') { throw "Timed out waiting for run $RunId. Resu
 $jobs = (Get-GitHubJson "$endpoint/jobs?per_page=100").jobs
 $artifacts = (Get-GitHubJson "$endpoint/artifacts?per_page=100").artifacts
 $expectedJobs = @('Package and test standalone Windows x64', 'Build Android APK / apk')
-$expectedArtifacts = @('M7A-win-x86_64', 'M7A-resource-update', 'M7A-Android-debug', 'M7A-Android-release')
+$expectedArtifacts = @('E7M-win-x86_64', 'E7M-resource-update', 'E7M-Android-debug', 'E7M-Android-release')
 $successfulJobs = @($jobs | Where-Object { $_.conclusion -eq 'success' } | ForEach-Object name)
 $downloads = @($artifacts | Where-Object { -not $_.expired } | Sort-Object name | ForEach-Object {
     [ordered]@{ name = $_.name; url = "$runBase/$RunId/artifacts/$($_.id)"; expiresAt = $_.expires_at }

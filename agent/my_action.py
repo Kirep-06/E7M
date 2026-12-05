@@ -429,16 +429,6 @@ class NetReloginToHome(CustomAction):
 
 
 # ============================================================
-# 深渊净化错误终态
-# ============================================================
-
-@AgentServer.custom_action("abyss_purify_fail")
-class AbyssPurifyFail(CustomAction):
-    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
-        return False
-
-
-# ============================================================
 # lucky_sprint_core — 幸运冲刺核心循环
 # ============================================================
 

@@ -10,7 +10,7 @@ import jsonc
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
 
-from my_action import ACTION_PROTECT, ACTION_RUN, AbyssPurifyFail, LuckySprintCore
+from my_action import ACTION_PROTECT, ACTION_RUN, LuckySprintCore
 
 
 PIPELINE = ROOT / "assets/resource/pipeline"
@@ -25,8 +25,6 @@ POPUP_CLOSERS = {
     "WorldBossDismissGuildPopup",
 }
 CONSUMPTION_NODES = {
-    "AbyssPurifyClick",
-    "AbyssPurifyConfirm",
     "DailyCollectCore",
     "DailyCollectPetAdopt",
     "DailyCollectShopEnergy",
@@ -112,27 +110,6 @@ class Batch4PipelineTests(unittest.TestCase):
                     popup = self.nodes[target]
                     self.assertTrue(has_hit_limit(popup))
                     self.assertFalse(list(self.edges(popup)))
-
-    def test_abyss_confirmation_only_reaches_success_through_reward(self):
-        confirm = self.nodes["AbyssPurifyConfirm"]
-        pending = self.nodes["AbyssPurifyPendingResult"]
-        self.assertEqual(confirm["max_hit"], 1)
-        self.assertEqual(list(self.edges(confirm, ("next",))), [("AbyssPurifyPendingResult", False)])
-        self.assertEqual(pending["action"], "DoNothing")
-        self.assertGreater(pending["timeout"], 0)
-        self.assertEqual(list(self.edges(pending, ("next",))), [("AbyssPurifyReward", False)])
-        for source in (
-            "AbyssPurifyClick", "AbyssPurifyConfirm", "AbyssPurifyPendingResult",
-            "AbyssPurifyReward", "AbyssPurifyReturn", "AbyssPurifyBack",
-        ):
-            errors = list(self.edges(self.nodes[source], ("on_error",)))
-            self.assertTrue(errors)
-            for target, jump_back in errors:
-                self.assertFalse(jump_back)
-                terminal = self.nodes[target]
-                self.assertEqual(terminal["action"]["param"]["custom_action"], "abyss_purify_fail")
-                self.assertFalse(list(self.edges(terminal)))
-        self.assertIs(AbyssPurifyFail().run(None, None), False)
 
     def test_network_popup_requires_button_and_distinct_body(self):
         for handler, button, body in (

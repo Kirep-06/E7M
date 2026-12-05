@@ -196,7 +196,7 @@ jobs:
           ./tools/package_windows_portable.ps1 -PackagePath install -ResourcesOnly
 
           $interface = Get-Content install/interface.json -Raw | ConvertFrom-Json
-          if ($interface.version -ne $env:RELEASE_TAG -or $interface.github -ne 'https://github.com/Kirep-06/M7A') {
+          if ($interface.version -ne $env:RELEASE_TAG -or $interface.github -ne 'https://github.com/Kirep-06/E7M') {
             throw "Unexpected interface metadata: version=$($interface.version), github=$($interface.github)"
           }
           foreach ($required in @(
@@ -246,7 +246,7 @@ jobs:
           Push-Location install
           try {
             # MFAAvalonia replaces both directories, including resource/model/ocr.
-            python -m zipfile -c "../resource-update/M7A-Resource-win-x86_64-$env:RELEASE_TAG.zip" interface.json resource agent
+            python -m zipfile -c "../resource-update/E7M-Resource-win-x86_64-$env:RELEASE_TAG.zip" interface.json resource agent
             if ($LASTEXITCODE -ne 0) { throw 'Could not archive the resource update.' }
           } finally {
             Pop-Location
@@ -254,14 +254,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: M7A-resource-update
+          name: E7M-resource-update
           path: resource-update/*.zip
           if-no-files-found: error
           retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
-          name: M7A-win-x86_64
+          name: E7M-win-x86_64
           path: install
           compression-level: 0
           retention-days: 14
@@ -337,19 +337,19 @@ jobs:
       - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
-          name: M7A-win-x86_64
+          name: E7M-win-x86_64
           path: portable
 
       - name: Download resource update archive
         uses: actions/download-artifact@v4
         with:
-          name: M7A-resource-update
+          name: E7M-resource-update
           path: dist
 
       - name: Download Android Release APK
         uses: actions/download-artifact@v4
         with:
-          name: M7A-Android-release
+          name: E7M-Android-release
           path: dist/android
 
       - name: Prepare release assets and generate SHA256SUMS
@@ -358,12 +358,12 @@ jobs:
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
         run: |
           set -euo pipefail
-          test -s "dist/M7A-Resource-win-x86_64-${RELEASE_TAG}.zip"
+          test -s "dist/E7M-Resource-win-x86_64-${RELEASE_TAG}.zip"
           # Only the resource ZIP matches the updater's win-x86_64 pattern.
-          (cd portable && zip -1 -r "../dist/M7A-Portable-Windows_x64-${RELEASE_TAG}.zip" .)
+          (cd portable && zip -1 -r "../dist/E7M-Portable-Windows_x64-${RELEASE_TAG}.zip" .)
           cd dist
           if [[ -f android/app-release.apk ]]; then
-            apk_name="M7A-android-${RELEASE_TAG}.apk"
+            apk_name="E7M-android-${RELEASE_TAG}.apk"
             mv android/app-release.apk "$apk_name"
           else
             echo "::error::Signed Release APK (android/app-release.apk) is missing. Refusing to publish an unsigned APK."
@@ -383,8 +383,8 @@ jobs:
           fail_on_unmatched_files: true
           tag_name: ${{ needs.meta.outputs.tag }}
           body: |
-            - 首次安装、从旧版非便携安装迁移或更换便携运行库，请将 `M7A-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 完整解压到新目录。
-            - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `M7A-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
+            - 首次安装、从旧版非便携安装迁移或更换便携运行库，请将 `E7M-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 完整解压到新目录。
+            - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `E7M-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
 
             ${{ needs.changelog.outputs.release_body }}
           draft: false

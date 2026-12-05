@@ -36,7 +36,7 @@ MAVEN_REPOS = (
     "https://repo1.maven.org/maven2",
     "https://maven.aliyun.com/repository/central",
 )
-REQUEST_HEADERS = {"User-Agent": "M7A-Android-Builder/1.0"}
+REQUEST_HEADERS = {"User-Agent": "E7M-Android-Builder/1.0"}
 RETRYABLE_HTTP_CODES = (404, 405, 408, 429, 500, 502, 503, 504)
 RETRY_BACKOFF_SECONDS = (5, 15)
 
@@ -273,7 +273,7 @@ def main():
     if not toolchain.is_file():
         parser.error(f"Android NDK toolchain not found at {toolchain}")
 
-    with tempfile.TemporaryDirectory(prefix="m7a-android-opencv-") as temp:
+    with tempfile.TemporaryDirectory(prefix="e7m-android-opencv-") as temp:
         work = Path(temp)
         sources = work / "sources"
         downloads = args.download_dir or (work / "downloads")

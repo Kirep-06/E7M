@@ -1,4 +1,4 @@
-"""Verify M7A's Android packaging contract and optional MaaFwApp patches."""
+"""Verify E7M's Android packaging contract and optional MaaFwApp patches."""
 
 import argparse
 from pathlib import Path
@@ -35,7 +35,7 @@ def check_interface_contract(project_dir: Path) -> None:
         None,
     )
     if adb_controller is None or adb_controller.get("display_short_side") != 1080:
-        raise ValueError("M7A Android contract requires an Adb controller with display_short_side == 1080")
+        raise ValueError("E7M Android contract requires an Adb controller with display_short_side == 1080")
 
     agents = interface.get("agent")
     agent_entries = agents if isinstance(agents, list) else ([agents] if agents else [])

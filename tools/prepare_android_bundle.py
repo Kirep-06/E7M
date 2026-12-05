@@ -29,7 +29,7 @@ def prepare_interface(output_dir: Path, version: str | None) -> None:
         None,
     )
     if adb_controller is None or adb_controller.get("display_short_side") != 1080:
-        raise ValueError("M7A requires an Adb controller with display_short_side set to 1080")
+        raise ValueError("E7M requires an Adb controller with display_short_side set to 1080")
 
     for resource in interface["resource"]:
         for path in resource["path"]:
@@ -55,7 +55,7 @@ def prepare_interface(output_dir: Path, version: str | None) -> None:
     if version is not None:
         interface["version"] = version
     interface["license"] = "LICENSE"
-    interface["github"] = "https://github.com/Kirep-06/M7A"
+    interface["github"] = "https://github.com/Kirep-06/E7M"
     (output_dir / "interface.json").write_text(
         json.dumps(interface, ensure_ascii=False, indent=4) + "\n", encoding="utf-8"
     )
@@ -69,7 +69,7 @@ def prepare_bundle(output_dir: Path, version: str | None) -> None:
         raise FileExistsError(f"Choose a new output directory: {output_dir}")
     output_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix=".m7a-android-", dir=output_dir.parent) as temp:
+    with tempfile.TemporaryDirectory(prefix=".e7m-android-", dir=output_dir.parent) as temp:
         staged = Path(temp) / "bundle"
         resource_dir = staged / "resource"
         copy_resources(PROJECT_DIR / "assets", staged)

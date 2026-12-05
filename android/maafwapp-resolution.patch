@@ -38,7 +38,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
              val ctrl = lib.MaaAndroidNativeControllerCreate(config)
                  ?: return PrepareFailure.of(PrepareFailureCode.CONTROLLER_CREATE, "MaaAndroidNativeControllerCreate failed: $config")
 +            if (payload.displayMode == DisplayMode.BACKGROUND) {
-+                // M7A's recognition regions and touch coordinates use the virtual display's native size.
++                // E7M's recognition regions and touch coordinates use the virtual display's native size.
 +                val rawSizeSet = Memory(1).use { enabled ->
 +                    enabled.setByte(0, 1)
 +                    lib.MaaControllerSetOption(ctrl, MaaControllerOption.SCREENSHOT_USE_RAW_SIZE, enabled, 1).toInt() != 0

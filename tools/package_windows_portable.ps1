@@ -83,7 +83,7 @@ function Expand-VerifiedRuntime {
     Expand-Archive -LiteralPath $ZipPath -DestinationPath $Destination
 }
 
-$scratch = Join-Path ([System.IO.Path]::GetTempPath()) ('m7a-portable-build-' + [Guid]::NewGuid().ToString('N'))
+$scratch = Join-Path ([System.IO.Path]::GetTempPath()) ('e7m-portable-build-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $scratch
 try {
     $pythonUrl = "https://www.python.org/ftp/python/$pythonVersion/python-$pythonVersion-embed-amd64.zip"
@@ -148,7 +148,7 @@ try {
     $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ([System.IO.Path]::GetDirectoryName($resolvedScratch) -eq $tempRoot.TrimEnd('\') -and
-        [System.IO.Path]::GetFileName($resolvedScratch) -like 'm7a-portable-build-*') {
+        [System.IO.Path]::GetFileName($resolvedScratch) -like 'e7m-portable-build-*') {
         Remove-Item -LiteralPath $resolvedScratch -Recurse -Force
     }
 }
