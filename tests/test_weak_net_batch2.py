@@ -37,9 +37,11 @@ class BatchTwoSafetyTests(unittest.TestCase):
         value = image.get(node)
         if value is None:
             return None
-        box, label = value if value is not True else ((0, 0, 10, 10), "")
-        match = SimpleNamespace(box=box, text=label)
-        return SimpleNamespace(hit=True, box=box, best_result=match, filtered_results=[match])
+        if value is True:
+            value = ((0, 0, 10, 10), "")
+        candidates = value if isinstance(value, list) else [value]
+        matches = [SimpleNamespace(box=box, text=label) for box, label in candidates]
+        return SimpleNamespace(hit=True, box=matches[0].box, best_result=matches[0], filtered_results=matches)
 
     def sleep(self, delay):
         self.now += delay
@@ -210,12 +212,77 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertIs(self.screen, cost)
         self.assertEqual(self.controller.post_click.call_count, 3)
 
-    def test_sanctuary_reentry_collects_only_remaining_items(self):
+    def prepare_sanctuary(self):
+        sanctuary = action.SanctuaryCore()
+        sanctuary._frames = FrameSession(self.context, action._ControllerActionFailed)
+        sanctuary._net_guard = action._NetGuard(min_interval=2.5)
+        return sanctuary
+
+    def test_sanctuary_return_waits_on_unknown_frame_without_back(self):
+        sanctuary = self.prepare_sanctuary()
+        self.home = {"HomeFlag": True}
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = [{}, self.home]
+
+        self.assertTrue(sanctuary._return_to(self.context, "HomeFlag"))
+        self.controller.post_press_key.assert_not_called()
+
+    def test_sanctuary_return_backs_again_immediately_after_page_changes(self):
+        sanctuary = self.prepare_sanctuary()
+        self.screen = {"OCR_SanctuaryForestPage": True}
+        self.home = {"HomeFlag": True}
+        pages = iter([{"OCR_SanctuaryMain": True}, self.home])
+        back_times = []
+
+        def back(key):
+            back_times.append(self.now)
+            self.screen = next(pages)
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        self.controller.post_press_key.side_effect = back
+        self.assertTrue(sanctuary._return_to(self.context, "HomeFlag"))
+        self.assertEqual(self.controller.post_press_key.call_args_list, [call(action.KEY_BACK)] * 2)
+        self.assertAlmostEqual(back_times[1] - back_times[0], 0.2)
+
+    def test_sanctuary_return_limits_back_retries_on_same_page(self):
+        sanctuary = self.prepare_sanctuary()
+        self.screen = {"OCR_SanctuaryForestPage": True}
+        back_times = []
+
+        def back(key):
+            back_times.append(self.now)
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        self.controller.post_press_key.side_effect = back
+        self.assertFalse(sanctuary._return_to(self.context, "OCR_SanctuaryMain"))
+        self.assertEqual(self.controller.post_press_key.call_args_list, [call(action.KEY_BACK)] * 4)
+        for previous, current in zip(back_times, back_times[1:]):
+            self.assertGreaterEqual(current - previous, 2.5)
+            self.assertLessEqual(current - previous, 2.71)
+
+    def test_sanctuary_reward_waits_for_close_button_without_back(self):
+        sanctuary = self.prepare_sanctuary()
+        popup = {"OCR_SanctuaryRewardPopup": True}
+        closable_popup = {**popup, "OCR_SanctuaryRewardClose": ((900, 800, 60, 20), "关闭")}
+        forest = {"OCR_SanctuaryForestPage": True}
+        get_frame = self.controller.post_screencap.return_value.wait.return_value.get
+        get_frame.side_effect = lambda: popup if get_frame.call_count == 1 else self.screen
+        self.screen = closable_popup
+        self.transitions[(930, 810)] = lambda: (forest, True)
+
+        self.assertTrue(sanctuary._collect(self.context))
+        self.controller.post_press_key.assert_not_called()
+        self.controller.post_click.assert_called_once_with(930, 810)
+
+    def test_sanctuary_prioritizes_collect_all_and_reentry_collects_only_remaining_items(self):
         self.home = {"HomeFlag": True, "OCR_SanctuaryLobbyEntry": ((100, 500, 60, 20), "圣域")}
         self.screen = self.home
         main = {"OCR_SanctuaryMain": True, "OCR_SanctuaryForestEntry": ((300, 400, 60, 20), "精灵之森")}
+        both_buttons = {
+            "OCR_SanctuaryForestPage": True,
+            "OCR_SanctuaryForestHarvest": [((900, 800, 60, 20), "收取"), ((600, 800, 60, 20), "全部收取")],
+        }
         remaining = iter([
-            {"OCR_SanctuaryForestPage": True, "OCR_SanctuaryForestHarvestAll": ((600, 800, 60, 20), "全部收取")},
+            both_buttons,
             {"OCR_SanctuaryForestPage": True, "OCR_SanctuaryForestHarvest": ((900, 800, 60, 20), "收取")},
         ])
         self.transitions[(130, 510)] = lambda: (main, True)
@@ -228,6 +295,8 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(130, 510), call(330, 410), call(630, 810),
             call(130, 510), call(330, 410), call(930, 810),
         ])
+        harvest_call = call("OCR_SanctuaryForestHarvest", both_buttons)
+        self.assertEqual(self.context.run_recognition.call_args_list.count(harvest_call), 1)
 
     def test_sanctuary_does_not_click_growth_altar(self):
         self.home = {"HomeFlag": True, "OCR_SanctuaryLobbyEntry": ((100, 500, 60, 20), "圣域")}
