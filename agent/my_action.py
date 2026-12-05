@@ -1762,6 +1762,7 @@ class SecretShopCore(CustomAction):
         current = self._registration_image(view)
         limit, height = 650, 128
         scores = np.full((7, 2 * limit + 1), -1.0, dtype=np.float32)
+        valid = np.zeros_like(scores, dtype=bool)
         for index, y in enumerate(range(32, 801, height)):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
@@ -1773,11 +1774,16 @@ class SecretShopCore(CustomAction):
             corr = cv2.matchTemplate(current[start:end], patch, cv2.TM_CCOEFF_NORMED)
             offset = start - y + limit
             scores[index, offset:offset + corr.size] = corr.ravel()
+            valid[index, offset:offset + corr.size] = True
 
-        # 至少两条互不重叠的图像证据，单条高分或大位移下重叠过少均不成立。
+        # 至少两条互不重叠的图像证据；对全部有效重叠条带取均值，避免相邻同款商品拉高假次峰。
+        valid_count = valid.sum(axis=0)
         best_two = np.sort(scores, axis=0)[-2:]
-        combined = best_two.mean(axis=0)
-        combined[best_two[0] < 0.72] = -1.0
+        combined = np.where(
+            (valid_count >= 2) & (best_two[0] >= 0.72),
+            np.where(valid, scores, 0.0).sum(axis=0) / np.maximum(valid_count, 1),
+            -1.0,
+        )
         peak = int(np.argmax(combined))
         confidence = float(combined[peak])
         if confidence < 0:
@@ -1791,8 +1797,12 @@ class SecretShopCore(CustomAction):
         corroborated = row_dy is not None and abs(row_dy - dy) <= 9
         strong = confidence >= 0.86 and best_two[0, peak] >= 0.79 and margin >= 0.045
         supported = abs(dy) >= 8 and corroborated and confidence >= 0.81 and margin >= 0.025
+        stationary = (
+            abs(dy) <= 3 and confidence >= 0.985 and best_two[0, peak] >= 0.98
+            and self._distance(reference, current) <= 3.0
+        )
         conflicting = row_dy is not None and not corroborated
-        return dy, confidence, margin, (strong or supported) and not conflicting
+        return dy, confidence, margin, (strong or supported or stationary) and not conflicting
 
     def _cover_bottom(
         self, context: Context, top: _ShopView, view: _ShopView, dy: int,
@@ -2004,7 +2014,7 @@ class SecretShopCore(CustomAction):
                 ):
                     self._clear_view(context, state, view, timing=timing)
                     return view
-                current = view
+            current = view
         if total_dy == 0:
             raise _ShopStop(
                 f"下滑稳态：三次手势均已确认未移动（末次位移 {last_dy:+d}px，置信度 {last_conf:.3f}）"
@@ -2362,23 +2372,54 @@ class SecretShopCore(CustomAction):
         self, context: Context, origin: _ShopView, view: _ShopView,
         changed_slot: int | None,
     ) -> None:
-        if view.refresh is None or view.obscured:
-            return
-        if len(view.rows) == len(origin.rows) and all(
-            abs(new.y - old.y) <= 6 for old, new in zip(origin.rows, view.rows)
+        if (
+            view.refresh is None or view.obscured or not origin.rows
+            or len(origin.slots) != len(origin.rows)
+            or len(view.rows) > len(origin.rows)
+            or (changed_slot is not None and changed_slot not in origin.slots)
         ):
-            view.slots = origin.slots
             return
 
-        # 购买过程中没有滚动，缺轮廓时只允许用同位置的相邻商品复核原槽位。
-        for row in view.rows:
+        # 按原槽位顺序对齐，缺轮廓的行沿用其余行推算出的整体位移。
+        observed = {}
+        offsets = []
+        previous = -1
+        complete = len(view.rows) == len(origin.rows)
+        for index, row in enumerate(view.rows):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if all(abs(row.y - old.y) > 8 for old in origin.rows):
+            slot_index = index if complete else min(
+                range(len(origin.rows)), key=lambda i: abs(row.y - origin.rows[i].y),
+            )
+            offset = row.y - origin.rows[slot_index].y
+            if slot_index <= previous or abs(offset) > 27:
                 return
-        rows = self._sample_rows(
-            context, view.image, origin.rows[0].x, [row.y for row in origin.rows],
-        )
+            observed[slot_index] = row
+            offsets.append(offset)
+            previous = slot_index
+        dy = float(np.median(offsets)) if offsets else 0.0
+        if any(abs(offset) > 6 for offset in offsets) and (
+            abs(dy) > 24 or any(abs(offset - dy) > 3 for offset in offsets)
+        ):
+            return
+
+        ys = [
+            observed[i].y if i in observed else old.y + round(dy)
+            for i, old in enumerate(origin.rows)
+        ]
+        missing = [i for i in range(len(ys)) if i not in observed]
+        if any(
+            not 150 <= y <= 1005
+            for i, (slot, y) in enumerate(zip(origin.slots, ys))
+            if i not in observed or slot == changed_slot
+        ):
+            return
+        if missing:
+            samples = self._sample_rows(
+                context, view.image, origin.rows[0].x, [ys[i] for i in missing],
+            )
+            observed.update(zip(missing, samples))
+        rows = tuple(observed[i] for i in range(len(ys)))
         matched = 0
         for slot, old, row in zip(origin.slots, origin.rows, rows):
             if context.tasker.stopping:
@@ -2532,7 +2573,7 @@ class SecretShopCore(CustomAction):
         previous = None
         last = None
         is_refresh = txn.kind == "refresh"
-        next_full_refresh_probe = 0.0
+        next_full_refresh_probe = started
         next_gold_check = 0.0
         unchanged_stone_frames = 0
         gold_cache: dict[int, np.ndarray] = {}
@@ -2545,23 +2586,23 @@ class SecretShopCore(CustomAction):
                 raise _ShopStop("手动停止")
             cycle_started = time.monotonic()
             refresh_waiting = is_refresh and txn.confirmed
+            waiting_confirm = not txn.confirmed and confirm_allowed
             use_light_probe = refresh_waiting and cycle_started < next_full_refresh_probe
-            if refresh_waiting and not use_light_probe:
-                # 遮罩仍在时复用刷新按钮锚点，每 120ms 完整探测一次以处理弹窗或锚点变化。
-                next_full_refresh_probe = cycle_started + 0.12
             view = self._observe(
                 context, state,
-                skip_bg_when_obscured=use_light_probe or (not txn.confirmed and confirm_allowed),
-                timing=timing,
+                skip_bg_when_obscured=use_light_probe or waiting_confirm,
+                timing=timing, extract_rows=not is_refresh,
             )
             if view is None:
                 previous = None
                 unchanged_stone_frames = 0
                 self._timed(timing, "等待", self._pause, deadline, 0.05)
                 continue
+            if refresh_waiting and not use_light_probe:
+                next_full_refresh_probe = cycle_started + 0.7
             last = view
             now = time.monotonic()
-            panel_changed = self._distance(
+            panel_changed = not refresh_waiting and self._distance(
                 panel, view.image[280:785:9, 680:1360:9]
             ) > 7.0
             if not is_refresh and now >= next_gold_check and (
@@ -2574,7 +2615,7 @@ class SecretShopCore(CustomAction):
                         state.pending = None
                     raise _ShopStop("金币不足，已停刷")
 
-            if not txn.confirmed and confirm_allowed and panel_changed:
+            if waiting_confirm and panel_changed:
                 box = self._timed(timing, "识别", self._confirm_box, context, txn, view)
                 if box is not None:
                     if context.tasker.stopping:
@@ -2597,11 +2638,25 @@ class SecretShopCore(CustomAction):
                         print("[SecretShop] 确认动作结果未知，继续检查交易证据")
                     started = time.monotonic()
                     deadline = started + 12.0
+                    next_full_refresh_probe = started + 0.7
                     previous = None
                     gold_cache.clear()
                     continue
                 self._dispatch(context, state, view, timing)
+            elif is_refresh and waiting_confirm and (view.obscured or view.refresh is None):
+                self._dispatch(context, state, view, timing)
 
+            clear_refresh = refresh_waiting and view.refresh is not None and not view.obscured
+            # 先排除过渡帧；持续动效时沿用槽位指纹判稳。
+            if clear_refresh and previous is not None and (
+                now - started >= 1.2
+                or self._timed(timing, "识别", self._steady, previous, view)
+            ):
+                if not previous.rows:
+                    previous.rows = self._timed(
+                        timing, "识别", self._rows, context, previous.image,
+                    )
+                view.rows = self._timed(timing, "识别", self._rows, context, view.image)
             if txn.confirmed and not is_refresh:
                 self._bind_purchase_rows(context, origin, view, txn.slot)
             if txn.confirmed and view.rows:
@@ -2623,11 +2678,10 @@ class SecretShopCore(CustomAction):
                     if txn.kind == "refresh":
                         return view
                     return self._uncovered(context, state, origin, view)
-                previous = view
             else:
-                previous = None
                 unchanged_stone_frames = 0
-            if not view.rows and not panel_changed and now - started >= 0.8:
+            previous = view if txn.confirmed and (view.rows or clear_refresh) else None
+            if not is_refresh and not view.rows and not panel_changed and now - started >= 0.8:
                 self._network(context, state, view.image)
             delay = 0.025 if txn.confirmed else 0.02
             if refresh_waiting:
@@ -2637,7 +2691,7 @@ class SecretShopCore(CustomAction):
 
         if txn.confirmed:
             raise _ShopStop(f"交易 {txn.number} 未能对账，保留现场")
-        if last is not None:
+        if not is_refresh and last is not None:
             self._network(context, state, last.image, force=True)
         raise _ShopStop(f"交易 {txn.number} 未取得可绑定的确认弹窗")
 
@@ -2650,6 +2704,8 @@ class SecretShopCore(CustomAction):
         balance = self._read_shop_gold(context, view)
         if balance is None:
             raise _ShopStop("购买前金币余额无法核验，已停刷")
+        if balance < _SHOP_KINDS[kind][2]:
+            raise _ShopStop("金币不足，已停刷")
         state.sequence += 1
         txn = _ShopTransaction(
             state.sequence, kind, view, slot=slot, gold_before=balance,
