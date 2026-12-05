@@ -3,11 +3,12 @@
   <img alt="E7M Logo" src="./assets/logo.png" width="180" height="180" />
 </p>
 
-<h1 align="center">E7M</h1>
+<h1 align="center">E7M — 第七史诗开源自动化脚本</h1>
 
 <p align="center">
-  基于 <strong>MaaFramework v5</strong> 的《第七史诗》（Epic Seven）自动化工具<br />
-  支持 <strong>Windows 电脑（模拟器）</strong> 与 <strong>Android 手机（免 Root 后台虚拟屏）</strong><br />
+  基于 <strong>MaaFramework v5</strong> 的《第七史诗》（Epic Seven / E7）免费开源自动化助手<br />
+  支持 <strong>Android 手机免电脑直跑（Shizuku 免 Root 后台虚拟屏挂机）</strong> 与 <strong>Windows 电脑模拟器</strong><br />
+  覆盖 <strong>自动刷秘密商店</strong>（书签/神秘奖牌）、<strong>清日常</strong>、<strong>骑士团</strong>、<strong>竞技场</strong> 与 <strong>副本连刷</strong><br />
   <sub>基于 <a href="https://github.com/zNine0414/M7A">zNine0414/M7A</a> 二次开发</sub>
 </p>
 
