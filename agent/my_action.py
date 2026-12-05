@@ -8,6 +8,8 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
 
+from weak_net import Frame, PendingOperation, Session
+
 from lucky_sprint_strategy import (
     ACTION_RUN,
     ACTION_PROTECT,
@@ -48,7 +50,7 @@ def _find_and_click(context: Context, node_name: str, image) -> bool:
         box = result.box
         cx = box[0] + box[2] // 2
         cy = box[1] + box[3] // 2
-        context.tasker.controller.post_click(cx, cy).wait()
+        _checked_click(context, cx, cy)
         return True
     return False
 
@@ -80,18 +82,30 @@ def _find_box(context: Context, node_name: str, image) -> tuple[int, int, int, i
     return None
 
 
+class _ControllerActionFailed(RuntimeError):
+    """控制器未确认完成动作。"""
+
+
+def _checked_click(context: Context, x: int, y: int):
+    session = Session(context)
+    frame = Frame(None, time.monotonic(), session.generation)
+    if not session.click(frame, x, y):
+        raise _ControllerActionFailed("控制器点击失败或任务已停止")
+    return True
+
+
 def _click_box(context: Context, box: tuple[int, int, int, int]):
     """点击识别框中心。"""
     cx = box[0] + box[2] // 2
     cy = box[1] + box[3] // 2
-    context.tasker.controller.post_click(cx, cy).wait()
+    return _checked_click(context, cx, cy)
 
 
 def _click_with_jitter(context: Context, x: int, y: int, jitter: int = 6):
     """带轻微随机偏移的点击，坐标裁剪在 1920x1080 内。"""
     tx = max(0, min(1919, int(x) + random.randint(-jitter, jitter)))
     ty = max(0, min(1079, int(y) + random.randint(-jitter, jitter)))
-    context.tasker.controller.post_click(tx, ty).wait()
+    return _checked_click(context, tx, ty)
 
 
 def _check_visible(context: Context, node_name: str, image) -> bool:
@@ -223,9 +237,7 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
                 now = time.monotonic()
                 if now - last_tap >= 2.5:
                     print(f"[Network] 检测到标题/登录页，点击 ({NET_TITLE_TAP_X}, {NET_TITLE_TAP_Y}) 进入游戏")
-                    context.tasker.controller.post_click(
-                        NET_TITLE_TAP_X, NET_TITLE_TAP_Y
-                    ).wait()
+                    _checked_click(context, NET_TITLE_TAP_X, NET_TITLE_TAP_Y)
                     last_tap = time.monotonic()
                     time.sleep(1.0)
                     continue
@@ -337,8 +349,8 @@ def _recover_network(
             return NET_RECOVERED_INPLACE
         time.sleep(0.35)
 
-    print("[Network] 断线弹窗已关闭（复检结束），尝试原地继续")
-    return NET_RECOVERED_INPLACE
+    print("[Network] 断线弹窗关闭后未能验证页面，停止恢复")
+    return NET_FAILED
 
 
 class _NetGuard:
@@ -1402,6 +1414,7 @@ class _ShopView:
     dispatch_checked: bool = False
     gold: int | None = None
     boxes: dict[str, _SHOP_BOX | None] = field(default_factory=dict)
+    frame: Frame | None = None
 
 
 @dataclass(eq=False)
@@ -1427,6 +1440,8 @@ class _ShopRun:
     offset_y: int
     gold_reserve: int = 0
     net: _NetGuard = field(default_factory=lambda: _NetGuard(min_interval=2.5))
+    net_misses: int = 0
+    net_last_probe: float = float("-inf")
     opening_gold: int | None = None
     last_gold: int | None = None
     refreshes: int = 0
@@ -1443,6 +1458,7 @@ class _ShopRun:
     _cached_skystones: int | None = None
     pending: _ShopTransaction | None = None
     sequence: int = 0
+    session: Session | None = None
 
     def clear_skystones(self) -> None:
         self._skystone_wide_roi = None
@@ -1468,6 +1484,24 @@ class _ShopRound:
 
 @AgentServer.custom_action("secret_shop_core")
 class SecretShopCore(CustomAction):
+    @staticmethod
+    def _session(context: Context, state: _ShopRun) -> Session:
+        if state.session is None:
+            state.session = Session(context)
+        return state.session
+
+    def _click_view(self, context: Context, state: _ShopRun, view: _ShopView, point) -> None:
+        try:
+            clicked = view.frame is not None and self._session(context, state).click(view.frame, *point)
+        except Exception as exc:
+            raise _ShopStop("商店点击结果未知，保留现场") from exc
+        if not clicked:
+            raise _ShopStop("商店画面已失效或点击结果未知，保留现场")
+
+    def _click_view_box(self, context: Context, state: _ShopRun, view: _ShopView, box) -> None:
+        x, y, w, h = box
+        self._click_view(context, state, view, (x + w // 2, y + h // 2))
+
     @staticmethod
     def _distance(a, b) -> float:
         if a is None or b is None or a.shape != b.shape or not a.size:
@@ -1536,21 +1570,20 @@ class SecretShopCore(CustomAction):
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
         txn = state.pending
-        if txn is not None and txn.kind == "refresh" and txn.confirmed:
-            # 刷新确认已发出。断线弹窗的重试可能再次提交扣款请求。
-            if image is not None and (
-                _check_visible(context, "OCR_NetSystemErrorPopup", image)
-                or _check_visible(context, "OCR_NetInGameDisconnect", image)
-                or _is_login_or_title_state(context, image)
-            ):
-                state.clear_skystones()
-                raise _ShopStop(f"刷新交易 {txn.number} 确认后断线，已停刷，请核对余额")
-            if image is not None and _check_visible(context, "HomeFlag", image):
-                raise _NeedReenterHome()
+        if txn is not None:
+            raise _ShopStop(f"交易 {txn.number} 状态未明，保留现场")
+        state.net_misses += 1
+        now = time.monotonic()
+        if state.net_misses < 3 or now - state.net_last_probe < 2.5:
             return
-        if state.net.check_or_raise(
-            context, image, expected_node="Find_ShopRefreshBtn", force=force
-        ):
+        state.net_last_probe = now
+        try:
+            recovered = state.net.check_or_raise(
+                context, image, expected_node="Find_ShopRefreshBtn", force=True
+            )
+        finally:
+            SecretShopCore._session(context, state).invalidate()
+        if recovered:
             state.clear_skystones()
             raise _ShopRescan("网络原地恢复")
 
@@ -1571,7 +1604,7 @@ class SecretShopCore(CustomAction):
         if not state.dispatch:
             raise _ShopStop("派遣弹窗遮挡货架，自动续派已关闭")
 
-        _click_box(context, box)
+        self._click_view_box(context, state, view, box)
         deadline = time.monotonic() + 3.0
         delay = 0.045
         while time.monotonic() < deadline:
@@ -1593,7 +1626,8 @@ class SecretShopCore(CustomAction):
     ) -> _ShopView | None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
-        image = self._timed(timing, "截图", _screencap, context)
+        frame = self._timed(timing, "截图", self._session(context, state).capture)
+        image = frame.image
         if image is None or image.shape[:2] != (1080, 1920):
             return None
         refresh = None
@@ -1621,7 +1655,7 @@ class SecretShopCore(CustomAction):
                     y + h // 4:y + 3 * h // 4:4,
                     x + w // 4:x + 3 * w // 4:4,
                 ].copy()
-        view = _ShopView(image, refresh, chrome=chrome)
+        view = _ShopView(image, refresh, chrome=chrome, frame=frame)
 
         obscured = obscured or (
             state.chrome is not None
@@ -1654,7 +1688,10 @@ class SecretShopCore(CustomAction):
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
         state.clear_skystones()
-        context.tasker.controller.post_press_key(KEY_BACK).wait()
+        try:
+            context.tasker.controller.post_press_key(KEY_BACK).wait()
+        finally:
+            self._session(context, state).invalidate()
         raise _ShopRescan("已退出残留确认弹窗，重新验证货架和余额")
 
     def _clear_view(
@@ -1682,8 +1719,7 @@ class SecretShopCore(CustomAction):
             if state.pending is None:
                 self._close_residual_confirm(context, state, view)
             raise _ShopStop("货架上存在未绑定的确认弹窗")
-        if network or state.chrome is None:
-            self._network(context, state, view.image, force=True)
+        state.net_misses = 0
         if state.chrome is None:
             state.chrome = view.chrome
             state.refresh_box = view.refresh
@@ -2065,15 +2101,12 @@ class SecretShopCore(CustomAction):
             f"置信度 {confidence:.3f}，峰间差 {margin:.3f}）"
         )
 
-    @staticmethod
-    def _swipe(context: Context, direction: int) -> None:
-        if context.tasker.stopping:
-            raise _ShopStop("手动停止")
+    def _swipe(self, context: Context, state: _ShopRun, view: _ShopView, direction: int) -> None:
         start, end = (745, 390) if direction < 0 else (350, 750)
-        job = context.tasker.controller.post_swipe(1400, start, 1400, end, 215)
-        job.wait()
-        if job.failed:
-            raise _ShopStop("控制器未完成商店滚动手势")
+        if view.frame is None or not self._session(context, state).swipe(
+            view.frame, 1400, start, 1400, end, 215
+        ):
+            raise _ShopStop("商店画面已失效或滚动手势未完成")
 
     def _top(
         self, context: Context, state: _ShopRun, initial: _ShopView | None = None,
@@ -2096,7 +2129,7 @@ class SecretShopCore(CustomAction):
             ):
                 self._budget_balance(context, state, view)
                 self._check_gold_reserve(state)
-            self._swipe(context, 1)
+            self._swipe(context, state, view, 1)
             view, dy, confidence = self._wait_view(
                 context, state, before=view, direction=1, timing=timing, stage="上滑稳态",
             )
@@ -2127,7 +2160,7 @@ class SecretShopCore(CustomAction):
         for _ in range(3):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            self._swipe(context, -1)
+            self._swipe(context, state, current, -1)
             view, step_dy, confidence = self._wait_view(
                 context, state, before=current, direction=-1, timing=timing,
                 stage="下滑稳态",
@@ -2617,7 +2650,7 @@ class SecretShopCore(CustomAction):
                 timing, "识别", self._read_shop_skystones, context, state, view.image,
                 before=txn.stones, allow_fast=allow_fast_balance,
             )
-            if amount is None:
+            if amount != txn.stones - REFRESH_STONE_COST:
                 return False
         elif self._purchase_row(context, txn, view) is None:
             return False
@@ -2720,11 +2753,17 @@ class SecretShopCore(CustomAction):
                         if context.tasker.stopping:
                             raise _ShopStop("手动停止")
                         if balance != txn.gold_before:
-                            context.tasker.controller.post_press_key(KEY_BACK).wait()
+                            try:
+                                context.tasker.controller.post_press_key(KEY_BACK).wait()
+                            finally:
+                                self._session(context, state).invalidate()
                             raise _ShopStop("购买确认时金币余额无法复核或已变化，未确认购买")
                     # 发出确认前先保留未决状态，任何后续恢复只走对账。
                     txn.confirmed = True
-                    _click_box(context, box)
+                    try:
+                        self._click_view_box(context, state, view, box)
+                    except _ShopStop:
+                        print("[SecretShop] 确认动作结果未知，继续检查交易证据")
                     started = time.monotonic()
                     deadline = started + 12.0
                     previous = None
@@ -2765,12 +2804,10 @@ class SecretShopCore(CustomAction):
                 delay = 0.04 - (time.monotonic() - cycle_started)
             self._timed(timing, "等待", self._pause, deadline, delay)
 
+        if txn.confirmed:
+            raise _ShopStop(f"交易 {txn.number} 未能对账，保留现场")
         if last is not None:
             self._network(context, state, last.image, force=True)
-        if confirm_allowed and txn.confirmed:
-            raise _ShopRescan(f"交易 {txn.number} 超时，进入对账")
-        if txn.confirmed:
-            raise _ShopStop(f"交易 {txn.number} 未能对账，已停刷")
         raise _ShopStop(f"交易 {txn.number} 未取得可绑定的确认弹窗")
 
     def _start_purchase(
@@ -2779,13 +2816,15 @@ class SecretShopCore(CustomAction):
     ) -> _ShopView:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
+        balance = self._read_shop_gold(context, view)
+        if balance is None:
+            raise _ShopStop("购买前金币余额无法核验，已停刷")
         state.sequence += 1
         txn = _ShopTransaction(
-            state.sequence, kind, view, slot=slot,
-            gold_before=view.gold if state.gold_reserve else None,
+            state.sequence, kind, view, slot=slot, gold_before=balance,
         )
         state.pending = txn
-        context.tasker.controller.post_click(*point).wait()
+        self._click_view(context, state, view, point)
         return self._drive(context, state, txn, confirm_allowed=True)
 
     def _scan_and_buy(
@@ -2867,7 +2906,7 @@ class SecretShopCore(CustomAction):
             before_stone_roi=before_stone_roi, before_stone_crop=before_stone_crop,
         )
         state.pending = txn
-        _click_box(context, bottom.refresh)
+        self._click_view_box(context, state, bottom, bottom.refresh)
         return self._drive(context, state, txn, confirm_allowed=True, timing=timing)
 
     def _reconcile(
@@ -3007,9 +3046,7 @@ class SecretShopCore(CustomAction):
                     box = _find_box(context, "OCR_ShopHomeEntry", view.image)
                     if box is not None:
                         x, y, w, h = box
-                        context.tasker.controller.post_click(
-                            x + w // 2, max(20, y + h // 2 - 35)
-                        ).wait()
+                        self._click_view(context, state, view, (x + w // 2, max(20, y + h // 2 - 35)))
                         clicked = True
                         continue
                 self._network(context, state, view.image)
@@ -3211,6 +3248,8 @@ class SecretShopCore(CustomAction):
                         initial_is_top = True
 
                 except _NeedReenterHome:
+                    if state.pending is not None:
+                        raise _ShopStop("交易未决，停止重进并保留现场")
                     state.clear_skystones()
                     state.last_gold = None
                     reentries += 1
@@ -3221,6 +3260,8 @@ class SecretShopCore(CustomAction):
                     initial_is_top = False
                     reenter = True
                 except _ShopRescan as exc:
+                    if state.pending is not None:
+                        raise _ShopStop("交易未决，停止重扫并保留现场") from exc
                     interruptions += 1
                     if interruptions > 5:
                         raise _ShopStop("本轮位置恢复或对账超过上限") from exc
@@ -3255,6 +3296,10 @@ class SecretShopCore(CustomAction):
             pending = state.pending
             pending_text = ""
             if pending is not None:
+                success = False
+                is_refresh = pending.kind == "refresh"
+                _, name, price, unit = _SHOP_KINDS.get(pending.kind, (None, "刷新", REFRESH_STONE_COST, 1))
+                print(PendingOperation(pending.kind, pending.slot, "天空石" if is_refresh else "金币", unit, price, pending.stones if is_refresh else pending.gold_before, "已发确认" if pending.confirmed else "入口已发", {"交易": pending.number}).log())
                 phase = "已发确认，待核实" if pending.confirmed else "未发确认"
                 if pending.kind == "refresh":
                     item = f"刷新 {REFRESH_STONE_COST} 天空石"
@@ -3283,7 +3328,7 @@ class SecretShopCore(CustomAction):
             and state.pending is None and not context.tasker.stopping
         ):
             self._home(context)
-        return success or context.tasker.stopping
+        return (success or context.tasker.stopping) and state.pending is None
 
 
 @AgentServer.custom_action("sanctuary_core")
