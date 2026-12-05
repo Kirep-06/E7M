@@ -17,7 +17,7 @@ SHOP_SECTIONS = (
         ("buy_friendship_energy", ENERGY, 626, 1, 100),
         ("buy_friendship_flag", FLAG, 626, 1, 100),
     )),
-    ("征服点数", "交易所", "竞技场", "Arena", "Conquest", (947, 28, 94, 45), (
+    ("征服点数", "交易所", "竞技场", "Arena", "Conquest", None, (
         ("buy_conquest_energy", ENERGY, 260, 3, 30),
     )),
 )
@@ -61,6 +61,15 @@ class _ShopFrame:
     def number(self, name, roi):
         words = self.words(name, roi)
         return int(words[0][0].replace(",", "").replace("，", "")) if len(words) == 1 else None
+
+    def balance(self, roi):
+        if roi is not None:
+            return self.number("Balance", roi)
+        icon = self.box("Find_DailyShopConquestBalanceIcon")
+        if icon is None:
+            return None
+        x = icon[0] + icon[2]
+        return self.number("Balance", (x, 25, 943 - x, 50))
 
     @cached_property
     def back(self):
@@ -217,7 +226,7 @@ class DailyShopCore(CustomAction):
         if remaining == 0:
             print(f"[DailyShop] {label}·{name}已售罄、达限或暂不可购")
             return current
-        balance = current.number("Balance", balance_roi)
+        balance = current.balance(balance_roi)
         if balance is None or not 0 < unit_price <= price_limit:
             print(f"[DailyShop] {label}·{name}无法核对余额或单价（余额={balance}，单价={unit_price}）")
             return None
@@ -299,7 +308,7 @@ class DailyShopCore(CustomAction):
         reward_closed = False
         for frame in _frames(context, 4.0):
             if frame.active(tab):
-                if expected_balance is None or frame.number("Balance", balance_roi) == expected_balance:
+                if expected_balance is None or frame.balance(balance_roi) == expected_balance:
                     return frame
             elif not reward_closed and frame.visible("OCR_DailyShopRewardTitle"):
                 close = frame.box("OCR_DailyShopRewardClose")

@@ -42,6 +42,18 @@
                 "金币保留额",
                 "只买神秘"
             ]
+        },
+        {
+            "name": "日常领奖",
+            "entry": "DailyCollect"
+        },
+        {
+            "name": "圣域收菜",
+            "entry": "SanctuaryDaily"
+        },
+        {
+            "name": "骑士团日常",
+            "entry": "GuildDaily"
         }
     ],
 

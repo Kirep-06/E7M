@@ -12,6 +12,7 @@ from my_action import (
     NET_RECOVERED_HOME,
     NET_RECOVERED_INPLACE,
     _recover_network,
+    _parse_param,
     _screencap,
 )
 
@@ -19,11 +20,13 @@ _POLL_INTERVAL = 0.18
 _USED_COUNT_RE = re.compile(r"已(?:挑战|参战|完成|使用)")
 _REMAINING_LABEL_RE = re.compile(r"(?:剩余|可用|可挑战|可参战|可入场)")
 _RESULT_NODES = (
+    "OCR_WorldBossBattleGradeReward",
     "OCR_WorldBossRewardPopup",
     "OCR_WorldBossReturnConfirm",
     "OCR_WorldBossResult",
 )
 _CORE_PHASES = (
+    ("OCR_WorldBossBattleGradeReward", "result"),
     ("OCR_WorldBossLobby", "lobby"),
     ("OCR_WorldBossSupportTitle", "select_support"),
     ("OCR_WorldBossAutoConfigure", "configure"),
@@ -67,8 +70,9 @@ class _Frame:
             return str(getattr(result.best_result, "text", "")).strip()
         return ""
 
-    def click(self, node: str, retry_after: float = 0.65) -> bool:
-        last_click = self.click_times.get(node)
+    def click(self, node: str, retry_after: float = 0.65, *, click_key: str | None = None) -> bool:
+        key = click_key or node
+        last_click = self.click_times.get(key)
         if last_click is not None and time.monotonic() - last_click < retry_after:
             return False
         result = self.recognize(node)
@@ -79,7 +83,7 @@ class _Frame:
 
         x, y, width, height = result.box
         job = self.context.tasker.controller.post_click(x + width // 2, y + height // 2).wait()
-        self.click_times[node] = time.monotonic()
+        self.click_times[key] = time.monotonic()
         return bool(job and job.succeeded)
 
 
@@ -111,22 +115,30 @@ class WorldBossCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         if context.tasker.stopping:
             return False
-        completed, last_frame = self._run_daily(context, argv.reco_detail)
+        options = _parse_param(argv.custom_action_param)
+        max_battles = options.get("max_battles", 2)
+        if type(max_battles) is not int or not 1 <= max_battles <= 2:
+            print("[世界首领] 挑战上限必须为 1 或 2")
+            return False
+        completed, last_frame = self._run_daily(context, argv.reco_detail, max_battles)
         if context.tasker.stopping:
+            return False
+        if not completed and last_frame is not None:
             return False
         returned = self._back_to_home(context, last_frame)
         return completed and returned
 
     def _run_daily(
-        self, context: Context, entry: RecognitionDetail
+        self, context: Context, entry: RecognitionDetail, max_battles: int
     ) -> tuple[bool, _Frame | None]:
         phase = "init"
         started = 0
         previous_remaining = None
         pending_start = False
         support_chosen = False
-        start_ready_at = 0.0
+        resumed_battle = False
         click_times: dict[str, float] = {}
+        last_result_frame = None
         deadline = time.monotonic() + 15.0
 
         try:
@@ -155,19 +167,31 @@ class WorldBossCore(CustomAction):
 
             current = frame
             frame = None
+            # 已确认首领大厅时只需排除遮挡，无需探测登录页。
+            if (
+                phase in ("init", "lobby")
+                and current.visible("OCR_WorldBossZeroRemaining")
+                and not current.visible("OCR_NetSystemErrorPopup")
+                and not current.visible("OCR_NetInGameDisconnect")
+                and not current.visible("OCR_WorldBossStaminaBlocked")
+            ):
+                print("[世界首领] 当日挑战次数已用完，结束挑战")
+                return True, current
+
             net_state = _recover_network(context, current.image)
             if net_state == NET_FAILED:
                 print("[世界首领] 网络恢复失败，结束流程")
                 return False, None
             if net_state == NET_RECOVERED_HOME:
-                if started >= 2:
+                if started >= max_battles:
                     print("[世界首领] 断线重连后已回到大厅且已完成当日挑战")
                     return True, None
                 print("[世界首领] 断线重连已退回大厅，中止本轮以防状态错位")
                 return False, None
             if net_state == NET_RECOVERED_INPLACE:
+                if pending_start:
+                    return False, None
                 phase = "init"
-                pending_start = False
                 deadline = time.monotonic() + 20.0
                 continue
 
@@ -183,26 +207,24 @@ class WorldBossCore(CustomAction):
                         return True, current
                     continue
                 phase = detected
+                if started == 0 and phase in ("battle", "skipped", "result"):
+                    resumed_battle = True
                 deadline = time.monotonic() + _phase_timeout(phase)
 
-            if pending_start and not current.visible("OCR_WorldBossStart"):
-                if current.visible("OCR_WorldBossClosed"):
-                    print("[世界首领] 当前未开放或处于休息期，结束挑战")
-                    return True, current
-                if current.visible("OCR_WorldBossExhausted"):
-                    print("[世界首领] 当日挑战次数已用完，结束挑战")
+            if pending_start:
+                if current.visible("OCR_WorldBossStart"):
+                    continue
+                if current.visible("OCR_WorldBossClosed") or current.visible("OCR_WorldBossExhausted"):
                     return True, current
                 started += 1
                 pending_start = False
                 phase = "battle"
                 deadline = time.monotonic() + 120.0
 
-            if pending_start or phase in ("battle", "skipped", "battle_result", "result"):
+            if phase in ("battle", "skipped", "battle_result", "result"):
                 result = self._find_result(context, current)
                 if result:
-                    if pending_start:
-                        started += 1
-                        pending_start = False
+                    last_result_frame = current
                     if phase != "result":
                         phase = "result"
                         deadline = time.monotonic() + 35.0
@@ -210,14 +232,16 @@ class WorldBossCore(CustomAction):
                     continue
 
             if phase == "result":
-                if started >= 2 and current.visible("HomeFlag"):
+                if (resumed_battle or started >= max_battles) and current.visible("HomeFlag"):
+                    return True, current
+                if current.visible("OCR_WorldBossZeroRemaining"):
                     return True, current
                 if not current.visible("OCR_WorldBossLobby"):
                     if current.visible("OCR_WorldBossClosed"):
                         print("[世界首领] 当前未开放或处于休息期，结束挑战")
                         return True, current
                     continue
-                if started >= 2:
+                if resumed_battle or started >= max_battles:
                     return True, current
                 phase = "lobby"
                 deadline = time.monotonic() + 15.0
@@ -242,14 +266,14 @@ class WorldBossCore(CustomAction):
                     if phase != "select_support":
                         phase = "select_support"
                         deadline = time.monotonic() + 15.0
-                    if not support_chosen and current.click("OCR_WorldBossSupportChoice"):
-                        support_chosen = True
-                    elif current.visible("OCR_WorldBossSupportApply"):
+                    if current.visible("OCR_WorldBossSupportApply"):
                         choice_at = click_times.get("OCR_WorldBossSupportChoice")
-                        if choice_at is None or time.monotonic() - choice_at >= 0.35:
+                        if "OCR_WorldBossSupportApply" not in click_times and (
+                            choice_at is None or time.monotonic() - choice_at >= 0.35
+                        ):
                             current.click("OCR_WorldBossSupportApply")
-                    elif support_chosen:
-                        current.click("OCR_WorldBossSupportChoice")
+                    elif not support_chosen and current.click("OCR_WorldBossSupportChoice"):
+                        support_chosen = True
                     continue
 
                 if current.visible("OCR_WorldBossAutoConfigure"):
@@ -258,7 +282,6 @@ class WorldBossCore(CustomAction):
                         deadline = time.monotonic() + 15.0
                     if current.click("OCR_WorldBossAutoConfigure"):
                         phase = "start"
-                        start_ready_at = time.monotonic() + 0.55
                         deadline = time.monotonic() + 15.0
                     continue
 
@@ -278,22 +301,16 @@ class WorldBossCore(CustomAction):
                     if phase != "lobby":
                         previous_remaining = remaining
                         support_chosen = False
+                        click_times.pop("OCR_WorldBossSupportApply", None)
+                        click_times.pop("全部开启", None)
+                        click_times.pop("确认战斗级别奖励", None)
                         deadline = time.monotonic() + 15.0
                     continue
                 else:
                     continue
 
-            if pending_start and (
-                current.visible("OCR_WorldBossSkipConfirm")
-                or current.visible("OCR_WorldBossSkip")
-            ):
-                started += 1
-                pending_start = False
-                phase = "battle"
-                deadline = time.monotonic() + 120.0
-
-            if phase == "start" and time.monotonic() >= start_ready_at:
-                if current.click("OCR_WorldBossStart", retry_after=1.2) and not pending_start:
+            if phase == "start" and not pending_start:
+                if current.visible("OCR_WorldBossTeamsReady") and current.click("OCR_WorldBossStart"):
                     pending_start = True
                     deadline = time.monotonic() + 20.0
 
@@ -308,7 +325,7 @@ class WorldBossCore(CustomAction):
                         deadline = time.monotonic() + 35.0
 
         print(f"[世界首领] 等待{_PHASE_LABELS[phase]}超时")
-        return False, None
+        return False, last_result_frame if phase == "result" else None
 
     @staticmethod
     def _detect_phase(context: Context, frame: _Frame) -> str | None:
@@ -336,14 +353,19 @@ class WorldBossCore(CustomAction):
 
     @staticmethod
     def _settle_result(frame: _Frame, result: str) -> None:
-        if result == "OCR_WorldBossRewardPopup":
+        if result == "OCR_WorldBossBattleGradeReward":
+            button = "OCR_WorldBossBattleGradeAction"
+            label = frame.text(button)
+            if label == "全部开启":
+                frame.click(button, retry_after=float("inf"), click_key=label)
+            elif label == "确认":
+                frame.click(button, retry_after=2.5, click_key="确认战斗级别奖励")
+        elif result == "OCR_WorldBossRewardPopup":
             frame.click("OCR_WorldBossRewardClose")
         elif result == "OCR_WorldBossReturnConfirm":
             frame.click(result)
-        elif frame.visible("OCR_WorldBossClaim"):
-            frame.click("OCR_WorldBossClaim")
         else:
-            frame.click("OCR_WorldBossResultReturn")
+            frame.click("OCR_WorldBossResultReturn", retry_after=2.5)
 
     @staticmethod
     def _returnable_scene(context: Context, frame: _Frame) -> str | None:
@@ -368,7 +390,6 @@ class WorldBossCore(CustomAction):
         earliest_back = next_poll
         retry_back = next_poll
         last_scene = None
-        home_hits = 0
         click_times: dict[str, float] = {}
 
         while time.monotonic() < deadline:
@@ -392,25 +413,19 @@ class WorldBossCore(CustomAction):
                 if net_state == NET_RECOVERED_HOME:
                     return True
                 if net_state == NET_RECOVERED_INPLACE:
-                    home_hits = 0
                     last_scene = None
                     continue
                 frame = _Frame(context, image, click_times)
 
             if frame.visible("OCR_WorldBossExitGamePopup"):
-                home_hits = 0
                 if frame.click("OCR_WorldBossExitGameCancel"):
                     earliest_back = time.monotonic() + 2.0
                 continue
 
             blocked = frame.visible("OCR_WorldBossStaminaBlocked")
             if not blocked and frame.visible("HomeFlag"):
-                home_hits += 1
-                if home_hits >= 2:
-                    return True
-                continue
+                return True
 
-            home_hits = 0
             now = time.monotonic()
             if now < earliest_back:
                 continue
