@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
 
@@ -26,17 +27,35 @@ CPYTHON_ARCHIVES = {
 }
 
 
-def unpack(url, directory, digest, downloads, archive_name, subtree=None):
-    archive = downloads / archive_name
-    if not archive.is_file():
-        partial = archive.with_suffix(".part")
-        print(f"Downloading {url}", flush=True)
-        with urllib.request.urlopen(url, timeout=120) as response, partial.open("wb") as sink:
-            shutil.copyfileobj(response, sink)
-        partial.replace(archive)
+def verify_digest(archive, digest):
     with archive.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
             raise ValueError(f"SHA-256 mismatch for {archive}. Delete it and retry.")
+
+
+def unpack(url, directory, digest, downloads, archive_name, subtree=None, *, mirror=None):
+    archive = downloads / archive_name
+    if archive.is_file():
+        verify_digest(archive, digest)
+    else:
+        urls = (url, mirror) if mirror else (url,)
+        with tempfile.TemporaryDirectory(prefix=".download-", dir=downloads) as temp:
+            partial = Path(temp) / archive_name
+            for source_url in urls:
+                print(f"Downloading {source_url}", flush=True)
+                try:
+                    with urllib.request.urlopen(source_url, timeout=120) as response, partial.open("wb") as sink:
+                        shutil.copyfileobj(response, sink)
+                except (urllib.error.URLError, TimeoutError) as error:
+                    if source_url == urls[-1]:
+                        raise
+                    if isinstance(error, urllib.error.HTTPError) and error.code not in (404, 408, 429, 500, 502, 503, 504):
+                        raise
+                    print(f"Download failed: {error}. Trying the Maven Central mirror.", flush=True)
+                    continue
+                verify_digest(partial, digest)
+                partial.replace(archive)
+                break
     with tarfile.open(archive) as source:
         members = None
         if subtree is not None:
@@ -58,14 +77,15 @@ def build_binding(source, work, bundle, abi, toolchain, cmake, downloads):
     cpython_sdk = work / f"python-{abi}"
     include_path = PurePosixPath("prefix/include/python3.13")
     sdk_archive = f"python-{CPYTHON_VERSION}-{machine}-linux-android.tar.gz"
+    sdk_path = f"/maven2/com/chaquo/python/python/{CPYTHON_VERSION}/{sdk_archive}"
     unpack(
-        f"https://repo.maven.apache.org/maven2/com/chaquo/python/python/{CPYTHON_VERSION}/"
-        f"{sdk_archive}",
+        f"https://repo.maven.apache.org{sdk_path}",
         cpython_sdk,
         digest,
         downloads,
         sdk_archive,
         include_path,
+        mirror=f"https://repo1.maven.org{sdk_path}",
     )
     python_headers = cpython_sdk / include_path
     python_library = bundle / "prefix/lib/libpython3.13.so"
