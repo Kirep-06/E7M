@@ -1,7 +1,9 @@
 import json
 import random
 import re
+import tempfile
 import time
+from pathlib import Path
 
 import cv2
 from maa.agent.agent_server import AgentServer
@@ -1227,6 +1229,64 @@ class _ShopRound:
             for stage in ("下滑稳态", "刷新")
         }
     )
+
+
+def _shop_schedule_state_paths() -> tuple[Path, ...]:
+    return (
+        Path(__file__).resolve().parent / ".state" / "secret_shop_schedule.json",
+        Path(tempfile.gettempdir()) / "m7a_secret_shop_schedule.json",
+    )
+
+
+def _load_shop_next_refresh_at() -> float | None:
+    for path in _shop_schedule_state_paths():
+        try:
+            if not path.is_file():
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            next_at = float(data.get("next_auto_refresh_at", 0.0))
+            if next_at > 0.0:
+                return next_at
+        except Exception:
+            continue
+    return None
+
+
+def _save_shop_next_refresh_at(next_at: float, remaining_seconds: int) -> None:
+    payload = json.dumps(
+        {
+            "next_auto_refresh_at": round(next_at, 3),
+            "remaining_seconds": int(remaining_seconds),
+            "updated_at": round(time.time(), 3),
+        },
+        ensure_ascii=False,
+    )
+    for path in _shop_schedule_state_paths():
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(payload, encoding="utf-8")
+            return
+        except Exception:
+            continue
+
+
+def _parse_shop_refresh_seconds(text: str) -> int | None:
+    if not text:
+        return None
+    hours_match = re.search(r"(\d+)\s*小时", text)
+    minutes_match = re.search(r"(\d+)\s*分", text)
+    seconds_match = re.search(r"(\d+)\s*秒", text)
+    if hours_match or minutes_match or seconds_match:
+        hours = int(hours_match.group(1)) if hours_match else 0
+        minutes = int(minutes_match.group(1)) if minutes_match else 0
+        seconds = int(seconds_match.group(1)) if seconds_match else 0
+        total = hours * 3600 + minutes * 60 + seconds
+        if total <= 0 and ("不足" in text or "不到" in text):
+            return 60
+        return max(1, total) if total > 0 else None
+    if "不足" in text or "不到" in text:
+        return 60
+    return None
 
 
 @AgentServer.custom_action("secret_shop_core")
@@ -2802,6 +2862,21 @@ class SecretShopCore(CustomAction):
         raise _ShopStop("重连后无法重新进入秘密商店")
 
     @staticmethod
+    def _record_next_refresh(
+        context: Context, view: _ShopView | None, refreshes: int
+    ) -> int | None:
+        if view is not None and view.image is not None:
+            text = _ocr_text(context, "OCR_ShopNextRefreshTime", view.image)
+            remaining = _parse_shop_refresh_seconds(text)
+            if remaining is not None:
+                _save_shop_next_refresh_at(time.time() + remaining, remaining)
+                return remaining
+        if refreshes > 0:
+            _save_shop_next_refresh_at(time.time() + 3600, 3600)
+            return 3600
+        return None
+
+    @staticmethod
     def _home(context: Context) -> None:
         image = _screencap(context)
         for _ in range(4):
@@ -2916,6 +2991,7 @@ class SecretShopCore(CustomAction):
         reenter = False
         initial = None
         initial_is_top = False
+        last_shop_view: _ShopView | None = None
         found_red = ""
         status = "手动停止"
         success = False
@@ -2955,6 +3031,7 @@ class SecretShopCore(CustomAction):
 
                     with self._measure(round_log, "上屏扫描"):
                         top = self._top(context, state, initial, assume_top=initial_is_top)
+                        last_shop_view = top
                         initial = None
                         initial_is_top = False
                         if state.top_rows and (
@@ -2971,6 +3048,7 @@ class SecretShopCore(CustomAction):
 
                     with self._measure(round_log, "下滑稳态"):
                         bottom = self._bottom(context, state, top, round_log.details["下滑稳态"])
+                        last_shop_view = bottom
                     with self._measure(round_log, "下屏扫描"):
                         bottom = self._scan_and_buy(context, state, bottom, round_log)
                         found_red = self._red(context, state, bottom) if red_enabled else ""
@@ -3070,12 +3148,72 @@ class SecretShopCore(CustomAction):
                 f"{mystic * MYSTIC_PRICE:,} = {gold:,}{gold_text}{pending_text}",
             )
 
+        if not network_failed and state.pending is None and not context.tasker.stopping:
+            recorded = self._record_next_refresh(context, last_shop_view, state.refreshes)
+            if recorded is not None:
+                remain_min = max(1, (recorded + 59) // 60)
+                print(f"[SecretShop] 已记录下次自动刷新时间（约 {remain_min} 分钟后）")
+
         if (
             back_home and not found_red and not network_failed
             and state.pending is None and not context.tasker.stopping
         ):
             self._home(context)
         return (success or context.tasker.stopping) and state.pending is None
+
+
+@AgentServer.custom_action("secret_shop_scheduled_check")
+class SecretShopScheduledCheck(CustomAction):
+    """按本地记录判断是否需要进入秘密商店扫描当前免费货架。"""
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        if context.tasker.stopping:
+            return False
+        param = _parse_param(argv.custom_action_param)
+        force_verify = SecretShopCore._parse_bool(
+            SecretShopCore._option(
+                context, param, "SecretShopScheduleConfig", "force_verify_next_time", False
+            ),
+            False,
+        )
+        now = time.time()
+        next_at = None if force_verify else _load_shop_next_refresh_at()
+        if next_at is not None and now < next_at:
+            remain_min = max(1, int((next_at - now + 59) // 60))
+            SecretShopCore._notify(
+                context, f"距离秘密商店下次自动刷新约 {remain_min} 分钟，本次跳过"
+            )
+            return True
+
+        reason = "已开启手动核验下次时间" if force_verify else "已到自动刷新时间或尚无记录"
+        SecretShopCore._notify(context, f"{reason}，进入秘密商店检查当前货架")
+        detail = context.run_task(
+            "SecretShop",
+            {
+                "SecretShopRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "secret_shop_core",
+                            "custom_action_param": {
+                                "max_refresh": 0,
+                                "buy_covenant": True,
+                                "buy_mystic": True,
+                                "progress_interval": 5,
+                                "auto_restart_dispatch": True,
+                                "back_to_home": True,
+                            },
+                        },
+                    }
+                }
+            },
+        )
+        if context.tasker.stopping:
+            return False
+        status = getattr(detail, "status", None)
+        if status is not None and hasattr(status, "succeeded"):
+            return bool(status.succeeded)
+        return detail is not None
 
 
 @AgentServer.custom_action("sanctuary_core")
