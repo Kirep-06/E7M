@@ -1,0 +1,739 @@
+import json
+import re
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+from maa.agent.agent_server import AgentServer
+from maa.custom_action import CustomAction
+
+from my_action import (
+    KEY_BACK, _ControllerActionFailed, _NeedReenterHome, _NetGuard, _NetRecoveryFailed,
+    _check_visible, _find_box, _ocr_text, _parse_param,
+)
+from weak_net import FrameSession
+
+
+_KINDS = {
+    "covenant": ("Find_ShopCovenant", "圣约书签", 184_000, 5),
+    "mystic": ("Find_ShopMystic", "神秘奖牌", 280_000, 50),
+}
+_ICON_Y, _ICON_X = 50, 810
+_ICON_STRIP = np.s_[50:1065, 810:995]
+_REFRESH = "Find_ShopRefreshBtn"
+_REFRESH_CONFIRM = "Find_ShopRefreshConfirm"
+_BUY_CONFIRM = "OCR_ShopBuyConfirm"
+_DISPATCH = "Find_ShopDispatchRestart"
+_STONE_COST = 3
+_STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷新")
+_PRICE = re.compile(r"(?<![0-9])[0-9]{1,3}(?:[,，.\s]?[0-9]{3}){1,3}(?![0-9])")
+_RED_CLOSE = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
+_SCHEDULE_PATH = Path(__file__).resolve().parent / ".state" / "secret_shop_schedule.json"
+
+
+class _ShopStop(RuntimeError):
+    pass
+
+
+class _ReserveReached(_ShopStop):
+    pass
+
+
+@dataclass
+class _Run:
+    targets: tuple[str, ...]
+    reserve: int = 0
+    dispatch: bool = True
+    offset_x: int = 800
+    offset_y: int = 30
+    net: _NetGuard = field(default_factory=_NetGuard)
+    stones: int | None = None
+    refreshes: int = 0
+    purchases: dict[str, int] = field(default_factory=lambda: dict.fromkeys(_KINDS, 0))
+    pending: str = ""
+    button_light: float | None = None
+    button_box: tuple[int, int, int, int] | None = None
+    button_patch: np.ndarray | None = None
+
+
+@contextmanager
+def _measure(times, stage):
+    start, buying = time.monotonic(), times["购买"]
+    try:
+        yield
+    finally:
+        elapsed = time.monotonic() - start
+        if stage in ("上屏扫描", "下屏扫描"):
+            elapsed -= times["购买"] - buying
+        times[stage] += elapsed
+
+
+def _digits(text):
+    digits = re.sub(r"[^0-9]", "", text)
+    return int(digits) if digits else None
+
+
+def _shelf(image):
+    crop = cv2.resize(image[80:1040, 810:1320], (64, 64), interpolation=cv2.INTER_AREA)
+    return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+
+
+def _delta(first, second):
+    return float(cv2.absdiff(first, second).mean())
+
+
+def _button_light(image, box):
+    x, y, w, h = box
+    return image[y + h // 4:y + 3 * h // 4:4, x + w // 4:x + 3 * w // 4:4].mean()
+
+
+def _button_patch(image, box):
+    x, y, w, h = box
+    crop = cv2.resize(image[y:y + h, x:x + w], (16, 8), interpolation=cv2.INTER_AREA)
+    return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+
+
+def _option(context, param, node, key, default):
+    if key in param:
+        return param[key]
+    data = context.get_node_data(node)
+    attach = data.get("attach") if isinstance(data, dict) else None
+    return attach.get(key, default) if isinstance(attach, dict) else default
+
+
+def _bool(value, default=True):
+    if isinstance(value, (bool, int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        value = value.strip().lower()
+        if value in ("true", "1", "yes", "y", "on"):
+            return True
+        if value in ("false", "0", "no", "n", "off"):
+            return False
+    return default
+
+
+def _targets_from_options(context, param):
+    if _bool(_option(context, param, "SecretShopPurchaseModeConfig", "mystic_only", False), False):
+        return ("mystic",)
+    return tuple(kind for kind in _KINDS if _bool(param.get(f"buy_{kind}", True)))
+
+
+def _notify(context, message, color="#16803c"):
+    print(f"[SecretShop] {message}")
+    if context.tasker.stopping:
+        return
+    try:
+        context.clone().run_task("SecretShopNotify", {
+            "SecretShopNotify": {"focus": {
+                "Node.Action.Starting": f'<span style="color:{color};">{message}</span>',
+            }},
+        })
+    except Exception as exc:
+        print(f"[SecretShop] 日志面板播报失败 {exc}")
+
+
+def _load_shop_next_refresh_at():
+    try:
+        data = json.loads(_SCHEDULE_PATH.read_text(encoding="utf-8"))
+        next_at = float(data.get("next_auto_refresh_at", 0.0))
+        return next_at if next_at > 0 else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _parse_shop_refresh_seconds(text):
+    hours = re.search(r"(\d+)\s*小时", text)
+    minutes = re.search(r"(\d+)\s*分", text)
+    seconds = re.search(r"(\d+)\s*秒", text)
+    total = (
+        (int(hours[1]) * 3600 if hours else 0)
+        + (int(minutes[1]) * 60 if minutes else 0)
+        + (int(seconds[1]) if seconds else 60 if minutes else 0)
+    )
+    return total or (60 if "不足" in text or "不到" in text else None)
+
+
+@AgentServer.custom_action("secret_shop_core")
+class SecretShopCore(CustomAction):
+    @staticmethod
+    def _frames(screen, timeout=2.5, interval=0.03, *, slow_capture=False):
+        context = screen.context
+        started = time.monotonic()
+        deadline = started + timeout
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            before = time.monotonic()
+            frame = screen.capture()
+            if slow_capture:
+                now = time.monotonic()
+                if now >= started + 6.0:
+                    break
+                if now - before >= 0.5:
+                    deadline = min(started + 6.0, max(deadline, now + 1.0))
+            if frame.image is not None and frame.image.shape[:2] == (1080, 1920):
+                yield frame
+            time.sleep(max(0.0, min(interval, deadline - time.monotonic())))
+
+    @staticmethod
+    def _shop_button(screen, state, frame):
+        box = _find_box(screen.context, _REFRESH, frame.image)
+        if box is None:
+            return None
+        # 确认弹窗的蒙层有时仍能匹配到刷新模板，用按钮亮度排除暗帧。
+        light = _button_light(frame.image, box)
+        if state.button_light is None or light >= state.button_light * 0.85:
+            if state.button_light is None or state.button_patch is None or state.button_box != box:
+                state.button_patch = _button_patch(frame.image, box)
+                state.button_box = box
+                state.button_light = light
+            return box
+        return None
+
+    def _shop_clear(self, screen, state, frame):
+        box = state.button_box
+        if box is not None and state.button_light is not None and state.button_patch is not None:
+            if (_button_light(frame.image, box) >= state.button_light * 0.85
+                    and _delta(state.button_patch, _button_patch(frame.image, box)) <= 12.0):
+                return True
+        return self._shop_button(screen, state, frame) is not None
+
+    def _ready(self, screen, state, *, enter=False, cancel_residual=False, timeout=3.0):
+        context = screen.context
+        last_entry = float("-inf")
+        for frame in self._frames(screen, timeout):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if self._dispatch(screen, state, frame):
+                continue
+            confirm = screen.visible(frame, _REFRESH_CONFIRM) or screen.visible(frame, _BUY_CONFIRM)
+            if confirm and cancel_residual:
+                screen.key(frame, "post_press_key", KEY_BACK)
+                cancel_residual = False
+                continue
+            if not confirm and self._shop_button(screen, state, frame):
+                return frame
+            if enter and time.monotonic() - last_entry >= 1.0:
+                entry = _find_box(context, "OCR_ShopHomeEntry", frame.image)
+                if entry is not None:
+                    screen.click_box(frame, entry, dy=-35, min_y=20)
+                    last_entry = time.monotonic()
+        raise _ShopStop("未确认秘密商店货架已就绪")
+
+    @staticmethod
+    def _dispatch(screen, state, frame):
+        box = _find_box(screen.context, _DISPATCH, frame.image)
+        if box is None:
+            return False
+        if not state.dispatch:
+            raise _ShopStop("派遣弹窗遮挡货架，自动续派已关闭")
+        screen.click_box(frame, box)
+        print("[SecretShop] 已处理派遣弹窗")
+        return True
+
+    def _recover(self, screen, state, frame):
+        if not screen.is_current(frame):
+            frame = next(self._frames(screen, timeout=0.6), None)
+        if frame is None:
+            return None, False
+        if self._dispatch(screen, state, frame):
+            return self._ready(screen, state), False
+        try:
+            recovered = screen.recover(frame, state.net.check_or_raise, force=True)
+        except _NeedReenterHome:
+            return self._ready(screen, state, enter=True, timeout=16.0), True
+        return (self._ready(screen, state, cancel_residual=True), False) if recovered else (None, False)
+
+    def _scroll(self, screen, state, frame, *, to_bottom):
+        context = screen.context
+        old = _shelf(frame.image)
+        for _ in range(3):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            start, end = (880, 260) if to_bottom else (260, 880)
+            if not screen.swipe(frame, 1250, start, 1250, end, 280):
+                raise _ShopStop("货架滑动动作未完成")
+            time.sleep(0.20)
+            last, previous = None, None
+            for last in self._frames(screen, interval=0.03, slow_capture=True):
+                if context.tasker.stopping:
+                    raise _ShopStop("手动停止")
+                if not self._shop_clear(screen, state, last):
+                    self._dispatch(screen, state, last)
+                    previous = None
+                    continue
+                current = _shelf(last.image)
+                if previous is not None and _delta(previous, current) <= 2.5:
+                    if not to_bottom or _delta(old, current) >= 6.0:
+                        return last
+                    frame = last
+                    break
+                previous = current
+            else:
+                frame, _ = self._recover(screen, state, last)
+                if frame is None:
+                    raise _ShopStop("货架滑动后未停稳")
+        raise _ShopStop("下滑三次后货架仍未移动")
+
+    @staticmethod
+    def _targets(context, image, kinds):
+        strip = image[_ICON_STRIP]
+        targets = {}
+        for kind in kinds:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            node = _KINDS[kind][0]
+            result = context.run_recognition(node, strip)
+            if result is None:
+                raise _ShopStop(f"商品模板识别未执行 {node}")
+            if not result.hit:
+                continue
+            for match in result.filtered_results or (result,):
+                if context.tasker.stopping:
+                    raise _ShopStop("手动停止")
+                if match.box is None:
+                    raise _ShopStop(f"商品模板缺少匹配坐标 {node}")
+                x, y, w, h = match.box
+                cx, cy = _ICON_X + x + w // 2, _ICON_Y + y + h // 2
+                # 货架图标中心对齐在 x≈900（圣约 898 / 神秘 901），过滤购入顶部 Toast（x≈881~885）的误命中。
+                if w > 0 and h > 0 and 890 <= cx <= 910:
+                    targets[(kind, cy)] = cx
+        return targets
+
+    @staticmethod
+    def _sold(context, image, cy):
+        crop = image[max(0, cy - 45):cy + 65, 1450:1870]
+        return _check_visible(context, "OCR_ShopRowStatus", crop)
+
+    @staticmethod
+    def _gold(context, image):
+        coin = _find_box(context, "Find_ShopGoldIcon", image)
+        crystal = _find_box(context, "Find_ShopSkystoneIcon", image)
+        if coin is None or crystal is None:
+            return None
+        x, y, w, _ = coin
+        left, right = x + w, crystal[0] - 8
+        if 24 <= right - left <= 260:
+            return _digits(_ocr_text(context, "OCR_ShopGoldBalance", image[max(0, y - 12):y + 34, left:right]))
+        return None
+
+    @staticmethod
+    def _stones(context, image):
+        node = "OCR_ShopSkystoneBalance"
+        crystal = _find_box(context, "Find_ShopSkystoneIcon", image)
+        left, top, width, height = 1070, 26, 382, 48
+        if crystal is not None:
+            x, y, w, h = crystal
+            left, top, width, height = x + w, max(0, y - 13), 190, h + 13
+        crop = image[top:top + height, left:left + width]
+        result = context.run_recognition(node, crop, {
+            node: {"recognition": {"param": {"roi": [0, 0, width, height]}}},
+        })
+        if result is None or not result.hit:
+            return None
+        candidates = set()
+        for match in result.filtered_results or (result.best_result,):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if match is not None and match.box is not None:
+                offset = match.box[0]
+                if crystal is not None and not 0 <= offset <= 28:
+                    continue
+                if crystal is None:
+                    number_x = left + offset
+                    patch = image[39:72, number_x - 42:number_x - 11]
+                    if not patch.size or cv2.countNonZero(cv2.inRange(
+                        cv2.cvtColor(patch, cv2.COLOR_BGR2HSV), (87, 105, 115), (133, 255, 255)
+                    )) < 75:
+                        continue
+                candidates.add(_digits(match.text))
+        return candidates.pop() if len(candidates) == 1 else None
+
+    @staticmethod
+    def _buy_details(context, image, kind):
+        result = context.run_recognition("OCR_ShopBuyDetails", image)
+        if result is None or not result.hit:
+            return False
+        _, name, price, _ = _KINDS[kind]
+        details = []
+        for match in result.filtered_results:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            details.append(match.text)
+        names = "\n".join(details)
+        amounts = {_digits(value) for text in details for value in _PRICE.findall(text)}
+        return name in names and amounts == {price} and all(
+            other_name == name or other_name not in names for _, other_name, _, _ in _KINDS.values()
+        )
+
+    def _dialog(self, screen, state, frame, point, kind):
+        context = screen.context
+        node = _BUY_CONFIRM if kind else _REFRESH_CONFIRM
+        for attempt in range(2 if kind else 1):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            screen.click_at(frame, *point)
+            last, saw_confirm = None, False
+            for last in self._frames(screen):
+                if context.tasker.stopping:
+                    raise _ShopStop("手动停止")
+                image = last.image
+                box = _find_box(context, node, image)
+                if box is not None:
+                    saw_confirm = True
+                    valid = self._buy_details(context, image, kind) if kind else _check_visible(
+                        context, "OCR_ShopRefreshDetails", image
+                    )
+                    if valid:
+                        return last, box, False
+                elif self._dispatch(screen, state, last):
+                    return self._ready(screen, state), None, False
+                elif kind and (
+                    _check_visible(context, "OCR_ShopGoldShortage", image[300:705, 620:1380])
+                    or _check_visible(context, "OCR_ShopGoldShortage", image[100:270, 600:1450])
+                ):
+                    raise _ShopStop("金币不足，已停止购买")
+            recovered, reentered = self._recover(screen, state, last)
+            if recovered is not None:
+                return recovered, None, reentered
+            if saw_confirm or last is None or not self._shop_button(screen, state, last):
+                raise _ShopStop("确认弹窗未通过商品或价格核验")
+            if kind and not attempt:
+                cy = point[1] - state.offset_y
+                if self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
+                    return last, None, False
+                frame = last
+        raise _ShopStop("点击后未出现可核验的确认弹窗")
+
+    def _present(self, context, frame, kind, cy):
+        return any(abs(y - cy) <= 20 for _, y in self._targets(context, frame.image, (kind,)))
+
+    @staticmethod
+    def _send_confirm(screen, state, frame, box, label):
+        state.pending = label
+        try:
+            screen.click_box(frame, box)
+        except _ControllerActionFailed:
+            print(f"[SecretShop] {label}确认点击结果未知，等待核验")
+
+    def _buy(self, screen, state, frame, kind, cx, cy, *, bottom):
+        context = screen.context
+        _, name, price, unit = _KINDS[kind]
+        point = (cx + state.offset_x, cy + state.offset_y)
+        confirmation, box, reentered = self._dialog(screen, state, frame, point, kind)
+        if box is None:
+            return self._scroll(screen, state, confirmation, to_bottom=True) if reentered and bottom else confirmation
+        self._send_confirm(screen, state, confirmation, box, name)
+        last, bought = None, False
+        for last in self._frames(screen):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if screen.visible(last, _BUY_CONFIRM) or not self._shop_button(screen, state, last):
+                continue
+            if screen.visible(last, _DISPATCH):
+                last, _ = self._recover(screen, state, last)
+                break
+            if self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
+                bought = True
+                break
+        else:
+            recovered, reentered = self._recover(screen, state, last)
+            if recovered is None:
+                raise _ShopStop(f"{name}购买结果无法确认")
+            last = self._scroll(screen, state, recovered, to_bottom=True) if reentered and bottom else recovered
+        # 恢复后若原处仍有可买商品，交回同屏扫描，由整套购买校验重新判断。
+        if bought or self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
+            state.purchases[kind] += 1
+            _notify(context, f"购入 {name} ×{unit}，金币 {price:,}")
+        state.pending = ""
+        return last
+
+    def _scan(self, screen, state, frame, times, *, bottom=False):
+        context = screen.context
+        for _ in range(12):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if self._dispatch(screen, state, frame):
+                frame = self._ready(screen, state)
+            targets = self._targets(context, frame.image, state.targets)
+            balance = None
+            for (kind, cy), cx in sorted(targets.items(), key=lambda item: item[0][1]):
+                if context.tasker.stopping:
+                    raise _ShopStop("手动停止")
+                if not (1450 <= cx + state.offset_x < 1870 and 90 <= cy + state.offset_y < 1065):
+                    continue
+                if self._sold(context, frame.image, cy):
+                    continue
+                if state.reserve:
+                    if balance is None:
+                        balance = self._gold(context, frame.image)
+                    if balance is None:
+                        raise _ShopStop("无法核验金币余额，已停止购买")
+                    if balance < state.reserve + min(_KINDS[item][2] for item in state.targets):
+                        raise _ReserveReached(f"当前金币 {balance:,}，继续购买将低于保留额 {state.reserve:,}")
+                    if balance - _KINDS[kind][2] < state.reserve:
+                        continue
+                with _measure(times, "购买"):
+                    frame = self._buy(screen, state, frame, kind, cx, cy, bottom=bottom)
+                break
+            else:
+                return frame
+        raise _ShopStop("同屏购买重扫超过上限")
+
+    @staticmethod
+    def _red(context, image):
+        hsv = cv2.cvtColor(image[_ICON_STRIP], cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (0, 130, 110), (10, 255, 255))
+        mask |= cv2.inRange(hsv, (170, 130, 110), (179, 255, 255))
+        if cv2.countNonZero(mask) < 220:
+            return False
+        closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _RED_CLOSE)
+        _, _, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
+        for x, y, w, h, _ in stats[1:]:
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if not (65 <= w <= 185 and 65 <= h <= 190):
+                continue
+            cy = _ICON_Y + y + h // 2
+            price = _ocr_text(context, "OCR_ShopEquipRedPrice", image[max(0, cy - 78):cy + 65, 1420:1890])
+            x, y = _ICON_X + x, _ICON_Y + y
+            level = _ocr_text(context, "OCR_ShopEquipLevel", image[y - 8:y + h // 2 + 12, x - 8:x + w // 2 + 8])
+            if _digits(price) == 1_400_000 and _digits(level) == 85:
+                return True
+        return False
+
+    def _refresh_receipt(self, screen, state, old_top, old_bottom, before):
+        context = screen.context
+        last, previous, clear_since = None, None, None
+        for last in self._frames(screen, timeout=4.0):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            clear = self._shop_clear(screen, state, last)
+            if not clear or screen.visible(last, _REFRESH_CONFIRM):
+                if not clear and screen.visible(last, _DISPATCH):
+                    break
+                previous, clear_since = None, None
+                continue
+            now = time.monotonic()
+            if clear_since is None:
+                clear_since = now
+            current = _shelf(last.image)
+            stable = previous is not None and _delta(previous, current) <= 2.5
+            previous = current
+            if stable and min(_delta(old_top, current), _delta(old_bottom, current)) >= 5.5:
+                return last, True
+            if stable and now - clear_since >= 1.5 and self._stones(context, last.image) == before - _STONE_COST:
+                return last, True
+        recovered, _ = self._recover(screen, state, last)
+        if recovered is None:
+            raise _ShopStop("刷新结果无法确认")
+        return self._reconcile_refresh(screen, state, recovered, old_top, old_bottom, before)
+
+    def _reconcile_refresh(self, screen, state, frame, old_top, old_bottom, before):
+        context = screen.context
+        previous = _shelf(frame.image)
+        for last in self._frames(screen):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if not self._shop_button(screen, state, last) or screen.visible(last, _REFRESH_CONFIRM) or screen.visible(last, _DISPATCH):
+                previous = None
+                continue
+            current = _shelf(last.image)
+            if previous is not None and _delta(previous, current) <= 2.5:
+                balance = self._stones(context, last.image)
+                change = min(_delta(old_top, current), _delta(old_bottom, current))
+                if balance == before - _STONE_COST or change >= 8.0:
+                    return last, True
+                if balance == before and change <= 2.5:
+                    return last, False
+            previous = current
+        raise _ShopStop("恢复后无法核对刷新的货架和天空石余额")
+
+    def _refresh(self, screen, state, top, frame):
+        context = screen.context
+        if state.stones is None or state.stones < _STONE_COST:
+            state.stones = self._stones(context, frame.image)
+        before = state.stones
+        if before is None or before < _STONE_COST:
+            raise _ShopStop("天空石余额不可读或不足 3")
+        old_top, old_bottom = _shelf(top.image), _shelf(frame.image)
+        for _ in range(2):
+            if context.tasker.stopping:
+                raise _ShopStop("手动停止")
+            if state.button_box is None:
+                button = self._shop_button(screen, state, frame)
+            else:
+                button = state.button_box if self._shop_clear(screen, state, frame) else None
+            box = None
+            if button is not None:
+                x, y, w, h = button
+                frame, box, _ = self._dialog(screen, state, frame, (x + w // 2, y + h // 2), None)
+            else:
+                frame, _ = self._recover(screen, state, frame)
+                if frame is None:
+                    raise _ShopStop("未找到刷新按钮")
+            if box is None:
+                frame, completed = self._reconcile_refresh(screen, state, frame, old_top, old_bottom, before)
+            else:
+                self._send_confirm(screen, state, frame, box, "刷新")
+                frame, completed = self._refresh_receipt(screen, state, old_top, old_bottom, before)
+            state.pending = ""
+            if completed:
+                state.refreshes += 1
+                state.stones = before - _STONE_COST
+                return frame
+        raise _ShopStop("恢复后补刷一次仍未成功")
+
+    @staticmethod
+    def _record_next_refresh(context, frame, refreshes):
+        remaining = None
+        if frame is not None:
+            remaining = _parse_shop_refresh_seconds(_ocr_text(context, "OCR_ShopNextRefreshTime", frame.image))
+        remaining = remaining or (3600 if refreshes else None)
+        if remaining is None:
+            return
+        now = time.time()
+        try:
+            _SCHEDULE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            _SCHEDULE_PATH.write_text(json.dumps({
+                "next_auto_refresh_at": round(now + remaining, 3),
+                "remaining_seconds": remaining, "updated_at": round(now, 3),
+            }), encoding="utf-8")
+        except OSError as exc:
+            print(f"[SecretShop] 记录下次自动刷新时间失败 {exc}")
+        else:
+            print(f"[SecretShop] 已记录下次自动刷新时间（约 {(remaining + 59) // 60} 分钟后）")
+
+    def _home(self, screen, state):
+        context = screen.context
+        clicked_at = float("-inf")
+        for frame in self._frames(screen, timeout=6.0):
+            if context.tasker.stopping:
+                return
+            if screen.visible(frame, "HomeFlag"):
+                return
+            if time.monotonic() - clicked_at >= 0.8 and self._shop_button(screen, state, frame):
+                screen.click_at(frame, 60, 48)
+                clicked_at = time.monotonic()
+        print("[SecretShop] 未识别到主页标记")
+
+    def run(self, context, argv):
+        param = _parse_param(argv.custom_action_param)
+        limit = max(0, int(param.get("max_refresh", 100)))
+        interval = 1 if limit <= 10 else max(1, int(param.get("progress_interval", 5)))
+        reserve = _option(context, param, "SecretShopGoldReserveConfig", "min_gold_reserve", 0)
+        if not re.fullmatch(r"[0-9]{1,12}", str(reserve)):
+            _notify(context, "金币保留额设置无效，秘密商店已停止", "crimson")
+            return False
+        state = _Run(_targets_from_options(context, param), int(reserve),
+                     _bool(param.get("auto_restart_dispatch", True)),
+                     int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)))
+        red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True))
+        screen = FrameSession(context, _ControllerActionFailed)
+        started = time.monotonic()
+        totals = dict.fromkeys(_STAGES, 0.0)
+        times = totals.copy()
+        frame, found_red, success, network_failed = None, False, False, False
+        status = "手动停止"
+        _notify(context, f"秘密商店开始，目标刷新 {limit} 次，金币保留额 {state.reserve:,}")
+        try:
+            frame = self._ready(screen, state)
+            state.stones = self._stones(context, frame.image)
+            frame = self._scroll(screen, state, frame, to_bottom=False)
+            while True:
+                if context.tasker.stopping:
+                    break
+                times = dict.fromkeys(_STAGES, 0.0)
+                with _measure(times, "上屏扫描"):
+                    top = self._scan(screen, state, frame, times)
+                    top_red = red_enabled and self._red(context, top.image)
+                with _measure(times, "下滑稳态"):
+                    frame = self._scroll(screen, state, top, to_bottom=True)
+                with _measure(times, "下屏扫描"):
+                    frame = self._scan(screen, state, frame, times, bottom=True)
+                    bottom_red = red_enabled and self._red(context, frame.image)
+                if top_red or bottom_red:
+                    found_red = success = True
+                    status = "发现 85 级传说红装，已停刷并留在商店"
+                    if not bottom_red:
+                        frame = self._scroll(screen, state, frame, to_bottom=False)
+                    break
+                if state.refreshes >= limit:
+                    success, status = True, "已完成全部刷新和末轮货架扫描"
+                    break
+                with _measure(times, "刷新"):
+                    frame = self._refresh(screen, state, top, frame)
+                self._log_round(context, state.refreshes, times, totals)
+                times = dict.fromkeys(_STAGES, 0.0)
+                if state.refreshes % interval == 0 or state.refreshes == limit:
+                    _notify(context, f"进度 {state.refreshes}/{limit}，圣约 {state.purchases['covenant']} 次，"
+                            f"神秘 {state.purchases['mystic']} 次")
+        except _ReserveReached as exc:
+            success, status = True, str(exc)
+        except (_ShopStop, _ControllerActionFailed) as exc:
+            success, status = False, str(exc)
+        except _NetRecoveryFailed:
+            network_failed, status = True, "网络恢复失败"
+        if context.tasker.stopping:
+            status = "手动停止"
+        self._log_round(context, state.refreshes + 1, times, totals)
+        elapsed = time.monotonic() - started
+        print("[SecretShop] 阶段汇总 " + self._format_times(totals)
+              + f" / 平均单轮 {sum(totals.values()) / (state.refreshes + 1):.2f}s（含末轮扫描）")
+        covenant, mystic = state.purchases["covenant"], state.purchases["mystic"]
+        gold = covenant * _KINDS["covenant"][2] + mystic * _KINDS["mystic"][2]
+        pending = f" | {state.pending}确认已发送，结果待核查" if state.pending else ""
+        _notify(context, f"{status} | 用时 {elapsed:.2f}s | 已核实刷新 {state.refreshes}/{limit} 次，"
+                f"耗石 {state.refreshes * _STONE_COST} | 圣约 {covenant} 笔 / {covenant * 5} 个，"
+                f"神秘 {mystic} 笔 / {mystic * 50} 个 | 已入账金币 {gold:,}{pending}",
+                "#16803c" if success else "crimson")
+        if not network_failed and not state.pending and not context.tasker.stopping:
+            self._record_next_refresh(context, frame, state.refreshes)
+            if not found_red and _bool(param.get("back_to_home", True)):
+                try:
+                    self._home(screen, state)
+                except _ControllerActionFailed as exc:
+                    print(f"[SecretShop] 返回主页动作失败 {exc}")
+        return (success or context.tasker.stopping) and not state.pending
+
+    @staticmethod
+    def _format_times(times):
+        return " / ".join(f"{stage} {seconds:.2f}s" for stage, seconds in times.items())
+
+    def _log_round(self, context, number, times, totals):
+        for stage, seconds in times.items():
+            if context.tasker.stopping:
+                break
+            totals[stage] += seconds
+        print(f"[SecretShop] 第 {number} 轮 {sum(times.values()):.2f}s，{self._format_times(times)}")
+
+
+@AgentServer.custom_action("secret_shop_scheduled_check")
+class SecretShopScheduledCheck(CustomAction):
+    def run(self, context, argv):
+        if context.tasker.stopping:
+            return False
+        param = _parse_param(argv.custom_action_param)
+        force = _bool(_option(context, param, "SecretShopScheduleConfig", "force_verify_next_time", False), False)
+        now = time.time()
+        next_at = None if force else _load_shop_next_refresh_at()
+        if next_at is not None and now < next_at:
+            remain_min = max(1, int((next_at - now + 59) // 60))
+            _notify(context, f"距离秘密商店下次自动刷新约 {remain_min} 分钟，本次跳过")
+            return True
+        reason = "已开启手动核验下次时间" if force else "已到自动刷新时间或尚无记录"
+        _notify(context, f"{reason}，进入秘密商店检查当前货架")
+        # 其余设置沿用核心默认值和独立配置节点。
+        detail = context.run_task("SecretShop", {"SecretShopRun": {"action": {
+            "type": "Custom", "param": {
+                "custom_action": "secret_shop_core", "custom_action_param": {"max_refresh": 0},
+            },
+        }}})
+        if context.tasker.stopping:
+            return False
+        status = getattr(detail, "status", None)
+        return bool(status.succeeded) if hasattr(status, "succeeded") else detail is not None
