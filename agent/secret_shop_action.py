@@ -298,8 +298,10 @@ class SecretShopCore(CustomAction):
                 if match.box is None:
                     raise _ShopStop(f"商品模板缺少匹配坐标 {node}")
                 x, y, w, h = match.box
-                if w > 0 and h > 0:
-                    targets[(kind, _ICON_Y + y + h // 2)] = _ICON_X + x + w // 2
+                cx, cy = _ICON_X + x + w // 2, _ICON_Y + y + h // 2
+                # 货架图标中心对齐在 x≈900（圣约 898 / 神秘 901），过滤购入顶部 Toast（x≈881~885）的误命中。
+                if w > 0 and h > 0 and 890 <= cx <= 910:
+                    targets[(kind, cy)] = cx
         return targets
 
     @staticmethod

@@ -43,7 +43,7 @@ class SecretShopTests(unittest.TestCase):
         value = image[0, 0, 0]
         if node == "Find_ShopCovenant" and value == 0:
             self.assertEqual(image.shape, (1015, 185, 3))
-            return hit((20, 200, 110, 110))
+            return hit((28, 200, 120, 114))
         if node == shop._BUY_CONFIRM and value == 1:
             return hit((1130, 740, 100, 35))
         if node == "OCR_ShopBuyDetails" and value == 1:
@@ -55,10 +55,22 @@ class SecretShopTests(unittest.TestCase):
         self.core._frames = Mock(side_effect=(iter([self.confirm]), iter([self.sold])))
         frame = self.core._scan(self.screen, self.state, self.clear, self.times)
         self.assertIs(frame, self.sold)
-        self.screen.click_at.assert_called_once_with(self.clear, 1685, 335)
+        self.screen.click_at.assert_called_once_with(self.clear, 1698, 337)
         self.screen.click_box.assert_called_once_with(self.confirm, (1130, 740, 100, 35))
         self.assertEqual(self.state.purchases, {"covenant": 1, "mystic": 0})
         self.assertFalse(self.state.pending)
+
+    def test_targets_filters_left_shifted_toast_icon(self):
+        def recognize(node, image, *args):
+            if node == "Find_ShopCovenant":
+                return hit(None, SimpleNamespace(box=(11, 49, 120, 114)), SimpleNamespace(box=(28, 757, 120, 114)))
+            if node == "Find_ShopMystic":
+                return hit(None, SimpleNamespace(box=(19, 49, 112, 112)), SimpleNamespace(box=(35, 863, 112, 112)))
+            return SimpleNamespace(hit=False)
+
+        self.context.run_recognition.side_effect = recognize
+        targets = self.core._targets(self.context, self.clear.image, ("covenant", "mystic"))
+        self.assertEqual(targets, {("covenant", 864): 898, ("mystic", 969): 901})
 
     def test_same_frame_match_checks_sold_row_before_click(self):
         def recognize(node, image, *args):
