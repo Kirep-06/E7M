@@ -252,7 +252,9 @@ class SecretShopTests(unittest.TestCase):
         self.assertTrue(core._shop_clear(self.screen, self.state, self.sold))
         self.context.run_recognition.reset_mock()
         core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        core._frames = Mock(return_value=iter([fresh, fresh]))
+        blank = self.frame(20)
+        blank.image[900:950, 100:220] = 150
+        core._frames = Mock(return_value=iter([blank, fresh, fresh]))
         core._stones = Mock()
 
         self.assertIs(core._refresh(self.screen, self.state, self.clear, self.sold), fresh)
@@ -263,10 +265,10 @@ class SecretShopTests(unittest.TestCase):
         core._stones.assert_not_called()
 
     def test_refresh_receipt_checks_confirm_only_on_clear_frames(self):
-        fresh = self.frame(30)
-        self.core._frames = Mock(return_value=iter([self.confirm, fresh, fresh, fresh]))
-        self.core._shop_clear = Mock(side_effect=(False, True, True, True))
-        self.screen.visible.side_effect = (False, True, False, False)
+        blank, fresh = self.frame(20), self.frame(30)
+        self.core._frames = Mock(return_value=iter([self.confirm, fresh, blank, fresh, fresh]))
+        self.core._shop_clear = Mock(side_effect=(False, True, True, True, True))
+        self.screen.visible.side_effect = (False, True, False, False, False)
 
         frame, completed = self.core._refresh_receipt(
             self.screen, self.state, shop._shelf(self.clear.image), shop._shelf(self.sold.image), 100
@@ -276,9 +278,32 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual(self.screen.visible.call_args_list, [
             call(self.confirm, shop._DISPATCH),
             call(fresh, shop._REFRESH_CONFIRM),
+            call(blank, shop._REFRESH_CONFIRM),
             call(fresh, shop._REFRESH_CONFIRM),
             call(fresh, shop._REFRESH_CONFIRM),
         ])
+
+    def test_refresh_receipt_waits_for_transition_and_bright_settle(self):
+        old_top = shop._shelf(self.frame(40).image)
+        old_bottom = shop._shelf(self.frame(38).image)
+        stale_shifted = self.frame(49)
+        blank = self.frame(24)
+        animating = self.frame(34)
+        fresh = self.frame(48)
+        self.core._frames = Mock(return_value=iter([
+            stale_shifted, stale_shifted, stale_shifted,
+            blank, blank,
+            animating,
+            fresh, fresh,
+        ]))
+        self.core._stones = Mock()
+
+        frame, completed = self.core._refresh_receipt(
+            self.screen, self.state, old_top, old_bottom, 100
+        )
+        self.assertIs(frame, fresh)
+        self.assertTrue(completed)
+        self.core._stones.assert_not_called()
 
     def test_refresh_with_similar_shelves_uses_balance_after_clear_wait(self):
         self.core._frames = Mock(return_value=iter([self.sold, self.sold, self.sold]))
@@ -309,7 +334,8 @@ class SecretShopTests(unittest.TestCase):
         self.state.stones = 100
         fresh = self.frame(30)
         self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        self.core._frames = Mock(side_effect=(iter([]), iter([self.sold]), iter([fresh, fresh])))
+        blank = self.frame(20)
+        self.core._frames = Mock(side_effect=(iter([]), iter([self.sold]), iter([blank, fresh, fresh])))
         self.core._recover = Mock(return_value=(self.sold, False))
         self.core._stones = Mock(return_value=100)
         self.assertIs(self.core._refresh(self.screen, self.state, self.clear, self.sold), fresh)

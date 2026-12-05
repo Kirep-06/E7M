@@ -508,7 +508,8 @@ class SecretShopCore(CustomAction):
 
     def _refresh_receipt(self, screen, state, old_top, old_bottom, before):
         context = screen.context
-        last, previous, clear_since = None, None, None
+        min_shelf_light = min(float(old_top.mean()), float(old_bottom.mean())) * 0.85
+        last, previous, clear_since, saw_transition = None, None, None, False
         for last in self._frames(screen, timeout=4.0):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
@@ -516,17 +517,23 @@ class SecretShopCore(CustomAction):
             if not clear or screen.visible(last, _REFRESH_CONFIRM):
                 if not clear and screen.visible(last, _DISPATCH):
                     break
-                previous, clear_since = None, None
+                previous, clear_since, saw_transition = None, None, False
                 continue
             now = time.monotonic()
             if clear_since is None:
                 clear_since = now
             current = _shelf(last.image)
-            stable = previous is not None and _delta(previous, current) <= 2.5
+            step_delta = _delta(previous, current) if previous is not None else 0.0
+            bright = float(current.mean()) >= min_shelf_light
+            if not bright or step_delta >= 8.0:
+                saw_transition = True
+            stable = previous is not None and step_delta <= 2.5
             previous = current
-            if stable and min(_delta(old_top, current), _delta(old_bottom, current)) >= 5.5:
+            if not stable:
+                continue
+            if saw_transition and bright and min(_delta(old_top, current), _delta(old_bottom, current)) >= 4.0:
                 return last, True
-            if stable and now - clear_since >= 1.5 and self._stones(context, last.image) == before - _STONE_COST:
+            if now - clear_since >= 1.5 and self._stones(context, last.image) == before - _STONE_COST:
                 return last, True
         recovered, _ = self._recover(screen, state, last)
         if recovered is None:
