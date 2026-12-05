@@ -164,7 +164,8 @@ jobs:
           if [[ "${{ inputs.require_signing }}" == "true" || "${{ steps.shell-cache.outputs.cache-hit }}" != "true" ]]; then
             python tools/check_android_contract.py --maafwapp-dir MaaFwApp
             git -C MaaFwApp apply "$GITHUB_WORKSPACE/android/maafwapp-build.patch" \
-              "$GITHUB_WORKSPACE/android/maafwapp-resolution.patch"
+              "$GITHUB_WORKSPACE/android/maafwapp-resolution.patch" \
+              "$GITHUB_WORKSPACE/android/maafwapp-hide-accessibility.patch"
           else
             python tools/check_android_contract.py
           fi

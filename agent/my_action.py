@@ -1042,29 +1042,62 @@ class ArenaCore(CustomAction):
         return False
 
     def _back_to_home(self):
-        next_back = 0.0
+        confirm_until = 0.0
+        next_network_check = 0.0
+        last_page = None
         presses = 0
-        for frame in self._frames(12, 0.2):
-            if self._network_popup(frame):
-                self._recover(frame)
-                continue
+        for frame in self._frames(25, 0.2):
             if self._visible(frame, "HomeFlag"):
                 return True
-            now = time.monotonic()
-            if now < next_back:
-                continue
-            if self.screen.click_node(frame, "Find_RankClose"):
-                next_back = now + 0.8
+
+            close = self.screen.recognize(frame, "Find_RankClose")
+            if close and close.hit:
+                page = "rank"
             elif self._visible(frame, "Find_BuyFlagPopup") or self._visible(frame, "Find_BuyLimitFlag"):
-                if self.screen.click_node(frame, "Find_BuyCancelBtn"):
-                    next_back = now + 0.8
-            elif presses < 6 and (
-                self._on_list_page(frame) or self._prepare_button(frame)[0]
-                or self._visible(frame, "Find_NormalArenaEntry")
-            ):
+                page = "buy"
+                close = self.screen.recognize(frame, "Find_BuyCancelBtn")
+            elif self._prepare_button(frame)[0]:
+                page = "prepare"
+            elif self._on_list_page(frame):
+                page = "list"
+            elif self._visible(frame, "Find_NormalArenaEntry"):
+                page = "entry"
+            else:
+                page = None
+
+            close_box = close.box if close and close.hit else None
+            can_back = presses < 6 and page in ("prepare", "list", "entry")
+            now = time.monotonic()
+            if (page is None or page == last_page) and now < confirm_until:
+                continue
+            # 页面迟迟未变化时，断线弹窗可能盖在仍可识别的竞技场页面上。
+            if (page == last_page or (close_box is None and not can_back)) and now >= next_network_check:
+                popup = self._network_popup(frame)
+                next_network_check = time.monotonic() + 2.5
+                if popup:
+                    try:
+                        recovered = self._recover(frame)
+                    except _NeedReenterHome:
+                        recovered = True
+                    if recovered:
+                        last_page = None
+                        confirm_until = time.monotonic() + 3.0
+                    continue
+
+            if close_box is not None:
+                self.screen.click_box(frame, close_box)
+            elif can_back:
                 self.screen.key(frame, "post_press_key", KEY_BACK)
                 presses += 1
-                next_back = now + 1.0
+            else:
+                continue
+            last_page = page
+            confirm_until = time.monotonic() + 3.0
+
+        # 最后一次返回可能贴近总超时，保留剩余的大厅确认时间。
+        for frame in self._frames(confirm_until - time.monotonic(), 0.2):
+            if self._visible(frame, "HomeFlag"):
+                return True
         return False
 
 

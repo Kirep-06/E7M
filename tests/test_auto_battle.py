@@ -39,7 +39,7 @@ class AutoBattleGuardTests(unittest.TestCase):
             click_box=self.click_box, is_stopping=self.is_stopping, now=now,
         )
 
-    def test_click_then_two_misses_confirm_and_lock_until_reset(self):
+    def test_two_misses_stay_unknown_until_glow_confirms_and_locks(self):
         self.step(0)
         self.click_box.assert_not_called()
         self.step(0.25)
@@ -48,16 +48,25 @@ class AutoBattleGuardTests(unittest.TestCase):
         self.step(0.75, self.dark)
         self.assertFalse(self.guard.confirmed_on)
         self.step(1.25, self.dark)
+        self.assertFalse(self.guard.confirmed_on)
+        # 漏检后恢复看到关闭图标，冷却结束后仍可重试点击，不会被误锁死。
+        self.find_off_box.return_value = self.box
+        self.step(1.5)
+        self.step(1.75)
+        self.assertEqual(self.click_box.call_count, 2)
+        # 观测到明确开启态绿光后才锁定，直到 reset。
+        self.find_off_box.return_value = None
+        self.step(2.0, self.green)
         self.assertTrue(self.guard.confirmed_on)
         self.find_off_box.reset_mock(return_value=True)
         self.find_off_box.return_value = self.box
-        self.step(2)
+        self.step(2.5)
         self.find_off_box.assert_not_called()
         self.guard.reset()
         self.assertFalse(self.guard.confirmed_on)
-        self.step(3)
-        self.step(4)
-        self.assertEqual(self.click_box.call_count, 2)
+        self.step(3.5)
+        self.step(4.0)
+        self.assertEqual(self.click_box.call_count, 3)
 
     def test_swallowed_click_retries_after_cooldown_up_to_limit(self):
         self.step(0)

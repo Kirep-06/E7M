@@ -64,8 +64,8 @@ class AutoBattleGuard:
         if box is None:
             self._previous_off = None
             self._misses += 1
-            self.confirmed_on = (self._attempts > 0 and self._misses >= 2
-                                 or self._has_glow(self._crop(image, self._icon_box)))
+            if self._has_glow(self._crop(image, self._icon_box)):
+                self.confirmed_on = True
             return False
 
         self._misses = 0

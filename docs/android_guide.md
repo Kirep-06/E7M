@@ -68,7 +68,8 @@ python tools/prepare_android_bundle.py "$E7M_ANDROID_ASSETS" --version "$BUILD_V
 git clone --no-checkout https://github.com/Aliothmoon/MaaFwApp.git ../MaaFwApp
 git -C ../MaaFwApp switch --detach 1736e50deef562dc7bc0addf7c232a64897b55ac
 git -C ../MaaFwApp apply "$PWD/android/maafwapp-build.patch" \
-  "$PWD/android/maafwapp-resolution.patch"
+  "$PWD/android/maafwapp-resolution.patch" \
+  "$PWD/android/maafwapp-hide-accessibility.patch"
 
 e7m="$PWD"
 cd ../MaaFwApp

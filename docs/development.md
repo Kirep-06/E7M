@@ -66,18 +66,13 @@ E7M/
 | **每日商店** | `DailyShop` | 日常领奖 (`DailyCollect`) | 友情点体力与征服点体力购买已整合进 `DailyCollect`；代码保留独立入口（含友情点买旗帜选项）。 |
 | **宠物日常** | `PetDaily` | 日常领奖 (`DailyCollect`) | 宠物每日礼物与免费领养已整合进 `DailyCollect`；代码保留独立入口（含雌蕊圣叶照顾）。 |
 
-## 便携包旧版迁移与维护说明
+## 便携包更新与维护说明
 
-### 资源包覆盖旧安装的 Python 查找顺序
+### Windows 便携包与资源更新包说明
 
-若已将 `E7M-Resource-win-x86_64-*.zip` 覆盖到旧版非便携安装目录，Agent 会依次查找：
+Windows 便携包与资源更新包（`E7M-Resource-win-x86_64-*.zip`）统一通过包内内置 Python（`./python/python.exe`）直接启动 `./agent/main.py`，不再依赖系统 Python 或 `cmd.exe` 包装脚本。
 
-1. 包内内置 Python
-2. 环境变量 `E7M_PYTHON`（兼容旧版 `M7A_PYTHON`）
-3. 安装目录或上一级目录的 `.venv` / `venv`
-4. 系统 `PATH` 上的 Python
-
-旧安装若使用了自定义 Python 路径，可将 `E7M_PYTHON` 设为已安装项目依赖的 `python.exe` 完整路径，然后重启 MFAAvalonia。
+若从更早期的非便携安装目录升级，请下载最新完整便携包解压到干净目录，并将旧目录中的 `config/` 复制过去。
 
 ### Mirror酱接入（维护者）
 

@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
 import daily_shop_action as shop
 import pet_daily_action as pet
-from my_action import ArenaCore, _ControllerActionFailed
+from my_action import KEY_BACK, ArenaCore, _ControllerActionFailed
 from weak_net import FrameSession, OperationStatus
 
 
@@ -246,6 +246,112 @@ class Batch3BTests(unittest.TestCase):
             self.assertTrue(arena._run(self.context, 1))
         self.assertIsNone(arena.pending)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
+
+    def test_arena_back_to_home_skips_network_ocr_on_normal_and_slow_returns(self):
+        box = (0, 0, 10, 10)
+        home = {"HomeFlag": ("", box)}
+        entry = {"Find_NormalArenaEntry": ("", box)}
+        listing = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirm": ("", box)}
+        prepare = {"Find_SweepBtn": ("", box)}
+        limit = {"Find_BuyLimitFlag": ("", box), "Find_BuyCancelBtn": ("", (10, 0, 10, 10))}
+        self.transitions = {(5, 5): (limit, True), (15, 5): (prepare, True)}
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+
+        for capture_delay in (0.0, 4.8):
+            with self.subTest(capture_delay=capture_delay):
+                start = self.now
+                self.image = {"Find_RankClose": ("", box)}
+                pages = iter((listing, entry, home))
+                self.controller.post_click.reset_mock()
+                self.controller.post_press_key.reset_mock()
+
+                def get_frame():
+                    self.advance(1.5 if self.image is home and capture_delay else capture_delay)
+                    return self.image
+
+                def press_back(key):
+                    self.assertEqual(key, KEY_BACK)
+                    self.image = next(pages)
+                    return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+                capture.side_effect = get_frame
+                self.controller.post_press_key.side_effect = press_back
+                arena = ArenaCore()
+                with patch.object(arena, "_network_popup", wraps=arena._network_popup) as network:
+                    self.assertTrue(arena._run(self.context, 0))
+                network.assert_not_called()
+                self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
+                self.assertEqual(self.controller.post_press_key.call_args_list, [call(KEY_BACK)] * 3)
+                if capture_delay:
+                    self.assertGreater(self.now - start, 25)
+
+    def test_arena_back_to_home_recovers_disconnect_with_or_without_page_match(self):
+        box = (0, 0, 10, 10)
+        prepare = {"Find_BattleStartBtn": ("", box)}
+        entry = {"Find_NormalArenaEntry": ("", box)}
+        home = {"HomeFlag": ("", box)}
+        disconnect = {
+            "OCR_NetInGameDisconnect": ("", box),
+            "OCR_NetPopupActionBtn": ("", (20, 0, 10, 10)),
+        }
+        for covered_page, recovered_page in (({}, entry), (prepare, home)):
+            with self.subTest(covered_page=bool(covered_page)):
+                self.image = prepare
+                pages = iter((covered_page | disconnect, home))
+                self.transitions[(25, 5)] = (recovered_page, True)
+                self.controller.post_click.reset_mock()
+                self.controller.post_press_key.reset_mock()
+
+                def press_back(key):
+                    self.assertEqual(key, KEY_BACK)
+                    self.image = next(pages)
+                    return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+                self.controller.post_press_key.side_effect = press_back
+                arena = ArenaCore()
+                self.assertTrue(arena._run(self.context, 0))
+                self.controller.post_click.assert_called_once_with(25, 5)
+                expected_presses = 2 if recovered_page is entry else 1
+                self.assertEqual(self.controller.post_press_key.call_args_list, [call(KEY_BACK)] * expected_presses)
+
+    def test_labyrinth_purchase_rejects_wrong_item_or_substring_price(self):
+        from labyrinth_shop_action import LabyrinthShop
+
+        for words in (["其他商品", "100"], ["目标商品", "10000"], ["目标商品"]):
+            with self.subTest(words=words):
+                self.controller.post_click.reset_mock()
+                shop = LabyrinthShop()
+                shop.context = self.context
+                shop.blocked = None
+                shop.pending = None
+                dialog = Mock()
+                dialog.buy_title.return_value = (0, 0, 10, 10)
+                dialog.dialog_cancel.return_value = (10, 0, 10, 10)
+                dialog.dialog_confirm.return_value = (20, 0, 10, 10)
+                dialog.words.return_value = words
+                self.transitions[(5, 5)] = ({}, True)
+                self.transitions[(15, 5)] = ({}, True)
+                with patch("labyrinth_shop_action.frames", return_value=iter([dialog])):
+                    self.assertIsNone(shop.purchase(None, (0, 0, 10, 10), "目标商品", 100, 200))
+                self.assertIsNone(shop.pending)
+                self.assertIn("购买弹窗内容与目标不符", shop.blocked)
+                self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
+
+    def test_labyrinth_failed_start_click_does_not_mark_entered(self):
+        from labyrinth_shop_action import LabyrinthShop
+
+        shop = LabyrinthShop()
+        shop.context = self.context
+        shop.blocked = None
+        shop.entered = shop.done = shop.limit = shop.teleported = shop.teleport_armed = False
+        frame = Mock()
+        frame.shop_title.return_value = None
+        frame.box.side_effect = lambda node: (10, 10, 20, 20) if node == "OCR_LabBattleStart" else None
+        self.transitions[(20, 20)] = ({}, False)
+        with patch("labyrinth_shop_action.frames", return_value=iter([frame])):
+            shop.explore()
+        self.assertFalse(shop.entered)
+        self.assertEqual(shop.blocked, "点击迷宫战斗开始失败")
 
 
 if __name__ == "__main__":
