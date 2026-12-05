@@ -508,7 +508,9 @@ class SecretShopCore(CustomAction):
 
     def _refresh_receipt(self, screen, state, old_top, old_bottom, before):
         context = screen.context
-        min_shelf_light = min(float(old_top.mean()), float(old_bottom.mean())) * 0.85
+        base_light = min(float(old_top.mean()), float(old_bottom.mean()))
+        min_shelf_light = base_light * 0.85
+        blank_shelf_light = base_light * 0.75
         last, previous, clear_since, saw_transition = None, None, None, False
         for last in self._frames(screen, timeout=4.0):
             if context.tasker.stopping:
@@ -524,8 +526,9 @@ class SecretShopCore(CustomAction):
                 clear_since = now
             current = _shelf(last.image)
             step_delta = _delta(previous, current) if previous is not None else 0.0
-            bright = float(current.mean()) >= min_shelf_light
-            if not bright or step_delta >= 8.0:
+            mean_light = float(current.mean())
+            bright = mean_light >= min_shelf_light
+            if mean_light < blank_shelf_light or step_delta >= 12.0:
                 saw_transition = True
             stable = previous is not None and step_delta <= 2.5
             previous = current

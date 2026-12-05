@@ -252,7 +252,7 @@ class SecretShopTests(unittest.TestCase):
         self.assertTrue(core._shop_clear(self.screen, self.state, self.sold))
         self.context.run_recognition.reset_mock()
         core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        blank = self.frame(20)
+        blank = self.frame(15)
         blank.image[900:950, 100:220] = 150
         core._frames = Mock(return_value=iter([blank, fresh, fresh]))
         core._stones = Mock()
@@ -265,7 +265,7 @@ class SecretShopTests(unittest.TestCase):
         core._stones.assert_not_called()
 
     def test_refresh_receipt_checks_confirm_only_on_clear_frames(self):
-        blank, fresh = self.frame(20), self.frame(30)
+        blank, fresh = self.frame(15), self.frame(30)
         self.core._frames = Mock(return_value=iter([self.confirm, fresh, blank, fresh, fresh]))
         self.core._shop_clear = Mock(side_effect=(False, True, True, True, True))
         self.screen.visible.side_effect = (False, True, False, False, False)
@@ -284,14 +284,15 @@ class SecretShopTests(unittest.TestCase):
         ])
 
     def test_refresh_receipt_waits_for_transition_and_bright_settle(self):
-        old_top = shop._shelf(self.frame(40).image)
+        old_top = shop._shelf(self.frame(48).image)
         old_bottom = shop._shelf(self.frame(38).image)
-        stale_shifted = self.frame(49)
+        tail_fade = self.frame(32)
+        stale_shifted = self.frame(42)
         blank = self.frame(24)
         animating = self.frame(34)
-        fresh = self.frame(48)
+        fresh = self.frame(54)
         self.core._frames = Mock(return_value=iter([
-            stale_shifted, stale_shifted, stale_shifted,
+            tail_fade, stale_shifted, stale_shifted,
             blank, blank,
             animating,
             fresh, fresh,
@@ -334,7 +335,7 @@ class SecretShopTests(unittest.TestCase):
         self.state.stones = 100
         fresh = self.frame(30)
         self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        blank = self.frame(20)
+        blank = self.frame(15)
         self.core._frames = Mock(side_effect=(iter([]), iter([self.sold]), iter([blank, fresh, fresh])))
         self.core._recover = Mock(return_value=(self.sold, False))
         self.core._stones = Mock(return_value=100)
