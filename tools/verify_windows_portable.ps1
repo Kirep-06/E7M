@@ -38,10 +38,35 @@ try {
     & robocopy.exe $source $appDir /E /MT:8 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw 'Could not copy the package into the Windows test directory.' }
     $interface = Get-Content -LiteralPath (Join-Path $appDir 'interface.json') -Raw | ConvertFrom-Json
-    if ($interface.agent.child_exec -ne 'cmd.exe' -or
-        ($interface.agent.child_args -join '|') -ne '/d|/c|.\agent\launch-windows.cmd' -or
-        -not (Test-Path -LiteralPath (Join-Path $appDir 'agent\launch-windows.cmd') -PathType Leaf)) {
+    if ($interface.agent.child_exec -ne './python/python.exe' -or
+        ($interface.agent.child_args -join '|') -ne './agent/main.py') {
         throw 'The package has an unexpected Windows Agent entry point.'
+    }
+    # Match MFAAvalonia AgentHelper.IsPathLike / Path.GetFullPath resolution.
+    $isPathLike = {
+        param([string] $value)
+        if ([string]::IsNullOrEmpty($value)) { return $false }
+        $hasSep = $value.Contains([IO.Path]::DirectorySeparatorChar) -or $value.Contains([IO.Path]::AltDirectorySeparatorChar)
+        $isAbs = [IO.Path]::IsPathRooted($value)
+        $isRel = $value.StartsWith('./') -or $value.StartsWith('../') -or ($hasSep -and -not $value.StartsWith('-'))
+        $hasExt = [IO.Path]::HasExtension($value) -and -not $value.StartsWith('-')
+        return $hasSep -or $isAbs -or $isRel -or $hasExt
+    }
+    $resolvedExec = if (& $isPathLike $interface.agent.child_exec) {
+        [IO.Path]::GetFullPath($interface.agent.child_exec, $appDir)
+    } else {
+        $interface.agent.child_exec
+    }
+    if (-not (Test-Path -LiteralPath $resolvedExec -PathType Leaf)) {
+        throw "MFAAvalonia-resolved Agent executable does not exist: $resolvedExec"
+    }
+    foreach ($arg in @($interface.agent.child_args)) {
+        if (& $isPathLike $arg) {
+            $resolvedArg = [IO.Path]::GetFullPath($arg, $appDir)
+            if (-not (Test-Path -LiteralPath $resolvedArg)) {
+                throw "MFAAvalonia-resolved Agent argument path does not exist: $arg -> $resolvedArg"
+            }
+        }
     }
     $projectInterface = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\assets\interface.json') -Raw | ConvertFrom-Json
     $expectedTasks = @($projectInterface.task | ForEach-Object { $_.entry })
@@ -108,10 +133,12 @@ client = AgentClient()
 client.bind(resource)
 client.set_timeout(7000)
 entry = json.loads((root / "interface.json").read_text(encoding="utf-8-sig"))["agent"]
-command = [entry["child_exec"], *entry["child_args"], client.identifier]
+exec_path = (root / entry["child_exec"]).resolve()
+assert exec_path == Path(sys.executable).resolve(), f"Unexpected Agent executable: {exec_path}"
+resolved_args = [str((root / arg).resolve()) for arg in entry["child_args"]]
+command = [str(exec_path), *resolved_args, client.identifier]
 agent_env = dict(os.environ)
-if Path(sys.executable).parent.name == "python":
-    agent_env["MAAFW_BINARY_PATH"] = str(root / "missing-runtime")
+agent_env["MAAFW_BINARY_PATH"] = str(root / "missing-runtime")
 with subprocess.Popen(command, cwd=root, env=agent_env) as agent:
     try:
         assert client.connect(), "Could not connect to the packaged Agent"
@@ -124,21 +151,6 @@ print(f"{sys.executable} loaded the packaged Agent and completed its handshake")
 '@
     & $python -c $probe
     if ($LASTEXITCODE -ne 0) { throw 'The packaged Python or Agent failed its startup check.' }
-
-    if ($Mode -eq 'Conflicting') {
-        $pythonDir = Split-Path -Parent $python
-        $legacyDir = Join-Path $appDir 'legacy-python'
-        Move-Item -LiteralPath $pythonDir -Destination $legacyDir
-        try {
-            # The same updated interface must start on an installation without python\python.exe.
-            $env:E7M_PYTHON = Join-Path $legacyDir 'python.exe'
-            & $env:E7M_PYTHON -c $probe
-            if ($LASTEXITCODE -ne 0) { throw 'The Agent failed to start with external Python.' }
-        } finally {
-            $env:E7M_PYTHON = Join-Path $missing 'python.exe'
-            Move-Item -LiteralPath $legacyDir -Destination $pythonDir
-        }
-    }
 
     $appExe = Join-Path $appDir 'MFAAvalonia.exe'
     $app = Start-Process -FilePath $appExe -WorkingDirectory $appDir -WindowStyle Hidden -PassThru

@@ -239,8 +239,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $interface = Get-Content install/interface.json -Raw | ConvertFrom-Json
           if ($interface.version -ne $env:RELEASE_TAG -or
-              -not (Test-Path -LiteralPath install/agent/launch-windows.cmd -PathType Leaf)) {
-            throw 'The resource update must include the Windows Agent launcher and release version.'
+              $interface.agent.child_exec -ne './python/python.exe' -or
+              ($interface.agent.child_args -join '|') -ne './agent/main.py') {
+            throw 'The resource update must use the bundled Windows Python Agent entry point and release version.'
           }
           $null = New-Item -ItemType Directory -Path resource-update
           Push-Location install
