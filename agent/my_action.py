@@ -1280,6 +1280,9 @@ def _parse_shop_refresh_seconds(text: str) -> int | None:
         hours = int(hours_match.group(1)) if hours_match else 0
         minutes = int(minutes_match.group(1)) if minutes_match else 0
         seconds = int(seconds_match.group(1)) if seconds_match else 0
+        if minutes_match and not seconds_match:
+            # 游戏倒计时向下取整显示，追加 1 分钟确保下次检查时已完成刷新。
+            minutes += 1
         total = hours * 3600 + minutes * 60 + seconds
         if total <= 0 and ("不足" in text or "不到" in text):
             return 60
