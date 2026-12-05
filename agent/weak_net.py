@@ -70,6 +70,64 @@ class Session:
         return self._act(frame, "post_swipe", x1, y1, x2, y2, duration)
 
 
+class FrameSession(Session):
+    def __init__(self, context, action_error):
+        super().__init__(context)
+        self._frame = None
+        self._action_error = action_error
+
+    def capture(self):
+        self._frame = super().capture()
+        return self._frame
+
+    def _act(self, frame, method, *args):
+        if frame is not self._frame or frame.image is None:
+            return False
+        try:
+            return super()._act(frame, method, *args)
+        except Exception as exc:
+            raise self._action_error(f"控制器动作结果不明：{method}") from exc
+
+    def recognize(self, frame, node):
+        if frame is self._frame and frame.generation == self.generation and frame.image is not None:
+            return self.context.run_recognition(node, frame.image)
+        return None
+
+    def visible(self, frame, node):
+        result = self.recognize(frame, node)
+        return result is not None and result.hit
+
+    def click_at(self, frame, x, y):
+        if not self.click(frame, x, y):
+            raise self._action_error("控制器点击失败、画面已失效或任务已停止")
+
+    def click_box(self, frame, box, dy=0, min_y=0):
+        x, y, w, h = box
+        self.click_at(frame, x + w // 2, max(min_y, y + h // 2 + dy))
+
+    def click_node(self, frame, node):
+        result = self.recognize(frame, node)
+        if result is not None and result.hit and result.box is not None:
+            self.click_box(frame, result.box)
+            return True
+        return False
+
+    def key(self, frame, method, key):
+        if not self._act(frame, method, key):
+            raise self._action_error("控制器按键失败、画面已失效或任务已停止")
+
+    def recover(self, frame, check, **kwargs):
+        if frame is not self._frame or frame.generation != self.generation or frame.image is None:
+            return False
+        recovered = True
+        try:
+            recovered = check(self.context, frame.image, **kwargs)
+            return recovered
+        finally:
+            if recovered:
+                self.invalidate()
+
+
 class RecoveryGate:
     def __init__(self, threshold=3, cooldown=2.5, clock=time.monotonic):
         self.threshold = max(1, threshold)
