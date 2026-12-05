@@ -3134,14 +3134,14 @@ class SanctuaryCore(CustomAction):
             frame = self._frames.capture()
             if self._on_home(frame):
                 if self._frames.click_node(frame, "OCR_SanctuaryLobbyEntry"):
-                    time.sleep(0.8)
+                    time.sleep(0.4)
                     continue
             elif self._frames.visible(frame, "OCR_SanctuaryMain"):
                 return True
             else:
                 if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_SanctuaryMain"):
                     continue
-            time.sleep(0.4)
+            time.sleep(0.2)
         return False
 
     def _open_building(self, context: Context, entry: str, page: str) -> bool:
@@ -3153,67 +3153,69 @@ class SanctuaryCore(CustomAction):
             if self._frames.visible(frame, page):
                 return True
             if self._frames.visible(frame, "OCR_SanctuaryMain") and self._frames.click_node(frame, entry):
-                time.sleep(0.8)
+                time.sleep(0.4)
             else:
                 if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
                     continue
-                time.sleep(0.4)
+                time.sleep(0.2)
         return False
 
     def _collect(self, context: Context) -> bool:
         page = "OCR_SanctuaryForestPage"
-        buttons = ("OCR_SanctuaryForestHarvestAll", "OCR_SanctuaryForestHarvest")
         deadline = time.monotonic() + 20
         idle_since = None
-        altar_opened = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
             frame = self._frames.capture()
             if self._frames.visible(frame, "OCR_SanctuaryRewardPopup"):
-                if not self._frames.click_node(frame, "OCR_SanctuaryRewardClose"):
-                    self._frames.key(frame, "post_press_key", KEY_BACK)
                 idle_since = None
-                time.sleep(0.7)
+                if self._frames.click_node(frame, "OCR_SanctuaryRewardClose"):
+                    time.sleep(0.4)
+                elif not self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
+                    time.sleep(0.2)
                 continue
 
             if not self._frames.visible(frame, page):
                 idle_since = None
                 if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
-                    altar_opened = False
                     continue
-                time.sleep(0.4)
+                time.sleep(0.2)
                 continue
 
             if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
                 idle_since = None
-                altar_opened = False
                 continue
-            for button in buttons:
-                if context.tasker.stopping:
-                    return False
-                if self._frames.click_node(frame, button):
+            if context.tasker.stopping:
+                return False
+            result = self._frames.recognize(frame, "OCR_SanctuaryForestHarvest")
+            if result is not None and result.hit:
+                candidates = result.filtered_results or (result.best_result,)
+                match = min(
+                    (item for item in candidates if item is not None and item.box),
+                    key=lambda item: re.match(r"^(?:[一1]?[键鍵]|全部)", item.text) is None,
+                    default=None,
+                )
+                if match is not None:
+                    self._frames.click_box(frame, match.box)
                     idle_since = None
-                    time.sleep(0.7)
-                    break
-            else:
-                now = time.monotonic()
-                if idle_since is None:
-                    idle_since = now
-                elif now - idle_since >= 1.2:
-                    if not altar_opened:
-                        altar_opened = self._frames.click_node(frame, "OCR_SanctuaryForestAltar")
-                        if altar_opened:
-                            idle_since = None
-                            time.sleep(0.7)
-                            continue
-                    return True
-                time.sleep(0.4)
+                    time.sleep(0.4)
+                    continue
+            now = time.monotonic()
+            if idle_since is None:
+                idle_since = now
+            elif now - idle_since >= 1.2:
+                return True
+            time.sleep(0.2)
         return False
 
     def _return_to(self, context: Context, target: str) -> bool:
         deadline = time.monotonic() + 20
-        next_back = time.monotonic()
+        exit_pages = ("OCR_SanctuaryForestPage",)
+        if target == "HomeFlag":
+            exit_pages += ("OCR_SanctuaryMain",)
+        last_back_page = None
+        next_back = 0.0
         back_count = 0
         while time.monotonic() < deadline:
             if context.tasker.stopping:
@@ -3226,15 +3228,16 @@ class SanctuaryCore(CustomAction):
             if target != "HomeFlag" and self._frames.visible(frame, target):
                 return True
             if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=target):
-                next_back = time.monotonic() + 1.5
                 continue
-            if frame.image is not None and time.monotonic() >= next_back:
+            page = next((page for page in exit_pages if self._frames.visible(frame, page)), None)
+            if page is not None and (page != last_back_page or time.monotonic() >= next_back):
                 if back_count >= 4:
                     break
                 self._frames.key(frame, "post_press_key", KEY_BACK)
                 back_count += 1
+                last_back_page = page
                 next_back = time.monotonic() + 2.5
-            time.sleep(0.4)
+            time.sleep(0.2)
         return False
 
     def _on_home(self, frame) -> bool:
