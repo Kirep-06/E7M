@@ -85,6 +85,7 @@ except ModuleNotFoundError as error:
     sys.exit(1)
 
 import my_action
+import secret_shop_action
 import hunt_action
 import altar_action
 import rift_action
