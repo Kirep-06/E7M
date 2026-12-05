@@ -35,6 +35,7 @@ env:
   M7A_ANDROID_ASSETS: ${{ github.workspace }}/android-bundle
   M7A_ANDROID_AGENT_DIST: ${{ github.workspace }}/android-agent-dist
   M7A_ANDROID_DOWNLOADS: ${{ github.workspace }}/android-downloads
+  M7A_ANDROID_SHELL_CACHE: ${{ github.workspace }}/android-shell-cache
 
 jobs:
   apk:
@@ -64,7 +65,16 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      - name: Restore cached Android shell APKs
+        if: ${{ !inputs.require_signing }}
+        id: shell-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.M7A_ANDROID_SHELL_CACHE }}
+          key: android-shell-v1-${{ env.MAAFWAPP_REVISION }}-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_TOOLS_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/maafwapp-*.patch', 'android/icon.png', 'android/pi-profile.yaml') }}
+
       - name: Check out MaaFwApp
+        if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
         uses: actions/checkout@v4
         with:
           repository: Aliothmoon/MaaFwApp
@@ -84,6 +94,7 @@ jobs:
           python-version: "3.12"
 
       - name: Set up Gradle
+        if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
         uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Android SDK command-line tools
@@ -93,48 +104,61 @@ jobs:
           log-accepted-android-sdk-licenses: false
 
       - name: Install Android SDK components
+        shell: bash
         run: |
-          sdkmanager --install "platforms;android-37.0" "build-tools;$BUILD_TOOLS_VERSION" \
-            "ndk;$BUILD_NDK_VERSION" "cmake;3.22.1"
-          sdkmanager --version
-          test -d "$ANDROID_HOME/platforms/android-37.0"
+          set -euo pipefail
+          if [[ "${{ inputs.require_signing }}" == "true" || "${{ steps.shell-cache.outputs.cache-hit }}" != "true" ]]; then
+            sdkmanager --install "platforms;android-37.0" "build-tools;$BUILD_TOOLS_VERSION" \
+              "ndk;$BUILD_NDK_VERSION" "cmake;3.22.1"
+            test -d "$ANDROID_HOME/platforms/android-37.0"
+            test -f "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION/build/cmake/android.toolchain.cmake"
+            test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+            ninja --version
+          else
+            sdkmanager --install "build-tools;$BUILD_TOOLS_VERSION"
+          fi
           test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign"
           test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2"
-          test -f "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION/build/cmake/android.toolchain.cmake"
-          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
-          ninja --version
 
       - name: Prepare M7A assets and version
+        shell: bash
         run: |
+          set -euo pipefail
           version=$(git describe --always --tags --match 'v[0-9]*.[0-9]*.[0-9]*')
           version=$(printf '%s' "${version#v}" | tr -c 'A-Za-z0-9._+-' '-')
           printf 'BUILD_VERSION_NAME=%s\nBUILD_VERSION_CODE=%s\n' \
             "$version" "$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
           python -m pip install json-with-comments
-          python tools/check_android_contract.py --maafwapp-dir MaaFwApp
           python tools/prepare_android_bundle.py "$M7A_ANDROID_ASSETS" --version "$version"
 
-          git -C MaaFwApp apply "$GITHUB_WORKSPACE/android/maafwapp-build.patch" \
-            "$GITHUB_WORKSPACE/android/maafwapp-resolution.patch"
+          if [[ "${{ inputs.require_signing }}" == "true" || "${{ steps.shell-cache.outputs.cache-hit }}" != "true" ]]; then
+            python tools/check_android_contract.py --maafwapp-dir MaaFwApp
+            git -C MaaFwApp apply "$GITHUB_WORKSPACE/android/maafwapp-build.patch" \
+              "$GITHUB_WORKSPACE/android/maafwapp-resolution.patch"
+          else
+            python tools/check_android_contract.py
+          fi
 
-      - name: Cache Android native runtime
+      - name: Restore Android native runtime
+        if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
         id: agent-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             ${{ env.M7A_ANDROID_AGENT_DIST }}
             ${{ env.M7A_ANDROID_DOWNLOADS }}
-          key: android-agent-v1-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', '.github/workflows/build-android.yml') }}
+          key: android-agent-v2-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py') }}
 
       - name: Setup MaaFramework for Android
+        if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
         working-directory: MaaFwApp
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/setup_maa_framework.py --tag "$MAAFW_VERSION"
 
       - name: Build Android Agent runtime and OpenCV
-        if: ${{ steps.agent-cache.outputs.cache-hit != 'true' }}
+        if: ${{ (inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true') && steps.agent-cache.outputs.cache-hit != 'true' }}
         working-directory: MaaFwApp
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -146,9 +170,72 @@ jobs:
             --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake" \
             --download-dir "$M7A_ANDROID_DOWNLOADS"
 
+      - name: Save Android native runtime
+        if: ${{ (inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true') && steps.agent-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.M7A_ANDROID_AGENT_DIST }}
+            ${{ env.M7A_ANDROID_DOWNLOADS }}
+          key: android-agent-v2-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py') }}
+
       - name: Assemble Debug and Release
+        if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
         working-directory: MaaFwApp
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
+        run: ./gradlew --no-daemon --build-cache :app:assembleDebug :app:assembleRelease
+
+      - name: Stage cached Android shell APKs
+        if: ${{ !inputs.require_signing && steps.shell-cache.outputs.cache-hit != 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M7A_ANDROID_SHELL_CACHE"
+          cp MaaFwApp/app/build/outputs/apk/debug/app-debug.apk "$M7A_ANDROID_SHELL_CACHE/app-debug.apk"
+          cp MaaFwApp/app/build/outputs/apk/release/app-release-unsigned.apk "$M7A_ANDROID_SHELL_CACHE/app-release-unsigned.apk"
+
+      - name: Save cached Android shell APKs
+        if: ${{ !inputs.require_signing && steps.shell-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.M7A_ANDROID_SHELL_CACHE }}
+          key: android-shell-v1-${{ env.MAAFWAPP_REVISION }}-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_TOOLS_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/maafwapp-*.patch', 'android/icon.png', 'android/pi-profile.yaml') }}
+
+      - name: Repack cached Debug and Release APKs
+        if: ${{ !inputs.require_signing && steps.shell-cache.outputs.cache-hit == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
+          debug_dir="MaaFwApp/app/build/outputs/apk/debug"
+          release_dir="MaaFwApp/app/build/outputs/apk/release"
+          mkdir -p "$debug_dir" "$release_dir"
+
+          work_dir="$(mktemp -d "$RUNNER_TEMP/m7a-repack.XXXXXX")"
+          trap 'rm -rf -- "$work_dir"' EXIT
+
+          python tools/repack_android_apk.py \
+            --base-apk "$M7A_ANDROID_SHELL_CACHE/app-debug.apk" \
+            --bundle-dir "$M7A_ANDROID_ASSETS" \
+            --out-apk "$work_dir/debug-unaligned.apk"
+          "$build_tools/zipalign" -P 16 -f 4 "$work_dir/debug-unaligned.apk" "$work_dir/debug-aligned.apk"
+
+          debug_keystore="$HOME/.android/debug.keystore"
+          if [[ ! -f "$debug_keystore" ]]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v -keystore "$debug_keystore" -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+          fi
+          "$build_tools/apksigner" sign \
+            --ks "$debug_keystore" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out "$debug_dir/app-debug.apk" "$work_dir/debug-aligned.apk"
+
+          python tools/repack_android_apk.py \
+            --base-apk "$M7A_ANDROID_SHELL_CACHE/app-release-unsigned.apk" \
+            --bundle-dir "$M7A_ANDROID_ASSETS" \
+            --out-apk "$work_dir/release-unaligned.apk"
+          "$build_tools/zipalign" -P 16 -f 4 "$work_dir/release-unaligned.apk" "$release_dir/app-release-unsigned.apk"
 
       - name: Prepare Release APK
         shell: bash

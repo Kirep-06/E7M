@@ -104,17 +104,11 @@ jobs:
           echo "is_release=${is_release}" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=${is_prerelease}" >> "$GITHUB_OUTPUT"
 
-  install:
-    name: Build (${{ matrix.os }}-${{ matrix.arch }})
-    needs: [check, meta]
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        # 当前仅打包 Windows x64，如需其他平台可按需追加 macos / linux / android / aarch64
-        os: [win]
-        arch: [x86_64]
-      fail-fast: false
-
+  portable-windows:
+    name: Package and test standalone Windows x64
+    needs: [meta]
+    runs-on: windows-2025
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -124,112 +118,72 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements.txt
+          cache-dependency-path: |
+            tools/requirements.txt
+            tools/requirements-portable-win-x64.txt
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.404"
 
       - name: Download MaaFramework
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
-          fileName: "MAA-${{ matrix.os }}-${{ matrix.arch }}-*"
+          fileName: "MAA-win-x86_64-*"
           tag: ${{ needs.meta.outputs.maafw_version }}
           out-file-path: "deps"
           extract: true
 
       - name: Download MFAAvalonia
-        if: matrix.os != 'android'
         id: download_mfa
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MFAAvalonia
-          fileName: "MFAAvalonia-*-${{ (matrix.os == 'win' && 'win') || (matrix.os == 'macos' && 'osx') || (matrix.os == 'linux' && 'linux') }}-${{ (matrix.arch == 'x86_64' && 'x64') || (matrix.arch == 'aarch64' && 'arm64') }}*"
+          fileName: "MFAAvalonia-*-win-x64*"
           latest: ${{ (inputs.mfaa_version || env.MFAA_VERSION) == '' }}
           tag: ${{ inputs.mfaa_version || env.MFAA_VERSION }}
           out-file-path: "MFA"
           extract: true
 
-      - name: Clean up MFAAvalonia archives and duplicated dependencies
-        if: matrix.os != 'android'
-        shell: bash
-        run: |
-          set -euo pipefail
-          find MFA -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.7z' \) -delete
-          rm -rf MFA/runtimes
-          if [[ "${{ matrix.os }}" == "win" && "${{ matrix.arch }}" == "x86_64" ]]; then
-            # MFAAvalonia's ADB controller uses libs/MaaAgentBinary, staged by install.py.
-            rm -rf MFA/MaaAgentBinary
-          fi
-
-      - name: Assemble package
-        shell: bash
+      - name: Assemble and verify Windows package
+        shell: pwsh
         env:
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
-          TARGET_OS: ${{ matrix.os }}
-          TARGET_ARCH: ${{ matrix.arch }}
         run: |
-          set -euo pipefail
-          if [[ "${TARGET_OS}" != "android" && -d "MFA" ]]; then
-            mkdir -p install
-            rsync -av --ignore-existing MFA/ install/
-          fi
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem -Path MFA -File | Where-Object { $_.Extension -in '.zip', '.gz', '.7z' } | Remove-Item -Force
+          if (Test-Path MFA/runtimes) { Remove-Item MFA/runtimes -Recurse -Force }
+          if (Test-Path MFA/MaaAgentBinary) { Remove-Item MFA/MaaAgentBinary -Recurse -Force }
 
-          python -m pip install --upgrade pip
+          New-Item -ItemType Directory -Path install -Force | Out-Null
+          Copy-Item -Path 'MFA\*' -Destination 'install\' -Recurse -Force
+
           python -m pip install -r tools/requirements.txt
-          python tools/install.py "${RELEASE_TAG}" "${TARGET_OS}" "${TARGET_ARCH}"
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install build requirements.' }
+          python tools/install.py $env:RELEASE_TAG win x86_64
+          if ($LASTEXITCODE -ne 0) { throw 'tools/install.py failed.' }
 
-      - name: Verify assembled package
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
-          TARGET_OS: ${{ matrix.os }}
-          TARGET_ARCH: ${{ matrix.arch }}
-        run: |
-          set -euo pipefail
-          jq -e --arg tag "${RELEASE_TAG}" \
-            '.version == $tag and .github == "https://github.com/Kirep-06/M7A"' install/interface.json
-          test -f install/agent/main.py
-          test -d install/resource/pipeline
-          test -f install/resource/model/ocr/det.onnx
-          test -f install/resource/model/ocr/rec.onnx
-          test -f install/resource/model/ocr/keys.txt
-          if [[ "${TARGET_OS}" == "win" && "${TARGET_ARCH}" == "x86_64" ]]; then
-            test -f install/runtimes/win-x64/native/MaaFramework.dll
-            test -n "$(find install -maxdepth 1 -type f -iname '*MFA*.exe' | head -n 1)"
-          elif [[ "${TARGET_OS}" != "android" ]]; then
-            test -n "$(find install/runtimes -maxdepth 3 -type f | head -n 1)"
-          fi
-          ls -la install
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: base-${{ matrix.os }}-${{ matrix.arch }}
-          path: install
-          retention-days: 1
-
-  portable-windows:
-    name: Package and test standalone Windows x64
-    needs: [install, meta]
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: base-win-x86_64
-          path: install
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: tools/requirements-portable-win-x64.txt
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.404"
+          $interface = Get-Content install/interface.json -Raw | ConvertFrom-Json
+          if ($interface.version -ne $env:RELEASE_TAG -or $interface.github -ne 'https://github.com/Kirep-06/M7A') {
+            throw "Unexpected interface metadata: version=$($interface.version), github=$($interface.github)"
+          }
+          foreach ($required in @(
+            'install/agent/main.py',
+            'install/resource/pipeline',
+            'install/resource/model/ocr/det.onnx',
+            'install/resource/model/ocr/rec.onnx',
+            'install/resource/model/ocr/keys.txt',
+            'install/runtimes/win-x64/native/MaaFramework.dll'
+          )) {
+            if (-not (Test-Path $required)) { throw "Missing assembled file/dir: $required" }
+          }
+          if (-not (Get-ChildItem -Path install -File -Filter '*MFA*.exe' | Select-Object -First 1)) {
+            throw 'Missing MFA executable in install/'
+          }
 
       - name: Bundle Python, .NET and Visual C++ runtime files
         shell: pwsh
@@ -281,7 +235,7 @@ jobs:
 
   android:
     name: Build Android APK
-    needs: [check, meta]
+    needs: [meta]
     if: ${{ needs.meta.outputs.is_release == 'true' || inputs.build_android }}
     uses: ./.github/workflows/build-android.yml
     with:
@@ -339,7 +293,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: ${{ needs.meta.outputs.is_release == 'true' }}
-    needs: [meta, portable-windows, android, changelog]
+    needs: [check, meta, portable-windows, android, changelog]
     runs-on: ubuntu-latest
     concurrency:
       group: github-release-publish
