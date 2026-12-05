@@ -243,11 +243,29 @@ jobs:
               ($interface.agent.child_args -join '|') -ne './agent/main.py') {
             throw 'The resource update must use the bundled Windows Python Agent entry point and release version.'
           }
+          $resourceDirs = [System.Collections.Generic.List[string]]::new()
+          foreach ($res in $interface.resource) {
+            foreach ($p in $res.path) {
+              $rel = ($p -replace '^[./\\]+', '') -replace '\\', '/'
+              if ($rel -and -not $resourceDirs.Contains($rel)) {
+                $resourceDirs.Add($rel)
+              }
+            }
+          }
+          if ($resourceDirs.Count -eq 0) {
+            throw 'No resource directories declared in install/interface.json.'
+          }
           $null = New-Item -ItemType Directory -Path resource-update
           Push-Location install
           try {
-            # MFAAvalonia replaces both directories, including resource/model/ocr.
-            python -m zipfile -c "../resource-update/E7M-Resource-win-x86_64-$env:RELEASE_TAG.zip" interface.json resource agent
+            foreach ($dir in $resourceDirs) {
+              if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+                throw "Missing declared resource directory in install/: $dir"
+              }
+            }
+            # MFAAvalonia replaces declared resource directories and agent/.
+            $archiveEntries = @('interface.json') + $resourceDirs + @('agent')
+            python -m zipfile -c "../resource-update/E7M-Resource-win-x86_64-$env:RELEASE_TAG.zip" @archiveEntries
             if ($LASTEXITCODE -ne 0) { throw 'Could not archive the resource update.' }
           } finally {
             Pop-Location

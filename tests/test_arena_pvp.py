@@ -243,6 +243,8 @@ class ArenaPvpSessionTests(unittest.TestCase):
             with self.subTest(now=now):
                 self.now = session.next_field_probe
                 self.assertAlmostEqual(self.now, now)
+                if now >= 1.55:
+                    frame.image[:] = (0, 255, 0)
                 session.probe_field(frame)
                 self.assertAlmostEqual(session.next_field_probe, next_probe)
                 self.assertEqual(session.auto_battle.confirmed_on, confirmed)

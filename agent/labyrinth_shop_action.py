@@ -232,29 +232,36 @@ class LabyrinthShop(CustomAction):
         teleport_landed_at = 0.0
         w_seen_at = 0.0
         merchant_seen = False
+        start_clicked = False
         for f in frames(self.context, 95):
             now = time.monotonic()
-            # 阶段 1：尚未点击战斗开始，高频热路径优先识别准备战斗页。
+            # 阶段 1：尚未确认进入迷宫前，持续检查准备战斗页；命中局内/过场标志后再置 entered。
             if not self.entered:
-                start = f.box('OCR_LabBattleStart')
-                if start:
-                    last_matched = now
-                    click(self.context, start)
+                if f.box('Find_LabMoraleSmiley') or f.box('OCR_LabMapClose') or f.box('OCR_LabSkip') or f.shop_title():
                     self.entered = True
-                    acted, last_action = 'start', now
+                else:
+                    start = f.box('OCR_LabBattleStart')
+                    if start:
+                        last_matched = now
+                        if not start_clicked or now - last_action > 1.5:
+                            if not click(self.context, start):
+                                self.fail('点击迷宫战斗开始失败')
+                                break
+                            start_clicked = True
+                            acted, last_action = 'start', now
+                        continue
+                    if not start_clicked and now - last_action > 1.2 and f.box('OCR_LabyrinthDetail'):
+                        last_matched = now
+                        click(self.context, f.box('OCR_LabyrinthDetail'))
+                        acted, last_action = 'detail_retry', now
+                        continue
+                    if now - last_matched >= 1.2:
+                        net = self._handle_network_popup(f)
+                        if net == 'limit':
+                            break
+                        if net == 'handled':
+                            last_matched = time.monotonic()
                     continue
-                if now - last_action > 1.2 and f.box('OCR_LabyrinthDetail'):
-                    last_matched = now
-                    click(self.context, f.box('OCR_LabyrinthDetail'))
-                    acted, last_action = 'detail_retry', now
-                    continue
-                if now - last_matched >= 1.2:
-                    net = self._handle_network_popup(f)
-                    if net == 'limit':
-                        break
-                    if net == 'handled':
-                        last_matched = time.monotonic()
-                continue
 
             # 阶段 2：已进迷宫且已传送，高频热路径为商店 / 商人房 / 走廊遇怪 / 房间向西走。
             if self.teleported:
@@ -603,9 +610,15 @@ class LabyrinthShop(CustomAction):
             cancel = f.dialog_cancel()
             confirm = f.dialog_confirm()
             if title and cancel and confirm:
-                # 确认框内同帧二次核对商品名或价格，防止列表抖动误点邻行。
+                # 确认框内同帧同时核对商品名与完整金额，防止同价邻行或金额子串误放行。
                 dialog_text = ''.join(f.words('OCR_LabText', (560, 250, 800, 440)))
-                if name not in dialog_text and str(price) not in dialog_text and price_str not in dialog_text:
+                name_matched = bool(name) and name in dialog_text
+                price_text = dialog_text.replace(name, '', 1) if name_matched else dialog_text
+                parsed_prices = {
+                    int(token.replace(',', '').replace('，', ''))
+                    for token in re.findall(r'\d[\d,，]*', price_text)
+                }
+                if not name_matched or price not in parsed_prices:
                     click(self.context, cancel)
                     self.fail(f'购买弹窗内容与目标不符（期望={name}/{price}，识别={dialog_text}）')
                     return None
