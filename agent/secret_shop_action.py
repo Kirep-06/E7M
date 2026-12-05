@@ -238,7 +238,8 @@ class SecretShopCore(CustomAction):
             for last in self._frames(screen, interval=0.06, slow_capture=True):
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
-                if self._dispatch(screen, state, last) or not self._shop_button(screen, state, last):
+                if not self._shop_button(screen, state, last):
+                    self._dispatch(screen, state, last)
                     previous = None
                     continue
                 current = _shelf(last.image)
@@ -485,9 +486,9 @@ class SecretShopCore(CustomAction):
         for last in self._frames(screen, timeout=4.0):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if screen.visible(last, _DISPATCH):
-                break
             if screen.visible(last, _REFRESH_CONFIRM) or not self._shop_button(screen, state, last):
+                if screen.visible(last, _DISPATCH):
+                    break
                 previous, clear_since = None, None
                 continue
             now = time.monotonic()
@@ -496,7 +497,7 @@ class SecretShopCore(CustomAction):
             current = _shelf(last.image)
             stable = previous is not None and _delta(previous, current) <= 2.5
             previous = current
-            if stable and min(_delta(old_top, current), _delta(old_bottom, current)) >= 8.0:
+            if stable and min(_delta(old_top, current), _delta(old_bottom, current)) >= 5.5:
                 return last, True
             if stable and now - clear_since >= 1.5 and self._stones(context, last.image) == before - _STONE_COST:
                 return last, True
