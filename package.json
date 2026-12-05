@@ -3,7 +3,6 @@
   "private": true,
   "devDependencies": {
     "@nekosu/maa-tools": "1.0.23",
-    "@types/node": "^25.5.2",
-    "prettier-plugin-multiline-arrays": "^3.0.6"
+    "@types/node": "^25.5.2"
   }
 }

@@ -416,11 +416,7 @@ FodyWeavers.xsd
 
 # VS Code files for those working on multiple tools
 **/.vscode/*
-.vscode/*
-!.vscode/settings.json
-# !.vscode/tasks.json
-# !.vscode/launch.json
-!.vscode/extensions.json
+.vscode/
 *.code-workspace
 
 # Local History for Visual Studio Code
@@ -443,12 +439,13 @@ enc_temp_folder/*
 .nuke/temp/*
 
 # Build
-deps/*
-!deps/tools/
-deps/tools/*
-!deps/tools/*.schema.json
+deps/
 build
 install
+
+# Local tool caches
+.claude/
+.nicegui/
 
 # Tools
 tools/ImageCropper/**/*.png
