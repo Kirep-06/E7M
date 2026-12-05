@@ -1,3 +1,5 @@
 json-with-comments
 maafw>=5.0
 opencv_python~=4.10
+jsonschema==4.26.0
+referencing==0.37.0

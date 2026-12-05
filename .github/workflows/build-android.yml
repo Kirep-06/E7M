@@ -61,8 +61,9 @@ jobs:
       - name: Check out M7A
         uses: actions/checkout@v4
         with:
+          # The APK version code uses the full ancestor count.
           fetch-depth: 0
-          submodules: true
+          filter: blob:none
           persist-credentials: false
 
       - name: Restore cached Android shell APKs
@@ -80,6 +81,7 @@ jobs:
           repository: Aliothmoon/MaaFwApp
           ref: ${{ env.MAAFWAPP_REVISION }}
           path: MaaFwApp
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Set up Java
@@ -97,25 +99,49 @@ jobs:
         if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Check preinstalled Android SDK components
+        id: sdk-components
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          build_tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
+          if [[ ! -x "$build_tools/apksigner" || ! -x "$build_tools/zipalign" || ! -x "$build_tools/aapt2" ]]; then
+            missing+=("build-tools;$BUILD_TOOLS_VERSION")
+          fi
+          if [[ "${{ inputs.require_signing }}" == "true" || "${{ steps.shell-cache.outputs.cache-hit }}" != "true" ]]; then
+            [[ -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]] || missing+=("platforms;android-37.0")
+            [[ -f "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION/build/cmake/android.toolchain.cmake" ]] || missing+=("ndk;$BUILD_NDK_VERSION")
+            [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || missing+=("cmake;3.22.1")
+          fi
+          echo "missing=${missing[*]}" >> "$GITHUB_OUTPUT"
+
       - name: Set up Android SDK command-line tools
+        if: steps.sdk-components.outputs.missing != ''
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: ''
           log-accepted-android-sdk-licenses: false
 
       - name: Install Android SDK components
+        if: steps.sdk-components.outputs.missing != ''
+        shell: bash
+        env:
+          MISSING_SDK_PACKAGES: ${{ steps.sdk-components.outputs.missing }}
+        run: |
+          set -euo pipefail
+          read -r -a missing <<< "$MISSING_SDK_PACKAGES"
+          sdkmanager --install "${missing[@]}"
+
+      - name: Verify Android SDK components
         shell: bash
         run: |
           set -euo pipefail
           if [[ "${{ inputs.require_signing }}" == "true" || "${{ steps.shell-cache.outputs.cache-hit }}" != "true" ]]; then
-            sdkmanager --install "platforms;android-37.0" "build-tools;$BUILD_TOOLS_VERSION" \
-              "ndk;$BUILD_NDK_VERSION" "cmake;3.22.1"
-            test -d "$ANDROID_HOME/platforms/android-37.0"
+            test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
             test -f "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION/build/cmake/android.toolchain.cmake"
             test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
             ninja --version
-          else
-            sdkmanager --install "build-tools;$BUILD_TOOLS_VERSION"
           fi
           test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign"
@@ -129,6 +155,9 @@ jobs:
           version=$(printf '%s' "${version#v}" | tr -c 'A-Za-z0-9._+-' '-')
           printf 'BUILD_VERSION_NAME=%s\nBUILD_VERSION_CODE=%s\n' \
             "$version" "$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          if [[ ! -d assets/resource/model/ocr ]]; then
+            git submodule update --init --depth 1 -- assets/MaaCommonAssets
+          fi
           python -m pip install json-with-comments
           python tools/prepare_android_bundle.py "$M7A_ANDROID_ASSETS" --version "$version"
 
@@ -230,12 +259,15 @@ jobs:
             --ks "$debug_keystore" --ks-key-alias androiddebugkey \
             --ks-pass pass:android --key-pass pass:android \
             --out "$debug_dir/app-debug.apk" "$work_dir/debug-aligned.apk"
+          "$build_tools/zipalign" -c -P 16 4 "$debug_dir/app-debug.apk"
+          "$build_tools/apksigner" verify "$debug_dir/app-debug.apk"
 
           python tools/repack_android_apk.py \
             --base-apk "$M7A_ANDROID_SHELL_CACHE/app-release-unsigned.apk" \
             --bundle-dir "$M7A_ANDROID_ASSETS" \
             --out-apk "$work_dir/release-unaligned.apk"
           "$build_tools/zipalign" -P 16 -f 4 "$work_dir/release-unaligned.apk" "$release_dir/app-release-unsigned.apk"
+          "$build_tools/zipalign" -c -P 16 4 "$release_dir/app-release-unsigned.apk"
 
       - name: Prepare Release APK
         shell: bash

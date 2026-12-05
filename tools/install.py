@@ -1,17 +1,9 @@
 from pathlib import Path
 
+import argparse
 import os
 import shutil
 import sys
-
-try:
-    import jsonc
-except ModuleNotFoundError as e:
-    raise ImportError(
-        "Missing dependency 'json-with-comments' (imported as 'jsonc').\n"
-        f"Install it with:\n  {sys.executable} -m pip install json-with-comments\n"
-        "Or add it to your project's requirements."
-    ) from e
 
 from configure import configure_ocr_model
 from package_assets import copy_agent, copy_resources
@@ -20,16 +12,7 @@ from package_assets import copy_agent, copy_resources
 working_dir = Path(__file__).parent.parent.resolve()
 install_path = working_dir / Path("install")
 
-# the first parameter is self name
-if sys.argv.__len__() < 4:
-    print("Usage: python install.py <version> <os> <arch>")
-    print("Example: python install.py v1.0.0 win x86_64")
-    sys.exit(1)
-
-version, os_name, arch = sys.argv[1:4]
-
-
-def get_dotnet_platform_tag():
+def get_dotnet_platform_tag(os_name, arch):
     """自动检测当前平台并返回对应的dotnet平台标签"""
     if os_name == "win" and arch == "x86_64":
         platform_tag = "win-x64"
@@ -54,7 +37,7 @@ def get_dotnet_platform_tag():
     return platform_tag
 
 
-def install_deps():
+def install_deps(os_name, arch):
     if not (working_dir / "deps" / "bin").exists():
         print('Please download the MaaFramework to "deps" first.')
         print('请先下载 MaaFramework 到 "deps"。')
@@ -72,9 +55,10 @@ def install_deps():
             dirs_exist_ok=True,
         )
     else:
+        platform_tag = get_dotnet_platform_tag(os_name, arch)
         shutil.copytree(
             working_dir / "deps" / "bin",
-            install_path / "runtimes" / get_dotnet_platform_tag() / "native",
+            install_path / "runtimes" / platform_tag / "native",
             ignore=shutil.ignore_patterns(
                 "*MaaDbgControlUnit*",
                 "*MaaThriftControlUnit*",
@@ -93,16 +77,25 @@ def install_deps():
         )
         shutil.copytree(
             working_dir / "deps" / "bin" / "plugins",
-            install_path / "plugins" / get_dotnet_platform_tag(),
+            install_path / "plugins" / platform_tag,
             dirs_exist_ok=True,
         )
 
 
 
-def install_resource():
+def install_resource(version, os_name):
+    try:
+        import jsonc
+    except ModuleNotFoundError as e:
+        raise ImportError(
+            "Missing dependency 'json-with-comments' (imported as 'jsonc').\n"
+            f"Install it with:\n  {sys.executable} -m pip install json-with-comments\n"
+            "Or add it to your project's requirements."
+        ) from e
 
     configure_ocr_model()
 
+    install_path.mkdir(parents=True, exist_ok=True)
     copy_resources(working_dir / "assets", install_path)
     shutil.copy2(
         working_dir / "assets" / "interface.json",
@@ -157,9 +150,20 @@ def install_agent():
 
 
 if __name__ == "__main__":
-    install_deps()
-    install_resource()
-    install_chores()
-    install_agent()
+    parser = argparse.ArgumentParser(description="Stage the distribution in install/.")
+    parser.add_argument("version")
+    parser.add_argument("os")
+    parser.add_argument("arch")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--runtime-only", action="store_true", help="stage MaaFramework only")
+    modes.add_argument("--resources-only", action="store_true", help="stage project files only")
+    args = parser.parse_args()
+
+    if not args.resources_only:
+        install_deps(args.os, args.arch)
+    if not args.runtime_only:
+        install_resource(args.version, args.os)
+        install_chores()
+        install_agent()
 
     print(f"Install to {install_path} successfully.")
