@@ -763,6 +763,9 @@ class ArenaCore(CustomAction):
                         if result == "stop" or context.tasker.stopping:
                             break  # 第二次购买窗/停止信号 → 正常终止
                     except _NeedReenterHome:
+                        if option == "do_free_summon":
+                            print("[DailyCollect] 召唤途中断线，结果未确认，本次不重试召唤")
+                            break
                         reentries += 1
                         if reentries > max_reentries:
                             print(f"[Arena] 断线重进大厅超过上限({max_reentries})，中止任务")
@@ -3285,21 +3288,12 @@ class SecretShopCore(CustomAction):
 
 @AgentServer.custom_action("sanctuary_core")
 class SanctuaryCore(CustomAction):
-    """依次收取圣域资源并处理已完成的派遣任务。"""
+    """收取精灵之森已完成的资源。"""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
-        do_dispatch = param.get("do_dispatch", True)
         self._net_guard = _NetGuard(min_interval=2.5)
-        buildings = (
-            ("do_orbis", "欧勒毕斯之心", "OCR_SanctuaryOrbisEntry", "OCR_SanctuaryOrbisPage",
-             ("OCR_SanctuaryOrbisCollect",)),
-            ("do_forest", "精灵之森", "OCR_SanctuaryForestEntry", "OCR_SanctuaryForestPage",
-             ("OCR_SanctuaryForestHarvestAll", "OCR_SanctuaryForestHarvest")),
-            ("do_dispatch", "指挥总部", "OCR_SanctuaryDispatchEntry", "OCR_SanctuaryDispatchPage",
-             ("OCR_SanctuaryDispatchRepeat", "OCR_SanctuaryDispatchClaim", "OCR_SanctuaryDispatchDone")),
-        )
-        completed: set[str] = set()
+        completed = False
         reentries = 0
         max_reentries = 2
 
@@ -3308,33 +3302,22 @@ class SanctuaryCore(CustomAction):
                 if context.tasker.stopping:
                     return False
                 try:
-                    if not self._enter_sanctuary(context, do_dispatch):
+                    if not self._enter_sanctuary(context):
                         print("[Sanctuary] 未能从大厅进入圣域或识别圣域主界面")
                         return False
 
-                    for option, title, entry, page, buttons in buildings:
-                        if context.tasker.stopping:
+                    if param.get("do_forest", True) and not completed:
+                        if not self._open_building(
+                            context, "OCR_SanctuaryForestEntry", "OCR_SanctuaryForestPage"
+                        ) or not self._collect(context):
+                            print("[Sanctuary] 精灵之森未能进入或完成收取")
                             return False
-                        if not param.get(option, True) or option in completed:
-                            continue
+                        completed = True
 
-                        opened = self._open_building(context, entry, page, do_dispatch)
-                        if not opened and option == "do_dispatch" and self._dispatch_unavailable(context):
-                            print("[Sanctuary] 圣域主界面未提供指挥总部，跳过派遣")
-                            completed.add(option)
-                            continue
-                        if not opened or not self._collect(context, page, buttons, do_dispatch):
-                            print(f"[Sanctuary] {title}未能进入或完成收取")
-                            return False
-                        completed.add(option)
-                        if not self._return_to(context, "OCR_SanctuaryMain", do_dispatch):
-                            print(f"[Sanctuary] 未能从{title}返回圣域主界面")
-                            return False
-
-                    if param.get("back_to_home", True):
-                        if not self._return_to(context, "HomeFlag", do_dispatch):
-                            print("[Sanctuary] 未能确认已返回大厅")
-                            return False
+                    target = "HomeFlag" if param.get("back_to_home", True) else "OCR_SanctuaryMain"
+                    if not self._return_to(context, target):
+                        print("[Sanctuary] 未能确认返回目标界面")
+                        return False
                     return not context.tasker.stopping
                 except _NeedReenterHome:
                     reentries += 1
@@ -3342,7 +3325,7 @@ class SanctuaryCore(CustomAction):
                         print(f"[Sanctuary] 断线重进圣域超过上限({max_reentries})，中止任务")
                         return False
                     print(
-                        f"[Sanctuary] 断线重连已回大厅，保留已完成建筑({len(completed)})，"
+                        f"[Sanctuary] 断线重连已回大厅，精灵之森完成状态({completed})，"
                         f"重新进入圣域({reentries}/{max_reentries})..."
                     )
                     continue
@@ -3350,14 +3333,12 @@ class SanctuaryCore(CustomAction):
             print("[Sanctuary] 网络断线恢复失败，已干净退出")
             return False
 
-    def _enter_sanctuary(self, context: Context, do_dispatch: bool) -> bool:
+    def _enter_sanctuary(self, context: Context) -> bool:
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
             img = _screencap(context)
-            if self._handle_dispatch_popup(context, img, do_dispatch):
-                continue
             if self._on_home(context, img):
                 if _find_and_click(context, "OCR_SanctuaryLobbyEntry", img):
                     time.sleep(0.8)
@@ -3370,15 +3351,13 @@ class SanctuaryCore(CustomAction):
             time.sleep(0.4)
         return False
 
-    def _open_building(self, context: Context, entry: str, page: str, do_dispatch: bool) -> bool:
+    def _open_building(self, context: Context, entry: str, page: str) -> bool:
         deadline = time.monotonic() + 8
         clicked = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
             img = _screencap(context)
-            if self._handle_dispatch_popup(context, img, do_dispatch):
-                continue
             if clicked and _ocr_text(context, page, img):
                 return True
             if _check_visible(context, "OCR_SanctuaryMain", img) and _find_and_click(context, entry, img):
@@ -3390,32 +3369,9 @@ class SanctuaryCore(CustomAction):
                 time.sleep(0.4)
         return False
 
-    def _dispatch_unavailable(self, context: Context) -> bool:
-        if context.tasker.stopping:
-            return False
-        img = _screencap(context)
-        return (
-            _check_visible(context, "OCR_SanctuaryMain", img)
-            and _check_visible(context, "OCR_SanctuaryAlchemyEntry", img)
-            and not _check_visible(context, "OCR_SanctuaryLegacyWorkshop", img)
-            and not _check_visible(context, "OCR_SanctuaryDispatchEntry", img)
-            and not _check_visible(context, "OCR_SanctuaryDispatchPopup", img)
-        )
-
-    def _handle_dispatch_popup(self, context: Context, img, do_dispatch: bool) -> bool:
-        if not _check_visible(context, "OCR_SanctuaryDispatchPopup", img):
-            return False
-
-        if not context.tasker.stopping:
-            if do_dispatch:
-                if not _find_and_click(context, "OCR_SanctuaryDispatchRepeat", img):
-                    _find_and_click(context, "OCR_SanctuaryDispatchConfirm", img)
-            elif not _find_and_click(context, "OCR_SanctuaryDispatchDismiss", img):
-                context.tasker.controller.post_press_key(KEY_BACK).wait()
-            time.sleep(0.7)
-        return True
-
-    def _collect(self, context: Context, page: str, buttons: tuple[str, ...], do_dispatch: bool) -> bool:
+    def _collect(self, context: Context) -> bool:
+        page = "OCR_SanctuaryForestPage"
+        buttons = ("OCR_SanctuaryForestHarvestAll", "OCR_SanctuaryForestHarvest")
         deadline = time.monotonic() + 20
         idle_since = None
         altar_opened = False
@@ -3423,9 +3379,6 @@ class SanctuaryCore(CustomAction):
             if context.tasker.stopping:
                 return False
             img = _screencap(context)
-            if self._handle_dispatch_popup(context, img, do_dispatch):
-                idle_since = None
-                continue
             if _check_visible(context, "OCR_SanctuaryRewardPopup", img):
                 if not _find_and_click(context, "OCR_SanctuaryRewardClose", img):
                     context.tasker.controller.post_press_key(KEY_BACK).wait()
@@ -3462,7 +3415,7 @@ class SanctuaryCore(CustomAction):
                 time.sleep(0.4)
         return False
 
-    def _return_to(self, context: Context, target: str, do_dispatch: bool) -> bool:
+    def _return_to(self, context: Context, target: str) -> bool:
         deadline = time.monotonic() + 20
         next_back = time.monotonic()
         back_count = 0
@@ -3470,9 +3423,6 @@ class SanctuaryCore(CustomAction):
             if context.tasker.stopping:
                 return False
             img = _screencap(context)
-            if self._handle_dispatch_popup(context, img, do_dispatch):
-                next_back = time.monotonic() + 2.5
-                continue
             if self._on_home(context, img):
                 return target == "HomeFlag"
             if target != "HomeFlag" and _check_visible(context, target, img):
@@ -3499,18 +3449,17 @@ class SanctuaryCore(CustomAction):
 
 
 # ============================================================
-# guild_core — 骑士团日常签到、捐赠、支援与每周领奖
+# guild_core — 骑士团日常签到、支援与每周领奖
 # ============================================================
 
 @AgentServer.custom_action("guild_core")
 class GuildCore(CustomAction):
-    """骑士团签到、捐赠、援助和每周任务。"""
+    """骑士团签到、援助和每周任务。"""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         self._net_guard = _NetGuard(min_interval=2.5)
-        gold = param.get("do_donate_gold", True)
-        proof = param.get("do_donate_proof", True)
+        self._request_attempted = False
         completed: set[str] = set()
         reentries = 0
         max_reentries = 2
@@ -3528,13 +3477,22 @@ class GuildCore(CustomAction):
                         completed.add("checkin")
 
                     for enabled, name, step in (
-                        (gold or proof, "捐赠", lambda: self._donate(context, gold, proof)),
-                        (param.get("do_aid", True), "援助", lambda: self._aid(context)),
+                        (param.get("do_aid", True), "援助", lambda: self._aid(context, param.get("do_request_aid", False))),
                         (param.get("do_weekly_task", True), "每周任务", lambda: self._weekly(context)),
                     ):
                         if context.tasker.stopping:
                             return False
                         if enabled and name not in completed:
+                            if name == "每周任务":
+                                image = _screencap(context)
+                                if _check_visible(context, "OCR_GuildAidPage", image):
+                                    weekly = self._open_page(
+                                        context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", image
+                                    )
+                                    if weekly is not None:
+                                        self._weekly(context, weekly)
+                                        completed.add(name)
+                                        continue
                             if self._back_until(context, "OCR_GuildMain", 3):
                                 step()
                                 completed.add(name)
@@ -3614,51 +3572,6 @@ class GuildCore(CustomAction):
                 return
             time.sleep(0.4)
 
-    def _donate(self, context: Context, gold: bool, proof: bool):
-        init_img = _screencap(context)
-        if _check_visible(context, "OCR_GuildActivityEntry", init_img) and not _check_visible(
-            context, "OCR_GuildDonateEntry", init_img
-        ):
-            print("[Guild] 新版骑士团主界面无旧版捐赠入口，跳过捐赠")
-            return
-        for enabled, name, button, label, row in (
-            (gold, "金币", "OCR_GuildDonateGold", "OCR_GuildGoldLabel", "OCR_GuildDonateGoldRow"),
-            (proof, "勇气证据", "OCR_GuildDonateProof", "OCR_GuildProofLabel", "OCR_GuildDonateProofRow"),
-        ):
-            if context.tasker.stopping:
-                return
-            if not enabled:
-                continue
-            image = self._donate_page(context)
-            if image is None:
-                print(f"[Guild] 未确认捐赠页面，跳过{name}捐赠")
-                continue
-            clicked = _find_and_click(context, button, image)
-            if not clicked and _check_visible(context, label, image):
-                clicked = _find_and_click(context, row, image)
-            if clicked:
-                self._settle(context, confirm="OCR_GuildDonateConfirm")
-            else:
-                print(f"[Guild] 未找到{name}捐赠按钮，跳过")
-
-    def _donate_page(self, context: Context):
-        if context.tasker.stopping:
-            return None
-        image = _screencap(context)
-        if _check_visible(context, "OCR_GuildDonatePage", image):
-            return image
-        if not _check_visible(context, "OCR_GuildMembersPage", image):
-            if not self._back_until(context, "OCR_GuildMain", 3):
-                return None
-            image = _screencap(context)
-            if not _find_and_click(context, "OCR_GuildDonateEntry", image):
-                image = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", image)
-                if image is None:
-                    return None
-            else:
-                return self._wait_visible(context, "OCR_GuildDonatePage", 5)
-        return self._open_page(context, "OCR_GuildDonateEntry", "OCR_GuildDonatePage", image)
-
     def _open_activity_modal(self, context: Context):
         """打开新版骑士团「骑士团活动」弹窗（内含资源支援与每周任务）。"""
         image = _screencap(context)
@@ -3671,7 +3584,7 @@ class GuildCore(CustomAction):
             return self._wait_visible(context, "OCR_GuildActivityModal", 5)
         return None
 
-    def _aid(self, context: Context):
+    def _aid(self, context: Context, do_request: bool = False):
         image = _screencap(context)
         if _check_visible(context, "OCR_GuildActivityEntry", image) or _check_visible(
             context, "OCR_GuildActivityModal", image
@@ -3688,10 +3601,48 @@ class GuildCore(CustomAction):
             print("[Guild] 未确认援助页面，跳过")
             return
         self._click_rows(context, "OCR_GuildAidPage", "OCR_GuildAidSupport", "OCR_GuildAidConfirm")
+        if do_request and not context.tasker.stopping:
+            self._request_aid(context)
 
-    def _weekly(self, context: Context):
+    def _request_aid(self, context: Context):
+        if self._request_attempted or context.tasker.stopping:
+            return
         image = _screencap(context)
-        if _check_visible(context, "OCR_GuildActivityEntry", image) or _check_visible(
+        if not _check_visible(context, "OCR_GuildAidPage", image):
+            return
+        if not _find_and_click(context, "OCR_GuildRequestEntry", image):
+            return
+        image = self._wait_visible(context, "OCR_GuildRequestTitle", 2.5)
+        if image is None:
+            print("[Guild] 请求支援入口不可用或未打开，跳过")
+            return
+        if not _find_and_click(context, "Find_GuildInitialPenguin", image):
+            print("[Guild] 未找到初始企鹅，跳过请求")
+        else:
+            image = self._wait_visible(context, "OCR_GuildSelectedPenguin", 2.5)
+            if image is not None and _check_visible(context, "OCR_GuildRequestTitle", image):
+                submit = context.run_recognition("OCR_GuildRequestSubmit", image)
+                if submit and submit.hit and submit.box is not None and not context.tasker.stopping:
+                    self._request_attempted = True
+                    x, y, w, h = submit.box
+                    context.tasker.controller.post_click(x + w // 2, y + h // 2).wait()
+                    image = self._wait_visible(context, "OCR_GuildAidPage", 3)
+                    if image is not None and not _check_visible(context, "OCR_GuildRequestTitle", image):
+                        print("[Guild] 已点击请求，返回资源支援页面；结果需核实")
+                    else:
+                        print("[Guild] 请求结果未确认，本次不再重试")
+                    return
+            print("[Guild] 未确认所选资源为初始企鹅，跳过请求")
+        image = _screencap(context)
+        if _check_visible(context, "OCR_GuildRequestTitle", image):
+            _find_and_click(context, "OCR_GuildActivityClose", image)
+
+    def _weekly(self, context: Context, image=None):
+        if image is None:
+            image = _screencap(context)
+        if _check_visible(context, "OCR_GuildWeeklyPage", image):
+            pass
+        elif _check_visible(context, "OCR_GuildActivityEntry", image) or _check_visible(
             context, "OCR_GuildActivityModal", image
         ):
             image = self._open_activity_modal(context)
@@ -3794,6 +3745,11 @@ class GuildCore(CustomAction):
             if context.tasker.stopping:
                 return False
             image = _screencap(context)
+            if target == "OCR_GuildMain" and _check_visible(context, "OCR_GuildActivityModal", image):
+                if not _find_and_click(context, "OCR_GuildActivityClose", image):
+                    return False
+                time.sleep(0.25)
+                continue
             if _check_visible(context, target, image):
                 return True
             if attempt == max_presses or (target != "HomeFlag" and _check_visible(context, "HomeFlag", image)):
@@ -3805,7 +3761,10 @@ class GuildCore(CustomAction):
             else:
                 context.tasker.controller.post_click_key(KEY_BACK).wait()
             time.sleep(0.5)
-            if self._wait_visible(context, target, 2.5) is not None:
+            found = self._wait_visible(context, target, 2.5)
+            if found is not None and not (
+                target == "OCR_GuildMain" and _check_visible(context, "OCR_GuildActivityModal", found)
+            ):
                 return True
         return False
 
@@ -3912,15 +3871,13 @@ class DailyCollectCore(CustomAction):
             return "未找到召唤入口", False
         time.sleep(0.5)
 
-        # 同帧并行判断：已在圣约页则直接进入检测，否则点击左侧圣约召唤页签。
+        # 点击左侧圣约召唤页签，再检查免费次数和单抽按钮。
         tab_clicked = False
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return "已停止", True
             img = _screencap(context)
-            if _check_visible(context, "OCR_DailyCovenantTitle", img):
-                break
             tab_res = context.run_recognition("OCR_DailyCovenantTab", img)
             if tab_res and tab_res.hit and tab_res.box is not None:
                 self._click_box(context, tab_res.box)
@@ -3940,7 +3897,8 @@ class DailyCollectCore(CustomAction):
             img = _screencap(context)
             if _check_visible(context, "OCR_DailyCovenantTitle", img):
                 free_res = context.run_recognition("OCR_DailyFreeSingle", img)
-                if free_res and free_res.hit and free_res.box is not None:
+                if (free_res and free_res.hit and free_res.box is not None
+                        and _check_visible(context, "OCR_DailyFreeQuota", img)):
                     self._click_box(context, free_res.box)
                     time.sleep(0.6)
                     return self._finish_summon(context), True

@@ -1,5 +1,5 @@
 {
-    // 日常领奖：大厅 → 免费圣约单抽 → 声望 → 邮箱 → 宠物礼物。
+    // 日常领奖：大厅 → 免费圣约单抽 → 声望 → 邮箱 → 宠物礼物 → 免费宠物领养 → 商店体力。
     // 前提：简体中文大厅，16:9 横屏，按 1920×1080 坐标识别。
     // 优先复用 HomeFlag。大厅模板未命中时，校验右栏的竞技场、召唤和商店。
     // 各子项结束后由 daily_collect_core 确认回到大厅。
@@ -20,6 +20,39 @@
         ],
         "timeout": 10000,
         "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyCollectPetAdopt": {
+        "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "pet_daily_core",
+                "custom_action_param": {"claim_lobby_gift": false, "free_adopt": true, "pet_interact": false}
+            }
+        },
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyCollectShopEntry"],
+        "timeout": 8000,
+        "on_error": ["PetDailyFailed"]
+    },
+    "DailyCollectShopEntry": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_DailyHomeShop", "HomeFlag"], "box_index": 0}},
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 0,
+        "rate_limit": 150,
+        "timeout": 6000,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyCollectShopEnergy"],
+        "on_error": ["DailyShopNavError"]
+    },
+    "DailyCollectShopEnergy": {
+        "recognition": {"type": "OCR", "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_shop_core",
+                "custom_action_param": {"buy_friendship_energy": true, "buy_friendship_flag": false, "buy_conquest_energy": true}
+            }
+        },
+        "on_error": ["DailyShopNavError"]
     },
     "NetRecoverDailyTitle": {
         "recognition": {
@@ -65,6 +98,7 @@
                 }
             }
         },
+        "next": ["DailyCollectPetAdopt"],
         "on_error": ["DailyCollectHomeError"]
     },
     "DailyCollectHomeError": {
@@ -139,8 +173,18 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [530, 100, 1340, 860],
-                "expected": "^[圣誓]约\\s*召唤$|愿望单|可免费召唤"
+                "roi": [0, 115, 530, 860],
+                "expected": "^[圣誓]约\\s*召唤$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyFreeQuota": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1120, 870, 390, 85],
+                "expected": "^可免费召唤\\s*[1１]\\s*/\\s*[1１]\\s*[!！]?$"
             }
         },
         "action": "DoNothing"

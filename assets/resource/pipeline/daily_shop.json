@@ -146,7 +146,7 @@
             "type": "OCR",
             "param": {
                 "roi": [656, 28, 75, 45],
-                "expected": "^\\d[\\d,，]*$"
+                "expected": "^(?:\\d+|\\d{1,3}(?:[,，]\\d{3})+)$"
             }
         },
         "action": "DoNothing"
@@ -229,6 +229,17 @@
                 "roi": [875, 719, 105, 208],
                 "template": "daily_shop/conquest_currency.png",
                 "threshold": 0.85
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopConquestBalanceIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [700, 20, 183, 60],
+                "template": "daily_shop/conquest_balance_icon.png",
+                "threshold": 0.9
             }
         },
         "action": "DoNothing"

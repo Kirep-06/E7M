@@ -1,9 +1,7 @@
 {
     // 简体中文，1920×1080 横屏。从大厅或圣域主界面启动，需解锁启用的建筑。
-    // 大厅（HomeFlag 或菜单文字）→ 圣域 → 欧勒毕斯之心 → 精灵之森 → 指挥总部 → 按需返回大厅。
-    // sanctuary_core 在各阶段轮询时优先处理派遣完成弹窗。改版后的圣域会跳过指挥总部。
+    // 大厅（HomeFlag 或菜单文字）→ 圣域 → 精灵之森 → 按需返回大厅。
     // 可选补图（仅在文字识别失败时添加，裁剪静态按钮，避开动态背景和红点）：
-    //   sanctuary/orbis_collect.png：欧勒毕斯之心内纯图标收取按钮。
     //   sanctuary/forest_harvest.png：精灵之森内纯图标收获按钮。
     //   sanctuary/reward_close.png：收获弹窗的纯图标关闭按钮。
 
@@ -13,9 +11,7 @@
             "param": {
                 "custom_action": "sanctuary_core",
                 "custom_action_param": {
-                    "do_orbis": true,
                     "do_forest": true,
-                    "do_dispatch": true,
                     "back_to_home": true
                 }
             }
@@ -70,16 +66,6 @@
         },
         "action": "DoNothing"
     },
-    "OCR_SanctuaryOrbisEntry": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [155, 120, 1765, 880],
-                "expected": "^[欧歐]勒[毕畢]斯\\s*之心$"
-            }
-        },
-        "action": "DoNothing"
-    },
     "OCR_SanctuaryForestEntry": {
         "recognition": {
             "type": "OCR",
@@ -90,72 +76,12 @@
         },
         "action": "DoNothing"
     },
-    "OCR_SanctuaryDispatchEntry": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [155, 120, 1765, 880],
-                "expected": "^指[挥揮][总總]部$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryAlchemyEntry": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1310, 120, 610, 880],
-                "expected": "^[炼煉]金[术術][师師]之塔$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryLegacyWorkshop": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [155, 120, 1765, 880],
-                "expected": "^[钢鋼][铁鐵]工坊$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryOrbisPage": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [45, 0, 1435, 315],
-                "expected": "^([欧歐]勒[毕畢]斯\\s*之心|[净淨]化的[圣聖]域恩[赐賜惠])$"
-            }
-        },
-        "action": "DoNothing"
-    },
     "OCR_SanctuaryForestPage": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [45, 0, 1435, 315],
                 "expected": "^(精[灵靈]\\s*之森|成[长長]祭[坛壇]|可能性的庇[护護])$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryDispatchPage": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [45, 0, 1435, 315],
-                "expected": "^(指[挥揮][总總]部|派遣任[务務])$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryOrbisCollect": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [115, 165, 1735, 875],
-                "expected": "^(收取(所有)?([资資]源)?|[领領]取[资資]源|收[获穫]|[领領]取(被魔[气氣](侵染|汙染|污染)的)?[遗遺]物)$"
             }
         },
         "action": "DoNothing"
@@ -175,7 +101,7 @@
             "type": "OCR",
             "param": {
                 "roi": [140, 185, 1740, 860],
-                "expected": "^[+＋*·•\\s]*(收[获穫]|收取|[领領]取)([奖獎][励勵]|企[鹅鵝]|幻影|精[灵靈]之花|魔[罗羅]戈拉)?[+＋*·•\\s]*$"
+                "expected": "^[+＋*·•\\s]*(收[获穫]|收取|[领領]取)([奖獎][励勵]|企[鹅鵝]|精[灵靈]之花|魔[罗羅]戈拉)?[+＋*·•\\s]*$"
             }
         },
         "action": "DoNothing"
@@ -186,66 +112,6 @@
             "param": {
                 "roi": [25, 100, 1855, 915],
                 "expected": "^成[长長]祭[坛壇]$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryDispatchPopup": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [365, 80, 1190, 565],
-                "expected": "^(派遣任[务務]\\s*(已[经經]?)?完成|完成派遣任[务務]|派遣(任[务務])?[结結]果)[！!。]?$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryDispatchRepeat": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [180, 350, 1680, 695],
-                "expected": "^(再次[进進]行|重新[执執]行|再次派遣|重新派遣)$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryDispatchConfirm": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [300, 450, 1320, 590],
-                "expected": "^([确確][认認定]|[领領]取([奖獎][励勵])?)$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryDispatchDismiss": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [300, 350, 1320, 690],
-                "expected": "^([关關][闭閉]|取消|稍[后後])$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryDispatchClaim": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [160, 200, 1720, 840],
-                "expected": "^[领領]取([奖獎][励勵])?$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryDispatchDone": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [160, 200, 1720, 840],
-                "expected": "^(任[务務]完成|已完成|完成[！!。]?)$"
             }
         },
         "action": "DoNothing"
