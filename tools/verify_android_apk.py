@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import time
 import zipfile
@@ -9,6 +10,10 @@ import zipfile
 
 REQUIRED_ABIS = ("arm64-v8a", "x86_64")
 FATAL_LOGCAT_MARKERS = ("FATAL EXCEPTION", "Permission Denial", "UnsatisfiedLinkError")
+LEGACY_STORAGE_TRUE_RE = re.compile(
+    r"requestLegacyExternalStorage[^=\n]*=(?:\(type\s+0x[0-9a-fA-F]+\))?(0xffffffff|0x1|true)\b",
+    re.IGNORECASE,
+)
 
 
 def verify_apk_archive(apk_path: Path, aapt2: str | None) -> None:
@@ -42,8 +47,8 @@ def verify_apk_archive(apk_path: Path, aapt2: str | None) -> None:
             errors="replace",
             check=True,
         )
-        if "requestLegacyExternalStorage" not in result.stdout:
-            raise ValueError(f"{apk_path.name} is missing requestLegacyExternalStorage in AndroidManifest.xml")
+        if not LEGACY_STORAGE_TRUE_RE.search(result.stdout):
+            raise ValueError(f"{apk_path.name} must enable requestLegacyExternalStorage=true in AndroidManifest.xml")
 
     print(f"[OK] Verified APK structure: {apk_path.name} ({apk_path.stat().st_size} bytes)", flush=True)
 
@@ -68,6 +73,7 @@ def run_adb_smoke(apk_path: Path, adb: str, serial: str, package_name: str, wait
     if pid_check.returncode != 0 or not pid_check.stdout.strip():
         raise RuntimeError(f"App process {package_name} is not running after {wait_seconds}s")
 
+    pids = pid_check.stdout.strip().split()
     logs = subprocess.run(
         [*base, "logcat", "-d", "-v", "time"],
         capture_output=True,
@@ -76,9 +82,13 @@ def run_adb_smoke(apk_path: Path, adb: str, serial: str, package_name: str, wait
         errors="replace",
         check=True,
     )
-    for marker in FATAL_LOGCAT_MARKERS:
-        if marker in logs.stdout and package_name in logs.stdout:
-            raise RuntimeError(f"Detected {marker} in logcat for {package_name}")
+    lines = logs.stdout.splitlines()
+    for idx, line in enumerate(lines):
+        if not any(marker in line for marker in FATAL_LOGCAT_MARKERS):
+            continue
+        context_block = "\n".join(lines[idx : idx + 6])
+        if package_name in context_block or any(f"({pid})" in line or f" {pid} " in line for pid in pids):
+            raise RuntimeError(f"Detected fatal logcat error for {package_name}:\n{context_block}")
 
     print(f"[OK] ADB boot smoke passed for {apk_path.name} ({package_name})", flush=True)
 

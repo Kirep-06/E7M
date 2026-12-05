@@ -41,6 +41,9 @@ def check_interface_contract(project_dir: Path) -> None:
     agent_entries = agents if isinstance(agents, list) else ([agents] if agents else [])
     if len(agent_entries) != 1 or not (project_dir / "agent" / "main.py").is_file():
         raise ValueError("Android contract requires a single agent entry backed by agent/main.py")
+    child_args = agent_entries[0].get("child_args") or []
+    if not any(str(arg).replace("\\", "/").endswith("agent/main.py") for arg in child_args):
+        raise ValueError(f"Android agent entry must reference agent/main.py, got child_args={child_args!r}")
 
     startup_path = project_dir / "assets" / "resource" / "pipeline" / "startup.json"
     with startup_path.open(encoding="utf-8") as startup:
