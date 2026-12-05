@@ -15,10 +15,12 @@ REQUIRED_ANDROID_FILES = (
     "icon.png",
     "maafwapp-build.patch",
     "maafwapp-resolution.patch",
+    "maafwapp-hide-accessibility.patch",
 )
 PATCH_FILES = (
     "maafwapp-build.patch",
     "maafwapp-resolution.patch",
+    "maafwapp-hide-accessibility.patch",
 )
 
 
