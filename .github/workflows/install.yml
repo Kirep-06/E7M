@@ -307,9 +307,9 @@ jobs:
           fi
 
           if [[ -n "${prev_tag}" ]]; then
-            echo "commit_range=${prev_tag}..${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+            echo "range_arg=${prev_tag}..${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           else
-            echo "commit_range=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+            echo "range_arg=--latest" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Generate changelog with git-cliff
@@ -318,7 +318,7 @@ jobs:
         with:
           config: .github/cliff.toml
           args: >-
-            -vv --strip header --tag "${{ needs.meta.outputs.tag }}" "${{ steps.range.outputs.commit_range }}"
+            -vv --strip header --tag "${{ needs.meta.outputs.tag }}" ${{ steps.range.outputs.range_arg }}
         env:
           OUTPUT: CHANGES.md
           GITHUB_REPO: ${{ github.repository }}
