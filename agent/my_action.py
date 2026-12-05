@@ -10,6 +10,7 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
 
+from auto_battle import AutoBattleGuard
 from weak_net import Frame, PendingOperation, Session
 
 from lucky_sprint_strategy import (
@@ -784,7 +785,7 @@ class ArenaCore(CustomAction):
             frame = self.screen.capture()
             if self.screen.is_current(frame):
                 yield frame
-            time.sleep(interval)
+            time.sleep(interval() if callable(interval) else interval)
 
     def _visible(self, frame, node):
         return self.screen.visible(frame, node)
@@ -901,18 +902,28 @@ class ArenaCore(CustomAction):
         return None, None
 
     def _challenge(self, frame):
+        if self.screen.context.tasker.stopping:
+            return False
         self.screen.click_at(frame, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y)
-        for frame in self._frames(2.7):
+        retry_at = time.monotonic() + 0.55
+        retried = False
+        for frame in self._frames(2.7, 0.12):
             if self._network_popup(frame):
                 self._recover(frame)
                 return False
-            if not self._on_list_page(frame):
-                continue
-            result = self.screen.recognize(frame, "Find_ArenaConfirm")
+            result = self.screen.recognize(frame, "Find_ArenaConfirmReady")
             if result and result.hit and result.box is not None:
-                self._send(frame, "发起挑战", "Find_ArenaConfirm", result.box,
-                           before=self._flag_count(frame))
-                return True
+                if self._visible(frame, "Find_NpcSwitch"):
+                    before = self._flag_count(frame)
+                    if self.screen.context.tasker.stopping:
+                        return False
+                    self._send(frame, "发起挑战", "Find_ArenaConfirmReady", result.box, before=before)
+                    return True
+            elif not retried and frame.captured_at >= retry_at and self._on_list_page(frame):
+                if self.screen.context.tasker.stopping:
+                    return False
+                self.screen.click_at(frame, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y)
+                retried = True
         return False
 
     def _handle_buy_popup(self, frame):
@@ -1019,28 +1030,38 @@ class ArenaCore(CustomAction):
             return "failed"
 
     def _fight_real(self):
-        for frame in self._frames(6, 0.25):
-            if self._network_popup(frame):
-                self._recover(frame)
-                continue
-            if self._visible(frame, "Find_InBattleIcon"):
-                if self.screen.click_node(frame, "Find_AutoBattleBtn"):
-                    break
-            elif self._on_list_page(frame) or self._visible(frame, "Find_AutoDoneConfirm"):
-                break
+        guard = AutoBattleGuard()
+        opening_deadline = time.monotonic() + 6.0
+
+        def find_off_box(_image):
+            result = self.screen.recognize(frame, "Find_BattleAutoOff")
+            return result.box if result and result.hit else None
+
+        def interval():
+            return 0.25 if not guard.confirmed_on and time.monotonic() < opening_deadline else 1.0
 
         icon_lost = 0
-        for frame in self._frames(240, 1.0):
-            if self._network_popup(frame):
+        for frame in self._frames(246, interval):
+            network_popup = self._network_popup(frame)
+            if not network_popup and self._on_list_page(frame):
+                return True
+            battle_ending = not network_popup and (
+                self._visible(frame, "Find_AutoDoneConfirm") or self._visible(frame, "Find_SweepResult")
+            )
+            field = not network_popup and not battle_ending and self._visible(frame, "Find_InBattleIcon")
+            guard.step(
+                frame.image, battle_ready=field, battle_ending=battle_ending,
+                find_off_box=find_off_box, click_box=lambda box: self.screen.click_box(frame, box),
+                is_stopping=lambda: self.screen.context.tasker.stopping,
+            )
+            if network_popup:
                 self._recover(frame)
                 continue
-            if self._on_list_page(frame):
-                return True
-            if self._visible(frame, "Find_AutoDoneConfirm") or self._visible(frame, "Find_SweepResult"):
+            if battle_ending:
                 break
-            if self._visible(frame, "Find_InBattleIcon"):
+            if field:
                 icon_lost = 0
-            else:
+            elif frame.captured_at >= opening_deadline:
                 self._recover(frame)
                 icon_lost += 1
                 if icon_lost >= 3:

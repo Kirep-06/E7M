@@ -178,6 +178,18 @@
         "action": "DoNothing"
     },
 
+    "Find_BattleAutoOff": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["arena/auto_battle_btn.png"],
+                "roi": [1580, 0, 220, 140],
+                "threshold": 0.86
+            }
+        },
+        "action": "DoNothing"
+    },
+
     "OCR_BattleAutoOff": {
         "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(开启自动战斗|开始自动战斗|启用自动战斗)$"}},
         "action": "DoNothing"

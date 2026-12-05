@@ -288,13 +288,14 @@
         },
         "action": "DoNothing"
     },
-    // 战场内"开始自动战斗"按钮:点一次后 AI 托管,相当于扫荡
+    // 战场内的自动战斗按钮
     "Find_AutoBattleBtn": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
                 "template": ["arena/auto_battle_btn.png"],
-                "roi": [1580, 0, 220, 140]
+                "roi": [1580, 0, 220, 140],
+                "threshold": 0.86
             }
         },
         "action": "DoNothing"
@@ -344,6 +345,17 @@
         },
         "action": "DoNothing"
     },
+    "Find_ArenaConfirmReady": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["arena/confirm_btn.png"],
+                "roi": [755, 925, 410, 135],
+                "threshold": 0.86
+            }
+        },
+        "action": "DoNothing"
+    },
     "Find_SweepBtn": {
         "recognition": {
             "type": "TemplateMatch",
@@ -359,7 +371,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["arena/sweep_result.png"],
-                "roi": [540, 30, 870, 470]
+                "roi": [585, 50, 790, 430]
             }
         },
         "action": "DoNothing"
@@ -379,7 +391,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["arena/buy_flag_popup.png"],
-                "roi": [560, 260, 800, 500]
+                "roi": [540, 400, 480, 280]
             }
         },
         "action": "DoNothing"
