@@ -1,5 +1,5 @@
 {
-    // 日常领奖：大厅 → 免费圣约单抽 → 声望 → 邮箱 → 宠物礼物 → 免费宠物领养 → 商店体力。
+    // 日常领奖：大厅 → 免费圣约单抽 → 声望 → 邮箱 → 宠物礼物 → 免费宠物领养 → 商店体力 → 迷宫商店。
     // 前提：简体中文大厅，16:9 横屏，按 1920×1080 坐标识别。
     // 优先复用 HomeFlag。大厅模板未命中时，校验右栏的竞技场、召唤和商店。
     // 各子项结束后由 daily_collect_core 确认回到大厅。
@@ -52,7 +52,19 @@
                 "custom_action_param": {"buy_friendship_energy": true, "buy_friendship_flag": false, "buy_conquest_energy": true}
             }
         },
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyCollectLabyrinthShop"],
         "on_error": ["DailyShopNavError"]
+    },
+    "DailyCollectLabyrinthShop": {
+        "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
+        "action": "DoNothing",
+        "next": ["LabyrinthShop"],
+        "timeout": 8000,
+        "on_error": ["DailyCollectLabyrinthError"]
+    },
+    "DailyCollectLabyrinthError": {
+        "action": "DoNothing",
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">迷宫商店未能确认返回大厅</span>"}
     },
     "NetRecoverDailyTitle": {
         "recognition": {
