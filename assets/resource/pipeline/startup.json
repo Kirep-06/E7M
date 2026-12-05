@@ -58,7 +58,7 @@
                 "package": "com.stove.epic7.google"
             }
         },
-        "rate_limit": 300,
+        "rate_limit": 600,
         "timeout": 120000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
@@ -277,7 +277,7 @@
     // 冷却结束后继续等待主页，协议或标题仍可见时才补点。
     "WaitHomeAfterLogin": {
         "action": "DoNothing",
-        "rate_limit": 300,
+        "rate_limit": 600,
         "timeout": 60000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",

@@ -2,7 +2,7 @@
 
 ## 安装与首次运行
 
-需要 Android 10 或更新版本，并安装亚服简体中文《第七史诗》（`com.stove.epic7.google`）。APK 支持 `arm64-v8a` 和 `x86_64`。先打开游戏并完成账号登录。
+需要 Android 10 或更新版本，并安装亚服简体中文《第七史诗》（`com.stove.epic7.google`）。APK 默认仅构建 `arm64-v8a` 架构（适配主流 64 位安卓真机以减小安装包体积）。先打开游戏并完成账号登录。
 
 1. 在仓库的 **Releases** 下载并安装签名版 `M7A-android-<版本标签>.apk`。测试时也可以在 **Actions → Build Android APK** 的运行详情下载 `M7A-Android-debug`，解压后安装其中的 APK。首次侧载时，系统可能要求给文件管理器授予「安装未知应用」权限。
 2. 安装并打开 Shizuku。Android 11 及以上可在开发者选项开启「USB 调试」和「无线调试」，在 Shizuku 点「配对」，用系统无线调试中的配对码完成配对，再回 Shizuku 点「启动」。Android 10 用 USB 调试连接电脑，执行 Shizuku 显示的启动命令。非 Root 启动需要在每次重启后重新启动 Shizuku。详见 [Shizuku 官方指南](https://shizuku.rikka.app/zh_Hans/guide/setup/)。
@@ -74,7 +74,7 @@ m7a="$PWD"
 cd ../MaaFwApp
 python scripts/setup_maa_framework.py --tag v5.15.0
 python scripts/build_agent_bundle.py --out "$M7A_ANDROID_AGENT_DIST" \
-  --core-tag 3.13.15-maafw5.15.0 --abi arm64-v8a --abi x86_64
+  --core-tag 3.13.15-maafw5.15.0 --abi arm64-v8a
 python "$m7a/android/build_opencv.py" --agent-dist "$M7A_ANDROID_AGENT_DIST" \
   --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
 ./gradlew :app:assembleDebug :app:assembleRelease

@@ -1,3 +1,4 @@
+import gc
 import json
 import random
 import re
@@ -425,43 +426,6 @@ class NetReloginToHome(CustomAction):
         param = _parse_param(argv.custom_action_param)
         max_retries = max(1, int(param.get("max_retries", 3)))
         return _relogin_to_home(context, max_retries=max_retries)
-
-
-# ============================================================
-# click_screen_center
-# ============================================================
-
-@AgentServer.custom_action("click_screen_center")
-class ClickScreenCenter(CustomAction):
-    """点击屏幕正中间位置。"""
-
-    DEFAULT_CENTER_X = 960
-    DEFAULT_CENTER_Y = 540
-
-    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
-        param = _parse_param(argv.custom_action_param)
-        offset_x = param.get("offset_x", 0)
-        offset_y = param.get("offset_y", 0)
-        post_delay = param.get("post_delay", 1000)
-
-        tx = self.DEFAULT_CENTER_X + offset_x
-        ty = self.DEFAULT_CENTER_Y + offset_y
-        print(f"[ClickScreenCenter] 点击 ({tx}, {ty})")
-
-        if context.tasker.stopping:
-            return False
-        click_job = context.tasker.controller.post_click(tx, ty).wait()
-        if not click_job.succeeded:
-            return False
-
-        remaining_ms = post_delay
-        while remaining_ms > 0:
-            if context.tasker.stopping:
-                return False
-            interval_ms = min(100, remaining_ms)
-            time.sleep(interval_ms / 1000.0)
-            remaining_ms -= interval_ms
-        return not context.tasker.stopping
 
 
 # ============================================================
@@ -1161,6 +1125,12 @@ class SanctuaryCore(CustomAction):
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
             print(f"[Sanctuary] 页面恢复或操作失败：{exc}")
             return False
+        finally:
+            if getattr(self, "_frames", None) is not None:
+                self._frames.clear()
+            self._frames = None
+            self._net_guard = None
+            gc.collect()
 
     def _enter_sanctuary(self, context: Context) -> bool:
         deadline = time.monotonic() + 15
@@ -1354,6 +1324,12 @@ class GuildCore(CustomAction):
             else:
                 print(f"[Guild] 页面恢复或操作失败：{exc}")
             return False
+        finally:
+            if getattr(self, "_frames", None) is not None:
+                self._frames.clear()
+            self._frames = None
+            self._net_guard = None
+            gc.collect()
 
     def _enter_guild(self, context: Context) -> bool:
         menu_opened = False
@@ -1797,6 +1773,12 @@ class DailyCollectCore(CustomAction):
                 print(self._summon_pending.log())
             print(f"[DailyCollect] 页面恢复或操作失败：{exc}")
             return False
+        finally:
+            if getattr(self, "_frames", None) is not None:
+                self._frames.clear()
+            self._frames = None
+            self._net_guard = None
+            gc.collect()
         return not context.tasker.stopping
 
     def _wait_for(self, context: Context, node: str, timeout: float, *, click=False):

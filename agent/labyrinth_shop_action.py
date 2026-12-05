@@ -1,3 +1,4 @@
+import gc
 import re
 import time
 
@@ -144,6 +145,10 @@ class LabyrinthShop(CustomAction):
                 home = False
             else:
                 home = self.exit_home()
+            self.pre_teleport_crop = None
+            self.auto_battle = None
+            self.context = None
+            gc.collect()
         if self.blocked:
             print('[LabyrinthShop] ' + self.blocked)
         elif self.limit:

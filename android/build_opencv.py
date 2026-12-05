@@ -208,7 +208,7 @@ def main():
     parser.add_argument("--abi", choices=CPYTHON_ARCHIVES, action="append")
     parser.add_argument("--preflight-only", action="store_true", help="verify download URLs without building")
     args = parser.parse_args()
-    abis = args.abi or list(CPYTHON_ARCHIVES)
+    abis = args.abi or ["arm64-v8a"]
     if args.preflight_only:
         preflight_sources(abis)
         return
