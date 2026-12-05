@@ -1,6 +1,7 @@
 """Verify built Android APKs (structure, manifest flags, native ABIs, and optional ADB boot smoke)."""
 
 import argparse
+import io
 from pathlib import Path
 import re
 import subprocess
@@ -22,6 +23,10 @@ def verify_apk_archive(apk_path: Path, aapt2: str | None) -> None:
 
     with zipfile.ZipFile(apk_path) as archive:
         names = archive.namelist()
+        pi_names: list[str] | None = None
+        if "assets/pi.zip" in names:
+            with zipfile.ZipFile(io.BytesIO(archive.read("assets/pi.zip"))) as pi_archive:
+                pi_names = pi_archive.namelist()
 
     if "AndroidManifest.xml" not in names:
         raise ValueError(f"{apk_path.name} is missing AndroidManifest.xml")
@@ -33,10 +38,22 @@ def verify_apk_archive(apk_path: Path, aapt2: str | None) -> None:
         if not any(name.startswith(prefix) and name.endswith(".so") for name in names):
             raise ValueError(f"{apk_path.name} is missing native .so libraries for {abi}")
 
-    if not any(name.startswith("assets/") and name.endswith("/interface.json") or name == "assets/interface.json" for name in names):
-        raise ValueError(f"{apk_path.name} is missing bundled interface.json under assets/")
-    if not any(name.startswith("assets/") and name.endswith("/agent/main.py") or name == "assets/agent/main.py" for name in names):
-        raise ValueError(f"{apk_path.name} is missing bundled agent/main.py under assets/")
+    if pi_names is not None:
+        if "interface.json" not in pi_names:
+            raise ValueError(f"{apk_path.name} is missing interface.json inside assets/pi.zip")
+        if "agent/main.py" not in pi_names:
+            raise ValueError(f"{apk_path.name} is missing agent/main.py inside assets/pi.zip")
+    else:
+        if not any(
+            (name.startswith("assets/") and name.endswith("/interface.json")) or name == "assets/interface.json"
+            for name in names
+        ):
+            raise ValueError(f"{apk_path.name} is missing bundled interface.json under assets/")
+        if not any(
+            (name.startswith("assets/") and name.endswith("/agent/main.py")) or name == "assets/agent/main.py"
+            for name in names
+        ):
+            raise ValueError(f"{apk_path.name} is missing bundled agent/main.py under assets/")
 
     if aapt2:
         result = subprocess.run(
