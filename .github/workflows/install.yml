@@ -377,8 +377,8 @@ jobs:
             apk_name="M7A-android-${RELEASE_TAG}.apk"
             mv android/app-release.apk "$apk_name"
           else
-            apk_name="M7A-android-${RELEASE_TAG}-unsigned.apk"
-            mv android/app-release-unsigned.apk "$apk_name"
+            echo "::error::Signed Release APK (android/app-release.apk) is missing. Refusing to publish an unsigned APK."
+            exit 1
           fi
           test -s "$apk_name"
           sha256sum ./*.zip "./${apk_name}" > SHA256SUMS.txt
