@@ -6,6 +6,8 @@ on:
       - "**"
     paths:
       - ".github/workflows/check.yml"
+      - ".github/workflows/build-android.yml"
+      - "android/**"
       - "assets/**"
       - "agent/**"
       - "tools/**"
@@ -20,6 +22,8 @@ on:
       - "**"
     paths:
       - ".github/workflows/check.yml"
+      - ".github/workflows/build-android.yml"
+      - "android/**"
       - "assets/**"
       - "agent/**"
       - "tools/**"
@@ -85,7 +89,11 @@ jobs:
 
       - name: Check Python Syntax
         run: |
-          python -m py_compile agent/*.py tools/*.py check_resource.py
+          python -m py_compile agent/*.py android/*.py tools/*.py check_resource.py
+
+      - name: Check Android Contract
+        run: |
+          python tools/check_android_contract.py
 
       - name: Validate JSON Schema
         run: |

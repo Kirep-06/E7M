@@ -1,0 +1,103 @@
+"""Verify built Android APKs (structure, manifest flags, native ABIs, and optional ADB boot smoke)."""
+
+import argparse
+from pathlib import Path
+import subprocess
+import time
+import zipfile
+
+
+REQUIRED_ABIS = ("arm64-v8a", "x86_64")
+FATAL_LOGCAT_MARKERS = ("FATAL EXCEPTION", "Permission Denial", "UnsatisfiedLinkError")
+
+
+def verify_apk_archive(apk_path: Path, aapt2: str | None) -> None:
+    if not apk_path.is_file():
+        raise FileNotFoundError(f"APK not found: {apk_path}")
+
+    with zipfile.ZipFile(apk_path) as archive:
+        names = archive.namelist()
+
+    if "AndroidManifest.xml" not in names:
+        raise ValueError(f"{apk_path.name} is missing AndroidManifest.xml")
+    if not any(name.startswith("classes") and name.endswith(".dex") for name in names):
+        raise ValueError(f"{apk_path.name} is missing DEX bytecode")
+
+    for abi in REQUIRED_ABIS:
+        prefix = f"lib/{abi}/"
+        if not any(name.startswith(prefix) and name.endswith(".so") for name in names):
+            raise ValueError(f"{apk_path.name} is missing native .so libraries for {abi}")
+
+    if not any(name.startswith("assets/") and name.endswith("/interface.json") or name == "assets/interface.json" for name in names):
+        raise ValueError(f"{apk_path.name} is missing bundled interface.json under assets/")
+    if not any(name.startswith("assets/") and name.endswith("/agent/main.py") or name == "assets/agent/main.py" for name in names):
+        raise ValueError(f"{apk_path.name} is missing bundled agent/main.py under assets/")
+
+    if aapt2:
+        result = subprocess.run(
+            [aapt2, "dump", "xmltree", str(apk_path), "--file", "AndroidManifest.xml"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+        )
+        if "requestLegacyExternalStorage" not in result.stdout:
+            raise ValueError(f"{apk_path.name} is missing requestLegacyExternalStorage in AndroidManifest.xml")
+
+    print(f"[OK] Verified APK structure: {apk_path.name} ({apk_path.stat().st_size} bytes)", flush=True)
+
+
+def run_adb_smoke(apk_path: Path, adb: str, serial: str, package_name: str, wait_seconds: int) -> None:
+    base = [adb, "-s", serial]
+    subprocess.run([*base, "install", "-r", "-d", str(apk_path)], check=True)
+    subprocess.run([*base, "logcat", "-c"], check=True)
+    subprocess.run(
+        [*base, "shell", "monkey", "-p", package_name, "-c", "android.intent.category.LAUNCHER", "1"],
+        check=True,
+    )
+    time.sleep(wait_seconds)
+
+    pid_check = subprocess.run(
+        [*base, "shell", "pidof", package_name],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if pid_check.returncode != 0 or not pid_check.stdout.strip():
+        raise RuntimeError(f"App process {package_name} is not running after {wait_seconds}s")
+
+    logs = subprocess.run(
+        [*base, "logcat", "-d", "-v", "time"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
+    for marker in FATAL_LOGCAT_MARKERS:
+        if marker in logs.stdout and package_name in logs.stdout:
+            raise RuntimeError(f"Detected {marker} in logcat for {package_name}")
+
+    print(f"[OK] ADB boot smoke passed for {apk_path.name} ({package_name})", flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apks", nargs="+", type=Path, help="APK paths to verify")
+    parser.add_argument("--aapt2", help="path to aapt2 binary for AndroidManifest inspection")
+    parser.add_argument("--adb", default="adb", help="path to adb binary")
+    parser.add_argument("--adb-serial", help="optional connected device/emulator serial for install+boot smoke")
+    parser.add_argument("--package-name", default="com.aliothmoon.maafw", help="Android package name for ADB smoke")
+    parser.add_argument("--wait-seconds", type=int, default=5, help="seconds to wait before checking process survival")
+    args = parser.parse_args()
+
+    for apk in args.apks:
+        verify_apk_archive(apk, args.aapt2)
+        if args.adb_serial:
+            run_adb_smoke(apk, args.adb, args.adb_serial, args.package_name, args.wait_seconds)
+
+
+if __name__ == "__main__":
+    main()

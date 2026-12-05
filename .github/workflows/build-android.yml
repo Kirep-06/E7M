@@ -2,6 +2,12 @@ name: Build Android APK
 
 on:
   workflow_call:
+    inputs:
+      require_signing:
+        description: "Fail immediately if Android release signing secrets are incomplete"
+        type: boolean
+        required: false
+        default: false
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -28,12 +34,29 @@ env:
   PI_PROFILE: ${{ github.workspace }}/android/pi-profile.yaml
   M7A_ANDROID_ASSETS: ${{ github.workspace }}/android-bundle
   M7A_ANDROID_AGENT_DIST: ${{ github.workspace }}/android-agent-dist
+  M7A_ANDROID_DOWNLOADS: ${{ github.workspace }}/android-downloads
 
 jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
+      - name: Validate Android signing secrets
+        if: ${{ inputs.require_signing }}
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" ||
+                -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "::error::Release build requires all 4 Android signing secrets."
+            exit 1
+          fi
+
       - name: Check out M7A
         uses: actions/checkout@v4
         with:
@@ -73,6 +96,13 @@ jobs:
         run: |
           sdkmanager --install "platforms;android-37.0" "build-tools;$BUILD_TOOLS_VERSION" \
             "ndk;$BUILD_NDK_VERSION" "cmake;3.22.1"
+          sdkmanager --version
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
+          test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign"
+          test -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2"
+          test -f "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION/build/cmake/android.toolchain.cmake"
+          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
           ninja --version
 
       - name: Prepare M7A assets and version
@@ -82,21 +112,39 @@ jobs:
           printf 'BUILD_VERSION_NAME=%s\nBUILD_VERSION_CODE=%s\n' \
             "$version" "$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
           python -m pip install json-with-comments
+          python tools/check_android_contract.py --maafwapp-dir MaaFwApp
           python tools/prepare_android_bundle.py "$M7A_ANDROID_ASSETS" --version "$version"
 
           git -C MaaFwApp apply "$GITHUB_WORKSPACE/android/maafwapp-build.patch" \
             "$GITHUB_WORKSPACE/android/maafwapp-resolution.patch"
 
-      - name: Build Android native dependencies and Agent runtime
+      - name: Cache Android native runtime
+        id: agent-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.M7A_ANDROID_AGENT_DIST }}
+            ${{ env.M7A_ANDROID_DOWNLOADS }}
+          key: android-agent-v1-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', '.github/workflows/build-android.yml') }}
+
+      - name: Setup MaaFramework for Android
+        working-directory: MaaFwApp
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/setup_maa_framework.py --tag "$MAAFW_VERSION"
+
+      - name: Build Android Agent runtime and OpenCV
+        if: ${{ steps.agent-cache.outputs.cache-hit != 'true' }}
         working-directory: MaaFwApp
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python scripts/setup_maa_framework.py --tag "$MAAFW_VERSION"
+          python "$GITHUB_WORKSPACE/android/build_opencv.py" --preflight-only
           python scripts/build_agent_bundle.py --out "$M7A_ANDROID_AGENT_DIST" \
             --core-tag "$AGENT_CORE_VERSION" --abi arm64-v8a --abi x86_64
           python "$GITHUB_WORKSPACE/android/build_opencv.py" --agent-dist "$M7A_ANDROID_AGENT_DIST" \
-            --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+            --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake" \
+            --download-dir "$M7A_ANDROID_DOWNLOADS"
 
       - name: Assemble Debug and Release
         working-directory: MaaFwApp
@@ -117,6 +165,10 @@ jobs:
 
           if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" ||
                 -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            if [[ "${{ inputs.require_signing }}" == "true" ]]; then
+              echo "::error::Android signing secrets are incomplete for release build."
+              exit 1
+            fi
             echo "::warning::Android signing secrets are incomplete. Uploading an unsigned Release APK."
             cp "$unsigned_apk" "$apk_dir/app-release-unsigned.apk"
             exit 0
@@ -134,6 +186,15 @@ jobs:
             --out "$signing_dir/app-release.apk" "$signing_dir/aligned.apk"
           "$build_tools/apksigner" verify "$signing_dir/app-release.apk"
           mv "$signing_dir/app-release.apk" "$apk_dir/app-release.apk"
+
+      - name: Verify Debug and Release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/verify_android_apk.py \
+            --aapt2 "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" \
+            MaaFwApp/app/build/outputs/apk/debug/*.apk \
+            "$RUNNER_TEMP/m7a-release-apk/"*.apk
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
