@@ -284,6 +284,8 @@ jobs:
     needs: [check, meta]
     if: ${{ needs.meta.outputs.is_release == 'true' || inputs.build_android }}
     uses: ./.github/workflows/build-android.yml
+    with:
+      require_signing: ${{ needs.meta.outputs.is_release == 'true' }}
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

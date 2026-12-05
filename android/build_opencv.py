@@ -14,6 +14,10 @@ from pathlib import Path, PurePosixPath
 
 OPENCV_VERSION = "4.14.0"
 OPENCV_DIGEST = "ee8fb9b30eb60850431b4656447080e3737b56e45719c92b67f245950609f86e"
+OPENCV_URLS = (
+    f"https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/{OPENCV_VERSION}",
+    f"https://github.com/opencv/opencv/archive/refs/tags/{OPENCV_VERSION}.tar.gz",
+)
 CPYTHON_VERSION = "3.13.15"
 CPYTHON_ARCHIVES = {
     "arm64-v8a": (
@@ -25,6 +29,54 @@ CPYTHON_ARCHIVES = {
         "2096ecd6e180274ad1637cf140f7d6c2a160fe5ef9bfb47fd318e3d963f2d929",
     ),
 }
+MAVEN_HOSTS = ("https://repo.maven.apache.org", "https://repo1.maven.org")
+RETRYABLE_HTTP_CODES = (404, 405, 408, 429, 500, 502, 503, 504)
+
+
+def cpython_sdk_spec(abi):
+    machine, digest = CPYTHON_ARCHIVES[abi]
+    archive_name = f"python-{CPYTHON_VERSION}-{machine}-linux-android.tar.gz"
+    sdk_path = f"/maven2/com/chaquo/python/python/{CPYTHON_VERSION}/{archive_name}"
+    urls = tuple(f"{host}{sdk_path}" for host in MAVEN_HOSTS)
+    return archive_name, digest, urls
+
+
+def probe_url(url, timeout=20):
+    for method, headers in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
+        request = urllib.request.Request(url, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            if method == "HEAD" and error.code == 405:
+                continue
+            raise
+    raise RuntimeError(f"Failed to probe {url}")
+
+
+def preflight_sources(abis):
+    targets = [(f"OpenCV {OPENCV_VERSION}", OPENCV_URLS)]
+    for abi in abis:
+        _, _, urls = cpython_sdk_spec(abi)
+        targets.append((f"CPython {CPYTHON_VERSION} ({abi})", urls))
+
+    failures = []
+    for label, urls in targets:
+        ok = False
+        errors = []
+        for source_url in urls:
+            try:
+                status = probe_url(source_url)
+                print(f"[OK] {label}: {source_url} (HTTP {status})", flush=True)
+                ok = True
+                break
+            except (urllib.error.URLError, TimeoutError, RuntimeError) as error:
+                errors.append(f"{source_url} -> {error}")
+        if not ok:
+            failures.append(f"{label}: " + "; ".join(errors))
+
+    if failures:
+        raise RuntimeError("Android source preflight failed:\n" + "\n".join(failures))
 
 
 def verify_digest(archive, digest):
@@ -33,12 +85,13 @@ def verify_digest(archive, digest):
             raise ValueError(f"SHA-256 mismatch for {archive}. Delete it and retry.")
 
 
-def unpack(url, directory, digest, downloads, archive_name, subtree=None, *, mirror=None):
+def unpack(urls, directory, digest, downloads, archive_name, subtree=None):
     archive = downloads / archive_name
     if archive.is_file():
         verify_digest(archive, digest)
     else:
-        urls = (url, mirror) if mirror else (url,)
+        if isinstance(urls, str):
+            urls = (urls,)
         with tempfile.TemporaryDirectory(prefix=".download-", dir=downloads) as temp:
             partial = Path(temp) / archive_name
             for source_url in urls:
@@ -49,9 +102,9 @@ def unpack(url, directory, digest, downloads, archive_name, subtree=None, *, mir
                 except (urllib.error.URLError, TimeoutError) as error:
                     if source_url == urls[-1]:
                         raise
-                    if isinstance(error, urllib.error.HTTPError) and error.code not in (404, 408, 429, 500, 502, 503, 504):
+                    if isinstance(error, urllib.error.HTTPError) and error.code not in RETRYABLE_HTTP_CODES:
                         raise
-                    print(f"Download failed: {error}. Trying the Maven Central mirror.", flush=True)
+                    print(f"Download failed: {error}. Trying fallback mirror.", flush=True)
                     continue
                 verify_digest(partial, digest)
                 partial.replace(archive)
@@ -73,19 +126,16 @@ def build_binding(source, work, bundle, abi, toolchain, cmake, downloads):
 
     # The prebuilt core supplies the target library and NumPy headers. It strips
     # CPython headers, so use the matching Android headers from Chaquopy.
-    machine, digest = CPYTHON_ARCHIVES[abi]
+    sdk_archive, digest, sdk_urls = cpython_sdk_spec(abi)
     cpython_sdk = work / f"python-{abi}"
     include_path = PurePosixPath("prefix/include/python3.13")
-    sdk_archive = f"python-{CPYTHON_VERSION}-{machine}-linux-android.tar.gz"
-    sdk_path = f"/maven2/com/chaquo/python/python/{CPYTHON_VERSION}/{sdk_archive}"
     unpack(
-        f"https://repo.maven.apache.org{sdk_path}",
+        sdk_urls,
         cpython_sdk,
         digest,
         downloads,
         sdk_archive,
         include_path,
-        mirror=f"https://repo1.maven.org{sdk_path}",
     )
     python_headers = cpython_sdk / include_path
     python_library = bundle / "prefix/lib/libpython3.13.so"
@@ -151,12 +201,19 @@ def build_binding(source, work, bundle, abi, toolchain, cmake, downloads):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--agent-dist", type=Path, required=True)
-    parser.add_argument("--ndk", type=Path, required=True)
+    parser.add_argument("--agent-dist", type=Path)
+    parser.add_argument("--ndk", type=Path)
     parser.add_argument("--cmake", default="cmake")
     parser.add_argument("--download-dir", type=Path, help="reuse verified source archives in this directory")
     parser.add_argument("--abi", choices=CPYTHON_ARCHIVES, action="append")
+    parser.add_argument("--preflight-only", action="store_true", help="verify download URLs without building")
     args = parser.parse_args()
+    abis = args.abi or list(CPYTHON_ARCHIVES)
+    if args.preflight_only:
+        preflight_sources(abis)
+        return
+    if not args.agent_dist or not args.ndk:
+        parser.error("--agent-dist and --ndk are required unless --preflight-only is set")
     toolchain = args.ndk.resolve() / "build/cmake/android.toolchain.cmake"
     if not toolchain.is_file():
         parser.error(f"Android NDK toolchain not found at {toolchain}")
@@ -167,7 +224,7 @@ def main():
         downloads = args.download_dir or (work / "downloads")
         downloads.mkdir(parents=True, exist_ok=True)
         unpack(
-            f"https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/{OPENCV_VERSION}",
+            OPENCV_URLS,
             sources,
             OPENCV_DIGEST,
             downloads,
@@ -182,7 +239,7 @@ def main():
         if config.count(guard) != 1:
             raise ValueError("Unexpected OpenCV Python build guard")
         python_cmake.write_text(config.replace(guard, "if(APPLE_FRAMEWORK OR WINRT)"), encoding="utf-8")
-        for abi in args.abi or CPYTHON_ARCHIVES:
+        for abi in abis:
             bundle = args.agent_dist.resolve() / abi / "bundle"
             build_binding(source, work, bundle, abi, toolchain, args.cmake, downloads)
 
