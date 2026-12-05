@@ -29,6 +29,14 @@
                 "./resource",
                 "./resource_cn"
             ]
+        },
+        {
+            "name": "国服 B站（简体中文）",
+            "path": [
+                "./resource",
+                "./resource_cn",
+                "./resource_bili"
+            ]
         }
     ],
 
