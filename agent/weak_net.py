@@ -77,7 +77,14 @@ class FrameSession(Session):
         self._action_error = action_error
 
     def capture(self):
-        self._frame = super().capture()
+        self._frame = None
+        try:
+            job = self.context.tasker.controller.post_screencap().wait()
+            # 截图失败时 Maa 的 get() 仍可能返回上一次缓存图像。
+            image = job.get() if job.succeeded else None
+        except RuntimeError:
+            image = None
+        self._frame = Frame(image, time.monotonic(), self.generation)
         return self._frame
 
     def is_current(self, frame):

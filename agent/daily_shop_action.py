@@ -2,11 +2,13 @@ import re
 import time
 from functools import cached_property
 
+import cv2
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from my_action import _click_box, _parse_param, _screencap
+from my_action import _ControllerActionFailed, _NeedReenterHome, _NetGuard, _NetRecoveryFailed, _parse_param
+from weak_net import FrameSession, OperationStatus, PendingOperation
 
 
 POLL_INTERVAL = 0.12
@@ -28,9 +30,10 @@ def _clean(text):
 
 
 class _ShopFrame:
-    def __init__(self, context, image):
-        self.context = context
-        self.image = image
+    def __init__(self, screen, frame):
+        self.screen = screen
+        self.frame = frame
+        self.image = frame.image
         self._results = {}
 
     def _recognize(self, node, roi=None):
@@ -39,7 +42,7 @@ class _ShopFrame:
             override = {}
             if roi is not None:
                 override[node] = {"recognition": {"type": "OCR", "param": {"roi": roi}}}
-            self._results[key] = self.context.run_recognition(node, self.image, override)
+            self._results[key] = self.screen.recognize(self.frame, node, override)
         return self._results[key]
 
     def visible(self, node):
@@ -95,19 +98,21 @@ class _ShopFrame:
 
     @cached_property
     def network_popup(self):
-        if self.visible("OCR_NetSystemErrorPopup"):
-            return "NetHandleSystemPopup"
-        if self.visible("OCR_NetInGameDisconnect"):
-            return "NetHandleInGamePopup"
-        return None
+        return self.visible("OCR_NetSystemErrorPopup") or self.visible("OCR_NetInGameDisconnect")
+
+    def click(self, box):
+        self.screen.click_box(self.frame, box)
+
+    def list_image(self):
+        return cv2.resize(self.image[220:970, 460:1900], (144, 75), interpolation=cv2.INTER_AREA)
 
 
-def _frames(context, timeout):
+def _frames(screen, timeout):
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and not context.tasker.stopping:
-        image = _screencap(context)
-        if image is not None and not context.tasker.stopping:
-            yield _ShopFrame(context, image)
+    while time.monotonic() < deadline and not screen.context.tasker.stopping:
+        frame = screen.capture()
+        if screen.is_current(frame) and not screen.context.tasker.stopping:
+            yield _ShopFrame(screen, frame)
         time.sleep(POLL_INTERVAL)
 
 
@@ -146,14 +151,36 @@ def _card(frame, name, row, limit):
 @AgentServer.custom_action("daily_shop_core")
 class DailyShopCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
-        params = _parse_param(argv.custom_action_param)
+        return _DailyShopRun(context).run(_parse_param(argv.custom_action_param))
+
+
+class _DailyShopRun:
+    def __init__(self, context):
+        self.screen = FrameSession(context, _ControllerActionFailed)
+        self.net_guard = _NetGuard()
+        self.pending = None
+
+    def run(self, params):
+        context = self.screen.context
         try:
             completed = self._shop(context, params)
-        finally:
+            if self.pending is not None or context.tasker.stopping:
+                return False
             home = self._back_to_home(context)
             if not home and not context.tasker.stopping:
                 print("[DailyShop] 未能确认已返回大厅")
-        return completed and home and not context.tasker.stopping
+            return completed and home and not context.tasker.stopping
+        except (_ControllerActionFailed, _NeedReenterHome, _NetRecoveryFailed) as exc:
+            print(f"[DailyShop] 动作或网络恢复失败：{exc}")
+            return False
+        finally:
+            if self.pending is not None:
+                print(self.pending.log())
+
+    def _recover(self, frame):
+        if self.pending is not None:
+            return False
+        return self.screen.recover(frame.frame, self.net_guard.check_or_raise)
 
     def _shop(self, context, params):
         for label, section, tab_label, tab, currency, balance_roi, items in SHOP_SECTIONS:
@@ -176,48 +203,75 @@ class DailyShopCore(CustomAction):
     def _switch_section(self, context, section, tab_label, tab):
         section_clicked = False
         tab_clicked = False
-        network_handled = False
-        for frame in _frames(context, 4.0):
+        for frame in _frames(self.screen, 4.0):
+            if frame.network_popup or frame.back is None:
+                if self._recover(frame):
+                    section_clicked = tab_clicked = False
+                continue
             if frame.active(tab):
                 return frame
-            if frame.back is None:
-                if frame.network_popup and not network_handled and not context.tasker.stopping:
-                    context.run_task(frame.network_popup)
-                    network_handled = True
-                continue
             if not section_clicked:
                 box = frame.word_box("Section", section)
                 if box is not None and not context.tasker.stopping:
-                    _click_box(context, box)
+                    frame.click(box)
                     section_clicked = True
             elif not tab_clicked:
                 box = frame.word_box("Tab", tab_label)
                 if box is not None and not context.tasker.stopping:
-                    _click_box(context, box)
+                    frame.click(box)
                     tab_clicked = True
         return None
 
-    def _find_card(self, context, frame, tab, name, row, limit):
+    def _find_card(self, frame, tab, name, row, limit):
         # 当前页找不到时向右查看售罄区，每次滑动保留前一屏的一列。
-        for page in range(4):
-            if frame is not None and frame.active(tab):
+        if frame is not None:
+            for current in _frames(self.screen, 0.65):
+                if current.network_popup or not current.active(tab):
+                    self._recover(current)
+                    return None, None
+                frame = current
                 card = _card(frame, name, row, limit)
                 if card is not None:
                     return frame, card
-            for frame in _frames(context, 0.65):
-                if frame.active(tab):
-                    card = _card(frame, name, row, limit)
-                    if card is not None:
-                        return frame, card
-            if page == 3 or context.tasker.stopping or frame is None or not frame.active(tab):
+        for page in range(4):
+            if frame is not None and frame.active(tab) and not frame.network_popup:
+                card = _card(frame, name, row, limit)
+                if card is not None:
+                    return frame, card
+            if page == 3 or frame is None or not frame.active(tab) or frame.network_popup:
                 break
-            if not context.tasker.controller.post_swipe(1730, 684, 540, 684, 450).wait().succeeded:
-                break
-            frame = None
+            frame = self._scroll(frame, tab)
         return None, None
 
+    def _scroll(self, frame, tab):
+        before = frame.list_image()
+        if not self.screen.swipe(frame.frame, 1730, 684, 540, 684, 450):
+            raise _ControllerActionFailed("商店滑动未确认发送成功")
+        stable = None
+        stable_since = None
+        for current in _frames(self.screen, 3.0):
+            if current.network_popup or not current.active(tab):
+                stable = None
+                if self._recover(current) or current.network_popup:
+                    return None
+                continue
+            sample = current.list_image()
+            if self._list_delta(before, sample) < 4.0:
+                stable = None
+                continue
+            if stable is None or self._list_delta(stable, sample) > 1.0:
+                stable = sample
+                stable_since = current.frame.captured_at
+            elif current.frame.captured_at - stable_since >= 0.36:
+                return current
+        return None
+
+    @staticmethod
+    def _list_delta(first, second):
+        return float(cv2.absdiff(first, second).mean())
+
     def _buy_item(self, context, label, tab, currency, balance_roi, name, row, limit, price_limit, frame):
-        current, card = self._find_card(context, frame, tab, name, row, limit)
+        current, card = self._find_card(frame, tab, name, row, limit)
         if card is None or context.tasker.stopping:
             print(f"[DailyShop] {label}·{name}无法核对商品与每日次数")
             return None
@@ -237,8 +291,8 @@ class DailyShopCore(CustomAction):
 
         if context.tasker.stopping:
             return None
-        _click_box(context, box)
-        result = self._confirm_purchase(context, currency, name, remaining, quantity, unit_price)
+        current.click(box)
+        result = self._confirm_purchase(context, currency, name, remaining, quantity, unit_price, balance)
         if result is None:
             print(f"[DailyShop] {label}·{name}购买确认失败")
             return None
@@ -249,6 +303,8 @@ class DailyShopCore(CustomAction):
             print(f"[DailyShop] {label}·{name}未能核对购买后的余额")
             return None
         if result:
+            self.pending.status = OperationStatus.CONFIRMED
+            self.pending = None
             print(f"[DailyShop] {label}·{name}购买 {quantity} 份，花费 {quantity * unit_price} 点")
             if outcome:
                 print(f"[DailyShop] {label}·{name}剩余 {outcome} 份因点数不足跳过")
@@ -256,17 +312,20 @@ class DailyShopCore(CustomAction):
             print(f"[DailyShop] {label}·{name}已达上限或点数不足")
         return fresh
 
-    def _confirm_purchase(self, context, currency, name, remaining, quantity, unit_price):
+    def _confirm_purchase(self, context, currency, name, remaining, quantity, unit_price, balance):
         adjusted = False
-        for frame in _frames(context, 3.5):
+        for frame in _frames(self.screen, 3.5):
+            if frame.network_popup:
+                self._recover(frame)
+                return None
             if not frame.purchase_dialog:
-                if frame.network_popup:
-                    return None
                 if frame.words("Notice"):
                     close = frame.cancel or frame.box("OCR_DailyShopNoticeClose")
                     if close is not None and not context.tasker.stopping:
-                        _click_box(context, close)
+                        frame.click(close)
                         return False
+                if self._recover(frame):
+                    return None
                 continue
             confirm = frame.word_box("Buttons", "购买")
             cancel = frame.cancel
@@ -294,55 +353,65 @@ class DailyShopCore(CustomAction):
                         continue
                     control = frame.word_box("QuantityControls", "最多" if quantity == total else "+1")
                     if control is not None and not context.tasker.stopping:
-                        _click_box(context, control)
+                        frame.click(control)
                         adjusted = True
                     continue
             elif quantity != 1 or y > 818:
                 continue
             if price == quantity * unit_price and not context.tasker.stopping:
-                _click_box(context, confirm)
+                self.pending = PendingOperation("日常商店购买", name, currency, quantity, price,
+                                                before={"余额": balance, "剩余次数": remaining}, phase="购买确认")
+                frame.click(confirm)
+                self.pending.phase = "等待余额核对"
                 return True
         return None
 
     def _wait_for_result(self, context, tab, balance_roi, expected_balance):
         reward_closed = False
-        for frame in _frames(context, 4.0):
-            if frame.active(tab):
-                if expected_balance is None or frame.balance(balance_roi) == expected_balance:
+        for frame in _frames(self.screen, 4.0):
+            if frame.network_popup:
+                return None
+            if not frame.purchase_dialog and frame.active(tab):
+                if expected_balance is None:
+                    return frame
+                balance = frame.balance(balance_roi)
+                if balance is not None and self.pending is not None:
+                    self.pending.evidence["最新余额"] = balance
+                if balance == expected_balance:
                     return frame
             elif not reward_closed and frame.visible("OCR_DailyShopRewardTitle"):
                 close = frame.box("OCR_DailyShopRewardClose")
                 if close is not None and not context.tasker.stopping:
-                    _click_box(context, close)
+                    if self.pending is not None:
+                        self.pending.evidence["奖励弹窗"] = True
+                    frame.click(close)
                     reward_closed = True
-            elif frame.network_popup:
-                return None
         return None
 
     def _back_to_home(self, context):
         back_clicked = False
-        network_handled = False
-        for frame in _frames(context, 5.0):
+        for frame in _frames(self.screen, 5.0):
             if context.tasker.stopping:
                 return False
+            if frame.network_popup:
+                if self._recover(frame):
+                    back_clicked = False
+                continue
             if frame.back is not None and frame.visible("DailyShopRun"):
                 if not back_clicked:
-                    _click_box(context, frame.back)
+                    frame.click(frame.back)
                     back_clicked = True
                 continue
             if frame.visible("HomeFlag") and not frame.visible("OCR_DailyHomeOverlay"):
                 return True
-            if frame.network_popup and not network_handled:
-                context.run_task(frame.network_popup)
-                network_handled = True
-            elif frame.cancel is not None:
-                _click_box(context, frame.cancel)
+            if frame.cancel is not None:
+                frame.click(frame.cancel)
             elif frame.visible("OCR_DailyShopRewardTitle"):
                 close = frame.box("OCR_DailyShopRewardClose")
                 if close is not None:
-                    _click_box(context, close)
+                    frame.click(close)
             elif frame.words("Notice"):
                 close = frame.box("OCR_DailyShopNoticeClose")
                 if close is not None:
-                    _click_box(context, close)
+                    frame.click(close)
         return False
