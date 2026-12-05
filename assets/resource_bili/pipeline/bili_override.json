@@ -1,0 +1,25 @@
+{
+    "LaunchGame": {
+        "action": {
+            "type": "StartApp",
+            "param": {
+                "package": "com.zlongame.cn.epicseven.bilibili"
+            }
+        },
+        "rate_limit": 300,
+        "timeout": 120000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "WaitAnnouncement",
+            "CheckFriendPoints",
+            "[JumpBack]CloseLobbyClickClose",
+            "HomeFlag",
+            "WaitStartTitle",
+            "WaitAgreement"
+        ],
+        "on_error": [
+            "LaunchGameFailed"
+        ]
+    }
+}
