@@ -35,9 +35,14 @@ try {
     $interface = Get-Content -LiteralPath (Join-Path $appDir 'interface.json') -Raw | ConvertFrom-Json
     if ($interface.agent.child_exec -ne 'cmd.exe' -or
         ($interface.agent.child_args -join '|') -ne '/d|/c|.\agent\launch-windows.cmd' -or
-        -not (Test-Path -LiteralPath (Join-Path $appDir 'agent\launch-windows.cmd') -PathType Leaf) -or
-        @($interface.task).Count -ne 1 -or $interface.task[0].entry -ne 'SecretShop') {
-        throw 'The package has an unexpected Windows Agent entry point or list of public tasks.'
+        -not (Test-Path -LiteralPath (Join-Path $appDir 'agent\launch-windows.cmd') -PathType Leaf)) {
+        throw 'The package has an unexpected Windows Agent entry point.'
+    }
+    $projectInterface = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\assets\interface.json') -Raw | ConvertFrom-Json
+    $expectedTasks = @($projectInterface.task | ForEach-Object { $_.entry })
+    $packagedTasks = @($interface.task | ForEach-Object { $_.entry })
+    if ($expectedTasks.Count -eq 0 -or ($packagedTasks -join '|') -cne ($expectedTasks -join '|')) {
+        throw 'The package public task entries differ from assets/interface.json.'
     }
 
     $missing = Join-Path $scratch 'missing-runtime'
