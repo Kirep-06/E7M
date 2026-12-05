@@ -103,10 +103,11 @@ def frames(context, seconds, interval=0.08):
 
 
 def click(context, box):
-    if box is not None and not context.tasker.stopping:
-        _click_box(context, box)
-        return True
-    return False
+    if box is None or context.tasker.stopping:
+        return False
+    cx = int(box[0] + box[2] // 2)
+    cy = int(box[1] + box[3] // 2)
+    return bool(context.tasker.controller.post_click(cx, cy).wait().succeeded)
 
 
 @AgentServer.custom_action('labyrinth_shop_core')
@@ -116,7 +117,10 @@ class LabyrinthShop(CustomAction):
         self.params = _parse_param(argv.custom_action_param)
         self.blocked = None
         self.entered = self.done = self.limit = self.teleported = self.teleport_armed = self.auto_verified = False
-        self.count = self.scrolls = self.drags = self.walks = 0
+        self.teleport_landed = False
+        self.pre_teleport_crop = None
+        self.last_net_check = 0.0
+        self.count = self.scrolls = self.drags = self.walks = self.net_recoveries = 0
         self.max_purchases = self.params.get('max_purchases', 0)
         if not isinstance(self.max_purchases, int) or isinstance(self.max_purchases, bool) or self.max_purchases < 0:
             self.blocked = 'max_purchases 参数无效'
@@ -137,11 +141,36 @@ class LabyrinthShop(CustomAction):
         if not self.blocked:
             self.blocked = message
 
+    def _handle_network_popup(self, f):
+        """零正常热路径开销的网络弹窗兜底：仅在主态失配且距上次探测 >= 1.5s 时调用；超限即明确失败停止。"""
+        now = time.monotonic()
+        if now - self.last_net_check < 1.5:
+            return None
+        self.last_net_check = now
+        task = None
+        if f.visible('OCR_NetSystemErrorPopup'):
+            task = 'NetHandleSystemPopup'
+        elif f.visible('OCR_NetInGameDisconnect'):
+            task = 'NetHandleInGamePopup'
+        if task is None:
+            return None
+        if self.net_recoveries >= 3:
+            self.fail('网络断线弹窗恢复超限')
+            return 'limit'
+        self.net_recoveries += 1
+        print(f'[LabyrinthShop] 检测到网络波动弹窗，执行 {task}（第 {self.net_recoveries}/3 次）')
+        self.context.run_task(task)
+        return 'handled'
+
     def select_region(self):
         clicked = False
-        for f in frames(self.context, 6):
+        last_seen = time.monotonic()
+        for f in frames(self.context, 8):
+            now = time.monotonic()
             label = f.box('OCR_LabyrinthRegion1')
             selected = f.box('Find_LabyrinthRegionSelected')
+            if label or selected:
+                last_seen = now
             if label and selected:
                 dy = selected[1] + selected[3] / 2 - label[1] - label[3] / 2
                 if 20 <= dy <= 130:
@@ -149,6 +178,13 @@ class LabyrinthShop(CustomAction):
             if label and not clicked:
                 click(self.context, label)
                 clicked = True
+                continue
+            if now - last_seen >= 1.2:
+                net = self._handle_network_popup(f)
+                if net == 'limit':
+                    return False
+                if net == 'handled':
+                    last_seen = time.monotonic()
         self.fail('未能确认选中 1 区域')
         return False
 
@@ -182,21 +218,32 @@ class LabyrinthShop(CustomAction):
     def explore(self):
         acted = None
         last_action = time.monotonic()
+        last_matched = last_action
+        teleport_done_at = 0.0
         w_seen_at = 0.0
         merchant_seen = False
-        for f in frames(self.context, 90):
+        for f in frames(self.context, 95):
             now = time.monotonic()
             # 阶段 1：尚未点击战斗开始，高频热路径优先识别准备战斗页。
             if not self.entered:
                 start = f.box('OCR_LabBattleStart')
                 if start:
+                    last_matched = now
                     click(self.context, start)
                     self.entered = True
                     acted, last_action = 'start', now
                     continue
                 if now - last_action > 1.2 and f.box('OCR_LabyrinthDetail'):
+                    last_matched = now
                     click(self.context, f.box('OCR_LabyrinthDetail'))
                     acted, last_action = 'detail_retry', now
+                    continue
+                if now - last_matched >= 1.2:
+                    net = self._handle_network_popup(f)
+                    if net == 'limit':
+                        break
+                    if net == 'handled':
+                        last_matched = time.monotonic()
                 continue
 
             # 阶段 2：已进迷宫且已传送，高频热路径为商店 / 商人房 / 走廊遇怪 / 房间向西走。
@@ -206,6 +253,7 @@ class LabyrinthShop(CustomAction):
                     return
                 body = f.box('Find_LabMerchantBody')
                 if body:
+                    last_matched = now
                     merchant_seen = True
                     # 刚进商人房首击可能被进房动画吞掉，0.45s 幂等快补点，商店一开即切走。
                     if acted != 'merchant' or now - last_action > 0.45:
@@ -217,10 +265,19 @@ class LabyrinthShop(CustomAction):
                     if now - last_action > 0.45:
                         tag = f.box('OCR_LabMerchant')
                         if tag:
+                            last_matched = now
                             self.context.tasker.controller.post_click(int(tag[0] + tag[2] / 2), int(tag[1] + tag[3] + 120)).wait()
                             acted, last_action = 'merchant', now
+                            continue
+                    if now - last_matched >= 1.5:
+                        net = self._handle_network_popup(f)
+                        if net == 'limit':
+                            break
+                        if net == 'handled':
+                            last_matched = time.monotonic()
                     continue
                 if f.box('Find_LabBattleHourglass') or f.box('Find_LabBattleTurnBar'):
+                    last_matched = now
                     w_seen_at = 0.0
                     # 战斗期间刷新动作计时，避免清怪刚结束回到走廊就误触发左箭头兜底长按。
                     last_action = now
@@ -228,9 +285,18 @@ class LabyrinthShop(CustomAction):
                         acted, last_action = 'auto_battle', now
                     continue
                 if f.box('Find_LabMoraleSmiley'):
-                    # 刚点完传送确认后等待房间切换落稳，避免误点出发房间的 W。
-                    if acted == 'teleport' and now - last_action < 0.9:
-                        continue
+                    last_matched = now
+                    # 传送落地必须由真实状态跃迁证据确认（地图已关闭且画面与出发房间产生明显变化），严禁以超时当切房成功。
+                    if not self.teleport_landed:
+                        if f.box('OCR_LabMapClose'):
+                            continue
+                        cur_center = f.image[260:860, 420:1500]
+                        if self.pre_teleport_crop is not None and cv2.absdiff(self.pre_teleport_crop, cur_center).mean() < 12.0:
+                            if teleport_done_at and now - teleport_done_at > 8.0:
+                                self.fail('传送后未能确认进入目标房间')
+                                break
+                            continue
+                        self.teleport_landed = True
                     # 先确保右上角自动模式 A 开启：开启后点一次 W 即可自动走完整条走廊并清怪直达胡奇。
                     if self._ensure_auto_battle(f, now, acted, last_action):
                         acted, last_action = 'auto_battle', now
@@ -267,21 +333,30 @@ class LabyrinthShop(CustomAction):
                         self.walks += 1
                         acted, last_action = 'walk_left', time.monotonic()
                     continue
+                if now - last_matched >= 1.2:
+                    net = self._handle_network_popup(f)
+                    if net == 'limit':
+                        break
+                    if net == 'handled':
+                        last_matched = time.monotonic()
                 continue
 
             # 阶段 3：刚点出口 pin 等待传送确认框，持续确认直到弹窗真正关闭再置 teleported。
             if self.teleport_armed:
                 if f.teleport_title():
+                    last_matched = now
                     confirm = f.box('Find_LabTeleportConfirmButton') or f.box('OCR_LabDialogConfirm')
                     if confirm and (acted != 'teleport' or now - last_action > 0.7):
                         click(self.context, confirm)
                         acted, last_action = 'teleport', now
                     continue
                 if acted == 'teleport':
-                    # 传送确认弹窗已消失，正式进入传送后阶段。
+                    # 传送确认弹窗已消失，进入传送后阶段并等待真实切房证据。
                     self.teleported = True
                     self.teleport_armed = False
+                    teleport_done_at = now
                     last_action = now
+                    last_matched = now
                     continue
                 cancel = f.box('Find_LabTeleportCancelButton') or f.box('OCR_LabDialogCancel')
                 confirm = f.box('Find_LabTeleportConfirmButton') or f.box('OCR_LabDialogConfirm')
@@ -297,6 +372,7 @@ class LabyrinthShop(CustomAction):
                 self.fail('出现未授权购买弹窗')
                 break
             if f.teleport_title():
+                last_matched = now
                 cancel = f.dialog_cancel()
                 if cancel:
                     click(self.context, cancel)
@@ -309,6 +385,7 @@ class LabyrinthShop(CustomAction):
                 self.fail('遇到真实战斗')
                 break
             if f.box('OCR_LabMapClose'):
+                last_matched = now
                 if acted == 'pin' and now - last_action < 2.5:
                     continue
                 pin = f.box('Find_LabMapPinMerchant')
@@ -340,7 +417,10 @@ class LabyrinthShop(CustomAction):
                     break
                 continue
             if f.box('Find_LabMoraleSmiley'):
+                last_matched = now
                 if not self.teleported and (acted != 'map' or now - last_action > 2.5):
+                    # 开地图前记录出发房间中心画面快照，用于传送后验证是否真正切到新房间。
+                    self.pre_teleport_crop = f.image[260:860, 420:1500].copy()
                     button = f.box('Find_LabMapButton')
                     if button:
                         click(self.context, button)
@@ -354,11 +434,56 @@ class LabyrinthShop(CustomAction):
                 continue
             skip = f.box('OCR_LabSkip')
             if skip and (acted != 'skip' or now - last_action > 2.0):
+                last_matched = now
                 click(self.context, skip)
                 acted, last_action = 'skip', now
                 continue
+            if now - last_matched >= 2.5:
+                net = self._handle_network_popup(f)
+                if net == 'limit':
+                    break
+                if net == 'handled':
+                    last_matched = time.monotonic()
         if not self.blocked and not self.done and not self.limit:
             self.fail('迷宫状态等待超时')
+
+    def _scan_buyable_row(self, frame, button, balance_cached=None):
+        """同帧校验单行商品：亮按钮 + 类别/名称双锁 + 限购 + 行内金币图标 + 价格与余额。"""
+        if not frame.white(button):
+            return None, balance_cached, None
+        cy = int(button[1] + button[3] / 2)
+        if cy + 30 >= 1050:
+            return None, balance_cached, None
+        row_items = frame.words_with_boxes('OCR_LabText', (1000, max(0, cy - 120), 540, 125))
+        if not row_items:
+            return None, balance_cached, None
+        row_items.sort(key=lambda item: item[1][1])
+        cat_texts = [t for t, b in row_items if b[1] + b[3] / 2 < cy - 55]
+        name_texts = [t for t, b in row_items if b[1] + b[3] / 2 >= cy - 55]
+        combined = ''.join(name_texts)
+        target = (
+            (self.params.get('buy_charm', True) is True and any('强化石' in x for x in cat_texts) and '强化石' in combined)
+            or (self.params.get('buy_covenant', True) is True and any(x in combined for x in ('圣约书签', '誓约书签')))
+            or (self.params.get('buy_mystic', True) is True and any(x in combined for x in ('神秘奖牌', '神秘书签')))
+            or (self.params.get('buy_friendship', True) is True and '友情点数' in combined)
+        )
+        if not target:
+            return None, balance_cached, None
+        quota = frame.words('OCR_LabQuota', (1590, max(0, cy - 35), 145, 70))
+        if any('售罄' in x or re.search(r'0[/／]\d+', x) for x in quota):
+            return None, balance_cached, None
+        if not any(re.fullmatch(r'[1-9]\d*[/／][1-9]\d*', x) for x in quota):
+            return None, balance_cached, f'目标商品 {combined} 限购状态无法确认（OCR={quota}）'
+        icon = frame.box('Find_LabRowGold', (1585, max(0, cy - 120), 95, 85), 'TemplateMatch')
+        if not icon:
+            return None, balance_cached, f'目标商品 {combined} 金币图标无法确认'
+        px = icon[0] + icon[2]
+        price = frame.number((px, max(0, icon[1] - 6), max(1, 1900 - px), icon[3] + 12))
+        if balance_cached is None:
+            balance_cached = frame.balance()
+        if price is None or price <= 0 or balance_cached is None:
+            return None, balance_cached, f'目标商品 {combined} 价格或金币余额无法确认（price={price}, balance={balance_cached}）'
+        return (button, combined, price, balance_cached), balance_cached, None
 
     def shop(self, frame):
         unchanged = 0
@@ -388,52 +513,20 @@ class LabyrinthShop(CustomAction):
             for button in buttons:
                 if self.context.tasker.stopping:
                     return
-                if not frame.white(button):
-                    continue
-                cy = int(button[1] + button[3] / 2)
-                if cy + 30 >= 1050:
-                    continue
-                # 单次小 ROI OCR 同时读取类别与商品名，按 y 坐标分出类别行与名称行。
-                row_items = frame.words_with_boxes('OCR_LabText', (1000, max(0, cy - 120), 540, 125))
-                if not row_items:
-                    continue
-                row_items.sort(key=lambda item: item[1][1])
-                cat_texts = [t for t, b in row_items if b[1] + b[3] / 2 < cy - 55]
-                name_texts = [t for t, b in row_items if b[1] + b[3] / 2 >= cy - 55]
-                combined = ''.join(name_texts)
-                target = (
-                    (self.params.get('buy_charm', True) is True and any('强化石' in x for x in cat_texts) and '强化石' in combined)
-                    or (self.params.get('buy_covenant', True) is True and any(x in combined for x in ('圣约书签', '誓约书签')))
-                    or (self.params.get('buy_mystic', True) is True and any(x in combined for x in ('神秘奖牌', '神秘书签')))
-                    or (self.params.get('buy_friendship', True) is True and '友情点数' in combined)
-                )
-                if not target:
-                    continue
-                quota = frame.words('OCR_LabQuota', (1590, max(0, cy - 35), 145, 70))
-                if any('售罄' in x or re.search(r'0[/／]\d+', x) for x in quota):
-                    continue
-                if not any(re.fullmatch(r'[1-9]\d*[/／][1-9]\d*', x) for x in quota):
-                    self.fail(f'目标商品 {combined} 限购状态无法确认（OCR={quota}）')
+                row, balance_cached, err = self._scan_buyable_row(frame, button, balance_cached)
+                if err:
+                    self.fail(err)
                     return
-                icon = frame.box('Find_LabRowGold', (1585, max(0, cy - 120), 95, 85), 'TemplateMatch')
-                if not icon:
-                    self.fail(f'目标商品 {combined} 金币图标无法确认')
-                    return
-                px = icon[0] + icon[2]
-                price = frame.number((px, max(0, icon[1] - 6), max(1, 1900 - px), icon[3] + 12))
-                if balance_cached is None:
-                    balance_cached = frame.balance()
-                balance = balance_cached
-                if price is None or price <= 0 or balance is None:
-                    self.fail(f'目标商品 {combined} 价格或金币余额无法确认（price={price}, balance={balance}）')
-                    return
-                row_key = (combined, price, round(cy / 30))
+                if row is None:
+                    continue
+                btn, combined, price, balance = row
+                row_key = (combined, price, round((btn[1] + btn[3] / 2) / 30))
                 if balance < price:
                     if row_key not in skipped_insufficient:
                         print(f'[LabyrinthShop] {combined} 金币不足：余额 {balance}，价格 {price}')
                         skipped_insufficient.add(row_key)
                     continue
-                candidate = (button, combined, price, balance)
+                candidate = (btn, combined, price, balance)
                 break
             if candidate:
                 fresh = self.purchase(frame, *candidate)
@@ -480,31 +573,63 @@ class LabyrinthShop(CustomAction):
             unchanged = 1 if hit_bottom else 0
 
     def purchase(self, frame, button, name, price, balance):
-        click(self.context, button)
+        if not click(self.context, button):
+            self.fail(f'点击购买 {name} 失败')
+            return None
         clicked_at = time.monotonic()
         retried_click = False
         confirmed = False
-        for f in frames(self.context, 4.5):
+        active_button = button
+        price_str = f'{price:,}'
+        for f in frames(self.context, 6.0):
             title = f.buy_title()
             cancel = f.dialog_cancel()
             confirm = f.dialog_confirm()
             if title and cancel and confirm:
-                click(self.context, confirm)
+                # 确认框内同帧二次核对商品名或价格，防止列表抖动误点邻行。
+                dialog_text = ''.join(f.words('OCR_LabText', (560, 250, 800, 440)))
+                if name not in dialog_text and str(price) not in dialog_text and price_str not in dialog_text:
+                    click(self.context, cancel)
+                    self.fail(f'购买弹窗内容与目标不符（期望={name}/{price}，识别={dialog_text}）')
+                    return None
+                if not click(self.context, confirm):
+                    self.fail(f'点击确认购买 {name} 失败')
+                    return None
                 confirmed = True
                 break
             if cancel and confirm and not title:
                 click(self.context, cancel)
                 self.fail('购买弹窗标题无法确认')
                 return None
-            # 若商店刚入场吞掉了首下点击，且余额未变仍在商店页，安全补点一次。
-            if not retried_click and time.monotonic() - clicked_at > 1.0 and f.shop_title():
-                if f.balance() == balance and f.white(button):
-                    click(self.context, button)
+            # 弱网兜底：1.8s 后仍未弹确认框时先查网络弹窗；严禁复用旧坐标补点，须在新帧重新完整匹配同一商品行。
+            if not retried_click and time.monotonic() - clicked_at > 1.8:
+                net = self._handle_network_popup(f)
+                if net == 'limit':
+                    return None
+                if net == 'handled':
+                    clicked_at = time.monotonic()
+                    continue
+                if f.shop_title() and not f.buy_title() and f.balance() == balance:
+                    fresh_btn = None
+                    for b in sorted(f.boxes('Find_LabBuyButton'), key=lambda item: item[1]):
+                        row, _, err = self._scan_buyable_row(f, b, balance)
+                        if not err and row and row[1] == name and row[2] == price:
+                            fresh_btn = row[0]
+                            break
+                    if fresh_btn is None:
+                        self.fail(f'未弹确认框且新帧无法重新定位目标商品 {name}，停止补点')
+                        return None
+                    if not click(self.context, fresh_btn):
+                        self.fail(f'补点购买 {name} 失败')
+                        return None
+                    active_button = fresh_btn
                     retried_click = True
         if not confirmed:
             self.fail('购买确认弹窗未出现')
             return None
-        for f in frames(self.context, 6.0):
+        # 确认购买后进入待对账状态（9.0s 弱网状态驱动窗）；遇网络弹窗仅重连后继续对账，严禁盲重试购买。
+        last_shop_seen = time.monotonic()
+        for f in frames(self.context, 9.0):
             if f.box('OCR_LabInsufficient'):
                 close = f.box('OCR_LabClose')
                 if close:
@@ -512,29 +637,40 @@ class LabyrinthShop(CustomAction):
                 self.fail('购买后提示金币不足')
                 return None
             if not f.shop_title() or f.buy_title():
+                if time.monotonic() - last_shop_seen >= 1.5:
+                    net = self._handle_network_popup(f)
+                    if net == 'limit':
+                        return None
+                    if net == 'handled':
+                        last_shop_seen = time.monotonic()
                 continue
+            last_shop_seen = time.monotonic()
             after = f.balance()
             if after is None:
                 continue
-            x, y, w, h = map(int, button)
+            x, y, w, h = map(int, active_button)
             matching = f.boxes(
                 'Find_LabBuyButton',
                 (max(0, x - 20), max(0, y - 20), min(1920 - max(0, x - 20), w + 40), min(1080 - max(0, y - 20), h + 40)),
                 'TemplateMatch',
             )
-            sold = bool(matching) and not any(f.white(b) for b in matching)
-            if after == balance - price or (sold and after < balance):
+            sold_gray = bool(matching) and not any(f.white(b) for b in matching)
+            quota_after = f.words('OCR_LabQuota', (1590, max(0, int(y + h / 2) - 35), 145, 70))
+            sold_quota = any('售罄' in q or re.search(r'0[/／]\d+', q) for q in quota_after)
+            # 强交叉对账：必须同时确认商品已售罄（按钮转灰或限购 0/x）且金币发生合理扣减（0 < 扣减 <= 单价）。
+            if (sold_gray or sold_quota) and 0 < balance - after <= price:
                 self.count += 1
                 print(f'[LabyrinthShop] 已购买 {name}，单价 {price}，金币 {balance} → {after}')
                 return f
-        self.fail(f'购买 {name} 后扣款或售罄状态不明，停止重试')
+        self.fail(f'[待核查未决交易] 确认购买 {name}（单价 {price}，原余额 {balance}）后扣款与售罄未能同时核实，已停止重试')
         return None
 
     def exit_home(self):
         last_state = None
         last_time = 0.0
+        last_matched = time.monotonic()
         giveup_at = 0.0
-        for f in frames(self.context, 30):
+        for f in frames(self.context, 32):
             now = time.monotonic()
             # 仅在已离开迷宫局内时检查大厅，避免每帧浪费 HomeFlag/OCR_DailyHomeMenu。
             if not self.entered:
@@ -573,7 +709,14 @@ class LabyrinthShop(CustomAction):
                 if f.box('OCR_LabyrinthDetail') or f.box('OCR_LabyrinthList') or f.box('OCR_AltarBattleMenu') or f.box('OCR_LabBattleStart'):
                     state, action = 'back_nav', lambda: self.context.tasker.controller.post_click_key(4).wait()
             if state is None:
+                if now - last_matched >= 1.5:
+                    net = self._handle_network_popup(f)
+                    if net == 'limit':
+                        return False
+                    if net == 'handled':
+                        last_matched = time.monotonic()
                 continue
+            last_matched = now
             if state == last_state and now - last_time < 0.65:
                 continue
             action()
