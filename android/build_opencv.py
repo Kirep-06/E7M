@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
@@ -29,20 +30,42 @@ CPYTHON_ARCHIVES = {
         "2096ecd6e180274ad1637cf140f7d6c2a160fe5ef9bfb47fd318e3d963f2d929",
     ),
 }
-MAVEN_HOSTS = ("https://repo.maven.apache.org", "https://repo1.maven.org")
+MAVEN_REPOS = (
+    "https://maven-central.storage-download.googleapis.com/maven2",
+    "https://repo.maven.apache.org/maven2",
+    "https://repo1.maven.org/maven2",
+    "https://maven.aliyun.com/repository/central",
+)
+REQUEST_HEADERS = {"User-Agent": "M7A-Android-Builder/1.0"}
 RETRYABLE_HTTP_CODES = (404, 405, 408, 429, 500, 502, 503, 504)
+RETRY_BACKOFF_SECONDS = (5, 15)
 
 
 def cpython_sdk_spec(abi):
     machine, digest = CPYTHON_ARCHIVES[abi]
     archive_name = f"python-{CPYTHON_VERSION}-{machine}-linux-android.tar.gz"
-    sdk_path = f"/maven2/com/chaquo/python/python/{CPYTHON_VERSION}/{archive_name}"
-    urls = tuple(f"{host}{sdk_path}" for host in MAVEN_HOSTS)
+    sdk_path = f"/com/chaquo/python/python/{CPYTHON_VERSION}/{archive_name}"
+    urls = tuple(f"{repo}{sdk_path}" for repo in MAVEN_REPOS)
     return archive_name, digest, urls
 
 
+def _is_retryable(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in RETRYABLE_HTTP_CODES
+    return isinstance(error, (urllib.error.URLError, TimeoutError))
+
+
+def _retry_delay(attempt, error):
+    if isinstance(error, urllib.error.HTTPError) and error.headers:
+        retry_after = error.headers.get("Retry-After")
+        if retry_after and retry_after.strip().isdigit():
+            return min(max(int(retry_after.strip()), 1), 60)
+    return RETRY_BACKOFF_SECONDS[attempt]
+
+
 def probe_url(url, timeout=20):
-    for method, headers in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
+    for method, extra_headers in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
+        headers = {**REQUEST_HEADERS, **extra_headers}
         request = urllib.request.Request(url, method=method, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -61,17 +84,34 @@ def preflight_sources(abis):
         targets.append((f"CPython {CPYTHON_VERSION} ({abi})", urls))
 
     failures = []
+    max_rounds = len(RETRY_BACKOFF_SECONDS) + 1
     for label, urls in targets:
         ok = False
         errors = []
-        for source_url in urls:
-            try:
-                status = probe_url(source_url)
-                print(f"[OK] {label}: {source_url} (HTTP {status})", flush=True)
-                ok = True
+        for round_idx in range(max_rounds):
+            errors = []
+            last_retryable = None
+            for source_url in urls:
+                try:
+                    status = probe_url(source_url)
+                    print(f"[OK] {label}: {source_url} (HTTP {status})", flush=True)
+                    ok = True
+                    break
+                except (urllib.error.URLError, TimeoutError, RuntimeError) as error:
+                    errors.append(f"{source_url} -> {error}")
+                    if _is_retryable(error):
+                        last_retryable = error
+            if ok:
                 break
-            except (urllib.error.URLError, TimeoutError, RuntimeError) as error:
-                errors.append(f"{source_url} -> {error}")
+            if round_idx < len(RETRY_BACKOFF_SECONDS) and last_retryable is not None:
+                delay = _retry_delay(round_idx, last_retryable)
+                print(
+                    f"[RETRY] {label}: all mirrors failed, retrying in {delay}s...",
+                    flush=True,
+                )
+                time.sleep(delay)
+                continue
+            break
         if not ok:
             failures.append(f"{label}: " + "; ".join(errors))
 
@@ -92,23 +132,38 @@ def unpack(urls, directory, digest, downloads, archive_name, subtree=None):
     else:
         if isinstance(urls, str):
             urls = (urls,)
+        max_rounds = len(RETRY_BACKOFF_SECONDS) + 1
         with tempfile.TemporaryDirectory(prefix=".download-", dir=downloads) as temp:
             partial = Path(temp) / archive_name
-            for source_url in urls:
-                print(f"Downloading {source_url}", flush=True)
-                try:
-                    with urllib.request.urlopen(source_url, timeout=120) as response, partial.open("wb") as sink:
-                        shutil.copyfileobj(response, sink)
-                except (urllib.error.URLError, TimeoutError) as error:
-                    if source_url == urls[-1]:
-                        raise
-                    if isinstance(error, urllib.error.HTTPError) and error.code not in RETRYABLE_HTTP_CODES:
-                        raise
-                    print(f"Download failed: {error}. Trying fallback mirror.", flush=True)
+            downloaded = False
+            for round_idx in range(max_rounds):
+                last_error = None
+                for source_url in urls:
+                    print(f"Downloading {source_url}", flush=True)
+                    request = urllib.request.Request(source_url, headers=REQUEST_HEADERS)
+                    try:
+                        with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as sink:
+                            shutil.copyfileobj(response, sink)
+                    except (urllib.error.URLError, TimeoutError) as error:
+                        last_error = error
+                        if not _is_retryable(error):
+                            raise
+                        if source_url != urls[-1]:
+                            print(f"Download failed: {error}. Trying fallback mirror.", flush=True)
+                        continue
+                    verify_digest(partial, digest)
+                    partial.replace(archive)
+                    downloaded = True
+                    break
+                if downloaded:
+                    break
+                if round_idx < len(RETRY_BACKOFF_SECONDS) and last_error is not None:
+                    delay = _retry_delay(round_idx, last_error)
+                    print(f"All mirrors failed ({last_error}). Retrying in {delay}s...", flush=True)
+                    time.sleep(delay)
                     continue
-                verify_digest(partial, digest)
-                partial.replace(archive)
-                break
+                if last_error is not None:
+                    raise last_error
     with tarfile.open(archive) as source:
         members = None
         if subtree is not None:
