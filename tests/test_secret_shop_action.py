@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
@@ -148,10 +148,11 @@ class SecretShopTests(unittest.TestCase):
         still, moving, bottom = self.frame(0), self.frame(10), self.frame(35)
         self.context.run_recognition.return_value = SimpleNamespace(hit=False)
         self.core._frames = Mock(side_effect=(iter([self.clear, still]), iter([moving, bottom, bottom])))
-        with patch.object(shop.time, "sleep"):
+        with patch.object(shop.time, "sleep") as sleep:
             self.assertIs(self.core._scroll(self.screen, self.state, self.clear, to_bottom=True), bottom)
         self.assertEqual([call.args[0] for call in self.screen.swipe.call_args_list], [self.clear, still])
-        self.assertEqual(self.screen.swipe.call_args.args[1:], (1250, 880, 1250, 260, 420))
+        self.assertEqual(self.screen.swipe.call_args.args[1:], (1250, 880, 1250, 260, 280))
+        self.assertEqual(sleep.call_args_list, [call(0.20), call(0.20)])
 
     def test_dispatch_restarts_only_with_option_enabled(self):
         box = (800, 630, 130, 60)
@@ -178,7 +179,7 @@ class SecretShopTests(unittest.TestCase):
         with patch.object(shop.time, "monotonic", side_effect=lambda: now[0]), patch.object(
             shop.time, "sleep", side_effect=sleep
         ):
-            delivered = list(self.core._frames(self.screen, interval=0.06, slow_capture=True))
+            delivered = list(self.core._frames(self.screen, interval=0.03, slow_capture=True))
         self.assertEqual(len(delivered), 8)
         self.assertEqual(self.screen.capture.call_count, 9)
 
@@ -193,16 +194,79 @@ class SecretShopTests(unittest.TestCase):
         self.context.run_recognition.side_effect = recognize
         self.assertEqual(self.core._stones(self.context, self.clear.image), 1234)
 
-    def test_refresh_with_new_stable_shelf_deducts_cached_balance(self):
+    def test_shop_clear_populates_cache_and_skips_template_on_match(self):
+        core = shop.SecretShopCore()
+        box = (100, 900, 120, 50)
+        frame = self.frame(150)
+        self.context.run_recognition.return_value = hit(box)
+
+        self.assertTrue(core._shop_clear(self.screen, self.state, frame))
+        self.assertEqual(self.state.button_box, box)
+        self.assertEqual(self.state.button_light, 150)
+        self.assertEqual(self.state.button_patch.shape, (8, 16))
+        self.assertTrue(core._shop_clear(self.screen, self.state, frame))
+        self.context.run_recognition.assert_called_once_with(shop._REFRESH, frame.image)
+
+    def test_shop_clear_falls_back_for_dark_mask_and_different_bright_patch(self):
+        core = shop.SecretShopCore()
+        box = (100, 900, 120, 50)
+        clear, dark, different = self.frame(150), self.frame(100), self.frame(150)
+        different.image[900:950, 100:160] = 250
+        self.context.run_recognition.return_value = hit(box)
+        self.assertTrue(core._shop_clear(self.screen, self.state, clear))
+
+        self.context.run_recognition.reset_mock()
+        self.context.run_recognition.side_effect = (hit(box), SimpleNamespace(hit=False))
+        self.assertFalse(core._shop_clear(self.screen, self.state, dark))
+        self.assertFalse(core._shop_clear(self.screen, self.state, different))
+        self.assertEqual(self.context.run_recognition.call_count, 2)
+        self.assertEqual(self.state.button_light, 150)
+
+        moved_box = (300, 900, 120, 50)
+        different.image[900:950, 300:420] = 180
+        self.context.run_recognition.side_effect = None
+        self.context.run_recognition.return_value = hit(moved_box)
+        self.assertTrue(core._shop_clear(self.screen, self.state, different))
+        self.assertEqual(self.state.button_box, moved_box)
+        self.assertEqual(self.state.button_light, 180)
+        self.assertTrue(np.all(self.state.button_patch == 180))
+
+    def test_refresh_with_new_stable_shelf_reuses_button_and_deducts_cached_balance(self):
+        core = shop.SecretShopCore()
         self.state.stones = 100
         fresh = self.frame(30)
-        self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        self.core._frames = Mock(return_value=iter([fresh, fresh]))
-        self.core._stones = Mock()
-        self.assertIs(self.core._refresh(self.screen, self.state, self.clear, self.sold), fresh)
+        self.sold.image[900:950, 100:220] = fresh.image[900:950, 100:220] = 150
+        self.context.run_recognition.return_value = hit((100, 900, 120, 50))
+        self.assertTrue(core._shop_clear(self.screen, self.state, self.sold))
+        self.context.run_recognition.reset_mock()
+        core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
+        core._frames = Mock(return_value=iter([fresh, fresh]))
+        core._stones = Mock()
+
+        self.assertIs(core._refresh(self.screen, self.state, self.clear, self.sold), fresh)
         self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
+        core._dialog.assert_called_once_with(self.screen, self.state, self.sold, (160, 925), None)
+        self.context.run_recognition.assert_not_called()
         self.screen.click_box.assert_called_once()
-        self.core._stones.assert_not_called()
+        core._stones.assert_not_called()
+
+    def test_refresh_receipt_checks_confirm_only_on_clear_frames(self):
+        fresh = self.frame(30)
+        self.core._frames = Mock(return_value=iter([self.confirm, fresh, fresh, fresh]))
+        self.core._shop_clear = Mock(side_effect=(False, True, True, True))
+        self.screen.visible.side_effect = (False, True, False, False)
+
+        frame, completed = self.core._refresh_receipt(
+            self.screen, self.state, shop._shelf(self.clear.image), shop._shelf(self.sold.image), 100
+        )
+        self.assertIs(frame, fresh)
+        self.assertTrue(completed)
+        self.assertEqual(self.screen.visible.call_args_list, [
+            call(self.confirm, shop._DISPATCH),
+            call(fresh, shop._REFRESH_CONFIRM),
+            call(fresh, shop._REFRESH_CONFIRM),
+            call(fresh, shop._REFRESH_CONFIRM),
+        ])
 
     def test_refresh_with_similar_shelves_uses_balance_after_clear_wait(self):
         self.core._frames = Mock(return_value=iter([self.sold, self.sold, self.sold]))

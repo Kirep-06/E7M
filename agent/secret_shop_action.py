@@ -55,6 +55,8 @@ class _Run:
     purchases: dict[str, int] = field(default_factory=lambda: dict.fromkeys(_KINDS, 0))
     pending: str = ""
     button_light: float | None = None
+    button_box: tuple[int, int, int, int] | None = None
+    button_patch: np.ndarray | None = None
 
 
 @contextmanager
@@ -81,6 +83,17 @@ def _shelf(image):
 
 def _delta(first, second):
     return float(cv2.absdiff(first, second).mean())
+
+
+def _button_light(image, box):
+    x, y, w, h = box
+    return image[y + h // 4:y + 3 * h // 4:4, x + w // 4:x + 3 * w // 4:4].mean()
+
+
+def _button_patch(image, box):
+    x, y, w, h = box
+    crop = cv2.resize(image[y:y + h, x:x + w], (16, 8), interpolation=cv2.INTER_AREA)
+    return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
 
 
 def _option(context, param, node, key, default):
@@ -147,7 +160,7 @@ def _parse_shop_refresh_seconds(text):
 @AgentServer.custom_action("secret_shop_core")
 class SecretShopCore(CustomAction):
     @staticmethod
-    def _frames(screen, timeout=2.5, interval=0.08, *, slow_capture=False):
+    def _frames(screen, timeout=2.5, interval=0.03, *, slow_capture=False):
         context = screen.context
         started = time.monotonic()
         deadline = started + timeout
@@ -171,12 +184,23 @@ class SecretShopCore(CustomAction):
         box = _find_box(screen.context, _REFRESH, frame.image)
         if box is None:
             return None
-        x, y, w, h = box
         # 确认弹窗的蒙层有时仍能匹配到刷新模板，用按钮亮度排除暗帧。
-        light = frame.image[y + h // 4:y + 3 * h // 4:4, x + w // 4:x + 3 * w // 4:4].mean()
-        if state.button_light is None:
-            state.button_light = light
-        return box if light >= state.button_light * 0.85 else None
+        light = _button_light(frame.image, box)
+        if state.button_light is None or light >= state.button_light * 0.85:
+            if state.button_light is None or state.button_patch is None or state.button_box != box:
+                state.button_patch = _button_patch(frame.image, box)
+                state.button_box = box
+                state.button_light = light
+            return box
+        return None
+
+    def _shop_clear(self, screen, state, frame):
+        box = state.button_box
+        if box is not None and state.button_light is not None and state.button_patch is not None:
+            if (_button_light(frame.image, box) >= state.button_light * 0.85
+                    and _delta(state.button_patch, _button_patch(frame.image, box)) <= 12.0):
+                return True
+        return self._shop_button(screen, state, frame) is not None
 
     def _ready(self, screen, state, *, enter=False, cancel_residual=False, timeout=3.0):
         context = screen.context
@@ -231,14 +255,14 @@ class SecretShopCore(CustomAction):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             start, end = (880, 260) if to_bottom else (260, 880)
-            if not screen.swipe(frame, 1250, start, 1250, end, 420):
+            if not screen.swipe(frame, 1250, start, 1250, end, 280):
                 raise _ShopStop("货架滑动动作未完成")
-            time.sleep(0.32)
+            time.sleep(0.20)
             last, previous = None, None
-            for last in self._frames(screen, interval=0.06, slow_capture=True):
+            for last in self._frames(screen, interval=0.03, slow_capture=True):
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
-                if not self._shop_button(screen, state, last):
+                if not self._shop_clear(screen, state, last):
                     self._dispatch(screen, state, last)
                     previous = None
                     continue
@@ -486,8 +510,9 @@ class SecretShopCore(CustomAction):
         for last in self._frames(screen, timeout=4.0):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if screen.visible(last, _REFRESH_CONFIRM) or not self._shop_button(screen, state, last):
-                if screen.visible(last, _DISPATCH):
+            clear = self._shop_clear(screen, state, last)
+            if not clear or screen.visible(last, _REFRESH_CONFIRM):
+                if not clear and screen.visible(last, _DISPATCH):
                     break
                 previous, clear_since = None, None
                 continue
@@ -537,7 +562,10 @@ class SecretShopCore(CustomAction):
         for _ in range(2):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            button = self._shop_button(screen, state, frame)
+            if state.button_box is None:
+                button = self._shop_button(screen, state, frame)
+            else:
+                button = state.button_box if self._shop_clear(screen, state, frame) else None
             box = None
             if button is not None:
                 x, y, w, h = button
