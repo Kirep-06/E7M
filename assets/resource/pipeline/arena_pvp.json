@@ -52,15 +52,15 @@
         "action": "DoNothing"
     },
     "OCR_ArenaPvpPlayerHeading": {
-        "recognition": {"type": "OCR", "param": {"roi": [440, 115, 340, 95], "expected": "^(?:交战对手|玩家对战|PVP对战)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [440, 115, 340, 95], "expected": "^[+\\-*•·\\s]*(?:交战对手|玩家对战|PVP对战)$"}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpPlayerSwitch": {
-        "recognition": {"type": "OCR", "param": {"roi": [1500, 100, 400, 150], "expected": "^(?:交战对手|玩家对战|PVP对战)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1500, 100, 400, 150], "expected": "^[+\\-*•·\\s]*(?:交战对手|玩家对战|PVP对战)$"}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpNpcHeading": {
-        "recognition": {"type": "OCR", "param": {"roi": [440, 115, 340, 95], "expected": "^(?:NPC|电脑)对战$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [440, 115, 340, 95], "expected": "^(?:NPC|电脑)(?:对战|交战对手)$"}},
         "action": "DoNothing"
     },
     "ArenaPvpPlayerList": {
