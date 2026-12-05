@@ -7,26 +7,31 @@
 
     "SummerLuckySprint": {
         "action": "DoNothing",
+        "rate_limit": 250,
+        "timeout": 10000,
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "CheckAlreadyInLuckySprint",
             "HomeCheck"
-        ]
+        ],
+        "on_error": ["SummerIconNotFound"]
     },
 
-    // 预检：如果已在幸运冲刺界面（距离 OCR 可读数）→ 跳过导航
+    // 奔跑按钮与距离同时出现后才进入活动核心。
     "CheckAlreadyInLuckySprint": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [914, 327, 88, 55],
-                "expected": "\\d+",
-                "only_rec": true
+                "all_of": ["Find_RunBtn", "OCR_Distance"]
             }
         },
         "action": "DoNothing",
         "next": [
             "LuckySprintCore"
-        ]
+        ],
+        "timeout": 5000,
+        "on_error": ["LuckySprintFailed"]
     },
 
     // 确认在主页（复用 startup.json 的 HomeFlag）
@@ -39,9 +44,13 @@
         },
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "ClickSummerIcon"
         ],
-        "timeout": 5000
+        "rate_limit": 250,
+        "timeout": 5000,
+        "on_error": ["SummerIconNotFound"]
     },
 
     // 点击夏日活动入口 → 交给 lucky_sprint.json
@@ -66,16 +75,20 @@
                 ]
             }
         },
-        "post_delay": 2000,
+        "post_delay": 0,
+        "rate_limit": 250,
+        "timeout": 12000,
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "ClickLuckySprintBar"
         ],
         "on_error": [
-            "SummerIconNotFound"
+            "LuckySprintBarNotFound"
         ]
     },
     "SummerIconNotFound": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">未找到夏日活动入口，请确认已在大厅主页</span>"
         }

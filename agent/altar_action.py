@@ -68,17 +68,15 @@ class AltarSession(BattleSession):
             return super().recognize("OCR_AltarLobby", image)
         return result
 
-    def back(self):
-        self.check_stopping()
-        if not self.context.tasker.controller.post_click_key(KEY_BACK).wait().succeeded:
-            raise BattleError("安卓返回键执行失败")
+    def back(self, image):
+        self.screen.key(image, "post_click_key", KEY_BACK)
 
     def dismiss_closed_popup(self, image):
         if not self.click("OCR_BattlePopupCancel", image):
-            self.back()
+            self.back(image)
 
         clear_frames = 0
-        for image in self.frames(4, interval=0.35):
+        for image in self.frames(4, interval=0.35, expected=("OCR_AltarReturned", "OCR_AltarClosedPopup")):
             self.check_stopping()
             if self.recognize("OCR_AltarClosedPopup", image):
                 clear_frames = 0
@@ -200,7 +198,9 @@ class AltarPreparation:
         next_toggle = 0.0
         scrolls = 0
 
-        for image in self.ui.frames(55, interval=0.22):
+        for image in self.ui.frames(55, interval=0.22, expected=(
+            "OCR_AltarPrepTitle", "OCR_AltarHeader", "OCR_AltarClosedPopup",
+        )):
             self.ui.check_stopping()
             now = time.monotonic()
 
@@ -227,7 +227,7 @@ class AltarPreparation:
                     if self.ui.recognize("OCR_AltarQuickBattle", image) and now >= next_toggle:
                         if toggles >= 2:
                             raise BattleError("未能从快速战斗切换到普通战斗")
-                        self.ui.run_action("AltarToggleNormalBattle")
+                        self.ui.screen.click_at(image, 1855, 975)
                         toggles += 1
                         next_toggle = now + 2
                     continue
@@ -237,7 +237,7 @@ class AltarPreparation:
                 if now >= prep_deadline:
                     if backs >= 4:
                         raise BattleError("未能核对准备页的祭坛属性与难度")
-                    self.ui.back()
+                    self.ui.back(image)
                     backs += 1
                     selected = None
                     toggles = 0
@@ -270,7 +270,7 @@ class AltarPreparation:
                             attempts[selected] = MAX_SELECTION_ATTEMPTS
                             selected = None
                             continue
-                        self.ui.run_action("AltarClickMatch", row.box)
+                        self.ui.screen.click_box(image, row.box)
                         difficulty_clicked = True
                         select_deadline = now + 5
                 continue
@@ -285,11 +285,11 @@ class AltarPreparation:
                     top = max(190, ry - 20)
                     bottom = min(910, ry + rheight + 36)
                     if not self._ocr("OCR_AltarRowUnavailable", image, roi=[1130, top, 390, bottom - top]):
-                        self.ui.run_action("AltarClickMatch", row.box)
+                        self.ui.screen.click_box(image, row.box)
                         difficulty_clicked = True
                         select_deadline = now + 5
                         continue
-                self.ui.run_action("AltarClickMatch", box)
+                self.ui.screen.click_box(image, box)
                 difficulty_clicked = False
                 select_deadline = now + 3
                 continue
@@ -299,8 +299,7 @@ class AltarPreparation:
                 for name in self.candidates
             ):
                 self._unavailable()
-            direction = "Down" if scrolls < 3 else "Up"
-            self.ui.run_action(f"AltarScrollTypes{direction}")
+            self.ui.scroll_types(image, down=scrolls < 3, duration=400)
             scrolls += 1
 
         self._unavailable()
@@ -341,7 +340,7 @@ class AltarCore(CustomAction):
         except (BattleError, ValueError) as error:
             print(f"[Altar] {error}")
         finally:
-            if not context.tasker.stopping:
+            if session.can_return_home:
                 try:
                     returned = session.return_home()
                 except BattleError as error:

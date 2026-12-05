@@ -5,6 +5,8 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from my_action import KEY_BACK
+
 from battle_common import (
     BattleError,
     BattleOptions,
@@ -74,7 +76,7 @@ class HuntPreparation:
         toggle_clicks = 0
         toggle_click_at = 0.0
         scrolls = 0
-        for image in self.ui.frames(60):
+        for image in self.ui.frames(60, expected=("OCR_HuntPrepTitle", "OCR_HuntHeader")):
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
             if self.ui.recognize("HomeFlag", image):
@@ -87,14 +89,13 @@ class HuntPreparation:
                         return image
                     if self.ui.recognize("OCR_HuntQuickBattleButton", image):
                         if toggle_clicks < 2 and now - toggle_click_at >= 2.0:
-                            self.ui.run_action("HuntToggleNormalBattle")
+                            self.ui.screen.click_at(image, 1855, 975)
                             toggle_clicks += 1
                             toggle_click_at = now
                             self.ui.sleep(0.8)
                         continue
                 # 停留在非目标讨伐或难度的准备页，退回讨伐主界面重选。
-                if not self.ui.context.tasker.controller.post_click_key(4).wait().succeeded:
-                    raise BattleError("安卓返回键执行失败")
+                self.ui.screen.key(image, "post_click_key", KEY_BACK)
                 self.ui.sleep(1.0)
                 continue
 
@@ -104,13 +105,12 @@ class HuntPreparation:
             if not type_selected:
                 match = self._match("OCR_HuntTypeEntry", image)
                 if match is not None and match.box is not None:
-                    self.ui.run_action("HuntClickType", match.box)
+                    self.ui.screen.click_box(image, match.box)
                     type_selected = True
                     self.ui.sleep(0.8)
                     continue
                 if scrolls < 6:
-                    direction = "Down" if scrolls < 3 else "Up"
-                    self.ui.run_action(f"HuntScrollTypes{direction}")
+                    self.ui.scroll_types(image, down=scrolls < 3, duration=450)
                     scrolls += 1
                     self.ui.sleep(0.7)
                     continue
@@ -119,7 +119,7 @@ class HuntPreparation:
             if diff_clicks < 2 and now - diff_click_at >= 3.0:
                 diff_row = self._match("OCR_HuntDifficultyRow", image)
                 if diff_row is not None and diff_row.box is not None:
-                    self.ui.run_action("HuntClickDifficulty", diff_row.box)
+                    self.ui.screen.click_box(image, diff_row.box)
                     diff_clicks += 1
                     diff_click_at = now
                     self.ui.sleep(1.0)
@@ -159,7 +159,7 @@ class HuntCore(CustomAction):
         except (BattleError, ValueError) as error:
             print(f"[Hunt] {error}")
         finally:
-            if not context.tasker.stopping:
+            if session.can_return_home:
                 try:
                     returned = session.return_home()
                 except BattleError as error:

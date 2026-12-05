@@ -8,6 +8,8 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
 
+from weak_net import Frame, PendingOperation, Session
+
 from lucky_sprint_strategy import (
     ACTION_RUN,
     ACTION_PROTECT,
@@ -48,7 +50,7 @@ def _find_and_click(context: Context, node_name: str, image) -> bool:
         box = result.box
         cx = box[0] + box[2] // 2
         cy = box[1] + box[3] // 2
-        context.tasker.controller.post_click(cx, cy).wait()
+        _checked_click(context, cx, cy)
         return True
     return False
 
@@ -80,18 +82,30 @@ def _find_box(context: Context, node_name: str, image) -> tuple[int, int, int, i
     return None
 
 
+class _ControllerActionFailed(RuntimeError):
+    """控制器未确认完成动作。"""
+
+
+def _checked_click(context: Context, x: int, y: int):
+    session = Session(context)
+    frame = Frame(None, time.monotonic(), session.generation)
+    if not session.click(frame, x, y):
+        raise _ControllerActionFailed("控制器点击失败或任务已停止")
+    return True
+
+
 def _click_box(context: Context, box: tuple[int, int, int, int]):
     """点击识别框中心。"""
     cx = box[0] + box[2] // 2
     cy = box[1] + box[3] // 2
-    context.tasker.controller.post_click(cx, cy).wait()
+    return _checked_click(context, cx, cy)
 
 
 def _click_with_jitter(context: Context, x: int, y: int, jitter: int = 6):
     """带轻微随机偏移的点击，坐标裁剪在 1920x1080 内。"""
     tx = max(0, min(1919, int(x) + random.randint(-jitter, jitter)))
     ty = max(0, min(1079, int(y) + random.randint(-jitter, jitter)))
-    context.tasker.controller.post_click(tx, ty).wait()
+    return _checked_click(context, tx, ty)
 
 
 def _check_visible(context: Context, node_name: str, image) -> bool:
@@ -223,9 +237,7 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
                 now = time.monotonic()
                 if now - last_tap >= 2.5:
                     print(f"[Network] 检测到标题/登录页，点击 ({NET_TITLE_TAP_X}, {NET_TITLE_TAP_Y}) 进入游戏")
-                    context.tasker.controller.post_click(
-                        NET_TITLE_TAP_X, NET_TITLE_TAP_Y
-                    ).wait()
+                    _checked_click(context, NET_TITLE_TAP_X, NET_TITLE_TAP_Y)
                     last_tap = time.monotonic()
                     time.sleep(1.0)
                     continue
@@ -337,8 +349,8 @@ def _recover_network(
             return NET_RECOVERED_INPLACE
         time.sleep(0.35)
 
-    print("[Network] 断线弹窗已关闭（复检结束），尝试原地继续")
-    return NET_RECOVERED_INPLACE
+    print("[Network] 断线弹窗关闭后未能验证页面，停止恢复")
+    return NET_FAILED
 
 
 class _NetGuard:
@@ -452,6 +464,16 @@ class ClickScreenCenter(CustomAction):
 
 
 # ============================================================
+# 深渊净化错误终态
+# ============================================================
+
+@AgentServer.custom_action("abyss_purify_fail")
+class AbyssPurifyFail(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        return False
+
+
+# ============================================================
 # lucky_sprint_core — 幸运冲刺核心循环
 # ============================================================
 
@@ -482,29 +504,46 @@ class LuckySprintCore(CustomAction):
         self._low_drink_count = 0  # 连续低饮料计数
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
-        param = _parse_param(argv.custom_action_param)
+        try:
+            return self._run(context, _parse_param(argv.custom_action_param))
+        except RuntimeError as exc:
+            print(f"[LuckySprint] {exc}")
+            return False
+
+    @staticmethod
+    def _check_running(context: Context):
+        if context.tasker.stopping:
+            raise _ControllerActionFailed("收到停止信号，退出")
+
+    def _capture(self, context: Context):
+        self._check_running(context)
+        job = context.tasker.controller.post_screencap().wait()
+        self._check_running(context)
+        image = job.get() if job.succeeded else None
+        if image is None:
+            raise _ControllerActionFailed("截图失败")
+        return image
+
+    @staticmethod
+    def _require_click(context: Context, node: str, image):
+        if not _find_and_click(context, node, image):
+            raise _ControllerActionFailed(f"未找到按钮：{node}")
+
+    def _run(self, context: Context, param: dict) -> bool:
         max_rounds = param.get("max_rounds", 100)
         min_drinks = param.get("min_drinks", 1)
         loop_forever = param.get("loop_forever", False)
 
-        # 等待活动页面加载完成
-        time.sleep(2.0)
-
         # 进入活动后先领一次饮料
         print("[LuckySprint] 首次检测饮料...")
-        img = _screencap(context)
+        img = self._capture(context)
         self._claim_drink(context, img)
 
         for self._round in range(max_rounds):
-            # 检查停止信号
-            if context.tasker.stopping:
-                print("[LuckySprint] 收到停止信号，退出")
-                break
-
             print(f"\n[LuckySprint] === 第 {self._round + 1} 轮 ===")
 
             # ── OCR ──
-            img = _screencap(context)
+            img = self._capture(context)
             ocr_dist = _ocr_int(context, "OCR_Distance", img)
 
             # 首通已判过 → 不再 OCR 等级，节省时间
@@ -544,16 +583,17 @@ class LuckySprintCore(CustomAction):
             print(f"[LuckySprint] 策略 → {action}")
 
             # ── 执行 ──
-            img = _screencap(context)
+            img = self._capture(context)
             self._execute_action(context, img, action)
 
             # ── 等结果 ──
             self._handle_result(context)
 
             # ── 领饮料 ──
-            img = _screencap(context)
+            img = self._capture(context)
             self._claim_drink(context, img)
 
+        self._check_running(context)
         print(f"[LuckySprint] 完成，共 {self._round + 1} 轮")
         return True
 
@@ -561,7 +601,7 @@ class LuckySprintCore(CustomAction):
 
     def _execute_action(self, context: Context, image, action: str):
         if action == ACTION_RUN:
-            _find_and_click(context, "Find_RunBtn", image)
+            self._require_click(context, "Find_RunBtn", image)
             return
 
         find_btn, use_btn = ITEM_NODES[action]
@@ -569,37 +609,36 @@ class LuckySprintCore(CustomAction):
         # 点道具
         if not _find_and_click(context, find_btn, image):
             print(f"[LuckySprint] 未找到道具按钮，改普通奔跑")
-            _find_and_click(context, "Find_RunBtn", image)
+            self._require_click(context, "Find_RunBtn", image)
             return
 
         time.sleep(0.3)
-        img2 = _screencap(context)
+        img2 = self._capture(context)
 
         if _check_visible(context, use_btn, img2):
             print(f"[LuckySprint] 道具已激活 → 奔跑")
         else:
             print(f"[LuckySprint] 道具未激活(已耗尽) → 普通奔跑")
 
-        _find_and_click(context, "Find_RunBtn", img2)
+        self._require_click(context, "Find_RunBtn", img2)
 
     # ── 结果处理 ──
 
     def _handle_result(self, context: Context):
         """等待前进结果（奖励弹窗 / 摔倒结算），最多等 3 秒。"""
         for _ in range(10):
-            if context.tasker.stopping:
-                return
+            self._check_running(context)
             time.sleep(0.3)
-            img = _screencap(context)
+            img = self._capture(context)
 
             if _check_visible(context, "Find_RewardResult", img):
                 print("[LuckySprint] 奖励弹窗 → 关闭")
-                _find_and_click(context, "Find_RewardClose", img)
+                self._require_click(context, "Find_RewardClose", img)
                 return
 
             if _check_visible(context, "Find_Settlement", img):
                 print("[LuckySprint] 摔倒结算 → 重置 0m")
-                _find_and_click(context, "Find_SettlementOK", img)
+                self._require_click(context, "Find_SettlementOK", img)
                 self._distance = 0
                 return
 
@@ -613,9 +652,9 @@ class LuckySprintCore(CustomAction):
         print("[LuckySprint] 领取饮料")
         if _find_and_click(context, "Find_DrinkClaim", image):
             time.sleep(0.5)
-            img2 = _screencap(context)
+            img2 = self._capture(context)
             if _check_visible(context, "Find_RewardResult", img2):
-                _find_and_click(context, "Find_RewardClose", img2)
+                self._require_click(context, "Find_RewardClose", img2)
 
     def _read_drinks(self, context: Context, image) -> int | None:
         """读取剩余饮料数。格式: 1/xxx → 返回 xxx。OCR 失败返回 None。"""
@@ -640,19 +679,19 @@ class LuckySprintCore(CustomAction):
     def _check_first_pass(self, context: Context) -> bool:
         """Lv5 首通检测：True = 未领(需首通模式)  False = 已领。只执行一次。"""
         print("[LuckySprint] Lv5 首通检测...")
-        img = _screencap(context)
+        img = self._capture(context)
 
         if not _find_and_click(context, "Find_InfoBtn", img):
             return True  # 保守：没找到按钮就当需要首通
 
         time.sleep(0.5)
-        img2 = _screencap(context)
+        img2 = self._capture(context)
         if not _find_and_click(context, "Find_FirstRewardDetail", img2):
             self._close_detail_popup(context)
             return True
 
         time.sleep(0.5)
-        img3 = _screencap(context)
+        img3 = self._capture(context)
         is_done = _check_visible(context, "Find_300mFirstPassDone", img3)
         self._close_detail_popup(context)
         return not is_done
@@ -663,18 +702,15 @@ class LuckySprintCore(CustomAction):
         roi = [31, 919, 283, 131]
         cx = roi[0] + roi[2] // 2
         cy = roi[1] + roi[3] // 2
-        context.tasker.controller.post_click(cx, cy).wait()
-
-        # 等待按钮消失
-        for _ in range(6):
-            time.sleep(0.3)
-            img = _screencap(context)
-            if not _check_visible(context, "Find_FirstRewardDetail", img):
-                print("[LuckySprint] 详情弹窗已关闭")
-                return
-        # 兜底再点一次
-        context.tasker.controller.post_click(cx, cy).wait()
-        time.sleep(0.3)
+        for _ in range(2):
+            _checked_click(context, cx, cy)
+            for _ in range(6):
+                time.sleep(0.3)
+                img = self._capture(context)
+                if not _check_visible(context, "Find_FirstRewardDetail", img):
+                    print("[LuckySprint] 详情弹窗已关闭")
+                    return
+        raise _ControllerActionFailed("未能确认详情弹窗已关闭")
 
 
 # ============================================================
@@ -687,652 +723,375 @@ ARENA_NPC_SLOT_Y = 336
 KEY_BACK = 4  # Android 返回键 keyevent
 
 
+from weak_net import FrameSession, OperationStatus
+
+
 @AgentServer.custom_action("arena_core")
 class ArenaCore(CustomAction):
-    """
-    竞技场 NPC 对战主循环。
-
-    前提：已在 NPC 对战列表页（由 arena.json 导航到达）。
-    流程（每轮）：
-      等 NPC 对战页就绪(npc 切换按钮 + 挑战按钮双信号) →
-      固定点选 NPC → 点确定挑战 → 处理弹窗（购买旗帜/装备提示）→
-      走战斗分支：
-        有扫荡次数 → 主按钮是"扫荡键" → 点击秒结算；
-        扫荡次数用尽(每日 10 次) → 主按钮变成"战斗开始键" →
-          点击进入真实战斗 → 局内图标确认在战场 →
-          点一次"开始自动战斗"(AI 托管,相当于扫荡) → 等战斗结束结算。
-      分支内各阶段异常(挑战未生效/超时) → 快速重试,每场最多 3 次。
-    终止：再次弹出购买窗（已购买过）→ 结束，系统返回键逐级回主页。
-
-    Pipeline 参数 (custom_action_param):
-        max_rounds (int): 轮次上限，默认 20（免费 5 + 购买 5 后留余量）
-    """
-
-    def __init__(self):
-        super().__init__()
-        self._bought = False   # 是否已用友情点购买过额外次数
-        self._stop_flag = False  # 正常终止标记（第二次弹购买窗时置位）
-        self._net_guard = _NetGuard(min_interval=8.0)
+    """在 NPC 竞技场发起挑战、扫荡或自动战斗，并核对消耗动作的结果。"""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
-        param = _parse_param(argv.custom_action_param)
-        max_rounds = param.get("max_rounds", 20)
-        self._stop_flag = False
+        max_rounds = _parse_param(argv.custom_action_param).get("max_rounds", 20)
+        return ArenaCore()._run(context, max_rounds)
+
+    def _run(self, context, max_rounds):
+        self.screen = FrameSession(context, _ControllerActionFailed)
+        self._net_guard = _NetGuard()
+        self._next_pending_recovery = 0.0
         self._bought = False
-        self._net_guard = _NetGuard(min_interval=8.0)
-        done = 0  # 实际完成的场数
+        self.pending = None
+        done = 0
         reentries = 0
-        max_reentries = 3
-
         try:
-            for self._round in range(max_rounds):
-                if context.tasker.stopping:
-                    print("[Arena] 收到停止信号，退出")
-                    break
-
-                print(f"\n[Arena] === 第 {self._round + 1} 场 ===")
-
-                # 每场最多尝试 3 次：点挑战后没进入战斗 → 快速回到列表页重试。
-                started = False
-                for attempt in range(1, 4):
-                    if context.tasker.stopping:
+            while done < max_rounds and not context.tasker.stopping:
+                try:
+                    frame, page = self._wait_list_ready()
+                    if page == "limit":
                         break
-
-                    try:
-                        print(f"[Arena] 本场尝试 {attempt}/3：等待回到 NPC 对战页...")
-                        ready = self._wait_list_ready(context, 8)
-                        if ready == "prepare":
-                            print("[Arena] 已处于战斗准备页，直接衔接出战")
-                        elif ready is None:
-                            if self._stop_flag:
-                                break  # 第二次购买窗 → 正常终止
-                            print("[Arena] 未检测到 NPC 对战页（加载/过渡中），稍候重试")
-                            time.sleep(0.25)
-                            continue
-                        else:
-                            if not self._challenge(context, ready):
-                                print("[Arena] 发起挑战失败，重试本场")
-                                continue
-
-                        # 点完挑战 → 完整战斗流程（扫荡 或 真实战斗+自动战斗）
-                        result = self._one_fight(context)
-                        if result == "ok":
-                            started = True
-                            done += 1
-                            break
-                        if result == "stop" or context.tasker.stopping:
-                            break  # 第二次购买窗/停止信号 → 正常终止
-                    except _NeedReenterHome:
-                        if option == "do_free_summon":
-                            print("[DailyCollect] 召唤途中断线，结果未确认，本次不重试召唤")
-                            break
-                        reentries += 1
-                        if reentries > max_reentries:
-                            print(f"[Arena] 断线重进大厅超过上限({max_reentries})，中止任务")
-                            return False
-                        print(
-                            f"[Arena] 断线重连已回大厅，保留进度(已完成 {done} 场)，"
-                            f"重新进入 NPC 对战({reentries}/{max_reentries})..."
-                        )
-                        if not self._reenter_npc_arena(context):
-                            print("[Arena] 重进 NPC 对战失败，中止任务")
-                            return False
-                        continue
-
-                if not started:
-                    break  # 尝试耗尽或正常终止
-        except _NetRecoveryFailed:
-            print(f"[Arena] 网络断线恢复失败，已干净退出（本次已完成 {done} 场）")
-            return False
-
-        # 循环结束 → 返回主页
-        self._back_to_home(context)
-        print(f"[Arena] 完成，共进行 {done} 场")
-        return True
-
-    def _reenter_npc_arena(self, context: Context) -> bool:
-        """断线重连回大厅后，重新导航进入竞技场 NPC 对战列表页。"""
-        deadline = time.monotonic() + 30.0
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
+                    if page is None:
+                        return False
+                    if page == "list" and not self._challenge(frame):
+                        return False
+                    result = self._one_fight()
+                    if result == "ok":
+                        done += 1
+                    elif result == "stop":
+                        break
+                    elif result != "ready":
+                        return False
+                except _NeedReenterHome:
+                    if self.pending is not None or reentries >= 3:
+                        return False
+                    reentries += 1
+                    if not self._reenter_npc_arena():
+                        return False
+            if self.pending is not None or context.tasker.stopping:
                 return False
-            img = _screencap(context)
-            if self._on_list_page(context, img):
-                return True
-            if _find_and_click(context, "Find_RankClose", img):
-                time.sleep(0.35)
-                continue
-            if _find_and_click(context, "Find_NpcSwitch", img):
-                time.sleep(0.4)
-                continue
-            if _find_and_click(context, "Find_NormalArenaEntry", img):
-                time.sleep(0.4)
-                continue
-            if _check_visible(context, "HomeFlag", img) and _find_and_click(
-                context, "Find_ArenaIcon", img
-            ):
-                time.sleep(0.4)
-                continue
-            if self._net_guard.check_or_raise(context, img, expected_node="HomeFlag"):
-                continue
-            time.sleep(0.25)
-        return False
+            print(f"[Arena] 完成，共进行 {done} 场")
+            return self._back_to_home()
+        except (_ControllerActionFailed, _NetRecoveryFailed, _NeedReenterHome) as exc:
+            print(f"[Arena] 动作或网络恢复失败：{exc}")
+            return False
+        finally:
+            if self.pending is not None:
+                print(self.pending.log())
 
-    # ── 列表页就绪 / 发起挑战 ──
+    def _frames(self, timeout, interval=0.15):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and not self.screen.context.tasker.stopping:
+            frame = self.screen.capture()
+            if self.screen.is_current(frame):
+                yield frame
+            time.sleep(interval)
 
-    def _wait_list_ready(
-        self, context: Context, timeout_s: float
-    ) -> tuple[int, int, int, int] | str | None:
-        """等 NPC 对战列表页就绪，返回 Find_ArenaConfirm 的识别框；
-        若当前已在准备页（前次挑战延迟切入）则返回 'prepare' 直接衔接。
-        用切换按钮 + 挑战按钮双信号连续 2 帧确认页面稳定，避免列表卡片尚未就位就误点。"""
-        ok = 0
-        deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return None
-            img = _screencap(context)
-            # 先判列表页双信号（~14ms），命中则无需扫购旗上限弹窗
-            if _check_visible(context, "Find_NpcSwitch", img):
-                confirm_box = _find_box(context, "Find_ArenaConfirm", img)
-                if confirm_box is not None:
-                    ok += 1
-                    if ok >= 3:  # 连续 3 帧 (~0.36s) 确保结算后列表卡片刷新就位，避免点选 NPC 落空重试
-                        return confirm_box
-                    time.sleep(0.12)
-                    continue
-            ok = 0
-            # 非列表页时检查上限弹窗 / 残留结算弹窗 / 准备页衔接
-            if self._handle_limit_popup(context, img):
-                return None
-            if _check_visible(context, "Find_SweepResult", img):
-                self._confirm_sweep_result(context, img)
-                continue
-            if _check_visible(context, "Find_SweepBtn", img) or \
-                    _check_visible(context, "Find_BattleStartBtn", img):
-                return "prepare"
-            if self._net_guard.check_or_raise(context, img, expected_node="Find_NpcSwitch"):
-                continue
-            time.sleep(0.15)
+    def _visible(self, frame, node):
+        return self.screen.visible(frame, node)
+
+    def _prepare_button(self, frame):
+        for node in ("Find_SweepBtn", "Find_BattleStartBtn"):
+            result = self.screen.recognize(frame, node)
+            if result and result.hit and result.box is not None:
+                return node, result.box
+        return None, None
+
+    def _on_list_page(self, frame):
+        return self._visible(frame, "Find_NpcSwitch") and self._visible(frame, "Find_ArenaConfirm")
+
+    def _network_popup(self, frame):
+        for node, button in (
+            ("OCR_NetSystemErrorPopup", "OCR_NetSystemConfirmBtn"),
+            ("OCR_NetInGameDisconnect", "OCR_NetPopupActionBtn"),
+        ):
+            if self._visible(frame, node):
+                return button
         return None
 
-    def _challenge(
-        self,
-        context: Context,
-        confirm_box: tuple[int, int, int, int] | None = None,
-    ) -> bool:
-        """固定点选 NPC 槽位，再点确定挑战。返回 False 表示本场无法开始。"""
-        if confirm_box is None:
-            img = _screencap(context)
-            if not _check_visible(context, "Find_ArenaConfirm", img):
-                return False
+    def _recover(self, frame):
+        return self.screen.recover(frame, self._net_guard.check_or_raise)
 
-        print(f"[Arena] 固定点击 NPC 槽位 ({ARENA_NPC_SLOT_X}, {ARENA_NPC_SLOT_Y})")
-        context.tasker.controller.post_click(ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y).wait()
-        time.sleep(0.18)
-
-        # 点确定挑战（点击后可能触发购买窗/装备提示，由 _one_fight 处理）
-        img = _screencap(context)
-        if _find_and_click(context, "Find_ArenaConfirm", img):
-            return True
-
-        # 选中动画/列表仍在加载 → 短轮询等待重试
-        deadline = time.monotonic() + 2.7
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return False
-            time.sleep(0.15)
-            img = _screencap(context)
-            if _find_and_click(context, "Find_ArenaConfirm", img):
-                return True
-        print("[Arena] 挑战按钮迟迟不可用，本场结束")
-        return False
-
-    # ── 弹窗处理 + 进入战斗页 ──
-
-    def _handle_limit_popup(self, context: Context, img) -> bool:
-        """购买次数上限弹窗处理（样式与可购买弹窗不同,需独立识别）。
-        命中 → 点取消键回到 NPC 列表页 → 置终止标记。返回 True = 已处理并应结束。"""
-        if not _check_visible(context, "Find_BuyLimitFlag", img):
+    def _pending_network(self, frame):
+        button = self._network_popup(frame)
+        if button is None:
+            if any(self._visible(frame, node) for node in (
+                "HomeFlag", "OCR_NetTitleScreen", "Find_NetLoginAnnouncement", "Find_NetAgreement",
+            )):
+                raise _NetRecoveryFailed("消耗动作发出后离开竞技场，无法核对结果")
             return False
-        print("[Arena] 购买次数已达上限 → 点取消,结束挑战")
-        _find_and_click(context, "Find_BuyCancelBtn", img)
-        self._stop_flag = True
-        time.sleep(0.35)
+        self.pending.evidence["断线"] = True
+        now = time.monotonic()
+        if now >= self._next_pending_recovery and self.screen.click_node(frame, button):
+            self._next_pending_recovery = now + 2.5
         return True
 
-    def _handle_buy_popup(
-        self, context: Context, img=None, limit_checked: bool = False
-    ) -> bool:
-        """处理购买旗帜弹窗。返回 False = 应结束任务。
-        弹窗有两种状态,以"购买次数上限"提示图判断还能不能买：
-          - 上限提示可见 → 友情点购买次数已用完 → 点取消键回到
-            NPC 列表页 → 结束（挑战次数 + 购买次数都耗尽,任务完成）
-          - 无上限提示 → 仅认 Find_BuyFlagBtn 点击购买额外次数（+5），
-            未确认点中购买键绝不置位 _bought 也不盲点其他按钮。
-        """
-        if img is None:
-            img = _screencap(context)
-            limit_checked = False
+    def _flag_count(self, frame):
+        # 顶栏只接受明确标注为旗帜的数值或唯一的旗帜容量读数。
+        node = "Find_NpcSwitch"
+        override = {node: {"recognition": {"type": "OCR", "param": {
+            "roi": [450, 0, 1370, 95],
+            "expected": r"旗帜\s*[:：]?\s*\d+|^\s*\d+\s*[/／]\s*5\s*$",
+        }}}}
+        result = self.screen.recognize(frame, node, override)
+        if result and result.hit:
+            readings = result.filtered_results
+            if len(readings) == 1:
+                match = re.search(r"\d+", readings[0].text)
+                if match:
+                    return int(match[0])
+        return None
 
-        # 购买次数已达上限 → 点取消,回列表页后结束任务
-        if not limit_checked and self._handle_limit_popup(context, img):
-            return False
+    def _send(self, frame, kind, node, box, *, before=None):
+        if self.pending is not None:
+            raise _ControllerActionFailed("前一项消耗动作仍未决")
+        self.pending = PendingOperation(kind, target=node, currency="友情点数" if kind == "购旗" else "旗帜",
+                                        quantity=5 if kind == "购旗" else 1,
+                                        price=100 if kind == "购旗" else 0,
+                                        before=before, phase="发送确认")
+        self.screen.click_box(frame, box)
+        self.pending.phase = "等待画面核对"
 
-        # 兜底保险：没显示上限提示但本会话已买过
+    def _resolve(self, status, evidence):
+        if self.pending is not None:
+            self.pending.status = status
+            self.pending.evidence["结果"] = evidence
+            self.pending = None
+
+    def _reenter_npc_arena(self):
+        for frame in self._frames(30, 0.25):
+            if self._network_popup(frame):
+                self._recover(frame)
+                continue
+            if self._on_list_page(frame) or self._prepare_button(frame)[0]:
+                return True
+            for node in ("Find_RankClose", "Find_NpcSwitch", "Find_NormalArenaEntry", "Find_ArenaIcon"):
+                if node == "Find_ArenaIcon" and not self._visible(frame, "HomeFlag"):
+                    continue
+                if self.screen.click_node(frame, node):
+                    break
+            else:
+                self._recover(frame)
+        return False
+
+    def _wait_list_ready(self):
+        ready = 0
+        for frame in self._frames(8):
+            if self._network_popup(frame):
+                ready = 0
+                self._recover(frame)
+                continue
+            if self._visible(frame, "Find_BuyLimitFlag"):
+                self.screen.click_node(frame, "Find_BuyCancelBtn")
+                return None, "limit"
+            if self._visible(frame, "Find_BuyFlagPopup"):
+                return None, None
+            if self._visible(frame, "Find_SweepResult"):
+                self.screen.click_node(frame, "Find_SweepConfirm")
+                ready = 0
+                continue
+            if self._on_list_page(frame):
+                ready += 1
+                if ready >= 3:
+                    return frame, "list"
+                continue
+            ready = 0
+            if self._prepare_button(frame)[0]:
+                return frame, "prepare"
+            self._recover(frame)
+        return None, None
+
+    def _challenge(self, frame):
+        self.screen.click_at(frame, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y)
+        for frame in self._frames(2.7):
+            if self._network_popup(frame):
+                self._recover(frame)
+                return False
+            if not self._on_list_page(frame):
+                continue
+            result = self.screen.recognize(frame, "Find_ArenaConfirm")
+            if result and result.hit and result.box is not None:
+                self._send(frame, "发起挑战", "Find_ArenaConfirm", result.box,
+                           before=self._flag_count(frame))
+                return True
+        return False
+
+    def _handle_buy_popup(self, frame):
         if self._bought:
-            print("[Arena] 额外次数已购买过,再次弹购买窗 → 点取消结束")
-            _find_and_click(context, "Find_BuyCancelBtn", img)
-            self._stop_flag = True
-            time.sleep(0.35)
-            return False
+            self.screen.click_node(frame, "Find_BuyCancelBtn")
+            return "stop"
+        result = self.screen.recognize(frame, "Find_BuyFlagBtn")
+        if not result or not result.hit or result.box is None:
+            return "waiting"
+        # 由挑战/出战触发的缺旗弹窗已经表明这次出战被拒绝。
+        self._send(frame, "购旗", "Find_BuyFlagBtn", result.box, before=0)
+        return "sent"
 
-        clicked = _find_and_click(context, "Find_BuyFlagBtn", img)
-        if not clicked:
-            for _ in range(2):
-                if context.tasker.stopping:
-                    return False
-                time.sleep(0.15)
-                img = _screencap(context)
-                if self._handle_limit_popup(context, img):
-                    return False
-                if _find_and_click(context, "Find_BuyFlagBtn", img):
-                    clicked = True
-                    break
-
-        if not clicked:
-            print("[Arena] 未识别到购旗按钮 → 点取消结束，避免误点")
-            _find_and_click(context, "Find_BuyCancelBtn", img)
-            self._stop_flag = True
-            time.sleep(0.35)
-            return False
-
-        self._bought = True
-        print("[Arena] 友情点购买额外挑战次数 → 进入战斗")
-        time.sleep(0.35)
-        return True
-
-    def _handle_equip_tip(self, context: Context, img) -> bool:
-        """处理"未配戴装备的英雄"弹窗:直接限定 ROI 匹配右下角"不再显示"按钮并点击。"""
-        if not _find_and_click(context, "Find_EquipTipConfirm", img):
-            return False
-        print("[Arena] 未配戴装备提示弹窗 → 点击不再显示")
-        time.sleep(0.25)
-        return True
-
-    def _one_fight(self, context: Context) -> str:
-        """点完确定挑战后的完整战斗流程。返回：
-          'ok'    本场完成（扫荡结算 或 真实战斗自动打完）
-          'retry' 挑战未生效/画面异常,应回到列表页重新点（主循环接手）
-          'stop'  第二次购买窗/停止信号 → 终止全部
-        """
-        on_list_since = None  # 连续观测到"仍停在可点列表页"的起始时刻
+    def _one_fight(self):
+        # 每次真正进入战斗或新出现扫荡结算，才认领本场。列表回显不能作为扣旗凭证。
+        awaiting = "prepare"
+        purchase_ready = 0
         deadline = time.monotonic() + 8.0
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return "stop"
-            img = _screencap(context)
-
-            # 弹窗优先检查（小 ROI 成本极低，避免遮挡底层按钮造成误点）
-            if self._handle_limit_popup(context, img):
-                return "stop"
-
-            if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context, img, limit_checked=True):
-                    return "stop"
-                on_list_since = None
-                continue
-
-            if self._handle_equip_tip(context, img):
-                on_list_since = None
-                continue
-
-            # 扫荡键在 → 复用当前帧识别框直接点击，避免 _fight_sweep 重复截屏识别
-            sweep_box = _find_box(context, "Find_SweepBtn", img)
-            if sweep_box is not None:
-                print("[Arena] 扫荡作战")
-                _click_box(context, sweep_box)
-                return self._fight_sweep(context, clicked=True)
-
-            # 战斗开始键在（扫荡次数用尽）→ 直接点击进真实战斗
-            start_box = _find_box(context, "Find_BattleStartBtn", img)
-            if start_box is not None:
-                print("[Arena] 扫荡次数用尽 → 点战斗开始,进真实战斗")
-                _click_box(context, start_box)
-                return self._fight_real(context)
-
-            # 仅当切换钮与挑战钮同时存在并持续 >= 2.2s，才判定点击未生效需快速重试；
-            # 若挑战钮已消失说明正在切页，继续等准备页出现即可。
-            if self._on_list_page(context, img):
-                now = time.monotonic()
-                if on_list_since is None:
-                    on_list_since = now
-                elif now - on_list_since >= 2.2:
-                    print("[Arena] 挑战未生效仍停在列表页,快速重试")
-                    return "retry"
-            else:
-                on_list_since = None
-                if self._net_guard.check_or_raise(context, img):
-                    continue
-
-            time.sleep(0.12)
-        print("[Arena] 点挑战后 ~8s 未出现主按钮/弹窗,重试本场")
-        return "retry"
-
-    # ── 扫荡路径 / 真实战斗路径 ──
-
-    def _confirm_sweep_result(self, context: Context, img) -> bool:
-        """点击扫荡结算确认按钮并核实结算弹窗确实关闭；
-        弹窗刚出现时先留 0.30s 入场动画窗口避免首击被吞，若 0.45s 后仍未消失则自动补点。"""
-        time.sleep(0.30)
-        deadline = time.monotonic() + 4.0
-        cur = _screencap(context)
-        if not _check_visible(context, "Find_SweepResult", cur):
-            return True
-        clicked_at = None
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return False
-            if clicked_at is None:
-                if _find_and_click(context, "Find_SweepConfirm", cur):
-                    clicked_at = time.monotonic()
-            else:
-                if not _check_visible(context, "Find_SweepResult", cur):
-                    return True
-                if time.monotonic() - clicked_at >= 0.45:
-                    if _find_and_click(context, "Find_SweepConfirm", cur):
-                        clicked_at = time.monotonic()
-            time.sleep(0.15)
-            cur = _screencap(context)
-            if clicked_at is None and not _check_visible(context, "Find_SweepResult", cur):
-                return True
-        return False
-
-    def _fight_sweep(self, context: Context, clicked: bool = False) -> str:
-        """扫荡路径：点扫荡键 → 等结算弹窗 → 确认点中关闭按钮后返回。"""
-        if not clicked:
-            print("[Arena] 扫荡作战")
-            btn_deadline = time.monotonic() + 8.0
-            while time.monotonic() < btn_deadline:
-                if context.tasker.stopping:
-                    return "stop"
-                img = _screencap(context)
-                if _find_and_click(context, "Find_SweepBtn", img):
-                    break
-                time.sleep(0.15)
-            else:
-                print("[Arena] 找不到扫荡按钮,重试本场")
-                return "retry"
-
-        # 等扫荡结算弹窗并关闭（点扫荡后 2.2s 内保留弹窗优先检查，进入结算动画期后聚焦结算弹窗）
-        sweep_start = time.monotonic()
-        deadline = sweep_start + 20.0
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return "stop"
-            time.sleep(0.15)
-            img = _screencap(context)
-            elapsed = time.monotonic() - sweep_start
-            if elapsed < 2.2 or not _check_visible(context, "Find_SweepResult", img):
-                if self._handle_limit_popup(context, img):
-                    return "stop"
-                if _check_visible(context, "Find_BuyFlagPopup", img):
-                    if not self._handle_buy_popup(context, img, limit_checked=True):
-                        return "stop"
-                    # 等购旗弹窗收起，准备页恢复后补点扫荡键。
-                    buy_deadline = time.monotonic() + 3.0
-                    while time.monotonic() < buy_deadline:
-                        if context.tasker.stopping:
-                            return "stop"
-                        img_after = _screencap(context)
-                        if self._handle_limit_popup(context, img_after):
-                            return "stop"
-                        if _check_visible(context, "Find_SweepResult", img_after):
-                            break
-                        if _find_and_click(context, "Find_SweepBtn", img_after):
-                            sweep_start = time.monotonic()
-                            deadline = sweep_start + 20.0
-                            break
-                        time.sleep(0.15)
-                    continue
-                if self._handle_equip_tip(context, img):
-                    sweep_start = time.monotonic()
-                    continue
-            if _check_visible(context, "Find_SweepResult", img):
-                if self._confirm_sweep_result(context, img):
-                    print("[Arena] 扫荡结算关闭")
-                    return "ok"
-                print("[Arena] 扫荡结算确认暂未命中，继续等待关闭避免重打")
-                continue
-            if self._net_guard.check_or_raise(context, img, expected_node="Find_SweepResult"):
-                continue
-        print("[Arena] 等待扫荡结算超时,重试本场")
-        return "retry"
-
-    def _fight_real(self, context: Context) -> str:
-        """真实战斗路径（战斗开始键已点击,扫荡次数用尽时）：
-        等战场加载（局内图标） → 点一次"开始自动战斗"(AI 托管≈扫荡)
-        → 战斗进行中等结束信号 → 处理结算 → 回列表。"""
-        # ── 阶段1: 等战场(局内图标),途中弹窗一并处理 ≤25s ──
-        in_field = False
-        field_deadline = time.monotonic() + 25.0
-        while time.monotonic() < field_deadline:
-            if context.tasker.stopping:
-                return "stop"
-            img = _screencap(context)
-
-            if self._handle_limit_popup(context, img):
-                return "stop"
-            if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context, img, limit_checked=True):
-                    return "stop"
-                # 等购旗弹窗收起，仍在准备页时补点战斗开始键。
-                buy_deadline = time.monotonic() + 3.0
-                while time.monotonic() < buy_deadline:
-                    if context.tasker.stopping:
-                        return "stop"
-                    img_after = _screencap(context)
-                    if self._handle_limit_popup(context, img_after):
-                        return "stop"
-                    if _check_visible(context, "Find_InBattleIcon", img_after):
-                        in_field = True
-                        break
-                    if _find_and_click(context, "Find_BattleStartBtn", img_after):
-                        field_deadline = time.monotonic() + 25.0
-                        break
-                    time.sleep(0.15)
-                if in_field:
-                    break
-                continue
-            if self._handle_equip_tip(context, img):
-                continue
-            if self._on_list_page(context, img):
-                print("[Arena] 未进战场已回列表页")
-                return "ok"
-            if _check_visible(context, "Find_InBattleIcon", img):
-                in_field = True
+        for frame in self._frames(90):
+            if time.monotonic() >= deadline:
                 break
-            if self._net_guard.check_or_raise(context, img, expected_node="Find_InBattleIcon"):
+            if self.pending is not None:
+                if self._pending_network(frame):
+                    purchase_ready = 0
+                    continue
+            elif self._network_popup(frame):
+                self._recover(frame)
                 continue
-            time.sleep(0.25)
-        if not in_field:
-            print("[Arena] 点战斗开始后 25s 未进入战场,重试本场")
-            return "retry"
 
-        # ── 阶段2: 点"开始自动战斗"(AI 托管),按钮动画中可重试 ~6s ──
-        auto_deadline = time.monotonic() + 6.0
-        while time.monotonic() < auto_deadline:
-            if context.tasker.stopping:
-                return "stop"
-            img = _screencap(context)
-            if _find_and_click(context, "Find_AutoBattleBtn", img):
-                print("[Arena] 已点击开始自动战斗")
+            kind = self.pending.kind if self.pending is not None else None
+            limited = self._visible(frame, "Find_BuyLimitFlag")
+            buy_popup = limited or self._visible(frame, "Find_BuyFlagPopup")
+            if buy_popup:
+                purchase_ready = 0
+                if kind == "购旗":
+                    continue
+                if self.pending is not None and self.pending.evidence.get("断线"):
+                    return "failed"
+                if kind not in ("发起挑战", "出战") and awaiting != "buy":
+                    return "failed"
+                self._resolve(OperationStatus.NOT_EXECUTED, "缺旗弹窗")
+                awaiting = "buy"
+                if limited:
+                    self.screen.click_node(frame, "Find_BuyCancelBtn")
+                    return "stop"
+                outcome = self._handle_buy_popup(frame)
+                if outcome == "stop":
+                    return outcome
+                if outcome == "sent":
+                    deadline = time.monotonic() + 12.0
+                continue
+
+            if self._visible(frame, "Find_SweepResult"):
+                if kind not in ("出战", "购旗"):
+                    return "failed"
+                return self._complete_battle(kind, "扫荡结算", self._settle_battle)
+            if self._visible(frame, "Find_AutoDoneConfirm"):
+                if kind not in ("出战", "购旗"):
+                    return "failed"
+                return self._complete_battle(kind, "自动战斗完成", self._settle_battle)
+            if self._visible(frame, "Find_InBattleIcon"):
+                if kind not in ("出战", "购旗"):
+                    return "failed"
+                return self._complete_battle(kind, "局内图标", self._fight_real)
+            if self.screen.click_node(frame, "Find_EquipTipConfirm"):
+                purchase_ready = 0
+                continue
+
+            node, box = self._prepare_button(frame)
+            if kind in ("发起挑战", "出战") and self.pending.evidence.get("断线"):
+                if (node or self._on_list_page(frame)) and "恢复后旗帜" not in self.pending.evidence:
+                    flags = self._flag_count(frame)
+                    if flags is not None:
+                        self.pending.evidence["恢复后旗帜"] = flags
+            if kind == "购旗":
+                on_list = self._on_list_page(frame)
+                flags = self._flag_count(frame) if node or on_list else None
+                if flags is not None:
+                    self.pending.evidence["核对旗帜"] = flags
+                purchase_ready = purchase_ready + 1 if flags == self.pending.quantity else 0
+                if purchase_ready < 3:
+                    continue
+                self._bought = True
+                self._resolve(OperationStatus.CONFIRMED, f"旗帜恢复为 {flags}")
+                if not node:
+                    return "ready"
+                awaiting = "prepare"
+
+            if node and (kind == "发起挑战" or (self.pending is None and awaiting == "prepare")):
+                self._resolve(OperationStatus.CONFIRMED, "已进入准备页")
+                self._send(frame, "出战", node, box, before=self._flag_count(frame))
+                deadline = time.monotonic() + (25.0 if node == "Find_BattleStartBtn" else 20.0)
+            elif self.pending is None and awaiting == "prepare":
+                self._recover(frame)
+        return "failed"
+
+    def _complete_battle(self, kind, evidence, settle):
+        if kind == "购旗":
+            self._bought = True
+        self._resolve(OperationStatus.CONFIRMED, evidence)
+        try:
+            return "ok" if settle() else "failed"
+        except _NeedReenterHome:
+            return "failed"
+
+    def _fight_real(self):
+        for frame in self._frames(6, 0.25):
+            if self._network_popup(frame):
+                self._recover(frame)
+                continue
+            if self._visible(frame, "Find_InBattleIcon"):
+                if self.screen.click_node(frame, "Find_AutoBattleBtn"):
+                    break
+            elif self._on_list_page(frame) or self._visible(frame, "Find_AutoDoneConfirm"):
                 break
-            time.sleep(0.35)
-        else:
-            print("[Arena] 未找到开始自动战斗按钮,仍按战斗流程继续等待")
 
-        # ── 阶段3: 战斗进行中(温和轮询),等结束信号 ≤240s ──
         icon_lost = 0
-        fight_deadline = time.monotonic() + 240.0
-        while time.monotonic() < fight_deadline:
-            if context.tasker.stopping:
-                return "stop"
-            time.sleep(1.0)
-            img = _screencap(context)
-
-            if self._handle_limit_popup(context, img):
-                return "stop"
-            if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context, img, limit_checked=True):
-                    return "stop"
+        for frame in self._frames(240, 1.0):
+            if self._network_popup(frame):
+                self._recover(frame)
                 continue
-            if self._on_list_page(context, img):
-                print("[Arena] 战斗结束,已回列表页")
-                return "ok"
-            if _check_visible(context, "Find_AutoDoneConfirm", img):
-                print("[Arena] 自动战斗完成,出现确认图标")
+            if self._on_list_page(frame):
+                return True
+            if self._visible(frame, "Find_AutoDoneConfirm") or self._visible(frame, "Find_SweepResult"):
                 break
-            if _check_visible(context, "Find_InBattleIcon", img):
+            if self._visible(frame, "Find_InBattleIcon"):
                 icon_lost = 0
             else:
-                if self._net_guard.check_or_raise(context, img, expected_node="Find_InBattleIcon"):
-                    icon_lost = 0
-                    continue
+                self._recover(frame)
                 icon_lost += 1
-                if icon_lost >= 3:  # 局内图标消失 ~3s → 战斗结束流程启动
-                    print("[Arena] 局内图标消失,等待结算")
+                if icon_lost >= 3:
                     break
         else:
-            print("[Arena] 等待战斗结束超时(240s),重试本场")
-            return "retry"
+            return False
+        return self._settle_battle()
 
-        # ── 阶段4: 结算段(短轮询):点确认图标/结算弹窗 → 等回列表 ≤60s ──
-        settle_deadline = time.monotonic() + 60.0
-        while time.monotonic() < settle_deadline:
-            if context.tasker.stopping:
-                return "stop"
-            time.sleep(0.2)
-            img = _screencap(context)
-
-            if self._on_list_page(context, img):
-                print("[Arena] 结算完毕,已回列表页")
-                return "ok"
-            if self._handle_limit_popup(context, img):
-                return "stop"
-            if _check_visible(context, "Find_BuyFlagPopup", img):
-                if not self._handle_buy_popup(context, img, limit_checked=True):
-                    return "stop"
+    def _settle_battle(self):
+        next_confirm = 0.0
+        for frame in self._frames(60, 0.2):
+            if self._network_popup(frame):
+                self._recover(frame)
                 continue
-            if self._handle_equip_tip(context, img):
-                continue
-            if _find_and_click(context, "Find_AutoDoneConfirm", img):
-                print("[Arena] 自动战斗确认已点击,返回列表页")
-                time.sleep(0.35)
-                continue
-            if _check_visible(context, "Find_SweepResult", img):
-                if self._confirm_sweep_result(context, img):
-                    print("[Arena] 战斗结算关闭")
-                    time.sleep(0.35)
-        print("[Arena] 结算 60s 未见回列表,重试本场")
-        return "retry"
-
-    def _on_list_page(self, context: Context, img) -> bool:
-        """NPC 对战列表页判定:切换按钮 + 挑战按钮双信号（见 _wait_list_ready）。"""
-        return _check_visible(context, "Find_NpcSwitch", img) and \
-            _check_visible(context, "Find_ArenaConfirm", img)
-
-    def _arena_subpage_tag(self, context: Context, img) -> str | None:
-        """识别当前处于哪一层可安全返回的竞技场子页面。"""
-        if _check_visible(context, "Find_BuyFlagPopup", img) or \
-                _check_visible(context, "Find_BuyLimitFlag", img):
-            return "buy_popup"
-        if _check_visible(context, "Find_SweepResult", img):
-            return "sweep_result"
-        if _check_visible(context, "Find_SweepBtn", img) or \
-                _check_visible(context, "Find_BattleStartBtn", img):
-            return "prepare"
-        if _check_visible(context, "Find_NpcSwitch", img) or \
-                _check_visible(context, "Find_ArenaConfirm", img):
-            return "npc_list"
-        if _check_visible(context, "Find_NormalArenaEntry", img):
-            return "arena_select"
-        return None
-
-    # ── 返回主页 ──
-
-    def _back_to_home(self, context: Context):
-        """按返回键逐级回主页：
-        - 命中 HomeFlag 立即停止；
-        - 仅在明确处于可返回子页时才发送 KEY_BACK，未知过渡态只观察不盲按，避免在大厅触发退出框；
-        - 识别到已切至下一层明确子页时立即进入下一次返回，避免每层白等满超时。"""
-        print("[Arena] 逐级返回主页...")
-        img = _screencap(context)
-        if _check_visible(context, "HomeFlag", img):
-            return
-
-        cur_tag = self._arena_subpage_tag(context, img)
-        for i in range(6):
-            if context.tasker.stopping:
-                return
-            if _find_and_click(context, "Find_RankClose", img):
-                time.sleep(0.3)
-            elif cur_tag == "buy_popup":
-                _find_and_click(context, "Find_BuyCancelBtn", img)
-                time.sleep(0.25)
-            elif cur_tag == "sweep_result":
-                self._confirm_sweep_result(context, img)
-                time.sleep(0.25)
-            elif cur_tag is not None:
-                context.tasker.controller.post_press_key(KEY_BACK).wait()
-            else:
-                # 未知界面（可能正处于进大厅过渡帧）：只观察不盲按 KEY_BACK
-                obs_deadline = time.monotonic() + 2.0
-                while time.monotonic() < obs_deadline:
-                    if context.tasker.stopping:
-                        return
-                    time.sleep(0.15)
-                    img = _screencap(context)
-                    if _check_visible(context, "HomeFlag", img):
-                        print("[Arena] 已回到主页")
-                        return
-                    cur_tag = self._arena_subpage_tag(context, img)
-                    if cur_tag is not None:
+            showing_result = self._visible(frame, "Find_SweepResult") or self._visible(frame, "Find_AutoDoneConfirm")
+            if not showing_result:
+                if self._on_list_page(frame) or (next_confirm > 0 and self._prepare_button(frame)[0]):
+                    return True
+            now = time.monotonic()
+            if now >= next_confirm:
+                for node in ("Find_AutoDoneConfirm", "Find_SweepConfirm"):
+                    if self.screen.click_node(frame, node):
+                        next_confirm = now + 0.8
                         break
-                if cur_tag is None:
-                    print("[Arena] 未知界面且未命中主页，停止发送返回键以防误触退出")
-                    return
-                continue
+            if self.screen.is_current(frame):
+                self._recover(frame)
+        return False
 
-            press_at = time.monotonic()
-            wait_deadline = press_at + 1.4
-            next_tag = None
-            while time.monotonic() < wait_deadline:
-                if context.tasker.stopping:
-                    return
-                time.sleep(0.15)
-                img = _screencap(context)
-                if _check_visible(context, "HomeFlag", img):
-                    print("[Arena] 已回到主页")
-                    return
-                elapsed = time.monotonic() - press_at
-                if elapsed >= 0.3:
-                    tag = self._arena_subpage_tag(context, img)
-                    if tag is not None and tag != cur_tag:
-                        next_tag = tag
-                        break
-                    # 超过 0.85s 仍停在同一个明确子页（按键被动画吞掉），提前重试
-                    if elapsed >= 0.85 and tag == cur_tag and cur_tag is not None:
-                        next_tag = tag
-                        break
-            if next_tag is not None:
-                cur_tag = next_tag
-                print(f"[Arena] 第 {i + 1} 次返回到达子页({cur_tag})，继续")
+    def _back_to_home(self):
+        next_back = 0.0
+        presses = 0
+        for frame in self._frames(12, 0.2):
+            if self._network_popup(frame):
+                self._recover(frame)
                 continue
-
-            cur_tag = self._arena_subpage_tag(context, img)
-            print(f"[Arena] 第 {i + 1} 次返回后状态({cur_tag or 'unknown'})，继续")
-        print("[Arena] 返回键按完仍未检测到主页，可能已停在游戏内某层界面")
+            if self._visible(frame, "HomeFlag"):
+                return True
+            now = time.monotonic()
+            if now < next_back:
+                continue
+            if self.screen.click_node(frame, "Find_RankClose"):
+                next_back = now + 0.8
+            elif self._visible(frame, "Find_BuyFlagPopup") or self._visible(frame, "Find_BuyLimitFlag"):
+                if self.screen.click_node(frame, "Find_BuyCancelBtn"):
+                    next_back = now + 0.8
+            elif presses < 6 and (
+                self._on_list_page(frame) or self._prepare_button(frame)[0]
+                or self._visible(frame, "Find_NormalArenaEntry")
+            ):
+                self.screen.key(frame, "post_press_key", KEY_BACK)
+                presses += 1
+                next_back = now + 1.0
+        return False
 
 
 # ============================================================
@@ -1402,6 +1161,7 @@ class _ShopView:
     dispatch_checked: bool = False
     gold: int | None = None
     boxes: dict[str, _SHOP_BOX | None] = field(default_factory=dict)
+    frame: Frame | None = None
 
 
 @dataclass(eq=False)
@@ -1427,6 +1187,8 @@ class _ShopRun:
     offset_y: int
     gold_reserve: int = 0
     net: _NetGuard = field(default_factory=lambda: _NetGuard(min_interval=2.5))
+    net_misses: int = 0
+    net_last_probe: float = float("-inf")
     opening_gold: int | None = None
     last_gold: int | None = None
     refreshes: int = 0
@@ -1443,6 +1205,7 @@ class _ShopRun:
     _cached_skystones: int | None = None
     pending: _ShopTransaction | None = None
     sequence: int = 0
+    session: Session | None = None
 
     def clear_skystones(self) -> None:
         self._skystone_wide_roi = None
@@ -1468,6 +1231,24 @@ class _ShopRound:
 
 @AgentServer.custom_action("secret_shop_core")
 class SecretShopCore(CustomAction):
+    @staticmethod
+    def _session(context: Context, state: _ShopRun) -> Session:
+        if state.session is None:
+            state.session = Session(context)
+        return state.session
+
+    def _click_view(self, context: Context, state: _ShopRun, view: _ShopView, point) -> None:
+        try:
+            clicked = view.frame is not None and self._session(context, state).click(view.frame, *point)
+        except Exception as exc:
+            raise _ShopStop("商店点击结果未知，保留现场") from exc
+        if not clicked:
+            raise _ShopStop("商店画面已失效或点击结果未知，保留现场")
+
+    def _click_view_box(self, context: Context, state: _ShopRun, view: _ShopView, box) -> None:
+        x, y, w, h = box
+        self._click_view(context, state, view, (x + w // 2, y + h // 2))
+
     @staticmethod
     def _distance(a, b) -> float:
         if a is None or b is None or a.shape != b.shape or not a.size:
@@ -1536,21 +1317,20 @@ class SecretShopCore(CustomAction):
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
         txn = state.pending
-        if txn is not None and txn.kind == "refresh" and txn.confirmed:
-            # 刷新确认已发出。断线弹窗的重试可能再次提交扣款请求。
-            if image is not None and (
-                _check_visible(context, "OCR_NetSystemErrorPopup", image)
-                or _check_visible(context, "OCR_NetInGameDisconnect", image)
-                or _is_login_or_title_state(context, image)
-            ):
-                state.clear_skystones()
-                raise _ShopStop(f"刷新交易 {txn.number} 确认后断线，已停刷，请核对余额")
-            if image is not None and _check_visible(context, "HomeFlag", image):
-                raise _NeedReenterHome()
+        if txn is not None:
+            raise _ShopStop(f"交易 {txn.number} 状态未明，保留现场")
+        state.net_misses += 1
+        now = time.monotonic()
+        if state.net_misses < 3 or now - state.net_last_probe < 2.5:
             return
-        if state.net.check_or_raise(
-            context, image, expected_node="Find_ShopRefreshBtn", force=force
-        ):
+        state.net_last_probe = now
+        try:
+            recovered = state.net.check_or_raise(
+                context, image, expected_node="Find_ShopRefreshBtn", force=True
+            )
+        finally:
+            SecretShopCore._session(context, state).invalidate()
+        if recovered:
             state.clear_skystones()
             raise _ShopRescan("网络原地恢复")
 
@@ -1571,7 +1351,7 @@ class SecretShopCore(CustomAction):
         if not state.dispatch:
             raise _ShopStop("派遣弹窗遮挡货架，自动续派已关闭")
 
-        _click_box(context, box)
+        self._click_view_box(context, state, view, box)
         deadline = time.monotonic() + 3.0
         delay = 0.045
         while time.monotonic() < deadline:
@@ -1593,7 +1373,8 @@ class SecretShopCore(CustomAction):
     ) -> _ShopView | None:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
-        image = self._timed(timing, "截图", _screencap, context)
+        frame = self._timed(timing, "截图", self._session(context, state).capture)
+        image = frame.image
         if image is None or image.shape[:2] != (1080, 1920):
             return None
         refresh = None
@@ -1621,7 +1402,7 @@ class SecretShopCore(CustomAction):
                     y + h // 4:y + 3 * h // 4:4,
                     x + w // 4:x + 3 * w // 4:4,
                 ].copy()
-        view = _ShopView(image, refresh, chrome=chrome)
+        view = _ShopView(image, refresh, chrome=chrome, frame=frame)
 
         obscured = obscured or (
             state.chrome is not None
@@ -1654,7 +1435,10 @@ class SecretShopCore(CustomAction):
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
         state.clear_skystones()
-        context.tasker.controller.post_press_key(KEY_BACK).wait()
+        try:
+            context.tasker.controller.post_press_key(KEY_BACK).wait()
+        finally:
+            self._session(context, state).invalidate()
         raise _ShopRescan("已退出残留确认弹窗，重新验证货架和余额")
 
     def _clear_view(
@@ -1682,8 +1466,7 @@ class SecretShopCore(CustomAction):
             if state.pending is None:
                 self._close_residual_confirm(context, state, view)
             raise _ShopStop("货架上存在未绑定的确认弹窗")
-        if network or state.chrome is None:
-            self._network(context, state, view.image, force=True)
+        state.net_misses = 0
         if state.chrome is None:
             state.chrome = view.chrome
             state.refresh_box = view.refresh
@@ -2065,15 +1848,12 @@ class SecretShopCore(CustomAction):
             f"置信度 {confidence:.3f}，峰间差 {margin:.3f}）"
         )
 
-    @staticmethod
-    def _swipe(context: Context, direction: int) -> None:
-        if context.tasker.stopping:
-            raise _ShopStop("手动停止")
+    def _swipe(self, context: Context, state: _ShopRun, view: _ShopView, direction: int) -> None:
         start, end = (745, 390) if direction < 0 else (350, 750)
-        job = context.tasker.controller.post_swipe(1400, start, 1400, end, 215)
-        job.wait()
-        if job.failed:
-            raise _ShopStop("控制器未完成商店滚动手势")
+        if view.frame is None or not self._session(context, state).swipe(
+            view.frame, 1400, start, 1400, end, 215
+        ):
+            raise _ShopStop("商店画面已失效或滚动手势未完成")
 
     def _top(
         self, context: Context, state: _ShopRun, initial: _ShopView | None = None,
@@ -2096,7 +1876,7 @@ class SecretShopCore(CustomAction):
             ):
                 self._budget_balance(context, state, view)
                 self._check_gold_reserve(state)
-            self._swipe(context, 1)
+            self._swipe(context, state, view, 1)
             view, dy, confidence = self._wait_view(
                 context, state, before=view, direction=1, timing=timing, stage="上滑稳态",
             )
@@ -2127,7 +1907,7 @@ class SecretShopCore(CustomAction):
         for _ in range(3):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            self._swipe(context, -1)
+            self._swipe(context, state, current, -1)
             view, step_dy, confidence = self._wait_view(
                 context, state, before=current, direction=-1, timing=timing,
                 stage="下滑稳态",
@@ -2617,7 +2397,7 @@ class SecretShopCore(CustomAction):
                 timing, "识别", self._read_shop_skystones, context, state, view.image,
                 before=txn.stones, allow_fast=allow_fast_balance,
             )
-            if amount is None:
+            if amount != txn.stones - REFRESH_STONE_COST:
                 return False
         elif self._purchase_row(context, txn, view) is None:
             return False
@@ -2720,11 +2500,17 @@ class SecretShopCore(CustomAction):
                         if context.tasker.stopping:
                             raise _ShopStop("手动停止")
                         if balance != txn.gold_before:
-                            context.tasker.controller.post_press_key(KEY_BACK).wait()
+                            try:
+                                context.tasker.controller.post_press_key(KEY_BACK).wait()
+                            finally:
+                                self._session(context, state).invalidate()
                             raise _ShopStop("购买确认时金币余额无法复核或已变化，未确认购买")
                     # 发出确认前先保留未决状态，任何后续恢复只走对账。
                     txn.confirmed = True
-                    _click_box(context, box)
+                    try:
+                        self._click_view_box(context, state, view, box)
+                    except _ShopStop:
+                        print("[SecretShop] 确认动作结果未知，继续检查交易证据")
                     started = time.monotonic()
                     deadline = started + 12.0
                     previous = None
@@ -2765,12 +2551,10 @@ class SecretShopCore(CustomAction):
                 delay = 0.04 - (time.monotonic() - cycle_started)
             self._timed(timing, "等待", self._pause, deadline, delay)
 
+        if txn.confirmed:
+            raise _ShopStop(f"交易 {txn.number} 未能对账，保留现场")
         if last is not None:
             self._network(context, state, last.image, force=True)
-        if confirm_allowed and txn.confirmed:
-            raise _ShopRescan(f"交易 {txn.number} 超时，进入对账")
-        if txn.confirmed:
-            raise _ShopStop(f"交易 {txn.number} 未能对账，已停刷")
         raise _ShopStop(f"交易 {txn.number} 未取得可绑定的确认弹窗")
 
     def _start_purchase(
@@ -2779,13 +2563,15 @@ class SecretShopCore(CustomAction):
     ) -> _ShopView:
         if context.tasker.stopping:
             raise _ShopStop("手动停止")
+        balance = self._read_shop_gold(context, view)
+        if balance is None:
+            raise _ShopStop("购买前金币余额无法核验，已停刷")
         state.sequence += 1
         txn = _ShopTransaction(
-            state.sequence, kind, view, slot=slot,
-            gold_before=view.gold if state.gold_reserve else None,
+            state.sequence, kind, view, slot=slot, gold_before=balance,
         )
         state.pending = txn
-        context.tasker.controller.post_click(*point).wait()
+        self._click_view(context, state, view, point)
         return self._drive(context, state, txn, confirm_allowed=True)
 
     def _scan_and_buy(
@@ -2867,7 +2653,7 @@ class SecretShopCore(CustomAction):
             before_stone_roi=before_stone_roi, before_stone_crop=before_stone_crop,
         )
         state.pending = txn
-        _click_box(context, bottom.refresh)
+        self._click_view_box(context, state, bottom, bottom.refresh)
         return self._drive(context, state, txn, confirm_allowed=True, timing=timing)
 
     def _reconcile(
@@ -3007,9 +2793,7 @@ class SecretShopCore(CustomAction):
                     box = _find_box(context, "OCR_ShopHomeEntry", view.image)
                     if box is not None:
                         x, y, w, h = box
-                        context.tasker.controller.post_click(
-                            x + w // 2, max(20, y + h // 2 - 35)
-                        ).wait()
+                        self._click_view(context, state, view, (x + w // 2, max(20, y + h // 2 - 35)))
                         clicked = True
                         continue
                 self._network(context, state, view.image)
@@ -3211,6 +2995,8 @@ class SecretShopCore(CustomAction):
                         initial_is_top = True
 
                 except _NeedReenterHome:
+                    if state.pending is not None:
+                        raise _ShopStop("交易未决，停止重进并保留现场")
                     state.clear_skystones()
                     state.last_gold = None
                     reentries += 1
@@ -3221,6 +3007,8 @@ class SecretShopCore(CustomAction):
                     initial_is_top = False
                     reenter = True
                 except _ShopRescan as exc:
+                    if state.pending is not None:
+                        raise _ShopStop("交易未决，停止重扫并保留现场") from exc
                     interruptions += 1
                     if interruptions > 5:
                         raise _ShopStop("本轮位置恢复或对账超过上限") from exc
@@ -3255,6 +3043,10 @@ class SecretShopCore(CustomAction):
             pending = state.pending
             pending_text = ""
             if pending is not None:
+                success = False
+                is_refresh = pending.kind == "refresh"
+                _, name, price, unit = _SHOP_KINDS.get(pending.kind, (None, "刷新", REFRESH_STONE_COST, 1))
+                print(PendingOperation(pending.kind, pending.slot, "天空石" if is_refresh else "金币", unit, price, pending.stones if is_refresh else pending.gold_before, "已发确认" if pending.confirmed else "入口已发", {"交易": pending.number}).log())
                 phase = "已发确认，待核实" if pending.confirmed else "未发确认"
                 if pending.kind == "refresh":
                     item = f"刷新 {REFRESH_STONE_COST} 天空石"
@@ -3283,7 +3075,7 @@ class SecretShopCore(CustomAction):
             and state.pending is None and not context.tasker.stopping
         ):
             self._home(context)
-        return success or context.tasker.stopping
+        return (success or context.tasker.stopping) and state.pending is None
 
 
 @AgentServer.custom_action("sanctuary_core")
@@ -3292,8 +3084,10 @@ class SanctuaryCore(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
+        from weak_net import FrameSession
+
+        self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = _NetGuard(min_interval=2.5)
-        completed = False
         reentries = 0
         max_reentries = 2
 
@@ -3306,13 +3100,12 @@ class SanctuaryCore(CustomAction):
                         print("[Sanctuary] 未能从大厅进入圣域或识别圣域主界面")
                         return False
 
-                    if param.get("do_forest", True) and not completed:
+                    if param.get("do_forest", True):
                         if not self._open_building(
                             context, "OCR_SanctuaryForestEntry", "OCR_SanctuaryForestPage"
                         ) or not self._collect(context):
                             print("[Sanctuary] 精灵之森未能进入或完成收取")
                             return False
-                        completed = True
 
                     target = "HomeFlag" if param.get("back_to_home", True) else "OCR_SanctuaryMain"
                     if not self._return_to(context, target):
@@ -3325,12 +3118,12 @@ class SanctuaryCore(CustomAction):
                         print(f"[Sanctuary] 断线重进圣域超过上限({max_reentries})，中止任务")
                         return False
                     print(
-                        f"[Sanctuary] 断线重连已回大厅，精灵之森完成状态({completed})，"
+                        f"[Sanctuary] 断线重连已回大厅，重新检查可收取资源，"
                         f"重新进入圣域({reentries}/{max_reentries})..."
                     )
                     continue
-        except _NetRecoveryFailed:
-            print("[Sanctuary] 网络断线恢复失败，已干净退出")
+        except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
+            print(f"[Sanctuary] 页面恢复或操作失败：{exc}")
             return False
 
     def _enter_sanctuary(self, context: Context) -> bool:
@@ -3338,33 +3131,31 @@ class SanctuaryCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
-            img = _screencap(context)
-            if self._on_home(context, img):
-                if _find_and_click(context, "OCR_SanctuaryLobbyEntry", img):
+            frame = self._frames.capture()
+            if self._on_home(frame):
+                if self._frames.click_node(frame, "OCR_SanctuaryLobbyEntry"):
                     time.sleep(0.8)
                     continue
-            elif _check_visible(context, "OCR_SanctuaryMain", img):
+            elif self._frames.visible(frame, "OCR_SanctuaryMain"):
                 return True
             else:
-                if self._net_guard.check_or_raise(context, img, expected_node="OCR_SanctuaryMain"):
+                if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_SanctuaryMain"):
                     continue
             time.sleep(0.4)
         return False
 
     def _open_building(self, context: Context, entry: str, page: str) -> bool:
         deadline = time.monotonic() + 8
-        clicked = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
-            img = _screencap(context)
-            if clicked and _ocr_text(context, page, img):
+            frame = self._frames.capture()
+            if self._frames.visible(frame, page):
                 return True
-            if _check_visible(context, "OCR_SanctuaryMain", img) and _find_and_click(context, entry, img):
-                clicked = True
+            if self._frames.visible(frame, "OCR_SanctuaryMain") and self._frames.click_node(frame, entry):
                 time.sleep(0.8)
             else:
-                if self._net_guard.check_or_raise(context, img, expected_node=page):
+                if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
                     continue
                 time.sleep(0.4)
         return False
@@ -3378,25 +3169,30 @@ class SanctuaryCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
-            img = _screencap(context)
-            if _check_visible(context, "OCR_SanctuaryRewardPopup", img):
-                if not _find_and_click(context, "OCR_SanctuaryRewardClose", img):
-                    context.tasker.controller.post_press_key(KEY_BACK).wait()
+            frame = self._frames.capture()
+            if self._frames.visible(frame, "OCR_SanctuaryRewardPopup"):
+                if not self._frames.click_node(frame, "OCR_SanctuaryRewardClose"):
+                    self._frames.key(frame, "post_press_key", KEY_BACK)
                 idle_since = None
                 time.sleep(0.7)
                 continue
 
-            if not _check_visible(context, page, img):
+            if not self._frames.visible(frame, page):
                 idle_since = None
-                if self._net_guard.check_or_raise(context, img, expected_node=page):
+                if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
+                    altar_opened = False
                     continue
                 time.sleep(0.4)
                 continue
 
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
+                idle_since = None
+                altar_opened = False
+                continue
             for button in buttons:
                 if context.tasker.stopping:
                     return False
-                if _find_and_click(context, button, img):
+                if self._frames.click_node(frame, button):
                     idle_since = None
                     time.sleep(0.7)
                     break
@@ -3405,8 +3201,8 @@ class SanctuaryCore(CustomAction):
                 if idle_since is None:
                     idle_since = now
                 elif now - idle_since >= 1.2:
-                    if page == "OCR_SanctuaryForestPage" and not altar_opened:
-                        altar_opened = _find_and_click(context, "OCR_SanctuaryForestAltar", img)
+                    if not altar_opened:
+                        altar_opened = self._frames.click_node(frame, "OCR_SanctuaryForestAltar")
                         if altar_opened:
                             idle_since = None
                             time.sleep(0.7)
@@ -3422,29 +3218,31 @@ class SanctuaryCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
-            img = _screencap(context)
-            if self._on_home(context, img):
-                return target == "HomeFlag"
-            if target != "HomeFlag" and _check_visible(context, target, img):
+            frame = self._frames.capture()
+            if self._on_home(frame):
+                if target != "HomeFlag":
+                    raise _NeedReenterHome()
                 return True
-            if self._net_guard.check_or_raise(context, img, expected_node=target):
+            if target != "HomeFlag" and self._frames.visible(frame, target):
+                return True
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=target):
                 next_back = time.monotonic() + 1.5
                 continue
-            if img is not None and time.monotonic() >= next_back:
+            if frame.image is not None and time.monotonic() >= next_back:
                 if back_count >= 4:
                     break
-                context.tasker.controller.post_press_key(KEY_BACK).wait()
+                self._frames.key(frame, "post_press_key", KEY_BACK)
                 back_count += 1
                 next_back = time.monotonic() + 2.5
             time.sleep(0.4)
         return False
 
-    def _on_home(self, context: Context, img) -> bool:
+    def _on_home(self, frame) -> bool:
         # 大厅背景变化会影响 HomeFlag，补查左右两侧的固定菜单文字。
-        return _check_visible(context, "HomeFlag", img) or (
-            _check_visible(context, "OCR_SanctuaryLobbyEntry", img)
-            and _check_visible(context, "OCR_SanctuaryLobbyEpisode", img)
-            and _check_visible(context, "OCR_SanctuaryLobbyArena", img)
+        return self._frames.visible(frame, "HomeFlag") or (
+            self._frames.visible(frame, "OCR_SanctuaryLobbyEntry")
+            and self._frames.visible(frame, "OCR_SanctuaryLobbyEpisode")
+            and self._frames.visible(frame, "OCR_SanctuaryLobbyArena")
         )
 
 
@@ -3458,9 +3256,12 @@ class GuildCore(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
+        from weak_net import FrameSession
+
+        self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = _NetGuard(min_interval=2.5)
         self._request_attempted = False
-        completed: set[str] = set()
+        self._aid_pending = None
         reentries = 0
         max_reentries = 2
 
@@ -3472,9 +3273,7 @@ class GuildCore(CustomAction):
                     if not self._enter_guild(context):
                         return False
 
-                    if "checkin" not in completed:
-                        self._check_in(context)
-                        completed.add("checkin")
+                    self._check_in(context)
 
                     for enabled, name, step in (
                         (param.get("do_aid", True), "援助", lambda: self._aid(context, param.get("do_request_aid", False))),
@@ -3482,20 +3281,18 @@ class GuildCore(CustomAction):
                     ):
                         if context.tasker.stopping:
                             return False
-                        if enabled and name not in completed:
+                        if enabled:
                             if name == "每周任务":
-                                image = _screencap(context)
-                                if _check_visible(context, "OCR_GuildAidPage", image):
+                                frame = self._frames.capture()
+                                if self._frames.visible(frame, "OCR_GuildAidPage"):
                                     weekly = self._open_page(
-                                        context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", image
+                                        context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", frame
                                     )
                                     if weekly is not None:
                                         self._weekly(context, weekly)
-                                        completed.add(name)
                                         continue
                             if self._back_until(context, "OCR_GuildMain", 3):
                                 step()
-                                completed.add(name)
                             else:
                                 print(f"[Guild] 未确认骑士团主界面，跳过{name}")
 
@@ -3508,12 +3305,15 @@ class GuildCore(CustomAction):
                         print(f"[Guild] 断线重进骑士团超过上限({max_reentries})，中止任务")
                         return False
                     print(
-                        f"[Guild] 断线重连已回大厅，保留已完成步骤({len(completed)})，"
+                        f"[Guild] 断线重连已回大厅，重新检查签到、支援和奖励，"
                         f"重新进入骑士团({reentries}/{max_reentries})..."
                     )
                     continue
-        except _NetRecoveryFailed:
-            print("[Guild] 网络断线恢复失败，已干净退出")
+        except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
+            if self._aid_pending is not None:
+                print(self._aid_pending.log())
+            else:
+                print(f"[Guild] 页面恢复或操作失败：{exc}")
             return False
 
     def _enter_guild(self, context: Context) -> bool:
@@ -3523,35 +3323,32 @@ class GuildCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
-            image = _screencap(context)
-            on_home = _check_visible(context, "HomeFlag", image)
+            frame = self._frames.capture()
+            on_home = self._frames.visible(frame, "HomeFlag")
             if not on_home and (
-                _check_visible(context, "OCR_GuildSigninPopup", image)
-                or _check_visible(context, "OCR_GuildMain", image)
+                self._frames.visible(frame, "OCR_GuildSigninPopup")
+                or self._frames.visible(frame, "OCR_GuildMain")
             ):
                 return True
             if on_home or menu_opened:
                 now = time.monotonic()
                 if now - last_entry_click >= 2.5:
-                    entry = context.run_recognition("OCR_GuildLobbyEntry", image)
+                    entry = self._frames.recognize(frame, "OCR_GuildLobbyEntry")
                     if entry is not None and entry.hit and entry.box:
-                        x, y, w, h = entry.box
                         # 侧边菜单的图标位于文字正上方约 45px，点击图标中心更稳妥
-                        context.tasker.controller.post_click(
-                            x + w // 2, max(120, y + h // 2 - 45)
-                        ).wait()
+                        self._frames.click_box(frame, entry.box, dy=-45, min_y=120)
                         last_entry_click = time.monotonic()
                         time.sleep(1.0)
                         continue
                 if on_home and not menu_opened:
                     # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标。
-                    context.tasker.controller.post_click(1860, 52).wait()
+                    self._frames.click_at(frame, 1860, 52)
                     menu_opened = True
                     time.sleep(0.8)
                     continue
-            else:
-                if self._net_guard.check_or_raise(context, image, expected_node="OCR_GuildMain"):
-                    continue
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
+                menu_opened = False
+                continue
             time.sleep(0.4)
         print("[Guild] 未找到骑士团入口或未确认进入骑士团")
         return False
@@ -3561,111 +3358,246 @@ class GuildCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return
-            image = _screencap(context)
-            if _check_visible(context, "OCR_GuildSigninPopup", image):
+            frame = self._frames.capture()
+            if self._frames.visible(frame, "OCR_GuildSigninPopup"):
                 self._settle(context, signin=True)
                 return
-            if _check_visible(context, "OCR_GuildMain", image) and _find_and_click(
-                context, "OCR_GuildSignin", image
-            ):
+            if self._frames.visible(frame, "OCR_GuildMain") and self._frames.click_node(frame, "OCR_GuildSignin"):
                 self._settle(context, signin=True)
                 return
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
+                continue
             time.sleep(0.4)
 
     def _open_activity_modal(self, context: Context):
         """打开新版骑士团「骑士团活动」弹窗（内含资源支援与每周任务）。"""
-        image = _screencap(context)
-        if _check_visible(context, "OCR_GuildActivityModal", image):
-            return image
-        entry = context.run_recognition("OCR_GuildActivityEntry", image)
+        frame = self._frames.capture()
+        if self._frames.visible(frame, "OCR_GuildActivityModal"):
+            return frame
+        entry = self._frames.recognize(frame, "OCR_GuildActivityEntry")
         if entry is not None and entry.hit and entry.box:
-            x, y, w, h = entry.box
-            context.tasker.controller.post_click(x + w // 2, max(120, y + h // 2 - 35)).wait()
+            self._frames.click_box(frame, entry.box, dy=-35, min_y=120)
             return self._wait_visible(context, "OCR_GuildActivityModal", 5)
         return None
 
     def _aid(self, context: Context, do_request: bool = False):
-        image = _screencap(context)
-        if _check_visible(context, "OCR_GuildActivityEntry", image) or _check_visible(
-            context, "OCR_GuildActivityModal", image
-        ):
-            image = self._open_activity_modal(context)
-            if image is not None and not _check_visible(context, "OCR_GuildAidPage", image):
-                image = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", image)
+        frame = self._frames.capture()
+        if self._frames.visible(frame, "OCR_GuildAidPage"):
+            pass
+        elif self._frames.visible(frame, "OCR_GuildActivityEntry") or self._frames.visible(frame, "OCR_GuildActivityModal"):
+            frame = self._open_activity_modal(context)
+            if frame is not None and not self._frames.visible(frame, "OCR_GuildAidPage"):
+                frame = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", frame)
         else:
-            if not _check_visible(context, "OCR_GuildAidEntry", image):
-                image = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", image)
-            if image is not None:
-                image = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", image)
-        if image is None:
+            if not self._frames.visible(frame, "OCR_GuildAidEntry"):
+                frame = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", frame)
+            if frame is not None:
+                frame = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", frame)
+        if frame is None:
             print("[Guild] 未确认援助页面，跳过")
             return
-        self._click_rows(context, "OCR_GuildAidPage", "OCR_GuildAidSupport", "OCR_GuildAidConfirm")
+        settled = []
+        for _ in range(24):
+            if context.tasker.stopping:
+                return
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildAidPage"):
+                frame = self._wait_aid_page(context)
+                if frame is None:
+                    raise _NetRecoveryFailed("恢复后未确认资源支援页面")
+            rows = self._aid_buttons(frame)
+            next_row = next((row for row in rows if not any(
+                self._same_aid_position(row[0], old_box) and row[1] == old_label
+                for old_box, old_label in settled
+            )), None)
+            if next_row is None:
+                break
+
+            box, label, chroma = next_row
+            outcome = self._send_aid(context, frame, box, label, chroma)
+            if outcome == "limit":
+                return
+            if outcome != "changed":
+                # 成功提示或按钮变灰已确认本次结果。同一位置、同一文字未刷新时不再点。
+                settled.append((box, label))
+            frame = self._wait_aid_page(context)
+            if frame is None:
+                raise _NetRecoveryFailed("支援后未确认返回资源支援页面")
         if do_request and not context.tasker.stopping:
             self._request_aid(context)
+
+    def _aid_buttons(self, frame):
+        if not self._frames.visible(frame, "OCR_GuildAidPage"):
+            return []
+        result = self._frames.recognize(frame, "OCR_GuildAidSupport")
+        if not result or not result.hit:
+            return []
+        matches = [(item.box, item.text) for item in (result.filtered_results or ()) if item.box]
+        if not matches and result.box:
+            matches = [(result.box, getattr(result.best_result, "text", ""))]
+        return [
+            (tuple(box), label, self._aid_button_chroma(frame, box))
+            for box, label in matches if box[2] > 0 and box[3] > 0
+        ]
+
+    def _wait_aid_page(self, context: Context):
+        page = "OCR_GuildAidPage"
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            if (self._frames.visible(frame, page)
+                    and not self._frames.visible(frame, "OCR_GuildAidSuccess")
+                    and not self._frames.visible(frame, "OCR_GuildAidConfirm")
+                    and not self._frames.visible(frame, "OCR_GuildPopupConfirm")):
+                return frame
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
+                continue
+            time.sleep(0.35)
+        return None
+
+    @staticmethod
+    def _aid_button_chroma(frame, box):
+        image = frame.image
+        if getattr(image, "ndim", 0) != 3:
+            return None
+        x, y, w, h = box
+        crop = image[y:y + h, max(0, x - 16):x + w + 16, :3]
+        if not crop.size:
+            return None
+        return round(float((crop.max(axis=2) - crop.min(axis=2)).mean()))
+
+    @staticmethod
+    def _same_aid_position(first, second):
+        x, y, w, h = first
+        nx, ny, nw, nh = second
+        return abs(2 * x + w - 2 * nx - nw) < 60 and abs(2 * y + h - 2 * ny - nh) < 48
+
+    def _send_aid(self, context: Context, frame, box, label: str, chroma):
+        self._aid_pending = PendingOperation(
+            kind="骑士团捐赠/支援", target=box, before={"按钮": label, "色度": chroma},
+            phase="发送按钮点击",
+        )
+        self._frames.click_box(frame, box)
+
+        deadline = time.monotonic() + 6
+        last_change = None
+        confirmed_dialog = False
+        self._aid_pending.phase = "等待支援结果"
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            time.sleep(0.35)
+            frame = self._frames.capture()
+            if any(self._frames.visible(frame, node) for node in (
+                "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect", "OCR_NetTitleScreen",
+            )):
+                last_change = None
+                continue
+            if self._frames.visible(frame, "OCR_GuildLimit"):
+                self._aid_pending = None
+                self._frames.click_node(frame, "OCR_GuildPopupConfirm")
+                return "limit"
+            if self._frames.visible(frame, "OCR_GuildAidConfirm"):
+                last_change = None
+                if not confirmed_dialog:
+                    self._aid_pending.phase = "发送支援确认"
+                    confirmed_dialog = self._frames.click_node(frame, "OCR_GuildAidSubmit")
+                    if confirmed_dialog:
+                        self._aid_pending.phase = "等待支援结果"
+                continue
+            popup = self._frames.recognize(frame, "OCR_GuildPopupConfirm")
+            popup_hit = popup is not None and popup.hit
+            popup_text = getattr(popup.best_result, "text", "") if popup_hit else ""
+            reward_close = re.fullmatch(r"点击(?:任意处|空白处|画面)?关闭", popup_text)
+            if reward_close or self._frames.visible(frame, "OCR_GuildAidSuccess"):
+                self._aid_pending = None
+                if popup_hit and popup.box is not None:
+                    self._frames.click_box(frame, popup.box)
+                return "confirmed"
+            if popup_hit or not self._frames.visible(frame, "OCR_GuildAidPage"):
+                last_change = None
+                continue
+
+            rows = self._aid_buttons(frame)
+            current = next((row for row in rows if self._same_aid_position(box, row[0])), None)
+            current_chroma = self._aid_button_chroma(frame, box)
+            dimmed = (
+                chroma is not None and current_chroma is not None
+                and chroma >= 24 and current_chroma <= chroma * 0.45
+            )
+            count_before = re.search(r"\d+", label)
+            count_after = re.search(r"\d+", current[1]) if current else None
+            decremented = count_before and count_after and int(count_after[0]) < int(count_before[0])
+            self._aid_pending.evidence = {
+                "按钮": current[1] if current else None, "色度": current_chroma,
+            }
+            change = None
+            if current is None or decremented:
+                change = "changed"
+            elif dimmed:
+                change = "dimmed"
+            if change is not None and change == last_change:
+                self._aid_pending = None
+                return change
+            last_change = change
+        raise _NetRecoveryFailed("支援点击后未能确认结果")
 
     def _request_aid(self, context: Context):
         if self._request_attempted or context.tasker.stopping:
             return
-        image = _screencap(context)
-        if not _check_visible(context, "OCR_GuildAidPage", image):
+        frame = self._frames.capture()
+        if not self._frames.visible(frame, "OCR_GuildAidPage"):
             return
-        if not _find_and_click(context, "OCR_GuildRequestEntry", image):
+        if not self._frames.click_node(frame, "OCR_GuildRequestEntry"):
             return
-        image = self._wait_visible(context, "OCR_GuildRequestTitle", 2.5)
-        if image is None:
+        frame = self._wait_visible(context, "OCR_GuildRequestTitle", 2.5)
+        if frame is None:
             print("[Guild] 请求支援入口不可用或未打开，跳过")
             return
-        if not _find_and_click(context, "Find_GuildInitialPenguin", image):
+        if not self._frames.click_node(frame, "Find_GuildInitialPenguin"):
             print("[Guild] 未找到初始企鹅，跳过请求")
         else:
-            image = self._wait_visible(context, "OCR_GuildSelectedPenguin", 2.5)
-            if image is not None and _check_visible(context, "OCR_GuildRequestTitle", image):
-                submit = context.run_recognition("OCR_GuildRequestSubmit", image)
+            frame = self._wait_visible(context, "OCR_GuildSelectedPenguin", 2.5)
+            if frame is not None and self._frames.visible(frame, "OCR_GuildRequestTitle"):
+                submit = self._frames.recognize(frame, "OCR_GuildRequestSubmit")
                 if submit and submit.hit and submit.box is not None and not context.tasker.stopping:
                     self._request_attempted = True
-                    x, y, w, h = submit.box
-                    context.tasker.controller.post_click(x + w // 2, y + h // 2).wait()
-                    image = self._wait_visible(context, "OCR_GuildAidPage", 3)
-                    if image is not None and not _check_visible(context, "OCR_GuildRequestTitle", image):
+                    self._frames.click_box(frame, submit.box)
+                    frame = self._wait_visible(context, "OCR_GuildAidPage", 3)
+                    if frame is not None and not self._frames.visible(frame, "OCR_GuildRequestTitle"):
                         print("[Guild] 已点击请求，返回资源支援页面；结果需核实")
                     else:
                         print("[Guild] 请求结果未确认，本次不再重试")
                     return
             print("[Guild] 未确认所选资源为初始企鹅，跳过请求")
-        image = _screencap(context)
-        if _check_visible(context, "OCR_GuildRequestTitle", image):
-            _find_and_click(context, "OCR_GuildActivityClose", image)
+        frame = self._frames.capture()
+        if self._frames.visible(frame, "OCR_GuildRequestTitle"):
+            self._frames.click_node(frame, "OCR_GuildActivityClose")
 
-    def _weekly(self, context: Context, image=None):
-        if image is None:
-            image = _screencap(context)
-        if _check_visible(context, "OCR_GuildWeeklyPage", image):
+    def _weekly(self, context: Context, frame=None):
+        if frame is None:
+            frame = self._frames.capture()
+        if self._frames.visible(frame, "OCR_GuildWeeklyPage"):
             pass
-        elif _check_visible(context, "OCR_GuildActivityEntry", image) or _check_visible(
-            context, "OCR_GuildActivityModal", image
-        ):
-            image = self._open_activity_modal(context)
-            if image is not None and not _check_visible(context, "OCR_GuildWeeklyPage", image):
-                image = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", image)
+        elif self._frames.visible(frame, "OCR_GuildActivityEntry") or self._frames.visible(frame, "OCR_GuildActivityModal"):
+            frame = self._open_activity_modal(context)
+            if frame is not None and not self._frames.visible(frame, "OCR_GuildWeeklyPage"):
+                frame = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", frame)
         else:
-            image = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", image)
-        if image is None:
+            frame = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", frame)
+        if frame is None:
             print("[Guild] 未确认每周任务页面，跳过")
             return
-        if _find_and_click(context, "OCR_GuildWeeklyClaimAll", image):
+        if self._frames.click_node(frame, "OCR_GuildWeeklyClaimAll"):
             self._settle(context)
         self._click_rows(context, "OCR_GuildWeeklyPage", "OCR_GuildWeeklyClaim")
 
-    def _click_rows(self, context: Context, page: str, button: str, confirm: str | None = None):
+    def _click_rows(self, context: Context, page: str, button: str):
         attempted = []
         for _ in range(24):
             if context.tasker.stopping:
                 return
-            image = self._wait_visible(context, page, 2.5)
-            if image is None:
+            frame = self._wait_visible(context, page, 2.5)
+            if frame is None:
                 return
-            result = context.run_recognition(button, image)
+            result = self._frames.recognize(frame, button)
             if not result or not result.hit:
                 return
             for match in result.filtered_results:
@@ -3676,54 +3608,40 @@ class GuildCore(CustomAction):
                 if any(abs(cx - px) < 30 and abs(cy - py) < 24 for px, py in attempted):
                     continue
                 attempted.append((cx, cy))
-                context.tasker.controller.post_click(cx, cy).wait()
+                self._frames.click_at(frame, cx, cy)
                 break
             else:
                 return
-            outcome = self._settle(context, confirm=confirm)
-            if outcome == "limit":
-                return
-            if outcome == "reward":
+            if self._settle(context):
                 # 领取后列表可能重排，当前坐标可能已是下一条。
                 attempted.clear()
 
-    def _settle(self, context: Context, confirm: str | None = None, signin: bool = False) -> str:
-        outcome = ""
-        confirmed = False
+    def _settle(self, context: Context, signin: bool = False) -> bool:
+        rewarded = False
         deadline = time.monotonic() + 7
         quiet_until = time.monotonic() + 2.2
         while time.monotonic() < min(deadline, quiet_until):
             if context.tasker.stopping:
-                return outcome
+                return rewarded
             time.sleep(0.35)
             if context.tasker.stopping:
-                return outcome
-            image = _screencap(context)
-            limit = _ocr_text(context, "OCR_GuildLimit", image) if confirm else ""
-            if limit:
-                print(f"[Guild] {limit}")
-                if _find_and_click(context, "OCR_GuildPopupConfirm", image):
-                    time.sleep(0.5)
-                return "limit"
-            if _check_visible(context, "OCR_GuildRewardPopup", image) or (
-                signin and _check_visible(context, "OCR_GuildSigninPopup", image)
+                return rewarded
+            frame = self._frames.capture()
+            if self._frames.visible(frame, "OCR_GuildRewardPopup") or (
+                signin and self._frames.visible(frame, "OCR_GuildSigninPopup")
             ):
-                if _find_and_click(context, "OCR_GuildPopupConfirm", image):
-                    outcome = "reward"
-                    quiet_until = time.monotonic() + 2.2
-            elif confirm and not confirmed and _check_visible(context, confirm, image):
-                if _find_and_click(context, "OCR_GuildPopupConfirm", image):
-                    confirmed = True
+                if self._frames.click_node(frame, "OCR_GuildPopupConfirm"):
+                    rewarded = True
                     quiet_until = time.monotonic() + 2.2
             else:
-                if self._net_guard.check_or_raise(context, image):
+                if self._frames.recover(frame, self._net_guard.check_or_raise):
                     quiet_until = time.monotonic() + 2.2
                     continue
             time.sleep(0.15)
-        return outcome
+        return rewarded
 
-    def _open_page(self, context: Context, entry: str, page: str, image):
-        if context.tasker.stopping or not _find_and_click(context, entry, image):
+    def _open_page(self, context: Context, entry: str, page: str, frame):
+        if context.tasker.stopping or not self._frames.click_node(frame, entry):
             return None
         return self._wait_visible(context, page, 5)
 
@@ -3732,10 +3650,10 @@ class GuildCore(CustomAction):
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return None
-            image = _screencap(context)
-            if _check_visible(context, node, image):
-                return image
-            if self._net_guard.check_or_raise(context, image, expected_node=node):
+            frame = self._frames.capture()
+            if self._frames.visible(frame, node):
+                return frame
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=node):
                 continue
             time.sleep(0.4)
         return None
@@ -3744,26 +3662,32 @@ class GuildCore(CustomAction):
         for attempt in range(max_presses + 1):
             if context.tasker.stopping:
                 return False
-            image = _screencap(context)
-            if target == "OCR_GuildMain" and _check_visible(context, "OCR_GuildActivityModal", image):
-                if not _find_and_click(context, "OCR_GuildActivityClose", image):
+            frame = self._frames.capture()
+            if target == "OCR_GuildMain" and self._frames.visible(frame, "OCR_GuildActivityModal"):
+                if not self._frames.click_node(frame, "OCR_GuildActivityClose"):
                     return False
                 time.sleep(0.25)
                 continue
-            if _check_visible(context, target, image):
+            if self._frames.visible(frame, target):
                 return True
-            if attempt == max_presses or (target != "HomeFlag" and _check_visible(context, "HomeFlag", image)):
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=target):
+                continue
+            if target != "HomeFlag" and self._frames.visible(frame, "HomeFlag"):
+                raise _NeedReenterHome()
+            if attempt == max_presses:
                 return False
-            if _find_and_click(context, "OCR_GuildActivityClose", image):
+            if frame.image is None:
+                continue
+            if self._frames.click_node(frame, "OCR_GuildActivityClose"):
                 pass
-            elif target == "HomeFlag" and _check_visible(context, "OCR_GuildHeader", image):
-                context.tasker.controller.post_click(55, 50).wait()
+            elif target == "HomeFlag" and self._frames.visible(frame, "OCR_GuildHeader"):
+                self._frames.click_at(frame, 55, 50)
             else:
-                context.tasker.controller.post_click_key(KEY_BACK).wait()
+                self._frames.key(frame, "post_click_key", KEY_BACK)
             time.sleep(0.5)
             found = self._wait_visible(context, target, 2.5)
             if found is not None and not (
-                target == "OCR_GuildMain" and _check_visible(context, "OCR_GuildActivityModal", found)
+                target == "OCR_GuildMain" and self._frames.visible(found, "OCR_GuildActivityModal")
             ):
                 return True
         return False
@@ -3788,7 +3712,11 @@ class DailyCollectCore(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
+        from weak_net import FrameSession
+
+        self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = _NetGuard(min_interval=2.5)
+        self._summon_pending = None
         steps = (
             ("do_free_summon", "免费圣约召唤", self._free_summon, True),
             ("do_reputation", "声望奖励", self._reputation, False),
@@ -3800,251 +3728,197 @@ class DailyCollectCore(CustomAction):
 
         try:
             for option, name, collect, check_summon_back in steps:
-                if context.tasker.stopping:
-                    return False
                 if param.get(option, True) is False:
                     continue
 
-                while True:
-                    if context.tasker.stopping:
-                        return False
-                    left_home = True
+                while not context.tasker.stopping:
                     try:
                         msg, left_home = collect(context)
                         print(f"[DailyCollect] {name}：{msg}")
+                        if self._summon_pending is not None:
+                            print(self._summon_pending.log())
+                            return False
+                        if not self._back_to_home(
+                            context, back_first=left_home, check_summon_back=check_summon_back,
+                        ):
+                            print("[DailyCollect] 未能确认返回大厅")
+                            return False
+                        break
                     except _NeedReenterHome:
+                        if self._summon_pending is not None:
+                            print(self._summon_pending.log())
+                            return False
                         reentries += 1
                         if reentries > max_reentries:
                             print(f"[DailyCollect] 断线重进超过上限({max_reentries})，中止任务")
                             return False
-                        print(
-                            f"[DailyCollect] 断线重连已回大厅，重试当前子项「{name}」"
-                            f"({reentries}/{max_reentries})..."
-                        )
-                        continue
-                    except _NetRecoveryFailed:
-                        raise
-                    except Exception as exc:
-                        print(f"[DailyCollect] {name}执行失败：{exc}")
-
-                    try:
-                        if not self._back_to_home(
-                            context,
-                            back_first=left_home,
-                            check_summon_back=check_summon_back,
-                        ):
-                            if not context.tasker.stopping:
-                                print("[DailyCollect] 未能确认返回大厅")
-                            return False
-                    except _NeedReenterHome:
-                        # 返回大厅途中已通过重连回到大厅，当前子项已完成，直接进入下一项
-                        print(f"[DailyCollect] 返回大厅途中触发断线重连，已回到大厅，继续后续子项")
-                    break
-        except _NetRecoveryFailed:
-            print("[DailyCollect] 网络断线恢复失败，已干净退出")
+                        print(f"[DailyCollect] 断线重连已回大厅，重新检查{name}({reentries}/{max_reentries})")
+        except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
+            if self._summon_pending is not None:
+                print(self._summon_pending.log())
+            print(f"[DailyCollect] 页面恢复或操作失败：{exc}")
             return False
-
         return not context.tasker.stopping
 
-    @staticmethod
-    def _click_box(context: Context, box, dy: int = 0):
-        cx = box[0] + box[2] // 2
-        cy = max(20, box[1] + box[3] // 2 + dy)
-        context.tasker.controller.post_click(cx, cy).wait()
-
-    def _wait_for(self, context: Context, node: str, timeout: float, *, click=False) -> bool:
-        recognize = _find_and_click if click else _check_visible
+    def _wait_for(self, context: Context, node: str, timeout: float, *, click=False):
+        recognize = self._frames.click_node if click else self._frames.visible
         deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return False
-            img = _screencap(context)
-            if recognize(context, node, img):
-                return True
-            if self._net_guard.check_or_raise(context, img, expected_node=node):
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            if recognize(frame, node):
+                return frame
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=node):
                 continue
             time.sleep(0.25)
-        return False
+        return None
 
     def _free_summon(self, context: Context) -> tuple[str, bool]:
-        if not self._wait_for(context, "OCR_DailySummonEntry", 3.5, click=True):
+        frame = self._wait_for(context, "Find_DailyHome", 3.5)
+        if frame is None or not self._frames.click_node(frame, "OCR_DailySummonEntry"):
             return "未找到召唤入口", False
+
         time.sleep(0.5)
+        if not self._wait_for(context, "OCR_DailyCovenantTab", 5, click=True):
+            return "未找到圣约召唤页签", True
+        time.sleep(0.55)
 
-        # 点击左侧圣约召唤页签，再检查免费次数和单抽按钮。
-        tab_clicked = False
-        deadline = time.monotonic() + 5.0
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return "已停止", True
-            img = _screencap(context)
-            tab_res = context.run_recognition("OCR_DailyCovenantTab", img)
-            if tab_res and tab_res.hit and tab_res.box is not None:
-                self._click_box(context, tab_res.box)
-                tab_clicked = True
-                time.sleep(0.55)
-                break
-            time.sleep(0.25)
-        else:
-            if not tab_clicked:
-                return "未找到圣约召唤页签", True
-
-        # 同帧识别免费态与付费态：看到付费单抽立即跳过，不再空等。
         deadline = time.monotonic() + 4.5
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return "已停止", True
-            img = _screencap(context)
-            if _check_visible(context, "OCR_DailyCovenantTitle", img):
-                free_res = context.run_recognition("OCR_DailyFreeSingle", img)
-                if (free_res and free_res.hit and free_res.box is not None
-                        and _check_visible(context, "OCR_DailyFreeQuota", img)):
-                    self._click_box(context, free_res.box)
-                    time.sleep(0.6)
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            if self._frames.visible(frame, "OCR_DailyCovenantTitle"):
+                if self._frames.visible(frame, "OCR_DailySummonCost"):
+                    return "出现消耗提示，跳过", True
+                if self._frames.visible(frame, "OCR_DailyPaidSingle"):
+                    return "检测到付费单抽，跳过", True
+                free = self._frames.recognize(frame, "OCR_DailyFreeSingle")
+                if (free and free.hit and free.box is not None
+                        and self._frames.visible(frame, "OCR_DailyFreeQuota")):
+                    self._summon_pending = PendingOperation(
+                        kind="免费召唤", target=tuple(free.box), before="免费次数 1/1", phase="发送免费单抽",
+                    )
+                    self._frames.click_box(frame, free.box)
+                    self._summon_pending.phase = "等待召唤结果"
                     return self._finish_summon(context), True
-                if _check_visible(context, "OCR_DailyPaidSingle", img):
-                    return "确认无免费单抽，跳过", True
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_DailyCovenantTitle"):
+                continue
             time.sleep(0.25)
         return "未检测到可用的免费单抽，跳过", True
 
     def _finish_summon(self, context: Context) -> str:
-        deadline = time.monotonic() + 20.0
+        deadline = time.monotonic() + 20
         confirmed = False
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return "已停止"
-            img = _screencap(context)
-            if _check_visible(context, "OCR_DailySummonCost", img):
-                return "出现消耗提示，跳过"
-            if _check_visible(context, "OCR_DailyFreeSummonPrompt", img):
-                if not confirmed:
-                    confirmed = _find_and_click(context, "OCR_DailyDialogConfirm", img)
-            elif (_check_visible(context, "OCR_DailySummonResult", img)
-                  and _find_and_click(context, "OCR_DailyDialogConfirm", img)):
-                time.sleep(0.5)
-                return "已确认召唤结果"
-            elif _find_and_click(context, "OCR_DailySummonBack", img):
-                time.sleep(0.5)
-                return "已确认召唤结果"
-            elif _find_and_click(context, "OCR_DailySummonSkip", img):
-                pass
-            elif _find_and_click(context, "OCR_DailySummonTap", img):
-                pass
-            elif not _check_visible(context, "OCR_DailyCovenantTitle", img):
-                if _check_visible(context, "Find_DailyHome", img):
-                    return "已回大厅，未检测到召唤结果"
-                if _check_visible(context, "OCR_DailyDialogConfirm", img):
-                    return "未识别到免费确认，跳过"
-                if _find_and_click(context, "OCR_DailySummonResultConfirm", img):
-                    time.sleep(0.5)
-                    return "已确认召唤结果"
-                if self._net_guard.check_or_raise(context, img):
-                    continue
+        while time.monotonic() < deadline and not context.tasker.stopping:
             time.sleep(0.5)
+            frame = self._frames.capture()
+            if self._frames.visible(frame, "OCR_DailySummonCost"):
+                return "出现消耗提示，停止召唤"
+            if self._frames.visible(frame, "OCR_DailyFreeSummonPrompt"):
+                if not confirmed:
+                    self._summon_pending.phase = "发送免费确认"
+                    confirmed = self._frames.click_node(frame, "OCR_DailyDialogConfirm")
+                    if confirmed:
+                        self._summon_pending.phase = "等待召唤结果"
+            elif self._frames.visible(frame, "OCR_DailySummonResult"):
+                self._summon_pending = None
+                if not self._frames.click_node(frame, "OCR_DailySummonResultConfirm"):
+                    self._frames.click_node(frame, "OCR_DailyDialogConfirm")
+                return "已确认召唤结果"
+            elif self._frames.click_node(frame, "OCR_DailySummonSkip"):
+                continue
+            elif self._frames.click_node(frame, "OCR_DailySummonTap"):
+                continue
+            else:
+                if self._frames.visible(frame, "Find_DailyHome"):
+                    return "已回大厅，未检测到召唤结果"
+                if self._frames.recover(frame, self._net_guard.check_or_raise, force=True):
+                    return "召唤后发生网络恢复，结果未确认"
+                if self._frames.visible(frame, "OCR_DailyDialogConfirm"):
+                    return "未识别到免费确认，停止召唤"
         return "未确认召唤结果"
 
     def _reputation(self, context: Context) -> tuple[str, bool]:
-        entered = False
-        menu_opened = False
-        for attempt in range(2):
-            if context.tasker.stopping:
-                return "已停止", menu_opened
-            context.tasker.controller.post_click(*self.QUICK_MENU).wait()
-            time.sleep(0.45)
-            deadline = time.monotonic() + 1.8
-            while time.monotonic() < deadline:
-                if context.tasker.stopping:
-                    return "已停止", True
-                res = context.run_recognition("OCR_DailyReputationEntry", _screencap(context))
-                if res and res.hit and res.box is not None:
-                    menu_opened = True
-                    self._click_box(context, res.box, dy=-45)
-                    entered = True
-                    break
-                time.sleep(0.25)
-            if entered:
-                break
-        if not entered:
-            return "未找到声望/成就入口", menu_opened
+        frame = self._wait_for(context, "Find_DailyHome", 3.5)
+        if frame is None:
+            return "未确认大厅", False
+        entry = self._frames.recognize(frame, "OCR_DailyReputationEntry")
+        if not entry or not entry.hit:
+            self._frames.click_at(frame, *self.QUICK_MENU)
+            frame = self._wait_for(context, "OCR_DailyReputationEntry", 3)
+            if frame is None:
+                return "未找到声望/成就入口", True
+            entry = self._frames.recognize(frame, "OCR_DailyReputationEntry")
+        if not entry or not entry.hit or entry.box is None:
+            return "未找到声望/成就入口", True
+        self._frames.click_box(frame, entry.box, dy=-45, min_y=20)
 
-        if not self._wait_for(context, "OCR_DailyReputationPage", 4.5):
+        page = "OCR_DailyReputationPage"
+        frame = self._wait_for(context, page, 4.5)
+        if frame is None:
             return "未确认进入声望/成就页面", True
-        time.sleep(0.35)
-
         claimed = False
-        # 新版成就页左侧为 5 个纯图标页签，直接按顺序检查；免去多次大 ROI 文字页签空扫。
-        for idx, (tx, ty) in enumerate(self.REPUTATION_ICON_TABS):
-            if context.tasker.stopping:
-                return "已停止", True
-            if idx > 0:
-                context.tasker.controller.post_click(tx, ty).wait()
-                time.sleep(0.35)
-            if self._claim_reputation_page(context):
-                claimed = True
-        return ("已领取可领奖励" if claimed else "确认无可领取奖励"), True
+        for tab in self.REPUTATION_ICON_TABS[1:]:
+            claimed = self._claim_reputation_page(context) or claimed
+            frame = self._wait_for(context, page, 3)
+            if frame is None:
+                raise _NetRecoveryFailed("领取声望奖励后未确认返回成就页面")
+            self._frames.click_at(frame, *tab)
+            time.sleep(0.35)
+        claimed = self._claim_reputation_page(context) or claimed
+        return ("已领取可领奖励" if claimed else "未确认有可领取的奖励"), True
 
     def _claim_reputation_page(self, context: Context) -> bool:
-        if context.tasker.stopping:
-            return False
+        page = "OCR_DailyReputationPage"
+        frame = self._wait_for(context, page, 3)
+        if frame is None:
+            raise _NetRecoveryFailed("未确认声望/成就页面")
         claimed = False
-        img = _screencap(context)
-        if not _check_visible(context, "OCR_DailyReputationClaim", img):
-            return False
-        if _find_and_click(context, "OCR_DailyReputationClaimAll", img):
-            if self._wait_reward_popup(context, 2.5):
-                claimed = self._finish_rewards(context) or True
+        if self._frames.click_node(frame, "OCR_DailyReputationClaimAll"):
+            claimed = self._finish_rewards(context, page, "OCR_DailyReputationClaimAll")
+            if not claimed:
+                return False
 
         for _ in range(10):
             if context.tasker.stopping:
                 break
-            img = _screencap(context)
-            if not _find_and_click(context, "OCR_DailyReputationClaim", img):
+            frame = self._wait_for(context, page, 3)
+            if frame is None:
+                raise _NetRecoveryFailed("未确认声望/成就页面")
+            if not self._frames.click_node(frame, "OCR_DailyReputationClaim"):
+                break
+            if not self._finish_rewards(context, page, "OCR_DailyReputationClaim"):
                 break
             claimed = True
-            if not self._finish_rewards(context):
-                break
         return claimed
 
-    def _wait_reward_popup(self, context: Context, timeout: float) -> bool:
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return False
-            img = _screencap(context)
-            if (_check_visible(context, "OCR_DailyRewardPopup", img)
-                    or _check_visible(context, "OCR_DailyRewardTap", img)
-                    or _check_visible(context, "OCR_DailyDialogConfirm", img)):
-                return True
-            time.sleep(0.25)
-        return False
-
     def _mail(self, context: Context) -> tuple[str, bool]:
-        context.tasker.controller.post_click(*self.MAIL_ICON).wait()
+        frame = self._wait_for(context, "Find_DailyHome", 3.5)
+        if frame is None:
+            return "未确认大厅", False
+        self._frames.click_at(frame, *self.MAIL_ICON)
         deadline = time.monotonic() + 4.5
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return "已停止", True
-            img = _screencap(context)
-            if _check_visible(context, "OCR_DailyMailEmpty", img):
+        page = "OCR_DailyMailReady"
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            if self._frames.visible(frame, "OCR_DailyMailEmpty"):
                 return "暂无可领取邮件，跳过", True
-            claim_res = context.run_recognition("OCR_DailyMailClaimAll", img)
-            if claim_res and claim_res.hit and claim_res.box is not None:
-                self._click_box(context, claim_res.box)
-                handled = self._finish_rewards(context)
-                return ("已处理全部领取" if handled else "已点击全部领取（未见新弹窗）"), True
-            if self._net_guard.check_or_raise(context, img, expected_node="OCR_DailyMailReady"):
+            if self._frames.click_node(frame, "OCR_DailyMailClaimAll"):
+                handled = self._finish_rewards(context, page, "OCR_DailyMailClaimAll")
+                return ("已确认全部领取" if handled else "已点击全部领取，结果未确认"), True
+            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
                 continue
             time.sleep(0.25)
         return "未确认进入邮箱或无全部领取按钮，跳过", True
 
     def _pet_gift(self, context: Context) -> tuple[str, bool]:
-        context.tasker.controller.post_click(*self.PET_AREA).wait()
+        frame = self._wait_for(context, "Find_DailyHome", 3.5)
+        if frame is None:
+            return "未确认大厅", False
+        self._frames.click_at(frame, *self.PET_AREA)
         if not self._wait_for(context, "OCR_DailyPetGift", 1.0):
-            if context.tasker.stopping:
-                return "已停止", False
-            if not _check_visible(context, "Find_DailyHome", _screencap(context)):
+            frame = self._frames.capture()
+            if not self._frames.visible(frame, "Find_DailyHome"):
                 return "未检测到宠物礼物", True
-            context.tasker.controller.post_click(*self.QUICK_MENU).wait()
+            self._frames.click_at(frame, *self.QUICK_MENU)
             if not self._wait_for(context, "OCR_DailyPetGiftEntry", 1.0, click=True):
                 return "未检测到宠物礼物", True
             if not self._wait_for(context, "OCR_DailyPetGift", 2.5):
@@ -4052,67 +3926,56 @@ class DailyCollectCore(CustomAction):
 
         if not self._wait_for(context, "OCR_DailyPetClaim", 2.0, click=True):
             return "未检测到可领取的宠物礼物", True
-        handled = self._finish_rewards(context)
-        return ("已处理礼物领取" if handled else "已点击礼物领取（未见新弹窗）"), True
+        handled = self._finish_rewards(context, "OCR_DailyPetGift", "OCR_DailyPetClaim")
+        return ("已确认礼物领取" if handled else "已点击礼物领取，结果未确认"), True
 
-    def _finish_rewards(self, context: Context) -> bool:
-        # 领取后可能先弹确认，再弹奖励结果；返回是否真实关闭过弹窗。
+    def _finish_rewards(self, context: Context, page: str, button: str) -> bool:
         time.sleep(0.5)
         deadline = time.monotonic() + 4.5
         quiet_frames = 0
         handled = False
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                return False
-            img = _screencap(context)
-            if _check_visible(context, "OCR_DailyRewardPopup", img):
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            if self._frames.visible(frame, "OCR_DailyRewardPopup"):
+                quiet_frames = 0
+                handled = (self._frames.click_node(frame, "OCR_DailyDialogConfirm")
+                           or self._frames.click_node(frame, "OCR_DailyRewardTap") or handled)
+            elif self._frames.click_node(frame, "OCR_DailyRewardTap"):
                 quiet_frames = 0
                 handled = True
-                if not _find_and_click(context, "OCR_DailyDialogConfirm", img):
-                    _find_and_click(context, "OCR_DailyRewardTap", img)
-            elif _find_and_click(context, "OCR_DailyRewardTap", img):
+            elif self._frames.recover(frame, self._net_guard.check_or_raise, force=True):
                 quiet_frames = 0
-                handled = True
-            else:
+                continue
+            elif self._frames.visible(frame, page):
                 quiet_frames += 1
                 if quiet_frames >= 2:
+                    return handled or not self._frames.visible(frame, button)
+            else:
+                quiet_frames = 0
+                if self._frames.visible(frame, "Find_DailyHome"):
+                    if page != "OCR_DailyPetGift":
+                        raise _NeedReenterHome()
                     return handled
             time.sleep(0.3)
         return handled
 
     def _back_to_home(
-        self,
-        context: Context,
-        *,
-        back_first: bool = True,
-        check_summon_back: bool = False,
+        self, context: Context, *, back_first: bool = True, check_summon_back: bool = False,
     ) -> bool:
-        if back_first:
-            if check_summon_back and _find_and_click(context, "OCR_DailySummonBack", _screencap(context)):
-                time.sleep(0.4)
-            else:
-                context.tasker.controller.post_click_key(KEY_BACK).wait()
-                time.sleep(0.35)
-
-        for attempt in range(6):
-            deadline = time.monotonic() + (1.8 if attempt else 1.2)
-            while time.monotonic() < deadline:
-                if context.tasker.stopping:
-                    return False
-                img = _screencap(context)
-                if (_check_visible(context, "Find_DailyHome", img)
-                        and not _check_visible(context, "OCR_DailyHomeOverlay", img)):
-                    time.sleep(0.25)
-                    return True
-                if self._net_guard.check_or_raise(context, img, expected_node="Find_DailyHome"):
-                    continue
-                time.sleep(0.25)
-            if context.tasker.stopping:
-                return False
-            if attempt < 5:
-                if check_summon_back and _find_and_click(context, "OCR_DailySummonBack", _screencap(context)):
-                    time.sleep(0.4)
-                else:
-                    context.tasker.controller.post_click_key(KEY_BACK).wait()
-                    time.sleep(0.35)
+        next_back = time.monotonic() + (0 if back_first else 1.2)
+        deadline = time.monotonic() + 11
+        presses = 0
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            if self._frames.recover(frame, self._net_guard.check_or_raise, force=True):
+                continue
+            if (self._frames.visible(frame, "Find_DailyHome")
+                    and not self._frames.visible(frame, "OCR_DailyHomeOverlay")):
+                return True
+            if frame.image is not None and time.monotonic() >= next_back and presses < 6:
+                if not (check_summon_back and self._frames.click_node(frame, "OCR_DailySummonBack")):
+                    self._frames.key(frame, "post_click_key", KEY_BACK)
+                presses += 1
+                next_back = time.monotonic() + 1.8
+            time.sleep(0.25)
         return False

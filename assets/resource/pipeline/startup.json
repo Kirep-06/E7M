@@ -37,6 +37,7 @@
     // 优先接管当前游戏画面，最后尝试启动亚服 App。
     "StartUp": {
         "action": "DoNothing",
+        "timeout": 10000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
@@ -47,7 +48,8 @@
             "WaitStartTitle",
             "WaitAgreement",
             "LaunchGame"
-        ]
+        ],
+        "on_error": ["LaunchGameFailed"]
     },
     "LaunchGame": {
         "action": {
@@ -73,7 +75,7 @@
         ]
     },
     "LaunchGameFailed": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">启动游戏失败，请检查是否已连接模拟器</span>"
         }
@@ -111,12 +113,15 @@
             }
         },
         "action": "DoNothing",
+        "rate_limit": 300,
+        "timeout": 15000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseAnnouncement",
             "CheckAnnouncementGone"
-        ]
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
     // 先用轻量 OCR 判定公告（未命中直接短路跳过全屏模板），命中后再定位关闭按钮。
     "CloseAnnouncement": {
@@ -172,7 +177,8 @@
             "HomeFlag",
             "WaitStartTitle",
             "WaitAgreement"
-        ]
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
     "WaitAgreement": {
         "recognition": {
@@ -185,11 +191,13 @@
             }
         },
         "action": "DoNothing",
+        "timeout": 5000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "ClickScreenCenter"
-        ]
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
     "WaitStartTitle": {
         "recognition": {
@@ -200,9 +208,11 @@
             }
         },
         "action": "DoNothing",
+        "timeout": 5000,
         "next": [
             "ClickScreenCenter"
-        ]
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
     "ClickScreenCenter": {
         "action": {
@@ -212,11 +222,13 @@
             }
         },
         "post_delay": 400,
+        "timeout": 5000,
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "WaitHomeQuick"
-        ]
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
 
     "CheckFriendPoints": {
@@ -231,10 +243,15 @@
             }
         },
         "action": "DoNothing",
+        "rate_limit": 300,
+        "timeout": 10000,
         "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseFriendPoints",
             "CheckFriendPointsGone"
-        ]
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
     // 先用轻量 OCR 判定友情点弹窗（未命中直接短路跳过全屏模板），命中后再定位关闭按钮。
     "CloseFriendPoints": {
@@ -273,9 +290,11 @@
         },
         "inverse": true,
         "action": "DoNothing",
+        "timeout": 5000,
         "next": [
             "WaitHomeAfterLogin"
-        ]
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
 
     // 关闭大厅半透明覆盖弹窗（如「增益效果」等底部带「× 点击关闭」的弹窗），防止 HomeFlag 隔着遮罩误判。
@@ -327,9 +346,10 @@
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
-            "[JumpBack]RetryStartTitle",
-            "[JumpBack]RetryAgreement"
-        ]
+            "RetryStartTitle",
+            "RetryAgreement"
+        ],
+        "on_error": ["StartupHomeFailed"]
     },
     "RetryAgreement": {
         "recognition": {
@@ -345,7 +365,10 @@
             }
         },
         "post_delay": 2500,
-        "max_hit": 2
+        "max_hit": 2,
+        "timeout": 5000,
+        "next": ["WaitHomeAfterLogin"],
+        "on_error": ["StartupHomeFailed"]
     },
     "RetryStartTitle": {
         "recognition": {
@@ -361,6 +384,15 @@
             }
         },
         "post_delay": 2500,
-        "max_hit": 2
+        "max_hit": 2,
+        "timeout": 5000,
+        "next": ["WaitHomeAfterLogin"],
+        "on_error": ["StartupHomeFailed"]
+    },
+    "StartupHomeFailed": {
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">登录后未能确认大厅，请检查网络和当前界面</span>"
+        }
     }
 }

@@ -17,10 +17,11 @@
             }
         },
         "next": ["WorldBossResume"],
+        "timeout": 5000,
         "on_error": ["GuildDailyError"]
     },
     "GuildDailyError": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">骑士团页面确认失败，请检查当前界面</span>"
         }
@@ -154,7 +155,7 @@
     "OCR_GuildAidSupport": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [1440, 220, 440, 760], "expected": "^支援(\\d+个?)?$", "order_by": "Vertical"}
+            "param": {"roi": [1440, 220, 440, 760], "expected": "^(支援|援助|捐[赠献])(\\s*\\d+\\s*个?)?$", "order_by": "Vertical"}
         },
         "action": "DoNothing"
     },
@@ -163,7 +164,30 @@
             "type": "OCR",
             "param": {
                 "roi": [430, 175, 1060, 470],
-                "expected": "(^(支援确认|确认支援)$|(?:确认|确定|是否|要).{0,24}支援)"
+                "expected": "(^((支援|援助|捐[赠献])确认|确认(支援|援助|捐[赠献]))$|(?:确认|确定|是否|要).{0,24}(支援|援助|捐[赠献]))"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildAidSuccess": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [430, 175, 1060, 470],
+                "expected": [
+                    "^(资源)?(支援|援助|捐[赠献])(已)?(成功|完成)[。！!]?$",
+                    "^成功支援[，,]\\s*已获得"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildAidSubmit": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [470, 490, 980, 550],
+                "expected": "^(确认|确定|是|确认(支援|援助|捐[赠献]))$"
             }
         },
         "action": "DoNothing"

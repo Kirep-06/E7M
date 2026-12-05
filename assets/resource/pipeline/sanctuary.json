@@ -19,7 +19,7 @@
         "on_error": ["SanctuaryDailyFailed"]
     },
     "SanctuaryDailyFailed": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">圣域任务未完成，请检查当前界面和任务日志</span>"
         }

@@ -1,0 +1,270 @@
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch, call
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agent'))
+import my_action as action
+from weak_net import FrameSession, OperationStatus
+
+
+class BatchTwoSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.controller = Mock()
+        self.context = SimpleNamespace(
+            tasker=SimpleNamespace(controller=self.controller, stopping=False),
+            run_recognition=Mock(side_effect=self.recognize),
+        )
+        self.now = 100
+        self.screen = {}
+        self.transitions = {}
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: self.screen
+        self.controller.post_click.side_effect = self.click
+        for name in ("post_press_key", "post_click_key"):
+            getattr(self.controller, name).side_effect = self.back
+        for target, name, callback in (
+            (action.time, "monotonic", lambda: self.now),
+            (action.time, "sleep", self.sleep),
+            (action, "_recover_network", self.recover),
+        ):
+            patcher = patch.object(target, name, side_effect=callback)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def recognize(node, image):
+        value = image.get(node)
+        if value is None:
+            return None
+        box, label = value if value is not True else ((0, 0, 10, 10), "")
+        match = SimpleNamespace(box=box, text=label)
+        return SimpleNamespace(hit=True, box=box, best_result=match, filtered_results=[match])
+
+    def sleep(self, delay):
+        self.now += delay
+
+    def click(self, x, y):
+        transition = self.transitions.get((x, y))
+        if transition:
+            self.screen, success = transition()
+        else:
+            success = True
+        return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=success)))
+
+    def back(self, key):
+        self.screen = self.home
+        return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+    def recover(self, context, image, **kwargs):
+        if image.get("disconnect"):
+            self.screen = self.home
+            return action.NET_RECOVERED_HOME
+        return action.NET_OK
+
+    def run_daily(self, daily, option):
+        options = dict.fromkeys(("do_free_summon", "do_reputation", "do_mail", "do_pet_gift"), False)
+        options[option] = True
+        return daily.run(self.context, SimpleNamespace(custom_action_param=options))
+
+    def test_frame_session_rejects_frames_after_action_and_recovery(self):
+        frames = FrameSession(self.context, action._ControllerActionFailed)
+        frame = frames.capture()
+        frames.click_at(frame, 10, 20)
+        with self.assertRaises(action._ControllerActionFailed):
+            frames.click_at(frame, 10, 20)
+
+        frame = frames.capture()
+        recovery = Mock(side_effect=action._NeedReenterHome)
+        with self.assertRaises(action._NeedReenterHome):
+            frames.recover(frame, recovery)
+        with self.assertRaises(action._ControllerActionFailed):
+            frames.click_at(frame, 30, 40)
+        self.controller.post_click.assert_called_once_with(10, 20)
+
+    def prepare_guild_aid(self):
+        guild = action.GuildCore()
+        self.home = {"HomeFlag": True}
+        self.screen = {"OCR_GuildMain": True, "OCR_GuildAidEntry": ((960, 500, 60, 20), "援助")}
+        aid_page = {
+            "OCR_GuildAidPage": True,
+            "OCR_GuildAidSupport": ((1500, 300, 60, 20), "捐赠"),
+        }
+        self.transitions[(990, 510)] = lambda: (aid_page, True)
+        args = SimpleNamespace(custom_action_param={"do_aid": True, "do_weekly_task": False})
+        return guild, args, aid_page
+
+    def test_guild_donation_succeeds_when_button_disappears(self):
+        guild, args, _ = self.prepare_guild_aid()
+        self.transitions[(1530, 310)] = lambda: ({"OCR_GuildAidPage": True}, True)
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1530, 310)])
+
+    def test_guild_donation_timeout_stays_pending_without_retry(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        self.transitions[(1530, 310)] = lambda: (aid_page, True)
+
+        self.assertFalse(guild.run(self.context, args))
+        self.assertIs(guild._aid_pending.status, OperationStatus.UNCERTAIN)
+        self.assertEqual(guild._aid_pending.before["按钮"], "捐赠")
+        self.assertEqual(guild._aid_pending.evidence["按钮"], "捐赠")
+        self.assertIs(self.screen, aid_page)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1530, 310)])
+        self.controller.post_click_key.assert_not_called()
+
+    def test_guild_uses_support_confirmation_once(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援")
+        dialog = {
+            **aid_page, "OCR_GuildAidConfirm": True,
+            "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认"),
+        }
+        result = {
+            "OCR_GuildAidPage": True, "OCR_GuildAidSuccess": True,
+            "OCR_GuildPopupConfirm": ((960, 720, 40, 30), "关闭"),
+        }
+        self.transitions[(1530, 310)] = lambda: (dialog, True)
+        self.transitions[(970, 635)] = lambda: (result, True)
+        self.transitions[(980, 735)] = lambda: ({"OCR_GuildAidPage": True}, True)
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(990, 510), call(1530, 310), call(970, 635), call(980, 735),
+        ])
+
+    def test_guild_confirms_support_and_closes_reward_popup(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援2个")
+        reward_popup = {
+            **aid_page,
+            "OCR_GuildRewardPopup": ((860, 250, 200, 40), "获得奖励"),
+            "OCR_GuildPopupConfirm": ((895, 771, 129, 39), "点击关闭"),
+        }
+        self.transitions[(1530, 310)] = lambda: (reward_popup, True)
+
+        def close_reward():
+            self.assertIsNone(guild._aid_pending)
+            return aid_page, True
+
+        self.transitions[(959, 790)] = close_reward
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(990, 510), call(1530, 310), call(959, 790),
+        ])
+
+    def prepare_summon(self, covenant):
+        self.home = {"Find_DailyHome": True, "OCR_DailySummonEntry": ((1650, 500, 80, 20), "召唤")}
+        self.screen = self.home
+        tab = {"OCR_DailyCovenantTab": ((120, 350, 80, 20), "圣约召唤")}
+        self.transitions[(1690, 510)] = lambda: (tab, True)
+        self.transitions[(160, 360)] = lambda: (covenant, True)
+
+    def test_summon_requires_quota_and_button_in_the_same_frame(self):
+        quota_only = {"OCR_DailyCovenantTitle": True, "OCR_DailyFreeQuota": True}
+        button_only = {
+            "OCR_DailyCovenantTitle": True,
+            "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
+        }
+        self.prepare_summon(quota_only)
+        next_frame = iter([quota_only, button_only] * 20)
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        capture.side_effect = lambda: next(next_frame) if self.screen is quota_only else self.screen
+        daily = action.DailyCollectCore()
+
+        self.assertTrue(self.run_daily(daily, "do_free_summon"))
+        self.assertIsNone(daily._summon_pending)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(1690, 510), call(160, 360)])
+
+    def test_failed_summon_click_remains_pending(self):
+        covenant = {
+            "OCR_DailyCovenantTitle": True, "OCR_DailyFreeQuota": True,
+            "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
+        }
+        self.prepare_summon(covenant)
+        self.transitions[(1240, 970)] = lambda: (covenant, False)
+        daily = action.DailyCollectCore()
+
+        self.assertFalse(self.run_daily(daily, "do_free_summon"))
+        self.assertIs(daily._summon_pending.status, OperationStatus.UNCERTAIN)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(1690, 510), call(160, 360), call(1240, 970),
+        ])
+        self.controller.post_click_key.assert_not_called()
+
+    def test_summon_cost_prompt_preserves_scene(self):
+        self.prepare_summon({
+            "OCR_DailyCovenantTitle": True, "OCR_DailyFreeQuota": True,
+            "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
+        })
+        cost = {"OCR_DailySummonCost": True, "OCR_DailyFreeSummonPrompt": True, "OCR_DailyDialogConfirm": True}
+        self.transitions[(1240, 970)] = lambda: (cost, True)
+        daily = action.DailyCollectCore()
+
+        self.assertFalse(self.run_daily(daily, "do_free_summon"))
+        self.assertIs(daily._summon_pending.status, OperationStatus.UNCERTAIN)
+        self.assertIs(self.screen, cost)
+        self.assertEqual(self.controller.post_click.call_count, 3)
+
+    def test_sanctuary_reentry_collects_only_remaining_items(self):
+        self.home = {"HomeFlag": True, "OCR_SanctuaryLobbyEntry": ((100, 500, 60, 20), "圣域")}
+        self.screen = self.home
+        main = {"OCR_SanctuaryMain": True, "OCR_SanctuaryForestEntry": ((300, 400, 60, 20), "精灵之森")}
+        remaining = iter([
+            {"OCR_SanctuaryForestPage": True, "OCR_SanctuaryForestHarvestAll": ((600, 800, 60, 20), "全部收取")},
+            {"OCR_SanctuaryForestPage": True, "OCR_SanctuaryForestHarvest": ((900, 800, 60, 20), "收取")},
+        ])
+        self.transitions[(130, 510)] = lambda: (main, True)
+        self.transitions[(330, 410)] = lambda: (next(remaining), True)
+        self.transitions[(630, 810)] = lambda: ({"disconnect": True}, True)
+        self.transitions[(930, 810)] = lambda: ({"OCR_SanctuaryForestPage": True}, True)
+
+        self.assertTrue(action.SanctuaryCore().run(self.context, SimpleNamespace(custom_action_param={})))
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(130, 510), call(330, 410), call(630, 810),
+            call(130, 510), call(330, 410), call(930, 810),
+        ])
+
+    def test_mail_reentry_does_not_claim_again_when_inbox_is_empty(self):
+        self.home = {"Find_DailyHome": True}
+        self.screen = self.home
+        mail_pages = iter([
+            {"OCR_DailyMailReady": True, "OCR_DailyMailClaimAll": ((1500, 900, 80, 20), "全部领取")},
+            {"OCR_DailyMailReady": True, "OCR_DailyMailEmpty": True},
+        ])
+        self.transitions[action.DailyCollectCore.MAIL_ICON] = lambda: (next(mail_pages), True)
+        self.transitions[(1540, 910)] = lambda: ({"disconnect": True}, True)
+
+        self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_mail"))
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(*action.DailyCollectCore.MAIL_ICON), call(1540, 910), call(*action.DailyCollectCore.MAIL_ICON),
+        ])
+
+    def test_reputation_reentry_rechecks_tabs_after_disconnect(self):
+        self.home = {"Find_DailyHome": True}
+        self.screen = self.home
+        menu = {"OCR_DailyReputationEntry": ((1500, 450, 60, 20), "声望")}
+        empty = {"OCR_DailyReputationPage": True}
+        first = {**empty, "OCR_DailyReputationClaim": ((1300, 350, 60, 20), "领取")}
+        second = {**empty, "OCR_DailyReputationClaim": ((1300, 450, 60, 20), "领取")}
+        entries = iter([first, empty])
+        self.transitions[action.DailyCollectCore.QUICK_MENU] = lambda: (menu, True)
+        self.transitions[(1530, 415)] = lambda: (next(entries), True)
+        self.transitions[(1330, 360)] = lambda: ({"disconnect": True}, True)
+        self.transitions[action.DailyCollectCore.REPUTATION_ICON_TABS[1]] = lambda: (second, True)
+        self.transitions[(1330, 460)] = lambda: (empty, True)
+
+        self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_reputation"))
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(*action.DailyCollectCore.QUICK_MENU), call(1530, 415), call(1330, 360),
+            call(*action.DailyCollectCore.QUICK_MENU), call(1530, 415), call(85, 285),
+            call(1330, 460), call(85, 405), call(85, 520), call(85, 640),
+        ])
+
+
+if __name__ == '__main__':
+    unittest.main()

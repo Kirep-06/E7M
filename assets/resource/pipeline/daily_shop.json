@@ -31,7 +31,8 @@
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "DailyShopRun"
-        ]
+        ],
+        "on_error": ["DailyShopNavError"]
     },
     "DailyShopRun": {
         "recognition": {
@@ -53,7 +54,7 @@
         }
     },
     "DailyShopNavError": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">每日商店导航失败，请确认当前位于大厅或商店</span>"
         }

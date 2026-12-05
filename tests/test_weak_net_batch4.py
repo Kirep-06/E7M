@@ -1,0 +1,239 @@
+import re
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import jsonc
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "agent"))
+
+from my_action import ACTION_PROTECT, ACTION_RUN, AbyssPurifyFail, LuckySprintCore
+
+
+PIPELINE = ROOT / "assets/resource/pipeline"
+POPUP_CLOSERS = {
+    "ClickRankClose",
+    "CloseAnnouncement",
+    "CloseFriendPoints",
+    "CloseLobbyClickClose",
+    "CloseShopDispatchPopup",
+    "NetHandleInGamePopup",
+    "NetHandleSystemPopup",
+    "WorldBossDismissGuildPopup",
+}
+CONSUMPTION_NODES = {
+    "AbyssPurifyClick",
+    "AbyssPurifyConfirm",
+    "DailyCollectCore",
+    "DailyCollectPetAdopt",
+    "DailyCollectShopEnergy",
+    "DailyShopRun",
+    "GuildDaily",
+    "LuckySprintCore",
+    "SecretShopRun",
+    "Find_ShopRefreshConfirm",
+    "OCR_ShopBuyConfirm",
+    "OCR_GuildAidConfirm",
+    "OCR_GuildRequestSubmit",
+}
+
+
+def references(node, field):
+    items = node.get(field, [])
+    if isinstance(items, (str, dict)):
+        items = [items]
+    for item in items:
+        if isinstance(item, dict):
+            yield item["name"], item.get("jump_back", False), item.get("anchor", False)
+        else:
+            prefix = re.match(r"^(?:\[[^\]]+\])*", item).group()
+            yield item[len(prefix):], "[JumpBack]" in prefix, "[Anchor]" in prefix
+
+
+def has_hit_limit(node):
+    return 0 < node.get("max_hit", 0) < 2**32 - 1
+
+
+class Batch4PipelineTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = {}
+        cls.nodes = {}
+        cls.anchors = {}
+        for path in sorted(PIPELINE.glob("*.json")):
+            with path.open(encoding="utf-8-sig") as source:
+                nodes = jsonc.load(source)
+            if not isinstance(nodes, dict):
+                raise AssertionError(f"{path.name}: pipeline must be a JSON object")
+            for name, node in nodes.items():
+                if name in cls.nodes:
+                    raise AssertionError(f"{path.name}: duplicate node {name}")
+                anchor = node.get("anchor", {})
+                if isinstance(anchor, str):
+                    anchor = [anchor]
+                if isinstance(anchor, list):
+                    anchor = dict.fromkeys(anchor, name)
+                for key, target in anchor.items():
+                    if target:
+                        cls.anchors.setdefault(key, set()).add(target)
+            cls.nodes.update(nodes)
+            cls.files[path.name] = nodes
+
+    def edges(self, node, fields=("next", "on_error")):
+        for field in fields:
+            for name, jump_back, anchor in references(node, field):
+                if anchor:
+                    self.assertIn(name, self.anchors)
+                    yield from ((target, jump_back) for target in self.anchors[name])
+                else:
+                    yield name, jump_back
+
+    def test_all_pipeline_files_parse_and_edges_resolve(self):
+        self.assertTrue(self.files)
+        for filename, nodes in self.files.items():
+            for source, node in nodes.items():
+                for target, _ in self.edges(node):
+                    with self.subTest(file=filename, source=source, target=target):
+                        self.assertIn(target, self.nodes)
+
+    def test_jump_back_only_closes_bounded_popups(self):
+        self.assertLessEqual(CONSUMPTION_NODES, self.nodes.keys())
+        for source, node in self.nodes.items():
+            for target, jump_back in self.edges(node):
+                if not jump_back:
+                    continue
+                with self.subTest(source=source, target=target):
+                    self.assertNotIn(target, CONSUMPTION_NODES)
+                    self.assertIn(target, POPUP_CLOSERS)
+                    self.assertGreater(node.get("timeout", 20000), 0)
+                    popup = self.nodes[target]
+                    self.assertTrue(has_hit_limit(popup))
+                    self.assertFalse(list(self.edges(popup)))
+
+    def test_abyss_confirmation_only_reaches_success_through_reward(self):
+        confirm = self.nodes["AbyssPurifyConfirm"]
+        pending = self.nodes["AbyssPurifyPendingResult"]
+        self.assertEqual(confirm["max_hit"], 1)
+        self.assertEqual(list(self.edges(confirm, ("next",))), [("AbyssPurifyPendingResult", False)])
+        self.assertEqual(pending["action"], "DoNothing")
+        self.assertGreater(pending["timeout"], 0)
+        self.assertEqual(list(self.edges(pending, ("next",))), [("AbyssPurifyReward", False)])
+        for source in (
+            "AbyssPurifyClick", "AbyssPurifyConfirm", "AbyssPurifyPendingResult",
+            "AbyssPurifyReward", "AbyssPurifyReturn", "AbyssPurifyBack",
+        ):
+            errors = list(self.edges(self.nodes[source], ("on_error",)))
+            self.assertTrue(errors)
+            for target, jump_back in errors:
+                self.assertFalse(jump_back)
+                terminal = self.nodes[target]
+                self.assertEqual(terminal["action"]["param"]["custom_action"], "abyss_purify_fail")
+                self.assertFalse(list(self.edges(terminal)))
+        self.assertIs(AbyssPurifyFail().run(None, None), False)
+
+    def test_network_popup_requires_button_and_distinct_body(self):
+        for handler, button, body in (
+            ("NetHandleSystemPopup", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
+            ("NetHandleInGamePopup", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
+        ):
+            with self.subTest(handler=handler):
+                recognition = self.nodes[handler]["recognition"]
+                self.assertEqual(recognition["type"], "And")
+                self.assertEqual(recognition["param"]["all_of"], [button, body])
+                self.assertEqual(recognition["param"]["box_index"], 0)
+                patterns = self.nodes[body]["recognition"]["param"]["expected"]
+                for label in ("确定", "确认", "重试", "重新连接", "关闭", "点击关闭"):
+                    self.assertFalse(any(re.search(pattern, label) for pattern in patterns), label)
+
+    def test_startup_has_no_unbounded_cycle(self):
+        # Any cycle must pass through a node with a finite per-task hit budget.
+        startup = self.files["startup.json"]
+        visiting = set()
+        visited = set()
+
+        def visit(name):
+            if name in visited or has_hit_limit(self.nodes[name]):
+                return
+            self.assertNotIn(name, visiting, f"unbounded startup cycle at {name}")
+            visiting.add(name)
+            for target, jump_back in self.edges(self.nodes[name]):
+                if jump_back:
+                    self.assertTrue(has_hit_limit(self.nodes[target]), target)
+                visit(target)
+            visiting.remove(name)
+            visited.add(name)
+
+        for name, node in startup.items():
+            if node.get("next"):
+                with self.subTest(node=name):
+                    self.assertGreater(node["timeout"], 0)
+                    self.assertTrue(node.get("on_error"))
+            visit(name)
+
+
+class Batch4LuckySprintTests(unittest.TestCase):
+    def setUp(self):
+        self.controller = Mock()
+        self.controller.post_screencap.return_value.wait.return_value.succeeded = True
+        self.context = SimpleNamespace(
+            tasker=SimpleNamespace(controller=self.controller, stopping=False),
+            run_recognition=Mock(side_effect=self.recognize),
+        )
+        self.visible = {"Find_RunBtn", "Find_ProtectBtn"}
+        self.argv = SimpleNamespace(custom_action_param={"max_rounds": 1})
+
+    def recognize(self, node, image):
+        if node in self.visible:
+            return SimpleNamespace(hit=True, box=(0, 0, 10, 10), best_result=None)
+        return None
+
+    def test_failed_run_or_item_click_aborts_before_result_handling(self):
+        self.controller.post_click.return_value.wait.return_value.succeeded = False
+        for action in (ACTION_RUN, ACTION_PROTECT):
+            with self.subTest(action=action):
+                self.controller.post_click.reset_mock()
+                core = LuckySprintCore()
+                with patch("my_action.get_action", return_value=action), \
+                        patch.object(core, "_handle_result") as result, \
+                        patch.object(core, "_claim_drink") as claim:
+                    self.assertFalse(core.run(self.context, self.argv))
+                self.controller.post_click.assert_called_once_with(5, 5)
+                result.assert_not_called()
+                claim.assert_called_once()
+
+    def test_stopping_during_capture_prevents_click(self):
+        def stop():
+            self.context.tasker.stopping = True
+            return SimpleNamespace(succeeded=True, get=Mock())
+
+        self.controller.post_screencap.return_value.wait.side_effect = stop
+        self.assertFalse(LuckySprintCore().run(self.context, self.argv))
+        self.context.run_recognition.assert_not_called()
+        self.controller.post_click.assert_not_called()
+
+    def test_failed_capture_does_not_read_cached_image(self):
+        job = self.controller.post_screencap.return_value.wait.return_value
+        job.succeeded = False
+        self.assertFalse(LuckySprintCore().run(self.context, self.argv))
+        job.get.assert_not_called()
+        self.controller.post_click.assert_not_called()
+
+    def test_failed_settlement_click_preserves_distance(self):
+        self.visible.update({"Find_Settlement", "Find_SettlementOK"})
+        click = self.controller.post_click
+        click.side_effect = [
+            Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True))),
+            Mock(wait=Mock(return_value=SimpleNamespace(succeeded=False))),
+        ]
+        core = LuckySprintCore()
+        with patch("my_action.get_action", return_value=ACTION_RUN), \
+                patch("my_action._ocr_int", side_effect=[200, 1]), \
+                patch("my_action.time.sleep"), \
+                patch.object(core, "_claim_drink") as claim:
+            self.assertFalse(core.run(self.context, self.argv))
+        self.assertEqual(core._distance, 200)
+        self.assertEqual(click.call_count, 2)
+        claim.assert_called_once()

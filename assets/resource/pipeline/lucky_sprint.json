@@ -29,18 +29,28 @@
                 ]
             }
         },
-        "post_delay": 2000,
+        "post_delay": 0,
+        "rate_limit": 250,
+        "timeout": 12000,
         "next": [
-            "LuckySprintCore"
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "CheckAlreadyInLuckySprint"
         ],
         "on_error": [
-            "LuckySprintBarNotFound"
+            "LuckySprintFailed"
         ]
     },
     "LuckySprintBarNotFound": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">未找到幸运冲刺入口</span>"
+        }
+    },
+    "LuckySprintFailed": {
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">幸运冲刺未完成，请检查当前界面和任务日志</span>"
         }
     },
 
@@ -56,7 +66,8 @@
                     "loop_forever": false
                 }
             }
-        }
+        },
+        "on_error": ["LuckySprintFailed"]
     },
 
     // ── OCR 识别节点 ─────────────────────────────────────

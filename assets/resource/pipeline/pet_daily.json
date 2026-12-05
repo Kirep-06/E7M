@@ -57,7 +57,7 @@
         "on_error": ["PetDailyFailed"]
     },
     "PetDailyFailed": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">宠物日常未完成，请检查当前界面和任务日志</span>"
         }

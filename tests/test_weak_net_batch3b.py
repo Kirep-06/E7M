@@ -1,0 +1,224 @@
+import re
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+
+import daily_shop_action as shop
+import pet_daily_action as pet
+from my_action import ArenaCore, _ControllerActionFailed
+from weak_net import FrameSession, OperationStatus
+
+
+class Batch3BTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 100.0
+        self.image = {}
+        self.transitions = {}
+        self.controller = Mock()
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: self.image
+        self.controller.post_click.side_effect = self.click
+        self.context = SimpleNamespace(
+            tasker=SimpleNamespace(controller=self.controller, stopping=False),
+            run_recognition=Mock(side_effect=self.recognize),
+        )
+        for name, callback in (("monotonic", lambda: self.now), ("sleep", self.advance)):
+            patcher = patch.object(shop.time, name, side_effect=callback)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def advance(self, seconds):
+        self.now += seconds
+
+    @staticmethod
+    def recognize(node, image, override=None):
+        value = image.get(node)
+        if override and node in override:
+            params = override[node]["recognition"]["param"]
+            value = image.get((node, params.get("roi") if "expected" not in params else "override"))
+            if value and "expected" in params and not re.search(params["expected"], value[0]):
+                return None
+        if value is None:
+            return None
+        text, box = value
+        match = SimpleNamespace(text=text, box=box)
+        return SimpleNamespace(hit=True, box=box, best_result=match, filtered_results=[match])
+
+    def click(self, x, y):
+        self.image, succeeded = self.transitions[(x, y)]
+        return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=succeeded)))
+
+    def test_screenshot_failure_cannot_reuse_cached_coordinates(self):
+        screen = FrameSession(self.context, _ControllerActionFailed)
+        fresh = screen.capture()
+        job = self.controller.post_screencap.return_value.wait.return_value
+        job.get.reset_mock()
+        job.succeeded = False
+        failed = screen.capture()
+        self.assertFalse(screen.is_current(fresh))
+        self.assertFalse(screen.is_current(failed))
+        self.assertFalse(screen.click(failed, 5, 5))
+        job.get.assert_not_called()
+        self.controller.post_click.assert_not_called()
+
+    def test_shop_unverified_confirmation_preserves_scene(self):
+        for sent in (False, True):
+            with self.subTest(sent=sent):
+                self.controller.post_click.reset_mock()
+                self.image = {
+                    "OCR_DailyShopDialogTitle": ("购买商品", (0, 0, 10, 10)),
+                    "Find_DailyShopFriendshipCurrency": ("", (950, 800, 10, 10)),
+                }
+                self.transitions[(1045, 805)] = ({}, sent)
+                run = shop._DailyShopRun(self.context)
+
+                def buy(context, params):
+                    result = run._confirm_purchase(context, "Friendship", shop.ENERGY, 1, 1, 100, 200)
+                    return bool(result and run._wait_for_result(context, "General", None, 100))
+
+                original_words = shop._ShopFrame.words
+
+                def words(frame, name, roi=None):
+                    if name == "DialogItem":
+                        return [(shop.ENERGY, (0, 0, 10, 10)), ("剩余可购买次数1次", (0, 0, 10, 10))]
+                    if name == "Buttons":
+                        return [("取消", (850, 800, 10, 10)), ("购买", (1040, 800, 10, 10))]
+                    if name == "Price":
+                        return [("100", (1000, 800, 10, 10))]
+                    return original_words(frame, name, roi)
+
+                with patch.object(run, "_shop", side_effect=buy), patch.object(run, "_back_to_home") as home, \
+                        patch.object(shop._ShopFrame, "words", words):
+                    self.assertFalse(run.run({}))
+                self.assertIs(run.pending.status, OperationStatus.UNCERTAIN)
+                self.controller.post_click.assert_called_once_with(1045, 805)
+                home.assert_not_called()
+
+    def test_shop_scroll_requires_changed_and_settled_list(self):
+        get = self.controller.post_screencap.return_value.wait.return_value.get
+        for levels, changed in (([0], False), ([10, 20] * 14, False), ([0, 0, 12, 30] + [70] * 10, True)):
+            with self.subTest(changed=changed, levels=levels[:5]):
+                run = shop._DailyShopRun(self.context)
+                images = [np.full((75, 144, 3), n, dtype=np.uint8) for n in levels]
+                self.image = np.zeros((75, 144, 3), dtype=np.uint8)
+                get.side_effect = lambda: self.image
+                before = shop._ShopFrame(run.screen, run.screen.capture())
+                self.controller.post_swipe.return_value.wait.return_value.succeeded = True
+                captures = iter(images)
+                get.side_effect = lambda: next(captures, images[-1])
+                with patch.object(shop._ShopFrame, "active", return_value=True), \
+                        patch.object(shop._ShopFrame, "network_popup", False), \
+                        patch.object(shop._ShopFrame, "list_image", lambda frame: frame.image):
+                    after = run._scroll(before, "General")
+                self.assertFalse(run.screen.is_current(before.frame))
+                if changed:
+                    self.assertEqual(int(after.image[0, 0, 0]), 70)
+                    self.assertGreaterEqual(after.frame.captured_at - before.frame.captured_at, 0.7)
+                else:
+                    self.assertIsNone(after)
+
+    def test_pet_adopt_switch_to_paid_preserves_scene(self):
+        box = (0, 0, 10, 10)
+        page = {pet.ADOPT_PAGE: ("", box), pet.FREE_ADOPT_BUBBLE: ("可免费领养 1", box)}
+        self.image = page | {pet.COST: ("需要消耗领养券", box), pet.FREE_ADOPT: ("免费", box)}
+        get = self.controller.post_screencap.return_value.wait.return_value.get
+        get.side_effect = [page, page, self.image]
+        run = pet._PetDailyRun(self.context)
+        with patch.object(run, "_return_to") as leave:
+            self.assertFalse(run.run({"claim_lobby_gift": False, "pet_interact": False}))
+        self.controller.post_click.assert_not_called()
+        leave.assert_not_called()
+
+    def test_pet_failed_free_adopt_is_pending(self):
+        box = (0, 0, 10, 10)
+        self.image = {pet.ADOPT_PAGE: ("", box), pet.FREE_ADOPT: ("免费", box)}
+        self.transitions[(5, 5)] = (self.image, False)
+        run = pet._PetDailyRun(self.context)
+        with patch.object(run, "_return_to") as leave:
+            self.assertFalse(run.run({"claim_lobby_gift": False, "pet_interact": False}))
+        self.assertIs(run.pending.status, OperationStatus.UNCERTAIN)
+        self.controller.post_click.assert_called_once_with(5, 5)
+        leave.assert_not_called()
+
+    def test_pet_care_rejects_paid_price_even_with_free_recognition(self):
+        box = (0, 0, 10, 10)
+        self.image = {
+            pet.CARE_MODAL: ("照顾宠物", box),
+            pet.CARE_STIGMA_COST: ("50", box),
+            (pet.CARE_CONFIRM, "override"): ("免费照顾", box),
+        }
+        run = pet._PetDailyRun(self.context)
+        with patch.object(run, "_return_to") as leave:
+            self.assertFalse(run.run({"claim_lobby_gift": False, "free_adopt": False}))
+        self.controller.post_click.assert_not_called()
+        leave.assert_not_called()
+
+    def test_pet_care_popup_disappearance_is_uncertain(self):
+        box = (0, 0, 10, 10)
+        self.image = {pet.CARE_MODAL: ("照顾宠物", box), (pet.CARE_CONFIRM, "override"): ("免费照顾", box)}
+        self.transitions[(5, 5)] = ({pet.PET_DETAIL: ("好感度", box)}, True)
+        run = pet._PetDailyRun(self.context)
+        with patch.object(run, "_return_to") as leave:
+            self.assertFalse(run.run({"claim_lobby_gift": False, "free_adopt": False}))
+        self.assertIs(run.pending.status, OperationStatus.UNCERTAIN)
+        self.controller.post_click.assert_called_once_with(5, 5)
+        leave.assert_not_called()
+
+    def test_arena_failed_flag_purchase_never_replays(self):
+        prepare = {"Find_SweepBtn": ("", (0, 0, 10, 10))}
+        buy = {"Find_BuyFlagPopup": ("", (10, 0, 10, 10)), "Find_BuyFlagBtn": ("", (20, 0, 10, 10))}
+        self.image = prepare
+        self.transitions[(5, 5)] = (buy, True)
+        self.transitions[(25, 5)] = (buy, False)
+        arena = ArenaCore()
+        with patch.object(arena, "_back_to_home") as home:
+            self.assertFalse(arena._run(self.context, 2))
+        self.assertEqual(arena.pending.kind, "购旗")
+        self.assertIs(arena.pending.status, OperationStatus.UNCERTAIN)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        home.assert_not_called()
+
+    def test_arena_reconnect_to_prepare_cannot_replay_start(self):
+        prepare = {"Find_BattleStartBtn": ("", (0, 0, 10, 10))}
+        lost = {"OCR_NetInGameDisconnect": ("", (10, 0, 10, 10)), "OCR_NetPopupActionBtn": ("", (20, 0, 10, 10))}
+        self.image = prepare
+        self.transitions[(5, 5)] = (lost, True)
+        self.transitions[(25, 5)] = (prepare, True)
+        arena = ArenaCore()
+        with patch.object(arena, "_back_to_home") as home:
+            self.assertFalse(arena._run(self.context, 2))
+        self.assertEqual(arena.pending.kind, "出战")
+        self.assertIs(arena.pending.status, OperationStatus.UNCERTAIN)
+        self.assertTrue(arena.pending.evidence["断线"])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        with self.assertRaises(_ControllerActionFailed):
+            arena._send(arena.screen.capture(), "出战", "Find_BattleStartBtn", (0, 0, 10, 10))
+        home.assert_not_called()
+
+    def test_arena_reconnect_confirms_purchase_with_new_flag_reading(self):
+        prepare = {"Find_SweepBtn": ("", (0, 0, 10, 10))}
+        buy = {"Find_BuyFlagPopup": ("", (10, 0, 10, 10)), "Find_BuyFlagBtn": ("", (20, 0, 10, 10))}
+        lost = {"OCR_NetSystemErrorPopup": ("", (30, 0, 10, 10)), "OCR_NetSystemConfirmBtn": ("", (40, 0, 10, 10))}
+        refreshed = {
+            "Find_SweepBtn": ("", (50, 0, 10, 10)),
+            ("Find_NpcSwitch", "override"): ("5/5", (60, 0, 10, 10)),
+        }
+        self.image = prepare
+        self.transitions[(5, 5)] = (buy, True)
+        self.transitions[(25, 5)] = (lost, True)
+        self.transitions[(45, 5)] = (refreshed, True)
+        self.transitions[(55, 5)] = ({"Find_SweepResult": ("", (70, 0, 10, 10))}, True)
+        arena = ArenaCore()
+        with patch.object(arena, "_settle_battle", return_value=True), patch.object(arena, "_back_to_home", return_value=True):
+            self.assertTrue(arena._run(self.context, 1))
+        self.assertIsNone(arena.pending)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(45, 5), call(55, 5)])
+
+
+if __name__ == "__main__":
+    unittest.main()
