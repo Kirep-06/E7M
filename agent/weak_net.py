@@ -80,16 +80,22 @@ class FrameSession(Session):
         self._frame = super().capture()
         return self._frame
 
+    def is_current(self, frame):
+        return (frame is not None and frame is self._frame
+                and frame.generation == self.generation and frame.image is not None)
+
     def _act(self, frame, method, *args):
-        if frame is not self._frame or frame.image is None:
+        if not self.is_current(frame):
             return False
         try:
             return super()._act(frame, method, *args)
         except Exception as exc:
             raise self._action_error(f"控制器动作结果不明：{method}") from exc
 
-    def recognize(self, frame, node):
-        if frame is self._frame and frame.generation == self.generation and frame.image is not None:
+    def recognize(self, frame, node, override=None):
+        if self.is_current(frame):
+            if override is not None:
+                return self.context.run_recognition(node, frame.image, override)
             return self.context.run_recognition(node, frame.image)
         return None
 
@@ -117,7 +123,7 @@ class FrameSession(Session):
             raise self._action_error("控制器按键失败、画面已失效或任务已停止")
 
     def recover(self, frame, check, **kwargs):
-        if frame is not self._frame or frame.generation != self.generation or frame.image is None:
+        if not self.is_current(frame):
             return False
         recovered = True
         try:
