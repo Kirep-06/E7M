@@ -3446,7 +3446,8 @@ class GuildCore(CustomAction):
             frame = self._frames.capture()
             if (self._frames.visible(frame, page)
                     and not self._frames.visible(frame, "OCR_GuildAidSuccess")
-                    and not self._frames.visible(frame, "OCR_GuildAidConfirm")):
+                    and not self._frames.visible(frame, "OCR_GuildAidConfirm")
+                    and not self._frames.visible(frame, "OCR_GuildPopupConfirm")):
                 return frame
             if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
                 continue
@@ -3493,10 +3494,6 @@ class GuildCore(CustomAction):
                 self._aid_pending = None
                 self._frames.click_node(frame, "OCR_GuildPopupConfirm")
                 return "limit"
-            if self._frames.visible(frame, "OCR_GuildAidSuccess"):
-                self._aid_pending = None
-                self._frames.click_node(frame, "OCR_GuildPopupConfirm")
-                return "confirmed"
             if self._frames.visible(frame, "OCR_GuildAidConfirm"):
                 last_change = None
                 if not confirmed_dialog:
@@ -3505,7 +3502,16 @@ class GuildCore(CustomAction):
                     if confirmed_dialog:
                         self._aid_pending.phase = "等待支援结果"
                 continue
-            if not self._frames.visible(frame, "OCR_GuildAidPage") or self._frames.visible(frame, "OCR_GuildPopupConfirm"):
+            popup = self._frames.recognize(frame, "OCR_GuildPopupConfirm")
+            popup_hit = popup is not None and popup.hit
+            popup_text = getattr(popup.best_result, "text", "") if popup_hit else ""
+            reward_close = re.fullmatch(r"点击(?:任意处|空白处|画面)?关闭", popup_text)
+            if reward_close or self._frames.visible(frame, "OCR_GuildAidSuccess"):
+                self._aid_pending = None
+                if popup_hit and popup.box is not None:
+                    self._frames.click_box(frame, popup.box)
+                return "confirmed"
+            if popup_hit or not self._frames.visible(frame, "OCR_GuildAidPage"):
                 last_change = None
                 continue
 

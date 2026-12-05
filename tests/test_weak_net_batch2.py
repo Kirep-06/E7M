@@ -135,6 +135,28 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(990, 510), call(1530, 310), call(970, 635), call(980, 735),
         ])
 
+    def test_guild_confirms_support_and_closes_reward_popup(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援2个")
+        reward_popup = {
+            **aid_page,
+            "OCR_GuildRewardPopup": ((860, 250, 200, 40), "获得奖励"),
+            "OCR_GuildPopupConfirm": ((895, 771, 129, 39), "点击关闭"),
+        }
+        self.transitions[(1530, 310)] = lambda: (reward_popup, True)
+
+        def close_reward():
+            self.assertIsNone(guild._aid_pending)
+            return aid_page, True
+
+        self.transitions[(959, 790)] = close_reward
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(990, 510), call(1530, 310), call(959, 790),
+        ])
+
     def prepare_summon(self, covenant):
         self.home = {"Find_DailyHome": True, "OCR_DailySummonEntry": ((1650, 500, 80, 20), "召唤")}
         self.screen = self.home
