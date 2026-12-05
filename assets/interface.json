@@ -68,6 +68,49 @@
         {
             "name": "骑士团日常",
             "entry": "GuildDaily"
+        },
+        {
+            "name": "竞技场 NPC 对战",
+            "entry": "ArenaDaily"
+        },
+        {
+            "name": "竞技场玩家对战",
+            "entry": "ArenaPvp",
+            "option": [
+                "竞技场PVP设置"
+            ]
+        },
+        {
+            "name": "深渊净化",
+            "entry": "AbyssPurify"
+        },
+        {
+            "name": "讨伐连刷",
+            "entry": "HuntDaily",
+            "option": [
+                "讨伐设置"
+            ]
+        },
+        {
+            "name": "精灵祭坛",
+            "entry": "AltarDaily",
+            "option": [
+                "精灵祭坛设置"
+            ]
+        },
+        {
+            "name": "异界之隙",
+            "entry": "RiftDaily",
+            "option": [
+                "异界之隙设置"
+            ]
+        },
+        {
+            "name": "冒险与支线",
+            "entry": "SideStoryDaily",
+            "option": [
+                "冒险与支线设置"
+            ]
         }
     ],
 
@@ -209,6 +252,343 @@
                     }
                 }
             ]
+        },
+        "竞技场PVP设置": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_runs",
+                    "label": "最大场次",
+                    "description": "最多挑战多少场（填 0 仅检查页面后返回）",
+                    "default": "5",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                },
+                {
+                    "name": "buy_flag_with_friendship",
+                    "label": "友情点购旗",
+                    "description": "旗帜不足时是否尝试用友情点购买旗帜（true / false）",
+                    "default": "true",
+                    "pipeline_type": "bool"
+                },
+                {
+                    "name": "max_refreshes",
+                    "label": "免费刷新次数上限",
+                    "description": "本轮最多触发多少次免费刷新列表",
+                    "default": "2",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                },
+                {
+                    "name": "max_losses",
+                    "label": "连败保护阈值",
+                    "description": "连续失败达到此次数后尝试刷新列表或停止（至少为 1）",
+                    "default": "2",
+                    "pipeline_type": "int",
+                    "verify": "^[1-9]\\d*$",
+                    "pattern_msg": "请输入正整数"
+                }
+            ],
+            "pipeline_override": {
+                "ArenaPvp": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "arena_pvp_core",
+                            "custom_action_param": {
+                                "max_runs": "{max_runs}",
+                                "buy_flag_with_friendship": "{buy_flag_with_friendship}",
+                                "max_refreshes": "{max_refreshes}",
+                                "max_losses": "{max_losses}"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "讨伐设置": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "hunt_type",
+                    "label": "讨伐类型",
+                    "description": "可选 wyvern（双足飞龙）/ golem（魔像）/ banshee（报丧妖）/ azimanak（阿吉玛纳克）/ caides（凯戴斯）",
+                    "default": "wyvern",
+                    "pipeline_type": "string",
+                    "verify": "^(wyvern|golem|banshee|azimanak|caides)$",
+                    "pattern_msg": "请输入 wyvern、golem、banshee、azimanak 或 caides"
+                },
+                {
+                    "name": "difficulty",
+                    "label": "讨伐难度",
+                    "description": "可选 hell（讨伐地狱级）/ otherworldly（讨伐异界）/ advanced（讨伐上级）/ intermediate（讨伐中级）",
+                    "default": "hell",
+                    "pipeline_type": "string",
+                    "verify": "^(intermediate|advanced|hell|otherworldly)$",
+                    "pattern_msg": "请输入 intermediate、advanced、hell 或 otherworldly"
+                },
+                {
+                    "name": "max_runs",
+                    "label": "最大场次",
+                    "description": "填 0 时按 100 场保底上限执行",
+                    "default": "10",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                },
+                {
+                    "name": "refill_mode",
+                    "label": "补体策略",
+                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
+                    "default": "none",
+                    "pipeline_type": "string",
+                    "verify": "^(none|leif|skystone)$",
+                    "pattern_msg": "请输入 none、leif 或 skystone"
+                },
+                {
+                    "name": "stop_on_full_bag",
+                    "label": "满包停机",
+                    "description": "装备或英雄背包已满时自动停机（true / false）",
+                    "default": "true",
+                    "pipeline_type": "bool"
+                },
+                {
+                    "name": "pet_repeat",
+                    "label": "宠物重复战斗",
+                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
+                    "default": "false",
+                    "pipeline_type": "bool"
+                }
+            ],
+            "pipeline_override": {
+                "HuntRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "hunt_core",
+                            "custom_action_param": {
+                                "hunt_type": "{hunt_type}",
+                                "difficulty": "{difficulty}",
+                                "max_runs": "{max_runs}",
+                                "refill_mode": "{refill_mode}",
+                                "stop_on_full_bag": "{stop_on_full_bag}",
+                                "pet_repeat": "{pet_repeat}"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "精灵祭坛设置": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "altar_type",
+                    "label": "祭坛属性",
+                    "description": "可选 auto（自动选当日开放）/ dark / fire / ice / earth / light",
+                    "default": "auto",
+                    "pipeline_type": "string",
+                    "verify": "^(auto|dark|fire|ice|earth|light)$",
+                    "pattern_msg": "请输入 auto、dark、fire、ice、earth 或 light"
+                },
+                {
+                    "name": "difficulty",
+                    "label": "祭坛难度",
+                    "description": "可选 intermediate（中级）/ advanced（上级）/ hell（地狱级）",
+                    "default": "hell",
+                    "pipeline_type": "string",
+                    "verify": "^(intermediate|advanced|hell)$",
+                    "pattern_msg": "请输入 intermediate、advanced 或 hell"
+                },
+                {
+                    "name": "max_runs",
+                    "label": "最大场次",
+                    "description": "填 0 时按 100 场保底上限执行",
+                    "default": "10",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                },
+                {
+                    "name": "refill_mode",
+                    "label": "补体策略",
+                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
+                    "default": "none",
+                    "pipeline_type": "string",
+                    "verify": "^(none|leif|skystone)$",
+                    "pattern_msg": "请输入 none、leif 或 skystone"
+                },
+                {
+                    "name": "stop_on_full_bag",
+                    "label": "满包停机",
+                    "description": "装备或英雄背包已满时自动停机（true / false）",
+                    "default": "true",
+                    "pipeline_type": "bool"
+                },
+                {
+                    "name": "pet_repeat",
+                    "label": "宠物重复战斗",
+                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
+                    "default": "false",
+                    "pipeline_type": "bool"
+                }
+            ],
+            "pipeline_override": {
+                "AltarRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "altar_core",
+                            "custom_action_param": {
+                                "altar_type": "{altar_type}",
+                                "difficulty": "{difficulty}",
+                                "max_runs": "{max_runs}",
+                                "refill_mode": "{refill_mode}",
+                                "stop_on_full_bag": "{stop_on_full_bag}",
+                                "pet_repeat": "{pet_repeat}"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "异界之隙设置": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "difficulty",
+                    "label": "异界之隙难度",
+                    "description": "可选 intermediate（中级）/ advanced（上级）/ hell（地狱级）",
+                    "default": "hell",
+                    "pipeline_type": "string",
+                    "verify": "^(intermediate|advanced|hell)$",
+                    "pattern_msg": "请输入 intermediate、advanced 或 hell"
+                },
+                {
+                    "name": "max_runs",
+                    "label": "最大场次",
+                    "description": "填 0 时按 100 场保底上限执行",
+                    "default": "10",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                },
+                {
+                    "name": "refill_mode",
+                    "label": "补体策略",
+                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
+                    "default": "none",
+                    "pipeline_type": "string",
+                    "verify": "^(none|leif|skystone)$",
+                    "pattern_msg": "请输入 none、leif 或 skystone"
+                },
+                {
+                    "name": "stop_on_full_bag",
+                    "label": "满包停机",
+                    "description": "装备或英雄背包已满时自动停机（true / false）",
+                    "default": "true",
+                    "pipeline_type": "bool"
+                },
+                {
+                    "name": "pet_repeat",
+                    "label": "宠物重复战斗",
+                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
+                    "default": "false",
+                    "pipeline_type": "bool"
+                }
+            ],
+            "pipeline_override": {
+                "RiftRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "rift_core",
+                            "custom_action_param": {
+                                "difficulty": "{difficulty}",
+                                "max_runs": "{max_runs}",
+                                "refill_mode": "{refill_mode}",
+                                "stop_on_full_bag": "{stop_on_full_bag}",
+                                "pet_repeat": "{pet_repeat}"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "冒险与支线设置": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "mode",
+                    "label": "运行模式",
+                    "description": "可选 epilogue（从大厅进入 Episode/后记当前关卡）或 current（接管当前已打开的支线/冒险准备页）",
+                    "default": "epilogue",
+                    "pipeline_type": "string",
+                    "verify": "^(epilogue|current)$",
+                    "pattern_msg": "请输入 epilogue 或 current"
+                },
+                {
+                    "name": "difficulty",
+                    "label": "关卡难度",
+                    "description": "可选 auto（保持当前难度）/ normal（普通）/ hard（困难）/ hell（地狱）",
+                    "default": "auto",
+                    "pipeline_type": "string",
+                    "verify": "^(auto|normal|hard|hell)$",
+                    "pattern_msg": "请输入 auto、normal、hard 或 hell"
+                },
+                {
+                    "name": "max_runs",
+                    "label": "最大场次",
+                    "description": "填 0 时按 100 场保底上限执行",
+                    "default": "10",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                },
+                {
+                    "name": "refill_mode",
+                    "label": "补体策略",
+                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
+                    "default": "none",
+                    "pipeline_type": "string",
+                    "verify": "^(none|leif|skystone)$",
+                    "pattern_msg": "请输入 none、leif 或 skystone"
+                },
+                {
+                    "name": "stop_on_full_bag",
+                    "label": "满包停机",
+                    "description": "装备或英雄背包已满时自动停机（true / false）",
+                    "default": "true",
+                    "pipeline_type": "bool"
+                },
+                {
+                    "name": "pet_repeat",
+                    "label": "宠物重复战斗",
+                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
+                    "default": "false",
+                    "pipeline_type": "bool"
+                }
+            ],
+            "pipeline_override": {
+                "SideStoryRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "side_story_core",
+                            "custom_action_param": {
+                                "mode": "{mode}",
+                                "difficulty": "{difficulty}",
+                                "max_runs": "{max_runs}",
+                                "refill_mode": "{refill_mode}",
+                                "stop_on_full_bag": "{stop_on_full_bag}",
+                                "pet_repeat": "{pet_repeat}"
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
