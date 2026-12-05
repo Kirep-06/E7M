@@ -229,6 +229,22 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(130, 510), call(330, 410), call(930, 810),
         ])
 
+    def test_sanctuary_does_not_click_growth_altar(self):
+        self.home = {"HomeFlag": True, "OCR_SanctuaryLobbyEntry": ((100, 500, 60, 20), "圣域")}
+        self.screen = self.home
+        main = {"OCR_SanctuaryMain": True, "OCR_SanctuaryForestEntry": ((300, 400, 60, 20), "精灵之森")}
+        forest = {
+            "OCR_SanctuaryForestPage": True,
+            "OCR_SanctuaryForestAltar": ((1400, 900, 300, 60), "成长祭坛"),
+        }
+        self.transitions[(130, 510)] = lambda: (main, True)
+        self.transitions[(330, 410)] = lambda: (forest, True)
+
+        self.assertTrue(action.SanctuaryCore().run(self.context, SimpleNamespace(custom_action_param={})))
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(130, 510), call(330, 410),
+        ])
+
     def test_mail_reentry_does_not_claim_again_when_inbox_is_empty(self):
         self.home = {"Find_DailyHome": True}
         self.screen = self.home

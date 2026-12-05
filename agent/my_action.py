@@ -3165,7 +3165,6 @@ class SanctuaryCore(CustomAction):
         buttons = ("OCR_SanctuaryForestHarvestAll", "OCR_SanctuaryForestHarvest")
         deadline = time.monotonic() + 20
         idle_since = None
-        altar_opened = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
@@ -3180,14 +3179,12 @@ class SanctuaryCore(CustomAction):
             if not self._frames.visible(frame, page):
                 idle_since = None
                 if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
-                    altar_opened = False
                     continue
                 time.sleep(0.4)
                 continue
 
             if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
                 idle_since = None
-                altar_opened = False
                 continue
             for button in buttons:
                 if context.tasker.stopping:
@@ -3201,12 +3198,6 @@ class SanctuaryCore(CustomAction):
                 if idle_since is None:
                     idle_since = now
                 elif now - idle_since >= 1.2:
-                    if not altar_opened:
-                        altar_opened = self._frames.click_node(frame, "OCR_SanctuaryForestAltar")
-                        if altar_opened:
-                            idle_since = None
-                            time.sleep(0.7)
-                            continue
                     return True
                 time.sleep(0.4)
         return False

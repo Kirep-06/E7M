@@ -81,7 +81,7 @@
             "type": "OCR",
             "param": {
                 "roi": [45, 0, 1435, 315],
-                "expected": "^(精[灵靈]\\s*之森|成[长長]祭[坛壇]|可能性的庇[护護])$"
+                "expected": "^(精[灵靈]\\s*之森|可能性的庇[护護])$"
             }
         },
         "action": "DoNothing"
@@ -102,16 +102,6 @@
             "param": {
                 "roi": [140, 185, 1740, 860],
                 "expected": "^[+＋*·•\\s]*(收[获穫]|收取|[领領]取)([奖獎][励勵]|企[鹅鵝]|精[灵靈]之花|魔[罗羅]戈拉)?[+＋*·•\\s]*$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SanctuaryForestAltar": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [25, 100, 1855, 915],
-                "expected": "^成[长長]祭[坛壇]$"
             }
         },
         "action": "DoNothing"
