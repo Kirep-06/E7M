@@ -14,9 +14,7 @@
             "AbyssPurifyOpenFloors",
             "AbyssPurifyCheckBoard",
             "AbyssPurifyDismissNoTickets",
-            "AbyssPurifyReward",
-            "AbyssPurifyRewardTapOnly",
-            "AbyssPurifyRecoverCancel"
+            "AbyssPurifyReward"
         ],
         "timeout": 10000,
         "on_error": ["AbyssPurifyFailed"]
@@ -45,7 +43,7 @@
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
             "AbyssPurifyOpenOverview",
-            "[JumpBack]AbyssPurifyScrollBattle"
+            "AbyssPurifyScrollBattle"
         ],
         "timeout": 12000,
         "on_error": ["AbyssPurifyFailed"]
@@ -80,7 +78,16 @@
         },
         "pre_delay": 0,
         "post_delay": 400,
-        "max_hit": 2
+        "max_hit": 2,
+        "rate_limit": 250,
+        "timeout": 12000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "AbyssPurifyOpenOverview",
+            "AbyssPurifyScrollBattle"
+        ],
+        "on_error": ["AbyssPurifyFailed"]
     },
     "AbyssPurifyOpenOverview": {
         "recognition": {
@@ -187,7 +194,8 @@
         "pre_delay": 0,
         "post_delay": 0,
         "focus": {"Node.Action.Starting": "深渊入场券已用完，返回大厅"},
-        "next": ["AbyssPurifyReturn"]
+        "next": ["AbyssPurifyReturn"],
+        "on_error": ["AbyssPurifyFailed"]
     },
     "OCR_AbyssPurifyButton": {
         "recognition": {
@@ -219,7 +227,8 @@
         "pre_delay": 0,
         "post_delay": 250,
         "focus": {"Node.Action.Starting": "当前深渊界面没有可用的净化入口，返回大厅"},
-        "next": ["AbyssPurifyReturn"]
+        "next": ["AbyssPurifyReturn"],
+        "on_error": ["AbyssPurifyFailed"]
     },
     "AbyssPurifyClick": {
         "recognition": {
@@ -232,32 +241,15 @@
         "action": "Click",
         "pre_delay": 0,
         "post_delay": 0,
+        "max_hit": 1,
         "rate_limit": 250,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
             "AbyssPurifyDismissNoTickets",
             "AbyssPurifyConfirm",
-            "AbyssPurifyReward",
-            "AbyssPurifyRewardTapOnly"
+            "AbyssPurifyReward"
         ],
-        "timeout": 6000,
-        "on_error": [
-            "AbyssPurifyRecoverCancel",
-            "AbyssPurifyNoConfirmation",
-            "AbyssPurifyFailed"
-        ]
-    },
-    "AbyssPurifyNoConfirmation": {
-        "recognition": {
-            "type": "And",
-            "param": {"all_of": ["OCR_AbyssPurifyTitle", "OCR_AbyssPurifyFloorPanel"]}
-        },
-        "action": "DoNothing",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "focus": {"Node.Action.Starting": "未能确认净化结果，请检查入场券，返回大厅"},
-        "next": ["AbyssPurifyReturn"]
+        "timeout": 12000,
+        "on_error": ["AbyssPurifyUnverified"]
     },
     "OCR_AbyssPurifyDialogConfirm": {
         "recognition": {
@@ -289,7 +281,8 @@
         "pre_delay": 0,
         "post_delay": 200,
         "focus": {"Node.Action.Starting": "深渊入场券已用完，返回大厅"},
-        "next": ["AbyssPurifyReturn"]
+        "next": ["AbyssPurifyReturn"],
+        "on_error": ["AbyssPurifyFailed"]
     },
     "AbyssPurifyConfirm": {
         "recognition": {
@@ -313,20 +306,27 @@
         "action": "Click",
         "pre_delay": 0,
         "post_delay": 0,
+        "max_hit": 1,
+        "next": ["AbyssPurifyPendingResult"],
+        "on_error": ["AbyssPurifyUnverified"]
+    },
+    // 扣票后只等待带奖励标题与关闭按钮的结果画面。断线或回到楼层均不能证明结果。
+    "AbyssPurifyPendingResult": {
+        "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 0,
         "rate_limit": 250,
-        "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
-            "AbyssPurifyDismissNoTickets",
-            "AbyssPurifyReward",
-            "AbyssPurifyRewardTapOnly"
-        ],
+        "next": ["AbyssPurifyReward"],
         "timeout": 12000,
-        "on_error": [
-            "AbyssPurifyRecoverCancel",
-            "AbyssPurifyNoConfirmation",
-            "AbyssPurifyFailed"
-        ]
+        "on_error": ["AbyssPurifyUnverified"]
+    },
+    "AbyssPurifyRewardUncovered": {
+        "recognition": {
+            "type": "Or",
+            "param": {"any_of": ["NetHandleSystemPopup", "NetHandleInGamePopup"]}
+        },
+        "inverse": true,
+        "action": "DoNothing"
     },
     "AbyssPurifyReward": {
         "recognition": {
@@ -350,7 +350,8 @@
                                 "expected": "^(确认|确定|好的|关闭|领取奖励|点击关闭|(请)?(点击|触碰|轻触)(画面|屏幕|空白处|关闭).{0,6})$"
                             }
                         }
-                    }
+                    },
+                    "AbyssPurifyRewardUncovered"
                 ],
                 "box_index": 1
             }
@@ -359,35 +360,8 @@
         "pre_delay": 0,
         "post_delay": 250,
         "max_hit": 3,
-        "next": ["AbyssPurifyReturn"]
-    },
-    "AbyssPurifyRewardTapOnly": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [485, 540, 950, 540],
-                "expected": "^((请)?(点击|触碰|轻触)(画面|屏幕|空白处|关闭).{0,6}|点击关闭)$"
-            }
-        },
-        "action": "Click",
-        "pre_delay": 0,
-        "post_delay": 250,
-        "max_hit": 3,
-        "next": ["AbyssPurifyReturn"]
-    },
-    "AbyssPurifyRecoverCancel": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [500, 590, 460, 235],
-                "expected": "^取消$"
-            }
-        },
-        "action": "Click",
-        "pre_delay": 0,
-        "post_delay": 250,
-        "max_hit": 2,
-        "next": ["AbyssPurifyReturn"]
+        "next": ["AbyssPurifyReturn"],
+        "on_error": ["AbyssPurifyFailed"]
     },
     "AbyssPurifyReturn": {
         "action": "DoNothing",
@@ -399,8 +373,6 @@
             "[JumpBack]NetHandleInGamePopup",
             "HomeFlag",
             "AbyssPurifyReward",
-            "AbyssPurifyRewardTapOnly",
-            "AbyssPurifyRecoverCancel",
             "AbyssPurifyBack"
         ],
         "timeout": 10000,
@@ -420,9 +392,15 @@
         "on_error": ["AbyssPurifyFailed"]
     },
     "AbyssPurifyFailed": {
-        "action": "DoNothing",
+        "action": {"type": "Custom", "param": {"custom_action": "abyss_purify_fail"}},
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">深渊净化流程未完成，请检查当前界面</span>"
+        }
+    },
+    "AbyssPurifyUnverified": {
+        "action": {"type": "Custom", "param": {"custom_action": "abyss_purify_fail"}},
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">深渊净化结果未确认，请在当前界面核查入场券和奖励</span>"
         }
     }
 }

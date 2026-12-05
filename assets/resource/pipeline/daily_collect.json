@@ -99,12 +99,13 @@
             }
         },
         "next": ["DailyCollectPetAdopt"],
+        "timeout": 8000,
         "on_error": ["DailyCollectHomeError"]
     },
     "DailyCollectHomeError": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
-            "Node.Action.Starting": "<span style=\"color:crimson;\">日常领奖未能确认大厅，请返回大厅后重试</span>"
+            "Node.Action.Starting": "<span style=\"color:crimson;\">日常领奖未完成，请检查当前界面和任务日志</span>"
         }
     },
 

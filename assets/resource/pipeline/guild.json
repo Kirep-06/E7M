@@ -17,10 +17,11 @@
             }
         },
         "next": ["WorldBossResume"],
+        "timeout": 5000,
         "on_error": ["GuildDailyError"]
     },
     "GuildDailyError": {
-        "action": "DoNothing",
+        "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">骑士团页面确认失败，请检查当前界面</span>"
         }

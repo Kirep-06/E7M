@@ -464,6 +464,16 @@ class ClickScreenCenter(CustomAction):
 
 
 # ============================================================
+# 深渊净化错误终态
+# ============================================================
+
+@AgentServer.custom_action("abyss_purify_fail")
+class AbyssPurifyFail(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        return False
+
+
+# ============================================================
 # lucky_sprint_core — 幸运冲刺核心循环
 # ============================================================
 
@@ -494,29 +504,46 @@ class LuckySprintCore(CustomAction):
         self._low_drink_count = 0  # 连续低饮料计数
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
-        param = _parse_param(argv.custom_action_param)
+        try:
+            return self._run(context, _parse_param(argv.custom_action_param))
+        except RuntimeError as exc:
+            print(f"[LuckySprint] {exc}")
+            return False
+
+    @staticmethod
+    def _check_running(context: Context):
+        if context.tasker.stopping:
+            raise _ControllerActionFailed("收到停止信号，退出")
+
+    def _capture(self, context: Context):
+        self._check_running(context)
+        job = context.tasker.controller.post_screencap().wait()
+        self._check_running(context)
+        image = job.get() if job.succeeded else None
+        if image is None:
+            raise _ControllerActionFailed("截图失败")
+        return image
+
+    @staticmethod
+    def _require_click(context: Context, node: str, image):
+        if not _find_and_click(context, node, image):
+            raise _ControllerActionFailed(f"未找到按钮：{node}")
+
+    def _run(self, context: Context, param: dict) -> bool:
         max_rounds = param.get("max_rounds", 100)
         min_drinks = param.get("min_drinks", 1)
         loop_forever = param.get("loop_forever", False)
 
-        # 等待活动页面加载完成
-        time.sleep(2.0)
-
         # 进入活动后先领一次饮料
         print("[LuckySprint] 首次检测饮料...")
-        img = _screencap(context)
+        img = self._capture(context)
         self._claim_drink(context, img)
 
         for self._round in range(max_rounds):
-            # 检查停止信号
-            if context.tasker.stopping:
-                print("[LuckySprint] 收到停止信号，退出")
-                break
-
             print(f"\n[LuckySprint] === 第 {self._round + 1} 轮 ===")
 
             # ── OCR ──
-            img = _screencap(context)
+            img = self._capture(context)
             ocr_dist = _ocr_int(context, "OCR_Distance", img)
 
             # 首通已判过 → 不再 OCR 等级，节省时间
@@ -556,16 +583,17 @@ class LuckySprintCore(CustomAction):
             print(f"[LuckySprint] 策略 → {action}")
 
             # ── 执行 ──
-            img = _screencap(context)
+            img = self._capture(context)
             self._execute_action(context, img, action)
 
             # ── 等结果 ──
             self._handle_result(context)
 
             # ── 领饮料 ──
-            img = _screencap(context)
+            img = self._capture(context)
             self._claim_drink(context, img)
 
+        self._check_running(context)
         print(f"[LuckySprint] 完成，共 {self._round + 1} 轮")
         return True
 
@@ -573,7 +601,7 @@ class LuckySprintCore(CustomAction):
 
     def _execute_action(self, context: Context, image, action: str):
         if action == ACTION_RUN:
-            _find_and_click(context, "Find_RunBtn", image)
+            self._require_click(context, "Find_RunBtn", image)
             return
 
         find_btn, use_btn = ITEM_NODES[action]
@@ -581,37 +609,36 @@ class LuckySprintCore(CustomAction):
         # 点道具
         if not _find_and_click(context, find_btn, image):
             print(f"[LuckySprint] 未找到道具按钮，改普通奔跑")
-            _find_and_click(context, "Find_RunBtn", image)
+            self._require_click(context, "Find_RunBtn", image)
             return
 
         time.sleep(0.3)
-        img2 = _screencap(context)
+        img2 = self._capture(context)
 
         if _check_visible(context, use_btn, img2):
             print(f"[LuckySprint] 道具已激活 → 奔跑")
         else:
             print(f"[LuckySprint] 道具未激活(已耗尽) → 普通奔跑")
 
-        _find_and_click(context, "Find_RunBtn", img2)
+        self._require_click(context, "Find_RunBtn", img2)
 
     # ── 结果处理 ──
 
     def _handle_result(self, context: Context):
         """等待前进结果（奖励弹窗 / 摔倒结算），最多等 3 秒。"""
         for _ in range(10):
-            if context.tasker.stopping:
-                return
+            self._check_running(context)
             time.sleep(0.3)
-            img = _screencap(context)
+            img = self._capture(context)
 
             if _check_visible(context, "Find_RewardResult", img):
                 print("[LuckySprint] 奖励弹窗 → 关闭")
-                _find_and_click(context, "Find_RewardClose", img)
+                self._require_click(context, "Find_RewardClose", img)
                 return
 
             if _check_visible(context, "Find_Settlement", img):
                 print("[LuckySprint] 摔倒结算 → 重置 0m")
-                _find_and_click(context, "Find_SettlementOK", img)
+                self._require_click(context, "Find_SettlementOK", img)
                 self._distance = 0
                 return
 
@@ -625,9 +652,9 @@ class LuckySprintCore(CustomAction):
         print("[LuckySprint] 领取饮料")
         if _find_and_click(context, "Find_DrinkClaim", image):
             time.sleep(0.5)
-            img2 = _screencap(context)
+            img2 = self._capture(context)
             if _check_visible(context, "Find_RewardResult", img2):
-                _find_and_click(context, "Find_RewardClose", img2)
+                self._require_click(context, "Find_RewardClose", img2)
 
     def _read_drinks(self, context: Context, image) -> int | None:
         """读取剩余饮料数。格式: 1/xxx → 返回 xxx。OCR 失败返回 None。"""
@@ -652,19 +679,19 @@ class LuckySprintCore(CustomAction):
     def _check_first_pass(self, context: Context) -> bool:
         """Lv5 首通检测：True = 未领(需首通模式)  False = 已领。只执行一次。"""
         print("[LuckySprint] Lv5 首通检测...")
-        img = _screencap(context)
+        img = self._capture(context)
 
         if not _find_and_click(context, "Find_InfoBtn", img):
             return True  # 保守：没找到按钮就当需要首通
 
         time.sleep(0.5)
-        img2 = _screencap(context)
+        img2 = self._capture(context)
         if not _find_and_click(context, "Find_FirstRewardDetail", img2):
             self._close_detail_popup(context)
             return True
 
         time.sleep(0.5)
-        img3 = _screencap(context)
+        img3 = self._capture(context)
         is_done = _check_visible(context, "Find_300mFirstPassDone", img3)
         self._close_detail_popup(context)
         return not is_done
@@ -675,18 +702,15 @@ class LuckySprintCore(CustomAction):
         roi = [31, 919, 283, 131]
         cx = roi[0] + roi[2] // 2
         cy = roi[1] + roi[3] // 2
-        context.tasker.controller.post_click(cx, cy).wait()
-
-        # 等待按钮消失
-        for _ in range(6):
-            time.sleep(0.3)
-            img = _screencap(context)
-            if not _check_visible(context, "Find_FirstRewardDetail", img):
-                print("[LuckySprint] 详情弹窗已关闭")
-                return
-        # 兜底再点一次
-        context.tasker.controller.post_click(cx, cy).wait()
-        time.sleep(0.3)
+        for _ in range(2):
+            _checked_click(context, cx, cy)
+            for _ in range(6):
+                time.sleep(0.3)
+                img = self._capture(context)
+                if not _check_visible(context, "Find_FirstRewardDetail", img):
+                    print("[LuckySprint] 详情弹窗已关闭")
+                    return
+        raise _ControllerActionFailed("未能确认详情弹窗已关闭")
 
 
 # ============================================================
