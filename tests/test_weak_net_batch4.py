@@ -173,6 +173,40 @@ class Batch4PipelineTests(unittest.TestCase):
                     self.assertTrue(node.get("on_error"))
             visit(name)
 
+    def test_startup_interface_and_guarded_home_paths(self):
+        with (ROOT / "assets/interface.json").open(encoding="utf-8") as source:
+            interface = jsonc.load(source)
+        self.assertEqual(interface["interface_version"], 2)
+        self.assertEqual(interface["agent"]["child_args"], ["../agent/main.py"])
+        self.assertEqual(next(c["display_short_side"] for c in interface["controller"] if c["type"] == "Adb"), 1080)
+        self.assertEqual([task["name"] for task in interface["task"] if task["entry"] == "StartUp"], ["开启游戏"])
+
+        self.assertEqual(self.nodes["WaitAnnouncement"]["recognition"]["type"], "OCR")
+        self.assertEqual(self.nodes["Find_NetFriendPoints"]["recognition"]["type"], "TemplateMatch")
+        uncovered = self.nodes["Find_StartupLobbyUncovered"]
+        self.assertTrue(uncovered["inverse"])
+        self.assertLessEqual({"WaitAnnouncement", "CheckFriendPoints", "CloseLobbyClickClose"},
+                             set(uncovered["recognition"]["param"]["any_of"]))
+        for name in ("StartUp", "LaunchGame", "WaitHomeQuick", "WaitHomeAfterLogin"):
+            with self.subTest(node=name):
+                next_nodes = self.nodes[name]["next"]
+                self.assertLessEqual({"HomeFlag", "[JumpBack]NetHandleSystemPopup",
+                                      "[JumpBack]NetHandleInGamePopup"}, set(next_nodes))
+                self.assertGreater(next_nodes.index("HomeFlag"), next_nodes.index("[JumpBack]NetHandleInGamePopup"))
+
+    def test_network_variants_and_strict_title_prompt(self):
+        cases = {
+            "OCR_NetSystemErrorPopup": (("［10002］ 网络出错", "网络错误"), ("点击重试", "确认")),
+            "OCR_NetInGameDisconnect": (("无法连接到版本服务器", "与服务器连接断开"), ("重新连接", "关闭")),
+            "OCR_NetTitleTapToStart": (("轻触画面开始", "Tap to Start", "点击屏幕开始游戏"),
+                                     ("点击屏幕打开商店", "轻触画面查看奖励")),
+        }
+        for node, (positive, negative) in cases.items():
+            patterns = self.nodes[node]["recognition"]["param"]["expected"]
+            for label in positive + negative:
+                with self.subTest(node=node, label=label):
+                    self.assertEqual(any(re.search(pattern, label) for pattern in patterns), label in positive)
+
 
 class Batch4LuckySprintTests(unittest.TestCase):
     def setUp(self):

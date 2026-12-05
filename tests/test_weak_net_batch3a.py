@@ -68,6 +68,9 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.ui.frame("Find_BattlePauseIcon")
         self.probe.assert_not_called()
         self.ui.frame("Find_BattlePauseIcon")
+        self.probe.assert_not_called()
+        self.now += 1.2
+        self.ui.frame("Find_BattlePauseIcon")
         self.assertEqual(self.probe.call_count, 1)
         self.now += 2
         self.ui.frame("Find_BattlePauseIcon")
@@ -83,6 +86,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.probe.return_value = RecoveryStatus.RETURNED_HOME
         stale = self.ui.frame("Find_BattlePauseIcon")
         self.ui.frame("Find_BattlePauseIcon")
+        self.now += 1.2
         with self.assertRaises(BattleReturnedHome):
             self.ui.frame("Find_BattlePauseIcon")
         with self.assertRaises(BattleError):
@@ -90,6 +94,20 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertEqual(self.ui.recovery_status, RecoveryStatus.RETURNED_HOME)
         self.assertFalse(self.ui.can_return_home)
         self.controller.post_click.assert_not_called()
+
+    def test_pending_battle_launch_only_observes_and_keeps_evidence(self):
+        self.image = {"Start": True}
+        self.transitions[(5, 5)] = ({}, True)
+        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True, False))
+        battle._launch("Start", self.ui.frame("Start"))
+        pending = self.ui.pending
+        for _ in range(5):
+            self.advance(1)
+            self.assertIsNotNone(self.ui.frame("Find_BattlePauseIcon"))
+        self.assertIs(self.ui.pending, pending)
+        self.assertFalse(self.ui.can_return_home)
+        self.probe.assert_not_called()
+        self.controller.post_click.assert_called_once_with(5, 5)
 
     def setup_refill(self, confirmation_succeeds, after):
         self.image = {"OCR_BattleStaminaPopup": True, "OCR_BattleRefillLeif": (10, 0, 10, 10), "readings": ("5/150",)}
@@ -189,7 +207,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertIsNone(ui.pending)
         self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(5, 5), (15, 5)])
 
-    def test_world_boss_rechecks_count_after_recovery_before_finishing(self):
+    def test_world_boss_rechecks_count_without_retrying_pending_start(self):
         lobby = {"OCR_WorldBossLobby": True, "OCR_WorldBossLobbyTitle": True}
         team = {"OCR_WorldBossStart": (20, 0, 10, 10), "OCR_WorldBossTeamsReady": True}
         for remaining, succeeds in (("剩余次数 1", True), ("剩余次数 2", False), ("剩余次数 0", False), ("", False)):
@@ -200,17 +218,22 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 self.transitions.update({(15, 5): (team, True), (25, 5): ({"disconnected": True}, True),
                                          (55, 50): ({"HomeFlag": True}, True)})
 
-                def recover(context, image):
-                    if image.get("disconnected"):
-                        self.image = {**lobby, "OCR_WorldBossRemaining": remaining}
-                        return RecoveryStatus.RECOVERED_IN_PLACE
-                    return RecoveryStatus.OK
+                missed = 0
 
-                with patch.object(world_boss_action, "recover_battle_network", side_effect=recover) as probe:
+                def get_frame():
+                    nonlocal missed
+                    if self.image.get("disconnected"):
+                        missed += 1
+                        if missed == 10:
+                            self.image = {**lobby, "OCR_WorldBossRemaining": remaining}
+                    return self.image
+
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = get_frame
+                with patch.object(world_boss_action, "recover_battle_network") as probe:
                     self.assertEqual(world_boss_action.WorldBossCore().run(
                         self.context, SimpleNamespace(custom_action_param={"max_battles": 1}),
                     ), succeeds)
-                    probe.assert_called_once()
+                probe.assert_not_called()
                 positions = [call.args for call in self.controller.post_click.call_args_list]
                 self.assertEqual(positions, [(15, 5), (25, 5), (55, 50)] if succeeds else [(15, 5), (25, 5)])
                 self.controller.post_click_key.assert_not_called()

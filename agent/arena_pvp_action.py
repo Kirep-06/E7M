@@ -35,6 +35,8 @@ class ArenaPvpOptions:
 
 
 class ArenaPvpSession(BattleSession):
+    recovery_miss_seconds = 0
+    allow_pending_recovery = True
     ACTIVE_PHASES = ("launch", "purchase", "equip", "field")
     FIELD_NODES = ("Find_BattleInProgress", "Find_InBattleIcon")
     FLAG_POPUPS = ("ArenaPvpFlagLimit", "ArenaPvpFlagOffer")

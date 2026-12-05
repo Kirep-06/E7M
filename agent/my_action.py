@@ -42,8 +42,8 @@ def _parse_param(custom_action_param) -> dict:
 
 
 def _screencap(context: Context):
-    job = context.tasker.controller.post_screencap()
-    return job.wait().get()
+    job = context.tasker.controller.post_screencap().wait()
+    return job.get() if job.succeeded else None
 
 
 def _find_and_click(context: Context, node_name: str, image) -> bool:
@@ -127,8 +127,8 @@ NET_RECOVERED_HOME = "recovered_home"
 NET_FAILED = "failed"
 
 # 标题页安全点击坐标（避开右上角修复资源与底部版权区）
-NET_TITLE_TAP_X = 540
-NET_TITLE_TAP_Y = 960
+NET_TITLE_TAP_X = 960
+NET_TITLE_TAP_Y = 540
 
 
 class _NeedReenterHome(Exception):
@@ -143,7 +143,7 @@ def _is_login_or_title_state(context: Context, image) -> bool:
     """判定当前画面是否处于标题页、登录公告或协议页。"""
     return (
         _check_visible(context, "OCR_NetTitleScreen", image)
-        or _check_visible(context, "Find_NetLoginAnnouncement", image)
+        or _check_visible(context, "WaitAnnouncement", image)
         or _check_visible(context, "Find_NetAgreement", image)
     )
 
@@ -156,6 +156,8 @@ def _try_dismiss_network_popup(context: Context, image) -> str | None:
       - "system_no_btn" / "ingame_no_btn": 识别到弹窗正文但本帧未识别到按钮
       - None                            : 未检测到断线弹窗
     """
+    if image is None or context.tasker.stopping:
+        return None
     if _check_visible(context, "OCR_NetSystemErrorPopup", image):
         if _find_and_click(context, "OCR_NetSystemConfirmBtn", image):
             print("[Network] 检测到系统网络出错弹窗，已点击确定")
@@ -180,8 +182,9 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
             return False
         print(f"[Network] 开始自动重连登录回大厅（第 {attempt}/{max_retries} 次）...")
         deadline = time.monotonic() + 75.0
-        last_tap = 0.0
+        last_tap = float("-inf")
         popup_hits = 0
+        home_frames = 0
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:
@@ -189,11 +192,14 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
 
             img = _screencap(context)
             if img is None:
+                home_frames = 0
                 time.sleep(0.5)
                 continue
 
             # 1. 优先处理登录途中再次弹出的断线弹窗
             popup = _try_dismiss_network_popup(context, img)
+            if popup is not None:
+                home_frames = 0
             if popup in ("system", "ingame"):
                 popup_hits += 1
                 time.sleep(1.2)
@@ -205,44 +211,31 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
                 time.sleep(0.5)
                 continue
 
-            # 2. 登录后友情点弹窗
-            if _check_visible(context, "Find_NetFriendPoints", img):
-                if _find_and_click(context, "Find_NetFriendPointsClose", img):
-                    print("[Network] 重连后关闭友情点弹窗")
-                    time.sleep(0.8)
-                    continue
-
-            # 3. 到达大厅 HomeFlag：二帧确认稳定
+            # 两帧都必须通过启动流程的大厅及遮挡校验。
+            if any(_find_and_click(context, node, img) for node in (
+                "CloseAnnouncement", "CloseFriendPoints", "CloseLobbyClickClose",
+            )):
+                home_frames = 0
+                time.sleep(0.3)
+                continue
             if _check_visible(context, "HomeFlag", img):
-                time.sleep(0.4)
-                if context.tasker.stopping:
-                    return False
-                confirm_img = _screencap(context)
-                if _check_visible(context, "Find_NetFriendPoints", confirm_img):
-                    _find_and_click(context, "Find_NetFriendPointsClose", confirm_img)
-                    time.sleep(0.8)
-                    continue
-                if _check_visible(context, "HomeFlag", confirm_img):
+                home_frames += 1
+                if home_frames >= 2:
                     print("[Network] 自动重连登录成功，已回到大厅")
                     return True
+                time.sleep(0.3)
+                continue
+            home_frames = 0
 
-            # 4. 登录公告弹窗
-            if _check_visible(context, "Find_NetLoginAnnouncement", img):
-                if _find_and_click(context, "Find_NetLoginCancel", img):
-                    print("[Network] 关闭登录公告弹窗")
-                    time.sleep(0.8)
-                    continue
-
-            # 5. 协议勾选框或标题页 → 节流点击安全区域触发登录
-            if _check_visible(context, "Find_NetAgreement", img) or _check_visible(
-                context, "OCR_NetTitleScreen", img
-            ):
+            # 标题页辅助特征用于识别退回登录，出现入场提示后才点击。
+            if (_check_visible(context, "Find_StartupLobbyUncovered", img)
+                    and (_check_visible(context, "Find_NetAgreement", img)
+                         or _check_visible(context, "OCR_NetTitleTapToStart", img))):
                 now = time.monotonic()
                 if now - last_tap >= 2.5:
                     print(f"[Network] 检测到标题/登录页，点击 ({NET_TITLE_TAP_X}, {NET_TITLE_TAP_Y}) 进入游戏")
                     _checked_click(context, NET_TITLE_TAP_X, NET_TITLE_TAP_Y)
                     last_tap = time.monotonic()
-                    time.sleep(1.0)
                     continue
 
             time.sleep(0.5)
@@ -289,6 +282,8 @@ def _recover_network(
                 return NET_FAILED
             time.sleep(0.35)
             retry_img = _screencap(context)
+            if retry_img is None:
+                continue
             res = _try_dismiss_network_popup(context, retry_img)
             if res in ("system", "ingame"):
                 clicked = True
@@ -335,7 +330,7 @@ def _recover_network(
                 else NET_FAILED
             )
 
-        if expected_node and _check_visible(context, expected_node, chk_img):
+        if expected_node and expected_node != "HomeFlag" and _check_visible(context, expected_node, chk_img):
             print("[Network] 断线弹窗已关闭，原页面已恢复")
             return NET_RECOVERED_INPLACE
 
@@ -361,8 +356,9 @@ class _NetGuard:
 
     def __init__(self, min_interval: float = 2.5):
         self.min_interval = min_interval
-        self._last_check = 0.0
+        self._last_check = float("-inf")
         self._in_recovery = False
+        self._recoveries = 0
 
     def check(
         self,
@@ -380,15 +376,20 @@ class _NetGuard:
         now = time.monotonic()
         if not force and (now - self._last_check) < self.min_interval:
             return NET_OK
+        if self._recoveries >= max_retries:
+            return NET_FAILED
         self._last_check = now
         self._in_recovery = True
         try:
-            return _recover_network(
+            status = _recover_network(
                 context,
                 image,
                 expected_node=expected_node,
                 max_retries=max_retries,
             )
+            if status in (NET_RECOVERED_INPLACE, NET_RECOVERED_HOME):
+                self._recoveries += 1
+            return status
         finally:
             self._in_recovery = False
 
@@ -740,7 +741,6 @@ class ArenaCore(CustomAction):
     def _run(self, context, max_rounds):
         self.screen = FrameSession(context, _ControllerActionFailed)
         self._net_guard = _NetGuard()
-        self._next_pending_recovery = 0.0
         self._bought = False
         self.pending = None
         done = 0
@@ -821,9 +821,6 @@ class ArenaCore(CustomAction):
                 raise _NetRecoveryFailed("消耗动作发出后离开竞技场，无法核对结果")
             return False
         self.pending.evidence["断线"] = True
-        now = time.monotonic()
-        if now >= self._next_pending_recovery and self.screen.click_node(frame, button):
-            self._next_pending_recovery = now + 2.5
         return True
 
     def _flag_count(self, frame):
@@ -1041,27 +1038,30 @@ class ArenaCore(CustomAction):
             return 0.25 if not guard.confirmed_on and time.monotonic() < opening_deadline else 1.0
 
         icon_lost = 0
+        last_field_at = time.monotonic()
         for frame in self._frames(246, interval):
-            network_popup = self._network_popup(frame)
-            if not network_popup and self._on_list_page(frame):
+            on_list = self._on_list_page(frame)
+            battle_ending = self._visible(frame, "Find_AutoDoneConfirm") or self._visible(frame, "Find_SweepResult")
+            field = not (on_list or battle_ending) and self._visible(frame, "Find_InBattleIcon")
+            if on_list or battle_ending or (field and not guard.confirmed_on):
+                if self._network_popup(frame):
+                    guard.interrupt()
+                    if frame.captured_at - last_field_at >= 1.2:
+                        self._recover(frame)
+                    continue
+            if on_list:
                 return True
-            battle_ending = not network_popup and (
-                self._visible(frame, "Find_AutoDoneConfirm") or self._visible(frame, "Find_SweepResult")
-            )
-            field = not network_popup and not battle_ending and self._visible(frame, "Find_InBattleIcon")
             guard.step(
                 frame.image, battle_ready=field, battle_ending=battle_ending,
                 find_off_box=find_off_box, click_box=lambda box: self.screen.click_box(frame, box),
                 is_stopping=lambda: self.screen.context.tasker.stopping,
             )
-            if network_popup:
-                self._recover(frame)
-                continue
             if battle_ending:
                 break
             if field:
                 icon_lost = 0
-            elif frame.captured_at >= opening_deadline:
+                last_field_at = frame.captured_at
+            elif frame.captured_at >= opening_deadline and frame.captured_at - last_field_at >= 1.2:
                 self._recover(frame)
                 icon_lost += 1
                 if icon_lost >= 3:

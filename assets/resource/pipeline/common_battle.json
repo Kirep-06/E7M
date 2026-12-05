@@ -108,8 +108,16 @@
         "action": "DoNothing"
     },
 
+    "Find_BattleRewardConfirm": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_BattleResultTitle", "OCR_BattleResultConfirm"], "box_index": 1}
+        },
+        "action": "DoNothing"
+    },
+
     "OCR_BattleSettlement": {
-        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleRetry", "OCR_BattleGoLobby", {"recognition": {"type": "And", "param": {"all_of": ["OCR_BattleResultTitle", "OCR_BattleResultConfirm"], "box_index": 1}}}]}},
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleRetry", "OCR_BattleGoLobby", "Find_BattleRewardConfirm"]}},
         "action": "DoNothing"
     },
 
@@ -174,7 +182,7 @@
     },
 
     "Find_BattleInProgress": {
-        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleWaveCounter", "Find_BattlePauseIcon", "OCR_BattleFieldText", "Find_BattleFieldIcon"]}},
+        "recognition": {"type": "Or", "param": {"any_of": ["Find_BattlePauseIcon", "OCR_BattleWaveCounter", "OCR_BattleFieldText", "Find_BattleFieldIcon"]}},
         "action": "DoNothing"
     },
 

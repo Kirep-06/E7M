@@ -82,34 +82,10 @@
     },
     "WaitAnnouncement": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [100, 0, 1720, 420],
-                                "expected": [
-                                    "最新消息"
-                                ]
-                            }
-                        }
-                    },
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [100, 0, 1720, 420],
-                                "expected": [
-                                    "活动专区",
-                                    "常见问答"
-                                ]
-                            }
-                        }
-                    }
-                ],
-                "box_index": 0
+                "roi": [100, 0, 1720, 420],
+                "expected": ["^最新消息$"]
             }
         },
         "action": "DoNothing",
@@ -130,14 +106,7 @@
             "param": {
                 "all_of": [
                     "WaitAnnouncement",
-                    {
-                        "recognition": {
-                            "type": "TemplateMatch",
-                            "param": {
-                                "template": ["login/LoginCancel.png"]
-                            }
-                        }
-                    }
+                    "Find_NetLoginCancel"
                 ],
                 "box_index": 1
             }
@@ -154,7 +123,7 @@
                 ]
             }
         },
-        "post_delay": 800,
+        "post_delay": 300,
         "max_hit": 10
     },
     "CheckAnnouncementGone": {
@@ -182,65 +151,32 @@
     },
     "WaitAgreement": {
         "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [0, 500, 1920, 580],
-                "template": [
-                    "login/AgreementCheckbox.png"
-                ]
-            }
+            "type": "And",
+            "param": {"all_of": ["Find_NetAgreement"]}
         },
-        "action": "DoNothing",
+        "action": {"type": "Click", "param": {"target": [960, 540, 1, 1]}},
+        "max_hit": 1,
         "timeout": 5000,
-        "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
-            "ClickScreenCenter"
-        ],
+        "next": ["WaitHomeQuick"],
         "on_error": ["StartupHomeFailed"]
     },
     "WaitStartTitle": {
         "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [680, 820, 560, 140],
-                "expected": ["轻触画面开始", "画面开始"]
-            }
+            "type": "And",
+            "param": {"all_of": ["OCR_NetTitleTapToStart"]}
         },
-        "action": "DoNothing",
+        "action": {"type": "Click", "param": {"target": [960, 540, 1, 1]}},
+        "max_hit": 1,
         "timeout": 5000,
-        "next": [
-            "ClickScreenCenter"
-        ],
-        "on_error": ["StartupHomeFailed"]
-    },
-    "ClickScreenCenter": {
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [960, 540, 1, 1]
-            }
-        },
-        "post_delay": 400,
-        "timeout": 5000,
-        "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
-            "WaitHomeQuick"
-        ],
+        "next": ["WaitHomeQuick"],
         "on_error": ["StartupHomeFailed"]
     },
 
+    // 友情点弹窗可能盖在可识别的大厅上，先用弹窗模板检查。
     "CheckFriendPoints": {
         "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [300, 60, 1320, 520],
-                "expected": [
-                    "辅助英雄友情点数抵达",
-                    "友情点数抵达"
-                ]
-            }
+            "type": "And",
+            "param": {"all_of": ["Find_NetFriendPoints"]}
         },
         "action": "DoNothing",
         "rate_limit": 300,
@@ -253,21 +189,14 @@
         ],
         "on_error": ["StartupHomeFailed"]
     },
-    // 先用轻量 OCR 判定友情点弹窗（未命中直接短路跳过全屏模板），命中后再定位关闭按钮。
+    // 先确认友情点弹窗，再定位关闭按钮。
     "CloseFriendPoints": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
                     "CheckFriendPoints",
-                    {
-                        "recognition": {
-                            "type": "TemplateMatch",
-                            "param": {
-                                "template": ["home/friend_points_close_btn.png"]
-                            }
-                        }
-                    }
+                    "Find_NetFriendPointsClose"
                 ],
                 "box_index": 1
             }
@@ -278,7 +207,7 @@
                 "target": true
             }
         },
-        "post_delay": 800,
+        "post_delay": 300,
         "max_hit": 5
     },
     "CheckFriendPointsGone": {
@@ -303,7 +232,7 @@
             "type": "OCR",
             "param": {
                 "roi": [780, 980, 360, 100],
-                "expected": ["点击关闭"]
+                "expected": ["^\\s*(?:[×✕xX]\\s*)?点击关闭\\s*$"]
             }
         },
         "action": {
@@ -314,6 +243,17 @@
         },
         "post_delay": 500,
         "max_hit": 5
+    },
+    "Find_StartupLobbyUncovered": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["WaitAnnouncement", "CheckFriendPoints", "CloseLobbyClickClose",
+                           "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"]
+            }
+        },
+        "inverse": true,
+        "action": "DoNothing"
     },
 
     // 点击入场后先观察 2.2s（仅处理弹窗与大厅，不触发补点，兼顾快速交接与防过渡帧误补点）。
@@ -355,7 +295,7 @@
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["WaitAgreement"]
+                "all_of": ["Find_NetAgreement"]
             }
         },
         "action": {
@@ -364,29 +304,27 @@
                 "target": [960, 540, 1, 1]
             }
         },
-        "post_delay": 2500,
         "max_hit": 2,
         "timeout": 5000,
-        "next": ["WaitHomeAfterLogin"],
+        "next": ["WaitHomeQuick"],
         "on_error": ["StartupHomeFailed"]
     },
     "RetryStartTitle": {
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["WaitStartTitle"]
+                "all_of": ["OCR_NetTitleTapToStart"]
             }
         },
         "action": {
             "type": "Click",
             "param": {
-                "target": true
+                "target": [960, 540, 1, 1]
             }
         },
-        "post_delay": 2500,
         "max_hit": 2,
         "timeout": 5000,
-        "next": ["WaitHomeAfterLogin"],
+        "next": ["WaitHomeQuick"],
         "on_error": ["StartupHomeFailed"]
     },
     "StartupHomeFailed": {

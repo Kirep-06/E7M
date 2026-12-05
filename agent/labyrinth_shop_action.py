@@ -5,7 +5,12 @@ import cv2
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
-from my_action import _click_box, _parse_param, _screencap
+from auto_battle import AutoBattleGuard
+from my_action import (
+    NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _ControllerActionFailed,
+    _click_box, _parse_param, _recover_network, _screencap,
+)
+from weak_net import OperationStatus, PendingOperation
 
 
 class Frame:
@@ -116,7 +121,11 @@ class LabyrinthShop(CustomAction):
         self.context = context
         self.params = _parse_param(argv.custom_action_param)
         self.blocked = None
-        self.entered = self.done = self.limit = self.teleported = self.teleport_armed = self.auto_verified = False
+        self.entered = self.done = self.limit = self.teleported = self.teleport_armed = False
+        self.auto_battle = AutoBattleGuard(
+            cooldown=0.8, stability_box=(1656, 18, 70, 62), confirm_on_motion=True,
+        )
+        self.pending = None
         self.teleport_landed = False
         self.pre_teleport_crop = None
         self.last_net_check = 0.0
@@ -127,8 +136,14 @@ class LabyrinthShop(CustomAction):
         try:
             if not self.blocked and self.select_region():
                 self.explore()
+        except _ControllerActionFailed as error:
+            self.fail(str(error))
         finally:
-            home = self.exit_home()
+            if self.pending is not None:
+                print(self.pending.log())
+                home = False
+            else:
+                home = self.exit_home()
         if self.blocked:
             print('[LabyrinthShop] ' + self.blocked)
         elif self.limit:
@@ -143,24 +158,32 @@ class LabyrinthShop(CustomAction):
 
     def _handle_network_popup(self, f):
         """零正常热路径开销的网络弹窗兜底：仅在主态失配且距上次探测 >= 1.5s 时调用；超限即明确失败停止。"""
+        if self.pending is not None:
+            return None
         now = time.monotonic()
         if now - self.last_net_check < 1.5:
             return None
         self.last_net_check = now
-        task = None
-        if f.visible('OCR_NetSystemErrorPopup'):
-            task = 'NetHandleSystemPopup'
-        elif f.visible('OCR_NetInGameDisconnect'):
-            task = 'NetHandleInGamePopup'
-        if task is None:
-            return None
         if self.net_recoveries >= 3:
             self.fail('网络断线弹窗恢复超限')
             return 'limit'
+        try:
+            status = _recover_network(self.context, f.image)
+        except RuntimeError as error:
+            self.fail(f'网络恢复动作失败：{error}')
+            return 'limit'
+        if status == NET_OK:
+            return None
         self.net_recoveries += 1
-        print(f'[LabyrinthShop] 检测到网络波动弹窗，执行 {task}（第 {self.net_recoveries}/3 次）')
-        self.context.run_task(task)
-        return 'handled'
+        self.auto_battle.interrupt()
+        if status == NET_RECOVERED_INPLACE:
+            return 'handled'
+        if status == NET_RECOVERED_HOME:
+            self.entered = False
+            self.fail('网络恢复后已回到大厅，迷宫流程中断')
+        else:
+            self.fail('网络恢复失败')
+        return 'limit'
 
     def select_region(self):
         clicked = False
@@ -188,38 +211,20 @@ class LabyrinthShop(CustomAction):
         self.fail('未能确认选中 1 区域')
         return False
 
-    def _ensure_auto_battle(self, f, now, acted, last_action):
-        # 自动战斗开启后本轮不会自行关闭，经实证旋转开启后即跳过后续所有复检。
-        if self.auto_verified:
-            return False
-        if acted == 'auto_battle' and now - last_action < 0.8:
-            return False
-        auto_off = f.box('Find_LabAutoBattleOff')
-        if not auto_off:
-            # 模板未命中（外圈正在旋转发光），再采一帧确认非瞬时过场即锁定已开启。
-            self.auto_verified = True
-            return False
-        # 间隔 0.16s 两帧静止校验：确认外圈旋转即锁定 auto_verified，确认静止未开启才点击开启。
-        crop1 = f.image[18:80, 1656:1726]
-        time.sleep(0.16)
-        if self.context.tasker.stopping:
-            return False
-        img2 = _screencap(self.context)
-        if img2 is None:
-            return False
-        f2 = Frame(self.context, img2)
-        auto_off2 = f2.box('Find_LabAutoBattleOff')
-        if not auto_off2 or cv2.absdiff(crop1, img2[18:80, 1656:1726]).mean() >= 4.0:
-            self.auto_verified = True
-            return False
-        click(self.context, auto_off2)
-        return True
+    def _step_auto_battle(self, frame, now):
+        return self.auto_battle.step(
+            frame.image, battle_ready=True, battle_ending=False,
+            find_off_box=lambda _: frame.box('Find_LabAutoBattleOff'),
+            click_box=lambda box: _click_box(self.context, box),
+            is_stopping=lambda: self.context.tasker.stopping, now=now,
+        )
 
     def explore(self):
         acted = None
         last_action = time.monotonic()
         last_matched = last_action
         teleport_done_at = 0.0
+        teleport_landed_at = 0.0
         w_seen_at = 0.0
         merchant_seen = False
         for f in frames(self.context, 95):
@@ -253,6 +258,7 @@ class LabyrinthShop(CustomAction):
                     return
                 body = f.box('Find_LabMerchantBody')
                 if body:
+                    self.auto_battle.interrupt()
                     last_matched = now
                     merchant_seen = True
                     # 刚进商人房首击可能被进房动画吞掉，0.45s 幂等快补点，商店一开即切走。
@@ -261,6 +267,7 @@ class LabyrinthShop(CustomAction):
                         acted, last_action = 'merchant', now
                     continue
                 if merchant_seen:
+                    self.auto_battle.interrupt()
                     # 已经到商人房，不再误点 W/左箭头离开；若短时未打开商店则直接快补点或用标签兜底。
                     if now - last_action > 0.45:
                         tag = f.box('OCR_LabMerchant')
@@ -281,25 +288,29 @@ class LabyrinthShop(CustomAction):
                     w_seen_at = 0.0
                     # 战斗期间刷新动作计时，避免清怪刚结束回到走廊就误触发左箭头兜底长按。
                     last_action = now
-                    if self._ensure_auto_battle(f, now, acted, last_action):
-                        acted, last_action = 'auto_battle', now
+                    self._step_auto_battle(f, now)
                     continue
                 if f.box('Find_LabMoraleSmiley'):
                     last_matched = now
                     # 传送落地必须由真实状态跃迁证据确认（地图已关闭且画面与出发房间产生明显变化），严禁以超时当切房成功。
                     if not self.teleport_landed:
                         if f.box('OCR_LabMapClose'):
+                            self.auto_battle.interrupt()
                             continue
                         cur_center = f.image[260:860, 420:1500]
                         if self.pre_teleport_crop is not None and cv2.absdiff(self.pre_teleport_crop, cur_center).mean() < 12.0:
+                            self.auto_battle.interrupt()
                             if teleport_done_at and now - teleport_done_at > 8.0:
                                 self.fail('传送后未能确认进入目标房间')
                                 break
                             continue
                         self.teleport_landed = True
+                        teleport_landed_at = now
                     # 先确保右上角自动模式 A 开启：开启后点一次 W 即可自动走完整条走廊并清怪直达胡奇。
-                    if self._ensure_auto_battle(f, now, acted, last_action):
+                    if self._step_auto_battle(f, now):
                         acted, last_action = 'auto_battle', now
+                        continue
+                    if self.auto_battle.observing_off and now - teleport_landed_at < 0.45:
                         continue
                     w_marker = f.box('Find_LabRoomMarkerW')
                     if w_marker:
@@ -321,7 +332,7 @@ class LabyrinthShop(CustomAction):
                         continue
                     w_seen_at = 0.0
                     # A 已确认开启时自动走完走廊，仅在停滞超过 5.0s 时用银色左箭头兜底推进。
-                    left_cd = 5.0 if self.auto_verified else 2.5
+                    left_cd = 5.0 if self.auto_battle.confirmed_on else 2.5
                     left_arrow = f.box('Find_LabMoveLeftArrow')
                     if left_arrow and (acted not in ('walk_w', 'walk_left') or now - last_action > left_cd):
                         if self.walks >= 10:
@@ -333,6 +344,7 @@ class LabyrinthShop(CustomAction):
                         self.walks += 1
                         acted, last_action = 'walk_left', time.monotonic()
                     continue
+                self.auto_battle.interrupt()
                 if now - last_matched >= 1.2:
                     net = self._handle_network_popup(f)
                     if net == 'limit':
@@ -592,8 +604,13 @@ class LabyrinthShop(CustomAction):
                     click(self.context, cancel)
                     self.fail(f'购买弹窗内容与目标不符（期望={name}/{price}，识别={dialog_text}）')
                     return None
-                if not click(self.context, confirm):
-                    self.fail(f'点击确认购买 {name} 失败')
+                self.pending = PendingOperation('迷宫商店购买', name, '金币', 1, price, balance,
+                                                phase='等待扣款与售罄核对')
+                try:
+                    _click_box(self.context, confirm)
+                except RuntimeError as error:
+                    self.pending.evidence['发送失败'] = str(error)
+                    self.fail(f'确认购买 {name} 的发送结果无法核实')
                     return None
                 confirmed = True
                 break
@@ -627,24 +644,14 @@ class LabyrinthShop(CustomAction):
         if not confirmed:
             self.fail('购买确认弹窗未出现')
             return None
-        # 确认购买后进入待对账状态（9.0s 弱网状态驱动窗）；遇网络弹窗仅重连后继续对账，严禁盲重试购买。
-        last_shop_seen = time.monotonic()
+        # 游戏内重试可能重放购买请求，待对账时保留当前弹窗与交易证据。
         for f in frames(self.context, 9.0):
             if f.box('OCR_LabInsufficient'):
-                close = f.box('OCR_LabClose')
-                if close:
-                    click(self.context, close)
+                self.pending.evidence['界面'] = '提示金币不足'
                 self.fail('购买后提示金币不足')
                 return None
             if not f.shop_title() or f.buy_title():
-                if time.monotonic() - last_shop_seen >= 1.5:
-                    net = self._handle_network_popup(f)
-                    if net == 'limit':
-                        return None
-                    if net == 'handled':
-                        last_shop_seen = time.monotonic()
                 continue
-            last_shop_seen = time.monotonic()
             after = f.balance()
             if after is None:
                 continue
@@ -657,12 +664,14 @@ class LabyrinthShop(CustomAction):
             sold_gray = bool(matching) and not any(f.white(b) for b in matching)
             quota_after = f.words('OCR_LabQuota', (1590, max(0, int(y + h / 2) - 35), 145, 70))
             sold_quota = any('售罄' in q or re.search(r'0[/／]\d+', q) for q in quota_after)
-            # 强交叉对账：必须同时确认商品已售罄（按钮转灰或限购 0/x）且金币发生合理扣减（0 < 扣减 <= 单价）。
-            if (sold_gray or sold_quota) and 0 < balance - after <= price:
+            self.pending.evidence.update(最新余额=after, 售罄=bool(sold_gray or sold_quota))
+            if (sold_gray or sold_quota) and balance - after == price:
+                self.pending.status = OperationStatus.CONFIRMED
+                self.pending = None
                 self.count += 1
                 print(f'[LabyrinthShop] 已购买 {name}，单价 {price}，金币 {balance} → {after}')
                 return f
-        self.fail(f'[待核查未决交易] 确认购买 {name}（单价 {price}，原余额 {balance}）后扣款与售罄未能同时核实，已停止重试')
+        self.fail(f'确认购买 {name} 后扣款与售罄未能同时核实')
         return None
 
     def exit_home(self):

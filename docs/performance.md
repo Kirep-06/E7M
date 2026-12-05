@@ -30,9 +30,9 @@
 | 深渊净化 | `AbyssPurify` | `feat/abyss-purify` | 无净化入口 / 幂等收尾 | **~14.5s ~ 14.8s** | 连续两次实测 `14.45s` / `14.77s`（大厅→战斗列表→深渊总览→楼层→确认无入口→回大厅）；有券净化预计额外增加 3~5s |
 | 世界首领 | `WorldBossDaily` | `feat/world-boss` | 休战期 / 今日 `0/2` 幂等返回 | **~16.4s ~ 18.8s** | 连续两次实测 `18.78s` / `16.44s`（大厅→骑士团→世界首领→识别休战→回大厅）；开放期实际挑战 2 场（含跳过动画与领奖）待开放后补测 |
 | 世界首领 | `WorldBossDaily` | `perf/daily-routines` | 开放期，当日剩余 `0/2` | **15.78s → 14.79s** | 从大厅进入并返回，未打开编队。世界首领页首次命中至点击返回 **2.01s → 0.55s**。自动配置至唯一一次战斗开始点击另有 **2.07s** 的实测片段。奖励确认经分段复验，完整单场耗时待补测 |
-| 开启游戏与自动登录 | `StartUp` | `perf/startup-speed` | 冷启动进大厅（无弹窗） | **~17.5s ~ 22.3s** | 连续两次实测 `22.28s` / `17.52s`，纯 Pipeline 零 Agent 依赖；详见第 2.1 节 |
+| 开启游戏与自动登录 | `StartUp` | `feat/base-polish` | 冷启动进大厅（无弹窗） | **20.54s** | 2026-12-05 实机复验（`ERR=0`）：纯 Pipeline 零 Agent 依赖；详见第 2.1 节 |
 | 开启游戏与自动登录 | `StartUp` | `perf/startup-speed` | 标题页接管进大厅 | **~8.7s** | 实测 `8.66s`（命中「轻触画面开始」→ 原生中心点击 → 进大厅） |
-| 开启游戏与自动登录 | `StartUp` | `perf/startup-speed` | 已在大厅 / 幂等接管 | **~2.3s ~ 2.4s**（热态） | 5 次热态实测 `2.30s ~ 2.41s`（首次冷加载 OCR 模型 `3.16s ~ 3.41s`）；`master` 热态对照 `1.76s ~ 1.80s` |
+| 开启游戏与自动登录 | `StartUp` | `feat/base-polish` | 已在大厅 / 幂等接管 | **2.28s**（热态） | 2026-12-05 实机复验（`ERR=0`）：合并 `WaitAnnouncement` 单次标题 OCR 并改模板匹配 `Find_NetFriendPoints` 后降至 `2.28s` |
 | 圣域一键收菜 | `SanctuaryDaily` | `fix/sanctuary-remove-growth-altar` | 仅精灵之森，已收取后重入 | **10.04s**（原 19.32s） | 2026-12-05 移除冗余成长祭坛点击、合并收获单次 OCR 并采用跨页安全返回后实机复验，确认返回大厅；不含欧勒毕斯之心与派遣 |
 | 骑士团日常 | `GuildDaily` | `perf/daily-routines` | 新版界面，已完成后重复执行 | **21.04s → 17.78s** | 从大厅启动、支援页直接进入每周任务并返回大厅；单次对比 |
 | 宠物日常 | `PetDaily` | `master` | 大厅礼物 + 免费领养 + 50 圣叶照顾 | **待补精确计时** | 已实机校准并合入 `master`，下次回归时补录精确秒数 |
@@ -69,10 +69,7 @@
 #### 关键结论与后续可优化点
 
 - **架构与稳定性收益**：`ClickScreenCenter` 改为原生中心点击后，`StartUp` 已完全脱离 AgentServer 依赖；点击后拆分为 `WaitHomeQuick`（2.2s 仅观察不补点）+ `WaitHomeAfterLogin`（超时再补点），兼顾过渡帧防误点与进大厅响应速度。
-- **日志定位到的单帧提速空间（+0.60s 原因）**：热态大厅接管时 `perf/startup-speed`（`2.36s ~ 2.41s`）比 `master`（`1.76s ~ 1.80s`）多出约 `600ms`。实机 `maafw.log` 证实，MaaFramework v5 的 `prefetch_batch_ocr` 会在 `And` 短路前批量预跑 `next` 中所有 OCR 节点：
-  - `WaitAnnouncement` 内两个同 ROI（`[100, 0, 1720, 420]`）的内联 OCR 在大厅富文本画面上被重复执行两次（`237ms + 242ms = 479ms`）；
-  - `CheckFriendPoints`（`[300, 60, 1320, 520]`，`212ms`）亦在 `HomeFlag` 前被预跑。
-  - 后续若需进一步压低热态接管与每帧轮询耗时，可将 `WaitAnnouncement` 的顶部重复 ROI 合并为单次特征 OCR 或收窄顶部标题栏 ROI。
+- **热路径 OCR 预跑已消除（`feat/base-polish`，2026-12-05 实机复验）**：`WaitAnnouncement` 已合并为单次标题 OCR，`CheckFriendPoints` 已改用模板匹配 `Find_NetFriendPoints`，实机复验大厅热态接管 **2.28s**（`HomeFlag` 1.70s，`ERR=0`），冷启动进大厅 **20.54s**（`ERR=0`）。
 
 ### 2.2 秘密商店自动刷取（`SecretShop`）
 

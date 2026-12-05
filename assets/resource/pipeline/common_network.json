@@ -12,8 +12,8 @@
             "param": {
                 "roi": [360, 260, 1200, 480],
                 "expected": [
-                    "\\[\\d{4,6}\\].*(网络|连接|出错|错误|重试)",
-                    "网络出错|请确认后重试"
+                    "[\\[［【]\\s*\\d{4,6}\\s*[\\]］】].*(网络|连接|出错|错误|重试)",
+                    "网络(?:出错|错误)|请确认后重试"
                 ]
             }
         },
@@ -23,7 +23,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [920, 540, 580, 260],
+                "roi": [800, 540, 700, 260],
                 "expected": [
                     "^(确定|确认|重试)$"
                 ]
@@ -39,7 +39,7 @@
             "param": {
                 "roi": [420, 220, 1080, 560],
                 "expected": [
-                    "与服务器的连接已?中断|与服务器断开连接|连接已断开|连接已?中断|网络不稳定|网络异常|网络连接失败|连接超时|无法连接(?:至版本)?服务器|(?:是否|尝试)重新连接|重新连接服务器"
+                    "与服务器(?:的)?连接(?:已)?(?:中断|断开|断开连接)|与服务器断开连接|连接已断开|连接已?中断|网络不稳定|网络异常|网络连接失败|连接超时|无法连接(?:至|到)?(?:版本)?服务器|(?:是否|尝试)重新连接|重新连接服务器"
                 ]
             }
         },
@@ -65,7 +65,7 @@
             "param": {
                 "roi": [1500, 0, 420, 200],
                 "expected": [
-                    "修复资源|补丁|清空缓存"
+                    "^修复资源$"
                 ]
             }
         },
@@ -89,7 +89,7 @@
             "param": {
                 "roi": [480, 680, 960, 280],
                 "expected": [
-                    "轻触画面|点击画面|点击屏幕|触碰画面|(?i)TAP TO START"
+                    "^(?:(?:轻触|点击|触碰)(?:画面|屏幕)(?:开始(?:游戏)?)?|画面开始|(?i:TAP TO START))[！!。.]?$"
                 ]
             }
         },
@@ -100,9 +100,13 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    "OCR_NetTitleRepair",
-                    "OCR_NetTitleCopyright",
-                    "OCR_NetTitleTapToStart"
+                    "OCR_NetTitleTapToStart",
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {"all_of": ["OCR_NetTitleRepair", "OCR_NetTitleCopyright"]}
+                        }
+                    }
                 ]
             }
         },
@@ -133,6 +137,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
+                "roi": [0, 500, 1920, 580],
                 "template": ["login/AgreementCheckbox.png"]
             }
         },
@@ -142,6 +147,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
+                "roi": [300, 0, 1320, 650],
                 "template": ["home/friend_points_popup.png"]
             }
         },
