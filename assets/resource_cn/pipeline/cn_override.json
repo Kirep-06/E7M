@@ -1,0 +1,38 @@
+{
+    "LaunchGame": {
+        "action": {
+            "type": "StartApp",
+            "param": {
+                "package": "com.zlongame.cn.epicseven"
+            }
+        },
+        "rate_limit": 300,
+        "timeout": 120000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "WaitAnnouncement",
+            "CheckFriendPoints",
+            "[JumpBack]CloseLobbyClickClose",
+            "HomeFlag",
+            "WaitStartTitle",
+            "WaitAgreement"
+        ],
+        "on_error": [
+            "LaunchGameFailed"
+        ]
+    },
+    "OCR_NetTitleRepair": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1500, 0, 420, 200],
+                "expected": [
+                    "^修复资源$",
+                    "(?i)^Repair\\s*Resources$"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    }
+}
