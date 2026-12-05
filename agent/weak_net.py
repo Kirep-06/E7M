@@ -90,6 +90,10 @@ class FrameSession(Session):
         return (frame is not None and frame is self._frame
                 and frame.generation == self.generation and frame.image is not None)
 
+    def clear(self):
+        self._frame = None
+        self.invalidate()
+
     def _act(self, frame, method, *args):
         if not self.is_current(frame):
             return False

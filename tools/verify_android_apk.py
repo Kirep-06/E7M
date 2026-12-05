@@ -9,7 +9,7 @@ import time
 import zipfile
 
 
-REQUIRED_ABIS = ("arm64-v8a", "x86_64")
+REQUIRED_ABIS = ("arm64-v8a",)
 FATAL_LOGCAT_MARKERS = ("FATAL EXCEPTION", "Permission Denial", "UnsatisfiedLinkError")
 LEGACY_STORAGE_TRUE_RE = re.compile(
     r"requestLegacyExternalStorage[^=\n]*=(?:\(type\s+0x[0-9a-fA-F]+\))?(0xffffffff|0x1|true)\b",

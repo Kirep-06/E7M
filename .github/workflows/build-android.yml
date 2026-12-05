@@ -194,7 +194,7 @@ jobs:
         run: |
           python "$GITHUB_WORKSPACE/android/build_opencv.py" --preflight-only
           python scripts/build_agent_bundle.py --out "$M7A_ANDROID_AGENT_DIST" \
-            --core-tag "$AGENT_CORE_VERSION" --abi arm64-v8a --abi x86_64
+            --core-tag "$AGENT_CORE_VERSION" --abi arm64-v8a
           python "$GITHUB_WORKSPACE/android/build_opencv.py" --agent-dist "$M7A_ANDROID_AGENT_DIST" \
             --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake" \
             --download-dir "$M7A_ANDROID_DOWNLOADS"
