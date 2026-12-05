@@ -149,7 +149,7 @@ class WorldBossCore(CustomAction):
         click_times: dict[str, float] = {}
         deadline = time.monotonic() + 15.0
         screen = FrameSession(context, BattleError)
-        gate = RecoveryGate(clock=time.monotonic)
+        gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
         next_poll = time.monotonic()
 
         while time.monotonic() < deadline:
@@ -167,11 +167,10 @@ class WorldBossCore(CustomAction):
             if frame.image is None:
                 continue
             current = _Frame(screen, frame, click_times)
-            expected = _PHASE_NODES[phase]
-            if pending_start is not None:
-                # 开战按钮仍显示时，旧页面不能证明开战成功。
-                expected = (*_PHASE_NODES["battle"], "OCR_WorldBossLobbyTitle")
-            net_state = current.recover(gate, any(current.visible(node) for node in expected))
+            # 等待开战结果期间只核对局内状态和挑战次数，避免重试弹窗重放开战请求。
+            net_state = RecoveryStatus.OK
+            if pending_start is None:
+                net_state = current.recover(gate, any(current.visible(node) for node in _PHASE_NODES[phase]))
             if net_state in (RecoveryStatus.FAILED, RecoveryStatus.RETURNED_HOME, RecoveryStatus.STOPPED):
                 print(f"[世界首领] 网络状态 {net_state.value}，当前流程无法核实")
                 if pending_start is not None:
@@ -414,7 +413,7 @@ class WorldBossCore(CustomAction):
         last_scene = None
         click_times: dict[str, float] = {}
         screen = FrameSession(context, BattleError)
-        gate = RecoveryGate(clock=time.monotonic)
+        gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:

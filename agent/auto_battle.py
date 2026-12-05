@@ -9,21 +9,27 @@ class AutoBattleGuard:
 
     ICON_BOX = (1660, 22, 58, 52)
 
-    def __init__(self, cooldown=1.0, max_attempts=4):
+    def __init__(self, cooldown=1.0, max_attempts=4, *, stability_box=None, confirm_on_motion=False):
         self.cooldown = cooldown
         self.max_attempts = max_attempts
+        self.stability_box = stability_box
+        self.confirm_on_motion = confirm_on_motion
         self.reset()
 
     def reset(self):
         self.confirmed_on = False
         self._attempts = 0
         self._retry_at = float("-inf")
-        self._clear_observation()
+        self.interrupt()
         self._icon_box = self.ICON_BOX
 
-    def _clear_observation(self):
+    def interrupt(self):
         self._misses = 0
         self._previous_off = None
+
+    @property
+    def observing_off(self):
+        return self._previous_off is not None and self._attempts < self.max_attempts
 
     @staticmethod
     def _crop(image, box):
@@ -46,13 +52,13 @@ class AutoBattleGuard:
     def step(self, image, *, battle_ready, battle_ending, find_off_box, click_box,
              is_stopping=None, now=None):
         if battle_ending or (is_stopping is not None and is_stopping()):
-            self._clear_observation()
-            return
+            self.interrupt()
+            return False
         if self.confirmed_on:
-            return
+            return False
         if not battle_ready:
-            self._clear_observation()
-            return
+            self.interrupt()
+            return False
 
         box = find_off_box(image)
         if box is None:
@@ -60,23 +66,37 @@ class AutoBattleGuard:
             self._misses += 1
             self.confirmed_on = (self._attempts > 0 and self._misses >= 2
                                  or self._has_glow(self._crop(image, self._icon_box)))
-            return
+            return False
 
         self._misses = 0
-        self._icon_box = box
-        icon = self._crop(image, box)
+        self._icon_box = tuple(box)
+        icon = self._crop(image, self.stability_box or self._icon_box)
         previous = self._previous_off
-        self._previous_off = icon.copy() if icon is not None else None
-        if (previous is None or icon is None or previous.shape != icon.shape
-                or cv2.absdiff(previous, icon).mean() >= 4.0):
-            return
-
         timestamp = time.monotonic() if now is None else now
+        if icon is None:
+            self._previous_off = None
+            return False
+        if previous is None or previous[0] != self._icon_box or previous[1].shape != icon.shape:
+            self._previous_off = (self._icon_box, icon.copy(), timestamp)
+            return False
+        if timestamp < previous[2] + 0.16:
+            return False
+        if cv2.absdiff(previous[1], icon).mean() >= 4.0:
+            self._previous_off = (self._icon_box, icon.copy(), timestamp)
+            self.confirmed_on = self.confirm_on_motion
+            return False
         if self._attempts >= self.max_attempts or timestamp < self._retry_at:
-            return
+            return False
         if is_stopping is not None and is_stopping():
-            return
-        click_box(box)
+            self.interrupt()
+            return False
         self._attempts += 1
-        self._retry_at = (time.monotonic() if now is None else now) + self.cooldown
         self._previous_off = None
+        try:
+            clicked = click_box(box)
+        finally:
+            self._retry_at = (time.monotonic() if now is None else now) + self.cooldown
+        if clicked is False:
+            self._attempts = self.max_attempts
+            return False
+        return True

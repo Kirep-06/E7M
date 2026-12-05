@@ -51,7 +51,9 @@ class Session:
         self.generation += 1
 
     def capture(self):
-        image = self.context.tasker.controller.post_screencap().wait().get()
+        job = self.context.tasker.controller.post_screencap().wait()
+        # 截图失败时 Maa 的 get() 仍可能返回上一次缓存图像。
+        image = job.get() if job.succeeded else None
         return Frame(image, time.monotonic(), self.generation)
 
     def _act(self, frame, method, *args):
@@ -79,12 +81,9 @@ class FrameSession(Session):
     def capture(self):
         self._frame = None
         try:
-            job = self.context.tasker.controller.post_screencap().wait()
-            # 截图失败时 Maa 的 get() 仍可能返回上一次缓存图像。
-            image = job.get() if job.succeeded else None
+            self._frame = super().capture()
         except RuntimeError:
-            image = None
-        self._frame = Frame(image, time.monotonic(), self.generation)
+            self._frame = Frame(None, time.monotonic(), self.generation)
         return self._frame
 
     def is_current(self, frame):
@@ -142,11 +141,16 @@ class FrameSession(Session):
 
 
 class RecoveryGate:
-    def __init__(self, threshold=3, cooldown=2.5, clock=time.monotonic):
+    def __init__(self, threshold=3, cooldown=2.5, clock=time.monotonic, *,
+                 miss_seconds=0, max_recoveries=3):
         self.threshold = max(1, threshold)
         self.cooldown = max(0, cooldown)
         self.clock = clock
+        self.miss_seconds = miss_seconds
+        self.max_recoveries = max_recoveries
+        self.recoveries = 0
         self.misses = 0
+        self.first_miss = None
         self.last_probe = float("-inf")
 
     def check(self, context, matched, recover):
@@ -154,17 +158,25 @@ class RecoveryGate:
             return RecoveryStatus.STOPPED
         if matched:
             self.misses = 0
+            self.first_miss = None
             return RecoveryStatus.OK
         self.misses += 1
         now = self.clock()
-        if self.misses < self.threshold or now - self.last_probe < self.cooldown:
+        if self.first_miss is None:
+            self.first_miss = now
+        if (self.misses < self.threshold or now < self.first_miss + self.miss_seconds
+                or now - self.last_probe < self.cooldown):
             return RecoveryStatus.OK
+        if self.recoveries >= self.max_recoveries:
+            return RecoveryStatus.FAILED
         self.last_probe = now
         result = recover()
         if context.tasker.stopping:
             return RecoveryStatus.STOPPED
         if result != RecoveryStatus.OK:
             self.misses = 0
+            self.first_miss = None
+            self.recoveries += 1
         return result
 
 

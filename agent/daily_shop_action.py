@@ -204,7 +204,7 @@ class _DailyShopRun:
         section_clicked = False
         tab_clicked = False
         for frame in _frames(self.screen, 4.0):
-            if frame.network_popup or frame.back is None:
+            if frame.back is None:
                 if self._recover(frame):
                     section_clicked = tab_clicked = False
                 continue
@@ -226,7 +226,7 @@ class _DailyShopRun:
         # 当前页找不到时向右查看售罄区，每次滑动保留前一屏的一列。
         if frame is not None:
             for current in _frames(self.screen, 0.65):
-                if current.network_popup or not current.active(tab):
+                if not current.active(tab):
                     self._recover(current)
                     return None, None
                 frame = current
@@ -234,11 +234,11 @@ class _DailyShopRun:
                 if card is not None:
                     return frame, card
         for page in range(4):
-            if frame is not None and frame.active(tab) and not frame.network_popup:
+            if frame is not None and frame.active(tab):
                 card = _card(frame, name, row, limit)
                 if card is not None:
                     return frame, card
-            if page == 3 or frame is None or not frame.active(tab) or frame.network_popup:
+            if page == 3 or frame is None or not frame.active(tab):
                 break
             frame = self._scroll(frame, tab)
         return None, None
@@ -250,9 +250,9 @@ class _DailyShopRun:
         stable = None
         stable_since = None
         for current in _frames(self.screen, 3.0):
-            if current.network_popup or not current.active(tab):
+            if not current.active(tab):
                 stable = None
-                if self._recover(current) or current.network_popup:
+                if self._recover(current):
                     return None
                 continue
             sample = current.list_image()
@@ -315,10 +315,10 @@ class _DailyShopRun:
     def _confirm_purchase(self, context, currency, name, remaining, quantity, unit_price, balance):
         adjusted = False
         for frame in _frames(self.screen, 3.5):
-            if frame.network_popup:
-                self._recover(frame)
-                return None
             if not frame.purchase_dialog:
+                if frame.network_popup:
+                    self._recover(frame)
+                    return None
                 if frame.words("Notice"):
                     close = frame.cancel or frame.box("OCR_DailyShopNoticeClose")
                     if close is not None and not context.tasker.stopping:
@@ -359,6 +359,9 @@ class _DailyShopRun:
             elif quantity != 1 or y > 818:
                 continue
             if price == quantity * unit_price and not context.tasker.stopping:
+                if frame.network_popup:
+                    self._recover(frame)
+                    return None
                 self.pending = PendingOperation("日常商店购买", name, currency, quantity, price,
                                                 before={"余额": balance, "剩余次数": remaining}, phase="购买确认")
                 frame.click(confirm)
@@ -369,8 +372,6 @@ class _DailyShopRun:
     def _wait_for_result(self, context, tab, balance_roi, expected_balance):
         reward_closed = False
         for frame in _frames(self.screen, 4.0):
-            if frame.network_popup:
-                return None
             if not frame.purchase_dialog and frame.active(tab):
                 if expected_balance is None:
                     return frame
@@ -379,6 +380,8 @@ class _DailyShopRun:
                     self.pending.evidence["最新余额"] = balance
                 if balance == expected_balance:
                     return frame
+            elif frame.network_popup:
+                return None
             elif not reward_closed and frame.visible("OCR_DailyShopRewardTitle"):
                 close = frame.box("OCR_DailyShopRewardClose")
                 if close is not None and not context.tasker.stopping:

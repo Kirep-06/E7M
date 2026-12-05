@@ -183,24 +183,41 @@ class Batch3BTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
         home.assert_not_called()
 
-    def test_arena_reconnect_to_prepare_cannot_replay_start(self):
+    def test_labyrinth_unconfirmed_purchase_keeps_pending_and_skips_cleanup(self):
+        from labyrinth_shop_action import LabyrinthShop
+
+        shop = LabyrinthShop()
+        dialog = Mock()
+        dialog.dialog_confirm.return_value = (20, 0, 10, 10)
+        dialog.words.return_value = ["目标商品", "100"]
+        self.transitions[(5, 5)] = ({}, True)
+        self.transitions[(25, 5)] = ({}, False)
+        with patch.object(shop, "select_region", return_value=True), patch.object(
+            shop, "explore", side_effect=lambda: shop.purchase(None, (0, 0, 10, 10), "目标商品", 100, 200)
+        ), patch("labyrinth_shop_action.frames", return_value=iter([dialog])), patch.object(shop, "exit_home") as home:
+            self.assertFalse(shop.run(self.context, SimpleNamespace(custom_action_param={})))
+        self.assertIs(shop.pending.status, OperationStatus.UNCERTAIN)
+        self.assertIn("发送失败", shop.pending.evidence)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        home.assert_not_called()
+
+    def test_arena_pending_start_does_not_click_network_retry(self):
         prepare = {"Find_BattleStartBtn": ("", (0, 0, 10, 10))}
         lost = {"OCR_NetInGameDisconnect": ("", (10, 0, 10, 10)), "OCR_NetPopupActionBtn": ("", (20, 0, 10, 10))}
         self.image = prepare
         self.transitions[(5, 5)] = (lost, True)
-        self.transitions[(25, 5)] = (prepare, True)
         arena = ArenaCore()
         with patch.object(arena, "_back_to_home") as home:
             self.assertFalse(arena._run(self.context, 2))
         self.assertEqual(arena.pending.kind, "出战")
         self.assertIs(arena.pending.status, OperationStatus.UNCERTAIN)
         self.assertTrue(arena.pending.evidence["断线"])
-        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        self.controller.post_click.assert_called_once_with(5, 5)
         with self.assertRaises(_ControllerActionFailed):
             arena._send(arena.screen.capture(), "出战", "Find_BattleStartBtn", (0, 0, 10, 10))
         home.assert_not_called()
 
-    def test_arena_reconnect_confirms_purchase_with_new_flag_reading(self):
+    def test_arena_confirms_purchase_when_network_recovers_without_retry(self):
         prepare = {"Find_SweepBtn": ("", (0, 0, 10, 10))}
         buy = {"Find_BuyFlagPopup": ("", (10, 0, 10, 10)), "Find_BuyFlagBtn": ("", (20, 0, 10, 10))}
         lost = {"OCR_NetSystemErrorPopup": ("", (30, 0, 10, 10)), "OCR_NetSystemConfirmBtn": ("", (40, 0, 10, 10))}
@@ -211,13 +228,24 @@ class Batch3BTests(unittest.TestCase):
         self.image = prepare
         self.transitions[(5, 5)] = (buy, True)
         self.transitions[(25, 5)] = (lost, True)
-        self.transitions[(45, 5)] = (refreshed, True)
         self.transitions[(55, 5)] = ({"Find_SweepResult": ("", (70, 0, 10, 10))}, True)
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        missed = 0
+
+        def get_frame():
+            nonlocal missed
+            if self.image is lost:
+                missed += 1
+                if missed == 3:
+                    self.image = refreshed
+            return self.image
+
+        capture.side_effect = get_frame
         arena = ArenaCore()
         with patch.object(arena, "_settle_battle", return_value=True), patch.object(arena, "_back_to_home", return_value=True):
             self.assertTrue(arena._run(self.context, 1))
         self.assertIsNone(arena.pending)
-        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(45, 5), call(55, 5)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
 
 
 if __name__ == "__main__":

@@ -9,6 +9,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
 from auto_battle import AutoBattleGuard
+from battle_common import BattleOptions, RepeatedBattle
+from labyrinth_shop_action import LabyrinthShop
 from my_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
 from weak_net import Frame
 
@@ -111,6 +113,54 @@ class AutoBattleGuardTests(unittest.TestCase):
         self.assertFalse(self.guard.confirmed_on)
         self.click_box.assert_not_called()
 
+    def test_off_candidate_requires_elapsed_time_and_same_location(self):
+        self.step(0)
+        self.step(0.08)
+        self.click_box.assert_not_called()
+        self.box = (1661, 22, 58, 52)
+        self.find_off_box.return_value = self.box
+        self.step(0.2)
+        self.click_box.assert_not_called()
+        self.step(0.4)
+        self.click_box.assert_called_once_with(self.box)
+
+    def test_interruption_requires_new_off_observations(self):
+        self.step(0)
+        self.guard.interrupt()
+        self.step(1)
+        self.click_box.assert_not_called()
+        self.step(1.25)
+        self.click_box.assert_called_once()
+
+    def test_rejected_click_is_not_replayed(self):
+        self.click_box.return_value = False
+        self.step(0)
+        self.step(0.25)
+        self.step(2)
+        self.step(2.25)
+        self.click_box.assert_called_once()
+
+    def test_labyrinth_uses_its_off_template_on_existing_frames(self):
+        shop = LabyrinthShop()
+        shop.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
+        shop.auto_battle = AutoBattleGuard(cooldown=0.8, stability_box=(1656, 18, 70, 62))
+        frame = SimpleNamespace(image=self.white, box=self.find_off_box)
+        with patch("labyrinth_shop_action._click_box") as click:
+            self.assertFalse(shop._step_auto_battle(frame, 0))
+            self.assertFalse(shop._step_auto_battle(frame, 0.08))
+            self.assertTrue(shop._step_auto_battle(frame, 0.16))
+        self.assertEqual(self.find_off_box.call_args_list, [call("Find_LabAutoBattleOff")] * 3)
+        click.assert_called_once_with(shop.context, self.box)
+
+    def test_labyrinth_motion_confirms_already_enabled_even_when_off_template_matches(self):
+        self.guard = AutoBattleGuard(stability_box=(1656, 18, 70, 62), confirm_on_motion=True)
+        self.step(0)
+        self.step(0.16, self.image_with_icon((230, 230, 230)))
+        self.assertTrue(self.guard.confirmed_on)
+        self.step(0.5)
+        self.click_box.assert_not_called()
+        self.assertEqual(self.find_off_box.call_count, 2)
+
 
 class ArenaChallengeTests(unittest.TestCase):
     def setUp(self):
@@ -161,6 +211,26 @@ class ArenaChallengeTests(unittest.TestCase):
         self.assertFalse(self.challenge(Frame("list", 0.7, 1), Frame("list", 1.0, 2)))
         self.assertEqual(self.arena.screen.click_at.call_count, 2)
         self.arena._send.assert_not_called()
+
+
+class BattleSettlementTests(unittest.TestCase):
+    def test_settlement_cooldowns_are_per_step_and_require_verified_buttons(self):
+        ui = Mock()
+        ui.frames.return_value = iter((
+            {"OCR_BattlePetFinished"},
+            {"OCR_BattlePetFinished"},
+            {"OCR_BattleSettlement", "OCR_BattleRetry", "OCR_BattleResultConfirm"},
+            {"Find_BattleRewardConfirm"},
+            {"OCR_BattleGoLobby"},
+            {"Returned"},
+        ))
+        ui.recognize.side_effect = lambda node, frame: node in frame
+        battle = RepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        with patch("battle_common.time.monotonic", return_value=10):
+            battle._finish_settlement("Returned")
+        self.assertEqual([entry.args[0] for entry in ui.click.call_args_list], [
+            "OCR_BattlePetFinishConfirm", "Find_BattleRewardConfirm", "OCR_BattleGoLobby",
+        ])
 
 
 if __name__ == "__main__":
