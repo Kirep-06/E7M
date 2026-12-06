@@ -36,13 +36,6 @@
         },
         "action": "DoNothing"
     },
-    "OCR_GuildLobbyEntryFallback": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [0, 95, 1920, 985], "expected": "^骑士团$"}
-        },
-        "action": "DoNothing"
-    },
     "OCR_GuildHeader": {
         "recognition": {
             "type": "OCR",
@@ -74,7 +67,7 @@
     "OCR_GuildActivityEntry": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [0, 340, 280, 260], "expected": "^骑士团活动$"}
+            "param": {"roi": [0, 480, 200, 120], "expected": "^骑士团活动$"}
         },
         "action": "DoNothing"
     },
@@ -94,56 +87,8 @@
     },
     "OCR_GuildMain": {
         "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    "OCR_GuildActivityEntry",
-                    {
-                        "recognition": {
-                            "type": "And",
-                            "param": {"all_of": ["OCR_GuildHeader", "OCR_GuildMembersEntry", "OCR_GuildMainMenu"]}
-                        }
-                    }
-                ]
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_GuildMainMenu": {
-        "recognition": {
             "type": "OCR",
-            "param": {
-                "roi": [0, 230, 1920, 850],
-                "expected": "^(援助|团员援助|每周任务|骑士团任务|骑士团商店|骑士团战)$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_GuildMembersEntry": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [0, 230, 1920, 850], "expected": "^(骑士团团员|团员|骑士团成员|成员)$"}
-        },
-        "action": "DoNothing"
-    },
-    "OCR_GuildLegacyMainRows": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [0, 230, 1920, 850], "expected": "^(骑士团团员|团员|骑士团成员|成员|援助|团员援助|每周任务|骑士团任务|骑士团商店|骑士团战)$"}
-        },
-        "action": "DoNothing"
-    },
-    "OCR_GuildMembersPage": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [0, 0, 1920, 230], "expected": "^(骑士团团员|团员列表|团员|骑士团成员|成员列表|成员)$"}
-        },
-        "action": "DoNothing"
-    },
-    "OCR_GuildSignin": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [0, 230, 1920, 850], "expected": "^(签到|立即签到|骑士团签到)$"}
+            "param": {"roi": [0, 480, 200, 120], "expected": "^骑士团活动$"}
         },
         "action": "DoNothing"
     },
@@ -178,14 +123,14 @@
     "OCR_GuildAidEntry": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [0, 140, 1920, 880], "expected": "^(资源支援|(团员)?援助)$"}
+            "param": {"roi": [120, 170, 240, 100], "expected": "^(资源支援|(团员)?援助)$"}
         },
         "action": "DoNothing"
     },
     "OCR_GuildAidPage": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [400, 40, 1100, 200], "expected": "^(资源支援|(骑士团|团员)?援助(列表)?)$"}
+            "param": {"roi": [430, 80, 1010, 115], "expected": "^(资源支援|(骑士团|团员)?援助(列表)?)$"}
         },
         "action": "DoNothing"
     },
@@ -264,28 +209,28 @@
     "OCR_GuildWeeklyEntry": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [0, 230, 1920, 850], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
+            "param": {"roi": [120, 380, 240, 100], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
         },
         "action": "DoNothing"
     },
     "OCR_GuildWeeklyPage": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [400, 40, 1100, 200], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
+            "param": {"roi": [430, 80, 320, 110], "expected": "^(每周任务|骑士团(?:每周)?任务)$"}
         },
         "action": "DoNothing"
     },
     "OCR_GuildWeeklyClaimAll": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [230, 230, 1690, 850], "expected": "^(全部|一键)领取$"}
+            "param": {"roi": [1440, 180, 440, 840], "expected": "^(全部|一键)领取$"}
         },
         "action": "DoNothing"
     },
     "OCR_GuildWeeklyClaim": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [420, 230, 1500, 810], "expected": "^领取$", "order_by": "Vertical"}
+            "param": {"roi": [1480, 360, 380, 620], "expected": "^领取$", "order_by": "Vertical"}
         },
         "action": "DoNothing"
     },
