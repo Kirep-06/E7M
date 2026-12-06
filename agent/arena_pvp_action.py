@@ -54,7 +54,6 @@ class ArenaPvpSession(BattleSession):
     BACK_BLOCKERS = ("OCR_BattleExitPopup", "OCR_BattleNetworkPopup")
     SHORTAGE_PHASES = ("launch", "purchase")
     MAX_CLICK_FRAME_AGE = 0.8
-    MAX_HOME_REENTRIES = 3
 
     def __init__(self, context, options):
         super().__init__(context, clock=lambda: time.monotonic())
@@ -70,7 +69,6 @@ class ArenaPvpSession(BattleSession):
         self.next_field_probe = 0.0
         self.auto_battle = AutoBattleGuard()
         self.home_confirmed = False
-        self.home_reentries = 0
         self.result_exit_sent = False
         self.navigation_click = None
         self.opponent_selected = False
@@ -103,7 +101,7 @@ class ArenaPvpSession(BattleSession):
         if self.phase == "prepare":
             return (*self.BATTLE_POPUPS, "ArenaPvpStart", "ArenaPvpPlayerList", "ArenaPvpRankPopup")
         if self.phase == "settlement":
-            returned = ("HomeFlag", "ArenaPvpRankPopup", "ArenaPvpPlayerList")
+            returned = ("ArenaPvpRankPopup", "ArenaPvpPlayerList")
             if self.result_exit_sent:
                 return (*returned, "OCR_ArenaPvpOutcome", "OCR_ArenaPvpArenaTitle")
             return ("OCR_ArenaPvpOutcome", *returned)
@@ -371,13 +369,12 @@ class ArenaPvpSession(BattleSession):
                 self.navigation_click = "tab"
         elif can_switch(frame):
             if self.click_ui(
-                "switch", frame, "OCR_ArenaPvpPlayerSwitch",
-                scene=lambda new: not self.recognize("HomeFlag", new) and can_switch(new),
+                "switch", frame, "OCR_ArenaPvpPlayerSwitch", scene=can_switch,
             ) is ActionOutcome.DISPATCHED:
                 self.navigation_click = "switch"
         elif self.navigation_click != "switch" and self.click_ui(
             "normal", frame, "ArenaPvpNormalEntry",
-            scene=lambda new: not (self.recognize("HomeFlag", new) or self.player_list(new) or can_switch(new)),
+            scene=lambda new: not (self.player_list(new) or can_switch(new)),
         ) is ActionOutcome.DISPATCHED:
             self.navigation_click = "normal"
 
@@ -488,7 +485,7 @@ class ArenaPvpSession(BattleSession):
         if self.auto_battle.confirmed_on:
             self.next_field_probe = now + 0.8
 
-    def returned_home(self, frame=None):
+    def returned_home(self):
         self.step_auto_battle(battle_ending=True)
         if self.phase in self.ACTIVE_PHASES:
             self.uncertain_runs += 1
@@ -498,16 +495,9 @@ class ArenaPvpSession(BattleSession):
         if self.pending is not None:
             self.home_confirmed = True
             raise BattleError("已回主页，竞技场操作结果未核实，保留本次额度")
-        if (self.completed + self.uncertain_runs >= self.options.max_runs
-                or (frame is not None and self.recognize("OCR_ArenaPvpHomeNoFlags", frame))):
+        if self.completed + self.uncertain_runs >= self.options.max_runs:
             self.home_confirmed = True
             return True
-        if self.home_reentries >= self.MAX_HOME_REENTRIES:
-            self.home_confirmed = True
-            raise BattleError("回到大厅后重进竞技场超过上限")
-        self.home_reentries += 1
-        if self.phase == "navigate":
-            self.ui_clicks.clear()
         self.navigation_click = None
         self.opponent_selected = False
         self.set_phase("navigate")
@@ -525,15 +515,12 @@ class ArenaPvpSession(BattleSession):
     def _play(self):
         recoveries = 0
         next_overlay_check = 0.0
-        first_frame = True
         while True:
             self.check_stopping()
             if self.clock() >= self.deadline:
                 raise BattleError(f"等待竞技场界面超时（{self.phase}）")
             stable_phase = self.phase == "field" and self.pending is None
-            if not first_frame:
-                self.sleep(0.6 if stable_phase and self.auto_battle.confirmed_on else 0.2)
-            first_frame = False
+            self.sleep(0.6 if stable_phase and self.auto_battle.confirmed_on else 0.2)
             try:
                 frame = self.frame(*self.expected_nodes())
             except BattleReturnedHome:
@@ -563,15 +550,9 @@ class ArenaPvpSession(BattleSession):
                 self.probe_field(frame)
                 continue
             next_overlay_check = 0.0
-            if self.recognize("HomeFlag", frame):
-                if self.phase != "navigate" or self.navigation_click not in (None, "home"):
-                    if self.returned_home(frame):
-                        return
-                elif (self.navigation_click is None and self.home_reentries
-                      and self.recognize("OCR_ArenaPvpHomeNoFlags", frame)):
-                    self.home_confirmed = True
+            if self.phase != "navigate" and self.recognize("HomeFlag", frame):
+                if self.returned_home():
                     return
-                self.navigate(frame)
             elif self.phase == "list" and self.pending is not None:
                 self.verify_refresh(frame)
             elif self.handle_popup(frame) or self.settle(frame):
@@ -590,7 +571,7 @@ class ArenaPvpSession(BattleSession):
             elif (self.phase == "settlement" and self.result_exit_sent
                   and self.recognize("OCR_ArenaPvpArenaTitle", frame)
                   and self.recognize("OCR_ArenaPvpPlayerSwitch", frame)):
-                self.navigation_click = "arena"
+                self.navigation_click = None
                 self.set_phase("navigate")
                 self.navigate(frame)
             elif self.phase == "prepare":

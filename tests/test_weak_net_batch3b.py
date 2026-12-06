@@ -620,52 +620,6 @@ class Batch3BTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
         self.assertIsNone(run.pending)
 
-    def test_labyrinth_navigation_reenters_from_each_stage_and_stops_at_limit(self):
-        from labyrinth_shop_action import LabyrinthShop
-
-        battle, card, castle, detail = LabyrinthShop.ENTRY_NODES
-        stages = (
-            {"HomeFlag": ("", (0, 0, 10, 10)), battle: ("", (0, 0, 10, 10))},
-            {card: ("", (20, 0, 10, 10))},
-            {castle: ("", (40, 0, 10, 10))},
-            {detail: ("", (60, 0, 10, 10)), "OCR_LabyrinthRegion1": ("", (85, 10, 10, 10)),
-             "Find_LabyrinthRegionSelected": ("", (85, 50, 10, 10))},
-        )
-        points = [(5, 5), (25, 85), (45, 5), (65, 5)]
-        for return_after in (None, 0, 1, 2, 'every'):
-            with self.subTest(return_after=return_after):
-                self.image = stages[0]
-                self.context.run_recognition.reset_mock()
-                self.controller.post_click.reset_mock()
-                attempts = 0
-
-                def change_scene(x, y):
-                    nonlocal attempts
-                    index = points.index((x, y))
-                    if index == 0:
-                        attempts += 1
-                    if (return_after == index and attempts == 1) or (return_after == 'every' and index == 2):
-                        self.image = stages[0]
-                    else:
-                        self.image = stages[index + 1] if index < 3 else {}
-                    return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
-
-                self.controller.post_click.side_effect = change_scene
-                shop = LabyrinthShop()
-                shop.context = self.context
-                shop.blocked = None
-                with patch.object(shop, "_handle_network_popup", return_value=None):
-                    self.assertEqual(shop.select_region(), return_after != 'every')
-                if return_after is None:
-                    expected = points
-                    self.assertNotIn("HomeFlag", [entry.args[0] for entry in self.context.run_recognition.call_args_list])
-                elif return_after == 'every':
-                    expected = points[:3] * 3
-                    self.assertIn("重进迷宫超过上限", shop.blocked)
-                else:
-                    expected = points[:return_after + 1] + points
-                self.assertEqual(self.controller.post_click.call_args_list, [call(*point) for point in expected])
-
     def test_labyrinth_failed_start_click_does_not_mark_entered(self):
         from labyrinth_shop_action import LabyrinthShop
 

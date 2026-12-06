@@ -25,16 +25,6 @@
         "recognition": {"type": "OCR", "param": {"roi": [1620, 390, 290, 270], "expected": "^战斗$"}},
         "action": "DoNothing"
     },
-    "OCR_ArenaPvpHomeNoFlags": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [660, 0, 240, 95],
-                "expected": "^\\s*(?:旗帜\\s*[:：]?\\s*0|(?:旗帜\\s*[:：]?\\s*)?0\\s*[/／]\\s*5(?:\\s*\\d{1,3}(?:[,，]\\d{3})+)?)\\s*$"
-            }
-        },
-        "action": "DoNothing"
-    },
     "OCR_ArenaPvpBattleMenu": {
         "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
         "action": "DoNothing"

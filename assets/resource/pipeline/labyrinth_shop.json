@@ -1,16 +1,25 @@
 {
-    // 迷宫商店入口与各阶段的界面识别。
+    // 迷宫商店：先验证大厅到迷宫列表的导航，再接入购买流程。
     "LabyrinthShop": {
-        "action": {"type": "Custom", "param": {"custom_action": "labyrinth_shop_core"}},
-        "pre_delay": 0
+        "action": "DoNothing",
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthSelectRegion", "LabyrinthOpenCastle", "LabyrinthOpenCard", "LabyrinthOpenBattle"],
+        "timeout": 8000
     },
     "LabyrinthOpenBattle": {
         "recognition": {"type": "And", "param": {"all_of": ["Find_DailyHome", "OCR_AltarHomeBattle"], "box_index": 1}},
-        "action": "DoNothing"
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 0,
+        "rate_limit": 120,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthOpenCard"],
+        "timeout": 8000
     },
     "LabyrinthOpenCard": {
         "recognition": {"type": "And", "param": {"all_of": ["OCR_AltarBattleMenu", "OCR_LabyrinthCard"], "box_index": 1}},
-        "action": "DoNothing"
+        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}},
+        "post_delay": 0,
+        "rate_limit": 120,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthOpenCastle"],
+        "timeout": 10000
     },
     "OCR_LabyrinthCard": {
         "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^迷宫$"}},
@@ -23,7 +32,11 @@
     },
     "LabyrinthOpenCastle": {
         "recognition": {"type": "And", "param": {"all_of": ["OCR_LabyrinthList", "OCR_LabyrinthCastle"], "box_index": 1}},
-        "action": "DoNothing"
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 0,
+        "rate_limit": 120,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthSelectRegion"],
+        "timeout": 10000
     },
     "OCR_LabyrinthCastle": {
         "recognition": {"type": "OCR", "param": {"roi": [1500, 180, 410, 850], "expected": "混乱的提雷尔城"}},
@@ -35,8 +48,9 @@
         "timeout": 10000
     },
     "LabyrinthSelectRegion": {
-        "recognition": {"type": "And", "param": {"all_of": ["OCR_LabyrinthDetail"]}},
-        "action": "DoNothing"
+        "recognition": {"type": "OCR", "param": {"roi": [1350, 900, 570, 180], "expected": "选择队伍"}},
+        "action": {"type": "Custom", "param": {"custom_action": "labyrinth_shop_core"}},
+        "timeout": 10000
     },
     "OCR_LabyrinthRegion1": {
         "recognition": {"type": "OCR", "param": {"roi": [990, 320, 400, 420], "expected": "^1\\s*区域$"}},
