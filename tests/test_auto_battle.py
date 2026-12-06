@@ -194,6 +194,31 @@ class AutoBattleGuardTests(unittest.TestCase):
         self.click_box.assert_not_called()
         self.assertEqual(self.find_off_box.call_count, 2)
 
+    def test_single_transient_miss_does_not_reset_off_observation(self):
+        self.step(0.0)
+        self.find_off_box.return_value = None
+        self.step(0.10, self.dark)
+        self.find_off_box.return_value = self.box
+        self.step(0.25)
+        self.click_box.assert_called_once_with(self.box)
+
+    def test_two_consecutive_misses_or_stale_miss_reset_off_candidate(self):
+        self.step(0.0)
+        self.find_off_box.return_value = None
+        self.step(0.10, self.dark)
+        self.step(0.20, self.dark)
+        self.find_off_box.return_value = self.box
+        self.step(0.30)
+        self.click_box.assert_not_called()
+        # 单帧漏检发生在 1.5s 之后时也会重置，防止拿陈旧观察配对。
+        self.find_off_box.return_value = None
+        self.step(2.0, self.dark)
+        self.find_off_box.return_value = self.box
+        self.step(2.1)
+        self.click_box.assert_not_called()
+        self.step(2.3)
+        self.click_box.assert_called_once_with(self.box)
+
 
 class ArenaChallengeTests(unittest.TestCase):
     def setUp(self):
