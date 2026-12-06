@@ -528,9 +528,11 @@ class WorldBossCore(CustomAction):
             blocked = frame.visible("OCR_WorldBossStaminaBlocked")
             rank_up = frame.visible("OCR_AccountRankUp")
             home = not (exit_popup or blocked or rank_up) and frame.visible("HomeFlag")
-            scene = "OCR_WorldBossStaminaBlocked" if blocked else (
-                "OCR_AccountRankUp" if rank_up else self._returnable_scene(context, frame)
-            )
+            scene = None
+            if not (exit_popup or home):
+                scene = "OCR_WorldBossStaminaBlocked" if blocked else (
+                    "OCR_AccountRankUp" if rank_up else self._returnable_scene(context, frame)
+                )
             net_state = frame.recover(gate, bool(exit_popup or home or scene))
             if net_state in (RecoveryStatus.FAILED, RecoveryStatus.STOPPED):
                 return False

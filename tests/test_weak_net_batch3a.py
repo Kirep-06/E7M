@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
 import battle_common
@@ -21,7 +23,7 @@ from battle_common import (
 from hunt_action import HuntCore, HuntPreparation
 from rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
 from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
-from weak_net import ActionOutcome, FrameSession, OperationStatus, RecoveryStatus
+from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryStatus
 
 
 class BattleWeakNetworkTests(unittest.TestCase):
@@ -267,6 +269,15 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertTrue(stale.click(node))
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
         self.assertEqual(clicks[node], self.now)
+
+    def test_world_boss_home_stops_scene_recognition_after_popup_checks(self):
+        self.image = {"HomeFlag": True}
+        self.assertTrue(world_boss_action.WorldBossCore()._back_to_home(self.context))
+        self.assertEqual([entry.args[0] for entry in self.context.run_recognition.call_args_list], [
+            "OCR_WorldBossExitGamePopup", "OCR_WorldBossStaminaBlocked", "OCR_AccountRankUp", "HomeFlag",
+        ])
+        self.controller.post_click.assert_not_called()
+        self.controller.post_click_key.assert_not_called()
 
     def test_world_boss_return_defers_popup_close_without_sending_back(self):
         self.image = {"OCR_WorldBossStaminaBlocked": True, "OCR_WorldBossPurchaseCancel": True}
@@ -1090,6 +1101,48 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertIs(result_frame.image, settlement)
         self.assertIn((35, 5), [c.args for c in self.controller.post_click.call_args_list])
 
+    def test_round_transition_backoff_resets_on_change_pending_and_non_array(self):
+        dark = np.zeros((64, 64, 3), dtype=np.uint8)
+        light = np.full_like(dark, 255)
+        images = [light, light, light, dark, dark, dark, dark, dark, {}, {}, {}]
+        intervals = []
+        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
+        self.context.run_recognition.side_effect = None
+        self.context.run_recognition.return_value = None
+
+        def frames(seconds, interval, **kwargs):
+            for i, pixels in enumerate(images):
+                self.image = pixels
+                if i == 6:
+                    self.ui.pending = PendingOperation("开战")
+                if i == 8:
+                    self.ui.pending = None
+                yield self.ui.screen.capture()
+                intervals.append(interval())
+
+        with patch.object(self.ui, "frames", side_effect=frames), self.assertRaisesRegex(BattleError, "结算超时"):
+            battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
+        self.assertEqual(intervals, [0.35, 0.35, 0.7, 0.35, 0.35, 0.7, 0.35, 0.35, 0.35, 0.35, 0.35])
+
+    def test_pause_on_first_battle_frame_checks_blockers_only_while_pending(self):
+        blockers = ["OCR_BattleBagFull", "OCR_BattleStaminaPopup"]
+        for kind in (None, "开战", "补体"):
+            with self.subTest(kind=kind):
+                self.ui.pending = PendingOperation(kind) if kind else None
+                battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
+                opening = {"Find_BattlePauseIcon": True}
+                result = {"OCR_BattleGoLobby": True, "OCR_BattleClearBanner": "CLEAR"}
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter([opening, result])
+                self.context.run_recognition.reset_mock()
+                count, frame = battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
+                self.assertEqual(count, 1)
+                self.assertIs(frame.image, result)
+                checks = self.context.run_recognition.call_args_list
+                self.assertEqual([c.args[0] for c in checks if c.args[1] is opening and c.args[0] in blockers],
+                                 blockers if kind else [])
+                self.assertNotIn("OCR_BattleClearBanner", [c.args[0] for c in checks if c.args[1] is result])
+                self.controller.post_click.assert_not_called()
+
     def test_repeated_battle_skips_hot_path_ocr_and_detects_settlement(self):
         for pause_on_result in (False, True):
             with self.subTest(pause_on_result=pause_on_result):
@@ -1120,6 +1173,9 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 )
                 overlay_nodes = {entry.args[0] for entry in checked if entry.args[1] is overlay_check}
                 self.assertIn("OCR_BattleClearBanner", overlay_nodes)
+                ordered = [entry.args[0] for entry in checked if entry.args[1] is overlay_check]
+                for button in ("OCR_BattleRetry", "OCR_BattleGoLobby", "OCR_BattleResultConfirm"):
+                    self.assertLess(ordered.index(button), ordered.index("OCR_BattleClearBanner"))
                 self.assertTrue(overlay_nodes.isdisjoint((
                     "HomeFlag", "OCR_BattleBagFull",
                     "OCR_BattleStaminaPopup", "OCR_AccountRankUp", "OCR_BattleSettlement",

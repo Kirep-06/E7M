@@ -2,6 +2,7 @@ import re
 import time
 from dataclasses import dataclass
 
+import numpy as np
 from maa.context import Context
 
 from agent_common import KEY_BACK
@@ -143,11 +144,11 @@ class BattleSession:
                 result = (
                     self.recognize("OCR_BattleRetry", image)
                     or self.recognize("OCR_BattleGoLobby", image)
-                    or (
-                        self.recognize("OCR_BattleResultTitle", image)
-                        and self.recognize("OCR_BattleResultConfirm", image)
-                    )
                 )
+                if not result:
+                    confirm = self.recognize("OCR_BattleResultConfirm", image)
+                    if confirm and self.recognize("OCR_BattleResultTitle", image):
+                        result = confirm
                 if not result and not self._has_pipeline_node(node):
                     raw = self.screen.recognize(image, node)
                     result = raw if raw and raw.hit else None
@@ -568,6 +569,34 @@ class RepeatedBattle:
         ]
         expected.extend(retry_prepare_nodes)
         stable_battle = False
+        poll_frame = previous_sample = None
+        similar_frames = 0
+
+        def poll_phase():
+            return in_battle, settlement_seen, resume_launch, self.ui.pending is not None
+
+        def poll_interval():
+            nonlocal poll_frame, previous_sample, similar_frames
+            frame, poll_frame = poll_frame, None
+            if (frame is None or self.ui.pending is not None or frame_phase != poll_phase()
+                    or frame.generation != self.ui.screen.generation):
+                previous_sample, similar_frames = None, 0
+                return 0.35
+            if stable_battle:
+                previous_sample, similar_frames = None, 0
+                return 1.0
+            pixels = frame.image
+            if not isinstance(pixels, np.ndarray) or pixels.ndim < 2 or not pixels.size:
+                previous_sample, similar_frames = None, 0
+                return 0.35
+            sample = pixels[::32, ::32].astype(np.float32)
+            if (previous_sample is not None and previous_sample.shape == sample.shape
+                    and np.abs(sample - previous_sample).mean() <= 2.0):
+                similar_frames += 1
+            else:
+                similar_frames = 1
+            previous_sample = sample
+            return 0.7 if similar_frames >= 3 else 0.35
 
         def current_expected():
             if resume_launch:
@@ -582,7 +611,7 @@ class RepeatedBattle:
 
         for image in self.ui.frames(
             hard_timeout,
-            interval=lambda: 1.0 if stable_battle else 0.35,
+            interval=poll_interval,
             expected=current_expected,
         ):
             if self.ui.context.tasker.stopping:
@@ -590,6 +619,7 @@ class RepeatedBattle:
             now = time.monotonic()
             if now >= round_deadline:
                 break
+            poll_frame, frame_phase = image, poll_phase()
             pause_visible = bool(self.ui.recognize("Find_BattlePauseIcon", image))
             stable_battle = in_battle and pause_visible and self.ui.pending is None and not settlement_seen
             if not in_battle and now >= launch_deadline:
@@ -598,7 +628,8 @@ class RepeatedBattle:
             if not stable_battle and self.ui.recognize("HomeFlag", image):
                 raise BattleError("战斗中已返回主页，场次无法核对")
 
-            if not stable_battle and self.ui.recognize("OCR_BattleBagFull", image):
+            check_blockers = not pause_visible or self.ui.pending is not None
+            if check_blockers and self.ui.recognize("OCR_BattleBagFull", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
                 self._launch_blocked(image, "背包已满")
@@ -612,7 +643,7 @@ class RepeatedBattle:
                 round_deadline = min(hard_deadline, max(round_deadline, time.monotonic() + self.refill_extend_seconds))
                 continue
 
-            if not stable_battle and self.ui.recognize("OCR_BattleStaminaPopup", image):
+            if check_blockers and self.ui.recognize("OCR_BattleStaminaPopup", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
                 before_stamina = self._launch_blocked(image, "资源不足")
@@ -643,17 +674,18 @@ class RepeatedBattle:
             if in_battle and (not stable_battle or now >= next_overlay_check):
                 next_overlay_check = now + 2.5
                 prompt = None
-                banner = self.ui.recognize("OCR_BattleClearBanner", image)
-                if banner:
-                    label = getattr(banner.best_result, "text", "").upper().split()
-                    self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
-                    auto_battle.interrupt()
-                    prompt = "OCR_BattleClearBanner"
-                elif self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
+                if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
                     return 1, image
-                elif (self.ui.recognize("OCR_BattleResultTitle", image)
-                      and self.ui.recognize("OCR_BattleResultConfirm", image)):
+                if (self.ui.recognize("OCR_BattleResultConfirm", image)
+                        and self.ui.recognize("OCR_BattleResultTitle", image)):
                     prompt = "OCR_BattleResultConfirm"
+                else:
+                    banner = self.ui.recognize("OCR_BattleClearBanner", image)
+                    if banner:
+                        label = getattr(banner.best_result, "text", "").upper().split()
+                        self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
+                        auto_battle.interrupt()
+                        prompt = "OCR_BattleClearBanner"
                 if prompt:
                     if not settlement_seen:
                         # 看到结算后才将回流页加入后续帧的弱网判定。
