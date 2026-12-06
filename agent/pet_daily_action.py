@@ -135,12 +135,16 @@ class _PetDailyRun:
     def _care_has_cost(self, frame):
         return (
             self.screen.visible(frame, CARE_STIGMA_COST)
-            or self._text_result(frame, CARE_STIGMA_COST, r"^\s*[1-9１-９][0-9０-９]*\s*$")
+            or self._text_result(
+                frame,
+                CARE_STIGMA_COST,
+                r"^\s*(?:[1-9]|１|２|３|４|５|６|７|８|９)(?:[0-9]|０|１|２|３|４|５|６|７|８|９)*\s*$",
+            )
             or self._text_result(frame, CARE_CONFIRM, r"天空石|宠物玩具|雌蕊圣叶|消耗|购买")
         )
 
     def _care_free_result(self, frame):
-        return self._text_result(frame, CARE_CONFIRM, r"^(免费|免费\s*照顾|照顾\s*[（(]?免费[）)]?)$")
+        return self._text_result(frame, CARE_CONFIRM, r"^(免费|免费\s*照顾|照顾\s*(?:（|\()?免费(?:）|\))?)$")
 
     def _recheck_free(self, frame, *, care):
         if (self.screen.visible(frame, COST) or self._pending_disconnect(frame)

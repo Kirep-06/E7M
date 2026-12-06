@@ -429,6 +429,8 @@ class LabyrinthShop(CustomAction):
                 last_matched = now
                 if acted == 'pin' and now - last_action < 2.5:
                     continue
+                if acted == 'drag' and now - last_action < 0.45:
+                    continue
                 pin = f.box('Find_LabMapPinMerchant')
                 if pin:
                     x, y = int(pin[0] + pin[2] / 2 + 171), int(pin[1] + pin[3] / 2 - 159)

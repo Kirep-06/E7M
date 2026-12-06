@@ -93,13 +93,13 @@
         "action": "DoNothing"
     },
     "OCR_ArenaPvpFreeRefresh": {
-        "recognition": {"type": "OCR", "param": {"roi": [1160, 120, 340, 100], "expected": "^(?:免费|免费刷新|免费更新|刷新[（(]免费[）)])$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1160, 120, 340, 100], "expected": "^(?:免费|免费刷新|免费更新|刷新(?:（|\\()免费(?:）|\\)))$"}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpRefreshCooldown": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [1160, 120, 340, 100], "expected": "\\d{1,2}[:：]\\d{2}"}
+            "param": {"roi": [1160, 120, 340, 100], "expected": "\\d{1,2}(?::|：)\\d{2}"}
         },
         "action": "DoNothing"
     },

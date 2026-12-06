@@ -1250,6 +1250,39 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertIsNotNone(warn_pat.search("比我方队伍高出许多。"))
         self.assertIsNone(warn_pat.search("准备战斗"))
 
+        for path in sorted(root.glob("*.json")):
+            data = jsonc.loads(path.read_text(encoding="utf-8"))
+            stack = [data]
+            while stack:
+                item = stack.pop()
+                if isinstance(item, dict):
+                    expected = item.get("expected")
+                    if isinstance(expected, str):
+                        self.assertNotIn("\\u", expected, f"{path.name}: {expected}")
+                    elif isinstance(expected, list):
+                        for entry in expected:
+                            if isinstance(entry, str):
+                                self.assertNotIn("\\u", entry, f"{path.name}: {entry}")
+                    stack.extend(item.values())
+                elif isinstance(item, list):
+                    stack.extend(item)
+
+        daily_data = jsonc.loads((root / "daily_collect.json").read_text(encoding="utf-8"))
+        other_tab = re.compile(daily_data["OCR_DailyOtherSummonTab"]["recognition"]["param"]["expected"])
+        for text in ("神秘召唤", "月光召唤", "友情召唤"):
+            self.assertIsNotNone(other_tab.search(text), text)
+        free_quota = re.compile(daily_data["OCR_DailyFreeQuota"]["recognition"]["param"]["expected"])
+        for text in ("可免费召唤 1/1!", "可免费召唤１／１！"):
+            self.assertIsNotNone(free_quota.search(text), text)
+
+        pvp_data = jsonc.loads((root / "arena_pvp.json").read_text(encoding="utf-8"))
+        pvp_free = re.compile(pvp_data["OCR_ArenaPvpFreeRefresh"]["recognition"]["param"]["expected"])
+        for text in ("免费刷新", "刷新(免费)", "刷新（免费）"):
+            self.assertIsNotNone(pvp_free.search(text), text)
+        pvp_cd = re.compile(pvp_data["OCR_ArenaPvpRefreshCooldown"]["recognition"]["param"]["expected"])
+        for text in ("05:30", "5：30"):
+            self.assertIsNotNone(pvp_cd.search(text), text)
+
     def test_world_boss_rechecks_count_without_retrying_pending_start(self):
         lobby = {"OCR_WorldBossLobby": True, "OCR_WorldBossLobbyTitle": True}
         team = {"OCR_WorldBossStart": (20, 0, 10, 10), "OCR_WorldBossTeamsReady": True}

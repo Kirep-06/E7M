@@ -2582,6 +2582,7 @@ class DailyCollectCore(CustomAction):
                         break
                     raise _ControllerActionFailed("召唤页签上滑失败")
                 swipes += 1
+                time.sleep(0.45)
                 next_swipe = time.monotonic() + 0.35
                 continue
             time.sleep(0.15)

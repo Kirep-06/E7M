@@ -348,6 +348,7 @@ class AltarPreparation:
             ):
                 self._unavailable()
             self.ui.scroll_types(image, down=scrolls < 3, duration=400)
+            self.ui.sleep(0.45)
             scrolls += 1
 
         self._unavailable()
