@@ -48,7 +48,12 @@
             "type": "Custom",
             "param": {
                 "custom_action": "daily_shop_core",
-                "custom_action_param": {"buy_friendship_energy": true, "buy_friendship_flag": false, "buy_conquest_energy": true}
+                "custom_action_param": {
+                    "buy_daily_free": true,
+                    "buy_friendship_energy": true,
+                    "buy_friendship_flag": false,
+                    "buy_conquest_energy": true
+                }
             }
         },
         "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyCollectLabyrinthShop"],
