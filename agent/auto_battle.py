@@ -63,19 +63,21 @@ class AutoBattleGuard:
             return False
 
         box = find_off_box(image)
+        clock = time.monotonic if clock is None else clock
+        timestamp = captured_at if captured_at is not None else (clock() if now is None else now)
         if box is None:
-            self._previous_off = None
             self._misses += 1
             if self._has_glow(self._crop(image, self._icon_box)):
+                self._previous_off = None
                 self.confirmed_on = True
+            elif self._misses >= 2 or (self._previous_off is not None and timestamp - self._previous_off[2] > 1.5):
+                self._previous_off = None
             return False
 
         self._misses = 0
         self._icon_box = tuple(box)
         icon = self._crop(image, self.stability_box or self._icon_box)
         previous = self._previous_off
-        clock = time.monotonic if clock is None else clock
-        timestamp = captured_at if captured_at is not None else (clock() if now is None else now)
         if icon is None:
             self._previous_off = None
             return False
