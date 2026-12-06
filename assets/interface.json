@@ -448,7 +448,6 @@
                 {
                     "name": "食人魔",
                     "label": "食人魔",
-                    "description": "仅支持讨伐异界",
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
