@@ -228,17 +228,33 @@ class Batch3BTests(unittest.TestCase):
 
         shop = LabyrinthShop()
         dialog = Mock()
-        dialog.dialog_confirm.return_value = (20, 0, 10, 10)
-        dialog.words.return_value = ["目标商品", "100"]
+        dialog.buy_title.return_value = (800, 255, 100, 30)
+        dialog.dialog_cancel.return_value = (570, 732, 300, 76)
+        dialog.dialog_confirm.return_value = (905, 732, 444, 76)
+        recognized_text = [
+            ((740, 480, 190, 32), "下级装备强化石"),
+            ((960, 744, 240, 48), "19,800 购买"),
+        ]
+
+        def words(node, roi):
+            x, y, width, height = roi
+            return [
+                label for (left, top, w, h), label in recognized_text
+                if x <= left and y <= top and left + w <= x + width and top + h <= y + height
+            ]
+
+        dialog.words.side_effect = words
         self.transitions[(5, 5)] = ({}, True)
-        self.transitions[(25, 5)] = ({}, False)
+        self.transitions[(1127, 770)] = ({}, False)
         with patch.object(shop, "select_region", return_value=True), patch.object(
-            shop, "explore", side_effect=lambda: shop.purchase(None, (0, 0, 10, 10), "目标商品", 100, 200)
+            shop, "explore",
+            side_effect=lambda: shop.purchase(None, (0, 0, 10, 10), "下级装备强化石", 19_800, 30_000),
         ), patch("labyrinth_shop_action.frames", return_value=iter([dialog])), patch.object(shop, "exit_home") as home:
             self.assertFalse(shop.run(self.context, SimpleNamespace(custom_action_param={})))
+        dialog.words.assert_called_once_with("OCR_LabText", (560, 250, 800, 570))
         self.assertIs(shop.pending.status, OperationStatus.UNCERTAIN)
         self.assertIn("发送失败", shop.pending.evidence)
-        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(1127, 770)])
         home.assert_not_called()
 
     def test_arena_pending_start_does_not_click_network_retry(self):
@@ -419,6 +435,7 @@ class Batch3BTests(unittest.TestCase):
                 self.transitions[(15, 5)] = ({}, True)
                 with patch("labyrinth_shop_action.frames", return_value=iter([dialog])):
                     self.assertIsNone(shop.purchase(None, (0, 0, 10, 10), "目标商品", 100, 200))
+                dialog.words.assert_called_once_with("OCR_LabText", (560, 250, 800, 570))
                 self.assertIsNone(shop.pending)
                 self.assertIn("购买弹窗内容与目标不符", shop.blocked)
                 self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])

@@ -615,7 +615,7 @@ class LabyrinthShop(CustomAction):
             confirm = f.dialog_confirm()
             if title and cancel and confirm:
                 # 确认框内同帧同时核对商品名与完整金额，防止同价邻行或金额子串误放行。
-                dialog_text = ''.join(f.words('OCR_LabText', (560, 250, 800, 440)))
+                dialog_text = ''.join(f.words('OCR_LabText', (560, 250, 800, 570)))
                 name_matched = bool(name) and name in dialog_text
                 price_text = dialog_text.replace(name, '', 1) if name_matched else dialog_text
                 parsed_prices = {
