@@ -32,6 +32,13 @@
     "OCR_GuildLobbyEntry": {
         "recognition": {
             "type": "OCR",
+            "param": {"roi": [1510, 540, 235, 125], "expected": "^骑士团$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildLobbyEntryFallback": {
+        "recognition": {
+            "type": "OCR",
             "param": {"roi": [0, 95, 1920, 985], "expected": "^骑士团$"}
         },
         "action": "DoNothing"
@@ -94,7 +101,7 @@
                     {
                         "recognition": {
                             "type": "And",
-                            "param": {"all_of": ["OCR_GuildMembersEntry", "OCR_GuildMainMenu"]}
+                            "param": {"all_of": ["OCR_GuildHeader", "OCR_GuildMembersEntry", "OCR_GuildMainMenu"]}
                         }
                     }
                 ]
@@ -116,6 +123,13 @@
         "recognition": {
             "type": "OCR",
             "param": {"roi": [0, 230, 1920, 850], "expected": "^(骑士团团员|团员|骑士团成员|成员)$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildLegacyMainRows": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 230, 1920, 850], "expected": "^(骑士团团员|团员|骑士团成员|成员|援助|团员援助|每周任务|骑士团任务|骑士团商店|骑士团战)$"}
         },
         "action": "DoNothing"
     },
