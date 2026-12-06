@@ -33,7 +33,7 @@ HUNT_NAMES = {
     "golem": "魔像",
     "banshee": "报丧妖",
     "azimanak": "阿吉玛纳克",
-    "caides": "凯戴斯",
+    "caides": "卡戴斯",
 }
 
 DIFFICULTY_NAMES = {
