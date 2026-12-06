@@ -172,7 +172,6 @@ class RiftPreparation:
 
 
 class RiftRepeatedBattle(RepeatedBattle):
-    pet_toggle_blockers = (*RepeatedBattle.pet_toggle_blockers, "OCR_RiftResume", "OCR_RiftSetupRequired")
     round_timeout_per_run = 600
     resume_extend_seconds = 600
     max_resume_extensions = 2

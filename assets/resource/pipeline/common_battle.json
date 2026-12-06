@@ -148,16 +148,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_BattlePetOn": {
-        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:宠物)?(?:重复|连续)战斗\\s*[:：]?\\s*(?:已开启|已启用|开启中|启用中|ON)|(?:关闭|停用)(?:宠物)?(?:重复|连续)战斗)$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattlePetOff": {
-        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:宠物)?(?:重复|连续)战斗\\s*[:：]?\\s*(?:已关闭|已停用|未开启|未启用|OFF)|(?:开启|启用)(?:宠物)?(?:重复|连续)战斗)$"}},
-        "action": "DoNothing"
-    },
-
     "OCR_BattleWaveCounter": {
         "recognition": {"type": "OCR", "param": {"roi": [150, 0, 180, 65], "expected": "[1-9]\\s*/\\s*[1-9]"}},
         "action": "DoNothing"

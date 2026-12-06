@@ -285,11 +285,6 @@ class BattleSession:
 class RepeatedBattle:
     """调用方负责确认关卡和队伍准备页，底座负责开战、计数与结算。"""
 
-    pet_toggle_blockers = (
-        "OCR_BattleSpendDialog", "OCR_BattleStaminaPopup", "OCR_BattleBagFull",
-        "OCR_BattleExitPopup",
-        "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
-    )
     round_timeout_per_run = 600
     refill_extend_seconds = 600
     settlement_extend_seconds = 60
@@ -328,7 +323,6 @@ class RepeatedBattle:
                 raise BattleError("任务已停止")
             if retry_image is None:
                 image = prepare()
-                image = self._disable_pet_repeat(image)
                 launch_node = start_node
             else:
                 image = retry_image
@@ -429,31 +423,6 @@ class RepeatedBattle:
             node: {"recognition": {"type": "OCR", "param": {"roi": roi, "expected": expected}}},
         })
         return getattr(result.best_result, "text", "").strip() if result else ""
-
-    def _disable_pet_repeat(self, image):
-        # 进战前若游戏内已开启宠物重复战斗，自动关闭以免干扰逐场结算。
-        on = self.ui.recognize("OCR_BattlePetOn", image)
-        off = self.ui.recognize("OCR_BattlePetOff", image)
-        if on and not off:
-            return self._toggle_pet("OCR_BattlePetOn", "OCR_BattlePetOff", image)
-        return image
-
-    def _toggle_pet(self, current, target, image):
-        if not self.ui.click(current, image):
-            raise BattleError("未能点击宠物重复战斗开关")
-        last_click = time.monotonic()
-        retries = 0
-        for check in self.ui.frames(10, expected=(target,)):
-            self.ui.check_stopping()
-            if self.ui.recognize(target, check):
-                return check
-            if (retries < 2 and time.monotonic() - last_click >= 1.2
-                    and self.ui.recognize(current, check)
-                    and not any(self.ui.recognize(node, check) for node in self.pet_toggle_blockers)
-                    and self.ui.click(current, check)):
-                retries += 1
-                last_click = time.monotonic()
-        raise BattleError(f"等待界面超时：{target}")
 
     def _click_round_prompt(self, image, button, clicks):
         count, last_click = clicks.get(button, (0, float("-inf")))
