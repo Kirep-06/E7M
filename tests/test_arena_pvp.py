@@ -47,7 +47,7 @@ SELECT_OPPONENT = [(PLAYER_LIST, OPPONENT), (PLAYER_LIST, CHALLENGE), (START,)]
 
 class ArenaPvpOptionsTests(unittest.TestCase):
     def test_defaults_and_string_parameters(self):
-        self.assertEqual(ArenaPvpOptions.from_param(None), ArenaPvpOptions(5, True, 2, 2))
+        self.assertEqual(ArenaPvpOptions.from_param(None), ArenaPvpOptions(1, True, 2, 2))
         options = ArenaPvpOptions.from_param(
             '{"max_runs":"0","buy_flag_with_friendship":"False","max_refreshes":0,"max_losses":"1"}'
         )

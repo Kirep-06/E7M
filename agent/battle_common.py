@@ -101,7 +101,7 @@ class BattleOptions:
 
     @classmethod
     def from_param(cls, param: dict):
-        max_runs = int_param(param.get("max_runs", 10), "max_runs", 0)
+        max_runs = int_param(param.get("max_runs", 1), "max_runs", 0)
         refill_mode = str(param.get("refill_mode", "none")).strip().lower()
         if refill_mode not in ("none", "leif", "skystone"):
             raise ValueError("refill_mode 必须为 none、leif 或 skystone")

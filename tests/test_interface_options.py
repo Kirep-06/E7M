@@ -79,29 +79,29 @@ class InterfaceOptionsTests(unittest.TestCase):
 
         arena_param = merge_config_attach(ctx, {}, ARENA_PVP_CONFIG_NODES)
         arena_opt = ArenaPvpOptions.from_param(arena_param)
-        self.assertEqual(arena_opt.max_runs, 5)
+        self.assertEqual(arena_opt.max_runs, 1)
         self.assertTrue(arena_opt.buy_flag_with_friendship)
 
         hunt_param = merge_config_attach(ctx, {}, HUNT_CONFIG_NODES)
         self.assertIn(hunt_param["hunt_type"], HUNT_NAMES)
         self.assertEqual(resolve_hunt_difficulty(hunt_param), "讨伐地狱级")
-        self.assertEqual(BattleOptions.from_param(hunt_param).max_runs, 10)
+        self.assertEqual(BattleOptions.from_param(hunt_param).max_runs, 1)
 
         altar_param = merge_config_attach(ctx, {}, ALTAR_CONFIG_NODES)
         self.assertFalse(altar_param.keys() - ALTAR_PARAMS)
         self.assertIn(altar_param["altar_type"], ALTAR_NAMES)
         self.assertEqual(resolve_altar_difficulty(altar_param["difficulty"]), "地狱级")
-        self.assertEqual(BattleOptions.from_param(altar_param).max_runs, 10)
+        self.assertEqual(BattleOptions.from_param(altar_param).max_runs, 1)
 
         rift_param = merge_config_attach(ctx, {}, RIFT_CONFIG_NODES)
         self.assertFalse(rift_param.keys() - RIFT_PARAMS)
         self.assertIn(rift_param["difficulty"], RIFT_DIFFICULTIES)
-        self.assertEqual(BattleOptions.from_param(rift_param).max_runs, 10)
+        self.assertEqual(BattleOptions.from_param(rift_param).max_runs, 1)
 
         side_param = merge_config_attach(ctx, {}, SIDE_STORY_CONFIG_NODES)
         mode, options, return_only = parse_side_story_options(side_param)
         self.assertEqual(mode, "epilogue")
-        self.assertEqual(options.max_runs, 10)
+        self.assertEqual(options.max_runs, 1)
         self.assertFalse(return_only)
 
     def test_every_select_case_value_is_accepted_by_agent(self):

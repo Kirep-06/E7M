@@ -34,7 +34,7 @@ class ArenaPvpOptions:
         if unknown:
             raise ValueError(f"不支持的玩家对战参数：{', '.join(sorted(unknown))}")
         return cls(
-            int_param(param.get("max_runs", 5), "max_runs", 0),
+            int_param(param.get("max_runs", 1), "max_runs", 0),
             bool_param(param.get("buy_flag_with_friendship", True), "buy_flag_with_friendship"),
             int_param(param.get("max_refreshes", 2), "max_refreshes", 0),
             int_param(param.get("max_losses", 2), "max_losses", 1),

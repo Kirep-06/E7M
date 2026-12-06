@@ -764,7 +764,7 @@ class SecretShopCore(CustomAction):
 
     def run(self, context, argv):
         param = _parse_param(argv.custom_action_param)
-        limit = max(0, int(param.get("max_refresh", 100)))
+        limit = max(0, int(param.get("max_refresh", 1)))
         interval = 1 if limit <= 10 else max(1, int(param.get("progress_interval", 5)))
         reserve = _option(context, param, "SecretShopGoldReserveConfig", "min_gold_reserve", 0)
         if not re.fullmatch(r"[0-9]{1,12}", str(reserve)):

@@ -198,7 +198,7 @@
                     "name": "max_refresh",
                     "label": "刷新次数",
                     "description": "每次刷新消耗 3 天空石，填 0 只扫描当前货架，仍会按设置购买目标商品",
-                    "default": "100",
+                    "default": "1",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
@@ -306,7 +306,7 @@
                     "name": "max_runs",
                     "label": "最大场次",
                     "description": "最多挑战多少场（填 0 仅检查页面后返回）",
-                    "default": "5",
+                    "default": "1",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
@@ -492,7 +492,7 @@
                     "name": "max_runs",
                     "label": "最大场次",
                     "description": "填 0 时按 100 场保底上限执行",
-                    "default": "10",
+                    "default": "1",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
@@ -699,7 +699,7 @@
                     "name": "max_runs",
                     "label": "最大场次",
                     "description": "填 0 时按 100 场保底上限执行",
-                    "default": "10",
+                    "default": "1",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
@@ -832,7 +832,7 @@
                     "name": "max_runs",
                     "label": "最大场次",
                     "description": "填 0 时按 100 场保底上限执行",
-                    "default": "10",
+                    "default": "1",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
@@ -954,7 +954,7 @@
                     "name": "max_runs",
                     "label": "最大场次",
                     "description": "填 0 时按 100 场保底上限执行",
-                    "default": "10",
+                    "default": "1",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"

@@ -6,7 +6,7 @@
     "ArenaPvpNumericConfig": {
         "action": "DoNothing",
         "attach": {
-            "max_runs": 5,
+            "max_runs": 1,
             "max_refreshes": 2,
             "max_losses": 2
         }

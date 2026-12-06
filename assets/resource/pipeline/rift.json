@@ -100,7 +100,7 @@
     },
     "RiftMaxRunsConfig": {
         "action": "DoNothing",
-        "attach": {"max_runs": 10}
+        "attach": {"max_runs": 1}
     },
     "RiftRefillModeConfig": {
         "action": "DoNothing",
