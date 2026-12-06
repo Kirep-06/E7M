@@ -437,14 +437,18 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506)])
 
-    def test_guild_aid_skips_item_when_remaining_quota_is_insufficient(self):
+    def test_guild_aid_stops_after_first_member_when_remaining_quota_is_insufficient(self):
         guild, args, aid_page = self.prepare_guild_aid()
         aid_page["OCR_GuildAidPage"] = [
             ((471, 110, 169, 48), "资源支援"),
             ((1240, 140, 120, 35), "180/200"),
             ((1240, 100, 150, 35), "今日支援上限"),
         ]
-        aid_page["OCR_GuildAidSupport"] = ((1616, 470, 124, 42), "支援2个")
+        aid_page["OCR_GuildAidSupport"] = [
+            ((1616, 470, 124, 42), "支援2个"),
+            ((1616, 664, 124, 42), "支援2个"),
+            ((1616, 860, 124, 42), "支援2个"),
+        ]
         self.transitions[(1678, 491)] = lambda: (aid_page, True)
 
         self.assertTrue(guild.run(self.context, args))
