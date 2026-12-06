@@ -174,6 +174,9 @@ class RiftPreparation:
 
 class RiftRepeatedBattle(RepeatedBattle):
     pet_toggle_blockers = (*RepeatedBattle.pet_toggle_blockers, "OCR_RiftResume", "OCR_RiftSetupRequired")
+    round_timeout_per_run = 600
+    resume_extend_seconds = 600
+    max_resume_extensions = 2
 
     def _refill_launch_ready(self, image, launch_node):
         return (super()._refill_launch_ready(image, launch_node)
@@ -194,15 +197,22 @@ class RiftRepeatedBattle(RepeatedBattle):
         next_resume_check = 0.0
         reward_confirm_at = None
         prompt_clicks = {}
-        launch_deadline = time.monotonic() + 45
+        started_at = time.monotonic()
+        launch_deadline = started_at + 45
+        base_timeout = 45 + self.round_timeout_per_run * max(1, pet_limit)
+        hard_timeout = base_timeout + self.resume_extend_seconds * self.max_resume_extensions
+        round_deadline = started_at + base_timeout
+        hard_deadline = started_at + hard_timeout
 
         expected = ("Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
                     "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_RiftReady",
                     "OCR_RiftResume", "OCR_BattlePowerWarning", "OCR_BattleStaminaPopup",
                     "OCR_BattleBagFull", "OCR_AccountRankUp")
-        for image in self.ui.frames(45 + 300 * max(1, pet_limit), interval=0.8, expected=expected):
+        for image in self.ui.frames(hard_timeout, interval=0.8, expected=expected):
             self.ui.check_stopping()
             now = time.monotonic()
+            if now >= round_deadline:
+                break
             pause_visible = self.ui.recognize("Find_BattlePauseIcon", image)
 
             # 稳定战斗进行中（暂停图标可见且无待核实开战）：跳过无关外围弹窗 OCR，大幅降低单帧耗时。
@@ -281,6 +291,7 @@ class RiftRepeatedBattle(RepeatedBattle):
                         self._resolve_pending(OperationStatus.CONFIRMED, "已进入龟裂续打界面")
                         self._launch("OCR_RiftResume", image)
                         launch_deadline = now + 45
+                        round_deadline = min(hard_deadline, max(round_deadline, now + self.resume_extend_seconds))
                         print("[Rift] 继续当前龟裂战斗")
                     pending_launch = False
                     launch_candidate = None

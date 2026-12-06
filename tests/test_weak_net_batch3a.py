@@ -728,6 +728,65 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertIsNone(ui.pending)
         self.assertIsNotNone(ui.recognize("OCR_BattleRetry", result_frame))
 
+    def test_rift_wait_round_allows_ten_minute_battle_and_times_out_after_base_window(self):
+        ui = RiftSession(self.context)
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
+        battle_frame = {"Find_BattlePauseIcon": True}
+        settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_RiftCompleteTitle": True}
+        self.transitions[(10, 5)] = (battle_frame, True)
+        battle._launch("OCR_RiftTeamStart", ui.frame("OCR_RiftTeamStart"))
+        frames = ui.frames
+        start_now = self.now
+
+        def observe(*args, **kwargs):
+            for frame in frames(*args, **kwargs):
+                yield frame
+                if self.now - start_now >= 400:
+                    self.image = settlement
+
+        with patch.object(ui, "frames", side_effect=observe):
+            count, result_frame = battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+        self.assertEqual(count, 1)
+        self.assertIs(result_frame.image, settlement)
+
+        # 未触发续打且持续超过基础 645s 上限时应超时退出
+        self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
+        battle._launch("OCR_RiftTeamStart", ui.frame("OCR_RiftTeamStart"))
+        with self.assertRaisesRegex(BattleError, "等待龟裂战斗结算超时"):
+            battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+
+    def test_rift_resume_extends_round_timeout_with_hard_cap(self):
+        ui = RiftSession(self.context)
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
+        battle_frame = {"Find_BattlePauseIcon": True}
+        resume_frame = {"OCR_RiftResume": (30, 0, 10, 10)}
+        settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_RiftCompleteTitle": True}
+        self.transitions[(10, 5)] = (battle_frame, True)
+        self.transitions[(35, 5)] = (battle_frame, True)
+        battle._launch("OCR_RiftTeamStart", ui.frame("OCR_RiftTeamStart"))
+        frames = ui.frames
+        start_now = self.now
+        resumed = False
+
+        def observe(*args, **kwargs):
+            nonlocal resumed
+            for frame in frames(*args, **kwargs):
+                yield frame
+                elapsed = self.now - start_now
+                if not resumed and elapsed >= 500:
+                    resumed = True
+                    self.image = resume_frame
+                elif resumed and elapsed >= 900:
+                    self.image = settlement
+
+        with patch.object(ui, "frames", side_effect=observe):
+            count, result_frame = battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+        self.assertEqual(count, 1)
+        self.assertIs(result_frame.image, settlement)
+        self.assertIn((35, 5), [c.args for c in self.controller.post_click.call_args_list])
+
     def test_repeated_battle_dismisses_account_rank_up_before_settlement(self):
         battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True, False))
         self.image = {"OCR_HuntStartButton": (5, 0, 10, 10)}
