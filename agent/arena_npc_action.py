@@ -68,12 +68,7 @@ class ArenaCore(CustomAction):
                 print(self.pending.log())
 
     def _frames(self, timeout, interval=0.15):
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline and not self.screen.context.tasker.stopping:
-            frame = self.screen.capture()
-            if self.screen.is_current(frame):
-                yield frame
-            time.sleep(interval() if callable(interval) else interval)
+        yield from self.screen.poll_frames(timeout, interval)
 
     def _visible(self, frame, node):
         return self.screen.visible(frame, node)

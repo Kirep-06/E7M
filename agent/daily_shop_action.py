@@ -99,13 +99,8 @@ class _ShopFrame:
         return cv2.resize(self.frame.image[220:970, 460:1900], (144, 75), interpolation=cv2.INTER_AREA)
 
 def _frames(screen, timeout):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and not screen.context.tasker.stopping:
-        frame = screen.capture()
-        if screen.is_current(frame) and not screen.context.tasker.stopping:
-            yield _ShopFrame(screen, frame)
-        if not screen.context.tasker.stopping:
-            time.sleep(POLL_INTERVAL)
+    for frame in screen.poll_frames(timeout, POLL_INTERVAL, check_stop_after_capture=True):
+        yield _ShopFrame(screen, frame)
 
 def _card(frame, name, row, limit, price_limit=None):
     # 售罄商品移到列表末尾，可能换行。
