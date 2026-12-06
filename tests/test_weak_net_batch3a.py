@@ -1305,14 +1305,22 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     return self.image
 
                 self.controller.post_screencap.return_value.wait.return_value.get.side_effect = get_frame
-                with patch.object(world_boss_action, "recover_battle_network") as probe:
+                def back_home(_key):
+                    self.image = {"HomeFlag": True}
+                    return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+                with (
+                    patch.object(world_boss_action, "recover_battle_network") as probe,
+                    patch.object(self.controller, "post_click_key", side_effect=back_home) as back,
+                ):
                     self.assertEqual(world_boss_action.WorldBossCore().run(
                         self.context, SimpleNamespace(custom_action_param={"max_battles": 1}),
                     ), succeeds)
                 probe.assert_not_called()
                 positions = [call.args for call in self.controller.post_click.call_args_list]
                 self.assertEqual(positions, [(15, 5), (25, 5), (55, 50)] if succeeds else [(15, 5), (25, 5)])
-                self.controller.post_click_key.assert_not_called()
+                self.assertEqual(back.call_args_list, [] if succeeds else [call(KEY_BACK)])
+                self.assertTrue(self.image.get("HomeFlag"))
 
     def test_world_boss_retries_swallowed_challenge_after_returning_to_lobby(self):
         lobby = {

@@ -16,6 +16,7 @@ from agent_common import (
     _parse_param,
     _recognition_box,
     _sent,
+    safe_return_home,
 )
 from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
 from weak_net import ActionOutcome, PendingOperation
@@ -40,6 +41,8 @@ class DailyCollectCore(CustomAction):
         self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = _NetGuard(min_interval=2.5)
         self._summon_pending = None
+        self._summon_dispatch_uncertain = False
+        self._summon_cost_prompt = False
         self._summon_exit_ready_at = 0.0
         steps = (
             ("do_free_summon", "免费圣约召唤", self._free_summon, True),
@@ -49,6 +52,7 @@ class DailyCollectCore(CustomAction):
         )
         reentries = 0
         max_reentries = 2
+        succeeded = controller_failed = False
 
         try:
             for option, name, collect, check_summon_back in steps:
@@ -77,18 +81,26 @@ class DailyCollectCore(CustomAction):
                             print(f"[DailyCollect] 断线重进超过上限({max_reentries})，中止任务")
                             return False
                         print(f"[DailyCollect] 断线重连已回大厅，重新检查{name}({reentries}/{max_reentries})")
+            succeeded = not context.tasker.stopping
+            return succeeded
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
+            controller_failed = isinstance(exc, _ControllerActionFailed)
             if self._summon_pending is not None:
                 print(self._summon_pending.log())
             print(f"[DailyCollect] 页面恢复或操作失败：{exc}")
             return False
         finally:
+            unverified_dispatch = self._summon_pending is not None and self._summon_dispatch_uncertain
+            if not succeeded and not (controller_failed or unverified_dispatch) and not context.tasker.stopping:
+                if self._summon_cost_prompt:
+                    safe_return_home(context, max_steps=0)
+                else:
+                    safe_return_home(context)
             if getattr(self, "_frames", None) is not None:
                 self._frames.clear()
             self._frames = None
             self._net_guard = None
             gc.collect()
-        return not context.tasker.stopping
 
     def _wait_for(self, context: Context, node: str, timeout: float, *, click=False):
         recognize = lambda frame, node: _sent(self._frames.dispatch_node(frame, node)) if click else self._frames.visible(frame, node)
@@ -158,6 +170,7 @@ class DailyCollectCore(CustomAction):
                                 kind="免费召唤", target=tuple(box), before="已识别免费单抽",
                                 phase="等待召唤结果",
                             )
+                            self._summon_dispatch_uncertain = outcome is ActionOutcome.UNCERTAIN
                             return self._finish_summon(context), True
             else:
                 previous = None
@@ -250,6 +263,7 @@ class DailyCollectCore(CustomAction):
             frame = self._frames.capture()
             awaiting_free = not confirmed and not in_anim
             if awaiting_free and self._frames.visible(frame, "OCR_DailySummonCost"):
+                self._summon_cost_prompt = True
                 return "出现消耗提示，停止召唤"
             if awaiting_free and self._frames.visible(frame, "OCR_DailyFreeSummonPrompt"):
                 self._summon_pending = None
@@ -259,8 +273,10 @@ class DailyCollectCore(CustomAction):
                         if self._free_summon_confirm_allowed(fresh):
                             return _recognition_box(self._frames.recognize(fresh, "OCR_DailyDialogConfirm"))
 
-                    if self._frames.dispatch_box(frame, box, reverify=reverify) is ActionOutcome.DEFERRED:
+                    outcome = self._frames.dispatch_box(frame, box, reverify=reverify)
+                    if outcome is ActionOutcome.DEFERRED:
                         return "当前画面无法复核免费确认，停止召唤"
+                    self._summon_dispatch_uncertain = outcome is ActionOutcome.UNCERTAIN
                     confirmed = True
                     self._summon_pending = operation
                     miss_since = time.monotonic()

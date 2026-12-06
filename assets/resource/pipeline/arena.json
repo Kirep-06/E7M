@@ -204,9 +204,19 @@
     },
 
     "ArenaNavError": {
-        "action": "StopTask",
+        "action": "DoNothing",
+        "next": ["ArenaNavReturnHome"],
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">竞技场导航失败,请确认已在大厅主页后重试</span>"
+        }
+    },
+    "ArenaNavReturnHome": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "safe_return_home",
+                "custom_action_param": {"fail_after_return": true, "blocked_nodes": ["Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"]}
+            }
         }
     },
 

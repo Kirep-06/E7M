@@ -203,8 +203,18 @@
     },
     "WorldBossNavigationError": {
         "action": "DoNothing",
+        "next": ["WorldBossNavReturnHome"],
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">未找到世界首领入口，请检查大厅、骑士团或战场界面</span>"
+        }
+    },
+    "WorldBossNavReturnHome": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "safe_return_home",
+                "custom_action_param": {"fail_after_return": true}
+            }
         }
     },
     "WorldBossCoreError": {

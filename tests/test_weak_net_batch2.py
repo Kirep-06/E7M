@@ -213,9 +213,9 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertIs(guild._aid_pending.status, OperationStatus.UNCERTAIN)
         self.assertEqual(guild._aid_pending.before["按钮"], "捐赠")
         self.assertEqual(guild._aid_pending.evidence["按钮"], "捐赠")
-        self.assertIs(self.screen, aid_page)
+        self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1530, 310)])
-        self.controller.post_click_key.assert_not_called()
+        self.controller.post_click_key.assert_called_once_with(KEY_BACK)
 
     def test_guild_uses_support_confirmation_once(self):
         guild, args, aid_page = self.prepare_guild_aid()
@@ -403,6 +403,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertIs(daily._summon_pending.status, OperationStatus.UNCERTAIN)
         self.assertIs(self.screen, cost)
         self.assertEqual(self.controller.post_click.call_count, 3)
+        self.controller.post_click_key.assert_not_called()
 
     def test_stale_free_summon_confirmation_rejects_paid_prompt(self):
         self.prepare_summon({

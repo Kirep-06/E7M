@@ -6,8 +6,8 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 from maa.define import RecognitionDetail
 
-from battle_common import BattleError, recover_battle_network
-from agent_common import KEY_BACK, _parse_param
+from battle_common import recover_battle_network
+from agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
 _POLL_INTERVAL = 0.18
@@ -118,7 +118,7 @@ class _Frame:
             return False
         self.click_times[key] = self.screen.clock()
         if outcome is ActionOutcome.UNCERTAIN:
-            raise BattleError("世界首领点击结果不明")
+            raise _ControllerActionFailed("世界首领点击结果不明")
         return True
 
 
@@ -151,17 +151,23 @@ class WorldBossCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         if context.tasker.stopping:
             return False
-        options = _parse_param(argv.custom_action_param)
-        max_battles = options.get("max_battles", 2)
-        if type(max_battles) is not int or not 1 <= max_battles <= 2:
-            print("[世界首领] 挑战上限必须为 1 或 2")
-            return False
+        succeeded = controller_failed = False
         try:
-            return (self._run_daily(context, max_battles)
-                    and self._back_to_home(context) and not context.tasker.stopping)
+            options = _parse_param(argv.custom_action_param)
+            max_battles = options.get("max_battles", 2)
+            if type(max_battles) is not int or not 1 <= max_battles <= 2:
+                print("[世界首领] 挑战上限必须为 1 或 2")
+                return False
+            succeeded = (self._run_daily(context, max_battles)
+                         and self._back_to_home(context) and not context.tasker.stopping)
+            return succeeded
         except RuntimeError as error:
+            controller_failed = isinstance(error, _ControllerActionFailed)
             print(f"[世界首领] {error}")
             return False
+        finally:
+            if not succeeded and not controller_failed and not context.tasker.stopping:
+                safe_return_home(context)
 
     def _run_daily(self, context: Context, max_battles: int) -> bool:
         phase = "init"
@@ -175,7 +181,7 @@ class WorldBossCore(CustomAction):
         click_times: dict[str, float] = {}
         setup_clicks: dict[str, int] = {}
         deadline = time.monotonic() + 15.0
-        screen = FrameSession(context, BattleError)
+        screen = FrameSession(context, _ControllerActionFailed)
         gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
         next_poll = time.monotonic()
 
@@ -414,7 +420,7 @@ class WorldBossCore(CustomAction):
                         check.visible("OCR_WorldBossTeamsReady") and not check.visible("OCR_WorldBossStaminaBlocked")
                     )):
                         continue
-                except BattleError as error:
+                except _ControllerActionFailed as error:
                     operation.evidence["发送失败"] = str(error)
                 pending_start = operation
                 count_unverified = True
@@ -503,7 +509,7 @@ class WorldBossCore(CustomAction):
         retry_back = next_poll
         last_scene = None
         click_times: dict[str, float] = {}
-        screen = FrameSession(context, BattleError)
+        screen = FrameSession(context, _ControllerActionFailed)
         gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
 
         while time.monotonic() < deadline:
@@ -575,7 +581,7 @@ class WorldBossCore(CustomAction):
                 if outcome is ActionOutcome.DEFERRED:
                     continue
                 if outcome is ActionOutcome.UNCERTAIN:
-                    raise BattleError("世界首领返回操作结果不明")
+                    raise _ControllerActionFailed("世界首领返回操作结果不明")
                 cooldown = 2.5
             last_scene = scene
             sent_at = screen.clock()
