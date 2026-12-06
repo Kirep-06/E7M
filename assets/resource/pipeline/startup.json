@@ -1,11 +1,58 @@
 {
     // ============================================================
-    // 主页检测（右侧常驻入口小 ROI OCR 组合判定）
-    //   1) 右上固定区域命中 "Episode"（永无红点/角标、跨背景稳定）
-    //   2) 右中下固定区域命中 "竞技场" / "召唤" / "商店" 任一（容错单个漏识）
-    //   双条件同时命中才认定在大厅，兼顾防误判与防漏判
+    // 全局跨语种纯图标基础节点（零文字、低开销）
     // ============================================================
-    "HomeFlag": {
+    "Find_CommonBackArrow": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [0, 0, 120, 100],
+                "template": ["common/back_arrow.png"],
+                "threshold": 0.8
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_CommonTopMail": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [1630, 0, 120, 100],
+                "template": ["common/top_mail.png"],
+                "threshold": 0.8
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_HomeSanctuaryIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [20, 180, 130, 120],
+                "template": ["common/home_sanctuary.png"],
+                "threshold": 0.78
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_HomeSecretShopIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [20, 410, 130, 120],
+                "template": ["common/home_secret_shop.png"],
+                "threshold": 0.78
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    // ============================================================
+    // 主页检测（纯图标快路径优先 + 右侧常驻入口 OCR 兜底）
+    //   1) 优先匹配大厅专属双图标（圣域城堡 + 秘密商店问号），命中即短路返回
+    //   2) 未命中时回退至右侧 "Episode" + 入口文字 OCR，兼容特殊大厅背景
+    // ============================================================
+    "HomeFlag_OCR": {
         "recognition": {
             "type": "And",
             "param": {
@@ -28,6 +75,28 @@
                             }
                         }
                     }
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "HomeFlag": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {
+                                "all_of": [
+                                    "Find_HomeSanctuaryIcon",
+                                    "Find_HomeSecretShopIcon"
+                                ]
+                            }
+                        }
+                    },
+                    "HomeFlag_OCR"
                 ]
             }
         },

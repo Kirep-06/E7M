@@ -282,7 +282,20 @@
     },
 
     "OCR_AltarQuickBattle": {
-        "recognition": {"type": "OCR", "param": {"roi": [1420, 930, 400, 120], "expected": "^快速战斗$"}},
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "Find_BattleQuickOn",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {"roi": [1420, 930, 400, 120], "expected": "^快速战斗$"}
+                        }
+                    }
+                ]
+            }
+        },
         "action": "DoNothing"
     },
 

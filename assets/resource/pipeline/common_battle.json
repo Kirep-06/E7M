@@ -74,8 +74,53 @@
         "action": "DoNothing"
     },
 
-    "OCR_BattleRetry": {
+    "Find_BattleLeaveArrow": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {"roi": [20, 930, 130, 120], "template": ["battle/leave_arrow.png"], "threshold": 0.8}
+        },
+        "action": "DoNothing"
+    },
+
+    "Find_BattleRetryStamina": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {"roi": [1450, 930, 130, 120], "template": ["battle/retry_stamina.png"], "threshold": 0.8}
+        },
+        "action": "DoNothing"
+    },
+
+    "Find_BattleQuickOn": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {"roi": [1780, 930, 130, 130], "template": ["battle/quick_battle_on.png"], "threshold": 0.82}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleRetry_Text": {
         "recognition": {"type": "OCR", "param": {"roi": [1480, 920, 420, 140], "expected": "^(重新进行|再试一次|再来一次|再次挑战|重新挑战|再次战斗)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleRetry": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {
+                                "all_of": ["Find_BattleLeaveArrow", "Find_BattleRetryStamina"],
+                                "box_index": 1
+                            }
+                        }
+                    },
+                    "OCR_BattleRetry_Text"
+                ]
+            }
+        },
         "action": "DoNothing"
     },
 
