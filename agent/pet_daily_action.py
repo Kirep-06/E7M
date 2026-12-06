@@ -1,6 +1,7 @@
 import re
 import time
 
+import cv2
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
@@ -43,6 +44,11 @@ EXIT_PROMPT = "OCR_PetDailyExitPrompt"
 
 # 大厅右上角四格快捷菜单按钮（1920×1080）
 QUICK_MENU_BTN = (1860, 52)
+QUICK_MENU_BOX = (1848, 40, 24, 24)
+_ENTRY_COOLDOWN = 1.1
+_CLOSE_COOLDOWN = 0.6
+_CLICK_LIMIT = 3
+_ADOPT_RESULT_RE = r"宠物领养结果|领养结果|领养成功|获得(了)?(新)?宠物"
 # 宠物小屋右侧宠物列表卡片坐标（从上到下依次点选查找未满好感度的宠物）
 PET_CARD_POINTS = (
     (1680, 415),
@@ -59,6 +65,20 @@ _PAID_TEXT_RE = re.compile(r"(领养券|天空石|宠物玩具|消耗|购买)")
 
 class _PaidOption(RuntimeError):
     pass
+
+
+def _find_patch(image, box, patch, margin):
+    x, y, w, h = box
+    left, top = max(0, x - margin), max(0, y - margin)
+    region = image[top:y + h + margin, left:x + w + margin]
+    ph, pw = patch.shape[:2]
+    if not ph or not pw or region.shape[0] < ph or region.shape[1] < pw:
+        return None
+    scores = cv2.matchTemplate(region, patch, cv2.TM_SQDIFF_NORMED)
+    score, _, (dx, dy), _ = cv2.minMaxLoc(scores)
+    if score <= 0.08:
+        return left + dx, top + dy, pw, ph
+    return None
 
 
 @AgentServer.custom_action("pet_daily_core")
@@ -162,9 +182,25 @@ class _PetDailyRun:
     def _on_subpage(self, frame) -> bool:
         return any(self.screen.visible(frame, node) for node in (ADOPT_PAGE, PET_DETAIL, CARE_MODAL, FULL))
 
+    def _tap_quick_menu(self, frame, icon):
+        if icon is None:
+            x, y, w, h = QUICK_MENU_BOX
+            icon = frame.image[y:y + h, x:x + w].copy()
+            self.screen.click_at(frame, *QUICK_MENU_BTN)
+            return icon
+        if self.screen.visible(frame, "OCR_DailyHomeOverlay"):
+            return None
+        box = _find_patch(frame.image, QUICK_MENU_BOX, icon, margin=10)
+        if box is None:
+            return None
+        self.screen.click_box(frame, box)
+        return icon
+
     def _open_quick_menu(self, context: Context):
         deadline = time.monotonic() + 6.0
-        tapped = False
+        icon = None
+        clicks = 0
+        next_tap = 0.0
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return None
@@ -176,10 +212,13 @@ class _PetDailyRun:
                 return image
             if self._in_house(image) or self._on_subpage(image):
                 return None
-            if not tapped and self.screen.visible(image, HOME):
-                self.screen.click_at(image, *QUICK_MENU_BTN)
-                tapped = True
-                continue
+            if clicks < _CLICK_LIMIT and time.monotonic() >= next_tap and self.screen.visible(image, HOME):
+                matched_icon = self._tap_quick_menu(image, icon)
+                if matched_icon is not None:
+                    icon = matched_icon
+                    clicks += 1
+                    next_tap = time.monotonic() + _ENTRY_COOLDOWN
+                    continue
             self._check_network_on_miss(image)
             time.sleep(0.25)
         return None
@@ -239,8 +278,9 @@ class _PetDailyRun:
 
     def _enter_house(self, context: Context, *, target_page: str | None = None) -> bool:
         deadline = time.monotonic() + 9.0
-        clicked_menu_open = False
-        clicked_house = False
+        icon = None
+        menu_clicks = house_clicks = 0
+        next_menu = next_house = 0.0
         next_back = 0.0
 
         while time.monotonic() < deadline:
@@ -257,19 +297,25 @@ class _PetDailyRun:
                 return True
             menu_entry = self.screen.recognize(image, MENU_ENTRY)
             if menu_entry and menu_entry.hit:
-                if not clicked_house and menu_entry.box is not None:
+                if (house_clicks < _CLICK_LIMIT and time.monotonic() >= next_house
+                        and menu_entry.box is not None and (not house_clicks or not self._on_subpage(image))):
                     self.screen.click_box(image, menu_entry.box, dy=-40)
-                    clicked_house = True
+                    house_clicks += 1
+                    next_house = time.monotonic() + _ENTRY_COOLDOWN
                     continue
             elif self._on_subpage(image) and time.monotonic() >= next_back:
                 if context.tasker.stopping:
                     return False
                 self.screen.key(image, "post_click_key", KEY_BACK)
                 next_back = time.monotonic() + 1.1
-            elif not clicked_menu_open and self.screen.visible(image, HOME):
-                self.screen.click_at(image, *QUICK_MENU_BTN)
-                clicked_menu_open = True
-                continue
+            elif (not house_clicks and menu_clicks < _CLICK_LIMIT and time.monotonic() >= next_menu
+                    and self.screen.visible(image, HOME)):
+                matched_icon = self._tap_quick_menu(image, icon)
+                if matched_icon is not None:
+                    icon = matched_icon
+                    menu_clicks += 1
+                    next_menu = time.monotonic() + _ENTRY_COOLDOWN
+                    continue
             else:
                 self._check_network_on_miss(image)
             time.sleep(0.25)
@@ -277,13 +323,16 @@ class _PetDailyRun:
 
     def _do_free_adopt(self, context: Context) -> tuple[bool, str]:
         deadline = time.monotonic() + 7.0
-        entered = False
+        entry_clicks = 0
+        next_entry = 0.0
+        reached_page = False
         missed_free_frames = 0
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._capture()
             if self.screen.visible(frame, FULL):
                 return self._dismiss_full(frame)
             if self.screen.visible(frame, ADOPT_PAGE):
+                reached_page = True
                 if self.screen.visible(frame, ADOPT_USED):
                     return True, "今日免费领养次数已用尽，跳过"
                 if self._text_result(frame, FREE_ADOPT, _PAID_TEXT_RE.pattern):
@@ -299,27 +348,66 @@ class _PetDailyRun:
                 missed_free_frames += 1
                 if missed_free_frames >= 2 and not self.screen.visible(frame, FREE_ADOPT_BUBBLE):
                     return True, "未识别到可用的免费领养按钮，跳过"
-            elif not entered and self._in_house(frame):
-                entered = self.screen.click_node(frame, ADOPT_ENTRY)
-            elif self._check_network_on_miss(frame):
-                entered = False
+            elif (not reached_page and entry_clicks < _CLICK_LIMIT and time.monotonic() >= next_entry
+                    and self._in_house(frame)):
+                if self.screen.click_node(frame, ADOPT_ENTRY):
+                    entry_clicks += 1
+                    next_entry = time.monotonic() + _ENTRY_COOLDOWN
+            else:
+                self._check_network_on_miss(frame)
             time.sleep(0.25)
         return False, "未能确认免费领养选项"
 
     def _finish_adopt(self, context: Context) -> tuple[bool, str]:
         deadline = time.monotonic() + 18.0
+        result_seen = False
+        result_box = None
+        result_patch = None
+        close_clicks = 0
+        next_close = 0.0
         while time.monotonic() < deadline and not context.tasker.stopping:
-            frame = self._capture()
-            if self._pending_disconnect(frame) or self.screen.visible(frame, FULL):
-                break
-            if self.screen.visible(frame, ADOPT_PAGE) and self.screen.visible(frame, ADOPT_USED):
-                self._confirm()
-                return True, "免费领养完成"
-            if self._text_result(frame, ADOPT_RESULT, r"宠物领养结果|领养结果|领养成功|获得(了)?(新)?宠物"):
-                self._confirm()
-                self.screen.click_node(frame, CLOSE)
-                return True, "免费领养完成"
+            if not result_seen:
+                frame = self._capture()
+                if self._pending_disconnect(frame) or self.screen.visible(frame, FULL):
+                    break
+                if self.screen.visible(frame, ADOPT_PAGE) and self.screen.visible(frame, ADOPT_USED):
+                    self._confirm()
+                    return True, "免费领养完成"
+                result = self._text_result(frame, ADOPT_RESULT, _ADOPT_RESULT_RE)
+                if result:
+                    self._confirm()
+                    result_seen = True
+                    deadline = time.monotonic() + 3.0
+                    if result.box is not None:
+                        x, y, w, h = result.box
+                        result_patch = frame.image[y:y + h, x:x + w].copy()
+                        result_box = result.box
+                    if self.screen.click_node(frame, CLOSE):
+                        close_clicks = 1
+                        next_close = time.monotonic() + _CLOSE_COOLDOWN
+                        continue
+            else:
+                frame = self.screen.capture()
+                if self.screen.is_current(frame):
+                    if (result_patch is not None and result_patch.size
+                            and _find_patch(frame.image, result_box, result_patch, margin=24) is None):
+                        return True, "免费领养完成"
+                    if time.monotonic() >= next_close:
+                        if self.screen.visible(frame, COST):
+                            raise _PaidOption("检测到付费提示，保留现场")
+                        if self._pending_disconnect(frame) or self.screen.visible(frame, FULL):
+                            break
+                        if not self._text_result(frame, ADOPT_RESULT, _ADOPT_RESULT_RE):
+                            return True, "免费领养完成"
+                        if close_clicks >= _CLICK_LIMIT:
+                            break
+                        if self.screen.click_node(frame, CLOSE):
+                            close_clicks += 1
+                            next_close = time.monotonic() + _CLOSE_COOLDOWN
+                            continue
             time.sleep(0.25)
+        if result_seen:
+            return False, "免费领养已确认，未能关闭结果弹窗"
         return False, "未能确认免费领养结果"
 
     def _pending_disconnect(self, frame):
@@ -330,26 +418,37 @@ class _PetDailyRun:
     def _open_care(self, context):
         frame = self._capture()
         for point in PET_CARD_POINTS:
-            if self.screen.visible(frame, CARE_MODAL):
-                return frame
             if context.tasker.stopping or not self.screen.is_current(frame):
                 return None
+            if self.screen.visible(frame, CARE_MODAL):
+                return frame
             if not (self._in_house(frame) or self.screen.visible(frame, PET_DETAIL)):
                 return None
             self.screen.click_at(frame, *point)
             deadline = time.monotonic() + 1.2
             while time.monotonic() < deadline and not context.tasker.stopping:
                 time.sleep(0.15)
+                if context.tasker.stopping:
+                    return None
                 frame = self._capture()
                 if self.screen.visible(frame, PET_DETAIL):
                     break
             if self.screen.visible(frame, PET_DETAIL) and not self.screen.visible(frame, AFFINITY_MAX):
                 if self.screen.click_node(frame, CARE_ENTRY):
-                    deadline = time.monotonic() + 3.0
+                    next_care = time.monotonic() + _ENTRY_COOLDOWN
+                    deadline = next_care + 2.0
+                    care_clicks = 1
                     while time.monotonic() < deadline and not context.tasker.stopping:
                         frame = self._capture()
                         if self.screen.visible(frame, CARE_MODAL):
                             return frame
+                        if (care_clicks < _CLICK_LIMIT and time.monotonic() >= next_care
+                                and self.screen.visible(frame, PET_DETAIL)
+                                and not self.screen.visible(frame, AFFINITY_MAX)
+                                and self.screen.click_node(frame, CARE_ENTRY)):
+                            care_clicks += 1
+                            next_care = time.monotonic() + _ENTRY_COOLDOWN
+                            continue
                         self._check_network_on_miss(frame)
                         time.sleep(0.2)
                     return None

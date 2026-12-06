@@ -11,6 +11,11 @@ from my_action import KEY_BACK, _parse_param
 from weak_net import FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
 _POLL_INTERVAL = 0.18
+_SETUP_CLICK_LIMIT = 3
+_SETUP_COOLDOWN = 1.0
+_SUPPORT_CHOICE = "OCR_WorldBossSupportChoice"
+_SUPPORT_APPLY = "OCR_WorldBossSupportApply"
+_AUTO_CONFIGURE = "OCR_WorldBossAutoConfigure"
 _USED_COUNT_RE = re.compile(r"已(?:挑战|参战|完成|使用)")
 _REMAINING_LABEL_RE = re.compile(r"(?:剩余|可用|可挑战|可参战|可入场)")
 _RESULT_NODES = (
@@ -152,13 +157,23 @@ class WorldBossCore(CustomAction):
         count_before_start = None
         count_unverified = False
         recheck_count = False
-        support_chosen = False
         resumed_battle = False
         click_times: dict[str, float] = {}
+        setup_clicks: dict[str, int] = {}
         deadline = time.monotonic() + 15.0
         screen = FrameSession(context, BattleError)
         gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
         next_poll = time.monotonic()
+
+        def setup_due(node: str) -> bool:
+            return (setup_clicks.get(node, 0) < _SETUP_CLICK_LIMIT
+                    and time.monotonic() - click_times.get(node, float("-inf")) >= _SETUP_COOLDOWN)
+
+        def click_setup(current: _Frame, node: str) -> bool:
+            if not setup_due(node) or not current.click(node):
+                return False
+            setup_clicks[node] = setup_clicks.get(node, 0) + 1
+            return True
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:
@@ -178,7 +193,10 @@ class WorldBossCore(CustomAction):
             # 等待开战结果期间只核对局内状态和挑战次数，避免重试弹窗重放开战请求。
             net_state = RecoveryStatus.OK
             if pending_start is None:
-                net_state = current.recover(gate, any(current.visible(node) for node in _PHASE_NODES[phase]))
+                matched = any(current.visible(node) for node in _PHASE_NODES[phase])
+                if not matched and phase == "start" and _AUTO_CONFIGURE in setup_clicks and setup_due(_AUTO_CONFIGURE):
+                    matched = current.visible(_AUTO_CONFIGURE)
+                net_state = current.recover(gate, matched)
             if net_state in (RecoveryStatus.FAILED, RecoveryStatus.RETURNED_HOME, RecoveryStatus.STOPPED):
                 print(f"[世界首领] 网络状态 {net_state.value}，当前流程无法核实")
                 if pending_start is not None:
@@ -306,21 +324,19 @@ class WorldBossCore(CustomAction):
                     if phase != "select_support":
                         phase = "select_support"
                         deadline = time.monotonic() + 15.0
-                    if current.visible("OCR_WorldBossSupportApply"):
-                        choice_at = click_times.get("OCR_WorldBossSupportChoice")
-                        if "OCR_WorldBossSupportApply" not in click_times and (
-                            choice_at is None or time.monotonic() - choice_at >= 0.35
-                        ):
-                            current.click("OCR_WorldBossSupportApply")
-                    elif not support_chosen and current.click("OCR_WorldBossSupportChoice"):
-                        support_chosen = True
+                    if current.visible(_SUPPORT_APPLY):
+                        choice_at = click_times.get(_SUPPORT_CHOICE)
+                        if choice_at is None or time.monotonic() - choice_at >= 0.35:
+                            click_setup(current, _SUPPORT_APPLY)
+                    elif _SUPPORT_APPLY not in setup_clicks:
+                        click_setup(current, _SUPPORT_CHOICE)
                     continue
 
-                if current.visible("OCR_WorldBossAutoConfigure"):
+                if current.visible(_AUTO_CONFIGURE):
                     if phase != "configure":
                         phase = "configure"
                         deadline = time.monotonic() + 15.0
-                    if current.click("OCR_WorldBossAutoConfigure"):
+                    if click_setup(current, _AUTO_CONFIGURE):
                         phase = "start"
                         deadline = time.monotonic() + 15.0
                     continue
@@ -343,8 +359,11 @@ class WorldBossCore(CustomAction):
                     if phase != "lobby":
                         previous_remaining = remaining
                         count_unverified = False
-                        support_chosen = False
-                        click_times.pop("OCR_WorldBossSupportApply", None)
+                        setup_clicks.clear()
+                        for node in (_SUPPORT_CHOICE, _SUPPORT_APPLY, _AUTO_CONFIGURE):
+                            if context.tasker.stopping:
+                                return False
+                            click_times.pop(node, None)
                         click_times.pop("全部开启", None)
                         click_times.pop("确认战斗级别奖励", None)
                         deadline = time.monotonic() + 15.0
@@ -352,7 +371,15 @@ class WorldBossCore(CustomAction):
                 else:
                     continue
 
-            if phase == "start" and current.visible("OCR_WorldBossStart"):
+            if phase == "start":
+                if not current.visible("OCR_WorldBossStart"):
+                    if (_AUTO_CONFIGURE in setup_clicks and setup_due(_AUTO_CONFIGURE)
+                            and current.visible(_AUTO_CONFIGURE)
+                            and not current.visible("OCR_WorldBossSupportTitle")
+                            and not current.visible("OCR_WorldBossStaminaBlocked")
+                            and not current.visible("OCR_WorldBossTeamsReady")):
+                        click_setup(current, _AUTO_CONFIGURE)
+                    continue
                 if (current.visible("OCR_WorldBossSupportTitle") or current.visible("OCR_WorldBossChallenge")
                         or current.visible("OCR_WorldBossBattleGradeReward") or current.visible("OCR_WorldBossResult")):
                     continue
@@ -360,6 +387,8 @@ class WorldBossCore(CustomAction):
                     print("[世界首领] 体力不足或出现购买弹窗")
                     return not recheck_count
                 if not current.visible("OCR_WorldBossTeamsReady"):
+                    if _AUTO_CONFIGURE in setup_clicks:
+                        click_setup(current, _AUTO_CONFIGURE)
                     continue
                 count_before_start = previous_remaining
                 operation = PendingOperation("世界首领开战", before=count_before_start, phase="等待挑战结果")

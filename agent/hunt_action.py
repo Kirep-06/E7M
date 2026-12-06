@@ -70,9 +70,13 @@ class HuntPreparation:
         })
 
     def prepare(self):
-        type_selected = False
+        cooldown = 1.1
+        max_clicks = 3
+        select_type = True
+        type_clicks = 0
+        type_click_at = float("-inf")
         diff_clicks = 0
-        diff_click_at = 0.0
+        diff_click_at = float("-inf")
         toggle_clicks = 0
         toggle_click_at = 0.0
         scrolls = 0
@@ -84,7 +88,8 @@ class HuntPreparation:
             now = time.monotonic()
 
             if self.ui.recognize("OCR_HuntPrepTitle", image):
-                if self._match("OCR_HuntPrepType", image) and self._match("OCR_HuntPrepDifficulty", image):
+                type_matches = self._match("OCR_HuntPrepType", image)
+                if type_matches and self._match("OCR_HuntPrepDifficulty", image):
                     if self.ui.recognize("OCR_HuntStartButton", image):
                         return image
                     if self.ui.recognize("OCR_HuntQuickBattleButton", image):
@@ -95,6 +100,7 @@ class HuntPreparation:
                             self.ui.sleep(0.8)
                         continue
                 # 停留在非目标讨伐或难度的准备页，退回讨伐主界面重选。
+                select_type = not type_matches
                 self.ui.screen.key(image, "post_click_key", KEY_BACK)
                 self.ui.sleep(1.0)
                 continue
@@ -102,29 +108,35 @@ class HuntPreparation:
             if not self.ui.recognize("OCR_HuntHeader", image):
                 continue
 
-            if not type_selected:
-                match = self._match("OCR_HuntTypeEntry", image)
-                if match is not None and match.box is not None:
-                    self.ui.screen.click_box(image, match.box)
-                    type_selected = True
-                    self.ui.sleep(0.8)
+            if not select_type:
+                if now - diff_click_at < cooldown:
                     continue
-                if scrolls < 6:
-                    self.ui.scroll_types(image, down=scrolls < 3, duration=450)
-                    scrolls += 1
-                    self.ui.sleep(0.7)
-                    continue
-                break
-
-            if diff_clicks < 2 and now - diff_click_at >= 3.0:
+                if diff_clicks >= max_clicks:
+                    break
                 diff_row = self._match("OCR_HuntDifficultyRow", image)
                 if diff_row is not None and diff_row.box is not None:
                     self.ui.screen.click_box(image, diff_row.box)
                     diff_clicks += 1
-                    diff_click_at = now
-                    self.ui.sleep(1.0)
+                    diff_click_at = time.monotonic()
                     continue
-            elif diff_clicks >= 2 and now - diff_click_at >= 3.0:
+                if now - type_click_at < cooldown or type_clicks >= max_clicks:
+                    continue
+                if self.ui.recognize("OCR_HuntDifficultyList", image):
+                    continue
+
+            if now - type_click_at < cooldown or type_clicks >= max_clicks:
+                continue
+            match = self._match("OCR_HuntTypeEntry", image)
+            if match is not None and match.box is not None:
+                self.ui.screen.click_box(image, match.box)
+                type_clicks += 1
+                type_click_at = time.monotonic()
+                select_type = False
+            elif select_type and scrolls < 6:
+                self.ui.scroll_types(image, down=scrolls < 3, duration=450)
+                scrolls += 1
+                self.ui.sleep(0.7)
+            elif select_type:
                 break
 
         raise BattleError("未能确认指定讨伐、难度及队伍准备界面")

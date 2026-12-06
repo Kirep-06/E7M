@@ -205,17 +205,31 @@ class SecretShopCore(CustomAction):
     def _ready(self, screen, state, *, enter=False, cancel_residual=False, timeout=3.0):
         context = screen.context
         last_entry = float("-inf")
+        cancelled_confirm = None
+        cancel_clicks = 0
+        last_cancel = float("-inf")
         for frame in self._frames(screen, timeout):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             if self._dispatch(screen, state, frame):
+                if cancelled_confirm is not None:
+                    cancel_residual = False
                 continue
-            confirm = screen.visible(frame, _REFRESH_CONFIRM) or screen.visible(frame, _BUY_CONFIRM)
-            if confirm and cancel_residual:
-                screen.key(frame, "post_press_key", KEY_BACK)
+            confirm = None
+            if screen.visible(frame, _REFRESH_CONFIRM):
+                confirm = _REFRESH_CONFIRM
+            elif screen.visible(frame, _BUY_CONFIRM):
+                confirm = _BUY_CONFIRM
+            if cancelled_confirm is not None and confirm != cancelled_confirm:
                 cancel_residual = False
+            if confirm is not None:
+                if cancel_residual and cancel_clicks < 3 and time.monotonic() - last_cancel >= 0.6:
+                    screen.key(frame, "post_press_key", KEY_BACK)
+                    cancelled_confirm = confirm
+                    cancel_clicks += 1
+                    last_cancel = time.monotonic()
                 continue
-            if not confirm and self._shop_button(screen, state, frame):
+            if self._shop_button(screen, state, frame):
                 return frame
             if enter and time.monotonic() - last_entry >= 1.0:
                 entry = _find_box(context, "OCR_ShopHomeEntry", frame.image)

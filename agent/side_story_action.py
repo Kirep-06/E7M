@@ -278,10 +278,16 @@ class SideStoryPreparation:
         self.ui.reset_transition()
         last_click = 0.0
         actions = 0
-        bag_dismissed = False
+        bag_clicks = 0
+        bag_clicked_at = 0.0
         bag_clear_frames = 0
+        team_clicks = 0
+        team_clicked_at = 0.0
         opening_stage = False
         current_transition_until = 0.0
+        current_entry_clicks = 0
+        current_entry_at = 0.0
+        current_map = None
         navigated = False
         left_home = False
 
@@ -308,16 +314,17 @@ class SideStoryPreparation:
             if blocker == "OCR_BattleBagFull":
                 if self.options.stop_on_full_bag:
                     raise BattleStopped("准备阶段背包已满，停止连刷")
-                if not bag_dismissed:
-                    if not self._click("OCR_BattleBagDismiss", image):
-                        raise BattleStopped("准备阶段背包已满，找不到安全关闭按钮")
-                    bag_dismissed = True
-                    last_click = now
-                elif now - last_click >= 3.5:
+                if bag_clicks >= 3 and now - bag_clicked_at >= 0.6:
                     raise BattleStopped("准备阶段背包弹窗未能关闭")
+                if bag_clicks < 3 and (not bag_clicks or now - bag_clicked_at >= 0.6):
+                    if self._click("OCR_BattleBagDismiss", image):
+                        bag_clicks += 1
+                        bag_clicked_at = last_click = time.monotonic()
+                    elif not bag_clicks or now - bag_clicked_at >= 3.5:
+                        raise BattleStopped("准备阶段背包已满，找不到安全关闭按钮")
                 bag_clear_frames = 0
                 continue
-            if bag_dismissed and bag_clear_frames < 2:
+            if bag_clicks and bag_clear_frames < 2:
                 bag_clear_frames += 1
                 if bag_clear_frames < 2:
                     continue
@@ -337,11 +344,15 @@ class SideStoryPreparation:
                     continue
 
             if prep_title:
-                if self.ui.recognize("OCR_SideStorySelectTeam", image):
-                    if self._click("OCR_SideStorySelectTeam", image):
+                current_map = None
+                select_team = self.ui.recognize("OCR_SideStorySelectTeam", image)
+                if select_team:
+                    if (team_clicks < 3 and (not team_clicks or now - team_clicked_at >= 1.0)
+                            and self.ui.click_result(image, select_team)):
                         navigated = True
-                        last_click = now
-                        if opening_stage:
+                        team_clicks += 1
+                        team_clicked_at = last_click = time.monotonic()
+                        if opening_stage and team_clicks == 1:
                             current_transition_until = now + 6.0
                     continue
                 identity, stage = self._preparation_target(image)
@@ -371,6 +382,14 @@ class SideStoryPreparation:
                 continue
 
             epilogue_map = not home and self.ui.recognize("OCR_SideStoryEpilogueTitle", image)
+            if self.mode == "current" and self.stage is not None:
+                if (current_entry_clicks < 3
+                        and (not current_entry_clicks or now - current_entry_at >= 1.2)
+                        and self._open_map_stage(image, epilogue_map)):
+                    opening_stage = navigated = True
+                    current_entry_clicks += 1
+                    current_entry_at = last_click = time.monotonic()
+                continue
             if self.stage is not None or epilogue_map:
                 opening_stage = self._open_map_stage(image, epilogue_map) or opening_stage
                 clicked = opening_stage and self.stage is not None
@@ -390,7 +409,7 @@ class SideStoryPreparation:
                 if actions >= 14:
                     raise BattleError("导航多次操作后仍未到达准备战斗页")
 
-        if bag_dismissed and bag_clear_frames < 2:
+        if bag_clicks and bag_clear_frames < 2:
             raise BattleStopped("准备阶段无法确认背包弹窗已关闭")
         raise BattleError("未能确认原关卡的准备战斗页及开战按钮")
 

@@ -272,6 +272,12 @@ class BattleSession:
 class RepeatedBattle:
     """调用方负责确认关卡和队伍准备页，底座负责开战、计数与结算。"""
 
+    pet_toggle_blockers = (
+        "OCR_BattleSpendDialog", "OCR_BattleStaminaPopup", "OCR_BattleBagFull",
+        "OCR_BattleExitPopup", "OCR_BattlePetFinished",
+        "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
+    )
+
     def __init__(self, session: BattleSession, options: BattleOptions):
         self.ui = session
         self.options = options
@@ -339,14 +345,6 @@ class RepeatedBattle:
                     continue
             retry_returns = 0
             self._finish_settlement(returned_node)
-
-    def _wait_for(self, node):
-        for image in self.ui.frames(10, expected=(node,)):
-            if self.ui.context.tasker.stopping:
-                raise BattleError("任务已停止")
-            if self.ui.recognize(node, image):
-                return image
-        raise BattleError(f"等待界面超时：{node}")
 
     def _launch(self, node, image):
         if self.ui.pending is not None:
@@ -436,8 +434,19 @@ class RepeatedBattle:
     def _toggle_pet(self, current, target, image):
         if not self.ui.click(current, image):
             raise BattleError("未能点击宠物重复战斗开关")
-        self.ui.sleep(0.6)
-        return self._wait_for(target)
+        last_click = time.monotonic()
+        retries = 0
+        for check in self.ui.frames(10, expected=(target,)):
+            self.ui.check_stopping()
+            if self.ui.recognize(target, check):
+                return check
+            if (retries < 2 and time.monotonic() - last_click >= 1.2
+                    and self.ui.recognize(current, check)
+                    and not any(self.ui.recognize(node, check) for node in self.pet_toggle_blockers)
+                    and self.ui.click(current, check)):
+                retries += 1
+                last_click = time.monotonic()
+        raise BattleError(f"等待界面超时：{target}")
 
     def _read_pet_count(self, node, image):
         result = self.ui.recognize(node, image)
@@ -448,25 +457,35 @@ class RepeatedBattle:
                 return int(match.group())
         return None
 
-    def _wait_popup_dismissed(self, popup_node, timeout=3.5):
+    def _click_round_prompt(self, image, button, clicks):
+        count, last_click = clicks.get(button, (0, float("-inf")))
+        if count < 3 and time.monotonic() - last_click >= 0.6 and self.ui.click(button, image):
+            clicks[button] = count + 1, time.monotonic()
+            return True
+        return False
+
+    def _close_round_popup(self, image, popup_node, button):
+        clicks = {}
+        self._click_round_prompt(image, button, clicks)
         clear_frames = 0
-        self.ui.sleep(0.6)
-        for check in self.ui.frames(timeout, interval=0.5, expected=(popup_node,)):
+        for check in self.ui.frames(3.5, interval=0.5, expected=(popup_node,)):
+            self.ui.check_stopping()
             if not self.ui.recognize(popup_node, check):
                 clear_frames += 1
                 if clear_frames >= 2:
                     return True
             else:
                 clear_frames = 0
+                self._click_round_prompt(check, button, clicks)
         return False
 
     def _collect_pet_stop_count(self, pet_limit, reason):
         """宠物批刷被弹窗中断后，短时等待宠物汇总弹窗以保留已完成场次。"""
-        self.ui.sleep(0.8)
         for check in self.ui.frames(12, interval=0.8, expected=("OCR_BattlePetFinished", "HomeFlag")):
+            self.ui.check_stopping()
             if self.ui.recognize("OCR_BattlePetFinished", check):
                 count = self._read_pet_count("OCR_BattlePetCompletedCount", check)
-                self.ui.click("OCR_BattlePetFinishConfirm", check)
+                self._close_round_popup(check, "OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm")
                 if count is not None and 0 <= count <= pet_limit:
                     raise BattleStopped(reason, completed=count)
                 raise BattleError(f"{reason}，但宠物已完成场次无法核对")
@@ -483,8 +502,7 @@ class RepeatedBattle:
         resume_frames = 0
         retry_prepare_frames = 0
         retry_start = self._start_node if launch_node == "OCR_BattleRetry" and not pet_limit else None
-        clear_click_at = float("-inf")
-        reward_confirm_at = float("-inf")
+        prompt_clicks = {}
         launch_deadline = time.monotonic() + 45
         expected = ("Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
                     "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_BattleStaminaPopup",
@@ -505,12 +523,10 @@ class RepeatedBattle:
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
                 self._launch_blocked(image, "背包已满")
-                dismissed = not bag_dismissed and self.ui.click("OCR_BattleBagDismiss", image)
-                if self.options.stop_on_full_bag:
-                    if pet_limit and in_battle:
-                        self._collect_pet_stop_count(pet_limit, "装备或英雄背包已满")
-                    raise BattleStopped("装备或英雄背包已满")
-                if not dismissed or not self._wait_popup_dismissed("OCR_BattleBagFull"):
+                dismissed = not bag_dismissed and self._close_round_popup(
+                    image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
+                )
+                if self.options.stop_on_full_bag or not dismissed:
                     if pet_limit and in_battle:
                         self._collect_pet_stop_count(pet_limit, "装备或英雄背包已满")
                     raise BattleStopped("装备或英雄背包已满")
@@ -525,7 +541,7 @@ class RepeatedBattle:
                 auto_battle.interrupt()
                 before_stamina = self._launch_blocked(image, "体力不足")
                 if in_battle or refilled or self.options.refill_mode == "none":
-                    self.ui.click("OCR_BattlePopupCancel", image)
+                    self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
                     if pet_limit and in_battle:
                         self._collect_pet_stop_count(pet_limit, "体力不足，停止连刷")
                     raise BattleStopped("体力不足，停止连刷")
@@ -558,9 +574,7 @@ class RepeatedBattle:
                 label = getattr(banner.best_result, "text", "").upper().split()
                 self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
                 auto_battle.interrupt()
-                if now - clear_click_at >= 2.0:
-                    self.ui.click("OCR_BattleClearBanner", image)
-                    clear_click_at = now
+                self._click_round_prompt(image, "OCR_BattleClearBanner", prompt_clicks)
                 continue
 
             # 结算第二屏（含「重新进行」或「大厅」）：确认本场完成并返回。
@@ -569,9 +583,7 @@ class RepeatedBattle:
                     return 1, image
                 # 结算第一屏（获得的道具 + 确认）：点击确认推进到操作选择页。
                 if self.ui.recognize("OCR_BattleResultTitle", image) and self.ui.recognize("OCR_BattleResultConfirm", image):
-                    if now - reward_confirm_at >= 2.0:
-                        self.ui.click("OCR_BattleResultConfirm", image)
-                        reward_confirm_at = now
+                    self._click_round_prompt(image, "OCR_BattleResultConfirm", prompt_clicks)
                     continue
 
             settled = self.ui.recognize("OCR_BattleSettlement", image)

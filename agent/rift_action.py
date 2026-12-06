@@ -157,6 +157,8 @@ class RiftPreparation:
 
 
 class RiftRepeatedBattle(RepeatedBattle):
+    pet_toggle_blockers = (*RepeatedBattle.pet_toggle_blockers, "OCR_RiftResume", "OCR_RiftSetupRequired")
+
     def _refill_launch_ready(self, image, launch_node):
         return (super()._refill_launch_ready(image, launch_node)
                 or (launch_node == "OCR_BattleRetry" and self.ui.recognize("OCR_RiftReady", image)))
@@ -175,10 +177,9 @@ class RiftRepeatedBattle(RepeatedBattle):
         resume_field_frames = 0
         next_resume_check = 0.0
         reward_confirm_at = None
-        clear_click_at = 0.0
+        prompt_clicks = {}
         launch_deadline = time.monotonic() + 45
 
-        self.ui.sleep(0.8)
         expected = ("Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
                     "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_RiftReady",
                     "OCR_RiftResume", "OCR_BattleStaminaPopup", "OCR_BattleBagFull")
@@ -193,12 +194,10 @@ class RiftRepeatedBattle(RepeatedBattle):
 
             if self.ui.recognize("OCR_BattleBagFull", image):
                 self._launch_blocked(image, "背包已满")
-                dismissed = not bag_dismissed and self.ui.click("OCR_BattleBagDismiss", image)
-                if (
-                    self.options.stop_on_full_bag
-                    or not dismissed
-                    or not self._wait_popup_dismissed("OCR_BattleBagFull")
-                ):
+                dismissed = not bag_dismissed and self._close_round_popup(
+                    image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
+                )
+                if self.options.stop_on_full_bag or not dismissed:
                     if pet_limit and in_battle:
                         self._collect_pet_stop_count(pet_limit, "装备或英雄背包已满")
                     raise BattleStopped("装备或英雄背包已满")
@@ -213,7 +212,7 @@ class RiftRepeatedBattle(RepeatedBattle):
             if self.ui.recognize("OCR_BattleStaminaPopup", image):
                 before_stamina = self._launch_blocked(image, "体力不足")
                 if in_battle or refilled or self.options.refill_mode == "none":
-                    self.ui.click("OCR_BattlePopupCancel", image)
+                    self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
                     if pet_limit and in_battle:
                         self._collect_pet_stop_count(pet_limit, "体力不足，停止连刷")
                     raise BattleStopped("体力不足，停止连刷")
@@ -232,9 +231,9 @@ class RiftRepeatedBattle(RepeatedBattle):
                 if count is None or not 0 <= count <= pet_limit:
                     raise BattleError("宠物结算场次无法核对")
                 self._resolve_pending(OperationStatus.CONFIRMED, "宠物批次结算")
-                if self.ui.click("OCR_BattlePetFinishConfirm", image):
-                    return count, None
-                continue
+                if not self._close_round_popup(image, "OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"):
+                    raise BattleStopped("宠物结算弹窗未关闭", completed=count)
+                return count, None
 
             if not in_battle:
                 self.ui.check_rift_access(image)
@@ -264,8 +263,7 @@ class RiftRepeatedBattle(RepeatedBattle):
 
             if in_battle and not pet_limit:
                 if (not pause_visible or now >= next_resume_check - 1.5) and self.ui.recognize("OCR_RiftRewardTap", image):
-                    if now - clear_click_at >= 1.0 and self.ui.click("OCR_RiftRewardTap", image):
-                        clear_click_at = now
+                    self._click_round_prompt(image, "OCR_RiftRewardTap", prompt_clicks)
                     continue
                 if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
@@ -273,13 +271,11 @@ class RiftRepeatedBattle(RepeatedBattle):
             if in_battle and not pet_limit and not pause_visible:
                 if self.ui.recognize("OCR_BattleResultConfirm", image):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
-                    if reward_confirm_at is None or now - reward_confirm_at >= 2.0:
-                        if self.ui.click("OCR_BattleResultConfirm", image):
-                            reward_confirm_at = time.monotonic()
+                    if self._click_round_prompt(image, "OCR_BattleResultConfirm", prompt_clicks):
+                        reward_confirm_at = time.monotonic()
                     continue
                 if self.ui.recognize("OCR_BattleClearBanner", image):
-                    if now - clear_click_at >= 2.0 and self.ui.click("OCR_BattleClearBanner", image):
-                        clear_click_at = now
+                    self._click_round_prompt(image, "OCR_BattleClearBanner", prompt_clicks)
                     continue
 
             candidate = None

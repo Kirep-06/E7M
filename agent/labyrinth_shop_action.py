@@ -191,9 +191,12 @@ class LabyrinthShop(CustomAction):
         return 'limit'
 
     def select_region(self):
-        clicked = False
+        region_clicks = 0
+        last_click = float('-inf')
         last_seen = time.monotonic()
         for f in frames(self.context, 8):
+            if self.context.tasker.stopping:
+                return False
             now = time.monotonic()
             label = f.box('OCR_LabyrinthRegion1')
             selected = f.box('Find_LabyrinthRegionSelected')
@@ -203,9 +206,10 @@ class LabyrinthShop(CustomAction):
                 dy = selected[1] + selected[3] / 2 - label[1] - label[3] / 2
                 if 20 <= dy <= 130:
                     return click(self.context, f.box('OCR_LabyrinthDetail'))
-            if label and not clicked:
+            if label and region_clicks < 3 and now - last_click >= 1.1:
                 click(self.context, label)
-                clicked = True
+                region_clicks += 1
+                last_click = time.monotonic()
                 continue
             if now - last_seen >= 1.2:
                 net = self._handle_network_popup(f)
