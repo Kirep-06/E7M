@@ -131,12 +131,60 @@ class Batch4PipelineTests(unittest.TestCase):
         ):
             with self.subTest(handler=handler):
                 recognition = self.nodes[handler]["recognition"]
-                self.assertEqual(recognition["type"], "And")
-                self.assertEqual(recognition["param"]["all_of"], [button, body])
-                self.assertEqual(recognition["param"]["box_index"], 0)
+                self.assertEqual(recognition["type"], "Custom")
+                self.assertEqual(recognition["param"]["custom_recognition"], "net_popup_guard")
+                param = recognition["param"]["custom_recognition_param"]
+                self.assertEqual(param["button"], button)
+                self.assertEqual(param["body"], body)
                 patterns = self.nodes[body]["recognition"]["param"]["expected"]
                 for label in ("确定", "确认", "重试", "重新连接", "关闭", "点击关闭"):
                     self.assertFalse(any(re.search(pattern, label) for pattern in patterns), label)
+
+    def test_net_popup_guard_short_circuits_and_maps_cropped_box(self):
+        import numpy as np
+        from network_recovery import NetPopupGuard
+
+        guard = NetPopupGuard()
+        img = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        argv = SimpleNamespace(
+            image=img,
+            custom_recognition_param={
+                "button": "OCR_NetSystemConfirmBtn",
+                "body": "OCR_NetSystemErrorPopup",
+            },
+        )
+        # 按钮未命中时，绝不调用正文 OCR
+        ctx_miss = SimpleNamespace(
+            tasker=SimpleNamespace(stopping=False),
+            run_recognition=Mock(return_value=SimpleNamespace(hit=False, box=None)),
+        )
+        self.assertIsNone(guard.analyze(ctx_miss, argv))
+        self.assertEqual(ctx_miss.run_recognition.call_count, 1)
+        self.assertEqual(ctx_miss.run_recognition.call_args_list[0].args[0], "OCR_NetSystemConfirmBtn")
+        self.assertEqual(ctx_miss.run_recognition.call_args_list[0].args[1].shape, (260, 700, 3))
+
+        # 按钮命中但正文未命中时，返回 None
+        ctx_body_miss = SimpleNamespace(
+            tasker=SimpleNamespace(stopping=False),
+            run_recognition=Mock(side_effect=[
+                SimpleNamespace(hit=True, box=(10, 20, 80, 40)),
+                SimpleNamespace(hit=False, box=None),
+            ]),
+        )
+        self.assertIsNone(guard.analyze(ctx_body_miss, argv))
+        self.assertEqual(ctx_body_miss.run_recognition.call_count, 2)
+
+        # 按钮与正文同帧均命中时，返回映回全图坐标的按钮框
+        ctx_hit = SimpleNamespace(
+            tasker=SimpleNamespace(stopping=False),
+            run_recognition=Mock(side_effect=[
+                SimpleNamespace(hit=True, box=(10, 20, 80, 40)),
+                SimpleNamespace(hit=True, box=(50, 60, 200, 40)),
+            ]),
+        )
+        res = guard.analyze(ctx_hit, argv)
+        self.assertIsNotNone(res)
+        self.assertEqual(tuple(res.box), (810, 560, 80, 40))
 
     def test_startup_has_no_unbounded_cycle(self):
         # Any cycle must pass through a node with a finite per-task hit budget.

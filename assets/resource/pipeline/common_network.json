@@ -174,16 +174,16 @@
         "recognition": {"type": "OCR", "param": {"roi": [815, 808, 290, 135], "expected": "^点击关闭$"}}
     },
 
-    // ── 纯 Pipeline 导航期 [JumpBack] 断线弹窗处理（先查较小按钮 ROI 短路，同帧校验正文与按钮）──
+    // ── 纯 Pipeline 导航期 [JumpBack] 断线弹窗处理（Custom 顺序短路，阻断引擎提前预取大 ROI 正文）──
     "NetHandleSystemPopup": {
         "recognition": {
-            "type": "And",
+            "type": "Custom",
             "param": {
-                "all_of": [
-                    "OCR_NetSystemConfirmBtn",
-                    "OCR_NetSystemErrorPopup"
-                ],
-                "box_index": 0
+                "custom_recognition": "net_popup_guard",
+                "custom_recognition_param": {
+                    "button": "OCR_NetSystemConfirmBtn",
+                    "body": "OCR_NetSystemErrorPopup"
+                }
             }
         },
         "action": {
@@ -197,13 +197,13 @@
     },
     "NetHandleInGamePopup": {
         "recognition": {
-            "type": "And",
+            "type": "Custom",
             "param": {
-                "all_of": [
-                    "OCR_NetPopupActionBtn",
-                    "OCR_NetInGameDisconnect"
-                ],
-                "box_index": 0
+                "custom_recognition": "net_popup_guard",
+                "custom_recognition_param": {
+                    "button": "OCR_NetPopupActionBtn",
+                    "body": "OCR_NetInGameDisconnect"
+                }
             }
         },
         "action": {
