@@ -77,7 +77,7 @@
         ]
     },
     "LaunchGameFailed": {
-        "action": "StopTask",
+        "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">启动游戏失败，请检查是否已连接模拟器</span>"
         }
@@ -197,11 +197,7 @@
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": [
-                    "CheckFriendPoints",
-                    "Find_NetFriendPointsClose"
-                ],
-                "box_index": 1
+                "all_of": ["Find_NetFriendPoints"]
             }
         },
         "action": {
@@ -293,7 +289,7 @@
         "recognition": {
             "type": "Or",
             "param": {
-                "any_of": ["WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
+                "any_of": ["OCR_ExitGamePrompt", "WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
                            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"]
             }
         },
@@ -354,6 +350,7 @@
         "next": [
             "[JumpBack]NetHandleSystemPopup",
             "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]CloseExitGameCancel",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
@@ -399,7 +396,7 @@
         "on_error": ["StartupHomeFailed"]
     },
     "StartupHomeFailed": {
-        "action": "StopTask",
+        "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">登录后未能确认大厅，请检查网络和当前界面</span>"
         }

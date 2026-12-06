@@ -43,6 +43,62 @@ class NavigationHomeIsolationTests(unittest.TestCase):
                     for node in ("LabyrinthShop", "LabyrinthOpenBattle", "LabyrinthOpenCard", "LabyrinthOpenCastle"):
                         self.assertIn(error, nodes[node]["on_error"])
 
+    def test_terminal_error_nodes_preserve_failed_status(self):
+        pipeline_dir = Path(__file__).resolve().parents[1] / "assets/resource/pipeline"
+        for file, node in (
+            ("startup", "StartupHomeFailed"),
+            ("startup", "LaunchGameFailed"),
+            ("daily_collect", "DailyCollectHomeError"),
+            ("daily_collect", "DailyCollectLabyrinthError"),
+            ("rift", "RiftRunFailed"),
+            ("rift", "RiftPowerInsufficientFailed"),
+        ):
+            with self.subTest(pipeline=file, node=node):
+                with (pipeline_dir / f"{file}.json").open(encoding="utf-8-sig") as source:
+                    nodes = jsonc.load(source)
+                action = nodes[node]["action"]
+                self.assertEqual(action["type"], "Custom")
+                self.assertEqual(action["param"]["custom_action"], "safe_return_home")
+                self.assertEqual(action["param"]["custom_action_param"]["max_steps"], 0)
+                self.assertIs(action["param"]["custom_action_param"]["fail_after_return"], True)
+
+    def test_battle_return_home_consumes_reverify_home_and_final_check(self):
+        from battle_common import BattleSession
+        from weak_net import ActionOutcome
+
+        now = [0.0]
+
+        def clock():
+            return now[0]
+
+        def sleep(dt):
+            now[0] += dt
+
+        ctx = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
+        ui = BattleSession(ctx, clock=clock)
+        ui.sleep = sleep
+        f1 = SimpleNamespace(image=object(), captured_at=0.0, generation=0)
+        f2 = SimpleNamespace(image=object(), captured_at=1.0, generation=0)
+        ui._capture_frame = Mock(side_effect=[f1])
+        ui._dismiss_on_exit = Mock(return_value=None)
+        ui._exit_dialog = Mock(return_value=None)
+        ui.recognize = Mock(side_effect=lambda node, frame: frame is f2 and node == "HomeFlag")
+
+        def fake_dispatch_key(image, method, key, *, reverify=None):
+            self.assertFalse(reverify(f2))
+            return ActionOutcome.DEFERRED
+
+        ui.screen.dispatch_key = fake_dispatch_key
+        self.assertTrue(ui._return_home())
+
+        # 超时后只读终验命中 HomeFlag 也返回 True
+        now[0] = 0.0
+        ui2 = BattleSession(ctx, clock=clock)
+        ui2.sleep = sleep
+        ui2._capture_frame = Mock(side_effect=lambda: (now.__setitem__(0, now[0] + 35.0), f2)[1])
+        ui2.recognize = Mock(side_effect=lambda node, frame: node == "HomeFlag" and now[0] > 35.0)
+        self.assertTrue(ui2._return_home())
+
 
 class TaskHomeIsolationTests(unittest.TestCase):
     def setUp(self):

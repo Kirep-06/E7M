@@ -143,24 +143,35 @@
         },
         "action": "DoNothing"
     },
+    "OCR_ExitGamePrompt": {
+        "recognition": {"type": "OCR", "param": {"roi": [735, 420, 450, 120], "expected": "^确定要结束游戏吗[？?]?$"}}
+    },
+    "Find_ExitGameCancel": {
+        "recognition": {"type": "And", "param": {
+            "all_of": [
+                "OCR_ExitGamePrompt",
+                {"recognition": {"type": "OCR", "param": {"roi": [675, 615, 255, 150], "expected": "^取消$"}}}
+            ],
+            "box_index": 1
+        }}
+    },
+    "CloseExitGameCancel": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_ExitGameCancel"]}},
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 300,
+        "max_hit": 5
+    },
     "Find_NetFriendPoints": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [300, 0, 1320, 650],
-                "template": ["home/friend_points_popup.png"]
-            }
-        },
-        "action": "DoNothing"
+        "recognition": {"type": "And", "param": {
+            "all_of": [
+                {"recognition": {"type": "OCR", "param": {"roi": [655, 108, 610, 120], "expected": "^辅助英雄友情点数抵达$"}}},
+                "Find_NetFriendPointsClose"
+            ],
+            "box_index": 1
+        }}
     },
     "Find_NetFriendPointsClose": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["home/friend_points_close_btn.png"]
-            }
-        },
-        "action": "DoNothing"
+        "recognition": {"type": "OCR", "param": {"roi": [815, 808, 290, 135], "expected": "^点击关闭$"}}
     },
 
     // ── 纯 Pipeline 导航期 [JumpBack] 断线弹窗处理（先查较小按钮 ROI 短路，同帧校验正文与按钮）──
