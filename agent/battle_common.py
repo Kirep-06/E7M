@@ -58,6 +58,19 @@ def parse_strict_param(raw_param) -> dict:
     raise ValueError("custom_action_param 必须为 JSON 对象")
 
 
+def merge_config_attach(context, param: dict, config_nodes: tuple[str, ...]) -> dict:
+    """将各独立配置节点的 attach 字段作为默认值合并进 param（显式 param 优先）。"""
+    merged = {}
+    if context is not None and hasattr(context, "get_node_data"):
+        for node in config_nodes:
+            data = context.get_node_data(node)
+            attach = data.get("attach") if isinstance(data, dict) else None
+            if isinstance(attach, dict):
+                merged.update(attach)
+    merged.update(param)
+    return merged
+
+
 def int_param(value, name: str, minimum: int) -> int:
     if type(value) is int:
         number = value

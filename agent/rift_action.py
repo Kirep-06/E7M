@@ -12,9 +12,19 @@ from battle_common import (
     BattleStopped,
     RepeatedBattle,
     bool_param,
+    merge_config_attach,
     parse_strict_param,
 )
 from weak_net import OperationStatus
+
+
+RIFT_CONFIG_NODES = (
+    "RiftDifficultyConfig",
+    "RiftMaxRunsConfig",
+    "RiftRefillModeConfig",
+    "RiftFullBagConfig",
+    "RiftPetRepeatConfig",
+)
 
 
 RIFT_PARAMS = {"difficulty", "max_runs", "refill_mode", "stop_on_full_bag", "pet_repeat", "return_only"}
@@ -347,7 +357,9 @@ class RiftCore(CustomAction):
         session = RiftSession(context)
         try:
             session.check_stopping()
-            param = parse_strict_param(argv.custom_action_param)
+            param = merge_config_attach(
+                context, parse_strict_param(argv.custom_action_param), RIFT_CONFIG_NODES
+            )
             unknown = param.keys() - RIFT_PARAMS
             if unknown:
                 names = ", ".join(sorted(map(str, unknown)))

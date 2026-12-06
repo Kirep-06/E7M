@@ -7,10 +7,17 @@ from maa.custom_action import CustomAction
 
 from auto_battle import AutoBattleGuard
 from battle_common import (
-    BattleError, BattleReturnedHome, BattleSession, BattleStopped, bool_param, int_param, parse_strict_param,
+    BattleError, BattleReturnedHome, BattleSession, BattleStopped,
+    bool_param, int_param, merge_config_attach, parse_strict_param,
 )
 from my_action import KEY_BACK
 from weak_net import OperationStatus, PendingOperation, RecoveryStatus
+
+
+ARENA_PVP_CONFIG_NODES = (
+    "ArenaPvpNumericConfig",
+    "ArenaPvpBuyFlagConfig",
+)
 
 
 @dataclass(frozen=True)
@@ -459,7 +466,10 @@ class ArenaPvpSession(BattleSession):
 class ArenaPvpCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         try:
-            options = ArenaPvpOptions.from_param(argv.custom_action_param)
+            param = merge_config_attach(
+                context, parse_strict_param(argv.custom_action_param), ARENA_PVP_CONFIG_NODES
+            )
+            options = ArenaPvpOptions.from_param(param)
         except ValueError as error:
             print(f"[ArenaPvp] {error}")
             return False

@@ -14,17 +14,30 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "side_story_core",
-                "custom_action_param": {
-                    "mode": "epilogue",
-                    "max_runs": 10,
-                    "refill_mode": "none",
-                    "stop_on_full_bag": true,
-                    "pet_repeat": false
-                }
+                "custom_action": "side_story_core"
             }
         },
         "on_error": ["SideStoryFailed"]
+    },
+    "SideStoryModeConfig": {
+        "action": "DoNothing",
+        "attach": {"mode": "epilogue"}
+    },
+    "SideStoryMaxRunsConfig": {
+        "action": "DoNothing",
+        "attach": {"max_runs": 10}
+    },
+    "SideStoryRefillModeConfig": {
+        "action": "DoNothing",
+        "attach": {"refill_mode": "none"}
+    },
+    "SideStoryFullBagConfig": {
+        "action": "DoNothing",
+        "attach": {"stop_on_full_bag": true}
+    },
+    "SideStoryPetRepeatConfig": {
+        "action": "DoNothing",
+        "attach": {"pet_repeat": false}
     },
     "SideStoryFailed": {
         "action": "DoNothing",

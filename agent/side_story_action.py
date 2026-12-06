@@ -12,7 +12,17 @@ from battle_common import (
     BattleStopped,
     RepeatedBattle,
     bool_param,
+    merge_config_attach,
     parse_strict_param,
+)
+
+
+SIDE_STORY_CONFIG_NODES = (
+    "SideStoryModeConfig",
+    "SideStoryMaxRunsConfig",
+    "SideStoryRefillModeConfig",
+    "SideStoryFullBagConfig",
+    "SideStoryPetRepeatConfig",
 )
 
 
@@ -472,7 +482,10 @@ class SideStoryCore(CustomAction):
         returned = False
         try:
             session.check_stopping()
-            mode, options, return_only = parse_options(argv.custom_action_param)
+            param = merge_config_attach(
+                context, parse_strict_param(argv.custom_action_param), SIDE_STORY_CONFIG_NODES
+            )
+            mode, options, return_only = parse_options(param)
             if not return_only:
                 preparation = SideStoryPreparation(session, mode, options)
                 session.preparation = preparation

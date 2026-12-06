@@ -84,18 +84,40 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "altar_core",
-                "custom_action_param": {
-                    "altar_type": "auto",
-                    "difficulty": "hell",
-                    "max_runs": 10,
-                    "refill_mode": "none",
-                    "stop_on_full_bag": true,
-                    "pet_repeat": false
-                }
+                "custom_action": "altar_core"
             }
         },
         "on_error": ["AltarRunFailed"]
+    },
+
+    "AltarTypeConfig": {
+        "action": "DoNothing",
+        "attach": {"altar_type": "auto"}
+    },
+
+    "AltarDifficultyConfig": {
+        "action": "DoNothing",
+        "attach": {"difficulty": "hell"}
+    },
+
+    "AltarMaxRunsConfig": {
+        "action": "DoNothing",
+        "attach": {"max_runs": 10}
+    },
+
+    "AltarRefillModeConfig": {
+        "action": "DoNothing",
+        "attach": {"refill_mode": "none"}
+    },
+
+    "AltarFullBagConfig": {
+        "action": "DoNothing",
+        "attach": {"stop_on_full_bag": true}
+    },
+
+    "AltarPetRepeatConfig": {
+        "action": "DoNothing",
+        "attach": {"pet_repeat": false}
     },
 
     "AltarNavFailed": {

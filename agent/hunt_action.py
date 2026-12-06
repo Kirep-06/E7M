@@ -15,7 +15,18 @@ from battle_common import (
     RepeatedBattle,
     bool_param,
     int_param,
+    merge_config_attach,
     parse_strict_param,
+)
+
+
+HUNT_CONFIG_NODES = (
+    "HuntTypeConfig",
+    "HuntDifficultyConfig",
+    "HuntMaxRunsConfig",
+    "HuntRefillModeConfig",
+    "HuntFullBagConfig",
+    "HuntPetRepeatConfig",
 )
 
 
@@ -150,7 +161,9 @@ class HuntCore(CustomAction):
         returned = False
         try:
             session.check_stopping()
-            param = parse_strict_param(argv.custom_action_param)
+            param = merge_config_attach(
+                context, parse_strict_param(argv.custom_action_param), HUNT_CONFIG_NODES
+            )
             if bool_param(param.get("return_only", False), "return_only"):
                 succeeded = True
             else:

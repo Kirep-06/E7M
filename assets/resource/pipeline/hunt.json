@@ -31,18 +31,40 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "hunt_core",
-                "custom_action_param": {
-                    "hunt_type": "wyvern",
-                    "stage": 13,
-                    "max_runs": 10,
-                    "refill_mode": "none",
-                    "stop_on_full_bag": true,
-                    "pet_repeat": false
-                }
+                "custom_action": "hunt_core"
             }
         },
         "on_error": ["HuntRunFailed"]
+    },
+
+    "HuntTypeConfig": {
+        "action": "DoNothing",
+        "attach": {"hunt_type": "wyvern"}
+    },
+
+    "HuntDifficultyConfig": {
+        "action": "DoNothing",
+        "attach": {"difficulty": "hell"}
+    },
+
+    "HuntMaxRunsConfig": {
+        "action": "DoNothing",
+        "attach": {"max_runs": 10}
+    },
+
+    "HuntRefillModeConfig": {
+        "action": "DoNothing",
+        "attach": {"refill_mode": "none"}
+    },
+
+    "HuntFullBagConfig": {
+        "action": "DoNothing",
+        "attach": {"stop_on_full_bag": true}
+    },
+
+    "HuntPetRepeatConfig": {
+        "action": "DoNothing",
+        "attach": {"pet_repeat": false}
     },
 
     "HuntNavFailed": {
