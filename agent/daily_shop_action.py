@@ -16,12 +16,12 @@ ENERGY = "40点行动力"
 FLAG = "5面旗帜"
 DAILY_FREE = "普琳每日免费商品"
 SHOP_SECTIONS = (
-    ("友情点", "商店", "一般", "General", "Friendship", (656, 28, 75, 45), (
+    ("友情点", "商店", "一般", "General", "Friendship", (
         ("buy_daily_free", DAILY_FREE, 260, 1, 0),
         ("buy_friendship_energy", ENERGY, 626, 1, 100),
         ("buy_friendship_flag", FLAG, 626, 1, 100),
     )),
-    ("征服点数", "交易所", "竞技场", "Arena", "Conquest", None, (("buy_conquest_energy", ENERGY, 260, 3, 30),)),
+    ("征服点数", "交易所", "竞技场", "Arena", "Conquest", (("buy_conquest_energy", ENERGY, 260, 3, 30),)),
 )
 
 def _digits(word):
@@ -55,13 +55,11 @@ class _ShopFrame:
         boxes = [box for word, box in self.words(name, roi) if word in texts]
         return boxes[0] if len(boxes) == 1 else None
     def number(self, name, roi, *, max_x=float("inf")):
-        words = self.words(name, roi)
-        return int(_digits(words[0][0])) if len(words) == 1 and words[0][1][0] <= max_x else None
-    def balance(self, roi):
-        if roi is not None:
-            return self.number("Balance", roi)
-        # 货币栏随前面的币种余额宽度移动。
-        icon = self.box("Find_DailyShopConquestBalanceIcon")
+        words = [word for word, box in self.words(name, roi) if box[0] <= max_x]
+        return int(_digits(words[0])) if len(words) == 1 else None
+    def balance(self, currency):
+        # 顶栏位置随余额位数与已解锁币种变化。
+        icon = self.box(f"Find_DailyShop{currency}BalanceIcon")
         if icon:
             x = icon[0] + icon[2]
             return self.number("Balance", (x - 3, 24, 115, 51), max_x=x + 25)
@@ -165,7 +163,7 @@ class _DailyShopRun:
         if self.pending is None and not self.context.tasker.stopping:
             return self.screen.recover(frame.frame, self.net_guard.check_or_raise)
     def _shop(self, params):
-        for label, section, tab_label, tab, currency, balance_roi, items in SHOP_SECTIONS:
+        for label, section, tab_label, tab, currency, items in SHOP_SECTIONS:
             if self.context.tasker.stopping:
                 return False
             selected = [item[1:] for item in items if params.get(item[0], True) is True]
@@ -177,20 +175,42 @@ class _DailyShopRun:
                 return False
             print(f"[DailyShop] {label} → {section}／{tab_label}")
             for name, row, limit, price_limit in selected:
-                frame = self._buy_item(frame, label, tab, currency, balance_roi, name, row, limit, price_limit)
+                frame = self._buy_item(frame, label, tab, currency, name, row, limit, price_limit)
                 if frame is None or self.context.tasker.stopping:
                     return False
         return True
     def _switch_section(self, section, tab_label, tab):
         step = 0
         targets = (("Section", section), ("Tab", tab_label))
+        clicks = [0, 0]
+        last_click_at = float("-inf")
         for frame in _frames(self.screen, 4.0):
             if frame.active(tab):
                 return frame
             if frame.back is None:
-                step = 0 if self._recover(frame) else step
-            elif step < len(targets) and frame.click(frame.word_box(*targets[step])):
-                step += 1
+                if self._recover(frame):
+                    step = 0
+                    clicks = [0, 0]
+                    last_click_at = float("-inf")
+                continue
+            now = frame.frame.captured_at
+            if step < len(targets):
+                box = frame.word_box(*targets[step])
+                if box is not None and clicks[step] < 3 and (not clicks[step] or now - last_click_at >= 1.0):
+                    if frame.click(box):
+                        clicks[step] += 1
+                        last_click_at = now
+                        step += 1
+                elif step == 1 and box is None and clicks[0] < 3 and now - last_click_at >= 1.0:
+                    sec_box = frame.word_box(*targets[0])
+                    if sec_box is not None and frame.click(sec_box):
+                        clicks[0] += 1
+                        last_click_at = now
+            elif clicks[1] < 3 and now - last_click_at >= 1.0:
+                tab_box = frame.word_box(*targets[1])
+                if tab_box is not None and frame.click(tab_box):
+                    clicks[1] += 1
+                    last_click_at = now
     def _find_card(self, frame, tab, name, row, limit, price_limit=None, *, deadline=float("inf")):
         # 先等当前页稳定，再向右翻页查找售罄商品。
         first = (frame,) if self.screen.is_current(frame.frame) else ()
@@ -238,7 +258,7 @@ class _DailyShopRun:
                 return None
         return frame
 
-    def _buy_item(self, frame, label, tab, currency, balance_roi, name, row, limit, price_limit):
+    def _buy_item(self, frame, label, tab, currency, name, row, limit, price_limit):
         current, card, pages = self._find_card(frame, tab, name, row, limit, price_limit)
         item = f"{label}·{name}"
         if card is None:
@@ -250,7 +270,7 @@ class _DailyShopRun:
             return self._rewind(current, tab, pages) if price_limit == 0 else current
         if price_limit == 0:
             return self._claim_free(current, box, tab, row, limit, pages)
-        balance = current.balance(balance_roi)
+        balance = current.balance(currency)
         if balance is None:
             for fresh in _frames(self.screen, 1.2):
                 if not fresh.active(tab):
@@ -258,16 +278,16 @@ class _DailyShopRun:
                         return None
                     continue
                 current = fresh
-                if (balance := fresh.balance(balance_roi)) is None:
+                if (balance := fresh.balance(currency)) is None:
                     continue
                 card = _card(current, name, row, limit, price_limit)
                 if card is None or card[0] == 0:
                     return current if card is not None else None
                 remaining, unit_price, box = card
                 break
-        if balance is None or not 0 < unit_price <= price_limit:
-            print(f"[DailyShop] {item}跳过购买，无法核对余额或单价（余额={balance}，单价={unit_price}）")
-            return current
+        if balance is None or unit_price is None or not 0 < unit_price <= price_limit:
+            print(f"[DailyShop] {item}无法核对余额或单价（余额={balance}，单价={unit_price}）")
+            return None
         quantity = min(remaining, balance // unit_price)
         if not quantity:
             print(f"[DailyShop] {item}点数不足（余额 {balance}，单价 {unit_price}）")
@@ -280,7 +300,7 @@ class _DailyShopRun:
             return None
         cost = quantity * unit_price
         outcome, expected = (remaining - quantity, balance - cost) if result else (remaining, None)
-        fresh = self._wait_paid_result(tab, balance_roi, expected, row, limit, outcome)
+        fresh = self._wait_paid_result(tab, currency, expected, row, limit, outcome)
         if fresh is None:
             print(f"[DailyShop] {item}未能核对购买后的余额与限购次数")
         elif result:
@@ -334,17 +354,34 @@ class _DailyShopRun:
 
     def _confirm_purchase(self, currency, name, remaining, quantity, unit_price, balance):
         adjusted = False
+        missing_since = None
+        stalled_since = None
+        last_net_check = float("-inf")
         for frame in _frames(self.screen, 3.5):
-            if frame.network_popup:
-                self._recover(frame)
-                return None
+            now = frame.frame.captured_at
             if not frame.purchase_dialog:
+                stalled_since = None
                 if self._close_notice(frame):
                     return False
-                if self._recover(frame):
-                    break
+                if missing_since is None:
+                    missing_since = now
+                elif now - missing_since >= 1.0 and now - last_net_check >= 1.5:
+                    last_net_check = now
+                    if frame.network_popup:
+                        self._recover(frame)
+                        return None
+                    if self._recover(frame):
+                        break
                 continue
+            missing_since = None
             if (confirm := self._confirm_button(frame, name, remaining)) is None:
+                if stalled_since is None:
+                    stalled_since = now
+                elif now - stalled_since >= 1.5 and now - last_net_check >= 1.5:
+                    last_net_check = now
+                    if frame.network_popup:
+                        self._recover(frame)
+                        return None
                 continue
             y = confirm[1] + confirm[3] // 2
             price = frame.number("Price", (980, y - 24, 118, 49))
@@ -362,6 +399,7 @@ class _DailyShopRun:
                     if not adjusted and selected == 1:
                         control = "最多" if quantity == total else "+1"
                         adjusted = frame.click(frame.word_box("QuantityControls", control))
+                        stalled_since = None
                     continue
             elif quantity != 1 or y > 818:
                 continue
@@ -387,20 +425,33 @@ class _DailyShopRun:
     def _wait_free_result(self, tab, row, limit):
         pending = self.pending
         missing_card = False
+        missing_since = None
+        stalled_since = None
+        last_net_check = float("-inf")
         deadline = time.monotonic() + 8.0
         for frame in _frames(self.screen, 8.0):
-            if frame.network_popup:
-                return None
+            now = frame.frame.captured_at
             feedback_seen = pending.status is not OperationStatus.UNCERTAIN or pending.evidence.get("奖励弹窗")
             if frame.purchase_dialog:
                 missing_card = False
+                missing_since = None
                 if (not feedback_seen and pending.phase == "等待免费商品反馈"
                         and frame.click(self._confirm_button(frame, DAILY_FREE, 1))):
                     pending.phase = "等待免费商品限购核对"
+                    stalled_since = None
+                elif stalled_since is None:
+                    stalled_since = now
+                elif now - stalled_since >= 1.5 and now - last_net_check >= 1.5:
+                    last_net_check = now
+                    if frame.network_popup:
+                        return None
             elif self._close_reward(frame):
                 missing_card = False
+                missing_since = None
+                stalled_since = None
                 continue
             elif frame.active(tab):
+                missing_since = None
                 card = _card(frame, DAILY_FREE, row, limit)
                 pages = 0
                 if card is None and missing_card:
@@ -415,36 +466,67 @@ class _DailyShopRun:
                         if pending.status is OperationStatus.UNCERTAIN:
                             pending.status = OperationStatus.CONFIRMED
                         return self._rewind(frame, tab, pages)
+                if stalled_since is None:
+                    stalled_since = now
+                elif now - stalled_since >= 2.0 and now - last_net_check >= 1.5:
+                    last_net_check = now
+                    if frame.network_popup:
+                        return None
             elif not feedback_seen and self._close_notice(frame, sold_out_only=True):
+                missing_since = None
+                stalled_since = None
                 pending.status = OperationStatus.NOT_EXECUTED
-    def _wait_paid_result(self, tab, balance_roi, expected, row, limit, outcome):
+            else:
+                stalled_since = None
+                if missing_since is None:
+                    missing_since = now
+                elif now - missing_since >= 1.0 and now - last_net_check >= 1.5:
+                    last_net_check = now
+                    if frame.network_popup:
+                        return None
+    def _wait_paid_result(self, tab, currency, expected, row, limit, outcome):
         deadline = time.monotonic() + 8.0
+        missing_since = None
+        last_net_check = float("-inf")
         for frame in _frames(self.screen, 8.0):
+            now = frame.frame.captured_at
             if frame.purchase_dialog or not frame.active(tab):
-                if frame.network_popup:
-                    break
-                if not frame.purchase_dialog:
-                    self._close_reward(frame)
+                if not frame.purchase_dialog and self._close_reward(frame):
+                    missing_since = None
+                    continue
+                if missing_since is None:
+                    missing_since = now
+                elif now - missing_since >= 1.0 and now - last_net_check >= 1.5:
+                    last_net_check = now
+                    if frame.network_popup:
+                        break
                 continue
+            missing_since = None
             if expected is None:
                 return frame
-            balance = frame.balance(balance_roi)
+            balance = frame.balance(currency)
             if balance is not None:
                 self.pending.evidence["最新余额"] = balance
             if balance == expected:
                 frame, matched, _ = self._check_quota_outcome(frame, tab, row, limit, outcome, deadline)
-                if frame is None or frame.balance(balance_roi) != expected:
+                if frame is None or frame.balance(currency) != expected:
                     break
                 if matched:
                     return frame
     def _back_to_home(self):
-        back_clicked = False
+        back_clicks = 0
+        last_back_at = float("-inf")
         for frame in _frames(self.screen, 5.0):
             if frame.back is not None and frame.visible("DailyShopRun"):
-                back_clicked = back_clicked or frame.click(frame.back)
+                now = frame.frame.captured_at
+                if back_clicks < 3 and (not back_clicks or now - last_back_at >= 1.0):
+                    if frame.click(frame.back):
+                        back_clicks += 1
+                        last_back_at = now
             elif frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
                 return True
             elif not (frame.click(frame.cancel) or self._close_reward(frame) or self._close_notice(frame)):
                 if self._recover(frame):
-                    back_clicked = False
+                    back_clicks = 0
+                    last_back_at = float("-inf")
         return False

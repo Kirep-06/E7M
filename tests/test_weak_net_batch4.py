@@ -111,6 +111,16 @@ class Batch4PipelineTests(unittest.TestCase):
                     self.assertTrue(has_hit_limit(popup))
                     self.assertFalse(list(self.edges(popup)))
 
+    def test_daily_shop_balance_icon_search_covers_shifted_top_bar(self):
+        nodes = self.files["daily_shop.json"]
+        for currency in ("Friendship", "Conquest"):
+            with self.subTest(currency=currency):
+                recognition = nodes[f"Find_DailyShop{currency}BalanceIcon"]["recognition"]
+                self.assertEqual(recognition["type"], "TemplateMatch")
+                self.assertEqual(recognition["param"]["roi"], [420, 14, 1030, 72])
+                self.assertEqual(recognition["param"]["template"], f"daily_shop/{currency.lower()}_balance_icon.png")
+                self.assertEqual(recognition["param"]["threshold"], 0.87)
+
     def test_network_popup_requires_button_and_distinct_body(self):
         for handler, button, body in (
             ("NetHandleSystemPopup", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),

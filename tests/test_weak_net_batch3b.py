@@ -77,9 +77,9 @@ class Batch3BTests(unittest.TestCase):
                 self.transitions[(1045, 805)] = ({}, sent)
                 run = shop._DailyShopRun(self.context)
 
-                def buy(context, params):
-                    result = run._confirm_purchase(context, "Friendship", shop.ENERGY, 1, 1, 100, 200)
-                    return bool(result and run._wait_for_result(context, "General", None, 100))
+                def buy(params):
+                    result = run._confirm_purchase("Friendship", shop.ENERGY, 1, 1, 100, 200)
+                    return bool(result and run._wait_paid_result("General", "Friendship", 100, 626, 1, 0))
 
                 original_words = shop._ShopFrame.words
 
@@ -99,6 +99,46 @@ class Batch3BTests(unittest.TestCase):
                 self.controller.post_click.assert_called_once_with(1045, 805)
                 home.assert_not_called()
 
+    def test_shop_reads_shifted_balance_once_per_frame(self):
+        for currency, icon_x, balance in (("Friendship", 850, 7), ("Conquest", 1130, 42)):
+            with self.subTest(currency=currency):
+                screen = Mock()
+                frame = shop._ShopFrame(screen, object())
+                node = "OCR_DailyShopBalance"
+                icon_node = f"Find_DailyShop{currency}BalanceIcon"
+                x = icon_x + 37
+                screen.recognize.side_effect = [
+                    SimpleNamespace(hit=True, box=(icon_x, 30, 37, 37)),
+                    SimpleNamespace(hit=True, filtered_results=[
+                        SimpleNamespace(text="98,765", box=(x + 48, 35, 60, 24)),
+                        SimpleNamespace(text=str(balance), box=(x + 25, 35, 22, 24)),
+                    ]),
+                ]
+
+                self.assertEqual(frame.balance(currency), balance)
+                self.assertEqual(frame.balance(currency), balance)
+                self.assertEqual(screen.recognize.call_args_list, [
+                    call(frame.frame, icon_node, {}),
+                    call(frame.frame, node, {node: {"recognition": {
+                        "type": "OCR", "param": {"roi": (x - 3, 24, 115, 51)},
+                    }}}),
+                ])
+
+    def test_shop_balance_failure_and_invalid_price_fail_task(self):
+        for balance, unit_price, completed in ((None, 100, False), (200, 101, False), (7, 100, True)):
+            with self.subTest(balance=balance, unit_price=unit_price):
+                run = shop._DailyShopRun(self.context)
+                current = Mock()
+                current.balance.return_value = balance
+                params = {"buy_daily_free": False, "buy_friendship_flag": False, "buy_conquest_energy": False}
+                with patch.object(run, "_switch_section", return_value=current), \
+                        patch.object(run, "_find_card", return_value=(current, (1, unit_price, (0, 0, 10, 10)), 0)), \
+                        patch.object(run, "_back_to_home", return_value=True), \
+                        patch.object(shop, "_frames", return_value=iter(())):
+                    self.assertIs(run.run(params), completed)
+                current.balance.assert_called_once_with("Friendship")
+                current.click.assert_not_called()
+
     def test_shop_scroll_requires_changed_and_settled_list(self):
         get = self.controller.post_screencap.return_value.wait.return_value.get
         for levels, changed in (([0], False), ([10, 20] * 14, False), ([0, 0, 12, 30] + [70] * 10, True)):
@@ -113,11 +153,11 @@ class Batch3BTests(unittest.TestCase):
                 get.side_effect = lambda: next(captures, images[-1])
                 with patch.object(shop._ShopFrame, "active", return_value=True), \
                         patch.object(shop._ShopFrame, "network_popup", False), \
-                        patch.object(shop._ShopFrame, "list_image", lambda frame: frame.image):
+                        patch.object(shop._ShopFrame, "list_image", lambda frame: frame.frame.image):
                     after = run._scroll(before, "General")
                 self.assertFalse(run.screen.is_current(before.frame))
                 if changed:
-                    self.assertEqual(int(after.image[0, 0, 0]), 70)
+                    self.assertEqual(int(after.frame.image[0, 0, 0]), 70)
                     self.assertGreaterEqual(after.frame.captured_at - before.frame.captured_at, 0.7)
                 else:
                     self.assertIsNone(after)
@@ -266,6 +306,32 @@ class Batch3BTests(unittest.TestCase):
         self.assertIsNone(arena.pending)
         self.assertFalse(readings)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
+
+    def test_arena_hot_path_skips_network_ocr(self):
+        box = (0, 0, 10, 10)
+        listing = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirm": ("", box)}
+        confirm_ready = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirmReady": ("", (10, 0, 10, 10))}
+        prepare = {"Find_SweepBtn": ("", (20, 0, 10, 10)), ("Find_NpcSwitch", "override"): ("5/5", (762, 19, 120, 55))}
+        result = {"Find_SweepResult": ("", (30, 0, 10, 10)), "Find_SweepConfirm": ("", (40, 0, 10, 10))}
+        self.image = listing
+        self.transitions[(690, 336)] = (confirm_ready, True)
+        self.transitions[(15, 5)] = (prepare, True)
+        self.transitions[(25, 5)] = (result, True)
+        self.transitions[(45, 5)] = (listing, True)
+        arena = ArenaCore()
+        with (
+            patch.object(arena, "_network_popup", wraps=arena._network_popup) as network,
+            patch.object(arena, "_pending_network", wraps=arena._pending_network) as pending_net,
+            patch.object(arena, "_back_to_home", return_value=True),
+        ):
+            self.assertTrue(arena._run(self.context, 1))
+        network.assert_not_called()
+        pending_net.assert_not_called()
+        self.assertIsNone(arena.pending)
+        self.assertEqual(
+            self.controller.post_click.call_args_list,
+            [call(690, 336), call(15, 5), call(25, 5), call(45, 5)],
+        )
 
     def test_arena_back_to_home_skips_network_ocr_on_normal_and_slow_returns(self):
         box = (0, 0, 10, 10)

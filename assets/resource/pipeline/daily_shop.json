@@ -242,11 +242,22 @@
         },
         "action": "DoNothing"
     },
+    "Find_DailyShopFriendshipBalanceIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [420, 14, 1030, 72],
+                "template": "daily_shop/friendship_balance_icon.png",
+                "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    },
     "Find_DailyShopConquestBalanceIcon": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "roi": [600, 14, 413, 72],
+                "roi": [420, 14, 1030, 72],
                 "template": "daily_shop/conquest_balance_icon.png",
                 "threshold": 0.87
             }
