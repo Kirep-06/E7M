@@ -64,10 +64,31 @@
         },
         "action": "DoNothing"
     },
+    "Find_GuildActivityIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [30, 440, 120, 110],
+                "template": ["guild/activity_icon.png"],
+                "threshold": 0.8
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_GuildActivityEntry": {
         "recognition": {
-            "type": "OCR",
-            "param": {"roi": [0, 480, 200, 120], "expected": "^骑士团活动$"}
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "Find_GuildActivityIcon",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {"roi": [0, 480, 200, 120], "expected": "^骑士团活动$"}
+                        }
+                    }
+                ]
+            }
         },
         "action": "DoNothing"
     },
@@ -87,8 +108,18 @@
     },
     "OCR_GuildMain": {
         "recognition": {
-            "type": "OCR",
-            "param": {"roi": [0, 480, 200, 120], "expected": "^骑士团活动$"}
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "Find_GuildActivityIcon",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {"roi": [0, 480, 200, 120], "expected": "^骑士团活动$"}
+                        }
+                    }
+                ]
+            }
         },
         "action": "DoNothing"
     },
