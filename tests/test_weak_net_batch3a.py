@@ -3,15 +3,16 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
 import battle_common
 import world_boss_action
-from battle_common import BattleError, BattleOptions, BattleReturnedHome, BattleSession, RepeatedBattle
+from battle_common import KEY_BACK, BattleError, BattleOptions, BattleReturnedHome, BattleSession, RepeatedBattle
 from hunt_action import HuntCore
 from rift_action import RiftRepeatedBattle, RiftSession
+from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
 from weak_net import OperationStatus, RecoveryStatus
 
 
@@ -95,6 +96,39 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertFalse(self.ui.can_return_home)
         self.controller.post_click.assert_not_called()
 
+    def test_return_home_backs_immediately_through_three_menus_without_network_probe(self):
+        started = self.now
+        pages = iter(({}, {}, {"HomeFlag": True}))
+
+        def press_back(key):
+            if self.controller.post_click_key.call_count == 1:
+                self.assertEqual(self.now, started)
+            self.image = next(pages)
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        self.controller.post_click_key.side_effect = press_back
+        self.assertTrue(self.ui.return_home())
+        self.assertEqual(self.controller.post_click_key.call_args_list, [call(KEY_BACK)] * 3)
+        self.assertLess(self.now - started, 5)
+        self.probe.assert_not_called()
+
+    def test_return_home_dismisses_popup_before_back(self):
+        self.image = {"OCR_BattleSpendDialog": True, "OCR_BattlePopupCancel": True}
+        self.transitions[(5, 5)] = ({"HomeFlag": True}, True)
+        self.assertTrue(self.ui.return_home())
+        self.controller.post_click.assert_called_once_with(5, 5)
+        self.controller.post_click_key.assert_not_called()
+        self.probe.assert_not_called()
+
+    def test_return_home_recovers_when_back_does_not_reach_home(self):
+        self.image = {"OCR_NetInGameDisconnect": True}
+        self.probe.return_value = RecoveryStatus.RETURNED_HOME
+
+        self.assertTrue(self.ui.return_home())
+        self.probe.assert_called_once_with(self.context, self.image)
+        self.assertGreaterEqual(self.controller.post_click_key.call_count, 3)
+        self.assertIs(self.ui.recovery_status, RecoveryStatus.RETURNED_HOME)
+
     def test_pending_battle_launch_only_observes_and_keeps_evidence(self):
         self.image = {"Start": True}
         self.transitions[(5, 5)] = ({}, True)
@@ -164,6 +198,171 @@ class BattleWeakNetworkTests(unittest.TestCase):
         with self.assertRaisesRegex(BattleError, "上一次开战结果未核实"):
             battle._launch(start, self.ui.frame(start))
         self.controller.post_click.assert_called_once_with(5, 5)
+
+    def setup_hunt_retry(self, max_runs, after_retry, *, succeeds=True):
+        start = "OCR_HuntStartButton"
+        retry = "OCR_BattleRetry"
+        self.image = {start: True, "readings": ("60/150",)}
+        field = {"Find_BattlePauseIcon": True}
+        self.transitions[(5, 5)] = (field, True)
+        self.transitions[(15, 5)] = (after_retry, succeeds)
+        self.transitions[(25, 5)] = ({"Returned": True}, True)
+        battle = RepeatedBattle(self.ui, BattleOptions(max_runs, "none", True, False))
+        prepare = Mock(side_effect=lambda: self.ui.frame(start))
+        frames = self.ui.frames
+
+        def observe(*args, **kwargs):
+            for frame in frames(*args, **kwargs):
+                yield frame
+                if frame.image is field:
+                    self.image = {
+                        retry: (10, 0, 10, 10), "OCR_BattleGoLobby": (20, 0, 10, 10),
+                        "OCR_BattleSettlement": True, "readings": ("60/150",),
+                    }
+
+        patcher = patch.object(self.ui, "frames", side_effect=observe)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return battle, prepare, start
+
+    def test_hunt_retry_return_reprepares_without_counting_a_round(self):
+        ready = {"OCR_HuntStartButton": True, "readings": ("60/150",)}
+        battle, prepare, start = self.setup_hunt_retry(2, ready)
+        retry_frames = 0
+
+        def capture():
+            nonlocal retry_frames
+            if self.image is ready:
+                retry_frames += 1
+                if retry_frames == 2:
+                    return {}
+            return self.image
+
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+        resolve = battle._resolve_pending
+
+        def check_resolution(status, evidence):
+            pending = self.ui.pending
+            resolve(status, evidence)
+            if status == OperationStatus.NOT_EXECUTED:
+                self.assertEqual(pending.status, OperationStatus.NOT_EXECUTED)
+                self.assertEqual(evidence, "重新进行返回准备页")
+                self.assertEqual(retry_frames, 4)
+                self.assertEqual(battle.completed, 1)
+
+        with patch.object(battle, "_resolve_pending", side_effect=check_resolution) as resolved:
+            battle.run(prepare, start, "Returned")
+        self.assertIn((OperationStatus.NOT_EXECUTED, "重新进行返回准备页"),
+                      [call.args for call in resolved.call_args_list])
+        self.assertIsNone(self.ui.pending)
+        self.assertEqual(prepare.call_count, 2)
+        self.assertEqual(battle.completed, 2)
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list],
+                         [(5, 5), (15, 5), (5, 5), (25, 5)])
+
+    def test_hunt_retry_return_with_debit_keeps_pending_launch(self):
+        ready = {"OCR_HuntStartButton": True, "readings": ("40/150",)}
+        battle, prepare, start = self.setup_hunt_retry(2, ready)
+        with self.assertRaisesRegex(BattleError, "重新进行返回准备页，开战结果无法核实"):
+            battle.run(prepare, start, "Returned")
+        self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
+        self.assertEqual(self.ui.pending.evidence["扣体后"], (40, 150))
+        self.assertFalse(self.ui.can_return_home)
+        prepare.assert_called_once()
+        self.assertEqual(self.controller.post_click.call_count, 2)
+
+    def test_hunt_retry_return_with_failed_send_keeps_pending_launch(self):
+        ready = {"OCR_HuntStartButton": True, "readings": ("60/150",)}
+        battle, prepare, start = self.setup_hunt_retry(2, ready, succeeds=False)
+        with self.assertRaisesRegex(BattleError, "重新进行返回准备页，开战结果无法核实"):
+            battle.run(prepare, start, "Returned")
+        self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
+        self.assertIn("发送失败", self.ui.pending.evidence)
+        prepare.assert_called_once()
+
+    def test_hunt_stops_after_three_retry_returns_to_prepare(self):
+        ready = {"OCR_HuntStartButton": True, "readings": ("60/150",)}
+        battle, prepare, start = self.setup_hunt_retry(5, ready)
+        with self.assertRaisesRegex(BattleError, "连续多次点击重新进行后均返回准备战斗页，停止连刷"):
+            battle.run(prepare, start, "Returned")
+        self.assertIsNone(self.ui.pending)
+        self.assertEqual(prepare.call_count, 3)
+        self.assertEqual(battle.completed, 3)
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list],
+                         [(5, 5), (15, 5)] * 3)
+
+    def test_side_story_current_opens_map_and_waits_for_preparation(self):
+        self.image = {"OCR_SideStoryEpilogueTitle": "Episode 1", "OCR_SideStoryPrepareButton": True}
+        prompt = {"OCR_SideStoryPreparePrompt": True, "OCR_SideStoryPrepareContinue": (10, 0, 10, 10)}
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": True,
+        }
+        self.transitions[(5, 5)] = (prompt, True)
+        self.transitions[(15, 5)] = (ready, True)
+        started = self.now
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: {} if self.image is prompt and self.now - started < 0.8 else self.image
+        )
+        preparation = SideStoryPreparation(
+            SideStorySession(self.context), "current", "auto", BattleOptions(1, "none", True, False),
+        )
+        self.assertIs(preparation.prepare().image, ready)
+        self.assertEqual(preparation.stage, "2-1. 测试关卡")
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
+
+    def test_side_story_current_rejects_home_even_with_map_recognition(self):
+        self.image = {"HomeFlag": True, "OCR_SideStoryEpilogueTitle": "Episode 1",
+                      "OCR_SideStoryPrepareButton": True}
+        preparation = SideStoryPreparation(
+            SideStorySession(self.context), "current", "auto", BattleOptions(1, "none", True, False),
+        )
+        with self.assertRaisesRegex(BattleError, "current 模式要求先打开可识别的支线或冒险准备战斗页"):
+            preparation.prepare()
+        self.controller.post_click.assert_not_called()
+
+    def test_side_story_current_times_out_without_clicking_map_again(self):
+        self.image = {"OCR_SideStoryAdventureHeader": True, "OCR_SideStoryPrepareButton": True}
+        self.transitions[(5, 5)] = (self.image, True)
+        preparation = SideStoryPreparation(
+            SideStorySession(self.context), "current", "auto", BattleOptions(1, "none", True, False),
+        )
+        started = self.now
+        with self.assertRaisesRegex(BattleError, "点击准备战斗后未能确认已进入准备战斗页"):
+            preparation.prepare()
+        self.assertLess(self.now - started, 8)
+        self.controller.post_click.assert_called_once_with(5, 5)
+
+    def test_side_story_quick_progress_preserves_current_screen(self):
+        self.image = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "冒险队",
+            "OCR_SideStoryQuickBattleRunning": "快速战斗进行中：0/10（0胜/0败）",
+        }
+        argv = SimpleNamespace(custom_action_param={"mode": "current"})
+        with (
+            patch.object(SideStorySession, "return_home") as return_home,
+            patch("builtins.print") as log,
+        ):
+            self.assertFalse(SideStoryCore().run(self.context, argv))
+        log.assert_called_once_with("[SideStory] 当前正在进行快速战斗，请等待完成或关闭后再运行")
+        return_home.assert_not_called()
+        self.controller.post_click.assert_not_called()
+        self.controller.post_click_key.assert_not_called()
+
+    def test_side_story_quick_mode_stops_without_clicking(self):
+        self.image = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "冒险队",
+            "OCR_SideStoryStageTitle": "1. 测试关卡", "OCR_SideStoryQuickBattle": True,
+        }
+        session = SideStorySession(self.context)
+        preparation = SideStoryPreparation(
+            session, "current", "auto", BattleOptions(1, "none", True, False),
+        )
+        with self.assertRaisesRegex(BattleError, "当前处于快速战斗模式，请先手动切换为普通战斗后再运行"):
+            preparation.prepare()
+        self.assertFalse(session.can_return_home)
+        self.controller.post_click.assert_not_called()
+        self.controller.post_click_key.assert_not_called()
 
     def test_hunt_failed_launch_never_runs_cleanup(self):
         self.image = {"OCR_HuntStartButton": True}

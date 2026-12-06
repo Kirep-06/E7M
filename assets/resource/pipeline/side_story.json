@@ -82,6 +82,10 @@
         "recognition": {"type": "OCR", "param": {"roi": [1420, 925, 420, 130], "expected": "^快速战斗$"}},
         "action": "DoNothing"
     },
+    "OCR_SideStoryQuickBattleRunning": {
+        "recognition": {"type": "OCR", "param": {"roi": [850, 185, 620, 95], "expected": "快速战斗进行中"}},
+        "action": "DoNothing"
+    },
     "OCR_SideStoryRegionDiff": {
         "recognition": {"type": "OCR", "param": {"roi": [15, 140, 290, 720], "expected": "^(?:普通|困难|地狱)(?:难度|级)?$"}},
         "action": "DoNothing"
@@ -241,9 +245,6 @@
     },
     "SideStoryClickIcon": {
         "action": {"type": "Click", "param": {"target": true}}
-    },
-    "SideStoryToggleNormalBattle": {
-        "action": {"type": "Click", "param": {"target": [1855, 975, 1, 1]}}
     },
     "SideStoryClickBattleCard": {
         "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}}

@@ -27,6 +27,11 @@ PARAMETERS = {
 }
 START_NODE = "OCR_SideStoryStart"
 RETRY_NODE = "OCR_BattleRetry"
+QUICK_PROGRESS_NODE = "OCR_SideStoryQuickBattleRunning"
+MAP_NODES = (
+    "OCR_SideStoryEpilogueTitle", "OCR_SideStoryAdventureHeader",
+    "OCR_SideStoryHeader", "OCR_SideStoryStagePanel",
+)
 
 
 def parse_options(raw_param):
@@ -63,7 +68,12 @@ class SideStorySession(BattleSession):
     def __init__(self, context):
         super().__init__(context)
         self.preparation = None
+        self.quick_battle_detected = False
         self.reset_transition()
+
+    @property
+    def can_return_home(self):
+        return not self.quick_battle_detected and super().can_return_home
 
     def reset_transition(self):
         self.launch_pending = False
@@ -313,13 +323,23 @@ class SideStoryPreparation:
         difficulty_opened = False
         difficulty_chosen = False
         opening_stage = False
+        current_transition_until = 0.0
         navigated = False
 
         for image in self.ui.frames(40, interval=0.18, expected=(
-            "OCR_SideStoryPrepTitle", "OCR_SideStoryDifficultyPickerTitle", "OCR_SideStoryEpilogueTitle",
-            "OCR_SideStoryHeader", "OCR_SideStoryBattleMenu", "OCR_SideStoryAdventureHeader", "HomeFlag",
+            QUICK_PROGRESS_NODE, "OCR_SideStoryPrepTitle", "OCR_SideStoryDifficultyPickerTitle",
+            "HomeFlag", *MAP_NODES, "OCR_SideStoryBattleMenu",
+            "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt",
         )):
             self.ui.check_stopping()
+            if self.ui.recognize(QUICK_PROGRESS_NODE, image):
+                self.ui.quick_battle_detected = True
+                raise BattleError("当前正在进行快速战斗，请等待完成或关闭后再运行")
+            prep_title = self.ui.recognize("OCR_SideStoryPrepTitle", image)
+            if (prep_title and self.ui.recognize("OCR_SideStoryQuickBattle", image)
+                    and not self.ui.recognize(START_NODE, image)):
+                self.ui.quick_battle_detected = True
+                raise BattleError("当前处于快速战斗模式，请先手动切换为普通战斗后再运行")
             now = time.monotonic()
             blocker = self.ui.resource_blocker(image)
             if blocker == "OCR_BattleSpendDialog":
@@ -363,7 +383,7 @@ class SideStoryPreparation:
                     self.ui.advance_transition(image, button)
                     continue
 
-            if self.ui.recognize("OCR_SideStoryPrepTitle", image):
+            if prep_title:
                 if self.ui.recognize("OCR_SideStorySelectTeam", image):
                     if self.difficulty and not difficulty_chosen:
                         diff_btn = self._match(
@@ -378,13 +398,11 @@ class SideStoryPreparation:
                     if self._click("OCR_SideStorySelectTeam", image):
                         navigated = True
                         last_click = now
+                        if opening_stage:
+                            current_transition_until = now + 6.0
                     continue
                 identity, stage = self._preparation_target(image)
-                start = self.ui.recognize(START_NODE, image)
-                if start is None:
-                    if self.ui.recognize("OCR_SideStoryQuickBattle", image):
-                        self.ui.screen.click_at(image, 1855, 975)
-                        last_click = now
+                if self.ui.recognize(START_NODE, image) is None:
                     continue
                 if self._selected_difficulty(image):
                     self.identity = identity
@@ -395,10 +413,21 @@ class SideStoryPreparation:
                     last_click = now
                 continue
 
+            home = self.ui.recognize("HomeFlag", image)
             if self.mode == "current" and self.stage is None:
+                if opening_stage:
+                    if now >= current_transition_until:
+                        raise BattleError("点击准备战斗后未能确认已进入准备战斗页")
+                    continue
+                if (not home and self.ui.recognize("OCR_SideStoryPrepareButton", image)
+                        and any(self.ui.recognize(node, image) for node in MAP_NODES)
+                        and self._click("OCR_SideStoryPrepareButton", image)):
+                    opening_stage = navigated = True
+                    current_transition_until = now + 6.0
+                    last_click = now
+                    continue
                 raise BattleError("current 模式要求先打开可识别的支线或冒险准备战斗页")
 
-            home = self.ui.recognize("HomeFlag", image)
             if home and (self.stage is not None or navigated):
                 raise BattleError("已返回主页，无法确认仍在原关卡")
 
