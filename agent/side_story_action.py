@@ -70,9 +70,15 @@ class SideStorySession(BattleSession):
         self.waiting_old_settlement = False
         self.transition_at = 0.0
         self.transition_hits = 0
+        self.same_transition_hits = 0
         self.transition_button_name = None
         self.prepare_confirm_sent = False
         self.launch_deadline = 0.0
+
+    def _clear_transition_counters(self):
+        self.transition_hits = 0
+        self.same_transition_hits = 0
+        self.transition_button_name = None
 
     def click_result(self, image, result, dy=0):
         if result is None or result.box is None:
@@ -130,13 +136,15 @@ class SideStorySession(BattleSession):
 
     def advance_transition(self, image, button):
         now = time.monotonic()
-        if button == self.transition_button_name and now - self.transition_at < 0.75:
+        same_button = button == self.transition_button_name
+        if same_button and now - self.transition_at < 0.75:
             return
-        if self.transition_hits >= 8:
+        if self.transition_hits >= 24 or (same_button and self.same_transition_hits >= 6):
             raise BattleError("剧情或准备战斗确认反复出现")
         if self.click(button, image):
             self.transition_at = now
             self.transition_hits += 1
+            self.same_transition_hits = self.same_transition_hits + 1 if same_button else 1
             self.transition_button_name = button
 
     def _dismiss_on_exit(self, image):
@@ -176,8 +184,12 @@ class SideStorySession(BattleSession):
                     return image
                 self.advance_transition(image, "OCR_SideStorySkip")
                 return None
-            self.transition_hits = 0
-            self.transition_button_name = None
+            if any(
+                self._matches.get(node)
+                for node in expected
+                if node not in ("OCR_SideStorySkipPrompt", "OCR_SideStorySkip")
+            ):
+                self._clear_transition_counters()
             return image
         if not handling_launch:
             return image
@@ -192,8 +204,7 @@ class SideStorySession(BattleSession):
         if button is None or button == "OCR_SideStorySkip":
             if self.recognize("Find_SideStoryBattleStarted", image):
                 self.launch_pending = False
-                self.transition_hits = 0
-                self.transition_button_name = None
+                self._clear_transition_counters()
                 return image
         if button is not None:
             if self.resource_blocker(image):

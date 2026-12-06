@@ -465,6 +465,72 @@ class BattleWeakNetworkTests(unittest.TestCase):
         )
         self.controller.post_click_key.assert_not_called()
 
+    def test_side_story_skips_multiple_consecutive_story_segments(self):
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": (10, 0, 10, 10),
+        }
+        battle_frame = {"Find_BattlePauseIcon": True, "Find_SideStoryBattleStarted": True}
+        story_frame = {"OCR_SideStorySkip": (20, 0, 10, 10)}
+        skip_prompt = {"OCR_SideStorySkipPrompt": True, "OCR_SideStorySkipConfirm": (30, 0, 10, 10)}
+        settled = {"OCR_BattleGoLobby": True, "OCR_BattleResultTitle": True}
+        self.image = ready
+        self.transitions[(15, 5)] = (battle_frame, True)
+        self.transitions[(25, 5)] = (skip_prompt, True)
+
+        remaining_stories = [5]
+        orig_click = self.controller.post_click.side_effect
+
+        def click_handler(x, y):
+            if (x, y) == (35, 5):
+                remaining_stories[0] -= 1
+                self.transitions[(35, 5)] = (
+                    story_frame if remaining_stories[0] > 0 else settled,
+                    True,
+                )
+            return orig_click(x, y)
+
+        self.controller.post_click.side_effect = click_handler
+
+        session = SideStorySession(self.context)
+        preparation = SideStoryPreparation(session, "current", BattleOptions(1, "none", True, False))
+        session.preparation = preparation
+        battle = RepeatedBattle(session, BattleOptions(1, "none", True, False))
+
+        switched = False
+        orig_frames = session.frames
+
+        def observe(*args, **kwargs):
+            nonlocal switched
+            for frame in orig_frames(*args, **kwargs):
+                yield frame
+                if frame.image is battle_frame and not switched:
+                    switched = True
+                    self.image = story_frame
+
+        prep_frame = preparation.prepare()
+        battle._launch("OCR_SideStoryStart", prep_frame)
+        with patch.object(session, "frames", side_effect=observe):
+            count, _ = battle._wait_round("OCR_SideStoryStart", 0)
+        self.assertEqual(count, 1)
+        self.assertEqual(remaining_stories[0], 0)
+        self.assertEqual(
+            [c.args for c in self.controller.post_click.call_args_list],
+            [(15, 5)] + [(25, 5), (35, 5)] * 5,
+        )
+
+    def test_side_story_stuck_same_skip_button_fails_fast(self):
+        story_frame = {"OCR_SideStorySkip": (20, 0, 10, 10)}
+        self.image = story_frame
+        self.transitions[(25, 5)] = (story_frame, True)
+        session = SideStorySession(self.context)
+        session.battle_active = True
+        with self.assertRaisesRegex(BattleError, "剧情或准备战斗确认反复出现"):
+            for _ in range(10):
+                self.now += 1.0
+                session.frame("Find_BattlePauseIcon")
+        self.assertEqual(self.controller.post_click.call_count, 6)
+
     def test_hunt_failed_launch_never_runs_cleanup(self):
         self.image = {"OCR_HuntStartButton": True}
         self.transitions[(5, 5)] = (self.image, False)
