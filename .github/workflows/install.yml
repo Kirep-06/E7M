@@ -408,6 +408,8 @@ jobs:
             - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `E7M-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
 
             ${{ needs.changelog.outputs.release_body }}
+
+            [已有 Mirror酱 CDK? 前往 Mirror酱 高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)
           draft: false
           prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}
 

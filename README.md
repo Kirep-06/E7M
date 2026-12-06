@@ -41,10 +41,11 @@
 
 ### 2. 下载并启动
 
-1. 前往 [Releases](https://github.com/Kirep-06/E7M/releases) 页面，下载最新版 **`E7M-Portable-Windows_x64-*.zip`**，解压到**纯英文路径**。
+1. 前往 [Releases](https://github.com/Kirep-06/E7M/releases) 页面下载最新版 **`E7M-Portable-Windows_x64-*.zip`**，解压到**纯英文路径**。
+   - 如果 GitHub 下载较慢，或希望在软件内一键高速更新，也可以通过 [Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)（付费第三方加速服务；新购 CDK 首次在 E7M 中下载或检查更新时，部分订阅收益将用于支持本项目维护）。
 2. 启动模拟器，双击 **`MFAAvalonia.exe`** 启动软件。
 3. 在控制器设置中选择你的模拟器 ADB 设备，在资源包中选择对应区服（默认推荐 **亚服（简体中文）**）。
-4. 勾选需要的任务并按需调整右侧参数，点击开始即可运行。
+4. 勾选需要的任务并按需调整右侧参数，点击开始即可运行；后续版本可在软件「版本更新」中选择 **GitHub**（免费）或 **Mirror酱**（填入 CDK 高速更新）。
 
 ---
 
@@ -54,7 +55,7 @@ Android 端基于 MaaFwApp 构建，通过 Shizuku 在 **1920×1080 后台虚拟
 
 ### 1. 下载安装
 
-- 在 [Releases](https://github.com/Kirep-06/E7M/releases) 页面下载 **`E7M-android-<版本号>.apk`** 并安装到手机。
+- 在 [Releases](https://github.com/Kirep-06/E7M/releases) 页面下载 **`E7M-android-<版本号>.apk`** 并安装到手机（GitHub 下载较慢时也可前往 [Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)）。
 
 ### 2. 启动 Shizuku（免 Root）
 
