@@ -174,7 +174,10 @@ class HuntCore(CustomAction):
                 preparation = HuntPreparation(session, HUNT_NAMES[hunt_type], difficulty_name)
                 print(f"[Hunt] {HUNT_NAMES[hunt_type]}（{difficulty_name}），最多 {options.max_runs} 场")
                 RepeatedBattle(session, options).run(
-                    preparation.prepare, "OCR_HuntStartButton", "OCR_HuntReturned"
+                    preparation.prepare,
+                    "OCR_HuntStartButton",
+                    "OCR_HuntReturned",
+                    retry_prepare_nodes=("OCR_HuntQuickBattleButton",),
                 )
                 succeeded = True
         except BattleStopped as error:

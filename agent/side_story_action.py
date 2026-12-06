@@ -496,7 +496,10 @@ class SideStoryCore(CustomAction):
                 preparation = SideStoryPreparation(session, mode, options)
                 session.preparation = preparation
                 RepeatedBattle(session, options).run(
-                    preparation.prepare, START_NODE, "OCR_SideStoryReturned"
+                    preparation.prepare,
+                    START_NODE,
+                    "OCR_SideStoryReturned",
+                    retry_prepare_nodes=("OCR_SideStoryQuickBattle",),
                 )
             succeeded = True
         except BattleStopped as error:

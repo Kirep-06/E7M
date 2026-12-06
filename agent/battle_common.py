@@ -299,15 +299,16 @@ class RepeatedBattle:
         self.options = options
         self.completed = 0
         self._start_node = None
+        self._retry_prepare_nodes = ()
         self._round_won = False
         self._round_returned = False
         self._next_debit_check = 0.0
         self._auto_recovery_count = 0
 
-    def run(self, prepare, start_node, returned_node):
+    def run(self, prepare, start_node, returned_node, *, retry_prepare_nodes=()):
         """prepare 返回已验证的准备页截图，returned_node 识别离开结算后的页面。"""
         try:
-            self._run(prepare, start_node, returned_node)
+            self._run(prepare, start_node, returned_node, retry_prepare_nodes)
         except BattleStopped as stopped:
             if self.ui.pending is not None:
                 raise BattleError("仍有未决操作，无法确认战斗已停止") from stopped
@@ -316,8 +317,9 @@ class RepeatedBattle:
             if self.ui.pending is not None:
                 print(self.ui.pending.log())
 
-    def _run(self, prepare, start_node, returned_node):
+    def _run(self, prepare, start_node, returned_node, retry_prepare_nodes=()):
         self._start_node = start_node
+        self._retry_prepare_nodes = tuple(retry_prepare_nodes)
         retry_image = None
         retry_returns = 0
         while self.completed < self.options.max_runs:
@@ -530,7 +532,11 @@ class RepeatedBattle:
         resume_launch = False
         resume_frames = 0
         retry_prepare_frames = 0
-        retry_start = self._start_node if launch_node == "OCR_BattleRetry" and not pet_limit else None
+        retry_prepare_nodes = (
+            (self._start_node, *self._retry_prepare_nodes)
+            if launch_node == "OCR_BattleRetry" and not pet_limit
+            else ()
+        )
         prompt_clicks = {}
         launch_deadline = time.monotonic() + 45
         expected = [
@@ -538,8 +544,7 @@ class RepeatedBattle:
             "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_BattleStaminaPopup",
             "OCR_BattleBagFull", "OCR_BattleClearBanner", "OCR_AccountRankUp",
         ]
-        if retry_start:
-            expected.append(retry_start)
+        expected.extend(retry_prepare_nodes)
         for image in self.ui.frames(45 + 300 * max(1, pet_limit), interval=1.0, expected=expected):
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
@@ -640,9 +645,9 @@ class RepeatedBattle:
             self._step_auto_battle(auto_battle, image, battle_ready=False, battle_ending=settled)
 
             self._sample_launch_debit(image, now)
-            if (retry_start and not in_battle and not settled
+            if (retry_prepare_nodes and not in_battle and not settled
                     and not self.ui.recognize("OCR_BattleRetry", image)
-                    and self.ui.recognize(retry_start, image)):
+                    and any(self.ui.recognize(node, image) for node in retry_prepare_nodes)):
                 retry_prepare_frames += 1
                 if retry_prepare_frames >= 2:
                     self._check_launch_debit(image)

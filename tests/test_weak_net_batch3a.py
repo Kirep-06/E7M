@@ -291,6 +291,35 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertEqual([call.args for call in self.controller.post_click.call_args_list],
                          [(5, 5), (15, 5)] * 3)
 
+    def test_retry_return_to_quick_battle_prepare_reprepares_and_continues(self):
+        quick_ready = {"OCR_HuntQuickBattleButton": True, "readings": ("60/150",)}
+        battle, _, start = self.setup_hunt_retry(2, quick_ready)
+        prepare_calls = 0
+
+        def prepare():
+            nonlocal prepare_calls
+            prepare_calls += 1
+            if self.image is quick_ready:
+                self.image = {start: True, "readings": ("60/150",)}
+            return self.ui.frame(start)
+
+        battle.run(prepare, start, "Returned", retry_prepare_nodes=("OCR_HuntQuickBattleButton",))
+        self.assertIsNone(self.ui.pending)
+        self.assertEqual(prepare_calls, 2)
+        self.assertEqual(battle.completed, 2)
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list],
+                         [(5, 5), (15, 5), (5, 5), (25, 5)])
+
+    def test_retry_return_to_quick_battle_with_debit_keeps_pending_launch(self):
+        quick_ready = {"OCR_HuntQuickBattleButton": True, "readings": ("40/150",)}
+        battle, prepare, start = self.setup_hunt_retry(2, quick_ready)
+        with self.assertRaisesRegex(BattleError, "重新进行返回准备页，开战结果无法核实"):
+            battle.run(prepare, start, "Returned", retry_prepare_nodes=("OCR_HuntQuickBattleButton",))
+        self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
+        self.assertEqual(self.ui.pending.evidence["扣体后"], (40, 150))
+        self.assertFalse(self.ui.can_return_home)
+        prepare.assert_called_once()
+
     def test_side_story_current_opens_map_and_waits_for_preparation(self):
         self.image = {"OCR_SideStoryEpilogueTitle": "Episode 1", "OCR_SideStoryPrepareButton": True}
         prompt = {"OCR_SideStoryPreparePrompt": True, "OCR_SideStoryPrepareContinue": (10, 0, 10, 10)}

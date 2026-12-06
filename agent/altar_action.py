@@ -344,7 +344,10 @@ class AltarCore(CustomAction):
                 label = ALTAR_NAMES[altar_type]
                 print(f"[Altar] {label}（{difficulty}），最多 {options.max_runs} 场")
                 RepeatedBattle(session, options).run(
-                    preparation.prepare, "OCR_AltarStartButton", "OCR_AltarReturned"
+                    preparation.prepare,
+                    "OCR_AltarStartButton",
+                    "OCR_AltarReturned",
+                    retry_prepare_nodes=("OCR_AltarQuickBattle",),
                 )
             succeeded = True
         except BattleStopped as error:
