@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, call, patch
+from unittest.mock import ANY, Mock, call, patch
 
 import numpy as np
 
@@ -12,7 +12,7 @@ from auto_battle import AutoBattleGuard
 from battle_common import BattleOptions, RepeatedBattle
 from labyrinth_shop_action import LabyrinthShop
 from my_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
-from weak_net import Frame
+from weak_net import ActionOutcome, Frame
 
 
 class AutoBattleGuardTests(unittest.TestCase):
@@ -153,13 +153,37 @@ class AutoBattleGuardTests(unittest.TestCase):
         shop = LabyrinthShop()
         shop.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
         shop.auto_battle = AutoBattleGuard(cooldown=0.8, stability_box=(1656, 18, 70, 62))
-        frame = SimpleNamespace(image=self.white, box=self.find_off_box)
-        with patch("labyrinth_shop_action._click_box") as click:
-            self.assertFalse(shop._step_auto_battle(frame, 0))
-            self.assertFalse(shop._step_auto_battle(frame, 0.08))
-            self.assertTrue(shop._step_auto_battle(frame, 0.16))
+        click = Mock(return_value=ActionOutcome.DISPATCHED)
+        frame = SimpleNamespace(image=self.white, box=self.find_off_box,
+                                screen=SimpleNamespace(clock=lambda: 1.0), dispatch_box=click)
+        for timestamp, sent in ((0, False), (0.08, False), (0.16, True)):
+            frame.captured_at = timestamp
+            self.assertEqual(shop._step_auto_battle(frame), sent)
         self.assertEqual(self.find_off_box.call_args_list, [call("Find_LabAutoBattleOff")] * 3)
-        click.assert_called_once_with(shop.context, self.box)
+        click.assert_called_once_with(self.box, ANY)
+
+    def test_capture_clock_controls_stability_and_post_send_cooldown(self):
+        self.click_box.side_effect = [ActionOutcome.DEFERRED, ActionOutcome.DISPATCHED, ActionOutcome.DISPATCHED]
+        clock = Mock(return_value=10.0)
+
+        def observe(captured_at):
+            return self.guard.step(
+                self.white, battle_ready=True, battle_ending=False, find_off_box=self.find_off_box,
+                click_box=self.click_box, captured_at=captured_at, clock=clock,
+            )
+
+        self.assertFalse(observe(0.0))
+        self.assertFalse(observe(0.15))
+        self.click_box.assert_not_called()
+        self.assertFalse(observe(0.16))
+        self.assertEqual(self.guard._attempts, 0)
+        self.assertFalse(observe(0.2))
+        self.assertTrue(observe(0.4))
+        clock.return_value = 20.0
+        self.assertFalse(observe(10.5))
+        self.assertFalse(observe(10.95))
+        self.assertTrue(observe(11.0))
+        self.assertEqual(self.guard._attempts, 2)
 
     def test_labyrinth_motion_confirms_already_enabled_even_when_off_template_matches(self):
         self.guard = AutoBattleGuard(stability_box=(1656, 18, 70, 62), confirm_on_motion=True)
@@ -175,6 +199,7 @@ class ArenaChallengeTests(unittest.TestCase):
     def setUp(self):
         self.arena = ArenaCore()
         self.arena.screen = Mock()
+        self.arena.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
         self.arena.screen.context.tasker.stopping = False
         self.arena._network_popup = Mock(return_value=None)
         self.arena._flag_count = Mock(return_value=5)
@@ -202,9 +227,10 @@ class ArenaChallengeTests(unittest.TestCase):
         still_unselected = Frame("list", 0.80, 2)
         selected = Frame("selected", 1.0, 2)
         self.assertTrue(self.challenge(too_early, outside_list, retry, still_unselected, selected))
-        self.assertEqual(self.arena.screen.click_at.call_args_list, [
-            call(self.initial, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y),
-            call(retry, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y),
+        point = (ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, 0, 0)
+        self.assertEqual(self.arena.screen.dispatch_box.call_args_list, [
+            call(self.initial, point, reverify=ANY),
+            call(retry, point, reverify=ANY),
         ])
         self.arena._send.assert_called_once_with(
             selected, "发起挑战", "Find_ArenaConfirmReady", self.box, before=5,
@@ -213,31 +239,33 @@ class ArenaChallengeTests(unittest.TestCase):
     def test_selected_button_has_priority_over_slot_retry(self):
         selected = Frame("selected", 0.55, 1)
         self.assertTrue(self.challenge(selected))
-        self.arena.screen.click_at.assert_called_once_with(self.initial, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y)
+        self.arena.screen.dispatch_box.assert_called_once_with(
+            self.initial, (ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, 0, 0), reverify=ANY,
+        )
         self.arena._send.assert_called_once()
 
     def test_unselected_button_never_submits(self):
         self.assertFalse(self.challenge(Frame("list", 0.7, 1), Frame("list", 1.0, 2)))
-        self.assertEqual(self.arena.screen.click_at.call_count, 2)
+        self.assertEqual(self.arena.screen.dispatch_box.call_count, 2)
         self.arena._send.assert_not_called()
 
 
 class BattleSettlementTests(unittest.TestCase):
     def test_settlement_cooldowns_are_per_step_and_require_verified_buttons(self):
         ui = Mock()
-        ui.frames.return_value = iter((
+        ui.frames.return_value = (Frame(nodes, 10 + index * 0.2, 0) for index, nodes in enumerate((
             {"OCR_BattlePetFinished"},
             {"OCR_BattlePetFinished"},
             {"OCR_BattleSettlement", "OCR_BattleRetry", "OCR_BattleResultConfirm"},
             {"Find_BattleRewardConfirm"},
             {"OCR_BattleGoLobby"},
             {"Returned"},
-        ))
-        ui.recognize.side_effect = lambda node, frame: node in frame
+        )))
+        ui.recognize.side_effect = lambda node, frame: node in frame.image
+        ui.clock.return_value = 10.0
         battle = RepeatedBattle(ui, BattleOptions(1, "none", True, False))
-        with patch("battle_common.time.monotonic", return_value=10):
-            battle._finish_settlement("Returned")
-        self.assertEqual([entry.args[0] for entry in ui.click.call_args_list], [
+        battle._finish_settlement("Returned")
+        self.assertEqual([entry.args[0] for entry in ui.dispatch_click.call_args_list], [
             "OCR_BattlePetFinishConfirm", "Find_BattleRewardConfirm", "OCR_BattleGoLobby",
         ])
 

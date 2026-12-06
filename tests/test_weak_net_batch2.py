@@ -400,6 +400,29 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertTrue(sanctuary._return_to(self.context, "HomeFlag"))
         self.controller.post_press_key.assert_not_called()
 
+    def test_sanctuary_stale_initial_page_cannot_send_back_from_home(self):
+        sanctuary = self.prepare_sanctuary()
+        page = "OCR_SanctuaryForestPage"
+        self.screen = {page: True}
+        initial = sanctuary._frames.capture()
+        self.sleep(0.81)
+        self.screen = self.home = {"HomeFlag": True}
+
+        self.assertTrue(sanctuary._return_to(self.context, "HomeFlag", initial, page))
+        self.controller.post_press_key.assert_not_called()
+
+    def test_sanctuary_stale_building_entry_uses_current_box(self):
+        sanctuary = self.prepare_sanctuary()
+        main, entry, page = "OCR_SanctuaryMain", "OCR_SanctuaryForestEntry", "OCR_SanctuaryForestPage"
+        self.screen = {main: True, entry: ((0, 0, 10, 10), "精灵之森")}
+        initial = sanctuary._frames.capture()
+        self.sleep(0.81)
+        self.screen = {main: True, entry: ((20, 0, 10, 10), "精灵之森")}
+        self.transitions[(25, 5)] = lambda: ({page: True}, True)
+
+        self.assertIsNotNone(sanctuary._open_building(self.context, entry, page, initial))
+        self.controller.post_click.assert_called_once_with(25, 5)
+
     def test_sanctuary_return_backs_again_immediately_after_page_changes(self):
         sanctuary = self.prepare_sanctuary()
         self.screen = {"OCR_SanctuaryForestPage": True}

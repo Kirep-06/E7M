@@ -15,7 +15,7 @@ from battle_common import (
     merge_config_attach,
     parse_strict_param,
 )
-from weak_net import OperationStatus
+from weak_net import ActionOutcome, OperationStatus
 
 
 RIFT_CONFIG_NODES = (
@@ -94,7 +94,7 @@ class RiftSession(BattleSession):
     def has_refill_dialog(self, image):
         return self.recognize("OCR_BattleSpendDialog", image) or self.recognize("OCR_BattleStaminaPopup", image)
 
-    def click(self, node, image):
+    def dispatch_click(self, node, image, *, allowed=None, refresh=False, dy=0):
         if node in (
             "OCR_RiftEnterPrep",
             "OCR_RiftTeamStart",
@@ -108,22 +108,25 @@ class RiftSession(BattleSession):
             "OCR_BattlePetFinishConfirm",
             "OCR_BattleExitConfirm",
         ):
-            if self.has_refill_dialog(image):
-                raise BattleError("体力弹窗遮挡龟裂界面，无法确认当前操作")
-            if node != "OCR_BattleExitConfirm" and self.recognize("OCR_BattleBagFull", image):
-                raise BattleError("背包弹窗遮挡龟裂界面，无法确认当前操作")
-            if self.recognize("OCR_BattleMentionCurrency", image):
-                raise BattleError("当前界面含补体货币提示，无法确认龟裂操作")
-        return super().click(node, image)
+            def blocked(check):
+                return (self.has_refill_dialog(check)
+                        or (node != "OCR_BattleExitConfirm" and self.recognize("OCR_BattleBagFull", check))
+                        or self.recognize("OCR_BattleMentionCurrency", check))
 
-    def _dismiss_on_exit(self, image):
+            if not refresh and blocked(image):
+                raise BattleError("体力弹窗、背包弹窗或补体货币提示遮挡龟裂界面，无法确认当前操作")
+            original_allowed = allowed
+            allowed = lambda check: not blocked(check) and (original_allowed is None or original_allowed(check))
+        return super().dispatch_click(node, image, allowed=allowed, refresh=refresh, dy=dy)
+
+    def _exit_dialog(self, image):
         if self.recognize("OCR_BattlePowerWarning", image):
-            return self.click("OCR_BattlePopupCancel", image)
+            return "OCR_BattlePowerWarning", "OCR_BattlePopupCancel"
         if self.has_refill_dialog(image) or self.recognize("OCR_BattleBagFull", image):
-            return super()._dismiss_on_exit(image)
+            return super()._exit_dialog(image)
         if self.recognize("OCR_RiftResume", image):
-            return False
-        return super()._dismiss_on_exit(image)
+            return None
+        return super()._exit_dialog(image)
 
 
 class RiftPreparation:
@@ -132,15 +135,16 @@ class RiftPreparation:
         self.difficulty = difficulty
 
     def _click_difficulty(self, image):
-        result = self.ui.recognize(
-            "OCR_RiftDifficulty",
-            image,
-            {"OCR_RiftDifficulty": {"recognition": {"type": "OCR", "param": {"expected": f"^{self.difficulty}$"}}}},
-        )
-        if result is None or result.box is None:
-            return False
-        self.ui.screen.click_box(image, result.box)
-        return True
+        def difficulty(check):
+            return self.ui.recognize(
+                "OCR_RiftDifficulty", check,
+                {"OCR_RiftDifficulty": {"recognition": {"type": "OCR", "param": {"expected": f"^{self.difficulty}$"}}}},
+            )
+
+        return self.ui.sent(self.ui.dispatch_result(
+            image, difficulty(image), difficulty,
+            allowed=lambda check: self.ui.recognize("OCR_RiftLobby", check) and not self.ui.has_refill_dialog(check),
+        ))
 
     def prepare(self):
         opened_at = None
@@ -156,7 +160,7 @@ class RiftPreparation:
                     return image
             elif self.ui.recognize("OCR_RiftLobby", image):
                 if self._click_difficulty(image) or self.ui.click("OCR_RiftEnterPrep", image):
-                    opened_at = time.monotonic()
+                    opened_at = self.ui.clock()
                     self.ui.sleep(0.25)
                     continue
             if self.ui.recognize("HomeFlag", image):
@@ -164,7 +168,7 @@ class RiftPreparation:
             if self.ui.has_refill_dialog(image):
                 raise BattleStopped("体力弹窗遮挡龟裂入口，停止连刷")
             self.ui.check_rift_access(image)
-            if opened_at is not None and time.monotonic() - opened_at >= 6:
+            if opened_at is not None and image.captured_at - opened_at >= 6:
                 break
 
         if opened_at is not None:
@@ -253,6 +257,8 @@ class RiftRepeatedBattle(RepeatedBattle):
                             self._collect_pet_stop_count(pet_limit, "体力不足，停止连刷")
                         raise BattleStopped("体力不足，停止连刷")
                     entered_battle = self._refill(image, launch_node, before_stamina)
+                    if entered_battle is None:
+                        continue
                     refilled = True
                     pending_launch = not entered_battle
                     if entered_battle:
@@ -280,18 +286,24 @@ class RiftRepeatedBattle(RepeatedBattle):
                 return 1, image
 
             # 稳定战中间隔检查续打与暗化遮罩结算，兼顾底层暂停按钮仍可见的弹窗/奖励层。
-            check_overlay = self.ui.pending is not None or not pause_visible or not in_battle or now >= next_resume_check
+            check_overlay = (
+                self.ui.pending is not None or not pause_visible or not in_battle
+                or image.captured_at >= next_resume_check
+            )
             if check_overlay:
-                next_resume_check = now + 2.5
+                next_resume_check = image.captured_at + 2.5
                 if self.ui.recognize("OCR_RiftResume", image):
                     resume_field_frames = 0
                     operation = self.ui.pending
                     if operation is None or (operation.target != "OCR_RiftResume"
                                              and operation.evidence.get("发送成功")):
                         self._resolve_pending(OperationStatus.CONFIRMED, "已进入龟裂续打界面")
-                        self._launch("OCR_RiftResume", image)
-                        launch_deadline = now + 45
-                        round_deadline = min(hard_deadline, max(round_deadline, now + self.resume_extend_seconds))
+                        if self._launch("OCR_RiftResume", image) is ActionOutcome.DEFERRED:
+                            next_resume_check = 0.0
+                            continue
+                        sent_at = self.ui.clock()
+                        launch_deadline = sent_at + 45
+                        round_deadline = min(hard_deadline, max(round_deadline, sent_at + self.resume_extend_seconds))
                         print("[Rift] 继续当前龟裂战斗")
                     pending_launch = False
                     launch_candidate = None
@@ -311,7 +323,9 @@ class RiftRepeatedBattle(RepeatedBattle):
             if in_battle and not pet_limit and not pause_visible:
                 if self.ui.recognize("OCR_BattleResultConfirm", image):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
-                    if self._click_round_prompt(image, "OCR_BattleResultConfirm", prompt_clicks):
+                    if self._click_round_prompt(
+                        image, "OCR_BattleResultConfirm", prompt_clicks, scene="OCR_BattleResultTitle",
+                    ):
                         reward_confirm_at = time.monotonic()
                     continue
                 if self.ui.recognize("OCR_BattleClearBanner", image):
@@ -341,8 +355,9 @@ class RiftRepeatedBattle(RepeatedBattle):
                                 or self.ui.recognize("OCR_BattleRetry", image) or pause_visible):
                             continue
                         self._resolve_pending(OperationStatus.NOT_EXECUTED, "重试已进入龟裂队伍准备页")
+                    if self._launch(candidate, image) is ActionOutcome.DEFERRED:
+                        continue
                     launch_node = candidate
-                    self._launch(launch_node, image)
                     pending_launch = False
                     launch_candidate = None
                     launch_frames = 0

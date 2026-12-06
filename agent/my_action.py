@@ -686,16 +686,19 @@ def _recognition_box(result):
     return result.box if result and result.hit else None
 
 
+def _sent(outcome):
+    if outcome is ActionOutcome.UNCERTAIN:
+        raise _ControllerActionFailed("控制器点击或按键结果不明")
+    return outcome is ActionOutcome.DISPATCHED
+
+
 def _dispatch_node(screen, frame, node, allowed):
-    box = _recognition_box(screen.recognize(frame, node))
-    if box is None:
-        return ActionOutcome.DEFERRED
+    return screen.dispatch_node(frame, node, allowed=allowed)
 
-    def reverify(fresh):
-        if allowed(fresh):
-            return _recognition_box(screen.recognize(fresh, node))
 
-    return screen.dispatch_box(frame, box, reverify=reverify)
+def _dispatch_point(screen, frame, point, allowed):
+    box = (*point, 0, 0)
+    return screen.dispatch_box(frame, box, reverify=lambda fresh: box if allowed(fresh) else None)
 
 
 @AgentServer.custom_action("arena_core")
@@ -813,15 +816,30 @@ class ArenaCore(CustomAction):
         if self.pending is not None:
             raise _ControllerActionFailed("前一项消耗动作仍未决")
         if kind == "购旗":
-            outcome = self.screen.dispatch_box(frame, box, reverify=self._recheck_flag_offer)
-            if outcome is ActionOutcome.DEFERRED:
-                return False
+            reverify = self._recheck_flag_offer
+        elif kind == "发起挑战":
+            def reverify(check):
+                if self._visible(check, "Find_NpcSwitch"):
+                    return _recognition_box(self.screen.recognize(check, node))
+        else:
+            def reverify(check):
+                latest, target = self._prepare_button(check)
+                if latest == node and not any(self._visible(check, blocker) for blocker in (
+                    "HomeFlag", "Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag",
+                )):
+                    return target
+
+        outcome = self.screen.dispatch_box(frame, box, reverify=reverify)
+        if outcome is ActionOutcome.DEFERRED:
+            return False
         self.pending = PendingOperation(kind, target=node, currency="友情点数" if kind == "购旗" else "旗帜",
                                         quantity=5 if kind == "购旗" else 1,
                                         price=100 if kind == "购旗" else 0,
                                         before=before, phase="发送确认")
-        if kind != "购旗":
-            self.screen.click_box(frame, box)
+        if outcome is ActionOutcome.UNCERTAIN:
+            self.pending.evidence["发送失败"] = "控制器发送结果未知"
+            if kind != "购旗":
+                raise _ControllerActionFailed("控制器发送结果未知")
         self.pending.phase = "等待画面核对"
         return True
 
@@ -847,7 +865,10 @@ class ArenaCore(CustomAction):
             for node in ("Find_RankClose", "Find_NpcSwitch", "Find_NormalArenaEntry", "Find_ArenaIcon"):
                 if node == "Find_ArenaIcon" and not self._visible(frame, "HomeFlag"):
                     continue
-                if self.screen.click_node(frame, node):
+                if _sent(self.screen.dispatch_node(
+                    frame, node, allowed=(lambda check: self._visible(check, "HomeFlag"))
+                    if node == "Find_ArenaIcon" else None,
+                )):
                     break
             else:
                 self._recover(frame)
@@ -858,12 +879,12 @@ class ArenaCore(CustomAction):
         missing_since = None
         for frame in self._frames(8):
             if self._visible(frame, "Find_BuyLimitFlag"):
-                self.screen.click_node(frame, "Find_BuyCancelBtn")
+                _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
                 return None, "limit"
             if self._visible(frame, "Find_BuyFlagPopup"):
                 return None, None
             if self._visible(frame, "Find_SweepResult"):
-                self.screen.click_node(frame, "Find_SweepConfirm")
+                _sent(self.screen.dispatch_node(frame, "Find_SweepConfirm"))
                 ready = 0
                 missing_since = None
                 continue
@@ -885,9 +906,9 @@ class ArenaCore(CustomAction):
     def _challenge(self, frame):
         if self.screen.context.tasker.stopping:
             return False
-        self.screen.click_at(frame, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y)
-        retry_at = time.monotonic() + 0.55
-        retried = False
+        point = ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y
+        sent = int(_sent(_dispatch_point(self.screen, frame, point, self._on_list_page)))
+        retry_at = time.monotonic() + 0.55 if sent else float("-inf")
         missing_since = None
         for frame in self._frames(2.7, 0.12):
             result = self.screen.recognize(frame, "Find_ArenaConfirmReady")
@@ -896,16 +917,18 @@ class ArenaCore(CustomAction):
                     before = self._flag_count(frame)
                     if self.screen.context.tasker.stopping:
                         return False
-                    self._send(frame, "发起挑战", "Find_ArenaConfirmReady", result.box, before=before)
-                    return True
+                    if self._send(frame, "发起挑战", "Find_ArenaConfirmReady", result.box, before=before):
+                        return True
+                    continue
             on_list = self._on_list_page(frame)
             if on_list:
                 missing_since = None
-                if not retried and frame.captured_at >= retry_at:
+                if sent < 2 and frame.captured_at >= retry_at:
                     if self.screen.context.tasker.stopping:
                         return False
-                    self.screen.click_at(frame, ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y)
-                    retried = True
+                    if _sent(_dispatch_point(self.screen, frame, point, self._on_list_page)):
+                        sent += 1
+                        retry_at = time.monotonic() + 0.55
             else:
                 if missing_since is None:
                     missing_since = frame.captured_at
@@ -918,7 +941,7 @@ class ArenaCore(CustomAction):
 
     def _handle_buy_popup(self, frame):
         if self._bought:
-            self.screen.click_node(frame, "Find_BuyCancelBtn")
+            _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
             return "stop"
         result = self.screen.recognize(frame, "Find_BuyFlagBtn")
         if not result or not result.hit or result.box is None:
@@ -960,7 +983,7 @@ class ArenaCore(CustomAction):
                 self._resolve(OperationStatus.NOT_EXECUTED, "缺旗弹窗")
                 awaiting = "buy"
                 if limited:
-                    self.screen.click_node(frame, "Find_BuyCancelBtn")
+                    _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
                     return "stop"
                 outcome = self._handle_buy_popup(frame)
                 if outcome == "stop":
@@ -985,7 +1008,7 @@ class ArenaCore(CustomAction):
                     if kind not in ("出战", "购旗"):
                         return "failed"
                     return self._complete_battle(kind, "局内图标", self._fight_real)
-                if self.screen.click_node(frame, "Find_EquipTipConfirm"):
+                if _sent(self.screen.dispatch_node(frame, "Find_EquipTipConfirm")):
                     purchase_ready = 0
                     missing_since = None
                     stalled_since = None
@@ -1027,8 +1050,9 @@ class ArenaCore(CustomAction):
                 cached_before = self.pending.before if kind == "发起挑战" and self.pending is not None else None
                 self._resolve(OperationStatus.CONFIRMED, "已进入准备页")
                 before = cached_before if cached_before is not None else self._flag_count(frame)
-                self._send(frame, "出战", node, box, before=before)
-                deadline = time.monotonic() + (25.0 if node == "Find_BattleStartBtn" else 20.0)
+                awaiting = "prepare"
+                if self._send(frame, "出战", node, box, before=before):
+                    deadline = time.monotonic() + (25.0 if node == "Find_BattleStartBtn" else 20.0)
                 continue
 
             if node:
@@ -1069,8 +1093,8 @@ class ArenaCore(CustomAction):
         guard = AutoBattleGuard()
         opening_deadline = time.monotonic() + 6.0
 
-        def find_off_box(_image):
-            result = self.screen.recognize(frame, "Find_BattleAutoOff")
+        def off_box(check):
+            result = self.screen.recognize(check, "Find_BattleAutoOff")
             return result.box if result and result.hit else None
 
         def interval():
@@ -1092,8 +1116,10 @@ class ArenaCore(CustomAction):
                 return True
             guard.step(
                 frame.image, battle_ready=field, battle_ending=battle_ending,
-                find_off_box=find_off_box, click_box=lambda box: self.screen.click_box(frame, box),
+                find_off_box=lambda _: off_box(frame),
+                click_box=lambda box: self.screen.dispatch_box(frame, box, reverify=off_box),
                 is_stopping=lambda: self.screen.context.tasker.stopping,
+                captured_at=frame.captured_at, clock=self.screen.clock,
             )
             if battle_ending:
                 break
@@ -1117,11 +1143,10 @@ class ArenaCore(CustomAction):
             if not showing_result:
                 if self._on_list_page(frame) or (next_confirm > 0 and self._prepare_button(frame)[0]):
                     return True
-            now = time.monotonic()
-            if now >= next_confirm:
+            if frame.captured_at >= next_confirm:
                 for node in ("Find_AutoDoneConfirm", "Find_SweepConfirm"):
-                    if self.screen.click_node(frame, node):
-                        next_confirm = now + 0.8
+                    if _sent(self.screen.dispatch_node(frame, node)):
+                        next_confirm = self.screen.clock() + 0.8
                         missing_since = None
                         break
             if showing_result:
@@ -1133,6 +1158,19 @@ class ArenaCore(CustomAction):
                 elif frame.captured_at - missing_since >= 1.2:
                     self._recover(frame)
         return False
+
+    def _exit_page(self, frame, *, check_rank=True):
+        if check_rank and self._visible(frame, "Find_RankClose"):
+            return "rank"
+        if self._visible(frame, "Find_BuyFlagPopup") or self._visible(frame, "Find_BuyLimitFlag"):
+            return "buy"
+        if self._prepare_button(frame)[0]:
+            return "prepare"
+        if self._on_list_page(frame):
+            return "list"
+        if self._visible(frame, "Find_NormalArenaEntry"):
+            return "entry"
+        return None
 
     def _back_to_home(self):
         confirm_until = 0.0
@@ -1146,21 +1184,14 @@ class ArenaCore(CustomAction):
             close = self.screen.recognize(frame, "Find_RankClose")
             if close and close.hit:
                 page = "rank"
-            elif self._visible(frame, "Find_BuyFlagPopup") or self._visible(frame, "Find_BuyLimitFlag"):
-                page = "buy"
-                close = self.screen.recognize(frame, "Find_BuyCancelBtn")
-            elif self._prepare_button(frame)[0]:
-                page = "prepare"
-            elif self._on_list_page(frame):
-                page = "list"
-            elif self._visible(frame, "Find_NormalArenaEntry"):
-                page = "entry"
             else:
-                page = None
+                page = self._exit_page(frame, check_rank=False)
+                if page == "buy":
+                    close = self.screen.recognize(frame, "Find_BuyCancelBtn")
 
             close_box = close.box if close and close.hit else None
             can_back = presses < 6 and page in ("prepare", "list", "entry")
-            now = time.monotonic()
+            now = frame.captured_at
             if (page is None or page == last_page) and now < confirm_until:
                 continue
             # 页面迟迟未变化时，断线弹窗可能盖在仍可识别的竞技场页面上。
@@ -1178,12 +1209,22 @@ class ArenaCore(CustomAction):
                     continue
 
             if close_box is not None:
-                self.screen.click_box(frame, close_box)
+                node = "Find_RankClose" if page == "rank" else "Find_BuyCancelBtn"
+                outcome = self.screen.dispatch_box(
+                    frame, close_box, reverify=lambda check: _recognition_box(self.screen.recognize(check, node))
+                    if page == "rank" or self._exit_page(check) == page else None,
+                )
             elif can_back:
-                self.screen.key(frame, "post_press_key", KEY_BACK)
-                presses += 1
+                outcome = self.screen.dispatch_key(
+                    frame, "post_press_key", KEY_BACK,
+                    reverify=lambda check: not self._visible(check, "HomeFlag")
+                    and not self._network_popup(check) and self._exit_page(check) == page,
+                )
             else:
                 continue
+            if not _sent(outcome):
+                continue
+            presses += int(can_back)
             last_page = page
             confirm_until = time.monotonic() + 3.0
 
@@ -1267,10 +1308,10 @@ class SanctuaryCore(CustomAction):
             if clicked_entry:
                 if self._frames.visible(frame, "OCR_SanctuaryMain"):
                     return frame
-                now = time.monotonic()
+                now = frame.captured_at
                 if now - last_click >= 2.5 and self._on_home(frame):
                     missing_since = None
-                    if self._frames.click_node(frame, "OCR_SanctuaryLobbyEntry"):
+                    if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryLobbyEntry", allowed=self._on_home)):
                         last_click = time.monotonic()
                         time.sleep(0.35)
                         continue
@@ -1284,7 +1325,7 @@ class SanctuaryCore(CustomAction):
                         continue
             elif self._on_home(frame):
                 missing_since = None
-                if self._frames.click_node(frame, "OCR_SanctuaryLobbyEntry"):
+                if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryLobbyEntry", allowed=self._on_home)):
                     clicked_entry = True
                     last_click = time.monotonic()
                     time.sleep(0.35)
@@ -1308,13 +1349,16 @@ class SanctuaryCore(CustomAction):
         last_click = 0.0
         missing_since = None
         reuse_frame = initial_frame if self._frames.is_current(initial_frame) else None
+        def on_main(check):
+            return self._frames.visible(check, "OCR_SanctuaryMain") and not self._frames.visible(check, page)
+
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return None
             if reuse_frame is not None:
                 frame = reuse_frame
                 reuse_frame = None
-                if self._frames.click_node(frame, entry):
+                if _sent(self._frames.dispatch_node(frame, entry, allowed=on_main)):
                     clicked_entry = True
                     last_click = time.monotonic()
                     time.sleep(0.3)
@@ -1327,10 +1371,10 @@ class SanctuaryCore(CustomAction):
             frame = self._frames.capture()
             if self._frames.visible(frame, page):
                 return frame
-            now = time.monotonic()
+            now = frame.captured_at
             if (not clicked_entry or now - last_click >= 2.0) and self._frames.visible(frame, "OCR_SanctuaryMain"):
                 missing_since = None
-                if self._frames.click_node(frame, entry):
+                if _sent(self._frames.dispatch_node(frame, entry, allowed=on_main)):
                     clicked_entry = True
                     last_click = time.monotonic()
                     time.sleep(0.3)
@@ -1354,6 +1398,17 @@ class SanctuaryCore(CustomAction):
         idle_since = None
         missing_since = None
         reuse_frame = initial_frame if self._frames.is_current(initial_frame) else None
+
+        def harvest_box(check):
+            result = self._frames.recognize(check, "OCR_SanctuaryForestHarvest")
+            if result and result.hit:
+                match = min(
+                    (item for item in (result.filtered_results or (result.best_result,)) if item and item.box),
+                    key=lambda item: re.match(r"^(?:[一1]?[键鍵]|全部)", item.text) is None,
+                    default=None,
+                )
+                return match.box if match else None
+
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return None
@@ -1367,7 +1422,7 @@ class SanctuaryCore(CustomAction):
                     idle_frames = 0
                     idle_since = None
                     missing_since = None
-                    if self._frames.click_node(frame, "OCR_SanctuaryRewardClose"):
+                    if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryRewardClose")):
                         time.sleep(0.3)
                     else:
                         time.sleep(0.15)
@@ -1379,7 +1434,7 @@ class SanctuaryCore(CustomAction):
                 idle_since = None
                 if not harvested and self._frames.visible(frame, "OCR_SanctuaryRewardPopup"):
                     missing_since = None
-                    if self._frames.click_node(frame, "OCR_SanctuaryRewardClose"):
+                    if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryRewardClose")):
                         harvested = True
                         time.sleep(0.3)
                     else:
@@ -1398,22 +1453,19 @@ class SanctuaryCore(CustomAction):
             missing_since = None
             if context.tasker.stopping:
                 return None
-            result = self._frames.recognize(frame, "OCR_SanctuaryForestHarvest")
-            if result is not None and result.hit:
-                candidates = result.filtered_results or (result.best_result,)
-                match = min(
-                    (item for item in candidates if item is not None and item.box),
-                    key=lambda item: re.match(r"^(?:[一1]?[键鍵]|全部)", item.text) is None,
-                    default=None,
+            box = harvest_box(frame)
+            if box is not None:
+                outcome = self._frames.dispatch_box(
+                    frame, box, reverify=lambda check: harvest_box(check)
+                    if self._frames.visible(check, page) else None,
                 )
-                if match is not None:
-                    self._frames.click_box(frame, match.box)
+                if _sent(outcome):
                     harvested = True
                     idle_frames = 0
                     idle_since = None
-                    time.sleep(0.3)
-                    continue
-            now = time.monotonic()
+                time.sleep(0.3)
+                continue
+            now = frame.captured_at
             idle_frames += 1
             if idle_since is None:
                 idle_since = now
@@ -1432,11 +1484,17 @@ class SanctuaryCore(CustomAction):
         back_count = 0
         missing_since = None
 
-        if initial_page is not None and initial_frame is not None and self._frames.is_current(initial_frame):
-            if initial_page == target:
+        def back(frame, page):
+            return _sent(self._frames.dispatch_key(
+                frame, "post_press_key", KEY_BACK,
+                reverify=lambda check: self._frames.visible(check, page)
+                and not self._on_home(check) and not self._frames.visible(check, "OCR_SanctuaryRewardPopup"),
+            ))
+
+        if initial_page is not None and self._frames.is_current(initial_frame):
+            if initial_page == target and self._frames.is_fresh(initial_frame):
                 return True
-            if initial_page in exit_pages:
-                self._frames.key(initial_frame, "post_press_key", KEY_BACK)
+            if initial_page in exit_pages and initial_page != target and back(initial_frame, initial_page):
                 back_count = 1
                 last_back_page = initial_page
                 next_back = time.monotonic() + 2.5
@@ -1452,7 +1510,7 @@ class SanctuaryCore(CustomAction):
                 return True
             if target != "HomeFlag" and self._frames.visible(frame, target):
                 return True
-            now = time.monotonic()
+            now = frame.captured_at
             if last_back_page == exit_pages[-1] and now < next_back:
                 page = None
             else:
@@ -1462,10 +1520,10 @@ class SanctuaryCore(CustomAction):
                 if page != last_back_page or now >= next_back:
                     if back_count >= 4:
                         break
-                    self._frames.key(frame, "post_press_key", KEY_BACK)
-                    back_count += 1
-                    last_back_page = page
-                    next_back = time.monotonic() + 2.5
+                    if back(frame, page):
+                        back_count += 1
+                        last_back_page = page
+                        next_back = time.monotonic() + 2.5
             else:
                 if missing_since is None:
                     missing_since = frame.captured_at
@@ -1587,24 +1645,24 @@ class GuildCore(CustomAction):
             ):
                 return True
             if on_home or menu_opened:
-                now = time.monotonic()
+                now = frame.captured_at
                 if now - last_entry_click >= 2.5:
-                    entry = self._frames.recognize(frame, "OCR_GuildLobbyEntry")
-                    if entry is not None and entry.hit and entry.box:
-                        # 侧边菜单的图标位于文字正上方约 45px，点击图标中心更稳妥
-                        self._frames.click_box(frame, entry.box, dy=-45, min_y=120)
+                    if _sent(self._frames.dispatch_node(frame, "OCR_GuildLobbyEntry", dy=-45, min_y=120)):
                         last_entry_click = time.monotonic()
                         time.sleep(0.25)
                         continue
-                if on_home and (not menu_opened or now - last_menu_click >= 2.0):
+                if self._frames.is_current(frame) and on_home and (not menu_opened or now - last_menu_click >= 2.0):
                     # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标；未展开时允许重试。
-                    self._frames.click_at(frame, 1860, 52)
-                    menu_opened = True
-                    last_menu_click = time.monotonic()
-                    time.sleep(0.2)
-                    continue
+                    if _sent(_dispatch_point(self._frames, frame, (1860, 52), lambda check: (
+                        self._frames.visible(check, "HomeFlag")
+                        and not self._frames.visible(check, "OCR_GuildLobbyEntry")
+                    ))):
+                        menu_opened = True
+                        last_menu_click = time.monotonic()
+                        time.sleep(0.2)
+                        continue
             last_action = max(last_entry_click, last_menu_click)
-            if not on_home and time.monotonic() - last_action >= 1.5:
+            if not on_home and frame.captured_at - last_action >= 1.5:
                 if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
                     menu_opened = False
                     continue
@@ -1624,7 +1682,7 @@ class GuildCore(CustomAction):
                 self._settle(context, signin=True)
                 return None
             if self._frames.visible(frame, "OCR_GuildMain"):
-                if self._frames.click_node(frame, "OCR_GuildSignin"):
+                if _sent(self._frames.dispatch_node(frame, "OCR_GuildSignin")):
                     self._settle(context, signin=True)
                     return None
                 clean_main_frames += 1
@@ -1648,9 +1706,10 @@ class GuildCore(CustomAction):
             frame = self._frames.capture()
         if self._frames.visible(frame, "OCR_GuildActivityModal"):
             return frame
-        entry = self._frames.recognize(frame, "OCR_GuildActivityEntry")
-        if entry is not None and entry.hit and entry.box:
-            self._frames.click_box(frame, entry.box, dy=-35, min_y=120)
+        if _sent(self._frames.dispatch_node(
+            frame, "OCR_GuildActivityEntry", dy=-35, min_y=120,
+            allowed=lambda check: not self._frames.visible(check, "OCR_GuildActivityModal"),
+        )):
             return self._wait_visible(
                 context, "OCR_GuildActivityModal", 5,
                 retry_entry="OCR_GuildActivityEntry", retry_dy=-35, retry_min_y=120,
@@ -1754,8 +1813,12 @@ class GuildCore(CustomAction):
                 clear_frame = False
                 missing_since = None
                 if (close.box is not None and dismiss_retries < max_dismiss_retries
-                        and frame.captured_at - last_dismiss_at >= 0.6):
-                    self._frames.click_box(frame, close.box)
+                        and frame.captured_at - last_dismiss_at >= 0.6
+                        and _sent(self._frames.dispatch_box(
+                            frame, close.box, reverify=lambda check: _recognition_box(
+                                self._frames.recognize(check, "OCR_GuildAidRewardClose")
+                            ),
+                        ))):
                     last_dismiss_at = time.monotonic()
                     dismiss_retries += 1
                 time.sleep(0.11)
@@ -1784,13 +1847,14 @@ class GuildCore(CustomAction):
                                 r"(?:确认|确定|好的|(?:点击\s*(?:任意处|空白处|画面)?\s*)?关闭)",
                                 getattr(dismiss.best_result, "text", ""),
                             )
-                        ):
-                            self._frames.click_box(frame, dismiss.box)
+                        ) and self._close_guild_popup(frame, dismiss, ("OCR_GuildAidSuccess", "OCR_GuildLimit")):
                             last_dismiss_at = time.monotonic()
                             dismiss_retries += 1
                 else:
                     if retry_entry and entry_retries < 2 and frame.captured_at - last_entry_at >= 1.2:
-                        if not self._aid_entry_blocked(frame) and self._frames.click_node(frame, retry_entry):
+                        if not self._aid_entry_blocked(frame) and _sent(self._frames.dispatch_node(
+                            frame, retry_entry, allowed=lambda check: not self._aid_entry_blocked(check),
+                        )):
                             last_entry_at = time.monotonic()
                             entry_retries += 1
                             missing_since = None
@@ -1811,6 +1875,17 @@ class GuildCore(CustomAction):
             "OCR_GuildRequestTitle", "OCR_GuildRewardPopup", "OCR_GuildSigninPopup",
             "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
         ))
+
+    def _close_guild_popup(self, frame, button, pages):
+        label = getattr(button.best_result, "text", "")
+
+        def reverify(check):
+            if any(self._frames.visible(check, node) for node in pages):
+                result = self._frames.recognize(check, "OCR_GuildPopupConfirm")
+                if result and result.hit and getattr(result.best_result, "text", "") == label:
+                    return result.box
+
+        return _sent(self._frames.dispatch_box(frame, button.box, reverify=reverify))
 
     def _guild_spend_prompt(self, frame):
         node = "OCR_GuildAidConfirm"
@@ -1910,7 +1985,8 @@ class GuildCore(CustomAction):
         last_probe = float("-inf")
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            close = self._frames.recognize(frame, "OCR_GuildAidRewardClose")
+            close_node = "OCR_GuildAidRewardClose"
+            close = self._frames.recognize(frame, close_node)
             reward = self._frames.recognize(frame, "OCR_GuildAidSuccess")
             dialog = None
             confirm = None
@@ -1924,12 +2000,19 @@ class GuildCore(CustomAction):
                         getattr(legacy.best_result, "text", ""),
                     ):
                         close = legacy
+                        close_node = "OCR_GuildPopupConfirm"
             if close and close.hit and close.box is not None:
                 reward_quota = self._aid_quota(reward)
                 self._aid_pending = None
-                self._frames.click_box(frame, close.box)
+                if close_node == "OCR_GuildPopupConfirm":
+                    sent = self._close_guild_popup(frame, close, ("OCR_GuildAidSuccess",))
+                else:
+                    sent = _sent(self._frames.dispatch_box(
+                        frame, close.box,
+                        reverify=lambda check: _recognition_box(self._frames.recognize(check, close_node)),
+                    ))
                 outcome = "limit" if reward_quota and reward_quota[0] >= reward_quota[1] else "confirmed"
-                return outcome, time.monotonic()
+                return outcome, self._frames.clock() if sent else None
 
             limit = self._frames.visible(frame, "OCR_GuildLimit")
             if confirm is None:
@@ -1941,9 +2024,8 @@ class GuildCore(CustomAction):
                 dismiss = self._frames.recognize(frame, "OCR_GuildPopupConfirm")
                 if dismiss and dismiss.hit and dismiss.box is not None and re.fullmatch(
                     r"确认|确定|好的|关闭", getattr(dismiss.best_result, "text", ""),
-                ):
-                    self._frames.click_box(frame, dismiss.box)
-                    dismissed_at = time.monotonic()
+                ) and self._close_guild_popup(frame, dismiss, ("OCR_GuildLimit",)):
+                    dismissed_at = self._frames.clock()
                 return "limit", dismissed_at
             if confirm or limit or (reward and reward.hit):
                 last_change = None
@@ -2092,7 +2174,7 @@ class GuildCore(CustomAction):
         if not self._frames.is_current(frame):
             frame = self._frames.capture()
         if self._frames.visible(frame, title):
-            if self._frames.click_node(frame, close):
+            if _sent(self._frames.dispatch_node(frame, close)):
                 return self._wait_visible(
                     context, page, 2.5, hidden_node=title, retry_entry=close, retry_interval=0.6,
                     retry_if=lambda frame: request_retry_allowed(frame, title),
@@ -2114,7 +2196,7 @@ class GuildCore(CustomAction):
         if frame is None:
             print("[Guild] 未确认每周任务页面，跳过")
             return
-        if self._frames.click_node(frame, "OCR_GuildWeeklyClaimAll"):
+        if _sent(self._frames.dispatch_node(frame, "OCR_GuildWeeklyClaimAll")):
             self._settle(context)
         self._click_rows(context, "OCR_GuildWeeklyPage", "OCR_GuildWeeklyClaim")
 
@@ -2159,7 +2241,7 @@ class GuildCore(CustomAction):
             if self._frames.visible(frame, "OCR_GuildRewardPopup") or (
                 signin and self._frames.visible(frame, "OCR_GuildSigninPopup")
             ):
-                if self._frames.click_node(frame, "OCR_GuildPopupConfirm"):
+                if _sent(self._frames.dispatch_node(frame, "OCR_GuildPopupConfirm")):
                     rewarded = True
                     quiet_until = time.monotonic() + 2.2
             else:
@@ -2170,7 +2252,7 @@ class GuildCore(CustomAction):
         return rewarded
 
     def _open_page(self, context: Context, entry: str, page: str, frame):
-        if context.tasker.stopping or not self._frames.click_node(frame, entry):
+        if context.tasker.stopping or not _sent(self._frames.dispatch_node(frame, entry)):
             return None
         if page == "OCR_GuildAidPage":
             return self._wait_aid_page(context, timeout=5, retry_entry=entry)
@@ -2199,13 +2281,16 @@ class GuildCore(CustomAction):
                 continue
             if (retry_entry and retries < max_retries and frame.captured_at - last_entry_at >= retry_interval
                     and (retry_if is None or retry_if(frame))):
-                if retry_guard is None:
-                    box = _recognition_box(self._frames.recognize(frame, retry_entry))
-                    sent = box is not None
-                    if sent:
-                        self._frames.click_box(frame, box, dy=retry_dy, min_y=retry_min_y)
-                else:
-                    sent = _dispatch_node(self._frames, frame, retry_entry, retry_guard) is not ActionOutcome.DEFERRED
+                def allowed(check):
+                    return ((retry_guard is None or retry_guard(check))
+                            and (retry_if is None or retry_if(check))
+                            and (not self._frames.visible(check, node)
+                                 or (hidden_node is not None and self._frames.visible(check, hidden_node))))
+
+                outcome = self._frames.dispatch_node(
+                    frame, retry_entry, allowed=allowed, dy=retry_dy, min_y=retry_min_y,
+                )
+                sent = outcome is not ActionOutcome.DEFERRED if retry_guard else _sent(outcome)
                 if sent:
                     last_entry_at = time.monotonic()
                     retries += 1
@@ -2214,31 +2299,47 @@ class GuildCore(CustomAction):
         return None
 
     def _back_until(self, context: Context, target: str, max_presses: int) -> bool:
-        for attempt in range(max_presses + 1):
+        presses = 0
+        deadline = time.monotonic() + 3.5 * (max_presses + 1)
+        next_back = float("-inf")
+        modal = "OCR_GuildActivityModal"
+        close = "OCR_GuildActivityClose"
+        while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
             frame = self._frames.capture()
-            if target == "OCR_GuildMain" and self._frames.visible(frame, "OCR_GuildActivityModal"):
-                if not self._frames.click_node(frame, "OCR_GuildActivityClose"):
-                    return False
-                time.sleep(0.25)
-                continue
-            if self._frames.visible(frame, target):
+            activity_open = target == "OCR_GuildMain" and self._frames.visible(frame, modal)
+            if self._frames.visible(frame, target) and not activity_open:
                 return True
             if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=target):
                 continue
             if target != "HomeFlag" and self._frames.visible(frame, "HomeFlag"):
                 raise _NeedReenterHome()
-            if attempt == max_presses:
+            if presses >= max_presses:
                 return False
-            if frame.image is None:
+            if frame.image is None or frame.captured_at < next_back:
+                time.sleep(0.25)
                 continue
-            if self._frames.click_node(frame, "OCR_GuildActivityClose"):
-                pass
+            close_box = _recognition_box(self._frames.recognize(frame, close))
+            if activity_open or close_box is not None:
+                outcome = self._frames.dispatch_box(
+                    frame, close_box, reverify=lambda check: _recognition_box(self._frames.recognize(check, close)),
+                ) if close_box is not None else ActionOutcome.DEFERRED
             elif target == "HomeFlag" and self._frames.visible(frame, "OCR_GuildHeader"):
-                self._frames.click_at(frame, 55, 50)
+                outcome = _dispatch_point(self._frames, frame, (55, 50), lambda check: (
+                    self._frames.visible(check, "OCR_GuildHeader")
+                    and not self._frames.visible(check, target) and not self._frames.visible(check, modal)
+                ))
             else:
-                self._frames.key(frame, "post_click_key", KEY_BACK)
+                outcome = self._frames.dispatch_key(
+                    frame, "post_click_key", KEY_BACK,
+                    reverify=lambda check: not any(self._frames.visible(check, node) for node in (target, modal, "HomeFlag")),
+                )
+            if not _sent(outcome):
+                time.sleep(0.25)
+                continue
+            presses += 1
+            next_back = self._frames.clock() + 0.5
             time.sleep(0.5)
             found = self._wait_visible(context, target, 2.5)
             if found is not None and not (
@@ -2254,10 +2355,16 @@ class GuildCore(CustomAction):
 
 def _dismiss_daily_reward(screen, frame) -> bool | None:
     """返回 None 表示未识别到弹窗，False 表示弹窗还在等关闭按钮。"""
-    if screen.click_node(frame, "OCR_DailyRewardTap"):
-        return True
+    node = "OCR_DailyRewardTap"
+    box = _recognition_box(screen.recognize(frame, node))
+    if box is not None:
+        return _sent(screen.dispatch_box(
+            frame, box, reverify=lambda check: _recognition_box(screen.recognize(check, node)),
+        ))
     if screen.visible(frame, "OCR_DailyRewardPopup"):
-        return screen.click_node(frame, "OCR_DailyDialogConfirm")
+        return _sent(screen.dispatch_node(
+            frame, "OCR_DailyDialogConfirm", allowed=lambda check: screen.visible(check, "OCR_DailyRewardPopup"),
+        ))
     return None
 
 
@@ -2331,7 +2438,7 @@ class DailyCollectCore(CustomAction):
         return not context.tasker.stopping
 
     def _wait_for(self, context: Context, node: str, timeout: float, *, click=False):
-        recognize = self._frames.click_node if click else self._frames.visible
+        recognize = lambda frame, node: _sent(self._frames.dispatch_node(frame, node)) if click else self._frames.visible(frame, node)
         start = time.monotonic()
         deadline = start + timeout
         while time.monotonic() < deadline and not context.tasker.stopping:
@@ -2457,8 +2564,11 @@ class DailyCollectCore(CustomAction):
                 before = self._summon_panel(frame)
                 if context.tasker.stopping:
                     break
-                self._frames.click_box(frame, result.box)
-                return before
+                if _sent(self._frames.dispatch_box(
+                    frame, result.box, reverify=lambda check: _recognition_box(self._frames.recognize(check, tab)),
+                )):
+                    return before
+                continue
             if self._recover_after_miss(frame, miss_since, expected_node=tab):
                 miss_since = time.monotonic()
                 continue
@@ -2501,14 +2611,14 @@ class DailyCollectCore(CustomAction):
                     self._summon_pending = operation
                     miss_since = time.monotonic()
                     continue
-            elif (self._frames.click_node(frame, "OCR_DailySummonSkip")
-                    or self._frames.click_node(frame, "OCR_DailySummonTap")):
+            elif (_sent(self._frames.dispatch_node(frame, "OCR_DailySummonSkip"))
+                    or _sent(self._frames.dispatch_node(frame, "OCR_DailySummonTap"))):
                 in_anim = True
                 miss_since = time.monotonic()
                 continue
             elif self._frames.visible(frame, "OCR_DailySummonResult"):
-                if (self._frames.click_node(frame, "OCR_DailySummonResultConfirm")
-                        or self._frames.click_node(frame, "OCR_DailyDialogConfirm")):
+                if (_sent(self._frames.dispatch_node(frame, "OCR_DailySummonResultConfirm"))
+                        or _sent(self._frames.dispatch_node(frame, "OCR_DailyDialogConfirm"))):
                     self._summon_exit_ready_at = time.monotonic() + 0.45
                 self._summon_pending = None
                 return "已确认召唤结果"
@@ -2518,10 +2628,17 @@ class DailyCollectCore(CustomAction):
                         and not self._frames.visible(frame, "OCR_DailyCovenantTab")
                         and not self._frames.visible(frame, "OCR_DailyDialogConfirm")
                         and not self._frames.visible(frame, "OCR_DailySummonResultConfirm")):
-                    self._frames.click_box(frame, back.box)
-                    self._summon_exit_ready_at = time.monotonic() + 0.45
-                    self._summon_pending = None
-                    return "已确认召唤结果"
+                    def recheck(check):
+                        if not any(self._frames.visible(check, node) for node in (
+                            "OCR_DailyCovenantTab", "OCR_DailyDialogConfirm", "OCR_DailySummonResultConfirm",
+                        )):
+                            return _recognition_box(self._frames.recognize(check, "OCR_DailySummonBack"))
+
+                    if _sent(self._frames.dispatch_box(frame, back.box, reverify=recheck)):
+                        self._summon_exit_ready_at = time.monotonic() + 0.45
+                        self._summon_pending = None
+                        return "已确认召唤结果"
+                    continue
 
                 if (awaiting_free and self._frames.visible(frame, "OCR_DailySingleSummonPrice")
                         and self._frames.visible(frame, "OCR_DailyCovenantTab")
@@ -2544,14 +2661,22 @@ class DailyCollectCore(CustomAction):
             return "未确认大厅", False
         entry = self._frames.recognize(frame, "OCR_DailyReputationEntry")
         if not entry or not entry.hit:
-            self._frames.click_at(frame, *self.QUICK_MENU)
+            if not _sent(_dispatch_point(self._frames, frame, self.QUICK_MENU, lambda check: (
+                self._frames.visible(check, "Find_DailyHome")
+                and not self._frames.visible(check, "OCR_DailyReputationEntry")
+            ))):
+                return "未能复核快捷菜单入口", True
             frame = self._wait_for(context, "OCR_DailyReputationEntry", 3)
             if frame is None:
                 return "未找到声望/成就入口", True
             entry = self._frames.recognize(frame, "OCR_DailyReputationEntry")
         if not entry or not entry.hit or entry.box is None:
             return "未找到声望/成就入口", True
-        self._frames.click_box(frame, entry.box, dy=-45, min_y=20)
+        if not _sent(self._frames.dispatch_box(
+            frame, entry.box, dy=-45, min_y=20,
+            reverify=lambda check: _recognition_box(self._frames.recognize(check, "OCR_DailyReputationEntry")),
+        )):
+            return "未能复核声望/成就入口", True
 
         page = "OCR_DailyReputationPage"
         frame = self._wait_for(context, page, 4.5)
@@ -2564,7 +2689,10 @@ class DailyCollectCore(CustomAction):
             if tab is None or context.tasker.stopping:
                 break
             before = self._reputation_panel(frame)
-            self._frames.click_at(frame, *tab)
+            if not _sent(_dispatch_point(self._frames, frame, tab, lambda check: (
+                self._frames.visible(check, page) and not self._frames.visible(check, "OCR_DailyRewardPopup")
+            ))):
+                return "未能复核成就页签", True
             frame = self._wait_reputation_tab(context, before, page)
             if frame is None:
                 raise _NetRecoveryFailed(f"未确认切换成就页签 {tab}")
@@ -2608,8 +2736,14 @@ class DailyCollectCore(CustomAction):
             claim = self._frames.recognize(frame, single)
             if not claim or not claim.hit or claim.box is None:
                 break
-            if attempt or not self._frames.click_node(frame, bulk):
-                self._frames.click_box(frame, claim.box)
+            if attempt or not _sent(self._frames.dispatch_node(frame, bulk, allowed=lambda check: (
+                self._frames.visible(check, page) and self._frames.visible(check, single)
+            ))):
+                if not _sent(self._frames.dispatch_box(
+                    frame, claim.box, reverify=lambda check: _recognition_box(self._frames.recognize(check, single))
+                    if self._frames.visible(check, page) else None,
+                )):
+                    break
             frame = self._finish_rewards(context, page, single)
             if frame is None:
                 raise _NetRecoveryFailed("声望领取结果未确认")
@@ -2620,7 +2754,10 @@ class DailyCollectCore(CustomAction):
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
         if frame is None:
             return "未确认大厅", False
-        self._frames.click_at(frame, *self.MAIL_ICON)
+        if not _sent(_dispatch_point(
+            self._frames, frame, self.MAIL_ICON, lambda check: self._frames.visible(check, "Find_DailyHome"),
+        )):
+            return "未能复核邮箱入口", True
         frame = self._wait_for(context, "OCR_DailyMailReady", 4.5)
         if frame is None:
             return "未确认进入邮箱", True
@@ -2632,7 +2769,7 @@ class DailyCollectCore(CustomAction):
             return "暂无可领取邮件", True
         if context.tasker.stopping:
             return "任务已停止", True
-        if not self._frames.click_node(frame, "OCR_DailyMailClaimAll"):
+        if not _sent(self._frames.dispatch_node(frame, "OCR_DailyMailClaimAll")):
             return "暂无可批量领取邮件", True
         try:
             return self._finish_mail_claim(context, count), True
@@ -2657,7 +2794,7 @@ class DailyCollectCore(CustomAction):
             frame = self._frames.capture()
             if self._frames.visible(frame, "OCR_DailyMailClaimPrompt"):
                 quiet_since = None
-                if not confirmed and self._frames.click_node(frame, "OCR_DailyMailConfirm"):
+                if not confirmed and _sent(self._frames.dispatch_node(frame, "OCR_DailyMailConfirm")):
                     confirmed = True
                     miss_since = time.monotonic()
                     continue
@@ -2703,17 +2840,20 @@ class DailyCollectCore(CustomAction):
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
         if frame is None:
             return "未确认大厅", False
-        self._frames.click_at(frame, *self.QUICK_MENU)
         menu = "OCR_PetDailyMenuEntry"
+        if not _sent(_dispatch_point(self._frames, frame, self.QUICK_MENU, lambda check: (
+            self._frames.visible(check, "Find_DailyHome") and not self._frames.visible(check, menu)
+        ))):
+            return "未能复核快捷菜单入口", True
         frame = self._wait_for(context, menu, 1.8)
         if frame is None:
             return "未确认打开宠物礼物所在的快捷菜单", True
         bubble = "Find_PetDailyMenuGiftBubble"
-        if not self._frames.click_node(frame, bubble):
+        if not _sent(self._frames.dispatch_node(frame, bubble)):
             # 等待菜单展开后的第二帧，兼容礼物气泡晚于菜单文字出现。
             time.sleep(0.15)
             frame = self._frames.capture()
-            if not self._frames.visible(frame, menu) or not self._frames.click_node(frame, bubble):
+            if not self._frames.visible(frame, menu) or not _sent(self._frames.dispatch_node(frame, bubble)):
                 return "暂无可领取的大厅宠物礼物", True
         settled = self._finish_rewards(context, menu, bubble, pet=True)
         return ("已确认礼物领取" if settled is not None else "礼物领取未确认"), True
@@ -2727,7 +2867,7 @@ class DailyCollectCore(CustomAction):
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
             if pet and self._frames.visible(frame, "OCR_DailyPetGift"):
-                if not pet_clicked and self._frames.click_node(frame, "OCR_DailyPetClaim"):
+                if not pet_clicked and _sent(self._frames.dispatch_node(frame, "OCR_DailyPetClaim")):
                     pet_clicked = handled = True
                     miss_since = time.monotonic()
                 page_seen = False
@@ -2765,19 +2905,34 @@ class DailyCollectCore(CustomAction):
             self._summon_exit_ready_at = 0.0
         deadline = miss_since + 11
         presses = 0
+
+        def at_home(check):
+            return (self._frames.visible(check, "Find_DailyHome")
+                    and not self._frames.visible(check, "OCR_DailyHomeOverlay")
+                    and not self._frames.visible(check, "OCR_PetDailyMenuEntry"))
+
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            if (self._frames.visible(frame, "Find_DailyHome")
-                    and not self._frames.visible(frame, "OCR_DailyHomeOverlay")
-                    and not self._frames.visible(frame, "OCR_PetDailyMenuEntry")):
+            if at_home(frame):
                 return True
             if self._recover_after_miss(frame, miss_since):
                 miss_since = time.monotonic()
                 continue
             if frame.image is not None and frame.captured_at >= next_back and presses < 6:
-                if not (check_summon_back and self._frames.click_node(frame, "OCR_DailySummonBack")):
-                    self._frames.key(frame, "post_click_key", KEY_BACK)
-                presses += 1
-                next_back = time.monotonic() + 1.1
+                summon_back = "OCR_DailySummonBack"
+                box = _recognition_box(self._frames.recognize(frame, summon_back)) if check_summon_back else None
+                if box is not None:
+                    outcome = self._frames.dispatch_box(
+                        frame, box, reverify=lambda check: _recognition_box(self._frames.recognize(check, summon_back)),
+                    )
+                else:
+                    outcome = self._frames.dispatch_key(
+                        frame, "post_click_key", KEY_BACK,
+                        reverify=lambda check: not at_home(check) and not self._frames.visible(check, "OCR_DailyRewardPopup")
+                        and not (check_summon_back and self._frames.visible(check, summon_back)),
+                    )
+                if _sent(outcome):
+                    presses += 1
+                    next_back = self._frames.clock() + 1.1
             time.sleep(0.25)
         return False

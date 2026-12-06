@@ -118,10 +118,10 @@ class FrameSession(Session):
     def is_fresh(self, frame, max_age=0.8):
         return self.is_current(frame) and self.frame_age(frame) <= max_age
 
-    def _dispatch_frame(self, frame, target, max_age, reverify):
-        if not self.is_current(frame) or self.context.tasker.stopping:
+    def _dispatch_frame(self, frame, target, max_age, reverify, refresh=False):
+        if self.context.tasker.stopping or (not refresh and not self.is_current(frame)):
             return None, None
-        if not self.is_fresh(frame, max_age):
+        if refresh or not self.is_fresh(frame, max_age):
             frame = self.capture()
             if reverify is None or not self.is_current(frame) or self.context.tasker.stopping:
                 return None, None
@@ -139,11 +139,26 @@ class FrameSession(Session):
             pass
         return ActionOutcome.UNCERTAIN
 
-    def dispatch_box(self, frame, box, *, max_age=0.8, reverify=None):
-        frame, box = self._dispatch_frame(frame, box, max_age, reverify)
+    def dispatch_box(self, frame, box, *, max_age=0.8, reverify=None, refresh=False, dy=0, min_y=0):
+        """refresh 用于跨帧保留的操作意图，复核结果提供新的点击框。"""
+        frame, box = self._dispatch_frame(frame, box, max_age, reverify, refresh)
         if box is None or box is False:
             return ActionOutcome.DEFERRED
-        return self._dispatch(frame, "post_click", *self._box_center(box))
+        return self._dispatch(frame, "post_click", *self._box_center(box, dy, min_y))
+
+    def dispatch_node(self, frame, node, *, allowed=None, dy=0, min_y=0):
+        def find_box(check):
+            result = self.recognize(check, node)
+            return result.box if result and result.hit else None
+
+        def reverify(check):
+            if allowed is None or allowed(check):
+                return find_box(check)
+
+        box = find_box(frame)
+        if box is None:
+            return ActionOutcome.DEFERRED
+        return self.dispatch_box(frame, box, reverify=reverify, dy=dy, min_y=min_y)
 
     def dispatch_key(self, frame, method, key, *, max_age=0.8, reverify=None):
         frame, confirmed = self._dispatch_frame(frame, True, max_age, reverify)

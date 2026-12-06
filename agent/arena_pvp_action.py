@@ -452,6 +452,7 @@ class ArenaPvpSession(BattleSession):
             click_box=lambda box: self.click_box(frame, box, reverify=reverify),
             is_stopping=lambda: self.context.tasker.stopping,
             captured_at=frame.captured_at if frame is not None else None,
+            clock=self.clock,
         )
 
     def reverify_start(self, frame):

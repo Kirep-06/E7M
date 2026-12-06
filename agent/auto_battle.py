@@ -52,7 +52,7 @@ class AutoBattleGuard:
         return cv2.countNonZero(glow) / glow.size >= 0.12
 
     def step(self, image, *, battle_ready, battle_ending, find_off_box, click_box,
-             is_stopping=None, now=None, captured_at=None):
+             is_stopping=None, now=None, captured_at=None, clock=None):
         if battle_ending or (is_stopping is not None and is_stopping()):
             self.interrupt()
             return False
@@ -74,7 +74,8 @@ class AutoBattleGuard:
         self._icon_box = tuple(box)
         icon = self._crop(image, self.stability_box or self._icon_box)
         previous = self._previous_off
-        timestamp = captured_at if captured_at is not None else (time.monotonic() if now is None else now)
+        clock = time.monotonic if clock is None else clock
+        timestamp = captured_at if captured_at is not None else (clock() if now is None else now)
         if icon is None:
             self._previous_off = None
             return False
@@ -96,11 +97,11 @@ class AutoBattleGuard:
         try:
             clicked = click_box(box)
         except Exception:
-            self._record_attempt(now)
+            self._record_attempt(clock() if now is None else now)
             raise
         if clicked is ActionOutcome.DEFERRED:
             return False
-        self._record_attempt(now)
+        self._record_attempt(clock() if now is None else now)
         if clicked is False:
             self._attempts = self.max_attempts
             return False
@@ -108,4 +109,4 @@ class AutoBattleGuard:
 
     def _record_attempt(self, now):
         self._attempts += 1
-        self._retry_at = (time.monotonic() if now is None else now) + self.cooldown
+        self._retry_at = now + self.cooldown

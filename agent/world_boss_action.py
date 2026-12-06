@@ -8,7 +8,7 @@ from maa.define import RecognitionDetail
 
 from battle_common import BattleError, recover_battle_network
 from my_action import KEY_BACK, _parse_param
-from weak_net import FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
+from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
 _POLL_INTERVAL = 0.18
 _SETUP_CLICK_LIMIT = 3
@@ -65,6 +65,7 @@ class _Frame:
     def __init__(self, screen: FrameSession, frame, click_times: dict[str, float]):
         self.screen = screen
         self.frame = frame
+        self.captured_at = frame.captured_at
         self.click_times = click_times
         self.results: dict[str, RecognitionDetail | None] = {}
 
@@ -97,16 +98,27 @@ class _Frame:
             return str(getattr(result.best_result, "text", "")).strip()
         return ""
 
-    def click(self, node: str, retry_after: float = 0.65, *, click_key: str | None = None) -> bool:
+    def click(self, node: str, retry_after: float = 0.65, *, click_key: str | None = None, allowed=None) -> bool:
         key = click_key or node
         last_click = self.click_times.get(key)
-        if last_click is not None and time.monotonic() - last_click < retry_after:
+        if last_click is not None and self.captured_at - last_click < retry_after:
             return False
         result = self.recognize(node)
         if not (result and result.hit and result.box is not None):
             return False
-        self.screen.click_box(self.frame, result.box)
-        self.click_times[key] = time.monotonic()
+        def reverify(fresh):
+            check = _Frame(self.screen, fresh, self.click_times)
+            if allowed is None or allowed(check):
+                match = check.recognize(node)
+                if match and match.hit:
+                    return match.box
+
+        outcome = self.screen.dispatch_box(self.frame, result.box, reverify=reverify)
+        if outcome is ActionOutcome.DEFERRED:
+            return False
+        self.click_times[key] = self.screen.clock()
+        if outcome is ActionOutcome.UNCERTAIN:
+            raise BattleError("世界首领点击结果不明")
         return True
 
 
@@ -167,12 +179,12 @@ class WorldBossCore(CustomAction):
         gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
         next_poll = time.monotonic()
 
-        def setup_due(node: str) -> bool:
+        def setup_due(current: _Frame, node: str) -> bool:
             return (setup_clicks.get(node, 0) < _SETUP_CLICK_LIMIT
-                    and time.monotonic() - click_times.get(node, float("-inf")) >= _SETUP_COOLDOWN)
+                    and current.captured_at - click_times.get(node, float("-inf")) >= _SETUP_COOLDOWN)
 
         def click_setup(current: _Frame, node: str) -> bool:
-            if not setup_due(node) or not current.click(node):
+            if not setup_due(current, node) or not current.click(node):
                 return False
             setup_clicks[node] = setup_clicks.get(node, 0) + 1
             return True
@@ -196,7 +208,7 @@ class WorldBossCore(CustomAction):
             net_state = RecoveryStatus.OK
             if pending_start is None:
                 matched = any(current.visible(node) for node in _PHASE_NODES[phase])
-                if not matched and phase == "start" and _AUTO_CONFIGURE in setup_clicks and setup_due(_AUTO_CONFIGURE):
+                if not matched and phase == "start" and _AUTO_CONFIGURE in setup_clicks and setup_due(current, _AUTO_CONFIGURE):
                     matched = current.visible(_AUTO_CONFIGURE)
                 net_state = current.recover(gate, matched)
             if net_state in (RecoveryStatus.FAILED, RecoveryStatus.RETURNED_HOME, RecoveryStatus.STOPPED):
@@ -331,7 +343,7 @@ class WorldBossCore(CustomAction):
                         deadline = time.monotonic() + 15.0
                     if current.visible(_SUPPORT_APPLY):
                         choice_at = click_times.get(_SUPPORT_CHOICE)
-                        if choice_at is None or time.monotonic() - choice_at >= 0.35:
+                        if choice_at is None or current.captured_at - choice_at >= 0.35:
                             click_setup(current, _SUPPORT_APPLY)
                     elif _SUPPORT_APPLY not in setup_clicks:
                         click_setup(current, _SUPPORT_CHOICE)
@@ -378,7 +390,7 @@ class WorldBossCore(CustomAction):
 
             if phase == "start":
                 if not current.visible("OCR_WorldBossStart"):
-                    if (_AUTO_CONFIGURE in setup_clicks and setup_due(_AUTO_CONFIGURE)
+                    if (_AUTO_CONFIGURE in setup_clicks and setup_due(current, _AUTO_CONFIGURE)
                             and current.visible(_AUTO_CONFIGURE)
                             and not current.visible("OCR_WorldBossSupportTitle")
                             and not current.visible("OCR_WorldBossStaminaBlocked")
@@ -398,7 +410,9 @@ class WorldBossCore(CustomAction):
                 count_before_start = previous_remaining
                 operation = PendingOperation("世界首领开战", before=count_before_start, phase="等待挑战结果")
                 try:
-                    if not current.click("OCR_WorldBossStart"):
+                    if not current.click("OCR_WorldBossStart", allowed=lambda check: (
+                        check.visible("OCR_WorldBossTeamsReady") and not check.visible("OCR_WorldBossStaminaBlocked")
+                    )):
                         continue
                 except BattleError as error:
                     operation.evidence["发送失败"] = str(error)
@@ -453,16 +467,17 @@ class WorldBossCore(CustomAction):
         if result == "OCR_WorldBossBattleGradeReward":
             button = "OCR_WorldBossBattleGradeAction"
             label = frame.text(button)
+            same_reward = lambda check: check.visible(result) and check.text(button) == label
             if label == "全部开启":
-                frame.click(button, retry_after=float("inf"), click_key=label)
+                frame.click(button, retry_after=float("inf"), click_key=label, allowed=same_reward)
             elif label == "确认":
-                frame.click(button, retry_after=2.5, click_key="确认战斗级别奖励")
+                frame.click(button, retry_after=2.5, click_key="确认战斗级别奖励", allowed=same_reward)
         elif result == "OCR_WorldBossRewardPopup":
-            frame.click("OCR_WorldBossRewardClose")
+            frame.click("OCR_WorldBossRewardClose", allowed=lambda check: check.visible(result))
         elif result == "OCR_WorldBossReturnConfirm":
             frame.click(result)
         else:
-            frame.click("OCR_WorldBossResultReturn", retry_after=2.5)
+            frame.click("OCR_WorldBossResultReturn", retry_after=2.5, allowed=lambda check: check.visible(result))
 
     @staticmethod
     def _returnable_scene(context: Context, frame: _Frame) -> str | None:
@@ -520,14 +535,15 @@ class WorldBossCore(CustomAction):
                 continue
 
             if exit_popup:
-                if frame.click("OCR_WorldBossExitGameCancel"):
+                if frame.click("OCR_WorldBossExitGameCancel",
+                               allowed=lambda check: check.visible("OCR_WorldBossExitGamePopup")):
                     earliest_back = time.monotonic() + 2.0
                 continue
 
             if home:
                 return True
 
-            now = time.monotonic()
+            now = frame.captured_at
             if now < earliest_back:
                 continue
             if context.tasker.stopping:
@@ -535,18 +551,36 @@ class WorldBossCore(CustomAction):
             if scene is None or (now < retry_back and scene == last_scene):
                 continue
 
-            if blocked and frame.click("OCR_WorldBossPurchaseCancel", retry_after=2.2):
-                retry_back = time.monotonic() + 2.2
-            elif rank_up and frame.click("OCR_AccountRankUp", retry_after=0.8):
-                retry_back = time.monotonic() + 0.8
+            if blocked:
+                if not frame.click("OCR_WorldBossPurchaseCancel", retry_after=2.2,
+                                   allowed=lambda check: check.visible("OCR_WorldBossStaminaBlocked")):
+                    continue
+                cooldown = 2.2
+            elif rank_up:
+                if not frame.click("OCR_AccountRankUp", retry_after=0.8):
+                    continue
+                cooldown = 0.8
             else:
+                def same_scene(fresh):
+                    check = _Frame(screen, fresh, click_times)
+                    return not any(check.visible(node) for node in (
+                        "HomeFlag", "OCR_WorldBossExitGamePopup", "OCR_WorldBossStaminaBlocked", "OCR_AccountRankUp",
+                    )) and check.visible(scene)
+
                 if scene in ("OCR_WorldBossLobbyTitle", "OCR_GuildHeader"):
-                    screen.click_at(captured, 55, 50)
+                    point = (55, 50, 0, 0)
+                    outcome = screen.dispatch_box(captured, point, reverify=lambda fresh: point if same_scene(fresh) else None)
                 else:
-                    screen.key(captured, "post_click_key", KEY_BACK)
-                retry_back = time.monotonic() + 2.5
+                    outcome = screen.dispatch_key(captured, "post_click_key", KEY_BACK, reverify=same_scene)
+                if outcome is ActionOutcome.DEFERRED:
+                    continue
+                if outcome is ActionOutcome.UNCERTAIN:
+                    raise BattleError("世界首领返回操作结果不明")
+                cooldown = 2.5
             last_scene = scene
-            earliest_back = time.monotonic() + 0.45
+            sent_at = screen.clock()
+            retry_back = sent_at + cooldown
+            earliest_back = sent_at + 0.45
 
         print("[世界首领] 返回后未检测到主页")
         return False

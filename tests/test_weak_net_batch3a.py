@@ -10,10 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 import battle_common
 import world_boss_action
 from battle_common import KEY_BACK, BattleError, BattleOptions, BattleReturnedHome, BattleSession, RepeatedBattle
-from hunt_action import HuntCore
+from hunt_action import HuntCore, HuntPreparation
 from rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
 from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
-from weak_net import OperationStatus, RecoveryStatus
+from weak_net import ActionOutcome, FrameSession, OperationStatus, RecoveryStatus
 
 
 class BattleWeakNetworkTests(unittest.TestCase):
@@ -119,6 +119,160 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_click.assert_called_once_with(5, 5)
         self.controller.post_click_key.assert_not_called()
         self.probe.assert_not_called()
+
+    def test_return_home_never_backs_when_stale_popup_close_is_deferred(self):
+        self.image = {"OCR_BattleSpendDialog": True, "OCR_BattlePopupCancel": True}
+
+        def recognize(node, image, override=None):
+            if node == "OCR_BattlePopupCancel":
+                self.advance(0.81)
+                self.image = {"HomeFlag": True}
+            return self.recognize(node, image, override)
+
+        self.context.run_recognition.side_effect = recognize
+        self.assertTrue(self.ui.return_home())
+        self.assertEqual(self.controller.post_screencap.call_count, 3)
+        self.controller.post_click.assert_not_called()
+        self.controller.post_click_key.assert_not_called()
+
+    def test_button_dispatch_fast_path_and_stale_recheck(self):
+        for age, same_page in ((0.8, True), (0.81, True), (0.81, False)):
+            with self.subTest(age=age, same_page=same_page):
+                self.now = 0
+                self.controller.reset_mock()
+                self.context.run_recognition.reset_mock()
+                self.context.run_recognition.side_effect = self.recognize
+                self.image = {"Button": (0, 0, 10, 10)}
+                original = self.ui.frame("Button")
+                self.image = {"Button": (20, 0, 10, 10)} if same_page else {"HomeFlag": True}
+                self.advance(age)
+                self.transitions.update({(5, 5): ({}, True), (25, 5): ({}, True)})
+
+                def recognize(node, image, override=None):
+                    # 复核本身较慢时，仍使用本次重截的命中结果。
+                    if image is not original.image:
+                        self.advance(1.0)
+                    return self.recognize(node, image, override)
+
+                self.context.run_recognition.side_effect = recognize
+                self.assertEqual(self.ui.click("Button", original), same_page)
+                expected_calls = 1 if age <= 0.8 else 2
+                self.assertEqual(self.controller.post_screencap.call_count, expected_calls)
+                self.assertEqual(self.context.run_recognition.call_count, expected_calls)
+                if same_page:
+                    self.controller.post_click.assert_called_once_with(5 if age <= 0.8 else 25, 5)
+                else:
+                    self.controller.post_click.assert_not_called()
+
+    def test_retry_intent_rechecks_aged_settlement_on_next_round(self):
+        start = "Start"
+        retry = "OCR_BattleRetry"
+        self.image = {start: True}
+        self.transitions[(5, 5)] = ({retry: (10, 0, 10, 10)}, True)
+        self.transitions[(25, 5)] = ({"Returned": True}, True)
+        battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True, False))
+        wait_calls = 0
+
+        def settle(*_):
+            nonlocal wait_calls
+            wait_calls += 1
+            result = self.ui.frame(retry, "Returned")
+            if wait_calls == 1:
+                self.advance(0.81)
+                self.image = {retry: (20, 0, 10, 10)}
+            else:
+                self.assertEqual(self.ui.pending.target, retry)
+            battle._resolve_pending(OperationStatus.CONFIRMED, "已结算")
+            return 1, result
+
+        with patch.object(battle, "_wait_round", side_effect=settle):
+            battle.run(lambda: self.ui.frame(start), start, "Returned")
+        self.assertEqual(battle.completed, 2)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+
+    def test_superseded_retry_launch_rechecks_page_without_pending_operation(self):
+        retry = "OCR_BattleRetry"
+        self.image = {retry: True}
+        original = self.ui.frame(retry)
+        self.advance(0.2)
+        self.image = {"HomeFlag": True}
+        self.ui.frame("HomeFlag")
+        battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True, False))
+        self.assertIs(battle._launch(retry, original), ActionOutcome.DEFERRED)
+        self.assertIsNone(self.ui.pending)
+        self.assertEqual(self.controller.post_screencap.call_count, 3)
+        self.controller.post_click.assert_not_called()
+
+    def test_round_prompt_deferred_recheck_keeps_click_budget(self):
+        scene, button = "OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"
+        battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True, False))
+        self.image = {scene: True, button: True}
+        frame = self.ui.frame(scene)
+        clicks = {button: (2, self.now - 1)}
+        self.advance(0.81)
+        self.image = {button: (20, 0, 10, 10)}
+
+        self.assertFalse(battle._click_round_prompt(frame, button, clicks, scene=scene))
+        self.assertEqual(clicks[button], (2, frame.captured_at - 1))
+        self.controller.post_click.assert_not_called()
+
+    def test_hunt_selection_cooldown_uses_capture_time(self):
+        entry = "OCR_HuntTypeEntry"
+        self.image = {"OCR_HuntHeader": True, entry: True}
+        self.transitions[(5, 5)] = (self.image, True)
+        preparation = HuntPreparation(self.ui, "双足飞龙", "讨伐地狱级")
+
+        def frames(*args, **kwargs):
+            yield self.ui.frame("OCR_HuntHeader")
+            self.advance(0.2)
+            early = self.ui.frame("OCR_HuntHeader")
+            self.advance(1.0)
+            yield early
+            self.image = {"OCR_HuntPrepTitle": True, "OCR_HuntPrepType": True,
+                          "OCR_HuntPrepDifficulty": True, "OCR_HuntStartButton": True}
+            yield self.ui.frame("OCR_HuntPrepTitle")
+
+        with (
+            patch.object(self.ui, "frames", side_effect=frames),
+            patch.object(preparation, "_match", side_effect=self.ui.recognize),
+        ):
+            self.assertIs(preparation.prepare().image, self.image)
+        self.controller.post_click.assert_called_once_with(5, 5)
+        self.assertEqual(self.controller.post_screencap.call_count, 3)
+
+    def test_world_boss_cooldown_uses_capture_time_and_stale_recheck(self):
+        node = "OCR_WorldBossSkip"
+        self.image = {node: True}
+        self.transitions[(5, 5)] = (self.image, True)
+        self.transitions[(25, 5)] = ({"HomeFlag": True}, True)
+        screen = FrameSession(self.context, BattleError)
+        clicks = {}
+        self.assertTrue(world_boss_action._Frame(screen, screen.capture(), clicks).click(node))
+        self.advance(0.2)
+        early = world_boss_action._Frame(screen, screen.capture(), clicks)
+        self.advance(1.0)
+        self.assertFalse(early.click(node))
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
+        stale = world_boss_action._Frame(screen, screen.capture(), clicks)
+        self.advance(0.81)
+        self.image = {node: (20, 0, 10, 10)}
+        self.assertTrue(stale.click(node))
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        self.assertEqual(clicks[node], self.now)
+
+    def test_world_boss_return_defers_popup_close_without_sending_back(self):
+        self.image = {"OCR_WorldBossStaminaBlocked": True, "OCR_WorldBossPurchaseCancel": True}
+
+        def recognize(node, image, override=None):
+            if node == "OCR_WorldBossPurchaseCancel":
+                self.advance(0.81)
+                self.image = {"HomeFlag": True}
+            return self.recognize(node, image, override)
+
+        self.context.run_recognition.side_effect = recognize
+        self.assertTrue(world_boss_action.WorldBossCore()._back_to_home(self.context))
+        self.controller.post_click.assert_not_called()
+        self.controller.post_click_key.assert_not_called()
 
     def test_return_home_recovers_when_back_does_not_reach_home(self):
         self.image = {"OCR_NetInGameDisconnect": True}

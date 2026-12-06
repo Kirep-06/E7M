@@ -9,7 +9,7 @@ from maa.custom_action import CustomAction
 from auto_battle import AutoBattleGuard
 from my_action import (
     NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _ControllerActionFailed,
-    _click_box, _parse_param, _recover_network,
+    _parse_param, _recover_network,
 )
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
 
@@ -229,12 +229,16 @@ class LabyrinthShop(CustomAction):
         self.fail('未能确认选中 1 区域')
         return False
 
-    def _step_auto_battle(self, frame, now):
+    def _step_auto_battle(self, frame):
+        def off_box(check):
+            return check.box('Find_LabAutoBattleOff')
+
         return self.auto_battle.step(
             frame.image, battle_ready=True, battle_ending=False,
-            find_off_box=lambda _: frame.box('Find_LabAutoBattleOff'),
-            click_box=lambda box: _click_box(self.context, box),
-            is_stopping=lambda: self.context.tasker.stopping, now=now,
+            find_off_box=lambda _: off_box(frame),
+            click_box=lambda box: frame.dispatch_box(box, off_box),
+            is_stopping=lambda: self.context.tasker.stopping,
+            captured_at=frame.captured_at, clock=frame.screen.clock,
         )
 
     def explore(self):
@@ -313,7 +317,7 @@ class LabyrinthShop(CustomAction):
                     w_seen_at = 0.0
                     # 战斗期间刷新动作计时，避免清怪刚结束回到走廊就误触发左箭头兜底长按。
                     last_action = now
-                    self._step_auto_battle(f, now)
+                    self._step_auto_battle(f)
                     continue
                 if f.box('Find_LabMoraleSmiley'):
                     last_matched = now
@@ -332,8 +336,8 @@ class LabyrinthShop(CustomAction):
                         self.teleport_landed = True
                         teleport_landed_at = now
                     # 先确保右上角自动模式 A 开启：开启后点一次 W 即可自动走完整条走廊并清怪直达胡奇。
-                    if self._step_auto_battle(f, now):
-                        acted, last_action = 'auto_battle', now
+                    if self._step_auto_battle(f):
+                        acted, last_action = 'auto_battle', f.screen.clock()
                         continue
                     if self.auto_battle.observing_off and now - teleport_landed_at < 0.45:
                         continue

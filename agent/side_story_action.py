@@ -1,9 +1,9 @@
 import re
-import time
 
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
+from weak_net import ActionOutcome
 
 from battle_common import (
     BattleError,
@@ -95,32 +95,31 @@ class SideStorySession(BattleSession):
         self.same_transition_hits = 0
         self.transition_button_name = None
 
-    def click_result(self, image, result, dy=0):
-        if result is None or result.box is None:
-            return False
-        self.screen.click_box(image, result.box, dy=dy)
-        return True
-
     def recognize(self, node, image, override=None):
         result = super().recognize(node, image, override)
         if result is None and node == "OCR_BattleClearBanner" and override is None:
             return super().recognize("OCR_SideStoryClearBanner", image)
         return result
 
-    def click(self, node, image):
+    def dispatch_click(self, node, image, *, allowed=None, refresh=False, dy=0):
         if node == START_NODE:
             start = self.preparation.validate_launch(image)
-            if start is None or start.box is None:
-                return False
-        if node in (START_NODE, RETRY_NODE):
+            def reverify(check):
+                try:
+                    return self.preparation.validate_launch(check)
+                except BattleError:
+                    return None
+
+            outcome = self.dispatch_result(image, start, reverify, allowed=allowed)
+        else:
+            outcome = super().dispatch_click(node, image, allowed=allowed, refresh=refresh, dy=dy)
+        if outcome is not ActionOutcome.DEFERRED and node in (START_NODE, RETRY_NODE):
             self.reset_transition()
             self.launch_pending = True
             self.battle_active = True
             self.waiting_old_settlement = node == RETRY_NODE
-            self.launch_deadline = time.monotonic() + 45
-        if node == START_NODE:
-            return self.click_result(image, start)
-        return super().click(node, image)
+            self.launch_deadline = self.clock() + 45
+        return outcome
 
     def resource_blocker(self, image):
         for node in (
@@ -150,32 +149,34 @@ class SideStorySession(BattleSession):
         return super().battle_visible(image) or self.recognize("Find_SideStoryBattleStarted", image)
 
     def advance_transition(self, image, button):
-        now = time.monotonic()
+        now = image.captured_at
         same_button = button == self.transition_button_name
         if same_button and now - self.transition_at < 0.75:
             return
         if self.transition_hits >= 24 or (same_button and self.same_transition_hits >= 6):
             raise BattleError("剧情或准备战斗确认反复出现")
-        if self.click(button, image):
-            self.transition_at = now
+        if self.sent(self.dispatch_click(button, image, allowed=lambda check: not self.resource_blocker(check)
+                                        and self.transition_button(check, launched=False, allow_prepare=True) == button)):
+            self.transition_at = self.clock()
             self.transition_hits += 1
             self.same_transition_hits = self.same_transition_hits + 1 if same_button else 1
             self.transition_button_name = button
 
-    def _dismiss_on_exit(self, image):
-        if super()._dismiss_on_exit(image):
-            return True
+    def _exit_dialog(self, image):
+        popup = super()._exit_dialog(image)
+        if popup is not None:
+            return popup
         if self.recognize("OCR_SideStorySkipPrompt", image):
-            return self.click("OCR_SideStorySkipConfirm", image)
+            return "OCR_SideStorySkipPrompt", "OCR_SideStorySkipConfirm"
         if self.recognize("OCR_SideStorySkip", image):
-            return self.click("OCR_SideStorySkip", image)
-        return False
+            return "OCR_SideStorySkip", "OCR_SideStorySkip"
+        return None
 
     def frame(self, *expected):
         handling_launch = self.launch_pending and self.pending is not None and self.pending.kind == "开战"
         handling_story = self.battle_active and not handling_launch and self.pending is None
         if handling_launch:
-            if time.monotonic() >= self.launch_deadline:
+            if self.clock() >= self.launch_deadline:
                 raise BattleError("支线开战后未能核实新战斗")
             expected += (
                 "Find_SideStoryBattleStarted",
@@ -226,13 +227,14 @@ class SideStorySession(BattleSession):
                 return image
             if button == "OCR_SideStoryPrepareConfirm":
                 if not self.prepare_confirm_sent:
-                    confirm = self.recognize(button, image)
-                    if confirm is not None and confirm.box is not None and self.pending is not None:
+                    outcome = self.dispatch_click(
+                        button, image, allowed=lambda check: self.recognize("OCR_SideStoryPreparePrompt", check)
+                        and not self.resource_blocker(check),
+                    )
+                    if outcome is not ActionOutcome.DEFERRED:
                         self.prepare_confirm_sent = True
-                        try:
-                            self.screen.click_box(image, confirm.box)
-                        except BattleError as error:
-                            self.pending.evidence["发送失败"] = str(error)
+                        if outcome is ActionOutcome.UNCERTAIN:
+                            self.pending.evidence["发送失败"] = "准备战斗确认发送结果未知"
                             self.pending.evidence["发送成功"] = False
             else:
                 self.advance_transition(image, button)
@@ -298,36 +300,37 @@ class SideStoryPreparation:
         self._preparation_target(image)
         return self.ui.recognize(START_NODE, image)
 
-    def _click(self, node, image, dy=0):
-        return self.ui.click_result(image, self.ui.recognize(node, image), dy=dy)
+    def _click(self, node, image, dy=0, *, scene=None):
+        allowed = (lambda check: self.ui.recognize(scene, check)) if scene else None
+        return self.ui.sent(self.ui.dispatch_click(node, image, dy=dy, allowed=allowed))
 
     def _navigate(self, image, home):
         if home:
             return (
-                self._click("OCR_SideStoryHomeAdventure", image)
-                or self._click("OCR_SideStoryShortcut", image)
-                or self._click("OCR_SideStoryHomeBattle", image)
+                self._click("OCR_SideStoryHomeAdventure", image, scene="HomeFlag")
+                or self._click("OCR_SideStoryShortcut", image, scene="HomeFlag")
+                or self._click("OCR_SideStoryHomeBattle", image, scene="HomeFlag")
             )
         if self.ui.recognize("OCR_SideStoryHeader", image):
-            return self._click("OCR_SideStoryEpilogueEntry", image)
+            return self._click("OCR_SideStoryEpilogueEntry", image, scene="OCR_SideStoryHeader")
         if self.ui.recognize("OCR_SideStoryBattleMenu", image):
-            return self._click("OCR_SideStoryBattleMenuEntry", image, dy=80)
+            return self._click("OCR_SideStoryBattleMenuEntry", image, dy=80, scene="OCR_SideStoryBattleMenu")
         if self.ui.recognize("OCR_SideStoryAdventureHeader", image):
             return (
-                self._click("OCR_SideStoryPrepareButton", image)
-                or self._click("OCR_SideStoryShortcut", image)
-                or self._click("OCR_SideStoryEpilogueEntry", image)
+                self._click("OCR_SideStoryPrepareButton", image, scene="OCR_SideStoryAdventureHeader")
+                or self._click("OCR_SideStoryShortcut", image, scene="OCR_SideStoryAdventureHeader")
+                or self._click("OCR_SideStoryEpilogueEntry", image, scene="OCR_SideStoryAdventureHeader")
             )
         return False
 
-    def _open_map_stage(self, image, epilogue_map):
+    def _map_stage_button(self, image, epilogue_map):
         prepare = self.ui.recognize("OCR_SideStoryPrepareButton", image)
         if prepare is None:
-            return False
+            return None
 
         if self.identity is None:
             if not epilogue_map:
-                return False
+                return None
         else:
             identity = self._identity(image)
             if identity != self.identity:
@@ -340,7 +343,17 @@ class SideStoryPreparation:
                 if not matching_map:
                     raise BattleError("结算后无法确认原支线或冒险地图")
 
-        return self.ui.click_result(image, prepare)
+        return prepare
+
+    def _open_map_stage(self, image, epilogue_map):
+        def reverify(check):
+            if not self.ui.recognize("HomeFlag", check):
+                try:
+                    return self._map_stage_button(check, self.ui.recognize("OCR_SideStoryEpilogueTitle", check))
+                except BattleError:
+                    return None
+
+        return self.ui.sent(self.ui.dispatch_result(image, self._map_stage_button(image, epilogue_map), reverify))
 
     def prepare(self):
         self.ui.reset_transition()
@@ -373,7 +386,7 @@ class SideStoryPreparation:
                     and not self.ui.recognize(START_NODE, image)):
                 self.ui.quick_battle_detected = True
                 raise BattleError("当前处于快速战斗模式，请先手动切换为普通战斗后再运行")
-            now = time.monotonic()
+            now = image.captured_at
             blocker = self.ui.resource_blocker(image)
             if blocker == "OCR_BattleSpendDialog":
                 raise BattleError("准备阶段出现消费确认弹窗")
@@ -385,10 +398,10 @@ class SideStoryPreparation:
                 if bag_clicks >= 3 and now - bag_clicked_at >= 0.6:
                     raise BattleStopped("准备阶段背包弹窗未能关闭")
                 if bag_clicks < 3 and (not bag_clicks or now - bag_clicked_at >= 0.6):
-                    if self._click("OCR_BattleBagDismiss", image):
+                    if self._click("OCR_BattleBagDismiss", image, scene="OCR_BattleBagFull"):
                         bag_clicks += 1
-                        bag_clicked_at = last_click = time.monotonic()
-                    elif not bag_clicks or now - bag_clicked_at >= 3.5:
+                        bag_clicked_at = last_click = self.ui.clock()
+                    elif self.ui.screen.is_current(image) and (not bag_clicks or now - bag_clicked_at >= 3.5):
                         raise BattleStopped("准备阶段背包已满，找不到安全关闭按钮")
                 bag_clear_frames = 0
                 continue
@@ -416,12 +429,12 @@ class SideStoryPreparation:
                 select_team = self.ui.recognize("OCR_SideStorySelectTeam", image)
                 if select_team:
                     if (team_clicks < 3 and (not team_clicks or now - team_clicked_at >= 1.0)
-                            and self.ui.click_result(image, select_team)):
+                            and self._click("OCR_SideStorySelectTeam", image, scene="OCR_SideStoryPrepTitle")):
                         navigated = True
                         team_clicks += 1
-                        team_clicked_at = last_click = time.monotonic()
+                        team_clicked_at = last_click = self.ui.clock()
                         if opening_stage and team_clicks == 1:
-                            current_transition_until = now + 6.0
+                            current_transition_until = last_click + 6.0
                     continue
                 identity, stage = self._preparation_target(image)
                 if self.ui.recognize(START_NODE, image) is None:
@@ -435,12 +448,16 @@ class SideStoryPreparation:
                     if now >= current_transition_until:
                         raise BattleError("点击准备战斗后未能确认已进入准备战斗页")
                     continue
-                if (not home and self.ui.recognize("OCR_SideStoryPrepareButton", image)
-                        and any(self.ui.recognize(node, image) for node in MAP_NODES)
-                        and self._click("OCR_SideStoryPrepareButton", image)):
-                    opening_stage = navigated = True
-                    current_transition_until = now + 6.0
-                    last_click = now
+                def on_map(check):
+                    return not self.ui.recognize("HomeFlag", check) and any(
+                        self.ui.recognize(node, check) for node in MAP_NODES
+                    )
+
+                if self.ui.recognize("OCR_SideStoryPrepareButton", image) and on_map(image):
+                    if self.ui.sent(self.ui.dispatch_click("OCR_SideStoryPrepareButton", image, allowed=on_map)):
+                        opening_stage = navigated = True
+                        last_click = self.ui.clock()
+                        current_transition_until = last_click + 6.0
                     continue
                 raise BattleError("current 模式要求先打开可识别的支线或冒险准备战斗页")
 
@@ -456,7 +473,7 @@ class SideStoryPreparation:
                         and self._open_map_stage(image, epilogue_map)):
                     opening_stage = navigated = True
                     current_entry_clicks += 1
-                    current_entry_at = last_click = time.monotonic()
+                    current_entry_at = last_click = self.ui.clock()
                 continue
             if self.stage is not None or epilogue_map:
                 if opening_stage and now - last_click < 1.2:
@@ -464,14 +481,14 @@ class SideStoryPreparation:
                 clicked = self._open_map_stage(image, epilogue_map)
                 opening_stage = clicked or opening_stage
                 if not opening_stage and epilogue_map:
-                    clicked = self._click("OCR_SideStoryFirstStage", image)
+                    clicked = self._click("OCR_SideStoryFirstStage", image, scene="OCR_SideStoryEpilogueTitle")
             else:
                 clicked = self._navigate(image, home)
 
             if clicked:
                 navigated = True
                 actions += 1
-                last_click = time.monotonic()
+                last_click = self.ui.clock()
                 if actions >= 14:
                     raise BattleError("导航多次操作后仍未到达准备战斗页")
 
