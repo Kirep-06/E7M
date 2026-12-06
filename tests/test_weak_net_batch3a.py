@@ -333,6 +333,130 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertLess(self.now - started, 8)
         self.controller.post_click.assert_called_once_with(5, 5)
 
+    def test_side_story_reopens_only_matching_returned_map(self):
+        epilogue = "OCR_SideStoryEpilogueTitle"
+        adventure = "OCR_SideStoryAdventureHeader"
+        side_story = "OCR_SideStoryHeader"
+        cases = (
+            (epilogue, "后记", "", True), (epilogue, "未记载的故事", "", True),
+            (epilogue, "Episode", "", True), (adventure, "Episode", "", True),
+            (adventure, "冒险", "", True), (side_story, "支线故事", "", True),
+            (side_story, "冒险", "", False), (adventure, "Episode", "支线故事", False),
+            ("OCR_SideStoryStagePanel", "Episode", "", False),
+        )
+        session = SideStorySession(self.context)
+        preparation = SideStoryPreparation(session, "current", BattleOptions(2, "none", True, False))
+        self.transitions[(5, 5)] = ({}, True)
+        for header, locked, actual, allowed in cases:
+            with self.subTest(header=header, locked=locked, actual=actual):
+                self.controller.post_click.reset_mock()
+                self.image = {header: True, "OCR_SideStoryPrepareButton": True}
+                if actual:
+                    self.image["OCR_SideStoryIdentity"] = actual
+                preparation.identity = locked
+                frame = session.frame(header)
+                epilogue_map = session.recognize(epilogue, frame)
+                if allowed:
+                    self.assertTrue(preparation._open_map_stage(frame, epilogue_map))
+                    self.controller.post_click.assert_called_once_with(5, 5)
+                else:
+                    with self.assertRaisesRegex(BattleError, "结算后无法确认原支线或冒险地图"):
+                        preparation._open_map_stage(frame, epilogue_map)
+                    self.controller.post_click.assert_not_called()
+
+    def test_side_story_map_cooldown_and_transition_frames_preserve_action_budget(self):
+        map_page = {"OCR_SideStoryEpilogueTitle": "Episode 1", "OCR_SideStoryPrepareButton": True}
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": True,
+        }
+        self.transitions[(5, 5)] = (ready, True)
+        for locked in (False, True):
+            with self.subTest(locked=locked):
+                self.controller.post_click.reset_mock()
+                self.image = map_page
+                started = self.now
+
+                def capture():
+                    if self.image is ready and self.now - started < 4.8:
+                        return map_page if self.now - started < 1.1 else {}
+                    return self.image
+
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+                preparation = SideStoryPreparation(
+                    SideStorySession(self.context), "epilogue", BattleOptions(2, "none", True, False),
+                )
+                if locked:
+                    preparation.stage = ready["OCR_SideStoryStageTitle"]
+                    preparation.identity = "Episode"
+                self.assertIs(preparation.prepare().image, ready)
+                self.controller.post_click.assert_called_once_with(5, 5)
+
+    def test_side_story_stage_normalizes_ocr_punctuation_without_accepting_other_stages(self):
+        preparation = SideStoryPreparation(self.ui, "current", BattleOptions(2, "none", True, False))
+        preparation.stage = "2-1. 萨波瓦拉, 前哨:东-门"
+        for stage in ("2 – 1、 萨波瓦拉，前哨：东－门", "2－1．萨波瓦拉、前哨:东–门",
+                      "2-1：萨波瓦拉,前哨:东-门"):
+            with self.subTest(stage=stage):
+                preparation._check_stage(stage)
+        for stage in ("2-11. 萨波瓦拉, 前哨:东-门", "21. 萨波瓦拉, 前哨:东-门",
+                      "2-1. 萨波瓦拉, 前哨:西-门"):
+            with self.subTest(stage=stage), self.assertRaisesRegex(BattleError, "与已锁定关卡不一致"):
+                preparation._check_stage(stage)
+
+    def test_side_story_counts_map_return_and_prepares_next_battle(self):
+        returned = "OCR_SideStoryReturned"
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
+            "OCR_SideStoryStageTitle": "1. 兽人的故乡，萨波瓦拉", "OCR_SideStoryStart": (10, 0, 10, 10),
+        }
+        field = {"Find_BattlePauseIcon": True, "Find_SideStoryBattleStarted": True}
+        banner = {"OCR_SideStoryClearBanner": "CLEAR"}
+        reward = {"OCR_BattleResultTitle": True, "OCR_BattleResultConfirm": (20, 0, 10, 10)}
+        map_page = {returned: True, "OCR_SideStoryEpilogueTitle": "Episode 1", "OCR_SideStoryPrepareButton": True}
+        premature_return = {returned: True}
+        field_with_return = {**field, returned: True}
+        settlement_with_return = {returned: True, "OCR_BattleSettlement": True}
+        self.image = ready
+        self.transitions.update({
+            (5, 5): (ready, True), (15, 5): (field, True), (25, 5): (field_with_return, True),
+        })
+        session = SideStorySession(self.context)
+        options = BattleOptions(2, "none", True, False)
+        preparation = SideStoryPreparation(session, "current", options)
+        session.preparation = preparation
+        battle = RepeatedBattle(session, options)
+        frames = session.frames
+
+        def observe(*args, **kwargs):
+            for frame in frames(*args, **kwargs):
+                yield frame
+                if frame.image is field:
+                    self.image = premature_return
+                elif frame.image is premature_return:
+                    self.image = banner if battle.completed == 0 else reward
+                    self.transitions[(5, 5)] = (reward, True)
+                elif frame.image is field_with_return:
+                    self.image = settlement_with_return
+                elif frame.image is settlement_with_return:
+                    self.image = map_page
+                    self.transitions[(5, 5)] = (ready, True)
+
+        with (patch.object(session, "frames", side_effect=observe),
+              patch.object(battle, "_finish_settlement", wraps=battle._finish_settlement) as finish):
+            battle.run(preparation.prepare, "OCR_SideStoryStart", returned)
+        self.assertEqual(battle.completed, 2)
+        self.assertIsNone(session.pending)
+        finish.assert_not_called()
+        self.probe.assert_not_called()
+        self.assertEqual(self.controller.post_click.call_args_list,
+                         [call(15, 5), call(5, 5), call(25, 5), call(5, 5), call(15, 5), call(25, 5)])
+        checked_return = [args[1] for args, _ in self.context.run_recognition.call_args_list
+                          if args[0] == returned]
+        self.assertEqual(sum(image is map_page for image in checked_return), 2)
+        self.assertNotIn(premature_return, checked_return)
+        self.assertNotIn(field, checked_return)
+
     def test_side_story_quick_progress_preserves_current_screen(self):
         self.image = {
             "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "冒险队",
@@ -441,7 +565,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         prep_frame = preparation.prepare()
         battle._launch("OCR_SideStoryStart", prep_frame)
         with patch.object(session, "frames", side_effect=observe):
-            count, _ = battle._wait_round("OCR_SideStoryStart", 0)
+            count, _ = battle._wait_round("OCR_SideStoryStart", 0, "OCR_SideStoryReturned")
         self.assertEqual(count, 1)
         self.assertNotIn("OCR_SideStorySkipPrompt", checked_during_battle)
         self.assertNotIn("OCR_SideStorySkip", checked_during_battle)
@@ -511,7 +635,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         prep_frame = preparation.prepare()
         battle._launch("OCR_SideStoryStart", prep_frame)
         with patch.object(session, "frames", side_effect=observe):
-            count, _ = battle._wait_round("OCR_SideStoryStart", 0)
+            count, _ = battle._wait_round("OCR_SideStoryStart", 0, "OCR_SideStoryReturned")
         self.assertEqual(count, 1)
         self.assertEqual(remaining_stories[0], 0)
         self.assertEqual(
@@ -548,7 +672,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.transitions[(5, 5)] = ({"OCR_RiftReady": (10, 0, 10, 10)}, False)
         battle._launch(retry, ui.frame(retry))
         with self.assertRaisesRegex(BattleError, "未看到新战斗"):
-            battle._wait_round(retry, 0)
+            battle._wait_round(retry, 0, "OCR_RiftReady")
         self.assertEqual(ui.pending.status, OperationStatus.UNCERTAIN)
         self.controller.post_click.assert_called_once_with(5, 5)
 
@@ -568,7 +692,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     self.image = {"OCR_BattleGoLobby": True, "OCR_BattleResultTitle": True}
 
         with patch.object(ui, "frames", side_effect=observe):
-            count, _ = battle._wait_round("OCR_BattleRetry", 0)
+            count, _ = battle._wait_round("OCR_BattleRetry", 0, "OCR_RiftReady")
         self.assertEqual(count, 1)
         self.assertIsNone(ui.pending)
         self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(5, 5), (15, 5)])

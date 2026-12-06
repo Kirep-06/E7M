@@ -163,7 +163,7 @@ class RiftRepeatedBattle(RepeatedBattle):
         return (super()._refill_launch_ready(image, launch_node)
                 or (launch_node == "OCR_BattleRetry" and self.ui.recognize("OCR_RiftReady", image)))
 
-    def _wait_round(self, launch_node, pet_limit):
+    def _wait_round(self, launch_node, pet_limit, returned_node):
         # 沿用底座的批次与计数逻辑，在单轮内跟踪龟裂特有的开战与结算转换。
         self._returned_from_result = False
         retry_launch = launch_node == "OCR_BattleRetry"

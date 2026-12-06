@@ -27,6 +27,7 @@ MAP_NODES = (
     "OCR_SideStoryEpilogueTitle", "OCR_SideStoryAdventureHeader",
     "OCR_SideStoryHeader", "OCR_SideStoryStagePanel",
 )
+STAGE_PUNCTUATION = str.maketrans("．，、：–－", ".,,:--")
 
 
 def parse_options(raw_param):
@@ -51,6 +52,11 @@ def recognized_text(result):
     if result is None:
         return ""
     return getattr(result.best_result, "text", "").strip()
+
+
+def normalize_stage(stage):
+    stage = re.sub(r"\s+", "", stage.translate(STAGE_PUNCTUATION))
+    return re.sub(r"^((?:关卡)?\d+(?:-\d+)?)[.,:]", r"\1.", stage)
 
 
 class SideStorySession(BattleSession):
@@ -254,7 +260,7 @@ class SideStoryPreparation:
     def _check_stage(self, stage):
         if not stage:
             raise BattleError("无法识别关卡名称，停止连刷")
-        if self.stage is not None and stage != self.stage:
+        if self.stage is not None and normalize_stage(stage) != normalize_stage(self.stage):
             raise BattleError(f"当前关卡与已锁定关卡不一致：{self.stage}")
 
     def _preparation_target(self, image):
@@ -315,14 +321,17 @@ class SideStoryPreparation:
                 return False
         else:
             identity = self._identity(image)
-            if identity != self.identity and not (
-                epilogue_map and self.identity == "后记" and not identity
-            ):
-                raise BattleError("结算后无法确认原支线或冒险地图")
+            if identity != self.identity:
+                matching_map = not identity and (
+                    (self.identity in ("后记", "未记载的故事", "Episode") and epilogue_map)
+                    or (self.identity in ("冒险", "Episode")
+                        and self.ui.recognize("OCR_SideStoryAdventureHeader", image))
+                    or (self.identity == "支线故事" and self.ui.recognize("OCR_SideStoryHeader", image))
+                )
+                if not matching_map:
+                    raise BattleError("结算后无法确认原支线或冒险地图")
 
-        if self.ui.click_result(image, prepare):
-            return True
-        return False
+        return self.ui.click_result(image, prepare)
 
     def prepare(self):
         self.ui.reset_transition()
@@ -441,21 +450,19 @@ class SideStoryPreparation:
                     current_entry_at = last_click = time.monotonic()
                 continue
             if self.stage is not None or epilogue_map:
-                opening_stage = self._open_map_stage(image, epilogue_map) or opening_stage
-                clicked = opening_stage and self.stage is not None
+                if opening_stage and now - last_click < 1.2:
+                    continue
+                clicked = self._open_map_stage(image, epilogue_map)
+                opening_stage = clicked or opening_stage
                 if not opening_stage and epilogue_map:
                     clicked = self._click("OCR_SideStoryFirstStage", image)
-                elif opening_stage:
-                    # 进入队伍页期间继续核对新帧，避免重复点同一地图按钮。
-                    if last_click and now - last_click < 1.2:
-                        continue
             else:
                 clicked = self._navigate(image, home)
 
             if clicked:
                 navigated = True
                 actions += 1
-                last_click = now
+                last_click = time.monotonic()
                 if actions >= 14:
                     raise BattleError("导航多次操作后仍未到达准备战斗页")
 

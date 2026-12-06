@@ -284,6 +284,7 @@ class RepeatedBattle:
         self.completed = 0
         self._start_node = None
         self._round_won = False
+        self._round_returned = False
         self._next_debit_check = 0.0
         self._auto_recovery_count = 0
 
@@ -316,9 +317,10 @@ class RepeatedBattle:
                 launch_node = "OCR_BattleRetry"
 
             self._round_won = False
+            self._round_returned = False
             self._launch(launch_node, image)
             try:
-                count, result_image = self._wait_round(launch_node, pet_limit)
+                count, result_image = self._wait_round(launch_node, pet_limit, returned_node)
             except BattleStopped as stopped:
                 if stopped.completed > 0:
                     self.completed += stopped.completed
@@ -339,6 +341,9 @@ class RepeatedBattle:
             if self._round_won or launch_node == "OCR_BattleRetry":
                 retry_returns = 0
             retry_image = None
+            if self._round_returned:
+                retry_returns = 0
+                continue
             if not pet_limit and self.completed < self.options.max_runs:
                 if self.ui.recognize("OCR_BattleRetry", result_image):
                     retry_image = result_image
@@ -493,8 +498,9 @@ class RepeatedBattle:
                 break
         raise BattleStopped(reason, completed=0)
 
-    def _wait_round(self, launch_node, pet_limit):
+    def _wait_round(self, launch_node, pet_limit, returned_node):
         in_battle = False
+        settlement_seen = False
         auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
@@ -504,11 +510,13 @@ class RepeatedBattle:
         retry_start = self._start_node if launch_node == "OCR_BattleRetry" and not pet_limit else None
         prompt_clicks = {}
         launch_deadline = time.monotonic() + 45
-        expected = ("Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
-                    "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_BattleStaminaPopup",
-                    "OCR_BattleBagFull", "OCR_BattleClearBanner")
+        expected = [
+            "Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
+            "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_BattleStaminaPopup",
+            "OCR_BattleBagFull", "OCR_BattleClearBanner",
+        ]
         if retry_start:
-            expected += (retry_start,)
+            expected.append(retry_start)
         for image in self.ui.frames(45 + 300 * max(1, pet_limit), interval=1.0, expected=expected):
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
@@ -568,25 +576,32 @@ class RepeatedBattle:
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入新一轮奖励结算")
                     in_battle = True
 
-            # 战斗结束过场 CLEAR 画面需点击推进至结算页。
-            banner = self.ui.recognize("OCR_BattleClearBanner", image) if in_battle and not pet_limit else None
-            if banner:
-                label = getattr(banner.best_result, "text", "").upper().split()
-                self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
-                auto_battle.interrupt()
-                self._click_round_prompt(image, "OCR_BattleClearBanner", prompt_clicks)
-                continue
-
-            # 结算第二屏（含「重新进行」或「大厅」）：确认本场完成并返回。
             if in_battle and not pet_limit:
-                if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
+                prompt = None
+                banner = self.ui.recognize("OCR_BattleClearBanner", image)
+                if banner:
+                    label = getattr(banner.best_result, "text", "").upper().split()
+                    self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
+                    auto_battle.interrupt()
+                    prompt = "OCR_BattleClearBanner"
+                elif self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
                     return 1, image
-                # 结算第一屏（获得的道具 + 确认）：点击确认推进到操作选择页。
-                if self.ui.recognize("OCR_BattleResultTitle", image) and self.ui.recognize("OCR_BattleResultConfirm", image):
-                    self._click_round_prompt(image, "OCR_BattleResultConfirm", prompt_clicks)
+                elif (self.ui.recognize("OCR_BattleResultTitle", image)
+                      and self.ui.recognize("OCR_BattleResultConfirm", image)):
+                    prompt = "OCR_BattleResultConfirm"
+                if prompt:
+                    if not settlement_seen:
+                        # 看到结算后才将回流页加入后续帧的弱网判定。
+                        settlement_seen = True
+                        expected.append(returned_node)
+                    self._click_round_prompt(image, prompt, prompt_clicks)
                     continue
 
             settled = self.ui.recognize("OCR_BattleSettlement", image)
+            if (in_battle and not pet_limit and settlement_seen and not settled
+                    and not self.ui.battle_visible(image) and self.ui.recognize(returned_node, image)):
+                self._round_returned = True
+                return 1, image
             field = (not settled and not (self.ui.pending and self.ui.recognize(launch_node, image))
                      and self.ui.battle_visible(image))
             if field or (pet_limit and self.ui.recognize("OCR_BattlePetProgress", image)):

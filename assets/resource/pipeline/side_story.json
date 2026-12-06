@@ -137,7 +137,10 @@
     "OCR_SideStoryReturned": {
         "recognition": {
             "type": "Or",
-            "param": {"any_of": ["OCR_SideStoryPrepTitle", "OCR_SideStoryStagePanel", "OCR_SideStoryEpilogueTitle"]}
+            "param": {"any_of": [
+                "OCR_SideStoryPrepTitle", "OCR_SideStoryStagePanel", "OCR_SideStoryEpilogueTitle",
+                "OCR_SideStoryAdventureHeader", "OCR_SideStoryHeader"
+            ]}
         },
         "action": "DoNothing"
     },
