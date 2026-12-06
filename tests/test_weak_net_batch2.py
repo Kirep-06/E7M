@@ -473,6 +473,39 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(83, 506), call(1530, 310), call(959, 789),
         ])
 
+    def test_guild_recheck_aid_row_reuses_center_ocr_and_blocks_overlays(self):
+        guild, _, aid_page = self.prepare_guild_aid()
+        guild._frames = FrameSession(self.context, _ControllerActionFailed)
+        box = aid_page["OCR_GuildAidSupport"][0]
+        for center_text, extra, expected_box in (
+            ("英雄升等材料", {}, box),
+            ("消耗天空石", {}, None),
+            ("网络错误", {}, None),
+            ("获得奖励", {}, None),
+            ("英雄升等材料", {"OCR_GuildSpendBottom": True}, None),
+            ("英雄升等材料", {"OCR_NetPopupActionBtn": True, "OCR_NetInGameDisconnect": True}, None),
+        ):
+            with self.subTest(center_text=center_text, extra=extra):
+                self.screen = dict(aid_page) | extra
+                self.context.run_recognition.reset_mock()
+
+                def recognize(node, image, override=None):
+                    if node == "OCR_GuildAidConfirm" and override is None:
+                        return SimpleNamespace(
+                            hit=False, box=None, best_result=None, filtered_results=[],
+                            all_results=[SimpleNamespace(box=(600, 260, 120, 36), text=center_text)],
+                        )
+                    return self.recognize(node, image)
+
+                self.context.run_recognition.side_effect = recognize
+                result = guild._recheck_aid_row(guild._frames.capture(), box, "捐赠", None, None)
+                self.assertEqual(result, expected_box)
+                called_nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+                if not extra.get("OCR_NetPopupActionBtn"):
+                    self.assertNotIn("OCR_NetSystemErrorPopup", called_nodes)
+                    self.assertNotIn("OCR_NetInGameDisconnect", called_nodes)
+                self.assertFalse(any(len(c.args) >= 3 and c.args[2] for c in self.context.run_recognition.call_args_list))
+
     def prepare_summon(self, covenant):
         self.home = {"Find_DailyHome": True, "OCR_DailySummonEntry": ((1650, 500, 80, 20), "召唤")}
         self.screen = self.home

@@ -145,8 +145,18 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [430, 175, 1060, 470],
+                "roi": [430, 140, 1060, 505],
                 "expected": "(^((支援|援助|捐[赠献])确认|确认(支援|援助|捐[赠献]))$|(?:确认|确定|是否|要).{0,24}(支援|援助|捐[赠献]))"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildSpendBottom": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [430, 585, 1060, 355],
+                "expected": "天空石|金币不足|金币购买|购买|付费|消耗"
             }
         },
         "action": "DoNothing"

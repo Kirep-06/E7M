@@ -434,13 +434,22 @@ class GuildCore(CustomAction):
         re.compile(r"^(资源)?(支援|援助|捐[赠献])(已)?(成功|完成)[。！!]?$"),
         re.compile(r"^成功支援[，,]\s*已获得"),
     )
+    _AID_SPEND_PATTERN = re.compile(r"天空石|金币不足|金币购买|购买|付费|消耗")
+    _AID_OVERLAY_BLOCK_PATTERN = re.compile(
+        r"获得奖励|奖励获得|领取奖励|奖励领取成功|签到奖励|已获得奖励|骑士团签到"
+        r"|无法连接|连接已中断|连接失败|网络错误|重新连接|伺服器|服务器|系统错误"
+    )
+
+    def _aid_center_items(self, frame):
+        confirm = self._frames.recognize(frame, "OCR_GuildAidConfirm")
+        items = getattr(confirm, "all_results", None) if confirm is not None else None
+        return confirm, items
 
     def _aid_center_visible(self, frame, node: str) -> bool:
         """同帧复用 OCR_GuildAidConfirm（[430,175,1060,470]）的全文本结果分类上限与成功弹窗。"""
-        confirm = self._frames.recognize(frame, "OCR_GuildAidConfirm")
+        confirm, items = self._aid_center_items(frame)
         if node == "OCR_GuildAidConfirm":
             return bool(confirm and confirm.hit)
-        items = getattr(confirm, "all_results", None) if confirm is not None else None
         if items:
             patterns = self._AID_LIMIT_PATTERNS if node == "OCR_GuildLimit" else self._AID_SUCCESS_PATTERNS
             for item in items:
@@ -457,6 +466,37 @@ class GuildCore(CustomAction):
                     return True
             return False
         return self._frames.visible(frame, node)
+
+    def _aid_net_popup_visible(self, frame) -> bool:
+        """按钮先行短路检查断线弹窗，仅小 ROI 按钮命中时才扫全屏断线正文。"""
+        if (self._frames.visible(frame, "OCR_NetSystemConfirmBtn")
+                and self._frames.visible(frame, "OCR_NetSystemErrorPopup")):
+            return True
+        if (self._frames.visible(frame, "OCR_NetPopupActionBtn")
+                and self._frames.visible(frame, "OCR_NetInGameDisconnect")):
+            return True
+        return False
+
+    def _aid_overlay_blocked(self, frame, *, check_spend_from_center: bool = False) -> bool:
+        """基于同帧中心区 OCR（[430,140,1060,505]）+ 下半区消费检测 + 按钮先行断线检测拦截弹窗。"""
+        if self._frames.visible(frame, "OCR_GuildRequestTitle"):
+            return True
+        _, items = self._aid_center_items(frame)
+        if items:
+            for item in items:
+                text = getattr(item, "text", "")
+                if not text:
+                    continue
+                if self._AID_OVERLAY_BLOCK_PATTERN.search(text):
+                    return True
+                if check_spend_from_center and self._AID_SPEND_PATTERN.search(text):
+                    return True
+            if check_spend_from_center and self._frames.visible(frame, "OCR_GuildSpendBottom"):
+                return True
+            return self._aid_net_popup_visible(frame)
+        if check_spend_from_center and self._guild_spend_prompt(frame):
+            return True
+        return self._aid_entry_blocked(frame)
 
     def _aid_entry_blocked(self, frame):
         return any(self._frames.visible(frame, node) for node in (
@@ -483,24 +523,26 @@ class GuildCore(CustomAction):
         return bool(result and result.hit)
 
     def _recheck_aid_row(self, frame, box, label, chroma, quota):
-        if (self._aid_entry_blocked(frame) or self._guild_spend_prompt(frame)
-                or self._aid_center_visible(frame, "OCR_GuildAidConfirm")
-                or self._frames.visible(frame, "OCR_GuildAidRewardClose")
-                or self._aid_center_visible(frame, "OCR_GuildAidSuccess")
-                or self._aid_center_visible(frame, "OCR_GuildLimit")):
-            return None
         page = self._frames.recognize(frame, "OCR_GuildAidPage")
         if not page or not page.hit or self._aid_quota(page) != quota or (quota and quota[0] >= quota[1]):
             return None
         matches = [current for current, text, color in self._aid_buttons(frame)
                    if text == label and self._same_aid_position(box, current)
                    and (chroma is None or (color is not None and color >= chroma * 0.75))]
-        return matches[0] if len(matches) == 1 else None
+        if len(matches) != 1:
+            return None
+        if (self._frames.visible(frame, "OCR_GuildAidRewardClose")
+                or self._aid_overlay_blocked(frame, check_spend_from_center=True)
+                or self._aid_center_visible(frame, "OCR_GuildAidConfirm")
+                or self._aid_center_visible(frame, "OCR_GuildAidSuccess")
+                or self._aid_center_visible(frame, "OCR_GuildLimit")):
+            return None
+        return matches[0]
 
     def _recheck_aid_confirm(self, frame, expected, quota):
         confirm = self._frames.recognize(frame, "OCR_GuildAidConfirm")
         if (not confirm or not confirm.hit or getattr(confirm.best_result, "text", "") != expected
-                or self._aid_entry_blocked(frame) or self._guild_spend_prompt(frame)
+                or self._aid_overlay_blocked(frame) or self._guild_spend_prompt(frame)
                 or self._aid_center_visible(frame, "OCR_GuildLimit")
                 or self._aid_center_visible(frame, "OCR_GuildAidSuccess")
                 or self._frames.visible(frame, "OCR_GuildAidRewardClose")):
@@ -578,15 +620,16 @@ class GuildCore(CustomAction):
         confirmed_dialog = False
         missing_since = None
         unchanged_since = None
+        unchanged_frames = 0
         last_probe = float("-inf")
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
             close = self._frames.recognize(frame, "OCR_GuildAidRewardClose")
-            reward = self._frames.recognize(frame, "OCR_GuildAidSuccess")
-            dialog = None
-            confirm = None
             if close and close.hit and close.box is not None:
-                reward_quota = self._aid_quota(reward)
+                dialog, _ = self._aid_center_items(frame)
+                reward_quota = self._aid_quota(dialog) or self._aid_quota(
+                    self._frames.recognize(frame, "OCR_GuildAidSuccess")
+                )
                 self._aid_pending = None
                 sent = _sent(self._frames.dispatch_box(
                     frame, close.box,
@@ -595,10 +638,10 @@ class GuildCore(CustomAction):
                 outcome = "limit" if reward_quota and reward_quota[0] >= reward_quota[1] else "confirmed"
                 return outcome, self._frames.clock() if sent else None
 
-            limit = self._frames.visible(frame, "OCR_GuildLimit")
-            if confirm is None:
-                dialog = self._frames.recognize(frame, "OCR_GuildAidConfirm")
-                confirm = bool(dialog and dialog.hit)
+            dialog, _ = self._aid_center_items(frame)
+            confirm = bool(dialog and dialog.hit)
+            reward_hit = self._aid_center_visible(frame, "OCR_GuildAidSuccess")
+            limit = self._aid_center_visible(frame, "OCR_GuildLimit")
             if limit and not confirm:
                 self._aid_pending = None
                 dismissed_at = None
@@ -608,11 +651,12 @@ class GuildCore(CustomAction):
                 ) and self._close_guild_popup(frame, dismiss, ("OCR_GuildLimit",)):
                     dismissed_at = self._frames.clock()
                 return "limit", dismissed_at
-            if confirm or limit or (reward and reward.hit):
+            if confirm or limit or reward_hit:
                 last_change = None
                 missing_since = None
                 unchanged_since = None
-                if confirm and not (limit or (reward and reward.hit)) and not confirmed_dialog:
+                unchanged_frames = 0
+                if confirm and not (limit or reward_hit) and not confirmed_dialog:
                     expected = getattr(dialog.best_result, "text", "")
                     submit = self._recheck_aid_confirm(frame, expected, quota)
                     if submit is not None:
@@ -633,6 +677,7 @@ class GuildCore(CustomAction):
             if not (page_res and page_res.hit):
                 last_change = None
                 unchanged_since = None
+                unchanged_frames = 0
                 if missing_since is None:
                     missing_since = frame.captured_at
                 if (frame.image is not None and frame.captured_at - missing_since >= 1.2
@@ -681,9 +726,10 @@ class GuildCore(CustomAction):
                 and current_quota is not None
                 and 0 < current_quota[1] - current_quota[0] < self._MAX_SINGLE_AID_POINTS
             ):
+                unchanged_frames += 1
                 if unchanged_since is None:
                     unchanged_since = frame.captured_at
-                elif frame.captured_at - unchanged_since >= 2.5:
+                elif unchanged_frames >= 2 and frame.captured_at - unchanged_since >= 2.5:
                     self._aid_pending = None
                     print(
                         f"[Guild] 今日剩余支援上限({current_quota[0]}/{current_quota[1]})"
@@ -692,6 +738,7 @@ class GuildCore(CustomAction):
                     return "quota_exceeded", None
             else:
                 unchanged_since = None
+                unchanged_frames = 0
             time.sleep(0.11)
         if self._aid_pending is None:
             return "deferred", None
