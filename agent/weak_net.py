@@ -257,27 +257,62 @@ class FrameSession(Session):
                 setattr(shifted, attr, tuple(cls._shift_item(item, dx, dy) for item in items))
         return shifted
 
-    def _static_crop_roi(self, node: str):
-        if node in self._roi_cache:
-            return self._roi_cache[node]
-        roi_out = None
+    def _crop_roi(self, node, recognition):
         getter = getattr(self.context, "get_node_data", None)
-        if callable(getter):
-            try:
-                data = getter(node)
-            except Exception:
-                data = None
-            if isinstance(data, dict) and not data.get("inverse"):
-                reco = data.get("recognition")
-                if isinstance(reco, dict) and reco.get("type") in ("OCR", "TemplateMatch"):
-                    param = reco.get("param")
-                    roi = param.get("roi") if isinstance(param, dict) else None
-                    if (isinstance(roi, (list, tuple)) and len(roi) == 4
-                            and all(isinstance(v, int) and not isinstance(v, bool) for v in roi)
-                            and roi[2] > 0 and roi[3] > 0):
-                        roi_out = tuple(roi)
-        self._roi_cache[node] = roi_out
-        return roi_out
+        try:
+            data = getter(node) if callable(getter) else None
+        except Exception:
+            return None
+        if data is None:
+            data = {}
+        if not isinstance(data, dict) or data.get("inverse"):
+            return None
+        base = data.get("recognition", {})
+        if not isinstance(base, dict):
+            return None
+        update = recognition or {}
+        if update.get("type", base.get("type")) not in ("OCR", "TemplateMatch"):
+            return None
+        param = base.get("param", {})
+        changed = update.get("param", {})
+        if any(not isinstance(p, dict) or "roi_offset" in p for p in (param, changed)):
+            return None
+        roi = changed.get("roi", param.get("roi"))
+        if not (isinstance(roi, (list, tuple)) and len(roi) == 4
+                and all(type(v) is int for v in roi)):
+            return None
+        return tuple(roi)
+
+    def _crop_recognition(self, node, image, override):
+        shape = getattr(image, "shape", None)
+        if shape is None or len(shape) < 2:
+            return None
+        recognition = None
+        if override is not None:
+            if not isinstance(override, dict) or override.keys() != {node}:
+                return None
+            update = override[node]
+            if not isinstance(update, dict) or update.keys() != {"recognition"}:
+                return None
+            recognition = update["recognition"]
+            if not isinstance(recognition, dict):
+                return None
+        if recognition is None:
+            if node not in self._roi_cache:
+                self._roi_cache[node] = self._crop_roi(node, None)
+            roi = self._roi_cache[node]
+        else:
+            roi = self._crop_roi(node, recognition)
+        if roi is None:
+            return None
+        x, y, w, h = roi
+        img_h, img_w = shape[:2]
+        if (x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > img_w or y + h > img_h
+                or w * h * 2 >= img_w * img_h):
+            return None
+        local = copy.deepcopy(recognition) if recognition is not None else {}
+        local.setdefault("param", {})["roi"] = [0, 0, w, h]
+        return image[y:y+h, x:x+w].copy(), {node: {"recognition": local}}, (x, y)
 
     def recognize(self, frame, node, override=None):
         if self.context.tasker.stopping or not self.is_current(frame):
@@ -288,20 +323,10 @@ class FrameSession(Session):
             image = frame.image
             crop_offset = None
             args = () if override is None else (override,)
-            if override is None:
-                roi = self._static_crop_roi(node)
-                shape = getattr(image, "shape", None)
-                if roi is not None and shape is not None and len(shape) >= 2:
-                    img_h, img_w = int(shape[0]), int(shape[1])
-                    x0 = max(0, min(img_w, roi[0]))
-                    y0 = max(0, min(img_h, roi[1]))
-                    x1 = max(x0, min(img_w, x0 + roi[2]))
-                    y1 = max(y0, min(img_h, y0 + roi[3]))
-                    cw, ch = x1 - x0, y1 - y0
-                    if cw > 0 and ch > 0 and cw * ch * 2 < img_w * img_h:
-                        image = image[y0:y1, x0:x1].copy()
-                        args = ({node: {"recognition": {"param": {"roi": [0, 0, cw, ch]}}}},)
-                        crop_offset = (x0, y0)
+            cropped = self._crop_recognition(node, image, override)
+            if cropped is not None:
+                image, local_override, crop_offset = cropped
+                args = (local_override,)
             result = self.context.run_recognition(node, image, *args)
             if result is None or self.context.tasker.stopping or not self.is_current(frame):
                 return None

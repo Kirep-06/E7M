@@ -15,9 +15,8 @@ from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperat
 class Frame:
     def __init__(self, screen, frame):
         self.screen, self.frame = screen, frame
-        self.context, self.image = screen.context, frame.image
+        self.image = frame.image
         self.captured_at = frame.captured_at
-        self.cache = {}
 
     def dispatch_box(self, box, reverify):
         return self.screen.dispatch_box(
@@ -25,11 +24,8 @@ class Frame:
         )
 
     def result(self, node, roi=None, kind='OCR'):
-        key = (node, tuple(roi) if roi else None)
-        if key not in self.cache:
-            override = {node: {'recognition': {'type': kind, 'param': {'roi': list(roi)}}}} if roi else {}
-            self.cache[key] = self.context.run_recognition(node, self.image, override)
-        return self.cache[key]
+        override = {node: {'recognition': {'type': kind, 'param': {'roi': list(roi)}}}} if roi else None
+        return self.screen.recognize(self.frame, node, override)
 
     def visible(self, node, roi=None, kind='OCR'):
         r = self.result(node, roi, kind)
