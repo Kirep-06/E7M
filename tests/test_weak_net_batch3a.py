@@ -132,7 +132,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
     def test_pending_battle_launch_only_observes_and_keeps_evidence(self):
         self.image = {"Start": True}
         self.transitions[(5, 5)] = ({}, True)
-        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True, False))
+        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
         battle._launch("Start", self.ui.frame("Start"))
         pending = self.ui.pending
         for _ in range(5):
@@ -153,7 +153,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         }
         self.transitions[(15, 5)] = (confirmation, True)
         self.transitions[(25, 5)] = (after, confirmation_succeeds)
-        return RepeatedBattle(self.ui, BattleOptions(1, "leif", True, False))
+        return RepeatedBattle(self.ui, BattleOptions(1, "leif", True))
 
     def test_refill_confirmation_failure_is_uncertain(self):
         battle = self.setup_refill(False, {})
@@ -190,7 +190,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         start = "OCR_HuntStartButton"
         self.image = {start: True, "readings": ("60/150",)}
         self.transitions[(5, 5)] = ({start: True, "readings": ("40/150",)}, False)
-        battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True, False))
+        battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True))
         with self.assertRaisesRegex(BattleError, "未看到新战斗"):
             battle.run(lambda: self.ui.frame(start), start, "Returned")
         self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
@@ -207,7 +207,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.transitions[(5, 5)] = (field, True)
         self.transitions[(15, 5)] = (after_retry, succeeds)
         self.transitions[(25, 5)] = ({"Returned": True}, True)
-        battle = RepeatedBattle(self.ui, BattleOptions(max_runs, "none", True, False))
+        battle = RepeatedBattle(self.ui, BattleOptions(max_runs, "none", True))
         prepare = Mock(side_effect=lambda: self.ui.frame(start))
         frames = self.ui.frames
 
@@ -334,7 +334,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
             lambda: {} if self.image is prompt and self.now - started < 0.8 else self.image
         )
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "current", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "current", BattleOptions(1, "none", True),
         )
         self.assertIs(preparation.prepare().image, ready)
         self.assertEqual(preparation.stage, "2-1. 测试关卡")
@@ -344,7 +344,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.image = {"HomeFlag": True, "OCR_SideStoryEpilogueTitle": "Episode 1",
                       "OCR_SideStoryPrepareButton": True}
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "current", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "current", BattleOptions(1, "none", True),
         )
         with self.assertRaisesRegex(BattleError, "current 模式要求先打开可识别的支线或冒险准备战斗页"):
             preparation.prepare()
@@ -354,7 +354,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.image = {"OCR_SideStoryAdventureHeader": True, "OCR_SideStoryPrepareButton": True}
         self.transitions[(5, 5)] = (self.image, True)
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "current", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "current", BattleOptions(1, "none", True),
         )
         started = self.now
         with self.assertRaisesRegex(BattleError, "点击准备战斗后未能确认已进入准备战斗页"):
@@ -374,7 +374,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
             ("OCR_SideStoryStagePanel", "Episode", "", False),
         )
         session = SideStorySession(self.context)
-        preparation = SideStoryPreparation(session, "current", BattleOptions(2, "none", True, False))
+        preparation = SideStoryPreparation(session, "current", BattleOptions(2, "none", True))
         self.transitions[(5, 5)] = ({}, True)
         for header, locked, actual, allowed in cases:
             with self.subTest(header=header, locked=locked, actual=actual):
@@ -413,7 +413,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
                 self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
                 preparation = SideStoryPreparation(
-                    SideStorySession(self.context), "epilogue", BattleOptions(2, "none", True, False),
+                    SideStorySession(self.context), "epilogue", BattleOptions(2, "none", True),
                 )
                 if locked:
                     preparation.stage = ready["OCR_SideStoryStageTitle"]
@@ -422,7 +422,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 self.controller.post_click.assert_called_once_with(5, 5)
 
     def test_side_story_stage_normalizes_ocr_punctuation_without_accepting_other_stages(self):
-        preparation = SideStoryPreparation(self.ui, "current", BattleOptions(2, "none", True, False))
+        preparation = SideStoryPreparation(self.ui, "current", BattleOptions(2, "none", True))
         preparation.stage = "2-1. 萨波瓦拉, 前哨:东-门"
         for stage in ("2 – 1、 萨波瓦拉，前哨：东－门", "2－1．萨波瓦拉、前哨:东–门",
                       "2-1：萨波瓦拉,前哨:东-门"):
@@ -451,7 +451,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
             (5, 5): (ready, True), (15, 5): (field, True), (25, 5): (field_with_return, True),
         })
         session = SideStorySession(self.context)
-        options = BattleOptions(2, "none", True, False)
+        options = BattleOptions(2, "none", True)
         preparation = SideStoryPreparation(session, "current", options)
         session.preparation = preparation
         battle = RepeatedBattle(session, options)
@@ -509,7 +509,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         }
         session = SideStorySession(self.context)
         preparation = SideStoryPreparation(
-            session, "current", BattleOptions(1, "none", True, False),
+            session, "current", BattleOptions(1, "none", True),
         )
         with self.assertRaisesRegex(BattleError, "当前处于快速战斗模式，请先手动切换为普通战斗后再运行"):
             preparation.prepare()
@@ -530,7 +530,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
             lambda: home if self.image is ready and self.now - started < 0.8 else self.image
         )
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "epilogue", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "epilogue", BattleOptions(1, "none", True),
         )
         self.assertIs(preparation.prepare().image, ready)
         self.assertEqual(self.controller.post_click.call_args_list, [call(15, 5)])
@@ -545,7 +545,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
             lambda: next(after_click, home) if self.image is map_page else self.image
         )
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "epilogue", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "epilogue", BattleOptions(1, "none", True),
         )
         with self.assertRaisesRegex(BattleError, "已返回主页，无法确认仍在原关卡"):
             preparation.prepare()
@@ -566,9 +566,9 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.transitions[(35, 5)] = (settled, True)
 
         session = SideStorySession(self.context)
-        preparation = SideStoryPreparation(session, "current", BattleOptions(1, "none", True, False))
+        preparation = SideStoryPreparation(session, "current", BattleOptions(1, "none", True))
         session.preparation = preparation
-        battle = RepeatedBattle(session, BattleOptions(1, "none", True, False))
+        battle = RepeatedBattle(session, BattleOptions(1, "none", True))
 
         checked_during_battle = []
         orig_recognize = self.context.run_recognition.side_effect
@@ -594,7 +594,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         prep_frame = preparation.prepare()
         battle._launch("OCR_SideStoryStart", prep_frame)
         with patch.object(session, "frames", side_effect=observe):
-            count, _ = battle._wait_round("OCR_SideStoryStart", 0, "OCR_SideStoryReturned")
+            count, _ = battle._wait_round("OCR_SideStoryStart", "OCR_SideStoryReturned")
         self.assertEqual(count, 1)
         self.assertNotIn("OCR_SideStorySkipPrompt", checked_during_battle)
         self.assertNotIn("OCR_SideStorySkip", checked_during_battle)
@@ -646,9 +646,9 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_click.side_effect = click_handler
 
         session = SideStorySession(self.context)
-        preparation = SideStoryPreparation(session, "current", BattleOptions(1, "none", True, False))
+        preparation = SideStoryPreparation(session, "current", BattleOptions(1, "none", True))
         session.preparation = preparation
-        battle = RepeatedBattle(session, BattleOptions(1, "none", True, False))
+        battle = RepeatedBattle(session, BattleOptions(1, "none", True))
 
         switched = False
         orig_frames = session.frames
@@ -664,7 +664,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         prep_frame = preparation.prepare()
         battle._launch("OCR_SideStoryStart", prep_frame)
         with patch.object(session, "frames", side_effect=observe):
-            count, _ = battle._wait_round("OCR_SideStoryStart", 0, "OCR_SideStoryReturned")
+            count, _ = battle._wait_round("OCR_SideStoryStart", "OCR_SideStoryReturned")
         self.assertEqual(count, 1)
         self.assertEqual(remaining_stories[0], 0)
         self.assertEqual(
@@ -695,19 +695,19 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
     def test_rift_failed_retry_does_not_click_ready(self):
         ui = RiftSession(self.context)
-        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True))
         retry = "OCR_BattleRetry"
         self.image = {retry: True, "OCR_BattleResultTitle": True}
         self.transitions[(5, 5)] = ({"OCR_RiftReady": (10, 0, 10, 10)}, False)
         battle._launch(retry, ui.frame(retry))
         with self.assertRaisesRegex(BattleError, "未看到新战斗"):
-            battle._wait_round(retry, 0, "OCR_RiftReady")
+            battle._wait_round(retry, "OCR_RiftReady")
         self.assertEqual(ui.pending.status, OperationStatus.UNCERTAIN)
         self.controller.post_click.assert_called_once_with(5, 5)
 
     def test_rift_acknowledged_retry_can_open_verified_ready_page(self):
         ui = RiftSession(self.context)
-        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True))
         self.image = {"OCR_BattleRetry": True, "OCR_BattleResultTitle": True}
         self.transitions[(5, 5)] = ({"OCR_RiftReady": (10, 0, 10, 10)}, True)
         self.transitions[(15, 5)] = ({"Find_BattlePauseIcon": True}, True)
@@ -721,14 +721,14 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     self.image = {"OCR_BattleGoLobby": True, "OCR_BattleResultTitle": True}
 
         with patch.object(ui, "frames", side_effect=observe):
-            count, _ = battle._wait_round("OCR_BattleRetry", 0, "OCR_RiftReady")
+            count, _ = battle._wait_round("OCR_BattleRetry", "OCR_RiftReady")
         self.assertEqual(count, 1)
         self.assertIsNone(ui.pending)
         self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(5, 5), (15, 5)])
 
     def test_rift_complete_overlay_settles_while_pause_icon_remains_visible(self):
         ui = RiftSession(self.context)
-        battle = RiftRepeatedBattle(ui, BattleOptions(2, "none", True, False))
+        battle = RiftRepeatedBattle(ui, BattleOptions(2, "none", True))
         self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
         battle_frame = {"Find_BattlePauseIcon": True}
         complete_overlay = {
@@ -751,7 +751,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     self.image = complete_overlay
 
         with patch.object(ui, "frames", side_effect=observe):
-            count, result_frame = battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+            count, result_frame = battle._wait_round("OCR_RiftTeamStart", "OCR_RiftReturned")
         self.assertEqual(count, 1)
         self.assertIs(result_frame.image, complete_overlay)
         self.assertIsNone(ui.pending)
@@ -759,7 +759,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
     def test_rift_wait_round_allows_ten_minute_battle_and_times_out_after_base_window(self):
         ui = RiftSession(self.context)
-        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True))
         self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
         battle_frame = {"Find_BattlePauseIcon": True}
         settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_RiftCompleteTitle": True}
@@ -775,7 +775,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     self.image = settlement
 
         with patch.object(ui, "frames", side_effect=observe):
-            count, result_frame = battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+            count, result_frame = battle._wait_round("OCR_RiftTeamStart", "OCR_RiftReturned")
         self.assertEqual(count, 1)
         self.assertIs(result_frame.image, settlement)
 
@@ -783,11 +783,11 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
         battle._launch("OCR_RiftTeamStart", ui.frame("OCR_RiftTeamStart"))
         with self.assertRaisesRegex(BattleError, "等待龟裂战斗结算超时"):
-            battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+            battle._wait_round("OCR_RiftTeamStart", "OCR_RiftReturned")
 
     def test_rift_resume_extends_round_timeout_with_hard_cap(self):
         ui = RiftSession(self.context)
-        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True))
         self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
         battle_frame = {"Find_BattlePauseIcon": True}
         resume_frame = {"OCR_RiftResume": (30, 0, 10, 10)}
@@ -811,13 +811,13 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     self.image = settlement
 
         with patch.object(ui, "frames", side_effect=observe):
-            count, result_frame = battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+            count, result_frame = battle._wait_round("OCR_RiftTeamStart", "OCR_RiftReturned")
         self.assertEqual(count, 1)
         self.assertIs(result_frame.image, settlement)
         self.assertIn((35, 5), [c.args for c in self.controller.post_click.call_args_list])
 
     def test_repeated_battle_dismisses_account_rank_up_before_settlement(self):
-        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True, False))
+        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
         self.image = {"OCR_HuntStartButton": (5, 0, 10, 10)}
         rank_up = {"OCR_AccountRankUp": (800, 930, 320, 40)}
         settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_BattleResultTitle": True}
@@ -833,14 +833,46 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     self.image = rank_up
 
         with patch.object(self.ui, "frames", side_effect=observe):
-            count, result_frame = battle._wait_round("OCR_HuntStartButton", 0, "OCR_HuntReady")
+            count, result_frame = battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
         self.assertEqual(count, 1)
         self.assertIs(result_frame.image, settlement)
         self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(10, 5), (960, 950)])
 
+    def test_repeated_battle_allows_ten_minute_round_and_extends_on_settlement(self):
+        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
+        self.image = {"OCR_HuntStartButton": (5, 0, 10, 10)}
+        battle_frame = {"Find_BattlePauseIcon": True}
+        clear_banner = {"OCR_BattleClearBanner": (800, 300, 200, 60)}
+        settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_BattleResultTitle": True}
+        self.transitions[(10, 5)] = (battle_frame, True)
+        self.transitions[(900, 330)] = (clear_banner, True)
+        battle._launch("OCR_HuntStartButton", self.ui.frame("OCR_HuntStartButton"))
+        frames = self.ui.frames
+        start_now = self.now
+
+        def observe(*args, **kwargs):
+            for frame in frames(*args, **kwargs):
+                yield frame
+                elapsed = self.now - start_now
+                if elapsed >= 640 and elapsed < 660:
+                    self.image = clear_banner
+                elif elapsed >= 660:
+                    self.image = settlement
+
+        with patch.object(self.ui, "frames", side_effect=observe):
+            count, result_frame = battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
+        self.assertEqual(count, 1)
+        self.assertIs(result_frame.image, settlement)
+
+        # 无顺延且超过 645s 基础窗口应超时
+        self.image = {"OCR_HuntStartButton": (5, 0, 10, 10)}
+        battle._launch("OCR_HuntStartButton", self.ui.frame("OCR_HuntStartButton"))
+        with self.assertRaisesRegex(BattleError, "等待战斗结算超时"):
+            battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
+
     def test_rift_dismisses_account_rank_up_before_settlement(self):
         ui = RiftSession(self.context)
-        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True))
         self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
         rank_up = {"OCR_AccountRankUp": (800, 930, 320, 40)}
         settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_BattleResultTitle": True}
@@ -856,7 +888,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     self.image = rank_up
 
         with patch.object(ui, "frames", side_effect=observe):
-            count, result_frame = battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+            count, result_frame = battle._wait_round("OCR_RiftTeamStart", "OCR_RiftReturned")
         self.assertEqual(count, 1)
         self.assertIs(result_frame.image, settlement)
         self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(10, 5), (960, 950)])

@@ -148,16 +148,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_BattlePetUnavailable": {
-        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(未设置宠物|未编入宠物|没有宠物|未编组宠物|未选择宠物|未解锁重复战斗)$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattlePetProgress": {
-        "recognition": {"type": "OCR", "param": {"roi": [1320, 10, 590, 290], "expected": "^(?:重复|连续)战斗(?:进度|次数)?\\s*[:：]?\\s*\\d+\\s*/\\s*\\d+$"}},
-        "action": "DoNothing"
-    },
-
     "OCR_BattlePetOn": {
         "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:宠物)?(?:重复|连续)战斗\\s*[:：]?\\s*(?:已开启|已启用|开启中|启用中|ON)|(?:关闭|停用)(?:宠物)?(?:重复|连续)战斗)$"}},
         "action": "DoNothing"
@@ -165,26 +155,6 @@
 
     "OCR_BattlePetOff": {
         "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:宠物)?(?:重复|连续)战斗\\s*[:：]?\\s*(?:已关闭|已停用|未开启|未启用|OFF)|(?:开启|启用)(?:宠物)?(?:重复|连续)战斗)$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattlePetLimit": {
-        "recognition": {"type": "OCR", "param": {"roi": [1080, 690, 810, 285], "expected": "^(?:(?:最大|预计)(?:重复|连续)?战斗次数|(?:宠物)?(?:重复|连续)战斗(?:次数|上限)|(?:重复|连续)次数上限)\\s*[:：]?\\s*[1-9]\\d*\\s*次?$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattlePetFinished": {
-        "recognition": {"type": "OCR", "param": {"roi": [450, 185, 1020, 350], "expected": "^(?:宠物)?(?:重复|连续)战斗\\s*(?:已)?(?:结束|完成|终止|中断)[！!。]?$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattlePetCompletedCount": {
-        "recognition": {"type": "OCR", "param": {"roi": [480, 345, 960, 360], "expected": "^(?:(?:已完成|累计完成|实际完成|完成)(?:战斗)?(?:次数|场次)?|实际战斗次数)\\s*[:：]?\\s*\\d+\\s*(?:次|场)?$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattlePetFinishConfirm": {
-        "recognition": {"type": "OCR", "param": {"roi": [800, 585, 620, 345], "expected": "^(确认|确定|完成|领取奖励|关闭)$"}},
         "action": "DoNothing"
     },
 

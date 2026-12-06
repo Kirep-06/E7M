@@ -219,7 +219,6 @@
                 "any_of": [
                     "Find_BattlePauseIcon",
                     "OCR_BattleWaveCounter",
-                    "OCR_BattlePetProgress",
                     "OCR_SideStoryBattleControls",
                     "Find_BattleFieldIcon"
                 ]

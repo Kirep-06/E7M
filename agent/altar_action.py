@@ -48,7 +48,6 @@ PARAM_NAMES = {
     "max_runs",
     "refill_mode",
     "stop_on_full_bag",
-    "pet_repeat",
     "return_only",
 }
 

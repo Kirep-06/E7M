@@ -26,7 +26,7 @@ RIFT_CONFIG_NODES = (
 )
 
 
-RIFT_PARAMS = {"difficulty", "max_runs", "refill_mode", "stop_on_full_bag", "pet_repeat", "return_only"}
+RIFT_PARAMS = {"difficulty", "max_runs", "refill_mode", "stop_on_full_bag", "return_only"}
 RIFT_DIFFICULTIES = {
     "intermediate": "中级",
     "advanced": "上级",
@@ -105,7 +105,6 @@ class RiftSession(BattleSession):
             "OCR_BattleResultConfirm",
             "OCR_BattleClearBanner",
             "OCR_AccountRankUp",
-            "OCR_BattlePetFinishConfirm",
             "OCR_BattleExitConfirm",
         ):
             if self.has_refill_dialog(image):
@@ -182,8 +181,8 @@ class RiftRepeatedBattle(RepeatedBattle):
         return (super()._refill_launch_ready(image, launch_node)
                 or (launch_node == "OCR_BattleRetry" and self.ui.recognize("OCR_RiftReady", image)))
 
-    def _wait_round(self, launch_node, pet_limit, returned_node):
-        # 沿用底座的批次与计数逻辑，在单轮内跟踪龟裂特有的开战与结算转换。
+    def _wait_round(self, launch_node, returned_node):
+        # 沿用底座的计数逻辑，在单轮内跟踪龟裂特有的开战与结算转换。
         self._returned_from_result = False
         retry_launch = launch_node == "OCR_BattleRetry"
         in_battle = False
@@ -199,13 +198,13 @@ class RiftRepeatedBattle(RepeatedBattle):
         prompt_clicks = {}
         started_at = time.monotonic()
         launch_deadline = started_at + 45
-        base_timeout = 45 + self.round_timeout_per_run * max(1, pet_limit)
+        base_timeout = 45 + self.round_timeout_per_run
         hard_timeout = base_timeout + self.resume_extend_seconds * self.max_resume_extensions
         round_deadline = started_at + base_timeout
         hard_deadline = started_at + hard_timeout
 
-        expected = ("Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
-                    "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_RiftReady",
+        expected = ("Find_BattlePauseIcon", "Find_BattleInProgress",
+                    "OCR_BattleSettlement", "OCR_RiftReady",
                     "OCR_RiftResume", "OCR_BattlePowerWarning", "OCR_BattleStaminaPopup",
                     "OCR_BattleBagFull", "OCR_AccountRankUp")
         for image in self.ui.frames(hard_timeout, interval=0.8, expected=expected):
@@ -234,8 +233,6 @@ class RiftRepeatedBattle(RepeatedBattle):
                         image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
                     )
                     if self.options.stop_on_full_bag or not dismissed:
-                        if pet_limit and in_battle:
-                            self._collect_pet_stop_count(pet_limit, "装备或英雄背包已满")
                         raise BattleStopped("装备或英雄背包已满")
                     bag_dismissed = True
                     pending_launch = not in_battle
@@ -249,8 +246,6 @@ class RiftRepeatedBattle(RepeatedBattle):
                     before_stamina = self._launch_blocked(image, "体力不足")
                     if in_battle or refilled or self.options.refill_mode == "none":
                         self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
-                        if pet_limit and in_battle:
-                            self._collect_pet_stop_count(pet_limit, "体力不足，停止连刷")
                         raise BattleStopped("体力不足，停止连刷")
                     entered_battle = self._refill(image, launch_node, before_stamina)
                     refilled = True
@@ -261,15 +256,6 @@ class RiftRepeatedBattle(RepeatedBattle):
                     launch_frames = 0
                     launch_deadline = time.monotonic() + 45
                     continue
-
-            if pet_limit and self.ui.recognize("OCR_BattlePetFinished", image):
-                count = self._read_pet_count("OCR_BattlePetCompletedCount", image)
-                if count is None or not 0 <= count <= pet_limit:
-                    raise BattleError("宠物结算场次无法核对")
-                self._resolve_pending(OperationStatus.CONFIRMED, "宠物批次结算")
-                if not self._close_round_popup(image, "OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"):
-                    raise BattleStopped("宠物结算弹窗未关闭", completed=count)
-                return count, None
 
             if not in_battle:
                 self.ui.check_rift_access(image)
@@ -298,7 +284,7 @@ class RiftRepeatedBattle(RepeatedBattle):
                     launch_frames = 0
                     continue
 
-            if in_battle and not pet_limit:
+            if in_battle:
                 if check_overlay and self.ui.recognize("OCR_RiftRewardTap", image):
                     if self._click_round_prompt(image, "OCR_RiftRewardTap", prompt_clicks):
                         next_resume_check = 0.0
@@ -308,7 +294,7 @@ class RiftRepeatedBattle(RepeatedBattle):
                 ):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
                     return 1, image
-            if in_battle and not pet_limit and not pause_visible:
+            if in_battle and not pause_visible:
                 if self.ui.recognize("OCR_BattleResultConfirm", image):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
                     if self._click_round_prompt(image, "OCR_BattleResultConfirm", prompt_clicks):
@@ -358,7 +344,7 @@ class RiftRepeatedBattle(RepeatedBattle):
             field = (not settled
                      and not (self.ui.pending and self.ui.recognize(launch_node, image))
                      and (pause_visible or self.ui.recognize("Find_BattleInProgress", image)))
-            if field or (pet_limit and self.ui.recognize("OCR_BattlePetProgress", image)):
+            if field:
                 if self.ui.pending is not None and self.ui.pending.target == "OCR_RiftResume":
                     resume_field_frames += 1
                     if resume_field_frames < 2:
@@ -368,7 +354,7 @@ class RiftRepeatedBattle(RepeatedBattle):
                 pending_launch = False
                 # 奖励过场开始时，暂停图标可能仍然可见。
                 ending = settled or (
-                    field and not auto_battle.confirmed_on and not pet_limit
+                    field and not auto_battle.confirmed_on
                     and (self.ui.recognize("OCR_RiftRewardTap", image)
                          or self.ui.recognize("OCR_BattleClearBanner", image))
                 )

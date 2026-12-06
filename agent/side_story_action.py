@@ -27,7 +27,7 @@ SIDE_STORY_CONFIG_NODES = (
 
 PARAMETERS = {
     "mode", "max_runs", "refill_mode",
-    "stop_on_full_bag", "pet_repeat", "return_only",
+    "stop_on_full_bag", "return_only",
 }
 START_NODE = "OCR_SideStoryStart"
 RETRY_NODE = "OCR_BattleRetry"
