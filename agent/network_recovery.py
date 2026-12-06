@@ -4,6 +4,7 @@ import time
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
+from maa.custom_recognition import CustomRecognition
 
 from agent_common import _check_visible, _checked_click, _find_and_click, _parse_param, _screencap
 
@@ -349,6 +350,61 @@ class _NetGuard:
         if status == NET_FAILED:
             raise _NetRecoveryFailed()
         return status == NET_RECOVERED_INPLACE
+
+
+_NET_NODE_ROIS = {
+    "OCR_NetSystemConfirmBtn": (800, 540, 700, 260),
+    "OCR_NetSystemErrorPopup": (360, 260, 1200, 480),
+    "OCR_NetPopupActionBtn": (520, 560, 880, 360),
+    "OCR_NetInGameDisconnect": (420, 220, 1080, 560),
+}
+
+
+def _recognize_node_cropped(context: Context, node: str, image, roi=None):
+    """对单 ROI 纯识别节点在 Agent 侧先裁图再识别，并将命中框映回全图坐标。"""
+    target_roi = roi or _NET_NODE_ROIS.get(node)
+    shape = getattr(image, "shape", None)
+    if target_roi and shape is not None and len(shape) >= 2:
+        img_h, img_w = int(shape[0]), int(shape[1])
+        x0 = max(0, min(img_w, int(target_roi[0])))
+        y0 = max(0, min(img_h, int(target_roi[1])))
+        x1 = max(x0, min(img_w, x0 + int(target_roi[2])))
+        y1 = max(y0, min(img_h, y0 + int(target_roi[3])))
+        cw, ch = x1 - x0, y1 - y0
+        if cw > 0 and ch > 0 and (cw < img_w or ch < img_h):
+            crop = image[y0:y1, x0:x1]
+            result = context.run_recognition(
+                node, crop, {node: {"recognition": {"param": {"roi": [0, 0, cw, ch]}}}},
+            )
+            if result and result.hit and result.box is not None:
+                bx, by, bw, bh = result.box
+                return (bx + x0, by + y0, bw, bh)
+            return None
+    result = context.run_recognition(node, image)
+    if result and result.hit and result.box is not None:
+        return tuple(result.box)
+    return None
+
+
+@AgentServer.custom_recognition("net_popup_guard")
+class NetPopupGuard(CustomRecognition):
+    """供纯 Pipeline 导航 [JumpBack] 按需顺序检测网络弹窗，避免正文被引擎提前预取。"""
+
+    def analyze(self, context: Context, argv: CustomRecognition.AnalyzeArg):
+        if context.tasker.stopping or argv.image is None:
+            return None
+        param = _parse_param(argv.custom_recognition_param)
+        button = param.get("button")
+        body = param.get("body")
+        if not button or not body:
+            return None
+        btn_box = _recognize_node_cropped(context, button, argv.image)
+        if btn_box is None or context.tasker.stopping:
+            return None
+        body_box = _recognize_node_cropped(context, body, argv.image)
+        if body_box is None:
+            return None
+        return CustomRecognition.AnalyzeResult(box=btn_box, detail={"button": button, "body": body})
 
 
 @AgentServer.custom_action("net_relogin_to_home")
