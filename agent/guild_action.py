@@ -17,6 +17,9 @@ from weak_net import ActionOutcome, PendingOperation
 class GuildCore(CustomAction):
     """骑士团签到、援助和每周任务。"""
 
+    ENTRY_LOAD_TIMEOUT = 12
+    ENTRY_SUPPORT_CLOSE = "OCR_GuildEntrySupportClose"
+
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         from weak_net import FrameSession
@@ -33,7 +36,13 @@ class GuildCore(CustomAction):
                 if context.tasker.stopping:
                     return False
                 try:
-                    if not self._enter_guild(context):
+                    try:
+                        entered = self._enter_guild(context)
+                    except (_NetRecoveryFailed, _ControllerActionFailed):
+                        self._cleanup_failed_entry(context)
+                        raise
+                    if not entered:
+                        self._cleanup_failed_entry(context)
                         return False
 
                     main_frame = self._check_in(context)
@@ -96,37 +105,53 @@ class GuildCore(CustomAction):
 
     def _enter_guild(self, context: Context) -> bool:
         menu_opened = False
-        last_menu_click = 0.0
-        last_entry_click = 0.0
+        last_menu_click = float("-inf")
+        entry_clicked_at = None
+        entry_attempts = 0
+        next_close = float("-inf")
         deadline = time.monotonic() + 18
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return False
             frame = self._frames.capture()
+            now = frame.captured_at
+            if self._loading_frame(frame):
+                time.sleep(0.2)
+                continue
+            if self._frames.visible(frame, self.ENTRY_SUPPORT_CLOSE):
+                if now >= next_close and self._frames.dispatch_node(
+                    frame, self.ENTRY_SUPPORT_CLOSE,
+                ) is not ActionOutcome.DEFERRED:
+                    next_close = time.monotonic() + 0.5
+                time.sleep(0.2)
+                continue
             on_home = self._frames.visible(frame, "HomeFlag")
             if not on_home and (
                 self._frames.visible(frame, "OCR_GuildSigninPopup")
                 or self._frames.visible(frame, "OCR_GuildMain")
             ):
                 return True
-            if on_home or menu_opened:
-                now = frame.captured_at
-                if now - last_entry_click >= 2.5:
-                    if _sent(self._frames.dispatch_node(frame, "OCR_GuildLobbyEntry", dy=-45, min_y=120)):
-                        last_entry_click = time.monotonic()
-                        time.sleep(0.25)
-                        continue
-                if self._frames.is_current(frame) and on_home and (not menu_opened or now - last_menu_click >= 2.0):
-                    # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标；未展开时允许重试。
-                    if _sent(_dispatch_point(self._frames, frame, (1860, 52), lambda check: (
-                        self._frames.visible(check, "HomeFlag")
-                        and not self._frames.visible(check, "OCR_GuildLobbyEntry")
-                    ))):
-                        menu_opened = True
-                        last_menu_click = time.monotonic()
-                        time.sleep(0.2)
-                        continue
-            last_action = max(last_entry_click, last_menu_click)
+            can_enter = entry_clicked_at is None and (on_home or menu_opened)
+            can_retry = (entry_clicked_at is not None and entry_attempts == 1
+                         and on_home and now - entry_clicked_at >= 2.5)
+            if can_enter or can_retry:
+                if self._frames.dispatch_node(
+                    frame, "OCR_GuildLobbyEntry", dy=-45, min_y=120,
+                ) is not ActionOutcome.DEFERRED:
+                    entry_attempts += 1
+                    entry_clicked_at = time.monotonic()
+                    deadline = entry_clicked_at + self.ENTRY_LOAD_TIMEOUT
+                    continue
+            if entry_clicked_at is None and on_home and (not menu_opened or now - last_menu_click >= 2.0):
+                # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标；未展开时允许重试。
+                if _sent(_dispatch_point(self._frames, frame, (1860, 52), lambda check: (
+                    self._frames.visible(check, "HomeFlag")
+                    and not self._frames.visible(check, "OCR_GuildLobbyEntry")
+                ))):
+                    menu_opened = True
+                    last_menu_click = time.monotonic()
+                    continue
+            last_action = entry_clicked_at if entry_clicked_at is not None else last_menu_click
             if not on_home and frame.captured_at - last_action >= 1.5:
                 if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
                     menu_opened = False
@@ -135,14 +160,41 @@ class GuildCore(CustomAction):
         print("[Guild] 未找到骑士团入口或未确认进入骑士团")
         return False
 
+    @staticmethod
+    def _loading_frame(frame):
+        image = frame.image
+        return image is None or (hasattr(image, "size") and (not image.size or image[::32, ::32].max() < 12))
+
+    def _cleanup_failed_entry(self, context):
+        if context.tasker.stopping:
+            return
+        try:
+            if self._back_until(context, "HomeFlag", 3, entry_cleanup=True):
+                return
+        except _NeedReenterHome:
+            return
+        except (_NetRecoveryFailed, _ControllerActionFailed):
+            pass
+        print("[Guild] 进场失败后未能确认返回大厅")
+
     def _check_in(self, context: Context):
         deadline = time.monotonic() + 3
         clean_main_frames = 0
         clean_main_since = None
+        next_close = float("-inf")
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return None
             frame = self._frames.capture()
+            if self._frames.visible(frame, self.ENTRY_SUPPORT_CLOSE):
+                if frame.captured_at >= next_close and self._frames.dispatch_node(
+                    frame, self.ENTRY_SUPPORT_CLOSE,
+                ) is not ActionOutcome.DEFERRED:
+                    next_close = time.monotonic() + 0.5
+                clean_main_frames = 0
+                clean_main_since = None
+                time.sleep(0.22)
+                continue
             if self._frames.visible(frame, "OCR_GuildSigninPopup"):
                 self._settle(context, signin=True)
                 return None
@@ -763,7 +815,7 @@ class GuildCore(CustomAction):
             time.sleep(0.4)
         return None
 
-    def _back_until(self, context: Context, target: str, max_presses: int) -> bool:
+    def _back_until(self, context: Context, target: str, max_presses: int, *, entry_cleanup=False) -> bool:
         presses = 0
         deadline = time.monotonic() + 3.5 * (max_presses + 1)
         next_back = float("-inf")
@@ -773,10 +825,20 @@ class GuildCore(CustomAction):
             if context.tasker.stopping:
                 return False
             frame = self._frames.capture()
+            if entry_cleanup and self._loading_frame(frame):
+                time.sleep(0.25)
+                continue
+            if entry_cleanup and self._frames.visible(frame, self.ENTRY_SUPPORT_CLOSE):
+                if frame.captured_at >= next_back and self._frames.dispatch_node(
+                    frame, self.ENTRY_SUPPORT_CLOSE,
+                ) is not ActionOutcome.DEFERRED:
+                    next_back = self._frames.clock() + 0.5
+                time.sleep(0.25)
+                continue
             activity_open = target == "OCR_GuildMain" and self._frames.visible(frame, modal)
             if self._frames.visible(frame, target) and not activity_open:
                 return True
-            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=target):
+            if not entry_cleanup and self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=target):
                 continue
             if target != "HomeFlag" and self._frames.visible(frame, "HomeFlag"):
                 raise _NeedReenterHome()
@@ -794,17 +856,23 @@ class GuildCore(CustomAction):
                 outcome = _dispatch_point(self._frames, frame, (55, 50), lambda check: (
                     self._frames.visible(check, "OCR_GuildHeader")
                     and not self._frames.visible(check, target) and not self._frames.visible(check, modal)
+                    and not (entry_cleanup and self._frames.visible(check, self.ENTRY_SUPPORT_CLOSE))
                 ))
             else:
                 outcome = self._frames.dispatch_key(
                     frame, "post_click_key", KEY_BACK,
-                    reverify=lambda check: not any(self._frames.visible(check, node) for node in (target, modal, "HomeFlag")),
+                    reverify=lambda check: not (
+                        entry_cleanup and (self._loading_frame(check)
+                                           or self._frames.visible(check, self.ENTRY_SUPPORT_CLOSE))
+                    ) and not any(self._frames.visible(check, node) for node in (target, modal, "HomeFlag")),
                 )
             if not _sent(outcome):
                 time.sleep(0.25)
                 continue
             presses += 1
             next_back = self._frames.clock() + 0.5
+            if entry_cleanup:
+                continue
             time.sleep(0.5)
             found = self._wait_visible(context, target, 2.5)
             if found is not None and not (

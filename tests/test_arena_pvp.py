@@ -237,7 +237,7 @@ class ArenaPvpSessionTests(unittest.TestCase):
         with self.assertRaisesRegex(BattleError, "任务已停止"):
             session.play()
         self.assertEqual(session.phase, "launch")
-        self.assertEqual(session.next_field_probe, 3.5)
+        self.assertEqual(session.next_field_probe, 2.5)
 
     def test_field_probe_uses_fast_interval_until_auto_battle_is_confirmed(self):
         session = self.session([(FIELD, AUTO_OFF), (FIELD, AUTO_OFF), (FIELD,), (FIELD,), (FIELD,)])
@@ -307,16 +307,16 @@ class ArenaPvpSessionTests(unittest.TestCase):
                     with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
                         session.play()
 
-                self.assertEqual(checked[1], [pause, OUTCOME])
-                self.assertEqual(checked[2], [pause])
+                self.assertEqual(checked[0], [pause, OUTCOME])
+                self.assertEqual(checked[1], [pause])
                 self.assertEqual(sleep.call_args_list[:2], [call(0.6), call(0.6)])
                 if pause_on_result:
-                    self.assertEqual(checked[3], [pause])
-                    self.assertEqual(checked[4], [pause, OUTCOME, CONFIRM])
-                    self.assertEqual(checked[5], [pause, OUTCOME, CONFIRM])
+                    self.assertEqual(checked[2], [pause])
+                    self.assertEqual(checked[3], [pause, OUTCOME, CONFIRM])
+                    self.assertIn(CONFIRM, checked[4])
                 else:
-                    self.assertIn("HomeFlag", checked[3])
-                    self.assertIn(CONFIRM, checked[3])
+                    self.assertIn("HomeFlag", checked[2])
+                    self.assertIn(CONFIRM, checked[2])
                 self.assertEqual(session.completed, 1)
                 self.assert_clicks(CONFIRM)
                 self.recover.assert_not_called()
@@ -646,6 +646,44 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assertEqual(checked_nodes.count(ARENA_TITLE), 1)
         self.assertEqual(checked_nodes.count(PLAYER_SWITCH), 1)
         self.recover.assert_not_called()
+
+    def test_settlement_navigation_finishes_on_home_at_limit_or_with_no_flags(self):
+        for max_runs, home in (
+            (1, ("HomeFlag", HOME_ENTRY)),
+            (2, ("HomeFlag", HOME_ENTRY, "OCR_ArenaPvpHomeNoFlags")),
+        ):
+            with self.subTest(max_runs=max_runs):
+                self.controller.post_click.reset_mock()
+                session = self.session([
+                    {OUTCOME: "Victory", CONFIRM: ""}, (ARENA_TITLE, PLAYER_SWITCH), home,
+                ], max_runs=max_runs)
+                session.set_phase("field")
+                session.play()
+                self.assertTrue(session.home_confirmed)
+                self.assertEqual(session.completed, 1)
+                self.assert_clicks(CONFIRM, PLAYER_SWITCH)
+
+    def test_settlement_navigation_reenters_on_home_with_runs_remaining(self):
+        session = self.session([
+            {OUTCOME: "Victory", CONFIRM: ""}, (ARENA_TITLE, PLAYER_SWITCH),
+            ("HomeFlag", HOME_ENTRY), *SELECT_OPPONENT,
+            {OUTCOME: "Victory", CONFIRM: ""}, ("HomeFlag", HOME_ENTRY),
+        ], max_runs=2)
+        session.set_phase("field")
+        session.play()
+        self.assertEqual((session.completed, session.home_reentries), (2, 1))
+        self.assertTrue(session.home_confirmed)
+        self.assert_clicks(CONFIRM, PLAYER_SWITCH, HOME_ENTRY, OPPONENT, CHALLENGE, START, CONFIRM)
+
+    def test_navigation_limits_repeated_returns_home(self):
+        home = ("HomeFlag", HOME_ENTRY)
+        arena = (ARENA_TITLE, NORMAL_ENTRY)
+        session = self.session([home, arena] * 4 + [home], max_runs=2)
+        with self.assertRaisesRegex(BattleError, "重进竞技场超过上限"):
+            session.play()
+        self.assertTrue(session.home_confirmed)
+        self.assertEqual(session.home_reentries, 3)
+        self.assert_clicks(*((HOME_ENTRY, NORMAL_ENTRY) * 4))
 
 
 if __name__ == "__main__":

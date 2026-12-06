@@ -43,6 +43,27 @@
         },
         "action": "DoNothing"
     },
+    "OCR_GuildEntrySupportTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [440, 100, 1040, 680], "expected": "领取\\s*支援\\s*物品"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildEntrySupportCloseText": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [700, 700, 520, 380], "expected": "点击\\s*关闭"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildEntrySupportClose": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_GuildEntrySupportTitle", "OCR_GuildEntrySupportCloseText"], "box_index": 1}
+        },
+        "action": "DoNothing"
+    },
     "OCR_GuildActivityEntry": {
         "recognition": {
             "type": "OCR",
