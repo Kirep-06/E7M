@@ -254,8 +254,8 @@ class BattleSettlementTests(unittest.TestCase):
     def test_settlement_cooldowns_are_per_step_and_require_verified_buttons(self):
         ui = Mock()
         ui.frames.return_value = (Frame(nodes, 10 + index * 0.2, 0) for index, nodes in enumerate((
-            {"OCR_BattlePetFinished"},
-            {"OCR_BattlePetFinished"},
+            {"OCR_AccountRankUp"},
+            {"OCR_AccountRankUp"},
             {"OCR_BattleSettlement", "OCR_BattleRetry", "OCR_BattleResultConfirm"},
             {"Find_BattleRewardConfirm"},
             {"OCR_BattleGoLobby"},
@@ -263,10 +263,10 @@ class BattleSettlementTests(unittest.TestCase):
         )))
         ui.recognize.side_effect = lambda node, frame: node in frame.image
         ui.clock.return_value = 10.0
-        battle = RepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        battle = RepeatedBattle(ui, BattleOptions(1, "none", True))
         battle._finish_settlement("Returned")
         self.assertEqual([entry.args[0] for entry in ui.dispatch_click.call_args_list], [
-            "OCR_BattlePetFinishConfirm", "Find_BattleRewardConfirm", "OCR_BattleGoLobby",
+            "OCR_AccountRankUp", "Find_BattleRewardConfirm", "OCR_BattleGoLobby",
         ])
 
 

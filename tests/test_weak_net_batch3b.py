@@ -463,6 +463,26 @@ class Batch3BTests(unittest.TestCase):
             [call(690, 336), call(15, 5), call(25, 5), call(45, 5)],
         )
 
+    def test_arena_real_fight_skips_list_checks_until_result(self):
+        box = (0, 0, 10, 10)
+        listing = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirm": ("", box)}
+        battle = {**listing, "Find_InBattleIcon": ("", box)}
+        result = {"Find_InBattleIcon": ("", box), "Find_AutoDoneConfirm": ("", (10, 0, 10, 10))}
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter(
+            (battle, result, result, listing)
+        )
+        self.transitions[(15, 5)] = (listing, True)
+        arena = ArenaCore()
+        arena.screen = FrameSession(self.context, _ControllerActionFailed)
+
+        self.assertTrue(arena._fight_real())
+
+        checked = self.context.run_recognition.call_args_list
+        battle_nodes = [entry.args[0] for entry in checked if entry.args[1] is battle]
+        self.assertEqual(battle_nodes[:3], ["Find_InBattleIcon", "Find_AutoDoneConfirm", "Find_SweepResult"])
+        self.assertNotIn("Find_NpcSwitch", battle_nodes)
+        self.controller.post_click.assert_called_once_with(15, 5)
+
     def test_arena_back_to_home_skips_network_ocr_on_normal_and_slow_returns(self):
         box = (0, 0, 10, 10)
         home = {"HomeFlag": ("", box)}

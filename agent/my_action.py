@@ -1103,9 +1103,10 @@ class ArenaCore(CustomAction):
         icon_lost = 0
         last_field_at = time.monotonic()
         for frame in self._frames(246, interval):
-            on_list = self._on_list_page(frame)
+            in_battle = self._visible(frame, "Find_InBattleIcon")
             battle_ending = self._visible(frame, "Find_AutoDoneConfirm") or self._visible(frame, "Find_SweepResult")
-            field = not (on_list or battle_ending) and self._visible(frame, "Find_InBattleIcon")
+            field = in_battle and not battle_ending
+            on_list = not field and self._on_list_page(frame)
             if on_list or battle_ending or (field and not guard.confirmed_on):
                 if self._network_popup(frame):
                     guard.interrupt()
