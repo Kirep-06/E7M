@@ -96,6 +96,12 @@ class SideStorySession(BattleSession):
         self.transition_button_name = None
 
     def recognize(self, node, image, override=None):
+        if override is None and node == "Find_SideStoryBattleStarted":
+            result = super().recognize("Find_BattleInProgress", image)
+            if result is not None:
+                return result
+            if self._has_pipeline_node(node):
+                return None
         result = super().recognize(node, image, override)
         if result is None and node == "OCR_BattleClearBanner" and override is None:
             return super().recognize("OCR_SideStoryClearBanner", image)
@@ -214,6 +220,11 @@ class SideStorySession(BattleSession):
             if self.recognize("OCR_BattleSettlement", image):
                 return image
             self.waiting_old_settlement = False
+
+        if self.recognize("Find_BattlePauseIcon", image):
+            self.launch_pending = False
+            self._clear_transition_counters()
+            return image
 
         button = self.transition_button(image, launched=True, allow_prepare=True)
         if button is None or button == "OCR_SideStorySkip":
@@ -372,17 +383,19 @@ class SideStoryPreparation:
         left_home = False
 
         for image in self.ui.frames(40, interval=0.18, expected=(
-            QUICK_PROGRESS_NODE, "OCR_SideStoryPrepTitle",
-            "HomeFlag", *MAP_NODES, "OCR_SideStoryBattleMenu",
+            "OCR_SideStoryPrepTitle", "HomeFlag", *MAP_NODES,
+            "OCR_SideStoryBattleMenu", QUICK_PROGRESS_NODE,
             "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt", "OCR_SideStorySkip",
         )):
             self.ui.check_stopping()
-            if self.ui.recognize(QUICK_PROGRESS_NODE, image):
+            home = self.ui.recognize("HomeFlag", image)
+            if not home and self.ui.recognize(QUICK_PROGRESS_NODE, image):
                 self.ui.quick_battle_detected = True
                 raise BattleError("当前正在进行快速战斗，请等待完成或关闭后再运行")
-            prep_title = self.ui.recognize("OCR_SideStoryPrepTitle", image)
-            if (prep_title and self.ui.recognize("OCR_SideStoryQuickBattle", image)
-                    and not self.ui.recognize(START_NODE, image)):
+            prep_title = None if home else self.ui.recognize("OCR_SideStoryPrepTitle", image)
+            start_hit = self.ui.recognize(START_NODE, image) if prep_title else None
+            if (prep_title and not start_hit
+                    and self.ui.recognize("OCR_SideStoryQuickBattle", image)):
                 self.ui.quick_battle_detected = True
                 raise BattleError("当前处于快速战斗模式，请先手动切换为普通战斗后再运行")
             now = image.captured_at
@@ -407,23 +420,14 @@ class SideStoryPreparation:
                 if bag_clear_frames < 2:
                     continue
 
-            home = self.ui.recognize("HomeFlag", image)
             if not home:
                 left_home = True
             if now - last_click < 0.40:
                 continue
 
-            if opening_stage or navigated:
-                button = self.ui.transition_button(
-                    image, launched=False, allow_prepare=opening_stage
-                )
-                if button is not None:
-                    self.ui.advance_transition(image, button)
-                    continue
-
             if prep_title:
                 current_map = None
-                select_team = self.ui.recognize("OCR_SideStorySelectTeam", image)
+                select_team = None if start_hit else self.ui.recognize("OCR_SideStorySelectTeam", image)
                 if select_team:
                     if (team_clicks < 3 and (not team_clicks or now - team_clicked_at >= 1.0)
                             and self._click("OCR_SideStorySelectTeam", image, scene="OCR_SideStoryPrepTitle")):
@@ -433,12 +437,27 @@ class SideStoryPreparation:
                         if opening_stage and team_clicks == 1:
                             current_transition_until = last_click + 6.0
                     continue
+                if not start_hit and (opening_stage or navigated):
+                    button = self.ui.transition_button(
+                        image, launched=False, allow_prepare=opening_stage
+                    )
+                    if button is not None:
+                        self.ui.advance_transition(image, button)
+                        continue
                 identity, stage = self._preparation_target(image)
-                if self.ui.recognize(START_NODE, image) is None:
+                if start_hit is None:
                     continue
                 self.identity = identity
                 self.stage = stage
                 return image
+
+            if opening_stage or navigated:
+                button = self.ui.transition_button(
+                    image, launched=False, allow_prepare=opening_stage
+                )
+                if button is not None:
+                    self.ui.advance_transition(image, button)
+                    continue
 
             if self.mode == "current" and self.stage is None:
                 if opening_stage:

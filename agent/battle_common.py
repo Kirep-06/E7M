@@ -149,16 +149,44 @@ class BattleSession:
                 return
             time.sleep(min(0.2, remaining))
 
+    def _has_pipeline_node(self, node):
+        return hasattr(self.context, "get_node_data") and self.context.get_node_data(node) is not None
+
     def recognize(self, node, image, override=None):
         self.check_stopping()
         if not self.screen.is_current(image):
             return None
-        if override is not None or node not in self._matches:
+        if override is not None:
             result = self.screen.recognize(image, node, override)
-            result = result if result and result.hit else None
-            if override is not None:
-                return result
-            self._matches[node] = result
+            return result if result and result.hit else None
+        if node not in self._matches:
+            if node == "OCR_BattleSettlement":
+                result = (
+                    self.recognize("OCR_BattleRetry", image)
+                    or self.recognize("OCR_BattleGoLobby", image)
+                    or (
+                        self.recognize("OCR_BattleResultTitle", image)
+                        and self.recognize("OCR_BattleResultConfirm", image)
+                    )
+                )
+                if not result and not self._has_pipeline_node(node):
+                    raw = self.screen.recognize(image, node)
+                    result = raw if raw and raw.hit else None
+            elif node == "Find_BattleInProgress":
+                result = (
+                    self.recognize("Find_BattlePauseIcon", image)
+                    or self.recognize("Find_BattleFieldIcon", image)
+                    or self.recognize("OCR_BattleWaveCounter", image)
+                    or self.recognize("OCR_BattleFieldText", image)
+                )
+                if not result and not self._has_pipeline_node(node):
+                    raw = self.screen.recognize(image, node)
+                    result = raw if raw and raw.hit else None
+            else:
+                raw = self.screen.recognize(image, node)
+                result = raw if raw and raw.hit else None
+            if self.screen.is_current(image):
+                self._matches[node] = result
         return self._matches[node] if self.screen.is_current(image) else None
 
     def scroll_types(self, image, *, down, duration):
@@ -249,12 +277,14 @@ class BattleSession:
         deadline = self.clock() + seconds
         while self.clock() < deadline:
             self.check_stopping()
-            image = self.frame(*expected)
+            current_expected = expected() if callable(expected) else expected
+            image = self.frame(*current_expected)
             if image is not None and (allow_overrun or self.clock() < deadline):
                 yield image
             remaining = deadline - self.clock()
             if remaining > 0:
-                self.sleep(min(interval, remaining))
+                step = interval() if callable(interval) else interval
+                self.sleep(min(step, remaining))
 
     def return_home(self):
         if not self.can_return_home:
@@ -558,7 +588,24 @@ class RepeatedBattle:
             "OCR_BattleBagFull", "OCR_BattleClearBanner", "OCR_AccountRankUp",
         ]
         expected.extend(retry_prepare_nodes)
-        for image in self.ui.frames(hard_timeout, interval=1.0, expected=expected):
+        stable_battle = False
+
+        def current_expected():
+            if resume_launch:
+                return (launch_node, *expected)
+            if not in_battle and launch_node != "OCR_BattleRetry":
+                return (
+                    "Find_BattlePauseIcon", "Find_BattleInProgress",
+                    "OCR_BattleStaminaPopup", "OCR_BattleBagFull",
+                    *retry_prepare_nodes,
+                )
+            return tuple(expected)
+
+        for image in self.ui.frames(
+            hard_timeout,
+            interval=lambda: 1.0 if stable_battle else 0.35,
+            expected=current_expected,
+        ):
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
             now = time.monotonic()
@@ -682,7 +729,7 @@ class RepeatedBattle:
                 retry_prepare_frames = 0
             if resume_launch and self.ui.recognize(launch_node, image):
                 resume_frames += 1
-                if resume_frames < 2:
+                if resume_frames < 2 and not refilled:
                     continue
                 if self._launch(launch_node, image) is ActionOutcome.DEFERRED:
                     continue
@@ -743,8 +790,8 @@ class RepeatedBattle:
         if outcome is ActionOutcome.UNCERTAIN:
             raise BattleError("选择补体货币发送结果未知")
 
-        self.ui.sleep(0.35)
-        for check in self.ui.frames(6, interval=0.35, expected=("OCR_BattleStaminaPopup",)):
+        self.ui.sleep(0.15)
+        for check in self.ui.frames(6, interval=0.25, expected=("OCR_BattleStaminaPopup",)):
             if not self.ui.recognize("OCR_BattleStaminaPopup", check):
                 return None
             if not self.ui.recognize(card_node, check):
@@ -767,9 +814,13 @@ class RepeatedBattle:
                 "补体",
                 currency=self.options.refill_mode,
                 before={
-                    "体力": self._read_stamina(check) or before_stamina,
-                    "资源": self._read_launch_resource(check) or before_resource,
-                    "天空石": (self._read_top_skystone(check) if suffix == "Skystone" else None) or before_skystone,
+                    "体力": before_stamina if before_stamina is not None else self._read_stamina(check),
+                    "资源": before_resource if before_resource is not None else self._read_launch_resource(check),
+                    "天空石": (
+                        before_skystone
+                        if before_skystone is not None
+                        else (self._read_top_skystone(check) if suffix == "Skystone" else None)
+                    ),
                 },
                 phase="等待补体结果",
             )
@@ -781,7 +832,7 @@ class RepeatedBattle:
 
     def _verify_refill(self, launch_node, operation):
         clear_frames = 0
-        for image in self.ui.frames(12, interval=0.5):
+        for image in self.ui.frames(12, interval=0.3):
             if self.ui.recognize("OCR_BattleStaminaPopup", image):
                 clear_frames = 0
                 continue
