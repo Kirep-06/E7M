@@ -20,6 +20,144 @@
         "timeout": 10000,
         "on_error": ["DailyCollectHomeError"]
     },
+    "DailyFreeSummon": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyFreeSummonCore"
+        ],
+        "timeout": 10000,
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyFreeSummonCore": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyHome"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_collect_core",
+                "custom_action_param": {
+                    "do_free_summon": true,
+                    "do_reputation": false,
+                    "do_mail": false,
+                    "do_pet_gift": false
+                }
+            }
+        },
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyReputation": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyReputationCore"
+        ],
+        "timeout": 10000,
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyReputationCore": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyHome"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_collect_core",
+                "custom_action_param": {
+                    "do_free_summon": false,
+                    "do_reputation": true,
+                    "do_mail": false,
+                    "do_pet_gift": false
+                }
+            }
+        },
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyMail": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyMailCore"
+        ],
+        "timeout": 10000,
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyMailCore": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyHome"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_collect_core",
+                "custom_action_param": {
+                    "do_free_summon": false,
+                    "do_reputation": false,
+                    "do_mail": true,
+                    "do_pet_gift": false
+                }
+            }
+        },
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyPetAdopt": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyPetAdoptCore"
+        ],
+        "timeout": 8000,
+        "on_error": ["PetDailyFailed"]
+    },
+    "DailyPetAdoptCore": {
+        "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "pet_daily_core",
+                "custom_action_param": {"claim_lobby_gift": true, "free_adopt": true, "pet_interact": false}
+            }
+        },
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "PetDailyHome"],
+        "timeout": 8000,
+        "on_error": ["PetDailyFailed"]
+    },
+    "DailyShopEnergy": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyShopEnergyEntry",
+            "DailyShopEnergyRun"
+        ],
+        "timeout": 10000,
+        "rate_limit": 150,
+        "on_error": ["DailyShopNavError"]
+    },
+    "DailyShopEnergyEntry": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_DailyHomeShop", "HomeFlag"], "box_index": 0}},
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 0,
+        "rate_limit": 150,
+        "timeout": 6000,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyShopEnergyRun"],
+        "on_error": ["DailyShopNavError"]
+    },
+    "DailyShopEnergyRun": {
+        "recognition": {"type": "OCR", "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_shop_core",
+                "custom_action_param": {
+                    "buy_daily_free": true,
+                    "buy_friendship_energy": true,
+                    "buy_friendship_flag": false,
+                    "buy_conquest_energy": true
+                }
+            }
+        },
+        "on_error": ["DailyShopActionError"]
+    },
     "DailyCollectPetAdopt": {
         "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
         "action": {
