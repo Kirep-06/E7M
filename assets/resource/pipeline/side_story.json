@@ -1,5 +1,14 @@
 // 亚服简中 1920×1080。支线身份、关卡和开战按钮在同一帧核对。
 {
+    "OCR_SideStoryResultBanner": {
+        "recognition": {"type": "OCR", "param": {"roi": [600, 550, 720, 160], "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|DEFEAT|胜利|失败)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_SideStoryStageMission": {
+        "recognition": {"type": "OCR", "param": {"roi": [260, 760, 1400, 160], "expected": "^关卡任务$"}},
+        "action": "DoNothing"
+    },
+
     "SideStoryDaily": {
         "action": "DoNothing",
         "timeout": 8000,
@@ -195,8 +204,8 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    {"recognition": {"type": "OCR", "param": {"roi": [600, 550, 720, 160], "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|DEFEAT|胜利|失败)$"}}},
-                    {"recognition": {"type": "OCR", "param": {"roi": [260, 760, 1400, 160], "expected": "^关卡任务$"}}}
+                    "OCR_SideStoryResultBanner",
+                    "OCR_SideStoryStageMission"
                 ]
             }
         },

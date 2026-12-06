@@ -90,6 +90,11 @@
         "action": "DoNothing"
     },
 
+    "OCR_BattleQuickBattleText": {
+        "recognition": {"type": "OCR", "param": {"roi": [1420, 930, 400, 120], "expected": "^快速战斗$"}},
+        "action": "DoNothing"
+    },
+
     "Find_BattleQuickOn": {
         "recognition": {
             "type": "TemplateMatch",
