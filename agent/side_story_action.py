@@ -66,9 +66,11 @@ class SideStorySession(BattleSession):
 
     def reset_transition(self):
         self.launch_pending = False
+        self.battle_active = False
         self.waiting_old_settlement = False
         self.transition_at = 0.0
         self.transition_hits = 0
+        self.transition_button_name = None
         self.prepare_confirm_sent = False
         self.launch_deadline = 0.0
 
@@ -92,6 +94,7 @@ class SideStorySession(BattleSession):
         if node in (START_NODE, RETRY_NODE):
             self.reset_transition()
             self.launch_pending = True
+            self.battle_active = True
             self.waiting_old_settlement = node == RETRY_NODE
             self.launch_deadline = time.monotonic() + 45
         if node == START_NODE:
@@ -127,22 +130,56 @@ class SideStorySession(BattleSession):
 
     def advance_transition(self, image, button):
         now = time.monotonic()
-        if now - self.transition_at < 0.75:
+        if button == self.transition_button_name and now - self.transition_at < 0.75:
             return
         if self.transition_hits >= 8:
             raise BattleError("剧情或准备战斗确认反复出现")
         if self.click(button, image):
             self.transition_at = now
             self.transition_hits += 1
+            self.transition_button_name = button
+
+    def _dismiss_on_exit(self, image):
+        if super()._dismiss_on_exit(image):
+            return True
+        if self.recognize("OCR_SideStorySkipPrompt", image):
+            return self.click("OCR_SideStorySkipConfirm", image)
+        if self.recognize("OCR_SideStorySkip", image):
+            return self.click("OCR_SideStorySkip", image)
+        return False
 
     def frame(self, *expected):
         handling_launch = self.launch_pending and self.pending is not None and self.pending.kind == "开战"
+        handling_story = self.battle_active and not handling_launch and self.pending is None
         if handling_launch:
             if time.monotonic() >= self.launch_deadline:
                 raise BattleError("支线开战后未能核实新战斗")
-            expected += ("Find_SideStoryBattleStarted", "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt")
+            expected += (
+                "Find_SideStoryBattleStarted",
+                "OCR_SideStoryPreparePrompt",
+                "OCR_SideStorySkipPrompt",
+                "OCR_SideStorySkip",
+            )
+        elif handling_story:
+            expected += ("OCR_SideStorySkipPrompt", "OCR_SideStorySkip")
         image = super().frame(*expected)
-        if image is None or not handling_launch:
+        if image is None:
+            return None
+        if handling_story:
+            if self._matches.get("OCR_SideStorySkipPrompt"):
+                if self.resource_blocker(image):
+                    return image
+                self.advance_transition(image, "OCR_SideStorySkipConfirm")
+                return None
+            if self._matches.get("OCR_SideStorySkip"):
+                if self.resource_blocker(image):
+                    return image
+                self.advance_transition(image, "OCR_SideStorySkip")
+                return None
+            self.transition_hits = 0
+            self.transition_button_name = None
+            return image
+        if not handling_launch:
             return image
 
         if self.waiting_old_settlement:
@@ -155,6 +192,8 @@ class SideStorySession(BattleSession):
         if button is None or button == "OCR_SideStorySkip":
             if self.recognize("Find_SideStoryBattleStarted", image):
                 self.launch_pending = False
+                self.transition_hits = 0
+                self.transition_button_name = None
                 return image
         if button is not None:
             if self.resource_blocker(image):
@@ -294,7 +333,7 @@ class SideStoryPreparation:
         for image in self.ui.frames(40, interval=0.18, expected=(
             QUICK_PROGRESS_NODE, "OCR_SideStoryPrepTitle",
             "HomeFlag", *MAP_NODES, "OCR_SideStoryBattleMenu",
-            "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt",
+            "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt", "OCR_SideStorySkip",
         )):
             self.ui.check_stopping()
             if self.ui.recognize(QUICK_PROGRESS_NODE, image):

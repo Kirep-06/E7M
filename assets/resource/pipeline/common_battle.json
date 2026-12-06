@@ -172,7 +172,7 @@
     },
 
     "OCR_BattleFieldText": {
-        "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(自动战斗|关闭自动战斗|开启自动战斗|暂停|跳过|SKIP|AUTO)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(自动战斗|关闭自动战斗|开启自动战斗|暂停|AUTO)$"}},
         "action": "DoNothing"
     },
 

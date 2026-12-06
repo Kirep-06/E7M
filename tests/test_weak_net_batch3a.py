@@ -398,6 +398,73 @@ class BattleWeakNetworkTests(unittest.TestCase):
             preparation.prepare()
         self.assertEqual(self.controller.post_click.call_args_list, [call(15, 5)])
 
+    def test_side_story_skips_mid_and_post_battle_story_without_hot_path_ocr(self):
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": (10, 0, 10, 10),
+        }
+        battle_frame = {"Find_BattlePauseIcon": True, "Find_SideStoryBattleStarted": True}
+        story_frame = {"OCR_SideStorySkip": (20, 0, 10, 10)}
+        skip_prompt = {"OCR_SideStorySkipPrompt": True, "OCR_SideStorySkipConfirm": (30, 0, 10, 10)}
+        settled = {"OCR_BattleGoLobby": True, "OCR_BattleResultTitle": True}
+        self.image = ready
+        self.transitions[(15, 5)] = (battle_frame, True)
+        self.transitions[(25, 5)] = (skip_prompt, True)
+        self.transitions[(35, 5)] = (settled, True)
+
+        session = SideStorySession(self.context)
+        preparation = SideStoryPreparation(session, "current", BattleOptions(1, "none", True, False))
+        session.preparation = preparation
+        battle = RepeatedBattle(session, BattleOptions(1, "none", True, False))
+
+        checked_during_battle = []
+        orig_recognize = self.context.run_recognition.side_effect
+
+        def spy_recognize(node, img, override=None):
+            if img is battle_frame and session.pending is None:
+                checked_during_battle.append(node)
+            return orig_recognize(node, img, override)
+
+        self.context.run_recognition.side_effect = spy_recognize
+        battle_frames_seen = 0
+        orig_frames = session.frames
+
+        def observe(*args, **kwargs):
+            nonlocal battle_frames_seen
+            for frame in orig_frames(*args, **kwargs):
+                yield frame
+                if frame.image is battle_frame:
+                    battle_frames_seen += 1
+                    if battle_frames_seen == 2:
+                        self.image = story_frame
+
+        prep_frame = preparation.prepare()
+        battle._launch("OCR_SideStoryStart", prep_frame)
+        with patch.object(session, "frames", side_effect=observe):
+            count, _ = battle._wait_round("OCR_SideStoryStart", 0)
+        self.assertEqual(count, 1)
+        self.assertNotIn("OCR_SideStorySkipPrompt", checked_during_battle)
+        self.assertNotIn("OCR_SideStorySkip", checked_during_battle)
+        self.assertEqual(
+            [c.args for c in self.controller.post_click.call_args_list],
+            [(15, 5), (25, 5), (35, 5)],
+        )
+
+    def test_side_story_return_home_dismisses_story_skip(self):
+        story_frame = {"OCR_SideStorySkip": (20, 0, 10, 10)}
+        skip_prompt = {"OCR_SideStorySkipPrompt": True, "OCR_SideStorySkipConfirm": (30, 0, 10, 10)}
+        home = {"HomeFlag": True}
+        self.image = story_frame
+        self.transitions[(25, 5)] = (skip_prompt, True)
+        self.transitions[(35, 5)] = (home, True)
+        session = SideStorySession(self.context)
+        self.assertTrue(session.return_home())
+        self.assertEqual(
+            [c.args for c in self.controller.post_click.call_args_list],
+            [(25, 5), (35, 5)],
+        )
+        self.controller.post_click_key.assert_not_called()
+
     def test_hunt_failed_launch_never_runs_cleanup(self):
         self.image = {"OCR_HuntStartButton": True}
         self.transitions[(5, 5)] = (self.image, False)
