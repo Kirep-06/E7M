@@ -74,11 +74,21 @@ Windows 便携包与资源更新包（`E7M-Resource-win-x86_64-*.zip`）统一�
 
 若从更早期的非便携安装目录升级，请下载最新完整便携包解压到干净目录，并将旧目录中的 `config/` 复制过去。
 
-### Mirror酱接入（维护者）
+### Mirror酱分发（维护者）
 
-1. 先准备带发布包的 Release，按 [Mirror酱接入指南](https://github.com/MirrorChyan/docs) 提交仓库地址、MFAAvalonia v2.16.6 和 Windows x64 的分发需求。
-2. 服务方确认真实 RID、平台和上传规则后，按接入 PR 配置仓库 Secret `MirrorChyanUploadToken`，在 `assets/interface.json` 填入 `mirrorchyan_rid`。仅当服务方按系统和架构区分产物时，才将 `mirrorchyan_multiplatform` 设为 `true`（此时 Windows x64 客户端会发送 `os=windows&arch=amd64`）。
-3. 上传流程应统一选用同一种 ZIP 作为各版本基线。若选用资源 ZIP，需确认兼容的便携底座与已发布版本基线，避免将含运行库的历史整合包与资源 ZIP 混用而产生运行库删除项。接入验证后，用户即可在「版本更新」中选择 Mirror酱并填写 CDK 更新资源。
+项目已接入 Mirror酱，资源 ID 为 `E7M`，按系统与架构区分产物（`assets/interface.json` 中 `mirrorchyan_rid: "E7M"`、`mirrorchyan_multiplatform: true`）：
+
+| 平台 | `os` / `arch` | 上传产物 |
+| --- | --- | --- |
+| Windows x64 | `windows` / `amd64` | `E7M-Portable-Windows_x64-<tag>.zip` |
+| Android | `android` / `arm64` | `E7M-android-<tag>.apk` |
+
+- **自动上传**：`install.yml` 发布 Release 后自动触发 `mirrorchyan_release.yml`（上传两个平台产物）与 `mirrorchyan_release_note.yml`（同步更新说明），依赖仓库 Secret `MirrorChyanUploadToken`。
+- **手动补传**：在 Actions 中手动运行上述两个工作流并填写 `tag`（留空取最新 Release）。若返回 `409 / 8006`（version name already exists），说明该平台此版本已存在，无需处理。
+- **校验**：`https://mirrorchyan.com/api/resources/E7M/latest?current_version=v0.0.0&os=windows&arch=amd64`（Android 改为 `os=android&arch=arm64`）应返回最新版本号。
+- **基线约束**：Windows 各版本统一以便携包 ZIP 为基线上传，不要与资源 ZIP 混用，避免产生运行库删除项。
+
+用户侧：Windows 在「版本更新」中选择 Mirror酱并填写 CDK 即可更新；Android 可从 Mirror酱下载对应版本 APK。
 
 ## 相关文档
 
