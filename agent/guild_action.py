@@ -8,6 +8,7 @@ from maa.custom_action import CustomAction
 
 from agent_common import (
     KEY_BACK, _ControllerActionFailed, _dispatch_node, _dispatch_point, _parse_param, _recognition_box, _sent,
+    safe_return_home,
 )
 from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
 from weak_net import ActionOutcome, PendingOperation
@@ -30,6 +31,7 @@ class GuildCore(CustomAction):
         self._aid_pending = None
         reentries = 0
         max_reentries = 2
+        succeeded = controller_failed = False
 
         try:
             while True:
@@ -38,11 +40,11 @@ class GuildCore(CustomAction):
                 try:
                     try:
                         entered = self._enter_guild(context)
-                    except (_NetRecoveryFailed, _ControllerActionFailed):
-                        self._cleanup_failed_entry(context)
+                    except _NetRecoveryFailed:
+                        controller_failed = self._cleanup_failed_entry(context)
                         raise
                     if not entered:
-                        self._cleanup_failed_entry(context)
+                        controller_failed = self._cleanup_failed_entry(context)
                         return False
 
                     main_frame = self._check_in(context)
@@ -78,8 +80,10 @@ class GuildCore(CustomAction):
                                 print(f"[Guild] 未确认骑士团主界面，跳过{name}")
 
                     if param.get("back_to_home", True):
-                        return self._back_until(context, "HomeFlag", 6)
-                    return self._back_until(context, "OCR_GuildMain", 3)
+                        succeeded = self._back_until(context, "HomeFlag", 6)
+                    else:
+                        succeeded = self._back_until(context, "OCR_GuildMain", 3)
+                    return succeeded
                 except _NeedReenterHome:
                     reentries += 1
                     if reentries > max_reentries:
@@ -91,12 +95,15 @@ class GuildCore(CustomAction):
                     )
                     continue
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
+            controller_failed = controller_failed or isinstance(exc, _ControllerActionFailed)
             if self._aid_pending is not None:
                 print(self._aid_pending.log())
             else:
                 print(f"[Guild] 页面恢复或操作失败：{exc}")
             return False
         finally:
+            if not succeeded and not controller_failed and not context.tasker.stopping:
+                safe_return_home(context)
             if getattr(self, "_frames", None) is not None:
                 self._frames.clear()
             self._frames = None
@@ -165,17 +172,20 @@ class GuildCore(CustomAction):
         image = frame.image
         return image is None or (hasattr(image, "size") and (not image.size or image[::32, ::32].max() < 12))
 
-    def _cleanup_failed_entry(self, context):
+    def _cleanup_failed_entry(self, context) -> bool:
+        """处理迟到的进场弹窗，返回是否遇到控制器故障。"""
         if context.tasker.stopping:
-            return
+            return False
+        controller_failed = False
         try:
             if self._back_until(context, "HomeFlag", 3, entry_cleanup=True):
-                return
+                return False
         except _NeedReenterHome:
-            return
-        except (_NetRecoveryFailed, _ControllerActionFailed):
-            pass
+            return False
+        except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
+            controller_failed = isinstance(exc, _ControllerActionFailed)
         print("[Guild] 进场失败后未能确认返回大厅")
+        return controller_failed
 
     def _check_in(self, context: Context):
         deadline = time.monotonic() + 3
@@ -829,9 +839,9 @@ class GuildCore(CustomAction):
                 time.sleep(0.25)
                 continue
             if entry_cleanup and self._frames.visible(frame, self.ENTRY_SUPPORT_CLOSE):
-                if frame.captured_at >= next_back and self._frames.dispatch_node(
+                if frame.captured_at >= next_back and _sent(self._frames.dispatch_node(
                     frame, self.ENTRY_SUPPORT_CLOSE,
-                ) is not ActionOutcome.DEFERRED:
+                )):
                     next_back = self._frames.clock() + 0.5
                 time.sleep(0.25)
                 continue

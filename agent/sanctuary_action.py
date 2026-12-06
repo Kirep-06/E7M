@@ -6,7 +6,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, _sent
+from agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, _sent, safe_return_home
 from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
 
 
@@ -22,6 +22,7 @@ class SanctuaryCore(CustomAction):
         self._net_guard = _NetGuard(min_interval=2.5)
         reentries = 0
         max_reentries = 2
+        succeeded = controller_failed = False
 
         try:
             while True:
@@ -50,7 +51,8 @@ class SanctuaryCore(CustomAction):
                     if not self._return_to(context, target, frame, initial_page=initial_page):
                         print("[Sanctuary] 未能确认返回目标界面")
                         return False
-                    return not context.tasker.stopping
+                    succeeded = not context.tasker.stopping
+                    return succeeded
                 except _NeedReenterHome:
                     reentries += 1
                     if reentries > max_reentries:
@@ -62,9 +64,12 @@ class SanctuaryCore(CustomAction):
                     )
                     continue
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
+            controller_failed = isinstance(exc, _ControllerActionFailed)
             print(f"[Sanctuary] 页面恢复或操作失败：{exc}")
             return False
         finally:
+            if not succeeded and not controller_failed and not context.tasker.stopping:
+                safe_return_home(context)
             if getattr(self, "_frames", None) is not None:
                 self._frames.clear()
             self._frames = None

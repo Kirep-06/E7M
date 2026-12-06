@@ -56,9 +56,19 @@
         }
     },
     "DailyShopNavError": {
-        "action": "StopTask",
+        "action": "DoNothing",
+        "next": ["DailyShopNavReturnHome"],
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">每日商店导航失败，请确认当前位于大厅或商店</span>"
+        }
+    },
+    "DailyShopNavReturnHome": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "safe_return_home",
+                "custom_action_param": {"fail_after_return": true}
+            }
         }
     },
     "DailyShopActionError": {

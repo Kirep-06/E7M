@@ -2,7 +2,9 @@ import json
 import re
 import time
 
+from maa.agent.agent_server import AgentServer
 from maa.context import Context
+from maa.custom_action import CustomAction
 
 from weak_net import ActionOutcome, Frame, Session
 
@@ -96,6 +98,50 @@ def _check_visible(context: Context, node_name: str, image) -> bool:
     """检查识别节点是否命中。"""
     result = context.run_recognition(node_name, image)
     return result is not None and result.hit
+
+
+def safe_return_home(context: Context, *, max_steps=6, step_wait=0.45, blocked_nodes=()) -> bool:
+    """仅用返回键尝试回到主页，最多按键 max_steps 次。"""
+    try:
+        for step in range(max_steps + 1):
+            if context.tasker.stopping:
+                return False
+            image = _screencap(context)
+            if image is None:
+                return False
+            if _check_visible(context, "HomeFlag", image):
+                return True
+            if any(_check_visible(context, node, image) for node in blocked_nodes):
+                return False
+            if step == max_steps or context.tasker.stopping:
+                return False
+            if not context.tasker.controller.post_click_key(KEY_BACK).wait().succeeded:
+                return False
+            deadline = time.monotonic() + step_wait
+            while True:
+                if context.tasker.stopping:
+                    return False
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                time.sleep(min(0.05, remaining))
+    except Exception:
+        return False
+    return False
+
+
+@AgentServer.custom_action("safe_return_home")
+class SafeReturnHome(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        param = _parse_param(argv.custom_action_param)
+        returned_home = safe_return_home(
+            context,
+            max_steps=param.get("max_steps", 6),
+            step_wait=param.get("step_wait", 0.45),
+            blocked_nodes=param.get("blocked_nodes", ()),
+        )
+        # on_error 中即使已回到主页，原任务仍应失败。
+        return not param.get("fail_after_return", True) and returned_home
 
 
 def _recognition_box(result):

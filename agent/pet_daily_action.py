@@ -13,6 +13,7 @@ from agent_common import (
     _dispatch_point,
     _parse_param,
     _sent,
+    safe_return_home,
 )
 from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
@@ -99,14 +100,19 @@ class _PetDailyRun:
 
     def run(self, options):
         context = self.screen.context
+        succeeded = controller_failed = False
         try:
-            return self._run_daily(context, options)
+            succeeded = self._run_daily(context, options)
+            return succeeded
         except (_ControllerActionFailed, _NeedReenterHome, _NetRecoveryFailed, _PaidOption) as exc:
+            controller_failed = isinstance(exc, _ControllerActionFailed)
             print(f"[PetDaily] 宠物日常中止：{exc}")
             return False
         finally:
             if self.pending is not None:
                 print(self.pending.log())
+            if not succeeded and not controller_failed and not context.tasker.stopping:
+                safe_return_home(context)
 
     def _send_free(self, frame, box, target, reverify):
         if self._pending_disconnect(frame):

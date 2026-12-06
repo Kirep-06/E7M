@@ -6,7 +6,7 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent_common import (
-    KEY_BACK, _ControllerActionFailed, _dispatch_point, _parse_param, _recognition_box, _sent,
+    KEY_BACK, _ControllerActionFailed, _dispatch_point, _parse_param, _recognition_box, _sent, safe_return_home,
 )
 from auto_battle import AutoBattleGuard
 from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
@@ -33,6 +33,7 @@ class ArenaCore(CustomAction):
         self.pending = None
         done = 0
         reentries = 0
+        succeeded = controller_failed = False
         try:
             while done < max_rounds and not context.tasker.stopping:
                 try:
@@ -59,13 +60,17 @@ class ArenaCore(CustomAction):
             if self.pending is not None or context.tasker.stopping:
                 return False
             print(f"[Arena] 完成，共进行 {done} 场")
-            return self._back_to_home()
+            succeeded = self._back_to_home()
+            return succeeded
         except (_ControllerActionFailed, _NetRecoveryFailed, _NeedReenterHome) as exc:
+            controller_failed = isinstance(exc, _ControllerActionFailed)
             print(f"[Arena] 动作或网络恢复失败：{exc}")
             return False
         finally:
             if self.pending is not None:
                 print(self.pending.log())
+            if not succeeded and not controller_failed and not context.tasker.stopping:
+                safe_return_home(context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"))
 
     def _frames(self, timeout, interval=0.15):
         yield from self.screen.poll_frames(timeout, interval)

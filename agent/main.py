@@ -84,6 +84,7 @@ except ModuleNotFoundError as error:
     )
     sys.exit(1)
 
+import agent_common
 import network_recovery
 import lucky_sprint_action
 import arena_npc_action
