@@ -224,6 +224,8 @@ class ArenaChallengeTests(unittest.TestCase):
     def setUp(self):
         self.arena = ArenaCore()
         self.arena.screen = Mock()
+        self.arena.screen.clock.return_value = 0
+        self.arena._net_guard = Mock()
         self.arena.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
         self.arena.screen.context.tasker.stopping = False
         self.arena._network_popup = Mock(return_value=None)

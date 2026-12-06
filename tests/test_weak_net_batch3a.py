@@ -1143,6 +1143,23 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 self.assertNotIn("OCR_BattleClearBanner", [c.args[0] for c in checks if c.args[1] is result])
                 self.controller.post_click.assert_not_called()
 
+    def test_retry_button_preserves_clear_evidence_after_retry_return(self):
+        for returns, banner_checks in ((0, 0), (1, 1)):
+            with self.subTest(returns=returns):
+                battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
+                battle._retry_returns = returns
+                result = {"OCR_BattleRetry": True, "OCR_BattleClearBanner": "VICTORY"}
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter([
+                    {"Find_BattlePauseIcon": True}, result,
+                ])
+                self.context.run_recognition.reset_mock()
+                count, frame = battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
+                self.assertEqual(count, 1)
+                self.assertIs(frame.image, result)
+                self.assertEqual(battle._round_won, bool(returns))
+                self.assertEqual(sum(c.args[0] == "OCR_BattleClearBanner" and c.args[1] is result
+                                     for c in self.context.run_recognition.call_args_list), banner_checks)
+
     def test_repeated_battle_skips_hot_path_ocr_and_detects_settlement(self):
         for pause_on_result in (False, True):
             with self.subTest(pause_on_result=pause_on_result):

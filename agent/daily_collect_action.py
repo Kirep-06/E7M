@@ -109,6 +109,7 @@ class DailyCollectCore(CustomAction):
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
             if recognize(frame, node):
+                self._net_guard.mark_progress()
                 return frame
             if self._recover_after_miss(frame, start, expected_node=node):
                 start = time.monotonic()
@@ -227,6 +228,7 @@ class DailyCollectCore(CustomAction):
             frame = self._frames.capture()
             result = self._frames.recognize(frame, tab)
             if result and result.hit and result.box is not None:
+                self._net_guard.mark_progress()
                 before = self._summon_panel(frame)
                 if context.tasker.stopping:
                     break
@@ -584,6 +586,7 @@ class DailyCollectCore(CustomAction):
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
             if at_home(frame):
+                self._net_guard.mark_progress()
                 return True
             if self._recover_after_miss(frame, miss_since):
                 miss_since = time.monotonic()

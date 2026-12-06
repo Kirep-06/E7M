@@ -347,6 +347,7 @@ class RepeatedBattle:
         self._start_node = None
         self._reverify_start = None
         self._retry_prepare_nodes = ()
+        self._retry_returns = 0
         self._round_won = False
         self._round_returned = False
         self._next_debit_check = 0.0
@@ -369,7 +370,7 @@ class RepeatedBattle:
         self._start_node = start_node
         self._retry_prepare_nodes = tuple(retry_prepare_nodes)
         retry_intent = None
-        retry_returns = 0
+        self._retry_returns = 0
         deferred_until = None
         while self.completed < self.options.max_runs:
             if self.ui.context.tasker.stopping:
@@ -398,8 +399,8 @@ class RepeatedBattle:
                     print(f"[Battle] 中断前已确认结算 {self.completed}/{self.options.max_runs} 场")
                 raise
             if count is None:
-                retry_returns += 1
-                if retry_returns >= 3:
+                self._retry_returns += 1
+                if self._retry_returns >= 3:
                     raise BattleError("连续多次点击重新进行后均返回准备战斗页，停止连刷")
                 retry_intent = None
                 continue
@@ -408,17 +409,17 @@ class RepeatedBattle:
 
             # 重新开战后再次战败，仍可能延续同一串回退。
             if self._round_won or launch_node == "OCR_BattleRetry":
-                retry_returns = 0
+                self._retry_returns = 0
             retry_intent = None
             if self._round_returned:
-                retry_returns = 0
+                self._retry_returns = 0
                 continue
             if self.completed < self.options.max_runs:
                 if self.ui.recognize("OCR_BattleRetry", result_image):
                     # 保存分辨本轮按钮所用的帧，实际发送前仍需通过帧门禁。
                     retry_intent = "OCR_BattleRetry", result_image
                     continue
-            retry_returns = 0
+            self._retry_returns = 0
             self._finish_settlement(returned_node)
 
     def _launch(self, node, image):
@@ -539,6 +540,13 @@ class RepeatedBattle:
                 clear_frames = 0
                 self._click_round_prompt(check, button, clicks, scene=popup_node)
         return False
+
+    def _clear_banner(self, image):
+        banner = self.ui.recognize("OCR_BattleClearBanner", image)
+        if banner:
+            label = getattr(banner.best_result, "text", "").upper().split()
+            self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
+        return banner
 
     def _wait_round(self, launch_node, returned_node):
         in_battle = False
@@ -674,16 +682,17 @@ class RepeatedBattle:
             if in_battle and (not stable_battle or now >= next_overlay_check):
                 next_overlay_check = now + 2.5
                 prompt = None
-                if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
+                if self.ui.recognize("OCR_BattleRetry", image):
+                    if self._retry_returns and not self._round_won:
+                        self._clear_banner(image)
+                    return 1, image
+                if self.ui.recognize("OCR_BattleGoLobby", image):
                     return 1, image
                 if (self.ui.recognize("OCR_BattleResultConfirm", image)
                         and self.ui.recognize("OCR_BattleResultTitle", image)):
                     prompt = "OCR_BattleResultConfirm"
                 else:
-                    banner = self.ui.recognize("OCR_BattleClearBanner", image)
-                    if banner:
-                        label = getattr(banner.best_result, "text", "").upper().split()
-                        self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
+                    if self._clear_banner(image):
                         auto_battle.interrupt()
                         prompt = "OCR_BattleClearBanner"
                 if prompt:

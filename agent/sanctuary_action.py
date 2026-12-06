@@ -104,6 +104,7 @@ class SanctuaryCore(CustomAction):
                         missing_since = None
                         continue
             elif self._on_home(frame):
+                self._net_guard.mark_progress()
                 missing_since = None
                 if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryLobbyEntry", allowed=self._on_home)):
                     clicked_entry = True
@@ -150,6 +151,7 @@ class SanctuaryCore(CustomAction):
 
             frame = self._frames.capture()
             if self._frames.visible(frame, page):
+                self._net_guard.mark_progress()
                 return frame
             now = frame.captured_at
             if (not clicked_entry or now - last_click >= 2.0) and self._frames.visible(frame, "OCR_SanctuaryMain"):
@@ -230,6 +232,7 @@ class SanctuaryCore(CustomAction):
                 time.sleep(0.15)
                 continue
 
+            self._net_guard.mark_progress()
             missing_since = None
             if context.tasker.stopping:
                 return None
@@ -296,6 +299,7 @@ class SanctuaryCore(CustomAction):
             else:
                 page = next((page for page in exit_pages if self._frames.visible(frame, page)), None)
             if page is not None:
+                self._net_guard.mark_progress()
                 missing_since = None
                 if page != last_back_page or now >= next_back:
                     if back_count >= 4:

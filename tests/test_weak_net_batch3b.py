@@ -389,6 +389,55 @@ class Batch3BTests(unittest.TestCase):
             arena._send(arena.screen.capture(), "出战", "Find_BattleStartBtn", (0, 0, 10, 10))
         home.assert_not_called()
 
+    def test_arena_equipment_tip_preserves_pending_start(self):
+        for blocked in (False, True):
+            with self.subTest(blocked=blocked):
+                arena = ArenaCore()
+                arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
+                arena._net_guard = _NetGuard()
+                pending = arena.pending = PendingOperation("出战")
+                self.image = {"Find_EquipTipConfirm": ("", (20, 0, 10, 10))}
+                if blocked:
+                    self.image["OCR_NetSystemErrorPopup"] = ("", (0, 0, 10, 10))
+                self.transitions[(25, 5)] = ({}, True)
+                self.controller.post_click.reset_mock()
+                with patch.object(arena, "_frames", return_value=[arena.screen.capture()]):
+                    self.assertEqual(arena._one_fight(), "failed")
+                self.assertIs(arena.pending, pending)
+                self.assertEqual(self.controller.post_click.call_args_list, [] if blocked else [call(25, 5)])
+
+    def test_arena_slot_recognition_at_deadline_cannot_send_challenge(self):
+        arena = ArenaCore()
+        arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
+        arena.pending = None
+        box = (0, 0, 10, 10)
+        self.image = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirmReady": ("", box)}
+        self.transitions[(690, 336)] = (self.image, True)
+
+        def slow_count(*args):
+            if len(args) == 3:
+                self.advance(2.7)
+            return self.recognize(*args)
+
+        self.context.run_recognition.side_effect = slow_count
+        self.assertFalse(arena._challenge(arena.screen.capture()))
+        self.assertIsNone(arena.screen.deadline)
+        self.assertIsNone(arena.pending)
+        self.controller.post_click.assert_called_once_with(690, 336)
+
+    def test_arena_bad_captures_stop_at_business_deadline(self):
+        for method, failure in (("_one_fight", "failed"), ("_wait_list_ready", (None, None))):
+            with self.subTest(method=method):
+                arena = ArenaCore()
+                arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
+                arena.pending = None
+                self.image = None
+                start = self.now
+                with patch.object(arena, "_recover", return_value=False):
+                    self.assertEqual(getattr(arena, method)(), failure)
+                self.assertAlmostEqual(self.now - start, 8)
+                self.controller.post_click.assert_not_called()
+
     def test_arena_reads_flags_without_counting_adjacent_currencies(self):
         arena = ArenaCore()
         arena.screen = FrameSession(self.context, _ControllerActionFailed)
@@ -560,6 +609,8 @@ class Batch3BTests(unittest.TestCase):
         arena = ArenaCore()
         arena.screen = FrameSession(self.context, _ControllerActionFailed)
 
+        arena._net_guard = _NetGuard()
+        arena.screen.deadline = None
         self.assertTrue(arena._fight_real())
 
         checked = self.context.run_recognition.call_args_list
