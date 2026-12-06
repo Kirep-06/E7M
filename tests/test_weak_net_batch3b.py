@@ -217,20 +217,35 @@ class Batch3BTests(unittest.TestCase):
             arena._send(arena.screen.capture(), "出战", "Find_BattleStartBtn", (0, 0, 10, 10))
         home.assert_not_called()
 
-    def test_arena_confirms_purchase_when_network_recovers_without_retry(self):
+    def test_arena_reads_flags_without_counting_adjacent_currencies(self):
+        arena = ArenaCore()
+        arena.screen = FrameSession(self.context, _ControllerActionFailed)
+        for reading, count in (
+            ("5/5", 5), ("10/5", 10), ("旗帜 5", 5), ("旗帜：5/5", 5),
+            ("5/54,723", 5), ("4/54,683", 4), ("0/54,723", 0),
+            (" 10 ／ 5 14，723 ", 10),
+            ("105,032,160", None), ("4,723", None), ("5/10", None), ("5/54", None),
+        ):
+            with self.subTest(reading=reading):
+                self.context.run_recognition.reset_mock()
+                self.image = {("Find_NpcSwitch", "override"): (reading, (762, 19, 120, 55))}
+                self.assertEqual(arena._flag_count(arena.screen.capture()), count)
+                self.context.run_recognition.assert_called_once()
+                override = self.context.run_recognition.call_args.args[2]
+                self.assertEqual(override["Find_NpcSwitch"]["recognition"]["param"]["roi"], [660, 0, 240, 95])
+
+    def test_arena_confirms_purchase_with_merged_flag_ocr_after_network_recovers(self):
         prepare = {"Find_SweepBtn": ("", (0, 0, 10, 10))}
         buy = {"Find_BuyFlagPopup": ("", (10, 0, 10, 10)), "Find_BuyFlagBtn": ("", (20, 0, 10, 10))}
         lost = {"OCR_NetSystemErrorPopup": ("", (30, 0, 10, 10)), "OCR_NetSystemConfirmBtn": ("", (40, 0, 10, 10))}
-        refreshed = {
-            "Find_SweepBtn": ("", (50, 0, 10, 10)),
-            ("Find_NpcSwitch", "override"): ("5/5", (60, 0, 10, 10)),
-        }
+        refreshed = {"Find_SweepBtn": ("", (50, 0, 10, 10))}
         self.image = prepare
         self.transitions[(5, 5)] = (buy, True)
         self.transitions[(25, 5)] = (lost, True)
         self.transitions[(55, 5)] = ({"Find_SweepResult": ("", (70, 0, 10, 10))}, True)
         capture = self.controller.post_screencap.return_value.wait.return_value.get
         missed = 0
+        readings = ["5/54,723", "5/54,723", "4/54,683", "5/54,723", "5/54,723", "5/54,723"]
 
         def get_frame():
             nonlocal missed
@@ -238,6 +253,10 @@ class Batch3BTests(unittest.TestCase):
                 missed += 1
                 if missed == 3:
                     self.image = refreshed
+            if self.image is refreshed:
+                self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+                self.assertTrue(readings, "连续三帧读到 5 面旗帜后应已确认购旗")
+                return {**refreshed, ("Find_NpcSwitch", "override"): (readings.pop(0), (762, 19, 120, 55))}
             return self.image
 
         capture.side_effect = get_frame
@@ -245,6 +264,7 @@ class Batch3BTests(unittest.TestCase):
         with patch.object(arena, "_settle_battle", return_value=True), patch.object(arena, "_back_to_home", return_value=True):
             self.assertTrue(arena._run(self.context, 1))
         self.assertIsNone(arena.pending)
+        self.assertFalse(readings)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
 
     def test_arena_back_to_home_skips_network_ocr_on_normal_and_slow_returns(self):
