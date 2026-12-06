@@ -1,6 +1,47 @@
 // 龟裂自动连刷（亚服简中 1920×1080）。
 // 从主页、战斗列表或已识别的龟裂界面开始。开战前需开放赛季并完成控能与核心选择。
 {
+    "OCR_RiftLobbyGateEffect": {
+        "recognition": {"type": "OCR", "param": {"roi": [740, 760, 360, 90], "expected": "^闸门内部效果$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftLobbyTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [20, 10, 310, 110], "expected": "^(?:龟裂|异界之隙)$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftTeamTab": {
+        "recognition": {"type": "OCR", "param": {"roi": [0, 105, 240, 95], "expected": "^异界之隙队$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftTeamGateEffect": {
+        "recognition": {"type": "OCR", "param": {"roi": [1360, 365, 320, 75], "expected": "^闸门内部效果$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftTeamTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^龟裂\\s*准备战斗$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftTeamModeTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [1280, 75, 610, 205], "expected": "^(?:龟裂|异界之隙)(?:\\s*[·：:]\\s*\\S+)?$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftSetupDialog": {
+        "recognition": {"type": "OCR", "param": {"roi": [450, 235, 1020, 480], "expected": "(?:请先?|尚未|未)\\s*(?:选择|设置|编入).{0,8}(?:控能|核心)|(?:控能|核心).{0,5}(?:未选择|未设置)"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftSetupPanel": {
+        "recognition": {"type": "OCR", "param": {"roi": [1280, 360, 610, 530], "expected": "(?:请先?|尚未|未)\\s*(?:选择|设置|编入).{0,8}(?:控能|核心)|(?:控能|核心).{0,5}(?:未选择|未设置)"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftResumePrompt": {
+        "recognition": {"type": "OCR", "param": {"roi": [470, 220, 990, 405], "expected": "(?:龟裂|首领|目标|怪物).{0,10}(?:剩余生命值|剩余体力|保留.*生命值)|(?:保留|继承|维持).{0,12}(?:首领|怪物|龟裂).{0,8}(?:生命值|血量)|^继续挑战龟裂[？?]?$"}},
+        "action": "DoNothing"
+    },
+    "OCR_RiftResumeConfirm": {
+        "recognition": {"type": "OCR", "param": {"roi": [790, 540, 660, 260], "expected": "^(?:继续|继续战斗|继续挑战|确认|确定)$"}},
+        "action": "DoNothing"
+    },
+
     "RiftDaily": {
         "action": "DoNothing",
         "timeout": 10000,
@@ -145,8 +186,8 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    {"recognition": {"type": "OCR", "param": {"roi": [740, 760, 360, 90], "expected": "^闸门内部效果$"}}},
-                    {"recognition": {"type": "OCR", "param": {"roi": [20, 10, 310, 110], "expected": "^(?:龟裂|异界之隙)$"}}}
+                    "OCR_RiftLobbyGateEffect",
+                    "OCR_RiftLobbyTitle"
                 ]
             }
         },
@@ -175,10 +216,10 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    {"recognition": {"type": "OCR", "param": {"roi": [0, 105, 240, 95], "expected": "^异界之隙队$"}}},
-                    {"recognition": {"type": "OCR", "param": {"roi": [1360, 365, 320, 75], "expected": "^闸门内部效果$"}}},
-                    {"recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^龟裂\\s*准备战斗$"}}},
-                    {"recognition": {"type": "OCR", "param": {"roi": [1280, 75, 610, 205], "expected": "^(?:龟裂|异界之隙)(?:\\s*[·：:]\\s*\\S+)?$"}}}
+                    "OCR_RiftTeamTab",
+                    "OCR_RiftTeamGateEffect",
+                    "OCR_RiftTeamTitle",
+                    "OCR_RiftTeamModeTitle"
                 ]
             }
         },
@@ -220,8 +261,8 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    {"recognition": {"type": "OCR", "param": {"roi": [450, 235, 1020, 480], "expected": "(?:请先?|尚未|未)\\s*(?:选择|设置|编入).{0,8}(?:控能|核心)|(?:控能|核心).{0,5}(?:未选择|未设置)"}}},
-                    {"recognition": {"type": "OCR", "param": {"roi": [1280, 360, 610, 530], "expected": "(?:请先?|尚未|未)\\s*(?:选择|设置|编入).{0,8}(?:控能|核心)|(?:控能|核心).{0,5}(?:未选择|未设置)"}}}
+                    "OCR_RiftSetupDialog",
+                    "OCR_RiftSetupPanel"
                 ]
             }
         },
@@ -232,24 +273,8 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [470, 220, 990, 405],
-                                "expected": "(?:龟裂|首领|目标|怪物).{0,10}(?:剩余生命值|剩余体力|保留.*生命值)|(?:保留|继承|维持).{0,12}(?:首领|怪物|龟裂).{0,8}(?:生命值|血量)|^继续挑战龟裂[？?]?$"
-                            }
-                        }
-                    },
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [790, 540, 660, 260],
-                                "expected": "^(?:继续|继续战斗|继续挑战|确认|确定)$"
-                            }
-                        }
-                    }
+                    "OCR_RiftResumePrompt",
+                    "OCR_RiftResumeConfirm"
                 ],
                 "box_index": 1
             }
