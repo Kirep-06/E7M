@@ -14,7 +14,7 @@ from my_action import (
     KEY_BACK, _ControllerActionFailed, _NeedReenterHome, _NetGuard, _NetRecoveryFailed,
     _check_visible, _find_box, _ocr_text, _parse_param,
 )
-from weak_net import FrameSession
+from weak_net import ActionOutcome, FrameSession, PendingOperation
 
 
 _KINDS = {
@@ -53,7 +53,7 @@ class _Run:
     stones: int | None = None
     refreshes: int = 0
     purchases: dict[str, int] = field(default_factory=lambda: dict.fromkeys(_KINDS, 0))
-    pending: str = ""
+    pending: PendingOperation | None = None
     button_light: float | None = None
     button_box: tuple[int, int, int, int] | None = None
     button_patch: np.ndarray | None = None
@@ -205,19 +205,33 @@ class SecretShopCore(CustomAction):
     def _ready(self, screen, state, *, enter=False, cancel_residual=False, timeout=3.0):
         context = screen.context
         last_entry = float("-inf")
+        cancelled_confirm = None
+        cancel_clicks = 0
+        last_cancel = float("-inf")
         for frame in self._frames(screen, timeout):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             if self._dispatch(screen, state, frame):
+                if cancelled_confirm is not None:
+                    cancel_residual = False
                 continue
-            confirm = screen.visible(frame, _REFRESH_CONFIRM) or screen.visible(frame, _BUY_CONFIRM)
-            if confirm and cancel_residual:
-                screen.key(frame, "post_press_key", KEY_BACK)
+            confirm = None
+            if screen.visible(frame, _REFRESH_CONFIRM):
+                confirm = _REFRESH_CONFIRM
+            elif screen.visible(frame, _BUY_CONFIRM):
+                confirm = _BUY_CONFIRM
+            if cancelled_confirm is not None and confirm != cancelled_confirm:
                 cancel_residual = False
+            if confirm is not None:
+                if cancel_residual and cancel_clicks < 3 and frame.captured_at - last_cancel >= 0.6:
+                    screen.key(frame, "post_press_key", KEY_BACK)
+                    cancelled_confirm = confirm
+                    cancel_clicks += 1
+                    last_cancel = time.monotonic()
                 continue
-            if not confirm and self._shop_button(screen, state, frame):
+            if self._shop_button(screen, state, frame):
                 return frame
-            if enter and time.monotonic() - last_entry >= 1.0:
+            if enter and frame.captured_at - last_entry >= 1.0:
                 entry = _find_box(context, "OCR_ShopHomeEntry", frame.image)
                 if entry is not None:
                     screen.click_box(frame, entry, dy=-35, min_y=20)
@@ -354,8 +368,27 @@ class SecretShopCore(CustomAction):
         return candidates.pop() if len(candidates) == 1 else None
 
     @staticmethod
-    def _buy_details(context, image, kind):
-        result = context.run_recognition("OCR_ShopBuyDetails", image)
+    def _has_gold_icon(context, image, price_box):
+        x, y, _, h = price_box
+        left, top = max(0, x - 90), max(0, y - 24)
+        roi = [left, top, x - left, h + 48]
+        if not roi[2]:
+            return False
+        for node in ("Find_ShopGoldIcon", "Find_LabRowGold"):
+            result = context.run_recognition(node, image, {node: {"recognition": {"param": {"roi": roi}}}})
+            if result and result.hit:
+                return True
+        return False
+
+    @staticmethod
+    def _buy_details(context, image, kind, *, strict=False):
+        node = "OCR_ShopBuyDetails"
+        if strict:
+            result = context.run_recognition(node, image, {node: {"recognition": {"param": {
+                "expected": r"圣约书签|神秘奖牌|\d{1,3}(?:[,，.\s]?\d{3})+|金币|天空石|生命之叶|友情点|征服点",
+            }}}})
+        else:
+            result = context.run_recognition(node, image)
         if result is None or not result.hit:
             return False
         _, name, price, _ = _KINDS[kind]
@@ -365,18 +398,48 @@ class SecretShopCore(CustomAction):
                 raise _ShopStop("手动停止")
             details.append(match.text)
         names = "\n".join(details)
+        if strict and re.search(r"天空石|生命之叶|友情点|征服点", names):
+            return False
         amounts = {_digits(value) for text in details for value in _PRICE.findall(text)}
-        return name in names and amounts == {price} and all(
+        if not (name in names and amounts == {price} and all(
             other_name == name or other_name not in names for _, other_name, _, _ in _KINDS.values()
+        )):
+            return False
+        return not strict or "金币" in names or any(
+            match.box is not None and _digits(match.text) == price
+            and SecretShopCore._has_gold_icon(context, image, match.box)
+            for match in result.filtered_results
         )
 
     def _dialog(self, screen, state, frame, point, kind):
         context = screen.context
         node = _BUY_CONFIRM if kind else _REFRESH_CONFIRM
+        cy = point[1] - state.offset_y
+
+        def recheck_entry(fresh):
+            nonlocal cy
+            if (screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_CONFIRM)
+                    or screen.visible(fresh, _DISPATCH)
+                    or screen.visible(fresh, "OCR_NetSystemErrorPopup")
+                    or screen.visible(fresh, "OCR_NetInGameDisconnect")):
+                return None
+            if kind is None:
+                box = self._shop_button(screen, state, fresh)
+                return box if box is not None and self._stones(context, fresh.image) == state.stones else None
+            if not self._shop_button(screen, state, fresh):
+                return None
+            target = self._buy_row(screen, state, fresh, kind, cy)
+            if target is not None:
+                cy = target[1] - state.offset_y
+                return (*target, 0, 0)
+
         for attempt in range(2 if kind else 1):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            screen.click_at(frame, *point)
+            sent = screen.dispatch_box(frame, (*point, 0, 0), reverify=recheck_entry)
+            if sent is ActionOutcome.DEFERRED:
+                raise _ShopStop("当前画面无法复核秘密商店入口")
+            clicked_at = screen.clock()
             last, saw_confirm = None, False
             for last in self._frames(screen):
                 if context.tasker.stopping:
@@ -402,22 +465,90 @@ class SecretShopCore(CustomAction):
                 return recovered, None, reentered
             if saw_confirm or last is None or not self._shop_button(screen, state, last):
                 raise _ShopStop("确认弹窗未通过商品或价格核验")
-            if kind and not attempt:
-                cy = point[1] - state.offset_y
-                if self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
+            if (kind and not attempt and sent is ActionOutcome.DISPATCHED
+                    and last.captured_at - clicked_at >= 1.8):
+                point = self._buy_row(screen, state, last, kind, cy, verify_price=False)
+                if point is None:
                     return last, None, False
+                cy = point[1] - state.offset_y
                 frame = last
+            else:
+                break
         raise _ShopStop("点击后未出现可核验的确认弹窗")
+
+    def _buy_row(self, screen, state, frame, kind, cy, *, verify_price=True):
+        context = screen.context
+        matches = [(cx, y) for (_, y), cx in self._targets(context, frame.image, (kind,)).items()
+                   if abs(y - cy) <= 20]
+        if len(matches) != 1:
+            return None
+        cx, y = matches[0]
+        x, tap_y = cx + state.offset_x, y + state.offset_y
+        if not (1450 <= x < 1870 and 90 <= tap_y < 1065) or self._sold(context, frame.image, y):
+            return None
+        if not verify_price:
+            return x, tap_y
+        price = _KINDS[kind][2]
+        top = max(0, y - 78)
+        crop = frame.image[top:y + 65, 1420:1890]
+        result = context.run_recognition("OCR_ShopRowPrice", crop)
+        match = result.best_result if result and result.hit else None
+        if match is None or match.box is None or _digits(match.text) != price:
+            return None
+        px, py, w, h = match.box
+        if not self._has_gold_icon(context, frame.image, (1420 + px, top + py, w, h)):
+            return None
+        if state.reserve:
+            balance = self._gold(context, frame.image)
+            if balance is None or balance - price < state.reserve:
+                return None
+        return x, tap_y
 
     def _present(self, context, frame, kind, cy):
         return any(abs(y - cy) <= 20 for _, y in self._targets(context, frame.image, (kind,)))
 
-    @staticmethod
-    def _send_confirm(screen, state, frame, box, label):
-        state.pending = label
-        try:
-            screen.click_box(frame, box)
-        except _ControllerActionFailed:
+    def _recheck_confirm(self, screen, frame, kind):
+        context, image = screen.context, frame.image
+        if any(screen.visible(frame, node) for node in (
+            _DISPATCH, "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
+            _REFRESH_CONFIRM if kind else _BUY_CONFIRM,
+        )):
+            return None
+        box = _find_box(context, _BUY_CONFIRM if kind else _REFRESH_CONFIRM, image)
+        if box is None:
+            return None
+        if kind:
+            return box if self._buy_details(context, image, kind, strict=True) else None
+        if not _check_visible(context, "OCR_ShopRefreshDetails", image):
+            return None
+        node = "OCR_ShopRefreshDetailsWide"
+        result = screen.recognize(frame, node, {node: {"recognition": {"param": {
+            "roi": [640, 310, 660, 470],
+            "expected": r"天空石|金币|生命之叶|叶子|圣约书签|神秘奖牌|^\s*\d+\s*$",
+        }}}})
+        words = [match.text.strip() for match in result.filtered_results] if result and result.hit else []
+        if (not any("天空石" in word for word in words)
+                or any(re.search(r"金币|生命之叶|叶子|圣约书签|神秘奖牌", word) for word in words)):
+            return None
+        amounts = {int(amount) for word in words for amount in re.findall(r"\d+", word)}
+        return box if amounts == {_STONE_COST} else None
+
+    def _send_confirm(self, screen, state, frame, box, label, kind=None):
+        outcome = screen.dispatch_box(
+            frame, box, reverify=lambda latest: self._recheck_confirm(screen, latest, kind),
+        )
+        if outcome is ActionOutcome.DEFERRED:
+            raise _ShopStop(f"当前画面无法复核{label}确认")
+        if kind:
+            _, name, price, units = _KINDS[kind]
+            operation = PendingOperation("秘密商店购买", name, "金币", units, price,
+                                         phase="等待货架核对")
+        else:
+            operation = PendingOperation("秘密商店刷新", label, "天空石", 1, _STONE_COST,
+                                         before=state.stones, phase="等待货架与余额核对")
+        state.pending = operation
+        if outcome is ActionOutcome.UNCERTAIN:
+            operation.evidence["确认发送"] = "结果未知"
             print(f"[SecretShop] {label}确认点击结果未知，等待核验")
 
     def _buy(self, screen, state, frame, kind, cx, cy, *, bottom):
@@ -427,7 +558,7 @@ class SecretShopCore(CustomAction):
         confirmation, box, reentered = self._dialog(screen, state, frame, point, kind)
         if box is None:
             return self._scroll(screen, state, confirmation, to_bottom=True) if reentered and bottom else confirmation
-        self._send_confirm(screen, state, confirmation, box, name)
+        self._send_confirm(screen, state, confirmation, box, name, kind)
         last, bought = None, False
         for last in self._frames(screen):
             if context.tasker.stopping:
@@ -449,7 +580,7 @@ class SecretShopCore(CustomAction):
         if bought or self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
             state.purchases[kind] += 1
             _notify(context, f"购入 {name} ×{unit}，金币 {price:,}")
-        state.pending = ""
+        state.pending = None
         return last
 
     def _scan(self, screen, state, frame, times, *, bottom=False):
@@ -591,7 +722,7 @@ class SecretShopCore(CustomAction):
             else:
                 self._send_confirm(screen, state, frame, box, "刷新")
                 frame, completed = self._refresh_receipt(screen, state, old_top, old_bottom, before)
-            state.pending = ""
+            state.pending = None
             if completed:
                 state.refreshes += 1
                 state.stones = before - _STONE_COST
@@ -626,14 +757,14 @@ class SecretShopCore(CustomAction):
                 return
             if screen.visible(frame, "HomeFlag"):
                 return
-            if time.monotonic() - clicked_at >= 0.8 and self._shop_button(screen, state, frame):
+            if frame.captured_at - clicked_at >= 0.8 and self._shop_button(screen, state, frame):
                 screen.click_at(frame, 60, 48)
                 clicked_at = time.monotonic()
         print("[SecretShop] 未识别到主页标记")
 
     def run(self, context, argv):
         param = _parse_param(argv.custom_action_param)
-        limit = max(0, int(param.get("max_refresh", 100)))
+        limit = max(0, int(param.get("max_refresh", 1)))
         interval = 1 if limit <= 10 else max(1, int(param.get("progress_interval", 5)))
         reserve = _option(context, param, "SecretShopGoldReserveConfig", "min_gold_reserve", 0)
         if not re.fullmatch(r"[0-9]{1,12}", str(reserve)):
@@ -696,7 +827,7 @@ class SecretShopCore(CustomAction):
               + f" / 平均单轮 {sum(totals.values()) / (state.refreshes + 1):.2f}s（含末轮扫描）")
         covenant, mystic = state.purchases["covenant"], state.purchases["mystic"]
         gold = covenant * _KINDS["covenant"][2] + mystic * _KINDS["mystic"][2]
-        pending = f" | {state.pending}确认已发送，结果待核查" if state.pending else ""
+        pending = f" | {state.pending.log()}" if state.pending else ""
         _notify(context, f"{status} | 用时 {elapsed:.2f}s | 已核实刷新 {state.refreshes}/{limit} 次，"
                 f"耗石 {state.refreshes * _STONE_COST} | 圣约 {covenant} 笔 / {covenant * 5} 个，"
                 f"神秘 {mystic} 笔 / {mystic * 50} 个 | 已入账金币 {gold:,}{pending}",

@@ -7,7 +7,7 @@ from maa.context import Context
 
 from auto_battle import AutoBattleGuard
 from my_action import KEY_BACK, NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
-from weak_net import FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
+from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
 
 class BattleError(RuntimeError):
@@ -52,10 +52,25 @@ def parse_strict_param(raw_param) -> dict:
             parsed = json.loads(text)
         except json.JSONDecodeError as error:
             raise ValueError(f"custom_action_param 不是合法 JSON：{error.msg}") from error
+        if parsed is None:
+            return {}
         if not isinstance(parsed, dict):
             raise ValueError("custom_action_param 必须为 JSON 对象")
         return parsed
     raise ValueError("custom_action_param 必须为 JSON 对象")
+
+
+def merge_config_attach(context, param: dict, config_nodes: tuple[str, ...]) -> dict:
+    """将各独立配置节点的 attach 字段作为默认值合并进 param（显式 param 优先）。"""
+    merged = {}
+    if context is not None and hasattr(context, "get_node_data"):
+        for node in config_nodes:
+            data = context.get_node_data(node)
+            attach = data.get("attach") if isinstance(data, dict) else None
+            if isinstance(attach, dict):
+                merged.update(attach)
+    merged.update(param)
+    return merged
 
 
 def int_param(value, name: str, minimum: int) -> int:
@@ -83,11 +98,10 @@ class BattleOptions:
     max_runs: int
     refill_mode: str
     stop_on_full_bag: bool
-    pet_repeat: bool
 
     @classmethod
     def from_param(cls, param: dict):
-        max_runs = int_param(param.get("max_runs", 10), "max_runs", 0)
+        max_runs = int_param(param.get("max_runs", 1), "max_runs", 0)
         refill_mode = str(param.get("refill_mode", "none")).strip().lower()
         if refill_mode not in ("none", "leif", "skystone"):
             raise ValueError("refill_mode 必须为 none、leif 或 skystone")
@@ -96,7 +110,6 @@ class BattleOptions:
             max_runs or 100,
             refill_mode,
             bool_param(param.get("stop_on_full_bag", True), "stop_on_full_bag"),
-            bool_param(param.get("pet_repeat", False), "pet_repeat"),
         )
 
 
@@ -106,13 +119,15 @@ class BattleSession:
     recovery_miss_seconds = 1.2
     allow_pending_recovery = False
 
-    def __init__(self, context: Context):
+    def __init__(self, context: Context, *, clock=None):
         self.context = context
-        self.screen = FrameSession(context, BattleError)
-        self.recovery_gate = RecoveryGate(clock=time.monotonic, miss_seconds=self.recovery_miss_seconds)
+        self._matches = {}
+        session_clock = (lambda: time.monotonic()) if clock is None else clock
+        self.screen = FrameSession(context, BattleError, clock=session_clock, on_capture=self._matches.clear)
+        self.clock = self.screen.clock
+        self.recovery_gate = RecoveryGate(clock=self.clock, miss_seconds=self.recovery_miss_seconds)
         self.recovery_status = RecoveryStatus.OK
         self.pending = None
-        self._matches = {}
         self.capture_misses = 0
 
     @property
@@ -126,22 +141,52 @@ class BattleSession:
             raise BattleError("任务已停止")
 
     def sleep(self, seconds: float):
-        deadline = time.monotonic() + seconds
+        deadline = self.clock() + seconds
         while True:
             self.check_stopping()
-            remaining = deadline - time.monotonic()
+            remaining = deadline - self.clock()
             if remaining <= 0:
                 return
             time.sleep(min(0.2, remaining))
 
+    def _has_pipeline_node(self, node):
+        return hasattr(self.context, "get_node_data") and self.context.get_node_data(node) is not None
+
     def recognize(self, node, image, override=None):
         self.check_stopping()
-        if override is not None or node not in self._matches:
+        if not self.screen.is_current(image):
+            return None
+        if override is not None:
             result = self.screen.recognize(image, node, override)
-            result = result if result and result.hit else None
-            if override is not None:
-                return result
-            self._matches[node] = result
+            return result if result and result.hit else None
+        if node not in self._matches:
+            if node == "OCR_BattleSettlement":
+                result = (
+                    self.recognize("OCR_BattleRetry", image)
+                    or self.recognize("OCR_BattleGoLobby", image)
+                    or (
+                        self.recognize("OCR_BattleResultTitle", image)
+                        and self.recognize("OCR_BattleResultConfirm", image)
+                    )
+                )
+                if not result and not self._has_pipeline_node(node):
+                    raw = self.screen.recognize(image, node)
+                    result = raw if raw and raw.hit else None
+            elif node == "Find_BattleInProgress":
+                result = (
+                    self.recognize("Find_BattlePauseIcon", image)
+                    or self.recognize("Find_BattleFieldIcon", image)
+                    or self.recognize("OCR_BattleWaveCounter", image)
+                    or self.recognize("OCR_BattleFieldText", image)
+                )
+                if not result and not self._has_pipeline_node(node):
+                    raw = self.screen.recognize(image, node)
+                    result = raw if raw and raw.hit else None
+            else:
+                raw = self.screen.recognize(image, node)
+                result = raw if raw and raw.hit else None
+            if self.screen.is_current(image):
+                self._matches[node] = result
         return self._matches[node] if self.screen.is_current(image) else None
 
     def scroll_types(self, image, *, down, duration):
@@ -150,29 +195,55 @@ class BattleSession:
             raise BattleError("列表滑动失败、画面已失效或任务已停止")
 
     def click(self, node, image):
-        result = self.recognize(node, image)
-        if result is None or result.box is None:
-            return False
-        self.screen.click_box(image, result.box)
-        return True
+        return self.sent(self.dispatch_click(node, image))
+
+    @staticmethod
+    def sent(outcome):
+        if outcome is ActionOutcome.UNCERTAIN:
+            raise BattleError("控制器点击或按键结果不明")
+        return outcome is ActionOutcome.DISPATCHED
+
+    def dispatch_click(self, node, image, *, allowed=None, refresh=False, dy=0):
+        def find_button(check):
+            return self.recognize(node, check)
+
+        return self.dispatch_result(
+            image, None if refresh else find_button(image), find_button,
+            allowed=allowed, refresh=refresh, dy=dy,
+        )
+
+    def dispatch_result(self, image, result, find_button, *, allowed=None, refresh=False, dy=0):
+        def reverify(check):
+            if allowed is None or allowed(check):
+                match = find_button(check)
+                return match.box if match else None
+
+        box = result.box if result else None
+        if box is None and not refresh:
+            return ActionOutcome.DEFERRED
+        return self.screen.dispatch_box(image, box, reverify=reverify, refresh=refresh, dy=dy)
 
     def battle_visible(self, image):
         return self.recognize("Find_BattlePauseIcon", image) or self.recognize("Find_BattleInProgress", image)
 
-    def frame(self, *expected):
+    def _capture_frame(self):
         self.check_stopping()
         try:
             frame = self.screen.capture()
         except RuntimeError:
             frame = None
-        self._matches.clear()
         if frame is None or frame.image is None:
             self.capture_misses += 1
             if self.capture_misses >= 5:
                 raise BattleError("连续截图失败")
             return None
         self.capture_misses = 0
+        return frame
 
+    def frame(self, *expected):
+        frame = self._capture_frame()
+        if frame is None:
+            return None
         # 补体确认发出后仅收集证据；普通副本未决开战仅收集证据，允许子类按需在未决态触发失配恢复。
         if self.pending is not None:
             if not self.allow_pending_recovery or self.pending.kind == "补体":
@@ -202,16 +273,18 @@ class BattleSession:
                 self.recovery_status = status
                 self.screen.invalidate()
 
-    def frames(self, seconds, interval=0.6, *, expected=()):
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
+    def frames(self, seconds, interval=0.6, *, expected=(), allow_overrun=False):
+        deadline = self.clock() + seconds
+        while self.clock() < deadline:
             self.check_stopping()
-            image = self.frame(*expected)
-            if image is not None and time.monotonic() < deadline:
+            current_expected = expected() if callable(expected) else expected
+            image = self.frame(*current_expected)
+            if image is not None and (allow_overrun or self.clock() < deadline):
                 yield image
-            remaining = deadline - time.monotonic()
+            remaining = deadline - self.clock()
             if remaining > 0:
-                self.sleep(min(interval, remaining))
+                step = interval() if callable(interval) else interval
+                self.sleep(min(step, remaining))
 
     def return_home(self):
         if not self.can_return_home:
@@ -222,59 +295,88 @@ class BattleSession:
             return True
 
     def _return_home(self):
-        # 每次按键后先等待上一层载入，再按下一次。
-        for _ in range(7):
-            if self.context.tasker.stopping:
-                return False
-            image = next(self.frames(4, expected=("HomeFlag",)), None)
-            if image is None:
-                continue
-            if self.recognize("HomeFlag", image):
-                return True
-            if self._dismiss_on_exit(image):
-                self.sleep(0.6)
-            elif self.recovery_gate.misses >= self.recovery_gate.threshold:
-                self.screen.key(image, "post_click_key", KEY_BACK)
-                self.sleep(0.6)
-            for check in self.frames(2.5, expected=("HomeFlag",)):
-                if self.context.tasker.stopping:
-                    return False
-                if self.recognize("HomeFlag", check):
+        actions = 0
+        last_action = float("-inf")
+        recover_after = float("inf")
+        deadline = self.clock() + 30
+        while not self.context.tasker.stopping and self.clock() < deadline:
+            # 正常返回的前三次操作只轮询主页，仍未到达时启用弱网恢复。
+            if self.clock() >= recover_after:
+                image = self.frame("HomeFlag")
+            else:
+                image = self._capture_frame()
+            if image is not None:
+                if self.recognize("HomeFlag", image):
                     return True
+                if image.captured_at - last_action >= 1.2:
+                    if actions >= 7:
+                        return False
+                    outcome = self._dismiss_on_exit(image)
+                    if outcome is None:
+                        outcome = self.screen.dispatch_key(
+                            image, "post_click_key", KEY_BACK,
+                            reverify=lambda check: not self.recognize("HomeFlag", check)
+                            and self._exit_dialog(check) is None,
+                        )
+                    if self.sent(outcome):
+                        actions += 1
+                        last_action = self.clock()
+                        if actions == 3:
+                            recover_after = last_action + 1.2
+            self.sleep(0.25)
         return False
 
-    def _dismiss_on_exit(self, image):
-        for dialog, button in (
-            ("OCR_BattleSpendDialog", "OCR_BattlePopupCancel"),
-            ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
-            ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
-            ("OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"),
-            ("OCR_BattleClearBanner", "OCR_BattleClearBanner"),
-            ("OCR_BattleGoLobby", "OCR_BattleGoLobby"),
-            ("OCR_BattleSettlement", "OCR_BattleResultConfirm"),
-            ("OCR_BattleExitPopup", "OCR_BattleExitConfirm"),
-        ):
+    EXIT_DIALOGS = (
+        ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
+        ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
+        ("OCR_AccountRankUp", "OCR_AccountRankUp"),
+        ("OCR_BattleClearBanner", "OCR_BattleClearBanner"),
+        ("OCR_BattleGoLobby", "OCR_BattleGoLobby"),
+        ("OCR_BattleSettlement", "OCR_BattleResultConfirm"),
+        ("OCR_BattleExitPopup", "OCR_BattleExitConfirm"),
+    )
+
+    def _exit_dialog(self, image):
+        for dialog, button in self.EXIT_DIALOGS:
             if self.context.tasker.stopping:
                 raise BattleError("任务已停止")
             if self.recognize(dialog, image):
-                return self.click(button, image)
-        return False
+                return dialog, button
+        return None
+
+    def _dismiss_on_exit(self, image):
+        popup = self._exit_dialog(image)
+        if popup is not None:
+            dialog, button = popup
+            return self.dispatch_click(button, image, allowed=lambda check: self.recognize(dialog, check))
+        return None
 
 
 class RepeatedBattle:
     """调用方负责确认关卡和队伍准备页，底座负责开战、计数与结算。"""
 
+    round_timeout_per_run = 600
+    refill_extend_seconds = 600
+    settlement_extend_seconds = 60
+    max_extra_timeout = 600
+
     def __init__(self, session: BattleSession, options: BattleOptions):
         self.ui = session
         self.options = options
         self.completed = 0
+        self._start_node = None
+        self._reverify_start = None
+        self._retry_prepare_nodes = ()
+        self._round_won = False
+        self._round_returned = False
         self._next_debit_check = 0.0
         self._auto_recovery_count = 0
 
-    def run(self, prepare, start_node, returned_node):
+    def run(self, prepare, start_node, returned_node, *, retry_prepare_nodes=(), reverify_start=None):
         """prepare 返回已验证的准备页截图，returned_node 识别离开结算后的页面。"""
+        self._reverify_start = reverify_start
         try:
-            self._run(prepare, start_node, returned_node)
+            self._run(prepare, start_node, returned_node, retry_prepare_nodes)
         except BattleStopped as stopped:
             if self.ui.pending is not None:
                 raise BattleError("仍有未决操作，无法确认战斗已停止") from stopped
@@ -283,64 +385,79 @@ class RepeatedBattle:
             if self.ui.pending is not None:
                 print(self.ui.pending.log())
 
-    def _run(self, prepare, start_node, returned_node):
-        retry_image = None
+    def _run(self, prepare, start_node, returned_node, retry_prepare_nodes=()):
+        self._start_node = start_node
+        self._retry_prepare_nodes = tuple(retry_prepare_nodes)
+        retry_intent = None
+        retry_returns = 0
+        deferred_until = None
         while self.completed < self.options.max_runs:
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
-            if retry_image is None:
+            if retry_intent is None:
                 image = prepare()
-                pet_limit, image = self._configure_pet(image, self.options.max_runs - self.completed)
                 launch_node = start_node
             else:
-                image = retry_image
-                pet_limit = 0
-                launch_node = "OCR_BattleRetry"
+                launch_node, image = retry_intent
 
-            self._launch(launch_node, image)
+            self._round_won = False
+            self._round_returned = False
+            if self._launch(launch_node, image) is ActionOutcome.DEFERRED:
+                if deferred_until is None:
+                    deferred_until = self.ui.clock() + 12
+                elif self.ui.clock() >= deferred_until:
+                    raise BattleError("未能复核开战按钮")
+                self.ui.sleep(0.25)
+                continue
+            deferred_until = None
             try:
-                count, result_image = self._wait_round(launch_node, pet_limit)
+                count, result_image = self._wait_round(launch_node, returned_node)
             except BattleStopped as stopped:
                 if stopped.completed > 0:
                     self.completed += stopped.completed
                     print(f"[Battle] 中断前已确认结算 {self.completed}/{self.options.max_runs} 场")
                 raise
+            if count is None:
+                retry_returns += 1
+                if retry_returns >= 3:
+                    raise BattleError("连续多次点击重新进行后均返回准备战斗页，停止连刷")
+                retry_intent = None
+                continue
             self.completed += count
             print(f"[Battle] 已确认结算 {self.completed}/{self.options.max_runs} 场")
-            if count == 0:
-                raise BattleStopped("宠物重复战斗结束，本批次未完成战斗")
 
-            retry_image = None
-            if not pet_limit and self.completed < self.options.max_runs:
+            # 重新开战后再次战败，仍可能延续同一串回退。
+            if self._round_won or launch_node == "OCR_BattleRetry":
+                retry_returns = 0
+            retry_intent = None
+            if self._round_returned:
+                retry_returns = 0
+                continue
+            if self.completed < self.options.max_runs:
                 if self.ui.recognize("OCR_BattleRetry", result_image):
-                    retry_image = result_image
+                    # 保存分辨本轮按钮所用的帧，实际发送前仍需通过帧门禁。
+                    retry_intent = "OCR_BattleRetry", result_image
                     continue
+            retry_returns = 0
             self._finish_settlement(returned_node)
-
-    def _wait_for(self, node):
-        for image in self.ui.frames(10, expected=(node,)):
-            if self.ui.context.tasker.stopping:
-                raise BattleError("任务已停止")
-            if self.ui.recognize(node, image):
-                return image
-        raise BattleError(f"等待界面超时：{node}")
 
     def _launch(self, node, image):
         if self.ui.pending is not None:
             raise BattleError("上一次开战结果未核实")
-        stamina = self._read_stamina(image) if node != "OCR_RiftResume" else None
+        refresh = node == "OCR_BattleRetry" and not self.ui.screen.is_current(image)
+        stamina = self._read_stamina(image) if not refresh and node != "OCR_RiftResume" else None
         operation = PendingOperation("开战", target=node, before=stamina, phase="等待战斗")
+        allowed = self._reverify_start if node == self._start_node else None
+        outcome = self.ui.dispatch_click(node, image, refresh=refresh, allowed=allowed)
+        if outcome is ActionOutcome.DEFERRED:
+            return outcome
         self.ui.pending = operation
-        self._next_debit_check = time.monotonic()
-        try:
-            clicked = self.ui.click(node, image)
-        except BattleError as error:
-            operation.evidence["发送失败"] = str(error)
-            return
-        if not clicked:
-            self._resolve_pending(OperationStatus.NOT_EXECUTED, "按钮未命中")
-            raise BattleError("未能识别开战按钮")
-        operation.evidence["发送成功"] = True
+        self._next_debit_check = self.ui.clock()
+        if outcome is ActionOutcome.DISPATCHED:
+            operation.evidence["发送成功"] = True
+        else:
+            operation.evidence["发送失败"] = "开战发送结果未知"
+        return outcome
 
     def _resolve_pending(self, status, evidence):
         if self.ui.pending is not None:
@@ -381,6 +498,29 @@ class RepeatedBattle:
         values = [int(value) for value in re.findall(r"\d+", text)]
         return values[0], values[1] if len(values) == 2 else None
 
+    def _read_launch_resource(self, image):
+        # 读取开战按钮旁的“消耗/持有”读数（普通副本如 8/4，异界之隙如 1/0）。
+        text = self._battle_ocr(image, [1430, 940, 180, 90], r"^\d{1,4}\s*[/／]\s*\d{1,5}$")
+        if not text:
+            return None
+        values = [int(value) for value in re.findall(r"\d+", text)]
+        return (values[0], values[1]) if len(values) == 2 else None
+
+    def _read_refill_balance(self, image, suffix):
+        roi = [570, 495, 340, 175] if suffix == "Leif" else [1000, 495, 340, 175]
+        text = self._battle_ocr(image, roi, r"^持有\s*[:：]\s*\d{1,7}$")
+        if not text:
+            return None
+        match = re.search(r"\d+", text)
+        return int(match.group()) if match else None
+
+    def _read_top_skystone(self, image):
+        text = self._battle_ocr(image, [1260, 15, 220, 60], r"^\d{1,3}(?:,\d{3})*$|^\d{1,7}$")
+        if not text:
+            return None
+        digits = text.replace(",", "")
+        return int(digits) if digits.isdigit() else None
+
     def _battle_ocr(self, image, roi, expected):
         node = "OCR_BattleStaminaPopup"
         result = self.ui.recognize(node, image, {
@@ -388,134 +528,131 @@ class RepeatedBattle:
         })
         return getattr(result.best_result, "text", "").strip() if result else ""
 
-    def _configure_pet(self, image, remaining):
-        on = self.ui.recognize("OCR_BattlePetOn", image)
-        off = self.ui.recognize("OCR_BattlePetOff", image)
-        if not self.options.pet_repeat:
-            if on and not off:
-                image = self._toggle_pet("OCR_BattlePetOn", "OCR_BattlePetOff", image)
-            return 0, image
-        if not on and not off:
-            print("[Battle] 当前界面未检测到常驻宠物连刷开关，由脚本逐场结算")
-            return 0, image
-        if bool(on) == bool(off):
-            print("[Battle] 无法唯一确认宠物连刷开关状态，由脚本逐场结算")
-            return 0, image
-        if off:
-            image = self._toggle_pet("OCR_BattlePetOff", "OCR_BattlePetOn", image)
-        limit = self._read_pet_count("OCR_BattlePetLimit", image)
-        if limit is not None and 1 <= limit <= min(30, remaining):
-            return limit, image
-        print("[Battle] 宠物批次上限无法验证或超过剩余场次，由脚本逐场结算")
-        image = self._toggle_pet("OCR_BattlePetOn", "OCR_BattlePetOff", image)
-        return 0, image
+    def _click_round_prompt(self, image, button, clicks, *, scene=None):
+        count, last_click = clicks.get(button, (0, float("-inf")))
+        if count >= 3 or image.captured_at - last_click < 0.6:
+            return False
+        allowed = (lambda check: self.ui.recognize(scene, check)) if scene else None
+        if self.ui.sent(self.ui.dispatch_click(button, image, allowed=allowed)):
+            clicks[button] = count + 1, self.ui.clock()
+            return True
+        return False
 
-    def _toggle_pet(self, current, target, image):
-        if not self.ui.click(current, image):
-            raise BattleError("未能点击宠物重复战斗开关")
-        self.ui.sleep(0.6)
-        return self._wait_for(target)
+    def _click_rank_up(self, image, clicks):
+        count, last_click = clicks.get("OCR_AccountRankUp", (0, float("-inf")))
+        if count < 10 and image.captured_at - last_click >= 0.8 and self.ui.click("OCR_AccountRankUp", image):
+            clicks["OCR_AccountRankUp"] = count + 1, self.ui.clock()
+            return True
+        return False
 
-    def _read_pet_count(self, node, image):
-        result = self.ui.recognize(node, image)
-        if result:
-            text = getattr(result.best_result, "text", "")
-            match = re.search(r"\d+", text)
-            if match:
-                return int(match.group())
-        return None
-
-    def _wait_popup_dismissed(self, popup_node, timeout=3.5):
+    def _close_round_popup(self, image, popup_node, button):
+        clicks = {}
+        self._click_round_prompt(image, button, clicks, scene=popup_node)
         clear_frames = 0
-        self.ui.sleep(0.6)
-        for check in self.ui.frames(timeout, interval=0.5, expected=(popup_node,)):
+        for check in self.ui.frames(3.5, interval=0.5, expected=(popup_node,)):
+            self.ui.check_stopping()
             if not self.ui.recognize(popup_node, check):
                 clear_frames += 1
                 if clear_frames >= 2:
                     return True
             else:
                 clear_frames = 0
+                self._click_round_prompt(check, button, clicks, scene=popup_node)
         return False
 
-    def _collect_pet_stop_count(self, pet_limit, reason):
-        """宠物批刷被弹窗中断后，短时等待宠物汇总弹窗以保留已完成场次。"""
-        self.ui.sleep(0.8)
-        for check in self.ui.frames(12, interval=0.8, expected=("OCR_BattlePetFinished", "HomeFlag")):
-            if self.ui.recognize("OCR_BattlePetFinished", check):
-                count = self._read_pet_count("OCR_BattlePetCompletedCount", check)
-                self.ui.click("OCR_BattlePetFinishConfirm", check)
-                if count is not None and 0 <= count <= pet_limit:
-                    raise BattleStopped(reason, completed=count)
-                raise BattleError(f"{reason}，但宠物已完成场次无法核对")
-            if self.ui.recognize("HomeFlag", check):
-                break
-        raise BattleStopped(reason, completed=0)
-
-    def _wait_round(self, launch_node, pet_limit):
+    def _wait_round(self, launch_node, returned_node):
         in_battle = False
+        settlement_seen = False
+        next_overlay_check = 0.0
         auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
         resume_launch = False
         resume_frames = 0
-        clear_click_at = float("-inf")
-        reward_confirm_at = float("-inf")
-        launch_deadline = time.monotonic() + 45
-        expected = ("Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
-                    "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_BattleStaminaPopup",
-                    "OCR_BattleBagFull", "OCR_BattleClearBanner")
-        for image in self.ui.frames(45 + 300 * max(1, pet_limit), interval=1.0, expected=expected):
+        retry_prepare_frames = 0
+        retry_prepare_nodes = (
+            (self._start_node, *self._retry_prepare_nodes)
+            if launch_node == "OCR_BattleRetry"
+            else ()
+        )
+        prompt_clicks = {}
+        started_at = time.monotonic()
+        launch_deadline = started_at + 45
+        base_timeout = 45 + self.round_timeout_per_run
+        hard_timeout = base_timeout + self.max_extra_timeout
+        round_deadline = started_at + base_timeout
+        hard_deadline = started_at + hard_timeout
+        expected = [
+            "Find_BattlePauseIcon", "Find_BattleInProgress",
+            "OCR_BattleSettlement", "OCR_BattleStaminaPopup",
+            "OCR_BattleBagFull", "OCR_BattleClearBanner", "OCR_AccountRankUp",
+        ]
+        expected.extend(retry_prepare_nodes)
+        stable_battle = False
+
+        def current_expected():
+            if resume_launch:
+                return (launch_node, *expected)
+            if not in_battle and launch_node != "OCR_BattleRetry":
+                return (
+                    "Find_BattlePauseIcon", "Find_BattleInProgress",
+                    "OCR_BattleStaminaPopup", "OCR_BattleBagFull",
+                    *retry_prepare_nodes,
+                )
+            return tuple(expected)
+
+        for image in self.ui.frames(
+            hard_timeout,
+            interval=lambda: 1.0 if stable_battle else 0.35,
+            expected=current_expected,
+        ):
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
             now = time.monotonic()
+            if now >= round_deadline:
+                break
+            pause_visible = bool(self.ui.recognize("Find_BattlePauseIcon", image))
+            stable_battle = in_battle and pause_visible and self.ui.pending is None and not settlement_seen
             if not in_battle and now >= launch_deadline:
                 self._check_launch_debit(image)
                 raise BattleError("开战后未看到新战斗或结算")
-            if self.ui.recognize("HomeFlag", image):
+            if not stable_battle and self.ui.recognize("HomeFlag", image):
                 raise BattleError("战斗中已返回主页，场次无法核对")
 
-            if self.ui.recognize("OCR_BattleBagFull", image):
+            if not stable_battle and self.ui.recognize("OCR_BattleBagFull", image):
+                retry_prepare_frames = 0
                 auto_battle.interrupt()
                 self._launch_blocked(image, "背包已满")
-                dismissed = not bag_dismissed and self.ui.click("OCR_BattleBagDismiss", image)
-                if self.options.stop_on_full_bag:
-                    if pet_limit and in_battle:
-                        self._collect_pet_stop_count(pet_limit, "装备或英雄背包已满")
-                    raise BattleStopped("装备或英雄背包已满")
-                if not dismissed or not self._wait_popup_dismissed("OCR_BattleBagFull"):
-                    if pet_limit and in_battle:
-                        self._collect_pet_stop_count(pet_limit, "装备或英雄背包已满")
+                dismissed = not bag_dismissed and self._close_round_popup(
+                    image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
+                )
+                if self.options.stop_on_full_bag or not dismissed:
                     raise BattleStopped("装备或英雄背包已满")
                 bag_dismissed = True
                 resume_launch = not in_battle
+                round_deadline = min(hard_deadline, max(round_deadline, time.monotonic() + self.refill_extend_seconds))
                 continue
 
-            if self.ui.recognize("OCR_BattleSpendDialog", image):
-                raise BattleError("出现未经当前补体流程确认的消费弹窗")
-            if self.ui.recognize("OCR_BattleStaminaPopup", image):
+            if not stable_battle and self.ui.recognize("OCR_BattleStaminaPopup", image):
+                retry_prepare_frames = 0
                 auto_battle.interrupt()
-                before_stamina = self._launch_blocked(image, "体力不足")
+                before_stamina = self._launch_blocked(image, "资源不足")
                 if in_battle or refilled or self.options.refill_mode == "none":
-                    self.ui.click("OCR_BattlePopupCancel", image)
-                    if pet_limit and in_battle:
-                        self._collect_pet_stop_count(pet_limit, "体力不足，停止连刷")
-                    raise BattleStopped("体力不足，停止连刷")
+                    self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
+                    raise BattleStopped("行动力或光谱核心不足，停止连刷")
                 entered_battle = self._refill(image, launch_node, before_stamina)
+                if entered_battle is None:
+                    continue
                 refilled = True
                 resume_launch = not entered_battle
                 if entered_battle:
                     in_battle = True
-                launch_deadline = time.monotonic() + 45
+                refill_now = time.monotonic()
+                launch_deadline = refill_now + 45
+                round_deadline = min(hard_deadline, max(round_deadline, refill_now + self.refill_extend_seconds))
                 continue
 
-            if self.ui.recognize("OCR_BattlePetFinished", image):
-                count = self._read_pet_count("OCR_BattlePetCompletedCount", image)
-                if not pet_limit or count is None or not 0 <= count <= pet_limit:
-                    raise BattleError("宠物结算场次无法核对")
-                self._resolve_pending(OperationStatus.CONFIRMED, "宠物批次结算")
-                return count, None
-
-            if not in_battle and not pet_limit and self.ui.pending is not None:
+            if not in_battle and self.ui.pending is not None:
                 if (self.ui.recognize("OCR_BattleResultTitle", image)
                         and not (self.ui.recognize("OCR_BattleRetry", image)
                                  or self.ui.recognize("OCR_BattleGoLobby", image))
@@ -523,42 +660,79 @@ class RepeatedBattle:
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入新一轮奖励结算")
                     in_battle = True
 
-            # 战斗结束过场 CLEAR 画面需点击推进至结算页。
-            if in_battle and not pet_limit and self.ui.recognize("OCR_BattleClearBanner", image):
-                auto_battle.interrupt()
-                if now - clear_click_at >= 2.0:
-                    self.ui.click("OCR_BattleClearBanner", image)
-                    clear_click_at = now
-                continue
-
-            # 结算第二屏（含「重新进行」或「大厅」）：确认本场完成并返回。
-            if in_battle and not pet_limit:
-                if self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
+            # 暗化结算层有时仍能识别到暂停图标，定期检查结算横幅和按钮。
+            if in_battle and (not stable_battle or now >= next_overlay_check):
+                next_overlay_check = now + 2.5
+                prompt = None
+                banner = self.ui.recognize("OCR_BattleClearBanner", image)
+                if banner:
+                    label = getattr(banner.best_result, "text", "").upper().split()
+                    self._round_won |= "".join(label) in ("CLEAR", "VICTORY", "胜利")
+                    auto_battle.interrupt()
+                    prompt = "OCR_BattleClearBanner"
+                elif self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image):
                     return 1, image
-                # 结算第一屏（获得的道具 + 确认）：点击确认推进到操作选择页。
-                if self.ui.recognize("OCR_BattleResultTitle", image) and self.ui.recognize("OCR_BattleResultConfirm", image):
-                    if now - reward_confirm_at >= 2.0:
-                        self.ui.click("OCR_BattleResultConfirm", image)
-                        reward_confirm_at = now
+                elif (self.ui.recognize("OCR_BattleResultTitle", image)
+                      and self.ui.recognize("OCR_BattleResultConfirm", image)):
+                    prompt = "OCR_BattleResultConfirm"
+                if prompt:
+                    if not settlement_seen:
+                        # 看到结算后才将回流页加入后续帧的弱网判定。
+                        settlement_seen = True
+                        expected.append(returned_node)
+                    round_deadline = min(hard_deadline, max(round_deadline, now + self.settlement_extend_seconds))
+                    scene = "OCR_BattleResultTitle" if prompt == "OCR_BattleResultConfirm" else None
+                    self._click_round_prompt(image, prompt, prompt_clicks, scene=scene)
                     continue
 
+            if stable_battle:
+                self._step_auto_battle(auto_battle, image, battle_ready=True, battle_ending=False)
+                continue
+
             settled = self.ui.recognize("OCR_BattleSettlement", image)
+            if (in_battle and settlement_seen and not settled
+                    and not self.ui.battle_visible(image) and self.ui.recognize(returned_node, image)):
+                self._round_returned = True
+                return 1, image
             field = (not settled and not (self.ui.pending and self.ui.recognize(launch_node, image))
                      and self.ui.battle_visible(image))
-            if field or (pet_limit and self.ui.recognize("OCR_BattlePetProgress", image)):
+            if field:
                 self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗")
                 in_battle = True
                 resume_launch = False
                 self._step_auto_battle(auto_battle, image, battle_ready=field, battle_ending=settled)
                 continue
+            if in_battle and self.ui.recognize("OCR_AccountRankUp", image):
+                auto_battle.interrupt()
+                round_deadline = min(hard_deadline, max(round_deadline, now + self.settlement_extend_seconds))
+                self._click_rank_up(image, prompt_clicks)
+                continue
             self._step_auto_battle(auto_battle, image, battle_ready=False, battle_ending=settled)
 
             self._sample_launch_debit(image, now)
+            if (retry_prepare_nodes and not in_battle and not settled
+                    and not self.ui.recognize("OCR_BattleRetry", image)
+                    and any(self.ui.recognize(node, image) for node in retry_prepare_nodes)):
+                retry_prepare_frames += 1
+                if retry_prepare_frames >= 2:
+                    self._check_launch_debit(image)
+                    operation = self.ui.pending
+                    evidence = "重新进行返回准备页"
+                    if (operation is None or not operation.evidence.get("发送成功")
+                            or "扣体后" in operation.evidence):
+                        if operation is not None:
+                            operation.evidence["界面"] = evidence
+                        raise BattleError("重新进行返回准备页，开战结果无法核实")
+                    self._resolve_pending(OperationStatus.NOT_EXECUTED, evidence)
+                    return None, image
+            else:
+                retry_prepare_frames = 0
             if resume_launch and self.ui.recognize(launch_node, image):
                 resume_frames += 1
-                if resume_frames < 2:
+                if resume_frames < 2 and not refilled:
                     continue
-                self._launch(launch_node, image)
+                if self._launch(launch_node, image) is ActionOutcome.DEFERRED:
+                    continue
                 resume_launch = False
                 resume_frames = 0
                 launch_deadline = time.monotonic() + 45
@@ -574,62 +748,92 @@ class RepeatedBattle:
         if guard.confirmed_on:
             return
 
-        def find_off_box(_image):
-            result = self.ui.recognize("Find_BattleAutoOff", frame)
+        def off_box(check):
+            result = self.ui.recognize("Find_BattleAutoOff", check)
             return result.box if result is not None else None
 
         guard.step(
             frame.image, battle_ready=battle_ready, battle_ending=battle_ending,
-            find_off_box=find_off_box, click_box=lambda box: self.ui.screen.click_box(frame, box),
+            find_off_box=lambda _: off_box(frame),
+            click_box=lambda box: self.ui.screen.dispatch_box(frame, box, reverify=off_box),
             is_stopping=lambda: self.ui.context.tasker.stopping,
+            captured_at=frame.captured_at, clock=self.ui.clock,
         )
 
     def _refill(self, image, launch_node, before_stamina=None):
         suffix = "Leif" if self.options.refill_mode == "leif" else "Skystone"
-        before_stamina = self._read_stamina(image) or before_stamina
-        currency_label = "生命之叶|叶子" if suffix == "Leif" else "天空石"
-        balance_pattern = rf"^(?:持有|剩余)\s*(?:{currency_label})\s*[:：]?\s*\d{{1,7}}$"
-        entry = self.ui.recognize(f"OCR_BattleRefill{suffix}", image)
-        if entry is None or entry.box is None:
-            self.ui.click("OCR_BattlePopupCancel", image)
+        card_node = f"Find_BattleRefill{suffix}"
+        card = self.ui.recognize(card_node, image)
+        if card is None or card.box is None:
+            self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
             raise BattleStopped("找不到指定货币的补体入口")
-        operation = PendingOperation("补体", currency=self.options.refill_mode,
-                                     before={"体力": before_stamina}, phase="等待补体确认弹窗")
-        self.ui.pending = operation
-        try:
-            self.ui.screen.click_box(image, entry.box)
-        except BattleError as error:
-            operation.evidence["发送失败"] = str(error)
-            raise BattleError("补体入口发送失败，交易未决") from error
 
-        self.ui.sleep(0.8)
-        for check in self.ui.frames(12):
-            if not self.ui.recognize("OCR_BattleSpendDialog", check):
-                continue
-            other = "Skystone" if suffix == "Leif" else "Leif"
-            if self.ui.recognize(f"OCR_BattleMention{other}", check):
-                raise BattleError("补体确认弹窗含有其他货币")
-            if not self.ui.recognize(f"OCR_BattleSpend{suffix}", check):
-                continue
-            button = self.ui.recognize("OCR_BattlePopupConfirm", check)
-            if button is None or button.box is None:
-                continue
-            balance = self._battle_ocr(check, [485, 350, 950, 435], balance_pattern)
-            operation.before = {"体力": self._read_stamina(check) or before_stamina, "余额": balance}
-            operation.phase = "等待补体结果"
-            try:
-                self.ui.screen.click_box(check, button.box)
-            except BattleError as error:
-                operation.evidence["发送失败"] = str(error)
-                raise BattleError("补体确认发送失败，交易未决") from error
-            return self._verify_refill(launch_node, operation, balance_pattern)
-        raise BattleError("未能同时核实授权币种与补体确认按钮")
+        balance = self._read_refill_balance(image, suffix)
+        min_required = 1 if suffix == "Leif" else 30
+        if balance is not None and balance < min_required:
+            self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
+            raise BattleStopped("指定补体货币余额不足，停止连刷")
 
-    def _verify_refill(self, launch_node, operation, balance_pattern):
+        before_stamina = self._read_stamina(image) or before_stamina
+        before_resource = self._read_launch_resource(image)
+        before_skystone = self._read_top_skystone(image) if suffix == "Skystone" else None
+
+        def recheck_card(frame):
+            if not self.ui.recognize("OCR_BattleStaminaPopup", frame):
+                return None
+            result = self.ui.recognize(card_node, frame)
+            return result.box if result else None
+
+        outcome = self.ui.screen.dispatch_box(image, card.box, reverify=recheck_card)
+        if outcome is ActionOutcome.DEFERRED:
+            return None
+        if outcome is ActionOutcome.UNCERTAIN:
+            raise BattleError("选择补体货币发送结果未知")
+
+        self.ui.sleep(0.15)
+        for check in self.ui.frames(6, interval=0.25, expected=("OCR_BattleStaminaPopup",)):
+            if not self.ui.recognize("OCR_BattleStaminaPopup", check):
+                return None
+            if not self.ui.recognize(card_node, check):
+                continue
+            buy = self.ui.recognize("OCR_BattleRefillBuy", check)
+            if buy is None or buy.box is None:
+                continue
+
+            def recheck_buy(frame):
+                if (not self.ui.recognize("OCR_BattleStaminaPopup", frame)
+                        or not self.ui.recognize(card_node, frame)):
+                    return None
+                latest = self.ui.recognize("OCR_BattleRefillBuy", frame)
+                return latest.box if latest else None
+
+            outcome = self.ui.screen.dispatch_box(check, buy.box, reverify=recheck_buy)
+            if outcome is ActionOutcome.DEFERRED:
+                return None
+            operation = PendingOperation(
+                "补体",
+                currency=self.options.refill_mode,
+                before={
+                    "体力": before_stamina if before_stamina is not None else self._read_stamina(check),
+                    "资源": before_resource if before_resource is not None else self._read_launch_resource(check),
+                    "天空石": (
+                        before_skystone
+                        if before_skystone is not None
+                        else (self._read_top_skystone(check) if suffix == "Skystone" else None)
+                    ),
+                },
+                phase="等待补体结果",
+            )
+            self.ui.pending = operation
+            if outcome is ActionOutcome.UNCERTAIN:
+                operation.evidence["发送失败"] = "补体购买发送结果未知"
+            return self._verify_refill(launch_node, operation)
+        raise BattleError("未能同时核实补体货币与购买按钮")
+
+    def _verify_refill(self, launch_node, operation):
         clear_frames = 0
-        for image in self.ui.frames(12):
-            if (self.ui.recognize("OCR_BattleSpendDialog", image)
-                    or self.ui.recognize("OCR_BattleStaminaPopup", image)):
+        for image in self.ui.frames(12, interval=0.3):
+            if self.ui.recognize("OCR_BattleStaminaPopup", image):
                 clear_frames = 0
                 continue
             clear_frames += 1
@@ -637,25 +841,36 @@ class RepeatedBattle:
             entered = (not ready
                        and not self.ui.recognize("OCR_BattleSettlement", image)
                        and self.ui.recognize("Find_BattlePauseIcon", image))
-            stamina = self._read_stamina(image)
-            before = operation.before["体力"]
-            balance = self._battle_ocr(image, [485, 350, 950, 435], balance_pattern)
-            prior_balance = operation.before["余额"]
-            stamina_increased = stamina and before and stamina[1] == before[1] and stamina[0] > before[0]
-            if stamina_increased:
-                operation.evidence["补体后体力"] = stamina
-            balance_decreased = (balance and prior_balance
-                                 and int(re.search(r"\d+", balance).group()) < int(re.search(r"\d+", prior_balance).group()))
-            if balance_decreased:
-                operation.evidence["补体后余额"] = balance
             if entered:
                 self._resolve_pending(OperationStatus.CONFIRMED, "补体后已进入战斗")
                 return True
-            success = ready and self._battle_ocr(
-                image, [480, 180, 960, 620], r"^(?:体力(?:恢复|补充)成功|(?:已成功|成功)(?:恢复|补充)体力)[！!。]?$",
+
+            stamina = self._read_stamina(image)
+            before_stamina = operation.before["体力"]
+            stamina_increased = bool(
+                stamina and before_stamina and stamina[1] == before_stamina[1] and stamina[0] > before_stamina[0]
             )
-            if success or (clear_frames >= 2 and ready and (stamina_increased or balance_decreased)):
-                self._resolve_pending(OperationStatus.CONFIRMED, success or "资源发生变化并回到开战入口")
+            if stamina_increased:
+                operation.evidence["补体后体力"] = stamina
+
+            resource = self._read_launch_resource(image)
+            before_resource = operation.before["资源"]
+            resource_increased = bool(
+                resource and before_resource and resource[0] == before_resource[0] and resource[1] > before_resource[1]
+            )
+            if resource_increased:
+                operation.evidence["补体后资源"] = resource
+
+            before_skystone = operation.before["天空石"]
+            skystone_decreased = False
+            if before_skystone is not None:
+                skystone = self._read_top_skystone(image)
+                if skystone is not None and skystone < before_skystone:
+                    skystone_decreased = True
+                    operation.evidence["补体后天空石"] = skystone
+
+            if clear_frames >= 2 and ready and (stamina_increased or resource_increased or skystone_decreased):
+                self._resolve_pending(OperationStatus.CONFIRMED, "资源发生变化并回到开战入口")
                 return False
         raise BattleError("补体后缺少可核实的资源或战斗变化，交易未决")
 
@@ -663,23 +878,26 @@ class RepeatedBattle:
         return self.ui.recognize(launch_node, image)
 
     def _finish_settlement(self, returned_node):
-        # 宠物汇总、奖励确认与返回大厅各有独立的补点预算。
+        # 奖励确认、升级弹窗与返回大厅各有独立的补点预算。
         sent = {}
         for image in self.ui.frames(20, interval=0.5, expected=(
-            "OCR_BattleSettlement", "OCR_BattlePetFinished", returned_node, "HomeFlag",
+            "OCR_BattleSettlement", returned_node, "HomeFlag", "OCR_AccountRankUp",
         )):
             self.ui.check_stopping()
-            if self.ui.recognize("OCR_BattlePetFinished", image):
-                button = "OCR_BattlePetFinishConfirm"
-            elif self.ui.recognize("OCR_BattleGoLobby", image):
+            scene = None
+            if self.ui.recognize("OCR_BattleGoLobby", image):
                 button = "OCR_BattleGoLobby"
             elif self.ui.recognize("Find_BattleRewardConfirm", image):
                 button = "Find_BattleRewardConfirm"
+            elif self.ui.recognize("OCR_AccountRankUp", image):
+                button = "OCR_AccountRankUp"
             elif self.ui.recognize(returned_node, image) or self.ui.recognize("HomeFlag", image):
                 return
             else:
                 continue
             clicks, last_click_at = sent.get(button, (0, float("-inf")))
-            if clicks < 3 and time.monotonic() - last_click_at >= 2.5 and self.ui.click(button, image):
-                sent[button] = clicks + 1, time.monotonic()
+            if clicks < 3 and image.captured_at - last_click_at >= 2.5:
+                allowed = (lambda check: self.ui.recognize(scene, check)) if scene else None
+                if self.ui.sent(self.ui.dispatch_click(button, image, allowed=allowed)):
+                    sent[button] = clicks + 1, self.ui.clock()
         raise BattleError("结算后未回到可识别页面")

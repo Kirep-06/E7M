@@ -84,18 +84,35 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "altar_core",
-                "custom_action_param": {
-                    "altar_type": "auto",
-                    "difficulty": "hell",
-                    "max_runs": 10,
-                    "refill_mode": "none",
-                    "stop_on_full_bag": true,
-                    "pet_repeat": false
-                }
+                "custom_action": "altar_core"
             }
         },
         "on_error": ["AltarRunFailed"]
+    },
+
+    "AltarTypeConfig": {
+        "action": "DoNothing",
+        "attach": {"altar_type": "fire"}
+    },
+
+    "AltarDifficultyConfig": {
+        "action": "DoNothing",
+        "attach": {"difficulty": "hell"}
+    },
+
+    "AltarMaxRunsConfig": {
+        "action": "DoNothing",
+        "attach": {"max_runs": 1}
+    },
+
+    "AltarRefillModeConfig": {
+        "action": "DoNothing",
+        "attach": {"refill_mode": "none"}
+    },
+
+    "AltarFullBagConfig": {
+        "action": "DoNothing",
+        "attach": {"stop_on_full_bag": true}
     },
 
     "AltarNavFailed": {
@@ -253,7 +270,7 @@
             "type": "OCR",
             "param": {
                 "roi": [1320, 90, 570, 160],
-                "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)(?:(?:精灵)?祭坛)?|(?:精灵)?祭坛\\s*[:：]?\\s*(?:暗黑|火焰|寒气|自然|光明))(?:\\s*[-—·:：]?\\s*(?:精灵祭坛\\s*)?(?:中级|上级|地狱级))?$"
+                "expected": "^(?:(?:暗黑|火焰|寒气|自然|光明)(?:(?:精灵)?祭坛)?|(?:精灵)?祭坛\\s*[:：]?\\s*(?:暗黑|火焰|寒气|自然|光明))(?:\\s*[-—·:：]?\\s*(?:精灵祭坛\\s*)?(?:初级|中级|上级|地狱级))?$"
             }
         },
         "action": "DoNothing"

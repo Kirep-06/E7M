@@ -17,6 +17,7 @@ PIPELINE = ROOT / "assets/resource/pipeline"
 POPUP_CLOSERS = {
     "ClickRankClose",
     "CloseAnnouncement",
+    "CloseCheckinReward",
     "CloseFriendPoints",
     "CloseLobbyClickClose",
     "CloseShopDispatchPopup",
@@ -111,6 +112,16 @@ class Batch4PipelineTests(unittest.TestCase):
                     self.assertTrue(has_hit_limit(popup))
                     self.assertFalse(list(self.edges(popup)))
 
+    def test_daily_shop_balance_icon_search_covers_shifted_top_bar(self):
+        nodes = self.files["daily_shop.json"]
+        for currency in ("Friendship", "Conquest"):
+            with self.subTest(currency=currency):
+                recognition = nodes[f"Find_DailyShop{currency}BalanceIcon"]["recognition"]
+                self.assertEqual(recognition["type"], "TemplateMatch")
+                self.assertEqual(recognition["param"]["roi"], [420, 14, 1030, 72])
+                self.assertEqual(recognition["param"]["template"], f"daily_shop/{currency.lower()}_balance_icon.png")
+                self.assertEqual(recognition["param"]["threshold"], 0.87)
+
     def test_network_popup_requires_button_and_distinct_body(self):
         for handler, button, body in (
             ("NetHandleSystemPopup", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
@@ -162,14 +173,20 @@ class Batch4PipelineTests(unittest.TestCase):
         self.assertEqual(self.nodes["Find_NetFriendPoints"]["recognition"]["type"], "TemplateMatch")
         uncovered = self.nodes["Find_StartupLobbyUncovered"]
         self.assertTrue(uncovered["inverse"])
-        self.assertLessEqual({"WaitAnnouncement", "CheckFriendPoints", "CloseLobbyClickClose"},
+        self.assertLessEqual({"WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose"},
                              set(uncovered["recognition"]["param"]["any_of"]))
         for name in ("StartUp", "LaunchGame", "WaitHomeQuick", "WaitHomeAfterLogin"):
             with self.subTest(node=name):
                 next_nodes = self.nodes[name]["next"]
-                self.assertLessEqual({"HomeFlag", "[JumpBack]NetHandleSystemPopup",
+                self.assertNotIn("HomeFlag", next_nodes)
+                self.assertLessEqual({"ConfirmHomeSettled", "[JumpBack]NetHandleSystemPopup",
                                       "[JumpBack]NetHandleInGamePopup"}, set(next_nodes))
-                self.assertGreater(next_nodes.index("HomeFlag"), next_nodes.index("[JumpBack]NetHandleInGamePopup"))
+                self.assertGreater(next_nodes.index("ConfirmHomeSettled"),
+                                   next_nodes.index("[JumpBack]NetHandleInGamePopup"))
+        settled_next = self.nodes["ConfirmHomeSettled"]["next"]
+        self.assertLessEqual({"HomeFlag", "[JumpBack]NetHandleSystemPopup",
+                              "[JumpBack]NetHandleInGamePopup"}, set(settled_next))
+        self.assertGreater(settled_next.index("HomeFlag"), settled_next.index("[JumpBack]NetHandleInGamePopup"))
 
     def test_network_variants_and_strict_title_prompt(self):
         cases = {

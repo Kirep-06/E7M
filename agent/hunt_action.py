@@ -1,5 +1,4 @@
 import re
-import time
 
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
@@ -15,7 +14,17 @@ from battle_common import (
     RepeatedBattle,
     bool_param,
     int_param,
+    merge_config_attach,
     parse_strict_param,
+)
+
+
+HUNT_CONFIG_NODES = (
+    "HuntTypeConfig",
+    "HuntDifficultyConfig",
+    "HuntMaxRunsConfig",
+    "HuntRefillModeConfig",
+    "HuntFullBagConfig",
 )
 
 
@@ -24,7 +33,12 @@ HUNT_NAMES = {
     "golem": "魔像",
     "banshee": "报丧妖",
     "azimanak": "阿吉玛纳克",
-    "caides": "凯戴斯",
+    "caides": "卡戴斯",
+    "ogre": "食人魔",
+}
+
+HUNT_FIXED_DIFFICULTY = {
+    "ogre": "otherworldly",
 }
 
 DIFFICULTY_NAMES = {
@@ -35,7 +49,11 @@ DIFFICULTY_NAMES = {
 }
 
 
-def resolve_difficulty(param: dict) -> str:
+def resolve_difficulty(param: dict, hunt_type: str | None = None) -> str:
+    if hunt_type is not None:
+        fixed_key = HUNT_FIXED_DIFFICULTY.get(str(hunt_type).strip().lower())
+        if fixed_key is not None:
+            return DIFFICULTY_NAMES[fixed_key]
     raw_diff = param.get("difficulty")
     if raw_diff is not None and str(raw_diff).strip():
         key = str(raw_diff).strip().lower()
@@ -69,10 +87,20 @@ class HuntPreparation:
             node: {"recognition": {"type": "OCR", "param": {"expected": self.patterns[node]}}}
         })
 
+    def on_target_preparation(self, image):
+        return (self.ui.recognize("OCR_HuntPrepTitle", image)
+                and self._match("OCR_HuntPrepType", image)
+                and self._match("OCR_HuntPrepDifficulty", image))
+
     def prepare(self):
-        type_selected = False
+        type_cooldown = 1.1
+        diff_cooldown = 3.0
+        max_clicks = 3
+        select_type = True
+        type_clicks = 0
+        type_click_at = float("-inf")
         diff_clicks = 0
-        diff_click_at = 0.0
+        diff_click_at = float("-inf")
         toggle_clicks = 0
         toggle_click_at = 0.0
         scrolls = 0
@@ -81,50 +109,76 @@ class HuntPreparation:
                 raise BattleError("任务已停止")
             if self.ui.recognize("HomeFlag", image):
                 raise BattleError("已离开讨伐界面并返回主页")
-            now = time.monotonic()
+            now = image.captured_at
 
             if self.ui.recognize("OCR_HuntPrepTitle", image):
-                if self._match("OCR_HuntPrepType", image) and self._match("OCR_HuntPrepDifficulty", image):
+                type_matches = self._match("OCR_HuntPrepType", image)
+                if type_matches and self._match("OCR_HuntPrepDifficulty", image):
                     if self.ui.recognize("OCR_HuntStartButton", image):
                         return image
                     if self.ui.recognize("OCR_HuntQuickBattleButton", image):
                         if toggle_clicks < 2 and now - toggle_click_at >= 2.0:
-                            self.ui.screen.click_at(image, 1855, 975)
-                            toggle_clicks += 1
-                            toggle_click_at = now
-                            self.ui.sleep(0.8)
+                            point = (1855, 975, 0, 0)
+                            def reverify(check):
+                                if (self.on_target_preparation(check)
+                                        and self.ui.recognize("OCR_HuntQuickBattleButton", check)
+                                        and not self.ui.recognize("OCR_HuntStartButton", check)):
+                                    return point
+
+                            if self.ui.sent(self.ui.screen.dispatch_box(image, point, reverify=reverify)):
+                                toggle_clicks += 1
+                                toggle_click_at = self.ui.clock()
+                                self.ui.sleep(0.8)
                         continue
                 # 停留在非目标讨伐或难度的准备页，退回讨伐主界面重选。
-                self.ui.screen.key(image, "post_click_key", KEY_BACK)
-                self.ui.sleep(1.0)
+                if self.ui.sent(self.ui.screen.dispatch_key(
+                    image, "post_click_key", KEY_BACK,
+                    reverify=lambda check: self.ui.recognize("OCR_HuntPrepTitle", check)
+                    and not (self._match("OCR_HuntPrepType", check)
+                             and self._match("OCR_HuntPrepDifficulty", check)),
+                )):
+                    select_type = not type_matches
+                    self.ui.sleep(1.0)
                 continue
 
             if not self.ui.recognize("OCR_HuntHeader", image):
                 continue
 
-            if not type_selected:
-                match = self._match("OCR_HuntTypeEntry", image)
-                if match is not None and match.box is not None:
-                    self.ui.screen.click_box(image, match.box)
-                    type_selected = True
-                    self.ui.sleep(0.8)
+            if not select_type:
+                if now - diff_click_at < diff_cooldown:
                     continue
-                if scrolls < 6:
-                    self.ui.scroll_types(image, down=scrolls < 3, duration=450)
-                    scrolls += 1
-                    self.ui.sleep(0.7)
-                    continue
-                break
-
-            if diff_clicks < 2 and now - diff_click_at >= 3.0:
+                if diff_clicks >= max_clicks:
+                    break
                 diff_row = self._match("OCR_HuntDifficultyRow", image)
                 if diff_row is not None and diff_row.box is not None:
-                    self.ui.screen.click_box(image, diff_row.box)
-                    diff_clicks += 1
-                    diff_click_at = now
-                    self.ui.sleep(1.0)
+                    if self.ui.sent(self.ui.dispatch_result(
+                        image, diff_row, lambda check: self._match("OCR_HuntDifficultyRow", check),
+                        allowed=lambda check: self.ui.recognize("OCR_HuntHeader", check),
+                    )):
+                        diff_clicks += 1
+                        diff_click_at = self.ui.clock()
                     continue
-            elif diff_clicks >= 2 and now - diff_click_at >= 3.0:
+                if now - type_click_at < type_cooldown or type_clicks >= max_clicks:
+                    continue
+                if self.ui.recognize("OCR_HuntDifficultyList", image):
+                    continue
+
+            if now - type_click_at < type_cooldown or type_clicks >= max_clicks:
+                continue
+            match = self._match("OCR_HuntTypeEntry", image)
+            if match is not None and match.box is not None:
+                if self.ui.sent(self.ui.dispatch_result(
+                    image, match, lambda check: self._match("OCR_HuntTypeEntry", check),
+                    allowed=lambda check: self.ui.recognize("OCR_HuntHeader", check),
+                )):
+                    type_clicks += 1
+                    type_click_at = self.ui.clock()
+                    select_type = False
+            elif select_type and scrolls < 6:
+                self.ui.scroll_types(image, down=scrolls < 3, duration=450)
+                scrolls += 1
+                self.ui.sleep(0.7)
+            elif select_type:
                 break
 
         raise BattleError("未能确认指定讨伐、难度及队伍准备界面")
@@ -138,19 +192,29 @@ class HuntCore(CustomAction):
         returned = False
         try:
             session.check_stopping()
-            param = parse_strict_param(argv.custom_action_param)
+            param = merge_config_attach(
+                context, parse_strict_param(argv.custom_action_param), HUNT_CONFIG_NODES
+            )
             if bool_param(param.get("return_only", False), "return_only"):
                 succeeded = True
             else:
                 hunt_type = str(param.get("hunt_type", "wyvern")).strip().lower()
                 if hunt_type not in HUNT_NAMES:
-                    raise ValueError("hunt_type 必须为 wyvern、golem、banshee、azimanak 或 caides")
-                difficulty_name = resolve_difficulty(param)
+                    raise ValueError("hunt_type 必须为 wyvern、golem、banshee、azimanak、caides 或 ogre")
+                difficulty_name = resolve_difficulty(param, hunt_type)
+                fixed_key = HUNT_FIXED_DIFFICULTY.get(hunt_type)
+                raw_diff = str(param.get("difficulty") or "").strip().lower()
+                if fixed_key is not None and raw_diff and raw_diff != fixed_key:
+                    print(f"[Hunt] {HUNT_NAMES[hunt_type]}仅支持{difficulty_name}，已自动切换")
                 options = BattleOptions.from_param(param)
                 preparation = HuntPreparation(session, HUNT_NAMES[hunt_type], difficulty_name)
                 print(f"[Hunt] {HUNT_NAMES[hunt_type]}（{difficulty_name}），最多 {options.max_runs} 场")
                 RepeatedBattle(session, options).run(
-                    preparation.prepare, "OCR_HuntStartButton", "OCR_HuntReturned"
+                    preparation.prepare,
+                    "OCR_HuntStartButton",
+                    "OCR_HuntReturned",
+                    retry_prepare_nodes=("OCR_HuntQuickBattleButton",),
+                    reverify_start=preparation.on_target_preparation,
                 )
                 succeeded = True
         except BattleStopped as error:

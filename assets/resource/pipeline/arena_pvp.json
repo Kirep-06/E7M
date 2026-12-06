@@ -3,6 +3,20 @@
     "ArenaPvp": {
         "action": {"type": "Custom", "param": {"custom_action": "arena_pvp_core"}}
     },
+    "ArenaPvpNumericConfig": {
+        "action": "DoNothing",
+        "attach": {
+            "max_runs": 1,
+            "max_refreshes": 2,
+            "max_losses": 2
+        }
+    },
+    "ArenaPvpBuyFlagConfig": {
+        "action": "DoNothing",
+        "attach": {
+            "buy_flag_with_friendship": true
+        }
+    },
     "OCR_ArenaPvpHomeEntry": {
         "recognition": {"type": "OCR", "param": {"roi": [1550, 275, 370, 600], "expected": "^竞技场$"}},
         "action": "DoNothing"
@@ -79,13 +93,13 @@
         "action": "DoNothing"
     },
     "OCR_ArenaPvpFreeRefresh": {
-        "recognition": {"type": "OCR", "param": {"roi": [1160, 120, 340, 100], "expected": "^(?:免费|免费刷新|免费更新|刷新[（(]免费[）)])$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1160, 120, 340, 100], "expected": "^(?:免费|免费刷新|免费更新|刷新(?:（|\\()免费(?:）|\\)))$"}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpRefreshCooldown": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [1160, 120, 340, 100], "expected": "\\d{1,2}[:：]\\d{2}"}
+            "param": {"roi": [1160, 120, 340, 100], "expected": "\\d{1,2}(?::|：)\\d{2}"}
         },
         "action": "DoNothing"
     },
@@ -146,11 +160,11 @@
         "action": "DoNothing"
     },
     "OCR_ArenaPvpOutcome": {
-        "recognition": {"type": "OCR", "param": {"roi": [520, 120, 880, 520], "expected": "(?:(?i:victory|defeat|win|lose)|(?:战斗)?(?:胜利|失败))"}},
+        "recognition": {"type": "OCR", "param": {"roi": [600, 200, 720, 320], "expected": "(?:(?i:victory|defeat|win|lose)|(?:战斗)?(?:胜利|失败))"}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpResultConfirm": {
-        "recognition": {"type": "OCR", "param": {"roi": [650, 780, 1240, 290], "expected": "^(?:确认|确定|完成|返回|继续)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [650, 900, 1240, 170], "expected": "^(?:确认|确定|完成|返回|继续)$"}},
         "action": "DoNothing"
     },
     "ArenaPvpResultConfirm": {
@@ -158,8 +172,8 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    "OCR_ArenaPvpResultConfirm",
-                    "Find_AutoDoneConfirm"
+                    "Find_AutoDoneConfirm",
+                    "OCR_ArenaPvpResultConfirm"
                 ]
             }
         },

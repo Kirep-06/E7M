@@ -1,5 +1,4 @@
 import re
-import time
 
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
@@ -12,9 +11,19 @@ from battle_common import (
     BattleStopped,
     RepeatedBattle,
     bool_param,
+    merge_config_attach,
     parse_strict_param,
 )
 from my_action import KEY_BACK
+
+
+ALTAR_CONFIG_NODES = (
+    "AltarTypeConfig",
+    "AltarDifficultyConfig",
+    "AltarMaxRunsConfig",
+    "AltarRefillModeConfig",
+    "AltarFullBagConfig",
+)
 
 
 ALTAR_NAMES = {
@@ -26,6 +35,7 @@ ALTAR_NAMES = {
 }
 
 DIFFICULTY_NAMES = {
+    "beginner": "初级",
     "intermediate": "中级",
     "advanced": "上级",
     "hell": "地狱级",
@@ -37,12 +47,11 @@ PARAM_NAMES = {
     "max_runs",
     "refill_mode",
     "stop_on_full_bag",
-    "pet_repeat",
     "return_only",
 }
 
 ELEMENT_RE = re.compile("|".join(ALTAR_NAMES.values()))
-DIFFICULTY_RE = re.compile(r"(中级|上级|地狱级)$")
+DIFFICULTY_RE = re.compile(r"(初级|中级|上级|地狱级)$")
 MAX_SELECTION_ATTEMPTS = 2
 
 
@@ -54,7 +63,7 @@ def resolve_difficulty(value):
         label = value.removeprefix("精灵祭坛").strip()
         if label in DIFFICULTY_NAMES.values():
             return label
-    raise ValueError("difficulty 必须为 intermediate、advanced、hell 或对应的中文难度")
+    raise ValueError("difficulty 必须为 beginner、intermediate、advanced、hell 或对应的中文难度")
 
 
 def matched_text(result):
@@ -68,12 +77,18 @@ class AltarSession(BattleSession):
             return super().recognize("OCR_AltarLobby", image)
         return result
 
-    def back(self, image):
-        self.screen.key(image, "post_click_key", KEY_BACK)
+    def back(self, image, allowed):
+        return self.sent(self.screen.dispatch_key(image, "post_click_key", KEY_BACK, reverify=allowed))
 
     def dismiss_closed_popup(self, image):
-        if not self.click("OCR_BattlePopupCancel", image):
-            self.back(image)
+        popup = "OCR_AltarClosedPopup"
+        allowed = lambda check: self.recognize(popup, check)
+        if self.recognize("OCR_BattlePopupCancel", image):
+            sent = self.sent(self.dispatch_click("OCR_BattlePopupCancel", image, allowed=allowed))
+        else:
+            sent = self.back(image, allowed)
+        if not sent:
+            return False
 
         clear_frames = 0
         for image in self.frames(4, interval=0.35, expected=("OCR_AltarReturned", "OCR_AltarClosedPopup")):
@@ -84,22 +99,21 @@ class AltarSession(BattleSession):
             if self.recognize("OCR_AltarReturned", image) or self.recognize("HomeFlag", image):
                 clear_frames += 1
                 if clear_frames == 2:
-                    return
+                    return True
             else:
                 clear_frames = 0
         raise BattleError("未能确认祭坛开启弹窗已关闭")
 
-    def _dismiss_on_exit(self, image):
+    def _exit_dialog(self, image):
         if self.recognize("OCR_AltarClosedPopup", image):
-            self.dismiss_closed_popup(image)
-            return True
-        return super()._dismiss_on_exit(image)
+            return "OCR_AltarClosedPopup", "OCR_BattlePopupCancel"
+        return super()._exit_dialog(image)
 
 
 class AltarPreparation:
     def __init__(self, session, altar_type, difficulty):
         self.ui = session
-        self.candidates = tuple(ALTAR_NAMES.values()) if altar_type == "auto" else (ALTAR_NAMES[altar_type],)
+        self.candidates = (ALTAR_NAMES[altar_type],)
         self.difficulty = difficulty
         self.preferred = None
         self.closed = set()
@@ -136,7 +150,7 @@ class AltarPreparation:
                 entries.append((element.group(), box))
         return sorted(entries, key=lambda entry: entry[1][1])
 
-    def _find_candidate(self, image, attempts):
+    def _find_candidate(self, image, attempts, *, record_closed=True):
         entries = self._entries(image)
         priority = sorted(self.candidates, key=lambda name: name != self.preferred)
         for name in priority:
@@ -159,8 +173,9 @@ class AltarPreparation:
                     continue
                 roi = [1530, top, 380, bottom - top]
                 if self._ocr("OCR_AltarRowUnavailable", image, roi=roi):
-                    self.closed.add(name)
-                    print(f"[Altar] {name}祭坛今日未开放或处于锁定状态")
+                    if record_closed:
+                        self.closed.add(name)
+                        print(f"[Altar] {name}祭坛今日未开放或处于锁定状态")
                     break
 
                 # 未命中锁定/未开放提示即视为可进入祭坛（新版开放卡片无独立“今日开放”文案，仅位于可进入区域）。
@@ -178,6 +193,28 @@ class AltarPreparation:
             return None
         fallback = rf"^(?:精灵祭坛\s*)?{self.difficulty}$"
         return self._ocr("OCR_AltarDifficultyRow", image, expected=fallback)
+
+    def _difficulty_locked(self, image, row):
+        _, y, _, height = row.box
+        top = max(190, y - 20)
+        bottom = min(910, y + height + 36)
+        return self._ocr("OCR_AltarRowUnavailable", image, roi=[1130, top, 390, bottom - top])
+
+    def _open_difficulty(self, image, row, selected):
+        def available_row(check):
+            latest = self._difficulty_row(check, selected)
+            if latest and latest.box is not None and not self._difficulty_locked(check, latest):
+                return latest
+
+        return self.ui.sent(self.ui.dispatch_result(
+            image, row, available_row,
+            allowed=lambda check: self.ui.recognize("OCR_AltarHeader", check)
+            and not self.ui.recognize("OCR_AltarClosedPopup", check),
+        ))
+
+    def on_target_preparation(self, image):
+        return (self.ui.recognize("OCR_AltarPrepTitle", image)
+                and self._prepared_altar(image) == self.preferred)
 
     def _unavailable(self):
         if len(self.candidates) == 1:
@@ -202,13 +239,14 @@ class AltarPreparation:
             "OCR_AltarPrepTitle", "OCR_AltarHeader", "OCR_AltarClosedPopup",
         )):
             self.ui.check_stopping()
-            now = time.monotonic()
+            now = image.captured_at
 
             if self.ui.recognize("OCR_AltarClosedPopup", image):
+                if not self.ui.dismiss_closed_popup(image):
+                    continue
                 if selected is not None:
                     self.closed.add(selected)
                     print(f"[Altar] {selected}祭坛弹出未开放、锁定或付费开启提示")
-                self.ui.dismiss_closed_popup(image)
                 if selected is None:
                     raise BattleError("已关闭祭坛锁定或开启弹窗，无法确认所属属性")
                 if len(self.candidates) == 1:
@@ -227,9 +265,16 @@ class AltarPreparation:
                     if self.ui.recognize("OCR_AltarQuickBattle", image) and now >= next_toggle:
                         if toggles >= 2:
                             raise BattleError("未能从快速战斗切换到普通战斗")
-                        self.ui.screen.click_at(image, 1855, 975)
-                        toggles += 1
-                        next_toggle = now + 2
+                        point = (1855, 975, 0, 0)
+                        def reverify(check):
+                            if (self.ui.recognize("OCR_AltarPrepTitle", check) and self._prepared_altar(check) == ready
+                                    and self.ui.recognize("OCR_AltarQuickBattle", check)
+                                    and not self.ui.recognize("OCR_AltarStartButton", check)):
+                                return point
+
+                        if self.ui.sent(self.ui.screen.dispatch_box(image, point, reverify=reverify)):
+                            toggles += 1
+                            next_toggle = self.ui.clock() + 2
                     continue
 
                 if prep_deadline is None:
@@ -237,12 +282,14 @@ class AltarPreparation:
                 if now >= prep_deadline:
                     if backs >= 4:
                         raise BattleError("未能核对准备页的祭坛属性与难度")
-                    self.ui.back(image)
+                    if not self.ui.back(image, lambda check: self.ui.recognize("OCR_AltarPrepTitle", check)
+                                        and self._prepared_altar(check) not in self.candidates):
+                        continue
                     backs += 1
                     selected = None
                     toggles = 0
                     next_toggle = 0.0
-                    prep_deadline = now + 2
+                    prep_deadline = self.ui.clock() + 2
                 continue
 
             if not self.ui.recognize("OCR_AltarHeader", image):
@@ -259,39 +306,40 @@ class AltarPreparation:
                 if not difficulty_clicked:
                     row = self._difficulty_row(image, selected)
                     if row is not None and row.box is not None:
-                        _, y, _, height = row.box
-                        top = max(190, y - 20)
-                        bottom = min(910, y + height + 36)
-                        if self._ocr(
-                            "OCR_AltarRowUnavailable", image,
-                            roi=[1130, top, 390, bottom - top],
-                        ):
+                        if self._difficulty_locked(image, row):
                             print(f"[Altar] {selected}祭坛的{self.difficulty}显示锁定或未开放")
                             attempts[selected] = MAX_SELECTION_ATTEMPTS
                             selected = None
                             continue
-                        self.ui.screen.click_box(image, row.box)
-                        difficulty_clicked = True
-                        select_deadline = now + 5
+                        if self._open_difficulty(image, row, selected):
+                            difficulty_clicked = True
+                            select_deadline = self.ui.clock() + 5
                 continue
 
             candidate = self._find_candidate(image, attempts)
             if candidate is not None:
-                selected, box = candidate
-                attempts[selected] = attempts.get(selected, 0) + 1
-                row = self._difficulty_row(image, selected)
-                if row is not None and row.box is not None:
-                    _, ry, _, rheight = row.box
-                    top = max(190, ry - 20)
-                    bottom = min(910, ry + rheight + 36)
-                    if not self._ocr("OCR_AltarRowUnavailable", image, roi=[1130, top, 390, bottom - top]):
-                        self.ui.screen.click_box(image, row.box)
+                name, box = candidate
+                row = self._difficulty_row(image, name)
+                if row is not None and row.box is not None and not self._difficulty_locked(image, row):
+                    if self._open_difficulty(image, row, name):
+                        selected = name
+                        attempts[name] = attempts.get(name, 0) + 1
                         difficulty_clicked = True
-                        select_deadline = now + 5
-                        continue
-                self.ui.screen.click_box(image, box)
-                difficulty_clicked = False
-                select_deadline = now + 3
+                        select_deadline = self.ui.clock() + 5
+                    continue
+
+                def reverify(check):
+                    if (self.ui.recognize("OCR_AltarHeader", check)
+                            and not self.ui.recognize("OCR_AltarClosedPopup", check)):
+                        latest = self._find_candidate(check, attempts, record_closed=False)
+                        if latest and latest[0] == name:
+                            return latest[1]
+
+                if self.ui.sent(self.ui.screen.dispatch_box(image, box, reverify=reverify)):
+                    selected = name
+                    attempts[name] = attempts.get(name, 0) + 1
+                    difficulty_clicked = False
+                    select_deadline = self.ui.clock() + 3
                 continue
 
             if scrolls >= 6 or all(
@@ -300,6 +348,7 @@ class AltarPreparation:
             ):
                 self._unavailable()
             self.ui.scroll_types(image, down=scrolls < 3, duration=400)
+            self.ui.sleep(0.45)
             scrolls += 1
 
         self._unavailable()
@@ -313,25 +362,31 @@ class AltarCore(CustomAction):
         returned = False
         try:
             session.check_stopping()
-            param = parse_strict_param(argv.custom_action_param)
+            param = merge_config_attach(
+                context, parse_strict_param(argv.custom_action_param), ALTAR_CONFIG_NODES
+            )
             unknown = param.keys() - PARAM_NAMES
             if unknown:
                 raise ValueError(f"不支持的精灵祭坛参数：{', '.join(sorted(map(str, unknown)))}")
 
-            altar_type = param.get("altar_type", "auto")
+            altar_type = param.get("altar_type", "fire")
             if isinstance(altar_type, str):
                 altar_type = altar_type.strip().lower()
-            if not isinstance(altar_type, str) or (altar_type != "auto" and altar_type not in ALTAR_NAMES):
-                raise ValueError("altar_type 必须为 auto、dark、fire、ice、earth 或 light")
+            if not isinstance(altar_type, str) or altar_type not in ALTAR_NAMES:
+                raise ValueError("altar_type 必须为 dark、fire、ice、earth 或 light")
 
             difficulty = resolve_difficulty(param.get("difficulty", "hell"))
             options = BattleOptions.from_param(param)
             if not bool_param(param.get("return_only", False), "return_only"):
                 preparation = AltarPreparation(session, altar_type, difficulty)
-                label = ALTAR_NAMES.get(altar_type, "自动选择开放祭坛")
+                label = ALTAR_NAMES[altar_type]
                 print(f"[Altar] {label}（{difficulty}），最多 {options.max_runs} 场")
                 RepeatedBattle(session, options).run(
-                    preparation.prepare, "OCR_AltarStartButton", "OCR_AltarReturned"
+                    preparation.prepare,
+                    "OCR_AltarStartButton",
+                    "OCR_AltarReturned",
+                    retry_prepare_nodes=("OCR_AltarQuickBattle",),
+                    reverify_start=preparation.on_target_preparation,
                 )
             succeeded = True
         except BattleStopped as error:

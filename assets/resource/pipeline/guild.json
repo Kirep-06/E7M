@@ -10,13 +10,15 @@
                 "custom_action": "guild_core",
                 "custom_action_param": {
                     "do_aid": true,
-                    "do_request_aid": false,
+                    "do_request_aid": true,
                     "do_weekly_task": true,
                     "back_to_home": false
                 }
             }
         },
-        "next": ["WorldBossResume"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": ["WorldBossFromGuild"],
         "timeout": 5000,
         "on_error": ["GuildDailyError"]
     },
@@ -173,11 +175,21 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [430, 175, 1060, 470],
+                "roi": [490, 175, 940, 470],
                 "expected": [
                     "^(资源)?(支援|援助|捐[赠献])(已)?(成功|完成)[。！!]?$",
                     "^成功支援[，,]\\s*已获得"
                 ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_GuildAidRewardClose": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [780, 740, 360, 115],
+                "expected": "^点击\\s*(任意处|空白处|画面)?\\s*关闭$"
             }
         },
         "action": "DoNothing"

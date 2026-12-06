@@ -14,18 +14,26 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "side_story_core",
-                "custom_action_param": {
-                    "mode": "epilogue",
-                    "difficulty": "auto",
-                    "max_runs": 10,
-                    "refill_mode": "none",
-                    "stop_on_full_bag": true,
-                    "pet_repeat": false
-                }
+                "custom_action": "side_story_core"
             }
         },
         "on_error": ["SideStoryFailed"]
+    },
+    "SideStoryModeConfig": {
+        "action": "DoNothing",
+        "attach": {"mode": "epilogue"}
+    },
+    "SideStoryMaxRunsConfig": {
+        "action": "DoNothing",
+        "attach": {"max_runs": 1}
+    },
+    "SideStoryRefillModeConfig": {
+        "action": "DoNothing",
+        "attach": {"refill_mode": "none"}
+    },
+    "SideStoryFullBagConfig": {
+        "action": "DoNothing",
+        "attach": {"stop_on_full_bag": true}
     },
     "SideStoryFailed": {
         "action": "DoNothing",
@@ -82,8 +90,8 @@
         "recognition": {"type": "OCR", "param": {"roi": [1420, 925, 420, 130], "expected": "^快速战斗$"}},
         "action": "DoNothing"
     },
-    "OCR_SideStoryRegionDiff": {
-        "recognition": {"type": "OCR", "param": {"roi": [15, 140, 290, 720], "expected": "^(?:普通|困难|地狱)(?:难度|级)?$"}},
+    "OCR_SideStoryQuickBattleRunning": {
+        "recognition": {"type": "OCR", "param": {"roi": [850, 185, 620, 95], "expected": "快速战斗进行中"}},
         "action": "DoNothing"
     },
     "OCR_SideStoryFirstStage": {
@@ -138,26 +146,10 @@
     "OCR_SideStoryReturned": {
         "recognition": {
             "type": "Or",
-            "param": {"any_of": ["OCR_SideStoryPrepTitle", "OCR_SideStoryStagePanel", "OCR_SideStoryEpilogueTitle"]}
-        },
-        "action": "DoNothing"
-    },
-
-    "OCR_SideStoryDifficultyPickerTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [480, 210, 960, 230], "expected": "^(?:请选择难度|选择难度|难度选择)$"}},
-        "action": "DoNothing"
-    },
-    "OCR_SideStoryDifficultyOption": {
-        "recognition": {"type": "OCR", "param": {"roi": [455, 400, 1010, 415], "expected": "^(?:普通|困难|地狱)(?:难度|级)?$"}},
-        "action": "DoNothing"
-    },
-    "OCR_SideStoryDifficultyControl": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1280, 205, 595, 340],
-                "expected": "^(?:选择难度|难度选择|(?:(?:当前)?难度\\s*[:：]?\\s*)?(?:普通|困难|地狱)(?:难度|级)?)$"
-            }
+            "param": {"any_of": [
+                "OCR_SideStoryPrepTitle", "OCR_SideStoryStagePanel", "OCR_SideStoryEpilogueTitle",
+                "OCR_SideStoryAdventureHeader", "OCR_SideStoryHeader"
+            ]}
         },
         "action": "DoNothing"
     },
@@ -227,7 +219,6 @@
                 "any_of": [
                     "Find_BattlePauseIcon",
                     "OCR_BattleWaveCounter",
-                    "OCR_BattlePetProgress",
                     "OCR_SideStoryBattleControls",
                     "Find_BattleFieldIcon"
                 ]
@@ -241,9 +232,6 @@
     },
     "SideStoryClickIcon": {
         "action": {"type": "Click", "param": {"target": true}}
-    },
-    "SideStoryToggleNormalBattle": {
-        "action": {"type": "Click", "param": {"target": [1855, 975, 1, 1]}}
     },
     "SideStoryClickBattleCard": {
         "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}}

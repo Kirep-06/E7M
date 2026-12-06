@@ -41,11 +41,13 @@
         },
         "pre_delay": 0,
         "post_delay": 0,
+        "on_error": ["DailyShopActionError"],
         "action": {
             "type": "Custom",
             "param": {
                 "custom_action": "daily_shop_core",
                 "custom_action_param": {
+                    "buy_daily_free": true,
                     "buy_friendship_energy": true,
                     "buy_friendship_flag": true,
                     "buy_conquest_energy": true
@@ -57,6 +59,12 @@
         "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">每日商店导航失败，请确认当前位于大厅或商店</span>"
+        }
+    },
+    "DailyShopActionError": {
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">每日商店未完成，请查看商品核验、购买结果与返回大厅日志</span>"
         }
     },
     "OCR_DailyShopSection": {
@@ -117,7 +125,7 @@
             "type": "OCR",
             "param": {
                 "roi": [460, 233, 1459, 48],
-                "expected": "^(40\\s*点\\s*行动力|5\\s*面\\s*旗帜)$"
+                "expected": "^(普琳\\s*每日\\s*免费\\s*商品|40\\s*点\\s*行动力|5\\s*面\\s*旗帜)$"
             }
         },
         "action": "DoNothing"
@@ -137,7 +145,7 @@
             "type": "OCR",
             "param": {
                 "roi": [479, 472, 242, 94],
-                "expected": "^每日购买$|^\\d+$|售[罄磬]|已购买|不足|达上限|超过持有上限|后可购买"
+                "expected": "^每日购买$|^免费$|^(?:\\d+|\\d{1,3}(?:[,，]\\d{3})+)$|售[罄磬]|已购买|不足|达上限|超过持有上限|后可购买"
             }
         },
         "action": "DoNothing"
@@ -167,7 +175,7 @@
             "type": "OCR",
             "param": {
                 "roi": [954, 445, 332, 169],
-                "expected": "^(40\\s*点\\s*行动力|5\\s*面\\s*旗帜|剩余可购买次数\\s*[:：]?\\s*[1-3]\\s*次)$"
+                "expected": "^(普琳\\s*每日\\s*免费\\s*商品|40\\s*点\\s*行动力|5\\s*面\\s*旗帜|剩余可购买次数\\s*[:：]?\\s*[1-3]\\s*次)$"
             }
         },
         "action": "DoNothing"
@@ -177,7 +185,7 @@
             "type": "OCR",
             "param": {
                 "roi": [630, 736, 681, 181],
-                "expected": "^(取消|购买)$"
+                "expected": "^(取消|购买|免费)$"
             }
         },
         "action": "DoNothing"
@@ -207,7 +215,7 @@
             "type": "OCR",
             "param": {
                 "roi": [986, 738, 105, 58],
-                "expected": "^\\d+$"
+                "expected": "^(?:\\d+|\\d{1,3}(?:[,，]\\d{3})+)$"
             }
         },
         "action": "DoNothing"
@@ -234,13 +242,24 @@
         },
         "action": "DoNothing"
     },
+    "Find_DailyShopFriendshipBalanceIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [420, 14, 1030, 72],
+                "template": "daily_shop/friendship_balance_icon.png",
+                "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    },
     "Find_DailyShopConquestBalanceIcon": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "roi": [700, 20, 183, 60],
+                "roi": [420, 14, 1030, 72],
                 "template": "daily_shop/conquest_balance_icon.png",
-                "threshold": 0.9
+                "threshold": 0.87
             }
         },
         "action": "DoNothing"

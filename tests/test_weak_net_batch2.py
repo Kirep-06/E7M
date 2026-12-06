@@ -4,6 +4,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch, call
 
+import jsonc
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agent'))
 import my_action as action
 from weak_net import FrameSession, OperationStatus
@@ -41,7 +44,10 @@ class BatchTwoSafetyTests(unittest.TestCase):
             value = ((0, 0, 10, 10), "")
         candidates = value if isinstance(value, list) else [value]
         matches = [SimpleNamespace(box=box, text=label) for box, label in candidates]
-        return SimpleNamespace(hit=True, box=matches[0].box, best_result=matches[0], filtered_results=matches)
+        return SimpleNamespace(
+            hit=True, box=matches[0].box, best_result=matches[0],
+            filtered_results=matches, all_results=matches,
+        )
 
     def sleep(self, delay):
         self.now += delay
@@ -96,6 +102,57 @@ class BatchTwoSafetyTests(unittest.TestCase):
         args = SimpleNamespace(custom_action_param={"do_aid": True, "do_weekly_task": False})
         return guild, args, aid_page
 
+    def test_guild_daily_requests_aid_by_default(self):
+        pipeline = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/guild.json"
+        with pipeline.open(encoding="utf-8-sig") as source:
+            guild_daily = jsonc.load(source)["GuildDaily"]
+        params = guild_daily["action"]["param"]["custom_action_param"]
+        self.assertIs(params["do_request_aid"], True)
+
+    def test_guild_requests_aid_before_supporting_members(self):
+        for quota in (200, 0):
+            with self.subTest(quota=quota):
+                guild, args, aid_page = self.prepare_guild_aid()
+                self.controller.post_click.reset_mock()
+                args.custom_action_param["do_request_aid"] = True
+                aid_page["OCR_GuildAidPage"] = [
+                    ((471, 110, 169, 48), "资源支援"),
+                    ((1240, 140, 120, 35), f"{quota}/200"),
+                    ((1240, 100, 150, 35), "今日支援上限"),
+                ]
+                aid_page["OCR_GuildRequestEntry"] = ((1500, 120, 120, 40), "请求支援")
+                request = {
+                    "OCR_GuildRequestTitle": True,
+                    "Find_GuildInitialPenguin": ((420, 400, 80, 80), ""),
+                }
+                selected = {
+                    **request,
+                    "OCR_GuildSelectedPenguin": True,
+                    "OCR_GuildRequestSubmit": ((1400, 880, 120, 40), "请求支援"),
+                }
+                returned = {
+                    "OCR_GuildAidPage": aid_page["OCR_GuildAidPage"],
+                    "OCR_GuildAidSupport": ((1616, 470, 124, 42), "支援2个"),
+                }
+                confirm = {
+                    **returned, "OCR_GuildAidConfirm": True,
+                    "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认"),
+                }
+                self.transitions[(1560, 140)] = lambda: (request, True)
+                self.transitions[(460, 440)] = lambda: (selected, True)
+                self.transitions[(1460, 900)] = lambda: (returned, True)
+                self.transitions[(1678, 491)] = lambda: (confirm, True)
+                self.transitions[(970, 635)] = lambda: ({"OCR_GuildAidPage": True}, True)
+
+                self.assertTrue(guild.run(self.context, args))
+                self.assertTrue(guild._request_attempted)
+                self.assertIsNone(guild._aid_pending)
+                self.assertIs(self.screen, self.home)
+                expected = [call(990, 510), call(1560, 140), call(460, 440), call(1460, 900)]
+                if quota == 0:
+                    expected.extend((call(1678, 491), call(970, 635)))
+                self.assertEqual(self.controller.post_click.call_args_list, expected)
+
     def test_guild_donation_succeeds_when_button_disappears(self):
         guild, args, _ = self.prepare_guild_aid()
         self.transitions[(1530, 310)] = lambda: ({"OCR_GuildAidPage": True}, True)
@@ -137,26 +194,111 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(990, 510), call(1530, 310), call(970, 635), call(980, 735),
         ])
 
-    def test_guild_confirms_support_and_closes_reward_popup(self):
+    def test_stale_guild_donation_confirm_defers_on_paid_overlay(self):
+        guild, _, page = self.prepare_guild_aid()
+        guild._frames = FrameSession(self.context, action._ControllerActionFailed)
+        self.screen = page
+        box = page["OCR_GuildAidSupport"][0]
+        dialog = {"OCR_GuildAidConfirm": ((800, 250, 100, 30), "确认捐赠"),
+                  "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认")}
+        overlay = dialog | {"cost": True}
+        self.transitions[(1530, 310)] = lambda: (dialog, True)
+
+        def recognize(node, image, override=None):
+            if override:
+                self.assertEqual(node, "OCR_GuildAidConfirm")
+                return self.recognize(node, image) if image.get("cost") else None
+            if node == "OCR_GuildAidSubmit" and image is dialog:
+                self.sleep(1.0)
+                self.screen = overlay
+            return self.recognize(node, image)
+
+        self.context.run_recognition.side_effect = recognize
+        self.assertEqual(guild._send_aid(self.context, guild._frames.capture(), box, "捐赠", None),
+                         ("deferred", None))
+        self.controller.post_click.assert_called_once_with(1530, 310)
+        self.assertIsNone(guild._aid_pending)
+
+    def test_guild_closes_rewards_and_reuses_same_button_until_quota_is_full(self):
         guild, args, aid_page = self.prepare_guild_aid()
         aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援2个")
-        reward_popup = {
-            **aid_page,
-            "OCR_GuildRewardPopup": ((860, 250, 200, 40), "获得奖励"),
-            "OCR_GuildPopupConfirm": ((895, 771, 129, 39), "点击关闭"),
-        }
-        self.transitions[(1530, 310)] = lambda: (reward_popup, True)
+        quotas = iter((30, 200))
+
+        def show_reward():
+            quota = next(quotas)
+            return {
+                **aid_page,
+                "OCR_GuildAidSuccess": ((750, 250, 420, 40), f"成功支援，已获得下列的奖励。 (今日支援上限：{quota}/200)"),
+                "OCR_GuildAidRewardClose": ((897, 776, 126, 36), "点击关闭"),
+                "OCR_GuildAidConfirm": True,
+                "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认"),
+            }, True
+
+        self.transitions[(1530, 310)] = show_reward
 
         def close_reward():
             self.assertIsNone(guild._aid_pending)
             return aid_page, True
 
-        self.transitions[(959, 790)] = close_reward
+        self.transitions[(960, 794)] = close_reward
 
         self.assertTrue(guild.run(self.context, args))
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(990, 510), call(1530, 310), call(959, 790),
+            call(990, 510), call(1530, 310), call(960, 794), call(1530, 310), call(960, 794),
+        ])
+        self.assertFalse(any(
+            node.startswith("OCR_Net") for (node, _), _ in self.context.run_recognition.call_args_list
+        ))
+
+    def test_guild_aid_stops_immediately_when_page_quota_is_full(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidPage"] = [
+            ((471, 110, 169, 48), "资源支援"),
+            ((1240, 140, 120, 35), "200/200"),
+            ((1240, 100, 150, 35), "今日支援上限"),
+        ]
+        aid_page["OCR_GuildAidSupport"] = ((1616, 470, 124, 42), "支援2个")
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510)])
+
+    def test_guild_aid_skips_item_when_remaining_quota_is_insufficient(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidPage"] = [
+            ((471, 110, 169, 48), "资源支援"),
+            ((1240, 140, 120, 35), "180/200"),
+            ((1240, 100, 150, 35), "今日支援上限"),
+        ]
+        aid_page["OCR_GuildAidSupport"] = ((1616, 470, 124, 42), "支援2个")
+        self.transitions[(1678, 491)] = lambda: (aid_page, True)
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1678, 491)])
+
+    def test_guild_aid_reads_quota_from_reward_all_results(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援2个")
+        reward_page = {
+            **aid_page,
+            "OCR_GuildAidSuccess": [
+                ((767, 332, 370, 31), "成功支援，已获得下列的奖励。"),
+                ((790, 370, 320, 30), "(今日支援上限：200/200)"),
+            ],
+            "OCR_GuildAidRewardClose": ((894, 769, 131, 41), "点击关闭"),
+        }
+        self.transitions[(1530, 310)] = lambda: (reward_page, True)
+        self.transitions[(959, 789)] = lambda: (aid_page, True)
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(990, 510), call(1530, 310), call(959, 789),
         ])
 
     def prepare_summon(self, covenant):
@@ -164,12 +306,18 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.screen = self.home
         tab = {"OCR_DailyCovenantTab": ((120, 350, 80, 20), "圣约召唤")}
         self.transitions[(1690, 510)] = lambda: (tab, True)
+        for page in (tab, covenant):
+            page.setdefault("OCR_DailyCovenantTab", tab["OCR_DailyCovenantTab"])
         self.transitions[(160, 360)] = lambda: (covenant, True)
+        panel = patch.object(action.DailyCollectCore, "_summon_panel", return_value=np.zeros((2, 2), dtype=np.uint8))
+        panel.start()
+        self.addCleanup(panel.stop)
 
     def test_summon_requires_quota_and_button_in_the_same_frame(self):
         quota_only = {"OCR_DailyCovenantTitle": True, "OCR_DailyFreeQuota": True}
         button_only = {
             "OCR_DailyCovenantTitle": True,
+            "OCR_DailyCovenantTab": True,
             "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
         }
         self.prepare_summon(quota_only)
@@ -212,6 +360,32 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertIs(self.screen, cost)
         self.assertEqual(self.controller.post_click.call_count, 3)
 
+    def test_stale_free_summon_confirmation_rejects_paid_prompt(self):
+        self.prepare_summon({
+            "OCR_DailyFreeQuota": True,
+            "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
+        })
+        prompt = {"OCR_DailyFreeSummonPrompt": True, "OCR_DailyDialogConfirm": ((1100, 620, 80, 20), "确认")}
+        self.transitions[(1240, 970)] = lambda: (prompt, True)
+        paid = prompt | {"OCR_DailySummonCost": True}
+
+        def recognize(node, image):
+            if node == "OCR_DailyDialogConfirm" and image is prompt:
+                self.sleep(1.0)
+                self.screen = paid
+            return self.recognize(node, image)
+
+        self.context.run_recognition.side_effect = recognize
+        daily = action.DailyCollectCore()
+        daily._frames = FrameSession(self.context, action._ControllerActionFailed)
+        daily._summon_pending = None
+        daily._net_guard = action._NetGuard()
+        self.assertIn("无法复核免费确认", daily._free_summon(self.context)[0])
+        self.assertIsNone(daily._summon_pending)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(1690, 510), call(160, 360), call(1240, 970),
+        ])
+
     def prepare_sanctuary(self):
         sanctuary = action.SanctuaryCore()
         sanctuary._frames = FrameSession(self.context, action._ControllerActionFailed)
@@ -225,6 +399,29 @@ class BatchTwoSafetyTests(unittest.TestCase):
 
         self.assertTrue(sanctuary._return_to(self.context, "HomeFlag"))
         self.controller.post_press_key.assert_not_called()
+
+    def test_sanctuary_stale_initial_page_cannot_send_back_from_home(self):
+        sanctuary = self.prepare_sanctuary()
+        page = "OCR_SanctuaryForestPage"
+        self.screen = {page: True}
+        initial = sanctuary._frames.capture()
+        self.sleep(0.81)
+        self.screen = self.home = {"HomeFlag": True}
+
+        self.assertTrue(sanctuary._return_to(self.context, "HomeFlag", initial, page))
+        self.controller.post_press_key.assert_not_called()
+
+    def test_sanctuary_stale_building_entry_uses_current_box(self):
+        sanctuary = self.prepare_sanctuary()
+        main, entry, page = "OCR_SanctuaryMain", "OCR_SanctuaryForestEntry", "OCR_SanctuaryForestPage"
+        self.screen = {main: True, entry: ((0, 0, 10, 10), "精灵之森")}
+        initial = sanctuary._frames.capture()
+        self.sleep(0.81)
+        self.screen = {main: True, entry: ((20, 0, 10, 10), "精灵之森")}
+        self.transitions[(25, 5)] = lambda: ({page: True}, True)
+
+        self.assertIsNotNone(sanctuary._open_building(self.context, entry, page, initial))
+        self.controller.post_click.assert_called_once_with(25, 5)
 
     def test_sanctuary_return_backs_again_immediately_after_page_changes(self):
         sanctuary = self.prepare_sanctuary()
@@ -314,19 +511,30 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(130, 510), call(330, 410),
         ])
 
-    def test_mail_reentry_does_not_claim_again_when_inbox_is_empty(self):
+    def test_sanctuary_no_harvest_skips_reward_popup_and_net_recovery_on_normal_path(self):
+        self.home = {"HomeFlag": True, "OCR_SanctuaryLobbyEntry": ((100, 500, 60, 20), "圣域")}
+        self.screen = self.home
+        main = {"OCR_SanctuaryMain": True, "OCR_SanctuaryForestEntry": ((300, 400, 60, 20), "精灵之森")}
+        forest = {"OCR_SanctuaryForestPage": True}
+        self.transitions[(130, 510)] = lambda: (main, True)
+        self.transitions[(330, 410)] = lambda: (forest, True)
+
+        self.assertTrue(action.SanctuaryCore().run(self.context, SimpleNamespace(custom_action_param={})))
+        called_nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertNotIn("OCR_SanctuaryRewardPopup", called_nodes)
+        self.assertNotIn("OCR_NetSystemErrorPopup", called_nodes)
+        self.assertEqual(called_nodes.count("OCR_SanctuaryForestHarvest"), 2)
+
+    def test_mail_does_not_reopen_inbox_when_claim_result_is_unknown_after_disconnect(self):
         self.home = {"Find_DailyHome": True}
         self.screen = self.home
-        mail_pages = iter([
-            {"OCR_DailyMailReady": True, "OCR_DailyMailClaimAll": ((1500, 900, 80, 20), "全部领取")},
-            {"OCR_DailyMailReady": True, "OCR_DailyMailEmpty": True},
-        ])
-        self.transitions[action.DailyCollectCore.MAIL_ICON] = lambda: (next(mail_pages), True)
+        inbox = {"OCR_DailyMailReady": True, "OCR_DailyMailClaimAll": ((1500, 900, 80, 20), "全部领取")}
+        self.transitions[action.DailyCollectCore.MAIL_ICON] = lambda: (inbox, True)
         self.transitions[(1540, 910)] = lambda: ({"disconnect": True}, True)
 
         self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_mail"))
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(*action.DailyCollectCore.MAIL_ICON), call(1540, 910), call(*action.DailyCollectCore.MAIL_ICON),
+            call(*action.DailyCollectCore.MAIL_ICON), call(1540, 910),
         ])
 
     def test_reputation_reentry_rechecks_tabs_after_disconnect(self):
@@ -335,15 +543,20 @@ class BatchTwoSafetyTests(unittest.TestCase):
         menu = {"OCR_DailyReputationEntry": ((1500, 450, 60, 20), "声望")}
         empty = {"OCR_DailyReputationPage": True}
         first = {**empty, "OCR_DailyReputationClaim": ((1300, 350, 60, 20), "领取")}
-        second = {**empty, "OCR_DailyReputationClaim": ((1300, 450, 60, 20), "领取")}
+        second = {**empty, "tab": 1, "OCR_DailyReputationClaim": ((1300, 450, 60, 20), "领取")}
         entries = iter([first, empty])
         self.transitions[action.DailyCollectCore.QUICK_MENU] = lambda: (menu, True)
         self.transitions[(1530, 415)] = lambda: (next(entries), True)
         self.transitions[(1330, 360)] = lambda: ({"disconnect": True}, True)
         self.transitions[action.DailyCollectCore.REPUTATION_ICON_TABS[1]] = lambda: (second, True)
-        self.transitions[(1330, 460)] = lambda: (empty, True)
+        self.transitions[(1330, 460)] = lambda: ({**empty, "tab": 1}, True)
+        for index, tab in enumerate(action.DailyCollectCore.REPUTATION_ICON_TABS[2:], start=2):
+            self.transitions[tab] = lambda index=index: ({**empty, "tab": index}, True)
 
-        self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_reputation"))
+        with patch.object(action.DailyCollectCore, "_reputation_panel", side_effect=lambda frame: np.full(
+            (2, 2), 10 * frame.image.get("tab", 0), dtype=np.uint8,
+        )):
+            self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_reputation"))
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(*action.DailyCollectCore.QUICK_MENU), call(1530, 415), call(1330, 360),
             call(*action.DailyCollectCore.QUICK_MENU), call(1530, 415), call(85, 285),

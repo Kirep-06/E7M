@@ -7,7 +7,6 @@
     // 可选补图（相对 image/，仅在实测需要时添加）：
     //   daily_collect/mail_icon.png：大厅右上角信封，紧裁图标，避开红点和未读数。
     //   daily_collect/quick_menu_icon.png：大厅右上角四格菜单，避开红点和背景。
-    //   daily_collect/pet_gift_icon.png：大厅宠物旁或快捷菜单的礼物图标，避开动态背景和倒计时。
     //   daily_collect/free_single.png：圣约页免费单抽按钮，保留免费字样，避开活动剩余次数。
 
     "DailyCollect": {
@@ -21,13 +20,151 @@
         "timeout": 10000,
         "on_error": ["DailyCollectHomeError"]
     },
+    "DailyFreeSummon": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyFreeSummonCore"
+        ],
+        "timeout": 10000,
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyFreeSummonCore": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyHome"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_collect_core",
+                "custom_action_param": {
+                    "do_free_summon": true,
+                    "do_reputation": false,
+                    "do_mail": false,
+                    "do_pet_gift": false
+                }
+            }
+        },
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyReputation": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyReputationCore"
+        ],
+        "timeout": 10000,
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyReputationCore": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyHome"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_collect_core",
+                "custom_action_param": {
+                    "do_free_summon": false,
+                    "do_reputation": true,
+                    "do_mail": false,
+                    "do_pet_gift": false
+                }
+            }
+        },
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyMail": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyMailCore"
+        ],
+        "timeout": 10000,
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyMailCore": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyHome"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_collect_core",
+                "custom_action_param": {
+                    "do_free_summon": false,
+                    "do_reputation": false,
+                    "do_mail": true,
+                    "do_pet_gift": false
+                }
+            }
+        },
+        "on_error": ["DailyCollectHomeError"]
+    },
+    "DailyPetAdopt": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyPetAdoptCore"
+        ],
+        "timeout": 8000,
+        "on_error": ["PetDailyFailed"]
+    },
+    "DailyPetAdoptCore": {
+        "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "pet_daily_core",
+                "custom_action_param": {"claim_lobby_gift": true, "free_adopt": true, "pet_interact": false}
+            }
+        },
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "PetDailyHome"],
+        "timeout": 8000,
+        "on_error": ["PetDailyFailed"]
+    },
+    "DailyShopEnergy": {
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "DailyShopEnergyEntry",
+            "DailyShopEnergyRun"
+        ],
+        "timeout": 10000,
+        "rate_limit": 150,
+        "on_error": ["DailyShopNavError"]
+    },
+    "DailyShopEnergyEntry": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_DailyHomeShop", "HomeFlag"], "box_index": 0}},
+        "action": {"type": "Click", "param": {"target": true}},
+        "post_delay": 0,
+        "rate_limit": 150,
+        "timeout": 6000,
+        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyShopEnergyRun"],
+        "on_error": ["DailyShopNavError"]
+    },
+    "DailyShopEnergyRun": {
+        "recognition": {"type": "OCR", "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}},
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "daily_shop_core",
+                "custom_action_param": {
+                    "buy_daily_free": true,
+                    "buy_friendship_energy": true,
+                    "buy_friendship_flag": false,
+                    "buy_conquest_energy": true
+                }
+            }
+        },
+        "on_error": ["DailyShopActionError"]
+    },
     "DailyCollectPetAdopt": {
         "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
         "action": {
             "type": "Custom",
             "param": {
                 "custom_action": "pet_daily_core",
-                "custom_action_param": {"claim_lobby_gift": false, "free_adopt": true, "pet_interact": false}
+                "custom_action_param": {"claim_lobby_gift": true, "free_adopt": true, "pet_interact": false}
             }
         },
         "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyCollectShopEntry"],
@@ -49,11 +186,16 @@
             "type": "Custom",
             "param": {
                 "custom_action": "daily_shop_core",
-                "custom_action_param": {"buy_friendship_energy": true, "buy_friendship_flag": false, "buy_conquest_energy": true}
+                "custom_action_param": {
+                    "buy_daily_free": true,
+                    "buy_friendship_energy": true,
+                    "buy_friendship_flag": false,
+                    "buy_conquest_energy": true
+                }
             }
         },
         "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyCollectLabyrinthShop"],
-        "on_error": ["DailyShopNavError"]
+        "on_error": ["DailyShopActionError"]
     },
     "DailyCollectLabyrinthShop": {
         "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
@@ -106,7 +248,7 @@
                     "do_free_summon": true,
                     "do_reputation": true,
                     "do_mail": true,
-                    "do_pet_gift": true
+                    "do_pet_gift": false
                 }
             }
         },
@@ -182,12 +324,12 @@
         },
         "action": "DoNothing"
     },
-    "OCR_DailyCovenantTitle": {
+    "OCR_DailyOtherSummonTab": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [0, 115, 530, 860],
-                "expected": "^[圣誓]约\\s*召唤$"
+                "expected": "^.{1,12}\\s*召唤$"
             }
         },
         "action": "DoNothing"
@@ -197,7 +339,7 @@
             "type": "OCR",
             "param": {
                 "roi": [1120, 870, 390, 85],
-                "expected": "^可免费召唤\\s*[1１]\\s*/\\s*[1１]\\s*[!！]?$"
+                "expected": "^可\\s*免费\\s*召唤\\s*(?:1|１)\\s*(?:/|／)\\s*(?:1|１)\\s*(?:!|！)?$"
             }
         },
         "action": "DoNothing"
@@ -212,12 +354,22 @@
         },
         "action": "DoNothing"
     },
-    "OCR_DailyPaidSingle": {
+    "OCR_DailySingleSummonButton": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1100, 920, 420, 145],
+                "roi": [1280, 945, 235, 105],
                 "expected": "^召唤\\s*[1１一]\\s*次$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailySingleSummonPrice": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1100, 940, 212, 108],
+                "expected": "^[0-9０-９]+$|书签|天空石"
             }
         },
         "action": "DoNothing"
@@ -347,7 +499,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [820, 140, 1100, 940],
+                "roi": [1510, 930, 355, 140],
                 "expected": "^(全部领取|一键领取)$"
             }
         },
@@ -357,7 +509,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1000, 210, 920, 865],
+                "roi": [1550, 145, 285, 785],
                 "expected": "^领取$"
             }
         },
@@ -368,7 +520,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [140, 75, 1640, 375],
+                "roi": [75, 12, 290, 73],
                 "expected": "^(邮箱|邮件|收件箱|邮件箱)(\\s*[（(]?\\d+(\\s*/\\s*\\d+)?[）)]?)?$"
             }
         },
@@ -378,7 +530,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [700, 675, 1200, 405],
+                "roi": [1555, 945, 305, 120],
                 "expected": "^(全部领取|一键领取)$"
             }
         },
@@ -394,21 +546,50 @@
         },
         "action": "DoNothing"
     },
-    "OCR_DailyMailReady": {
+    "OCR_DailyMailCount": {
         "recognition": {
-            "type": "Or",
+            "type": "OCR",
             "param": {
-                "any_of": ["OCR_DailyMailPage", "OCR_DailyMailClaimAll", "OCR_DailyMailEmpty"]
+                "roi": [1210, 950, 350, 100],
+                "expected": "^保存中的邮件\\s*\\d{1,3}\\s*[/／]\\s*\\d{1,3}$"
             }
         },
         "action": "DoNothing"
     },
-    "OCR_DailyPetGiftEntry": {
+    "OCR_DailyMailContentReady": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["OCR_DailyMailCount", "OCR_DailyMailClaimAll", "OCR_DailyMailEmpty"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyMailReady": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_DailyMailPage", "OCR_DailyMailContentReady"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyMailClaimPrompt": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1260, 140, 650, 720],
-                "expected": "^(宠物礼物|宠物赠礼|大厅宠物礼物|大厅礼物|每日礼物)$"
+                "roi": [635, 350, 650, 230],
+                "expected": "^确定要\\s*领取\\s*(所有|全部|这封|该封|该|此封|此)?\\s*(信件|邮件)吗\\s*[?？]?$|GM\\s*信件将不会包含在全部领取中"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_DailyMailConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1030, 630, 215, 125],
+                "expected": "^(确认|确定)$"
             }
         },
         "action": "DoNothing"
@@ -439,7 +620,7 @@
             "type": "OCR",
             "param": {
                 "roi": [380, 190, 1160, 485],
-                "expected": "^(获得奖励|奖励获得|领取奖励|领取成功|领取确认|获得道具|获得物品|领取全部|全部领取|奖励|获得)$|是否.{0,8}领取|获得.{0,8}礼物|成就奖励"
+                "expected": "^(获得奖励|奖励获得|领取奖励|领取成功|领取确认|获得道具|获得物品|奖励|获得)$|获得.{0,8}礼物|成就奖励"
             }
         },
         "action": "DoNothing"

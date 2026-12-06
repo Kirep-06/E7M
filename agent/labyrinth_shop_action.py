@@ -9,14 +9,22 @@ from maa.custom_action import CustomAction
 from auto_battle import AutoBattleGuard
 from my_action import (
     NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _ControllerActionFailed,
-    _click_box, _parse_param, _recover_network, _screencap,
+    _parse_param, _recover_network,
 )
-from weak_net import OperationStatus, PendingOperation
+from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
 
 
 class Frame:
-    def __init__(self, context, image):
-        self.context, self.image, self.cache = context, image, {}
+    def __init__(self, screen, frame):
+        self.screen, self.frame = screen, frame
+        self.context, self.image = screen.context, frame.image
+        self.captured_at = frame.captured_at
+        self.cache = {}
+
+    def dispatch_box(self, box, reverify):
+        return self.screen.dispatch_box(
+            self.frame, box, reverify=lambda fresh: reverify(Frame(self.screen, fresh)),
+        )
 
     def result(self, node, roi=None, kind='OCR'):
         key = (node, tuple(roi) if roi else None)
@@ -100,11 +108,12 @@ class Frame:
 
 
 def frames(context, seconds, interval=0.08):
+    screen = FrameSession(context, _ControllerActionFailed)
     end = time.monotonic() + seconds
     while time.monotonic() < end and not context.tasker.stopping:
-        image = _screencap(context)
-        if image is not None:
-            yield Frame(context, image)
+        frame = screen.capture()
+        if screen.is_current(frame):
+            yield Frame(screen, frame)
         time.sleep(interval)
 
 
@@ -191,9 +200,12 @@ class LabyrinthShop(CustomAction):
         return 'limit'
 
     def select_region(self):
-        clicked = False
+        region_clicks = 0
+        last_click = float('-inf')
         last_seen = time.monotonic()
         for f in frames(self.context, 8):
+            if self.context.tasker.stopping:
+                return False
             now = time.monotonic()
             label = f.box('OCR_LabyrinthRegion1')
             selected = f.box('Find_LabyrinthRegionSelected')
@@ -203,9 +215,10 @@ class LabyrinthShop(CustomAction):
                 dy = selected[1] + selected[3] / 2 - label[1] - label[3] / 2
                 if 20 <= dy <= 130:
                     return click(self.context, f.box('OCR_LabyrinthDetail'))
-            if label and not clicked:
+            if label and region_clicks < 3 and now - last_click >= 1.1:
                 click(self.context, label)
-                clicked = True
+                region_clicks += 1
+                last_click = time.monotonic()
                 continue
             if now - last_seen >= 1.2:
                 net = self._handle_network_popup(f)
@@ -216,12 +229,16 @@ class LabyrinthShop(CustomAction):
         self.fail('未能确认选中 1 区域')
         return False
 
-    def _step_auto_battle(self, frame, now):
+    def _step_auto_battle(self, frame):
+        def off_box(check):
+            return check.box('Find_LabAutoBattleOff')
+
         return self.auto_battle.step(
             frame.image, battle_ready=True, battle_ending=False,
-            find_off_box=lambda _: frame.box('Find_LabAutoBattleOff'),
-            click_box=lambda box: _click_box(self.context, box),
-            is_stopping=lambda: self.context.tasker.stopping, now=now,
+            find_off_box=lambda _: off_box(frame),
+            click_box=lambda box: frame.dispatch_box(box, off_box),
+            is_stopping=lambda: self.context.tasker.stopping,
+            captured_at=frame.captured_at, clock=frame.screen.clock,
         )
 
     def explore(self):
@@ -300,7 +317,7 @@ class LabyrinthShop(CustomAction):
                     w_seen_at = 0.0
                     # 战斗期间刷新动作计时，避免清怪刚结束回到走廊就误触发左箭头兜底长按。
                     last_action = now
-                    self._step_auto_battle(f, now)
+                    self._step_auto_battle(f)
                     continue
                 if f.box('Find_LabMoraleSmiley'):
                     last_matched = now
@@ -319,8 +336,8 @@ class LabyrinthShop(CustomAction):
                         self.teleport_landed = True
                         teleport_landed_at = now
                     # 先确保右上角自动模式 A 开启：开启后点一次 W 即可自动走完整条走廊并清怪直达胡奇。
-                    if self._step_auto_battle(f, now):
-                        acted, last_action = 'auto_battle', now
+                    if self._step_auto_battle(f):
+                        acted, last_action = 'auto_battle', f.screen.clock()
                         continue
                     if self.auto_battle.observing_off and now - teleport_landed_at < 0.45:
                         continue
@@ -411,6 +428,8 @@ class LabyrinthShop(CustomAction):
             if f.box('OCR_LabMapClose'):
                 last_matched = now
                 if acted == 'pin' and now - last_action < 2.5:
+                    continue
+                if acted == 'drag' and now - last_action < 0.45:
                     continue
                 pin = f.box('Find_LabMapPinMerchant')
                 if pin:
@@ -596,68 +615,106 @@ class LabyrinthShop(CustomAction):
             )
             unchanged = 1 if hit_bottom else 0
 
+    def _purchase_row(self, frame, name, price, balance, previous):
+        if (not frame.shop_title() or frame.buy_title() or frame.teleport_title()
+                or frame.pause_title() or frame.box('OCR_LabInsufficient')
+                or frame.visible('OCR_NetSystemErrorPopup') or frame.visible('OCR_NetInGameDisconnect')
+                or frame.balance() != balance):
+            return None
+        matches = []
+        for button in frame.boxes('Find_LabBuyButton'):
+            if button[0] < 1720 or abs(button[1] - previous[1]) > 45:
+                continue
+            row, _, error = self._scan_buyable_row(frame, button, balance)
+            if not error and row and row[1:3] == (name, price):
+                matches.append(row[0])
+        return matches[0] if len(matches) == 1 else None
+
+    @staticmethod
+    def _purchase_dialog_text(frame, name, price):
+        text = ''.join(frame.words('OCR_LabText', (560, 250, 800, 570)))
+        amounts = {
+            int(token.replace(',', '').replace('，', ''))
+            for token in re.findall(r'\d[\d,，]*', text.replace(name, '', 1))
+        }
+        return text, bool(name and name in text and price in amounts)
+
+    def _purchase_confirm(self, frame, name, price):
+        if (not frame.buy_title() or frame.teleport_title() or frame.pause_title()
+                or frame.box('OCR_LabInsufficient') or frame.visible('OCR_NetSystemErrorPopup')
+                or frame.visible('OCR_NetInGameDisconnect') or not frame.dialog_cancel()):
+            return None
+        confirm = frame.box('Find_LabBuyDialogConfirm') or frame.box('OCR_LabDialogConfirm')
+        price_roi = (880, 688, 490, 140)
+        if confirm is None or not frame.box('Find_LabRowGold', price_roi, 'TemplateMatch'):
+            return None
+        text, valid = self._purchase_dialog_text(frame, name, price)
+        footer = ''.join(frame.words('OCR_LabText', price_roi))
+        amounts = {int(value.replace(',', '').replace('，', ''))
+                   for value in re.findall(r'\d[\d,，]*', footer)}
+        if valid and amounts == {price} and not re.search(r'天空石|生命之叶|不足|传送|放弃', text):
+            return confirm
+
+    @staticmethod
+    def _purchase_cancel(frame):
+        if frame.buy_title() and not frame.teleport_title() and not frame.pause_title():
+            return frame.dialog_cancel()
+
     def purchase(self, frame, button, name, price, balance):
-        if not click(self.context, button):
-            self.fail(f'点击购买 {name} 失败')
+        active_button = button
+
+        def recheck_row(fresh):
+            nonlocal active_button
+            box = self._purchase_row(fresh, name, price, balance, active_button)
+            if box is not None:
+                active_button = box
+            return box
+
+        outcome = frame.dispatch_box(button, recheck_row)
+        if outcome is ActionOutcome.DEFERRED:
+            self.fail(f'当前画面无法复核商品 {name}')
             return None
         clicked_at = time.monotonic()
-        retried_click = False
         confirmed = False
-        active_button = button
-        price_str = f'{price:,}'
+        retried_click = outcome is ActionOutcome.UNCERTAIN
         for f in frames(self.context, 6.0):
             title = f.buy_title()
             cancel = f.dialog_cancel()
             confirm = f.dialog_confirm()
             if title and cancel and confirm:
                 # 确认框内同帧同时核对商品名与完整金额，防止同价邻行或金额子串误放行。
-                dialog_text = ''.join(f.words('OCR_LabText', (560, 250, 800, 440)))
-                name_matched = bool(name) and name in dialog_text
-                price_text = dialog_text.replace(name, '', 1) if name_matched else dialog_text
-                parsed_prices = {
-                    int(token.replace(',', '').replace('，', ''))
-                    for token in re.findall(r'\d[\d,，]*', price_text)
-                }
-                if not name_matched or price not in parsed_prices:
-                    click(self.context, cancel)
+                dialog_text, valid = self._purchase_dialog_text(f, name, price)
+                if not valid:
+                    f.dispatch_box(cancel, self._purchase_cancel)
                     self.fail(f'购买弹窗内容与目标不符（期望={name}/{price}，识别={dialog_text}）')
+                    return None
+                outcome = f.dispatch_box(confirm, lambda fresh: self._purchase_confirm(fresh, name, price))
+                if outcome is ActionOutcome.DEFERRED:
+                    self.fail(f'当前画面无法复核购买确认 {name}')
                     return None
                 self.pending = PendingOperation('迷宫商店购买', name, '金币', 1, price, balance,
                                                 phase='等待扣款与售罄核对')
-                try:
-                    _click_box(self.context, confirm)
-                except RuntimeError as error:
-                    self.pending.evidence['发送失败'] = str(error)
-                    self.fail(f'确认购买 {name} 的发送结果无法核实')
-                    return None
+                if outcome is ActionOutcome.UNCERTAIN:
+                    self.pending.evidence['发送失败'] = '购买确认发送结果未知'
                 confirmed = True
                 break
             if cancel and confirm and not title:
-                click(self.context, cancel)
+                f.dispatch_box(cancel, self._purchase_cancel)
                 self.fail('购买弹窗标题无法确认')
                 return None
             # 弱网兜底：1.8s 后仍未弹确认框时先查网络弹窗；严禁复用旧坐标补点，须在新帧重新完整匹配同一商品行。
-            if not retried_click and time.monotonic() - clicked_at > 1.8:
+            if not retried_click and f.captured_at - clicked_at >= 1.8:
                 net = self._handle_network_popup(f)
                 if net == 'limit':
                     return None
                 if net == 'handled':
-                    clicked_at = time.monotonic()
                     continue
-                if f.shop_title() and not f.buy_title() and f.balance() == balance:
-                    fresh_btn = None
-                    for b in sorted(f.boxes('Find_LabBuyButton'), key=lambda item: item[1]):
-                        row, _, err = self._scan_buyable_row(f, b, balance)
-                        if not err and row and row[1] == name and row[2] == price:
-                            fresh_btn = row[0]
-                            break
-                    if fresh_btn is None:
-                        self.fail(f'未弹确认框且新帧无法重新定位目标商品 {name}，停止补点')
-                        return None
-                    if not click(self.context, fresh_btn):
-                        self.fail(f'补点购买 {name} 失败')
-                        return None
-                    active_button = fresh_btn
+                fresh_btn = recheck_row(f)
+                if fresh_btn is not None:
+                    outcome = f.dispatch_box(fresh_btn, recheck_row)
+                    if outcome is ActionOutcome.DEFERRED:
+                        continue
+                    clicked_at = time.monotonic()
                     retried_click = True
         if not confirmed:
             self.fail('购买确认弹窗未出现')

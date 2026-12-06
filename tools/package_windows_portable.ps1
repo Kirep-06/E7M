@@ -136,6 +136,10 @@ try {
         '--output', $published, '-p:AssemblyName=MFAAvalonia', '-p:OutputType=WinExe',
         '-p:AppHostDotNetSearch=AppRelative', '-p:AppHostRelativeDotNet=runtime\dotnet'
     )
+    $logoIcon = Join-Path (Split-Path $PSScriptRoot -Parent) 'assets\logo.ico'
+    if (Test-Path -LiteralPath $logoIcon -PathType Leaf) {
+        $publishArguments += "-p:ApplicationIcon=$logoIcon"
+    }
     & $BuildDotnet @publishArguments
     if ($LASTEXITCODE -ne 0) { throw 'Publishing the package-local .NET apphost failed.' }
     Copy-Item -LiteralPath (Join-Path $published 'MFAAvalonia.exe') -Destination $package -Force

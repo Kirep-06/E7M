@@ -31,18 +31,35 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "hunt_core",
-                "custom_action_param": {
-                    "hunt_type": "wyvern",
-                    "stage": 13,
-                    "max_runs": 10,
-                    "refill_mode": "none",
-                    "stop_on_full_bag": true,
-                    "pet_repeat": false
-                }
+                "custom_action": "hunt_core"
             }
         },
         "on_error": ["HuntRunFailed"]
+    },
+
+    "HuntTypeConfig": {
+        "action": "DoNothing",
+        "attach": {"hunt_type": "wyvern"}
+    },
+
+    "HuntDifficultyConfig": {
+        "action": "DoNothing",
+        "attach": {"difficulty": "hell"}
+    },
+
+    "HuntMaxRunsConfig": {
+        "action": "DoNothing",
+        "attach": {"max_runs": 1}
+    },
+
+    "HuntRefillModeConfig": {
+        "action": "DoNothing",
+        "attach": {"refill_mode": "none"}
+    },
+
+    "HuntFullBagConfig": {
+        "action": "DoNothing",
+        "attach": {"stop_on_full_bag": true}
     },
 
     "HuntNavFailed": {
@@ -82,7 +99,7 @@
     },
 
     "OCR_HuntTypeEntry": {
-        "recognition": {"type": "OCR", "param": {"roi": [1530, 180, 380, 890], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|凯戴斯)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1530, 180, 380, 890], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|卡戴斯|食人魔)$"}},
         "action": "DoNothing"
     },
 
@@ -107,7 +124,7 @@
     },
 
     "OCR_HuntPrepType": {
-        "recognition": {"type": "OCR", "param": {"roi": [1370, 95, 290, 75], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|凯戴斯)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1370, 95, 290, 75], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|卡戴斯|食人魔)$"}},
         "action": "DoNothing"
     },
 
