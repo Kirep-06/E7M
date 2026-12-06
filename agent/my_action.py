@@ -4,6 +4,7 @@ import random
 import re
 import time
 
+import cv2
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
@@ -1739,7 +1740,6 @@ class GuildCore(CustomAction):
 class DailyCollectCore(CustomAction):
     QUICK_MENU = (1860, 49)
     MAIL_ICON = (1688, 48)
-    PET_AREA = (450, 935)
     REPUTATION_ICON_TABS = (
         (85, 165),
         (85, 285),
@@ -1806,53 +1806,67 @@ class DailyCollectCore(CustomAction):
 
     def _wait_for(self, context: Context, node: str, timeout: float, *, click=False):
         recognize = self._frames.click_node if click else self._frames.visible
-        deadline = time.monotonic() + timeout
+        start = time.monotonic()
+        deadline = start + timeout
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
             if recognize(frame, node):
                 return frame
-            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=node):
+            if self._recover_after_miss(frame, start, expected_node=node):
+                start = time.monotonic()
                 continue
-            time.sleep(0.25)
+            time.sleep(0.15)
         return None
+
+    def _recover_after_miss(self, frame, since, *, expected_node=None):
+        return time.monotonic() - since >= 1.2 and self._frames.recover(
+            frame, self._net_guard.check_or_raise, expected_node=expected_node,
+        )
 
     def _free_summon(self, context: Context) -> tuple[str, bool]:
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
         if frame is None or not self._frames.click_node(frame, "OCR_DailySummonEntry"):
             return "未找到召唤入口", False
 
-        time.sleep(0.5)
         if not self._wait_for(context, "OCR_DailyCovenantTab", 5, click=True):
             return "未找到圣约召唤页签", True
-        time.sleep(0.55)
 
-        deadline = time.monotonic() + 4.5
+        start = time.monotonic()
+        deadline = start + 4.5
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
             if self._frames.visible(frame, "OCR_DailyCovenantTitle"):
                 if self._frames.visible(frame, "OCR_DailySummonCost"):
                     return "出现消耗提示，跳过", True
-                if self._frames.visible(frame, "OCR_DailyPaidSingle"):
-                    return "检测到付费单抽，跳过", True
                 free = self._frames.recognize(frame, "OCR_DailyFreeSingle")
-                if (free and free.hit and free.box is not None
-                        and self._frames.visible(frame, "OCR_DailyFreeQuota")):
+                quota = self._frames.visible(frame, "OCR_DailyFreeQuota")
+                if self._frames.visible(frame, "OCR_DailySingleSummonPrice"):
+                    if not quota and not (free and free.hit):
+                        return "检测到付费单抽，跳过", True
+                    time.sleep(0.15)
+                    continue
+                free_label = free is not None and free.hit
+                if (quota and not free_label) or (free_label and not quota and free.best_result.text.strip() == "免费"):
+                    free = self._frames.recognize(frame, "OCR_DailySingleSummonButton")
+                if free and free.hit and free.box is not None:
                     self._summon_pending = PendingOperation(
-                        kind="免费召唤", target=tuple(free.box), before="免费次数 1/1", phase="发送免费单抽",
+                        kind="免费召唤", target=tuple(free.box), before="已识别免费单抽", phase="发送免费单抽",
                     )
                     self._frames.click_box(frame, free.box)
                     self._summon_pending.phase = "等待召唤结果"
                     return self._finish_summon(context), True
-            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_DailyCovenantTitle"):
+            if self._recover_after_miss(frame, start, expected_node="OCR_DailyCovenantTitle"):
+                start = time.monotonic()
                 continue
-            time.sleep(0.25)
-        return "未检测到可用的免费单抽，跳过", True
+            time.sleep(0.15)
+        return "无法核实单抽费用，跳过", True
 
     def _finish_summon(self, context: Context) -> str:
-        deadline = time.monotonic() + 20
+        miss_since = time.monotonic()
+        deadline = miss_since + 20
         confirmed = False
         while time.monotonic() < deadline and not context.tasker.stopping:
-            time.sleep(0.5)
+            time.sleep(0.2)
             frame = self._frames.capture()
             if self._frames.visible(frame, "OCR_DailySummonCost"):
                 return "出现消耗提示，停止召唤"
@@ -1862,19 +1876,28 @@ class DailyCollectCore(CustomAction):
                     confirmed = self._frames.click_node(frame, "OCR_DailyDialogConfirm")
                     if confirmed:
                         self._summon_pending.phase = "等待召唤结果"
+                        miss_since = time.monotonic()
             elif self._frames.visible(frame, "OCR_DailySummonResult"):
                 self._summon_pending = None
                 if not self._frames.click_node(frame, "OCR_DailySummonResultConfirm"):
                     self._frames.click_node(frame, "OCR_DailyDialogConfirm")
                 return "已确认召唤结果"
             elif self._frames.click_node(frame, "OCR_DailySummonSkip"):
+                miss_since = time.monotonic()
                 continue
             elif self._frames.click_node(frame, "OCR_DailySummonTap"):
+                miss_since = time.monotonic()
                 continue
             else:
+                if (self._frames.visible(frame, "OCR_DailySingleSummonPrice")
+                        and self._frames.visible(frame, "OCR_DailyCovenantTitle")
+                        and not self._frames.visible(frame, "OCR_DailyFreeSingle")
+                        and not self._frames.visible(frame, "OCR_DailyFreeQuota")):
+                    self._summon_pending = None
+                    return "免费单抽已用完"
                 if self._frames.visible(frame, "Find_DailyHome"):
                     return "已回大厅，未检测到召唤结果"
-                if self._frames.recover(frame, self._net_guard.check_or_raise, force=True):
+                if self._recover_after_miss(frame, miss_since):
                     return "召唤后发生网络恢复，结果未确认"
                 if self._frames.visible(frame, "OCR_DailyDialogConfirm"):
                     return "未识别到免费确认，停止召唤"
@@ -1900,122 +1923,232 @@ class DailyCollectCore(CustomAction):
         if frame is None:
             return "未确认进入声望/成就页面", True
         claimed = False
-        for tab in self.REPUTATION_ICON_TABS[1:]:
-            claimed = self._claim_reputation_page(context) or claimed
-            frame = self._wait_for(context, page, 3)
-            if frame is None:
-                raise _NetRecoveryFailed("领取声望奖励后未确认返回成就页面")
+        for tab in (*self.REPUTATION_ICON_TABS[1:], None):
+            frame, collected = self._claim_reputation_page(context, frame)
+            claimed = claimed or collected
+            if tab is None or context.tasker.stopping:
+                break
+            before = self._reputation_panel(frame)
             self._frames.click_at(frame, *tab)
-            time.sleep(0.35)
-        claimed = self._claim_reputation_page(context) or claimed
+            frame = self._wait_reputation_tab(context, before, page)
+            if frame is None:
+                raise _NetRecoveryFailed(f"未确认切换成就页签 {tab}")
         return ("已领取可领奖励" if claimed else "未确认有可领取的奖励"), True
 
-    def _claim_reputation_page(self, context: Context) -> bool:
-        page = "OCR_DailyReputationPage"
-        frame = self._wait_for(context, page, 3)
-        if frame is None:
-            raise _NetRecoveryFailed("未确认声望/成就页面")
-        claimed = False
-        if self._frames.click_node(frame, "OCR_DailyReputationClaimAll"):
-            claimed = self._finish_rewards(context, page, "OCR_DailyReputationClaimAll")
-            if not claimed:
-                return False
+    @staticmethod
+    def _reputation_panel(frame):
+        return cv2.resize(frame.image[115:865, 215:1810], (160, 75), interpolation=cv2.INTER_AREA)
 
-        for _ in range(10):
+    def _wait_reputation_tab(self, context, before, page):
+        miss_since = time.monotonic()
+        deadline = miss_since + 3
+        previous = None
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            if frame.image is not None:
+                panel = self._reputation_panel(frame)
+                if cv2.absdiff(before, panel).mean() >= 1.5:
+                    if (previous is not None and cv2.absdiff(previous, panel).mean() < 1
+                            and self._frames.visible(frame, page)):
+                        return frame
+                    previous = panel
+                else:
+                    previous = None
+            if self._recover_after_miss(frame, miss_since, expected_node=page):
+                miss_since = time.monotonic()
+                previous = None
+                continue
+            time.sleep(0.12)
+        return None
+
+    def _claim_reputation_page(self, context: Context, frame):
+        page = "OCR_DailyReputationPage"
+        single = "OCR_DailyReputationClaim"
+        bulk = "OCR_DailyReputationClaimAll"
+        claimed = False
+        for attempt in range(10):
             if context.tasker.stopping:
                 break
-            frame = self._wait_for(context, page, 3)
+            # 单项「领取」提供可领奖励的正向证据，灰态「全部领取」仍会被 OCR 命中。
+            claim = self._frames.recognize(frame, single)
+            if not claim or not claim.hit or claim.box is None:
+                break
+            if attempt or not self._frames.click_node(frame, bulk):
+                self._frames.click_box(frame, claim.box)
+            frame = self._finish_rewards(context, page, single)
             if frame is None:
-                raise _NetRecoveryFailed("未确认声望/成就页面")
-            if not self._frames.click_node(frame, "OCR_DailyReputationClaim"):
-                break
-            if not self._finish_rewards(context, page, "OCR_DailyReputationClaim"):
-                break
+                raise _NetRecoveryFailed("声望领取结果未确认")
             claimed = True
-        return claimed
+        return frame, claimed
 
     def _mail(self, context: Context) -> tuple[str, bool]:
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
         if frame is None:
             return "未确认大厅", False
         self._frames.click_at(frame, *self.MAIL_ICON)
-        deadline = time.monotonic() + 4.5
-        page = "OCR_DailyMailReady"
+        frame = self._wait_for(context, "OCR_DailyMailReady", 4.5)
+        if frame is None:
+            return "未确认进入邮箱", True
+
+        bulk_tried = False
+        claimed = False
+        # 邮箱最多保存 100 封。每次领取后重新读取列表，不沿用旧行坐标。
+        for _ in range(101):
+            if context.tasker.stopping:
+                break
+            if self._frames.visible(frame, "OCR_DailyMailEmpty"):
+                break
+            count = self._mail_count(frame)
+            if count == 0:
+                break
+            bulk = count != 1 and not bulk_tried and self._frames.click_node(frame, "OCR_DailyMailClaimAll")
+            if bulk:
+                bulk_tried = True
+            elif not self._frames.click_node(frame, "OCR_DailyMailClaimSingle"):
+                if count:
+                    raise _NetRecoveryFailed(f"邮箱仍有 {count} 封邮件，未识别到单封领取按钮")
+                break
+            frame, progressed = self._finish_mail_claim(context, count, bulk=bulk)
+            if frame is None:
+                raise _NetRecoveryFailed("邮件领取结果未确认")
+            claimed = claimed or progressed
+        return ("已领取可领邮件" if claimed else "暂无可领取邮件"), True
+
+    def _mail_count(self, frame):
+        count = self._frames.recognize(frame, "OCR_DailyMailCount")
+        if count and count.hit:
+            match = re.search(r"(\d+)\s*[/／]", count.best_result.text)
+            if match:
+                return int(match[1])
+        return None
+
+    def _finish_mail_claim(self, context, count, *, bulk):
+        page = "OCR_DailyMailPage"
+        miss_since = time.monotonic()
+        deadline = miss_since + 4.5
+        confirmed = rewarded = False
+        progress_seen = False
+        ready = None
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            if self._frames.visible(frame, "OCR_DailyMailEmpty"):
-                return "暂无可领取邮件，跳过", True
-            if self._frames.click_node(frame, "OCR_DailyMailClaimAll"):
-                handled = self._finish_rewards(context, page, "OCR_DailyMailClaimAll")
-                return ("已确认全部领取" if handled else "已点击全部领取，结果未确认"), True
-            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=page):
+            ready = None
+            if self._frames.visible(frame, "OCR_DailyMailClaimPrompt"):
+                progress_seen = False
+                if not confirmed and self._frames.click_node(frame, "OCR_DailyMailConfirm"):
+                    confirmed = True
+                    miss_since = time.monotonic()
+                time.sleep(0.15)
                 continue
-            time.sleep(0.25)
-        return "未确认进入邮箱或无全部领取按钮，跳过", True
+            popup = self._dismiss_reward(frame)
+            if popup is not None:
+                progress_seen = False
+                if popup:
+                    rewarded = True
+                    miss_since = time.monotonic()
+            elif self._frames.visible(frame, page):
+                ready = frame
+                current = self._mail_count(frame)
+                progressed = (
+                    current == 0
+                    or (count is not None and current is not None and current < count)
+                    or (current is None and self._frames.visible(frame, "OCR_DailyMailEmpty"))
+                    or (rewarded and count is None)
+                )
+                if progressed and progress_seen:
+                    return frame, True
+                progress_seen = progressed
+            elif self._frames.visible(frame, "Find_DailyHome"):
+                raise _NeedReenterHome()
+            elif self._recover_after_miss(frame, miss_since, expected_node=page):
+                miss_since = time.monotonic()
+                progress_seen = False
+                continue
+            else:
+                progress_seen = False
+            time.sleep(0.15)
+        # 全部领取可能没有可处理的普通邮件，例如剩下的都是 GM 信件。
+        return (ready if bulk else None), False
 
     def _pet_gift(self, context: Context) -> tuple[str, bool]:
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
         if frame is None:
             return "未确认大厅", False
-        self._frames.click_at(frame, *self.PET_AREA)
-        if not self._wait_for(context, "OCR_DailyPetGift", 1.0):
+        self._frames.click_at(frame, *self.QUICK_MENU)
+        menu = "OCR_PetDailyMenuEntry"
+        frame = self._wait_for(context, menu, 1.8)
+        if frame is None:
+            return "未确认打开宠物礼物所在的快捷菜单", True
+        bubble = "Find_PetDailyMenuGiftBubble"
+        if not self._frames.click_node(frame, bubble):
+            # 等待菜单展开后的第二帧，兼容礼物气泡晚于菜单文字出现。
+            time.sleep(0.15)
             frame = self._frames.capture()
-            if not self._frames.visible(frame, "Find_DailyHome"):
-                return "未检测到宠物礼物", True
-            self._frames.click_at(frame, *self.QUICK_MENU)
-            if not self._wait_for(context, "OCR_DailyPetGiftEntry", 1.0, click=True):
-                return "未检测到宠物礼物", True
-            if not self._wait_for(context, "OCR_DailyPetGift", 2.5):
-                return "未确认宠物礼物弹窗", True
+            if not self._frames.visible(frame, menu) or not self._frames.click_node(frame, bubble):
+                return "暂无可领取的大厅宠物礼物", True
+        settled = self._finish_rewards(context, menu, bubble, pet=True)
+        return ("已确认礼物领取" if settled is not None else "礼物领取未确认"), True
 
-        if not self._wait_for(context, "OCR_DailyPetClaim", 2.0, click=True):
-            return "未检测到可领取的宠物礼物", True
-        handled = self._finish_rewards(context, "OCR_DailyPetGift", "OCR_DailyPetClaim")
-        return ("已确认礼物领取" if handled else "已点击礼物领取，结果未确认"), True
+    def _dismiss_reward(self, frame) -> bool | None:
+        """返回 None 表示未识别到弹窗，False 表示弹窗还在等关闭按钮。"""
+        if self._frames.click_node(frame, "OCR_DailyRewardTap"):
+            return True
+        if self._frames.visible(frame, "OCR_DailyRewardPopup"):
+            return self._frames.click_node(frame, "OCR_DailyDialogConfirm")
+        return None
 
-    def _finish_rewards(self, context: Context, page: str, button: str) -> bool:
-        time.sleep(0.5)
-        deadline = time.monotonic() + 4.5
-        quiet_frames = 0
+    def _finish_rewards(self, context: Context, page: str, button: str, *, pet=False):
+        miss_since = time.monotonic()
+        deadline = miss_since + 4.5
         handled = False
+        page_seen = False
+        pet_clicked = False
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            if self._frames.visible(frame, "OCR_DailyRewardPopup"):
-                quiet_frames = 0
-                handled = (self._frames.click_node(frame, "OCR_DailyDialogConfirm")
-                           or self._frames.click_node(frame, "OCR_DailyRewardTap") or handled)
-            elif self._frames.click_node(frame, "OCR_DailyRewardTap"):
-                quiet_frames = 0
-                handled = True
-            elif self._frames.recover(frame, self._net_guard.check_or_raise, force=True):
-                quiet_frames = 0
+            if pet and self._frames.visible(frame, "OCR_DailyPetGift"):
+                if not pet_clicked and self._frames.click_node(frame, "OCR_DailyPetClaim"):
+                    pet_clicked = handled = True
+                    miss_since = time.monotonic()
+                page_seen = False
+                time.sleep(0.15)
                 continue
-            elif self._frames.visible(frame, page):
-                quiet_frames += 1
-                if quiet_frames >= 2:
-                    return handled or not self._frames.visible(frame, button)
+            popup = self._dismiss_reward(frame)
+            if popup is not None:
+                page_seen = False
+                if popup:
+                    handled = True
+                    miss_since = time.monotonic()
+            elif self._frames.visible(frame, page) and (handled or not self._frames.visible(frame, button)):
+                if page_seen:
+                    return frame
+                page_seen = True
             else:
-                quiet_frames = 0
+                page_seen = False
                 if self._frames.visible(frame, "Find_DailyHome"):
-                    if page != "OCR_DailyPetGift":
-                        raise _NeedReenterHome()
-                    return handled
-            time.sleep(0.3)
-        return handled
+                    if pet:
+                        return frame if handled else None
+                    raise _NeedReenterHome()
+                if self._recover_after_miss(frame, miss_since, expected_node=page):
+                    miss_since = time.monotonic()
+                    continue
+            time.sleep(0.15)
+        return None
 
     def _back_to_home(
         self, context: Context, *, back_first: bool = True, check_summon_back: bool = False,
     ) -> bool:
-        next_back = time.monotonic() + (0 if back_first else 1.2)
-        deadline = time.monotonic() + 11
+        miss_since = time.monotonic()
+        next_back = miss_since + (0 if back_first else 1.2)
+        deadline = miss_since + 11
         presses = 0
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            if self._frames.recover(frame, self._net_guard.check_or_raise, force=True):
-                continue
             if (self._frames.visible(frame, "Find_DailyHome")
-                    and not self._frames.visible(frame, "OCR_DailyHomeOverlay")):
+                    and not self._frames.visible(frame, "OCR_DailyHomeOverlay")
+                    and not self._frames.visible(frame, "OCR_PetDailyMenuEntry")):
                 return True
+            if self._recover_after_miss(frame, miss_since):
+                miss_since = time.monotonic()
+                continue
             if frame.image is not None and time.monotonic() >= next_back and presses < 6:
                 if not (check_summon_back and self._frames.click_node(frame, "OCR_DailySummonBack")):
                     self._frames.key(frame, "post_click_key", KEY_BACK)

@@ -41,6 +41,7 @@
         },
         "pre_delay": 0,
         "post_delay": 0,
+        "on_error": ["DailyShopActionError"],
         "action": {
             "type": "Custom",
             "param": {
@@ -57,6 +58,12 @@
         "action": "StopTask",
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">每日商店导航失败，请确认当前位于大厅或商店</span>"
+        }
+    },
+    "DailyShopActionError": {
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">每日商店未完成，请查看商品核验、购买结果与返回大厅日志</span>"
         }
     },
     "OCR_DailyShopSection": {
@@ -238,9 +245,9 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "roi": [700, 20, 183, 60],
+                "roi": [600, 14, 413, 72],
                 "template": "daily_shop/conquest_balance_icon.png",
-                "threshold": 0.9
+                "threshold": 0.87
             }
         },
         "action": "DoNothing"

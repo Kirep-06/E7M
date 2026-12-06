@@ -72,7 +72,11 @@ class _ShopFrame:
         if icon is None:
             return None
         x = icon[0] + icon[2]
-        return self.number("Balance", (x, 25, 943 - x, 50))
+        # 余额紧邻币种图标，货币栏会随前面的币种余额宽度移动。
+        words = self.words("Balance", (x - 3, 24, 115, 51))
+        if len(words) != 1 or words[0][1][0] > x + 25:
+            return None
+        return int(words[0][0].replace(",", "").replace("，", ""))
 
     @cached_property
     def back(self):
@@ -116,7 +120,7 @@ def _frames(screen, timeout):
         time.sleep(POLL_INTERVAL)
 
 
-def _card(frame, name, row, limit):
+def _card(frame, name, row, limit, *, quota_only=False):
     title = frame.word_box("Item", name, (462, row - 24, 1458, 48))
     if title is None:
         # 售罄后商品排到列表末尾，可能从下一行移到上一行。
@@ -130,7 +134,15 @@ def _card(frame, name, row, limit):
     quota = frame.words("Quota", (x + 44, row + 24, min(87, 1920 - x - 44), 44))
     if len(quota) == 1 and quota[0][0] == f"0/{limit}":
         return 0, None, None
+    if quota_only and len(quota) == 1:
+        remaining, total = map(int, quota[0][0].split("/"))
+        if total == limit and remaining <= limit:
+            return remaining, None, None
     footer = frame.words("CardFooter", (x - 83, row + 210, min(222, 1920 - x + 83), 95))
+    if quota_only:
+        if any("售罄" in word or "售磬" in word or word == "已购买" for word, _ in footer):
+            return 0, None, None
+        return None
     if any("不足" in word or "售" in word or "后可购买" in word or "上限" in word or word == "已购买"
            for word, _ in footer):
         return 0, None, None
@@ -222,7 +234,7 @@ class _DailyShopRun:
                     tab_clicked = True
         return None
 
-    def _find_card(self, frame, tab, name, row, limit):
+    def _find_card(self, frame, tab, name, row, limit, *, quota_only=False, deadline=None):
         # 当前页找不到时向右查看售罄区，每次滑动保留前一屏的一列。
         if frame is not None:
             for current in _frames(self.screen, 0.65):
@@ -230,26 +242,31 @@ class _DailyShopRun:
                     self._recover(current)
                     return None, None
                 frame = current
-                card = _card(frame, name, row, limit)
+                card = _card(frame, name, row, limit, quota_only=quota_only)
                 if card is not None:
                     return frame, card
         for page in range(4):
+            if self.screen.context.tasker.stopping or (deadline is not None and time.monotonic() >= deadline):
+                break
             if frame is not None and frame.active(tab):
-                card = _card(frame, name, row, limit)
+                card = _card(frame, name, row, limit, quota_only=quota_only)
                 if card is not None:
                     return frame, card
             if page == 3 or frame is None or not frame.active(tab):
                 break
-            frame = self._scroll(frame, tab)
+            timeout = 3.0 if deadline is None else min(3.0, deadline - time.monotonic())
+            if timeout <= 0:
+                break
+            frame = self._scroll(frame, tab, timeout=timeout)
         return None, None
 
-    def _scroll(self, frame, tab):
+    def _scroll(self, frame, tab, *, timeout=3.0):
         before = frame.list_image()
         if not self.screen.swipe(frame.frame, 1730, 684, 540, 684, 450):
             raise _ControllerActionFailed("商店滑动未确认发送成功")
         stable = None
         stable_since = None
-        for current in _frames(self.screen, 3.0):
+        for current in _frames(self.screen, timeout):
             if not current.active(tab):
                 stable = None
                 if self._recover(current):
@@ -281,9 +298,23 @@ class _DailyShopRun:
             print(f"[DailyShop] {label}·{name}已售罄、达限或暂不可购")
             return current
         balance = current.balance(balance_roi)
+        if balance is None:
+            for fresh in _frames(self.screen, 0.8):
+                if not fresh.active(tab):
+                    return None
+                current = fresh
+                balance = fresh.balance(balance_roi)
+                if balance is not None:
+                    card = _card(current, name, row, limit)
+                    if card is None:
+                        return None
+                    remaining, unit_price, box = card
+                    if remaining == 0:
+                        return current
+                    break
         if balance is None or not 0 < unit_price <= price_limit:
-            print(f"[DailyShop] {label}·{name}无法核对余额或单价（余额={balance}，单价={unit_price}）")
-            return None
+            print(f"[DailyShop] {label}·{name}跳过购买，无法核对余额或单价（余额={balance}，单价={unit_price}）")
+            return current
         quantity = min(remaining, balance // unit_price)
         if quantity == 0:
             print(f"[DailyShop] {label}·{name}点数不足（余额 {balance}，单价 {unit_price}）")
@@ -298,9 +329,9 @@ class _DailyShopRun:
             return None
         outcome = remaining - quantity if result else remaining
         expected_balance = balance - quantity * unit_price if result else None
-        fresh = self._wait_for_result(context, tab, balance_roi, expected_balance)
+        fresh = self._wait_for_result(context, tab, balance_roi, expected_balance, row, limit, outcome)
         if fresh is None:
-            print(f"[DailyShop] {label}·{name}未能核对购买后的余额")
+            print(f"[DailyShop] {label}·{name}未能核对购买后的余额与限购次数")
             return None
         if result:
             self.pending.status = OperationStatus.CONFIRMED
@@ -365,13 +396,15 @@ class _DailyShopRun:
                 self.pending = PendingOperation("日常商店购买", name, currency, quantity, price,
                                                 before={"余额": balance, "剩余次数": remaining}, phase="购买确认")
                 frame.click(confirm)
-                self.pending.phase = "等待余额核对"
+                self.pending.phase = "等待余额与限购核对"
                 return True
         return None
 
-    def _wait_for_result(self, context, tab, balance_roi, expected_balance):
+    def _wait_for_result(self, context, tab, balance_roi, expected_balance, row=None, limit=None, outcome=None):
         reward_closed = False
-        for frame in _frames(self.screen, 4.0):
+        missing_card = False
+        deadline = time.monotonic() + 8.0
+        for frame in _frames(self.screen, 8.0):
             if not frame.purchase_dialog and frame.active(tab):
                 if expected_balance is None:
                     return frame
@@ -379,9 +412,19 @@ class _DailyShopRun:
                 if balance is not None and self.pending is not None:
                     self.pending.evidence["最新余额"] = balance
                 if balance == expected_balance:
-                    return frame
-            elif frame.network_popup:
-                return None
+                    card = _card(frame, self.pending.target, row, limit, quota_only=True)
+                    if card is None and outcome == 0 and missing_card:
+                        # 售罄商品会移到列表末尾，原位置消失不能视为已经售罄。
+                        frame, card = self._find_card(
+                            frame, tab, self.pending.target, row, limit, quota_only=True, deadline=deadline,
+                        )
+                        if card is None or frame.balance(balance_roi) != expected_balance:
+                            return None
+                    if card is not None:
+                        self.pending.evidence["最新剩余次数"] = card[0]
+                        if card[0] == outcome:
+                            return frame
+                    missing_card = card is None
             elif not reward_closed and frame.visible("OCR_DailyShopRewardTitle"):
                 close = frame.box("OCR_DailyShopRewardClose")
                 if close is not None and not context.tasker.stopping:
@@ -389,6 +432,8 @@ class _DailyShopRun:
                         self.pending.evidence["奖励弹窗"] = True
                     frame.click(close)
                     reward_closed = True
+            elif frame.network_popup:
+                return None
         return None
 
     def _back_to_home(self, context):
@@ -396,16 +441,12 @@ class _DailyShopRun:
         for frame in _frames(self.screen, 5.0):
             if context.tasker.stopping:
                 return False
-            if frame.network_popup:
-                if self._recover(frame):
-                    back_clicked = False
-                continue
             if frame.back is not None and frame.visible("DailyShopRun"):
                 if not back_clicked:
                     frame.click(frame.back)
                     back_clicked = True
                 continue
-            if frame.visible("HomeFlag") and not frame.visible("OCR_DailyHomeOverlay"):
+            if frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
                 return True
             if frame.cancel is not None:
                 frame.click(frame.cancel)
@@ -417,4 +458,6 @@ class _DailyShopRun:
                 close = frame.box("OCR_DailyShopNoticeClose")
                 if close is not None:
                     frame.click(close)
+            elif self._recover(frame):
+                back_clicked = False
         return False
