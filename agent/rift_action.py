@@ -267,8 +267,9 @@ class RiftRepeatedBattle(RepeatedBattle):
                 self._returned_from_result = True
                 return 1, image
 
-            # 稳定战中间隔检查续打，兼顾底层暂停按钮仍可见的弹窗。
-            if self.ui.pending is not None or not pause_visible or not in_battle or now >= next_resume_check:
+            # 稳定战中间隔检查续打与暗化遮罩结算，兼顾底层暂停按钮仍可见的弹窗/奖励层。
+            check_overlay = self.ui.pending is not None or not pause_visible or not in_battle or now >= next_resume_check
+            if check_overlay:
                 next_resume_check = now + 2.5
                 if self.ui.recognize("OCR_RiftResume", image):
                     resume_field_frames = 0
@@ -285,10 +286,13 @@ class RiftRepeatedBattle(RepeatedBattle):
                     continue
 
             if in_battle and not pet_limit:
-                if (not pause_visible or now >= next_resume_check - 1.5) and self.ui.recognize("OCR_RiftRewardTap", image):
-                    self._click_round_prompt(image, "OCR_RiftRewardTap", prompt_clicks)
+                if check_overlay and self.ui.recognize("OCR_RiftRewardTap", image):
+                    if self._click_round_prompt(image, "OCR_RiftRewardTap", prompt_clicks):
+                        next_resume_check = 0.0
                     continue
-                if not pause_visible and (self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image)):
+                if (not pause_visible or (check_overlay and self.ui.recognize("OCR_RiftCompleteTitle", image))) and (
+                    self.ui.recognize("OCR_BattleRetry", image) or self.ui.recognize("OCR_BattleGoLobby", image)
+                ):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
                     return 1, image
             if in_battle and not pet_limit and not pause_visible:
