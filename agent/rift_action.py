@@ -92,7 +92,7 @@ class RiftSession(BattleSession):
             raise BattleError("请先在龟裂界面选择控能或核心")
 
     def has_refill_dialog(self, image):
-        return self.recognize("OCR_BattleSpendDialog", image) or self.recognize("OCR_BattleStaminaPopup", image)
+        return bool(self.recognize("OCR_BattleStaminaPopup", image))
 
     def dispatch_click(self, node, image, *, allowed=None, refresh=False, dy=0):
         if node in (
@@ -109,11 +109,10 @@ class RiftSession(BattleSession):
         ):
             def blocked(check):
                 return (self.has_refill_dialog(check)
-                        or (node != "OCR_BattleExitConfirm" and self.recognize("OCR_BattleBagFull", check))
-                        or self.recognize("OCR_BattleMentionCurrency", check))
+                        or (node != "OCR_BattleExitConfirm" and self.recognize("OCR_BattleBagFull", check)))
 
             if not refresh and blocked(image):
-                raise BattleError("体力弹窗、背包弹窗或补体货币提示遮挡龟裂界面，无法确认当前操作")
+                raise BattleError("资源不足弹窗或背包弹窗遮挡龟裂界面，无法确认当前操作")
             original_allowed = allowed
             allowed = lambda check: not blocked(check) and (original_allowed is None or original_allowed(check))
         return super().dispatch_click(node, image, allowed=allowed, refresh=refresh, dy=dy)
@@ -243,13 +242,11 @@ class RiftRepeatedBattle(RepeatedBattle):
                     launch_frames = 0
                     continue
 
-                if self.ui.recognize("OCR_BattleSpendDialog", image):
-                    raise BattleError("出现未经当前补体流程确认的消费弹窗")
                 if self.ui.recognize("OCR_BattleStaminaPopup", image):
-                    before_stamina = self._launch_blocked(image, "体力不足")
+                    before_stamina = self._launch_blocked(image, "资源不足")
                     if in_battle or refilled or self.options.refill_mode == "none":
                         self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
-                        raise BattleStopped("体力不足，停止连刷")
+                        raise BattleStopped("行动力或光谱核心不足，停止连刷")
                     entered_battle = self._refill(image, launch_node, before_stamina)
                     if entered_battle is None:
                         continue

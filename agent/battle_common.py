@@ -297,7 +297,6 @@ class BattleSession:
         return False
 
     EXIT_DIALOGS = (
-        ("OCR_BattleSpendDialog", "OCR_BattlePopupCancel"),
         ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
         ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
         ("OCR_AccountRankUp", "OCR_AccountRankUp"),
@@ -469,6 +468,29 @@ class RepeatedBattle:
         values = [int(value) for value in re.findall(r"\d+", text)]
         return values[0], values[1] if len(values) == 2 else None
 
+    def _read_launch_resource(self, image):
+        # 读取开战按钮旁的“消耗/持有”读数（普通副本如 8/4，异界之隙如 1/0）。
+        text = self._battle_ocr(image, [1430, 940, 180, 90], r"^\d{1,4}\s*[/／]\s*\d{1,5}$")
+        if not text:
+            return None
+        values = [int(value) for value in re.findall(r"\d+", text)]
+        return (values[0], values[1]) if len(values) == 2 else None
+
+    def _read_refill_balance(self, image, suffix):
+        roi = [570, 495, 340, 175] if suffix == "Leif" else [1000, 495, 340, 175]
+        text = self._battle_ocr(image, roi, r"^持有\s*[:：]\s*\d{1,7}$")
+        if not text:
+            return None
+        match = re.search(r"\d+", text)
+        return int(match.group()) if match else None
+
+    def _read_top_skystone(self, image):
+        text = self._battle_ocr(image, [1260, 15, 220, 60], r"^\d{1,3}(?:,\d{3})*$|^\d{1,7}$")
+        if not text:
+            return None
+        digits = text.replace(",", "")
+        return int(digits) if digits.isdigit() else None
+
     def _battle_ocr(self, image, roi, expected):
         node = "OCR_BattleStaminaPopup"
         result = self.ui.recognize(node, image, {
@@ -564,15 +586,13 @@ class RepeatedBattle:
                 round_deadline = min(hard_deadline, max(round_deadline, time.monotonic() + self.refill_extend_seconds))
                 continue
 
-            if not stable_battle and self.ui.recognize("OCR_BattleSpendDialog", image):
-                raise BattleError("出现未经当前补体流程确认的消费弹窗")
             if not stable_battle and self.ui.recognize("OCR_BattleStaminaPopup", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
-                before_stamina = self._launch_blocked(image, "体力不足")
+                before_stamina = self._launch_blocked(image, "资源不足")
                 if in_battle or refilled or self.options.refill_mode == "none":
                     self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
-                    raise BattleStopped("体力不足，停止连刷")
+                    raise BattleStopped("行动力或光谱核心不足，停止连刷")
                 entered_battle = self._refill(image, launch_node, before_stamina)
                 if entered_battle is None:
                     continue
@@ -695,76 +715,74 @@ class RepeatedBattle:
 
     def _refill(self, image, launch_node, before_stamina=None):
         suffix = "Leif" if self.options.refill_mode == "leif" else "Skystone"
-        other = "Skystone" if suffix == "Leif" else "Leif"
-        before_stamina = self._read_stamina(image) or before_stamina
-        currency_label = "生命之叶|叶子" if suffix == "Leif" else "天空石"
-        balance_pattern = rf"^(?:持有|剩余)\s*(?:{currency_label})\s*[:：]?\s*\d{{1,7}}$"
-        entry_node = f"OCR_BattleRefill{suffix}"
-        entry = self.ui.recognize(entry_node, image)
-        if entry is None or entry.box is None:
-            self.ui.click("OCR_BattlePopupCancel", image)
+        card_node = f"Find_BattleRefill{suffix}"
+        card = self.ui.recognize(card_node, image)
+        if card is None or card.box is None:
+            self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
             raise BattleStopped("找不到指定货币的补体入口")
-        def recheck_entry(frame):
-            if (not self.ui.recognize("OCR_BattleStaminaPopup", frame)
-                    or self.ui.recognize("OCR_BattleSpendDialog", frame)):
-                return None
-            result = self.ui.recognize(entry_node, frame)
-            if result and self._refill_label(result) == self._refill_label(entry):
-                return result.box
 
-        outcome = self.ui.screen.dispatch_box(image, entry.box, reverify=recheck_entry)
+        balance = self._read_refill_balance(image, suffix)
+        min_required = 1 if suffix == "Leif" else 30
+        if balance is not None and balance < min_required:
+            self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
+            raise BattleStopped("指定补体货币余额不足，停止连刷")
+
+        before_stamina = self._read_stamina(image) or before_stamina
+        before_resource = self._read_launch_resource(image)
+        before_skystone = self._read_top_skystone(image) if suffix == "Skystone" else None
+
+        def recheck_card(frame):
+            if not self.ui.recognize("OCR_BattleStaminaPopup", frame):
+                return None
+            result = self.ui.recognize(card_node, frame)
+            return result.box if result else None
+
+        outcome = self.ui.screen.dispatch_box(image, card.box, reverify=recheck_card)
         if outcome is ActionOutcome.DEFERRED:
             return None
-        operation = PendingOperation("补体", currency=self.options.refill_mode,
-                                     before={"体力": before_stamina}, phase="等待补体确认弹窗")
         if outcome is ActionOutcome.UNCERTAIN:
-            self.ui.pending = operation
-            operation.evidence["入口发送结果"] = "未知"
+            raise BattleError("选择补体货币发送结果未知")
 
-        self.ui.sleep(0.8)
-        for check in self.ui.frames(12):
-            if not self.ui.recognize("OCR_BattleSpendDialog", check):
+        self.ui.sleep(0.35)
+        for check in self.ui.frames(6, interval=0.35, expected=("OCR_BattleStaminaPopup",)):
+            if not self.ui.recognize("OCR_BattleStaminaPopup", check):
+                return None
+            if not self.ui.recognize(card_node, check):
                 continue
-            self.ui.pending = None
-            if self.ui.recognize(f"OCR_BattleMention{other}", check):
-                raise BattleError("补体确认弹窗含有其他货币")
-            spend = self.ui.recognize(f"OCR_BattleSpend{suffix}", check)
-            if not spend:
+            buy = self.ui.recognize("OCR_BattleRefillBuy", check)
+            if buy is None or buy.box is None:
                 continue
-            button = self.ui.recognize("OCR_BattlePopupConfirm", check)
-            if button is None or button.box is None:
-                continue
-            balance = self._battle_ocr(check, [485, 350, 950, 435], balance_pattern)
-            operation.before = {"体力": self._read_stamina(check) or before_stamina, "余额": balance}
-            def recheck_confirm(frame):
-                if (not self.ui.recognize("OCR_BattleSpendDialog", frame)
-                        or self.ui.recognize(f"OCR_BattleMention{other}", frame)):
-                    return None
-                latest = self.ui.recognize(f"OCR_BattleSpend{suffix}", frame)
-                if not latest or self._refill_label(latest) != self._refill_label(spend):
-                    return None
-                confirm = self.ui.recognize("OCR_BattlePopupConfirm", frame)
-                return confirm.box if confirm else None
 
-            outcome = self.ui.screen.dispatch_box(check, button.box, reverify=recheck_confirm)
+            def recheck_buy(frame):
+                if (not self.ui.recognize("OCR_BattleStaminaPopup", frame)
+                        or not self.ui.recognize(card_node, frame)):
+                    return None
+                latest = self.ui.recognize("OCR_BattleRefillBuy", frame)
+                return latest.box if latest else None
+
+            outcome = self.ui.screen.dispatch_box(check, buy.box, reverify=recheck_buy)
             if outcome is ActionOutcome.DEFERRED:
                 return None
-            operation.phase = "等待补体结果"
+            operation = PendingOperation(
+                "补体",
+                currency=self.options.refill_mode,
+                before={
+                    "体力": self._read_stamina(check) or before_stamina,
+                    "资源": self._read_launch_resource(check) or before_resource,
+                    "天空石": (self._read_top_skystone(check) if suffix == "Skystone" else None) or before_skystone,
+                },
+                phase="等待补体结果",
+            )
             self.ui.pending = operation
             if outcome is ActionOutcome.UNCERTAIN:
-                operation.evidence["发送失败"] = "补体确认发送结果未知"
-            return self._verify_refill(launch_node, operation, balance_pattern)
-        raise BattleError("未能同时核实授权币种与补体确认按钮")
+                operation.evidence["发送失败"] = "补体购买发送结果未知"
+            return self._verify_refill(launch_node, operation)
+        raise BattleError("未能同时核实补体货币与购买按钮")
 
-    @staticmethod
-    def _refill_label(result):
-        return re.sub(r"\s+", "", getattr(result.best_result, "text", ""))
-
-    def _verify_refill(self, launch_node, operation, balance_pattern):
+    def _verify_refill(self, launch_node, operation):
         clear_frames = 0
-        for image in self.ui.frames(12):
-            if (self.ui.recognize("OCR_BattleSpendDialog", image)
-                    or self.ui.recognize("OCR_BattleStaminaPopup", image)):
+        for image in self.ui.frames(12, interval=0.5):
+            if self.ui.recognize("OCR_BattleStaminaPopup", image):
                 clear_frames = 0
                 continue
             clear_frames += 1
@@ -772,25 +790,36 @@ class RepeatedBattle:
             entered = (not ready
                        and not self.ui.recognize("OCR_BattleSettlement", image)
                        and self.ui.recognize("Find_BattlePauseIcon", image))
-            stamina = self._read_stamina(image)
-            before = operation.before["体力"]
-            balance = self._battle_ocr(image, [485, 350, 950, 435], balance_pattern)
-            prior_balance = operation.before["余额"]
-            stamina_increased = stamina and before and stamina[1] == before[1] and stamina[0] > before[0]
-            if stamina_increased:
-                operation.evidence["补体后体力"] = stamina
-            balance_decreased = (balance and prior_balance
-                                 and int(re.search(r"\d+", balance).group()) < int(re.search(r"\d+", prior_balance).group()))
-            if balance_decreased:
-                operation.evidence["补体后余额"] = balance
             if entered:
                 self._resolve_pending(OperationStatus.CONFIRMED, "补体后已进入战斗")
                 return True
-            success = ready and self._battle_ocr(
-                image, [480, 180, 960, 620], r"^(?:体力(?:恢复|补充)成功|(?:已成功|成功)(?:恢复|补充)体力)[！!。]?$",
+
+            stamina = self._read_stamina(image)
+            before_stamina = operation.before["体力"]
+            stamina_increased = bool(
+                stamina and before_stamina and stamina[1] == before_stamina[1] and stamina[0] > before_stamina[0]
             )
-            if success or (clear_frames >= 2 and ready and (stamina_increased or balance_decreased)):
-                self._resolve_pending(OperationStatus.CONFIRMED, success or "资源发生变化并回到开战入口")
+            if stamina_increased:
+                operation.evidence["补体后体力"] = stamina
+
+            resource = self._read_launch_resource(image)
+            before_resource = operation.before["资源"]
+            resource_increased = bool(
+                resource and before_resource and resource[0] == before_resource[0] and resource[1] > before_resource[1]
+            )
+            if resource_increased:
+                operation.evidence["补体后资源"] = resource
+
+            before_skystone = operation.before["天空石"]
+            skystone_decreased = False
+            if before_skystone is not None:
+                skystone = self._read_top_skystone(image)
+                if skystone is not None and skystone < before_skystone:
+                    skystone_decreased = True
+                    operation.evidence["补体后天空石"] = skystone
+
+            if clear_frames >= 2 and ready and (stamina_increased or resource_increased or skystone_decreased):
+                self._resolve_pending(OperationStatus.CONFIRMED, "资源发生变化并回到开战入口")
                 return False
         raise BattleError("补体后缺少可核实的资源或战斗变化，交易未决")
 

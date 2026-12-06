@@ -7,30 +7,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_BattleMentionLeif": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [485, 350, 950, 270], "expected": "生命之叶|叶子"}
-        },
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleMentionSkystone": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [485, 350, 950, 270], "expected": "天空石"}
-        },
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleMentionCurrency": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [485, 350, 950, 270], "expected": "生命之叶|叶子|天空石"}
-        },
-        "action": "DoNothing"
-    },
-
     "OCR_BattlePowerWarning": {
         "recognition": {
             "type": "OCR",
@@ -40,45 +16,33 @@
     },
 
     "OCR_BattleStaminaPopup": {
-        "recognition": {"type": "OCR", "param": {"roi": [510, 265, 900, 265], "expected": "体力不足|补充体力|恢复体力|体力[购購]买"}},
+        "recognition": {"type": "OCR", "param": {"roi": [680, 130, 560, 160], "expected": "^(?:行动力|光谱核心)不足$"}},
         "action": "DoNothing"
     },
 
-    "OCR_BattleRefillLeif": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 535, 950, 310], "expected": "^(?:使用|消耗)?\\s*(?:\\d+\\s*)?(?:个\\s*)?(?:生命之叶|叶子)(?:\\s*[×xX]?\\s*\\d+)?(?:补充(?:体力)?)?$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleRefillSkystone": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 535, 950, 310], "expected": "^(?:使用|消耗)?\\s*(?:\\d+\\s*)?(?:个\\s*)?天空石(?:\\s*[×xX]?\\s*\\d+)?(?:补充(?:体力)?)?$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleSpendLeif": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 350, 950, 270], "expected": "^(?:是否|要)?\\s*(?:使用|消耗)\\s*(?:\\d+\\s*)?(?:个\\s*)?(?:生命之叶|叶子)\\s*(?:来)?(?:恢复|补充|购买)\\s*(?:\\d+\\s*点?\\s*)?体力[？?。]?$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleSpendSkystone": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 350, 950, 270], "expected": "^(?:是否|要)?\\s*(?:使用|消耗)\\s*(?:\\d+\\s*)?(?:个\\s*)?天空石\\s*(?:来)?(?:恢复|补充|购买)\\s*(?:\\d+\\s*点?\\s*)?体力[？?。]?$"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleSpendDialog": {
+    "Find_BattleRefillLeif": {
         "recognition": {
-            "type": "OCR",
-            "param": {"roi": [485, 350, 950, 270], "expected": "^(?:是否|要)?\\s*(?:使用|消耗)\\s*(?:\\d+\\s*)?(?:个\\s*)?(?:生命之叶|叶子|天空石)\\s*(?:来)?(?:恢复|补充|购买)\\s*(?:\\d+\\s*点?\\s*)?体力[？?。]?$"}
+            "type": "TemplateMatch",
+            "param": {"roi": [540, 340, 400, 330], "template": ["battle/refill_leif_icon.png"], "threshold": 0.85}
         },
         "action": "DoNothing"
     },
 
-    "OCR_BattlePopupCancel": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 550, 620, 280], "expected": "^(取消|关闭|稍后|返回)$"}},
+    "Find_BattleRefillSkystone": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {"roi": [970, 340, 400, 330], "template": ["battle/refill_skystone_icon.png"], "threshold": 0.85}
+        },
         "action": "DoNothing"
     },
 
-    "OCR_BattlePopupConfirm": {
-        "recognition": {"type": "OCR", "param": {"roi": [865, 550, 570, 285], "expected": "^(确定|确认|补充|恢复)$"}},
+    "OCR_BattleRefillBuy": {
+        "recognition": {"type": "OCR", "param": {"roi": [960, 770, 320, 170], "expected": "^购买$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_BattlePopupCancel": {
+        "recognition": {"type": "OCR", "param": {"roi": [640, 550, 320, 390], "expected": "^(取消|关闭|稍后|返回)$"}},
         "action": "DoNothing"
     },
 

@@ -9,7 +9,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
 import battle_common
 import world_boss_action
-from battle_common import KEY_BACK, BattleError, BattleOptions, BattleReturnedHome, BattleSession, RepeatedBattle
+from battle_common import (
+    KEY_BACK,
+    BattleError,
+    BattleOptions,
+    BattleReturnedHome,
+    BattleSession,
+    BattleStopped,
+    RepeatedBattle,
+)
 from hunt_action import HuntCore, HuntPreparation
 from rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
 from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
@@ -113,7 +121,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.probe.assert_not_called()
 
     def test_return_home_dismisses_popup_before_back(self):
-        self.image = {"OCR_BattleSpendDialog": True, "OCR_BattlePopupCancel": True}
+        self.image = {"OCR_BattleStaminaPopup": True, "OCR_BattlePopupCancel": True}
         self.transitions[(5, 5)] = ({"HomeFlag": True}, True)
         self.assertTrue(self.ui.return_home())
         self.controller.post_click.assert_called_once_with(5, 5)
@@ -121,7 +129,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.probe.assert_not_called()
 
     def test_return_home_never_backs_when_stale_popup_close_is_deferred(self):
-        self.image = {"OCR_BattleSpendDialog": True, "OCR_BattlePopupCancel": True}
+        self.image = {"OCR_BattleStaminaPopup": True, "OCR_BattlePopupCancel": True}
 
         def recognize(node, image, override=None):
             if node == "OCR_BattlePopupCancel":
@@ -297,17 +305,24 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.probe.assert_not_called()
         self.controller.post_click.assert_called_once_with(5, 5)
 
-    def setup_refill(self, confirmation_succeeds, after):
-        self.image = {"OCR_BattleStaminaPopup": True, "OCR_BattleRefillLeif": (10, 0, 10, 10), "readings": ("5/150",)}
-        confirmation = {
-            "OCR_BattleSpendDialog": True,
-            "OCR_BattleSpendLeif": True,
-            "OCR_BattlePopupConfirm": (20, 0, 10, 10),
-            "readings": ("5/150", "持有生命之叶 10"),
+    def setup_refill(self, confirmation_succeeds, after, *, mode="leif", readings=("4/344", "8/4", "持有：165")):
+        card_node = "Find_BattleRefillLeif" if mode == "leif" else "Find_BattleRefillSkystone"
+        self.image = {
+            "OCR_BattleStaminaPopup": True,
+            card_node: (10, 0, 10, 10),
+            "OCR_BattleRefillBuy": (20, 0, 10, 10),
+            "OCR_BattlePopupCancel": (30, 0, 10, 10),
+            "readings": readings,
         }
-        self.transitions[(15, 5)] = (confirmation, True)
+        selected = {
+            "OCR_BattleStaminaPopup": True,
+            card_node: (10, 0, 10, 10),
+            "OCR_BattleRefillBuy": (20, 0, 10, 10),
+            "readings": readings,
+        }
+        self.transitions[(15, 5)] = (selected, True)
         self.transitions[(25, 5)] = (after, confirmation_succeeds)
-        return RepeatedBattle(self.ui, BattleOptions(1, "leif", True))
+        return RepeatedBattle(self.ui, BattleOptions(1, mode, True))
 
     def test_refill_confirmation_failure_is_uncertain(self):
         battle = self.setup_refill(False, {})
@@ -321,7 +336,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_click_key.assert_not_called()
 
     def test_refill_popup_disappearance_without_resource_change_is_uncertain(self):
-        battle = self.setup_refill(True, {"Start": True, "readings": ("5/150", "持有生命之叶 10")})
+        battle = self.setup_refill(True, {"Start": True, "readings": ("4/344", "8/4")})
         with self.assertRaisesRegex(BattleError, "缺少可核实"):
             battle._refill(self.ui.frame(), "Start")
         self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
@@ -329,64 +344,85 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_count, 2)
 
     def test_refill_verifies_changed_stamina_on_returned_entry(self):
-        battle = self.setup_refill(True, {"Start": True, "readings": ("85/150",)})
+        battle = self.setup_refill(True, {"Start": True, "readings": ("84/344",)})
         self.assertFalse(battle._refill(self.ui.frame(), "Start"))
         self.assertIsNone(self.ui.pending)
         self.assertEqual(self.controller.post_click.call_count, 2)
 
-    def test_refill_confirmation_rejects_a_different_currency_on_same_frame(self):
-        battle = self.setup_refill(True, {})
-        self.transitions[(15, 5)][0]["OCR_BattleMentionSkystone"] = True
-        with self.assertRaisesRegex(BattleError, "其他货币"):
+    def test_refill_verifies_changed_rift_core_resource_on_returned_entry(self):
+        battle = self.setup_refill(
+            True,
+            {"Start": True, "readings": ("1/1",)},
+            readings=("1/0", "持有：165"),
+        )
+        self.assertFalse(battle._refill(self.ui.frame(), "Start"))
+        self.assertIsNone(self.ui.pending)
+        self.assertEqual(self.controller.post_click.call_count, 2)
+
+    def test_refill_mode_none_closes_popup_and_stops_cleanly(self):
+        self.image = {"OCR_HuntStartButton": (5, 0, 10, 10)}
+        popup = {
+            "OCR_BattleStaminaPopup": True,
+            "OCR_BattlePopupCancel": (30, 0, 10, 10),
+        }
+        self.transitions[(10, 5)] = (popup, True)
+        self.transitions[(35, 5)] = ({"OCR_HuntStartButton": (5, 0, 10, 10)}, True)
+        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
+        with self.assertRaisesRegex(BattleStopped, "不足"):
+            battle.run(lambda: self.ui.frame("OCR_HuntStartButton"), "OCR_HuntStartButton", "OCR_HuntReady")
+        self.assertIsNone(self.ui.pending)
+        self.assertTrue(self.ui.can_return_home)
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(10, 5), (35, 5)])
+
+    def test_refill_stops_and_cancels_when_currency_balance_insufficient(self):
+        battle = self.setup_refill(True, {}, readings=("4/344", "8/4", "持有：0"))
+        self.transitions[(35, 5)] = ({"Start": True}, True)
+        with self.assertRaisesRegex(BattleStopped, "余额不足"):
             battle._refill(self.ui.frame(), "Start")
-        self.controller.post_click.assert_called_once_with(15, 5)
+        self.assertIsNone(self.ui.pending)
+        self.controller.post_click.assert_called_once_with(35, 5)
 
     def test_slow_refill_rechecks_latest_prompt_and_uses_its_button(self):
-        after = {"Start": True, "readings": ("85/150",)}
+        after = {"Start": True, "readings": ("84/344",)}
         battle = self.setup_refill(False, after)
         original = self.transitions[(15, 5)][0]
-        latest = original | {"OCR_BattlePopupConfirm": (40, 0, 10, 10)}
+        latest = original | {"OCR_BattleRefillBuy": (40, 0, 10, 10)}
         self.transitions[(45, 5)] = (after, False)
-        ocr = battle._battle_ocr
-
-        def read(frame, roi, expected):
-            if frame.image is original and roi == [485, 350, 950, 435]:
-                self.advance(1.0)
-                self.image = latest
-            return ocr(frame, roi, expected)
-
         recognize = self.context.run_recognition.side_effect
 
         def slow_recognition(node, image, override=None):
-            if image is latest and node == "OCR_BattleSpendLeif":
+            if image is original and node == "OCR_BattleRefillBuy":
                 self.advance(1.0)
+                self.image = latest
             return recognize(node, image, override)
 
         self.context.run_recognition.side_effect = slow_recognition
-        with patch.object(battle, "_battle_ocr", side_effect=read):
-            self.assertIs(battle._refill(self.ui.frame(), "Start"), False)
+        self.assertIs(battle._refill(self.ui.frame(), "Start"), False)
         self.assertEqual(self.controller.post_click.call_args_list, [call(15, 5), call(45, 5)])
         self.assertIsNone(self.ui.pending)
 
-    def test_stale_refill_rejects_disappeared_or_changed_currency_prompt(self):
-        for other_currency in (False, True):
-            with self.subTest(other_currency=other_currency):
+    def test_stale_refill_rejects_disappeared_or_changed_card_prompt(self):
+        for missing_card in (False, True):
+            with self.subTest(missing_card=missing_card):
                 self.controller.post_click.reset_mock()
+                self.context.run_recognition.side_effect = self.recognize
                 battle = self.setup_refill(True, {})
                 original = self.transitions[(15, 5)][0]
-                latest = (original | {"OCR_BattleMentionSkystone": True}) if other_currency else {
-                    "OCR_BattlePopupConfirm": (40, 0, 10, 10),
-                }
-                ocr = battle._battle_ocr
+                latest = (
+                    {"OCR_BattleStaminaPopup": True, "OCR_BattleRefillBuy": (40, 0, 10, 10)}
+                    if missing_card
+                    else {"OCR_BattleRefillBuy": (40, 0, 10, 10)}
+                )
+                recognize = self.context.run_recognition.side_effect
 
-                def read(frame, roi, expected):
-                    if frame.image is original and roi == [485, 350, 950, 435]:
+                def stale_recognition(node, image, override=None):
+                    if image is original and node == "OCR_BattleRefillBuy":
                         self.advance(1.0)
                         self.image = latest
-                    return ocr(frame, roi, expected)
+                    return recognize(node, image, override)
 
-                with patch.object(battle, "_battle_ocr", side_effect=read):
-                    self.assertIsNone(battle._refill(self.ui.frame(), "Start"))
+                self.context.run_recognition.side_effect = stale_recognition
+                self.assertIsNone(battle._refill(self.ui.frame(), "Start"))
                 self.assertIsNone(self.ui.pending)
                 self.controller.post_click.assert_called_once_with(15, 5)
 
@@ -1085,7 +1121,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 overlay_nodes = {entry.args[0] for entry in checked if entry.args[1] is overlay_check}
                 self.assertIn("OCR_BattleClearBanner", overlay_nodes)
                 self.assertTrue(overlay_nodes.isdisjoint((
-                    "HomeFlag", "OCR_BattleBagFull", "OCR_BattleSpendDialog",
+                    "HomeFlag", "OCR_BattleBagFull",
                     "OCR_BattleStaminaPopup", "OCR_AccountRankUp", "OCR_BattleSettlement",
                 )))
                 self.assertIn("HomeFlag", {entry.args[0] for entry in checked if entry.args[1] is result})

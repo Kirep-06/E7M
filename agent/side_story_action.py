@@ -123,7 +123,6 @@ class SideStorySession(BattleSession):
 
     def resource_blocker(self, image):
         for node in (
-            "OCR_BattleSpendDialog",
             "OCR_BattleStaminaPopup",
             "OCR_BattleBagFull",
         ):
@@ -388,10 +387,8 @@ class SideStoryPreparation:
                 raise BattleError("当前处于快速战斗模式，请先手动切换为普通战斗后再运行")
             now = image.captured_at
             blocker = self.ui.resource_blocker(image)
-            if blocker == "OCR_BattleSpendDialog":
-                raise BattleError("准备阶段出现消费确认弹窗")
             if blocker == "OCR_BattleStaminaPopup":
-                raise BattleStopped("准备阶段体力不足，停止连刷")
+                raise BattleStopped("准备阶段行动力不足，停止连刷")
             if blocker == "OCR_BattleBagFull":
                 if self.options.stop_on_full_bag:
                     raise BattleStopped("准备阶段背包已满，停止连刷")
