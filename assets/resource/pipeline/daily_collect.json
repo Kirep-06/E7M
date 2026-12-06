@@ -181,12 +181,12 @@
         },
         "action": "DoNothing"
     },
-    "OCR_DailyCovenantTitle": {
+    "OCR_DailyOtherSummonTab": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [55, 680, 270, 105],
-                "expected": "^[圣誓]约\\s*召唤$"
+                "roi": [0, 115, 530, 860],
+                "expected": "^[\\u4e00-\\u9fff]{1,12}\\s*召唤$"
             }
         },
         "action": "DoNothing"
@@ -427,17 +427,6 @@
             "type": "And",
             "param": {
                 "all_of": ["OCR_DailyMailPage", "OCR_DailyMailContentReady"]
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_DailyMailClaimSingle": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1540, 135, 305, 810],
-                "expected": "^领取$",
-                "order_by": "Vertical"
             }
         },
         "action": "DoNothing"

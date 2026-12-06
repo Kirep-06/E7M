@@ -1838,38 +1838,93 @@ class DailyCollectCore(CustomAction):
         if frame is None or not self._frames.click_node(frame, "OCR_DailySummonEntry"):
             return "未找到召唤入口", False
 
-        if not self._wait_for(context, "OCR_DailyCovenantTab", 5, click=True):
+        before = self._select_covenant_tab(context)
+        if before is None:
             return "未找到圣约召唤页签", True
 
+        tab = "OCR_DailyCovenantTab"
         start = time.monotonic()
         deadline = start + 4.5
+        previous = None
+        settled = False
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            if self._frames.visible(frame, "OCR_DailyCovenantTitle"):
-                if self._frames.visible(frame, "OCR_DailySummonCost"):
-                    return "出现消耗提示，跳过", True
-                free = self._frames.recognize(frame, "OCR_DailyFreeSingle")
-                quota = self._frames.visible(frame, "OCR_DailyFreeQuota")
-                if self._frames.visible(frame, "OCR_DailySingleSummonPrice"):
-                    if not quota and not (free and free.hit):
-                        return "检测到付费单抽，跳过", True
-                    time.sleep(0.15)
-                    continue
-                free_label = free is not None and free.hit
-                if (quota and not free_label) or (free_label and not quota and free.best_result.text.strip() == "免费"):
-                    free = self._frames.recognize(frame, "OCR_DailySingleSummonButton")
-                if free and free.hit and free.box is not None:
-                    self._summon_pending = PendingOperation(
-                        kind="免费召唤", target=tuple(free.box), before="已识别免费单抽", phase="发送免费单抽",
+            if self._frames.visible(frame, tab):
+                if not settled:
+                    elapsed = frame.captured_at - start
+                    panel = self._summon_panel(frame)
+                    changed = cv2.absdiff(before, panel).mean() >= 1.5
+                    settled = elapsed >= 0.8 or (
+                        elapsed >= 0.35 and changed and previous is not None
+                        and cv2.absdiff(previous, panel).mean() < 1
                     )
-                    self._frames.click_box(frame, free.box)
-                    self._summon_pending.phase = "等待召唤结果"
-                    return self._finish_summon(context), True
-            if self._recover_after_miss(frame, start, expected_node="OCR_DailyCovenantTitle"):
+                    previous = panel if changed else None
+
+                free = self._frames.recognize(frame, "OCR_DailyFreeSingle")
+                free_label = free is not None and free.hit
+                quota = self._frames.visible(frame, "OCR_DailyFreeQuota")
+                if free_label or quota or settled:
+                    if self._frames.visible(frame, "OCR_DailySummonCost"):
+                        return "出现消耗提示，跳过", True
+                    if self._frames.visible(frame, "OCR_DailySingleSummonPrice"):
+                        if settled and not (free_label or quota):
+                            return "检测到付费单抽，跳过", True
+                    elif free_label or quota:
+                        if not free_label or (not quota and free.best_result.text.strip() == "免费"):
+                            free = self._frames.recognize(frame, "OCR_DailySingleSummonButton")
+                        if free and free.hit and free.box is not None and not context.tasker.stopping:
+                            self._summon_pending = PendingOperation(
+                                kind="免费召唤", target=tuple(free.box), before="已识别免费单抽",
+                                phase="发送免费单抽",
+                            )
+                            self._frames.click_box(frame, free.box)
+                            self._summon_pending.phase = "等待召唤结果"
+                            return self._finish_summon(context), True
+            else:
+                previous = None
+            if self._recover_after_miss(frame, start, expected_node=tab):
                 start = time.monotonic()
+                previous = None
+                settled = False
                 continue
             time.sleep(0.15)
         return "无法核实单抽费用，跳过", True
+
+    @staticmethod
+    def _summon_panel(frame):
+        return cv2.resize(frame.image[120:940, 540:1900], (136, 82), interpolation=cv2.INTER_AREA)
+
+    def _select_covenant_tab(self, context: Context):
+        tab = "OCR_DailyCovenantTab"
+        miss_since = time.monotonic()
+        deadline = miss_since + 5
+        next_swipe = miss_since
+        swipes = 0
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._frames.capture()
+            result = self._frames.recognize(frame, tab)
+            if result and result.hit and result.box is not None:
+                before = self._summon_panel(frame)
+                if context.tasker.stopping:
+                    break
+                self._frames.click_box(frame, result.box)
+                return before
+            if self._recover_after_miss(frame, miss_since, expected_node=tab):
+                miss_since = time.monotonic()
+                continue
+            if (swipes < 2 and frame.captured_at >= next_swipe
+                    and self._frames.visible(frame, "OCR_DailyOtherSummonTab")):
+                if context.tasker.stopping:
+                    break
+                if not self._frames.swipe(frame, 200, 780, 200, 260, 350):
+                    if context.tasker.stopping:
+                        break
+                    raise _ControllerActionFailed("召唤页签上滑失败")
+                swipes += 1
+                next_swipe = time.monotonic() + 0.35
+                continue
+            time.sleep(0.15)
+        return None
 
     def _finish_summon(self, context: Context) -> str:
         miss_since = time.monotonic()
@@ -1902,7 +1957,7 @@ class DailyCollectCore(CustomAction):
             else:
                 back = self._frames.recognize(frame, "OCR_DailySummonBack")
                 if (back and back.hit and back.box is not None
-                        and not self._frames.visible(frame, "OCR_DailyCovenantTitle")
+                        and not self._frames.visible(frame, "OCR_DailyCovenantTab")
                         and not self._frames.visible(frame, "OCR_DailyDialogConfirm")
                         and not self._frames.visible(frame, "OCR_DailySummonResultConfirm")):
                     self._frames.click_box(frame, back.box)
@@ -1911,7 +1966,7 @@ class DailyCollectCore(CustomAction):
                     return "已确认召唤结果"
 
                 if (awaiting_free and self._frames.visible(frame, "OCR_DailySingleSummonPrice")
-                        and self._frames.visible(frame, "OCR_DailyCovenantTitle")
+                        and self._frames.visible(frame, "OCR_DailyCovenantTab")
                         and not self._frames.visible(frame, "OCR_DailyFreeSingle")
                         and not self._frames.visible(frame, "OCR_DailyFreeQuota")):
                     self._summon_pending = None
@@ -2012,29 +2067,19 @@ class DailyCollectCore(CustomAction):
         if frame is None:
             return "未确认进入邮箱", True
 
-        bulk_tried = False
-        claimed = False
-        # 邮箱最多保存 100 封。每次领取后重新读取列表，不沿用旧行坐标。
-        for _ in range(101):
-            if context.tasker.stopping:
-                break
-            if self._frames.visible(frame, "OCR_DailyMailEmpty"):
-                break
-            count = self._mail_count(frame)
-            if count == 0:
-                break
-            bulk = count != 1 and not bulk_tried and self._frames.click_node(frame, "OCR_DailyMailClaimAll")
-            if bulk:
-                bulk_tried = True
-            elif not self._frames.click_node(frame, "OCR_DailyMailClaimSingle"):
-                if count:
-                    raise _NetRecoveryFailed(f"邮箱仍有 {count} 封邮件，未识别到单封领取按钮")
-                break
-            frame, progressed = self._finish_mail_claim(context, count, bulk=bulk)
-            if frame is None:
-                raise _NetRecoveryFailed("邮件领取结果未确认")
-            claimed = claimed or progressed
-        return ("已领取可领邮件" if claimed else "暂无可领取邮件"), True
+        if self._frames.visible(frame, "OCR_DailyMailEmpty"):
+            return "暂无可领取邮件", True
+        count = self._mail_count(frame)
+        if count == 0:
+            return "暂无可领取邮件", True
+        if context.tasker.stopping:
+            return "任务已停止", True
+        if not self._frames.click_node(frame, "OCR_DailyMailClaimAll"):
+            return "暂无可批量领取邮件", True
+        try:
+            return self._finish_mail_claim(context, count), True
+        except _NeedReenterHome:
+            return "已回大厅，邮件领取结果未确认", False
 
     def _mail_count(self, frame):
         count = self._frames.recognize(frame, "OCR_DailyMailCount")
@@ -2044,54 +2089,57 @@ class DailyCollectCore(CustomAction):
                 return int(match[1])
         return None
 
-    def _finish_mail_claim(self, context, count, *, bulk):
+    def _finish_mail_claim(self, context, count) -> str:
         page = "OCR_DailyMailPage"
         miss_since = time.monotonic()
         deadline = miss_since + 4.5
         confirmed = rewarded = False
-        progress_seen = False
-        ready = None
+        quiet_since = None
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            ready = None
             if self._frames.visible(frame, "OCR_DailyMailClaimPrompt"):
-                progress_seen = False
+                quiet_since = None
                 if not confirmed and self._frames.click_node(frame, "OCR_DailyMailConfirm"):
                     confirmed = True
                     miss_since = time.monotonic()
-                time.sleep(0.15)
-                continue
-            popup = _dismiss_daily_reward(self._frames, frame)
-            if popup is not None:
-                progress_seen = False
-                if popup:
-                    rewarded = True
-                    miss_since = time.monotonic()
-            elif self._frames.visible(frame, page):
-                current = self._mail_count(frame)
-                empty = current is None and self._frames.visible(frame, "OCR_DailyMailEmpty")
-                if current is not None or empty or self._frames.visible(frame, "OCR_DailyMailClaimAll"):
-                    ready = frame
-                progressed = ready is not None and (
-                    current == 0
-                    or (count is not None and current is not None and current < count)
-                    or empty
-                    or (rewarded and count is None)
-                )
-                if progressed and progress_seen:
-                    return frame, True
-                progress_seen = progressed
-            elif self._frames.visible(frame, "Find_DailyHome"):
-                raise _NeedReenterHome()
-            elif self._recover_after_miss(frame, miss_since, expected_node=page):
-                miss_since = time.monotonic()
-                progress_seen = False
-                continue
+                    continue
             else:
-                progress_seen = False
+                popup = _dismiss_daily_reward(self._frames, frame)
+                if popup is not None:
+                    quiet_since = None
+                    if popup:
+                        rewarded = True
+                        miss_since = time.monotonic()
+                        continue
+                elif self._frames.visible(frame, page):
+                    if rewarded:
+                        return "已领取可领邮件"
+                    current = self._mail_count(frame)
+                    if (current == 0 or (count is not None and current is not None and current < count)
+                            or self._frames.visible(frame, "OCR_DailyMailEmpty")):
+                        return "已领取可领邮件"
+                    if count is None and current is not None:
+                        count = current
+                        quiet_since = None
+                    if current == count:
+                        if quiet_since is None:
+                            quiet_since = frame.captured_at
+                        elif frame.captured_at - quiet_since >= (1.5 if confirmed else 1.2):
+                            return "暂无可批量领取邮件"
+                    else:
+                        quiet_since = None
+                else:
+                    quiet_since = None
+                    if self._frames.visible(frame, "Find_DailyHome"):
+                        raise _NeedReenterHome()
+            if self._recover_after_miss(frame, miss_since, expected_node=page):
+                miss_since = time.monotonic()
+                quiet_since = None
+                continue
             time.sleep(0.15)
-        # 全部领取可能没有可处理的普通邮件，例如剩下的都是 GM 信件。
-        return (ready if bulk else None), False
+        if context.tasker.stopping:
+            return "任务已停止"
+        raise _NetRecoveryFailed("邮件领取结果未确认")
 
     def _pet_gift(self, context: Context) -> tuple[str, bool]:
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
