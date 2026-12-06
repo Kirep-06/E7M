@@ -110,13 +110,15 @@ class InterfaceOptionsTests(unittest.TestCase):
             self.assertIn(case["pipeline_override"]["HuntTypeConfig"]["attach"]["hunt_type"], HUNT_NAMES)
         for case in options["讨伐难度"]["cases"]:
             resolve_hunt_difficulty(case["pipeline_override"]["HuntDifficultyConfig"]["attach"])
+        hunt_diff_names = [case["name"] for case in options["讨伐难度"]["cases"]]
+        self.assertEqual(hunt_diff_names, ["中级", "上级", "地狱级", "异界"])
         for case in options["祭坛属性"]["cases"]:
             val = case["pipeline_override"]["AltarTypeConfig"]["attach"]["altar_type"]
             self.assertIn(val, ALTAR_NAMES)
         for case in options["祭坛难度"]["cases"]:
             resolve_altar_difficulty(case["pipeline_override"]["AltarDifficultyConfig"]["attach"]["difficulty"])
         altar_diff_names = [case["name"] for case in options["祭坛难度"]["cases"]]
-        self.assertEqual(altar_diff_names, ["地狱级", "上级", "中级", "初级"])
+        self.assertEqual(altar_diff_names, ["初级", "中级", "上级", "地狱级"])
         self.assertEqual(resolve_altar_difficulty("beginner"), "初级")
         self.assertEqual(resolve_altar_difficulty("初级"), "初级")
         self.assertEqual(resolve_altar_difficulty("精灵祭坛初级"), "初级")
@@ -125,7 +127,9 @@ class InterfaceOptionsTests(unittest.TestCase):
                 case["pipeline_override"]["RiftDifficultyConfig"]["attach"]["difficulty"],
                 RIFT_DIFFICULTIES,
             )
-        for case in options["冒险与支线运行模式"]["cases"]:
+        rift_diff_names = [case["name"] for case in options["异界之隙难度"]["cases"]]
+        self.assertEqual(rift_diff_names, ["中级", "上级", "地狱级"])
+        for case in options["刷本运行模式"]["cases"]:
             mode, _, _ = parse_side_story_options(case["pipeline_override"]["SideStoryModeConfig"]["attach"])
             self.assertIn(mode, ("epilogue", "current"))
 
