@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import time
 
 from maa.agent.agent_server import AgentServer
@@ -34,29 +35,42 @@ def _is_login_or_title_state(context: Context, image) -> bool:
     )
 
 
-def _try_dismiss_network_popup(context: Context, image) -> str | None:
-    """
-    同帧校验断线弹窗正文与确认/关闭按钮，避免误点普通业务弹窗。
-    返回：
-      - "system" / "ingame"             : 已识别并点击对应断线弹窗按钮
-      - "system_no_btn" / "ingame_no_btn": 识别到弹窗正文但本帧未识别到按钮
-      - None                            : 未检测到断线弹窗
-    """
+@dataclass(frozen=True)
+class _PopupEvidence:
+    image: object
+    kind: str
+    box: object
+    frame: object = None
+
+
+def _observe_network_popup(image, recognize, *, full_body, frame=None):
+    for kind, button, body in (
+        ("system", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
+        ("ingame", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
+    ):
+        result = recognize(button)
+        box = result.box if result and result.hit else None
+        if box is not None or full_body:
+            detail = recognize(body)
+            if detail and detail.hit:
+                return _PopupEvidence(image, kind, box, frame)
+    return None
+
+
+def _try_dismiss_network_popup(context, image, *, full_body=True, evidence=None):
     if image is None or context.tasker.stopping:
         return None
-    if _check_visible(context, "OCR_NetSystemErrorPopup", image):
-        if _find_and_click(context, "OCR_NetSystemConfirmBtn", image):
-            print("[Network] 检测到系统网络出错弹窗，已点击确定")
-            return "system"
-        return "system_no_btn"
-
-    if _check_visible(context, "OCR_NetInGameDisconnect", image):
-        if _find_and_click(context, "OCR_NetPopupActionBtn", image):
-            print("[Network] 检测到游戏内断线弹窗，已点击关闭/重试")
-            return "ingame"
-        return "ingame_no_btn"
-
-    return None
+    if evidence is None or evidence.image is not image:
+        evidence = _observe_network_popup(
+            image, lambda node: context.run_recognition(node, image), full_body=full_body,
+        )
+    if evidence is None:
+        return None
+    if evidence.box is None:
+        return evidence.kind + "_no_btn"
+    x, y, w, h = evidence.box
+    _checked_click(context, x + w // 2, y + h // 2)
+    return evidence.kind
 
 
 def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
@@ -138,6 +152,9 @@ def _recover_network(
     *,
     expected_node: str | None = None,
     max_retries: int = 3,
+    full_body=True,
+    check_title=True,
+    evidence=None,
 ) -> str:
     """
     统一网络断线检测与恢复入口（复用调用方已截取的帧，无异常时快速返回 NET_OK）。
@@ -149,9 +166,9 @@ def _recover_network(
     if img is None:
         return NET_OK
 
-    popup = _try_dismiss_network_popup(context, img)
+    popup = _try_dismiss_network_popup(context, img, full_body=full_body, evidence=evidence)
     if popup is None:
-        if _is_login_or_title_state(context, img):
+        if check_title and _is_login_or_title_state(context, img):
             print("[Network] 检测到已退回标题/登录页，开始自动重连...")
             return (
                 NET_RECOVERED_HOME
@@ -243,8 +260,17 @@ class _NetGuard:
     def __init__(self, min_interval: float = 2.5):
         self.min_interval = min_interval
         self._last_check = float("-inf")
+        self._last_body = time.monotonic()
+        self._last_title = float("-inf")
+        self._miss_since = None
         self._in_recovery = False
         self._recoveries = 0
+
+    def body_due(self):
+        return time.monotonic() - self._last_body >= 10.0
+
+    def body_checked(self):
+        self._last_body = time.monotonic()
 
     def check(
         self,
@@ -253,6 +279,7 @@ class _NetGuard:
         *,
         expected_node: str | None = None,
         force: bool = False,
+        evidence=None,
         max_retries: int = 3,
     ) -> str:
         if context.tasker.stopping:
@@ -260,20 +287,34 @@ class _NetGuard:
         if self._in_recovery:
             return NET_OK
         now = time.monotonic()
-        if not force and (now - self._last_check) < self.min_interval:
+        if self._miss_since is None or now - self._last_check > max(4.0, self.min_interval * 2):
+            self._miss_since = now
+        if evidence is None and not force and (now - self._last_check) < self.min_interval:
             return NET_OK
         if self._recoveries >= max_retries:
             return NET_FAILED
-        self._last_check = now
+        full_body = force or self.body_due()
+        check_title = force or (now - self._miss_since >= 4 and now - self._last_title >= 5)
         self._in_recovery = True
         try:
+            if image is None:
+                image = _screencap(context)
+                if image is None:
+                    return NET_OK
             status = _recover_network(
                 context,
                 image,
+                full_body=full_body, check_title=check_title, evidence=evidence,
                 expected_node=expected_node,
                 max_retries=max_retries,
             )
+            self._last_check = time.monotonic()
+            if full_body:
+                self.body_checked()
+            if check_title:
+                self._last_title = self._last_check
             if status in (NET_RECOVERED_INPLACE, NET_RECOVERED_HOME):
+                self._miss_since = None
                 self._recoveries += 1
             return status
         finally:
@@ -286,6 +327,7 @@ class _NetGuard:
         *,
         expected_node: str | None = None,
         force: bool = False,
+        evidence=None,
         max_retries: int = 3,
     ) -> bool:
         """
@@ -296,7 +338,7 @@ class _NetGuard:
             context,
             image,
             expected_node=expected_node,
-            force=force,
+            force=force, evidence=evidence,
             max_retries=max_retries,
         )
         if status == NET_RECOVERED_HOME:

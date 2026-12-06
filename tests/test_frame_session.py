@@ -79,3 +79,50 @@ class FrameSessionPollTests(unittest.TestCase):
             next(self.screen.poll_frames(1.0, 0.25))
         self.assertEqual(self.controller.post_screencap.call_count, 2)
         self.sleep.assert_called_once_with(0.25)
+
+    def test_recognition_cache_uses_frame_node_and_normalized_override(self):
+        detail = SimpleNamespace(hit=True, box=(1, 2, 3, 4), all_results=[1],
+                                 filtered_results=[2], best_result=2)
+        recognize = self.screen.context.run_recognition = Mock(return_value=detail)
+        frame = self.screen.capture()
+        node = "Find_NpcSwitch"
+        self.assertIs(self.screen.recognize(frame, node, {"a": 1, "b": 2}), detail)
+        self.assertIs(self.screen.recognize(frame, node, {"b": 2, "a": 1}), detail)
+        self.screen.recognize(frame, node, {"a": 2})
+        self.screen.recognize(frame, node)
+        self.screen.recognize(frame, "other")
+        self.tasker.stopping = True
+        self.assertIsNone(self.screen.recognize(frame, node))
+        self.tasker.stopping = False
+        new = self.screen.capture()
+        self.assertIsNone(self.screen.recognize(frame, node))
+        self.screen.recognize(new, node)
+        self.assertEqual(recognize.call_count, 5)
+
+    def test_exceptions_and_failed_captures_do_not_poison_cache(self):
+        miss = SimpleNamespace(hit=False)
+        recognize = self.screen.context.run_recognition = Mock(side_effect=[RuntimeError(), None, miss])
+        self.job.succeeded = False
+        self.assertIsNone(self.screen.recognize(self.screen.capture(), "node"))
+        self.job.succeeded = True
+        frame = self.screen.capture()
+        with self.assertRaises(RuntimeError):
+            self.screen.recognize(frame, "node")
+        self.assertIsNone(self.screen.recognize(frame, "node"))
+        for _ in range(2):
+            self.assertIs(self.screen.recognize(frame, "node"), miss)
+        self.assertEqual(recognize.call_count, 3)
+
+    def test_action_invalidation_clear_and_recovery_drop_results(self):
+        recognize = self.screen.context.run_recognition = Mock()
+        for discard in (lambda f: self.screen.click(f, 1, 2), lambda f: self.screen.invalidate(),
+                        lambda f: self.screen.clear(), lambda f: self.screen.recover(f, lambda *_: True)):
+            frame = self.screen.capture()
+            self.screen.recognize(frame, "node")
+            discard(frame)
+            self.assertIsNone(self.screen.recognize(frame, "node"))
+        frame = self.screen.capture()
+        self.screen.recognize(frame, "node")
+        self.screen.recover(frame, lambda *_: False)
+        self.screen.recognize(frame, "node")
+        self.assertEqual(recognize.call_count, 6)

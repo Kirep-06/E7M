@@ -12,8 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 import daily_shop_action as shop
 import pet_daily_action as pet
 from agent_common import KEY_BACK, _ControllerActionFailed
-from arena_npc_action import ArenaCore
-from weak_net import FrameSession, OperationStatus
+from arena_npc_action import ArenaCore, _ArenaScreen
+from network_recovery import _NetGuard, _NetRecoveryFailed
+from weak_net import FrameSession, OperationStatus, PendingOperation
 
 
 class Batch3BTests(unittest.TestCase):
@@ -437,6 +438,89 @@ class Batch3BTests(unittest.TestCase):
         self.assertIsNone(arena.pending)
         self.assertFalse(readings)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
+
+    def test_arena_recovery_reuses_popup_body_and_button_from_observed_frame(self):
+        arena = ArenaCore()
+        arena.screen = FrameSession(self.context, _ControllerActionFailed)
+        arena._net_guard = _NetGuard()
+        arena.pending = None
+        body, button = "OCR_NetInGameDisconnect", "OCR_NetPopupActionBtn"
+        lost = self.image = {body: ("", (0, 0, 10, 10)), button: ("", (20, 0, 10, 10))}
+        self.transitions[(25, 5)] = ({}, True)
+        frame = arena.screen.capture()
+        evidence = arena._network_popup(frame)
+        self.controller.post_click.assert_not_called()
+        self.assertTrue(arena._recover(frame, evidence))
+        nodes = [c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is lost]
+        self.assertEqual(nodes.count(body), 1)
+        self.assertEqual(nodes.count(button), 1)
+        self.controller.post_click.assert_called_once_with(25, 5)
+
+    def test_arena_resumes_after_disconnect_during_slot_selection(self):
+        box = (0, 0, 10, 10)
+        self.image = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirm": ("", box)}
+        self.transitions[(690, 336)] = ({
+            "OCR_NetSystemErrorPopup": ("", box), "OCR_NetSystemConfirmBtn": ("", (20, 0, 10, 10)),
+        }, True)
+        self.transitions[(25, 5)] = ({"Find_SweepBtn": ("", (30, 0, 10, 10))}, True)
+        self.transitions[(35, 5)] = ({"Find_SweepResult": ("", box)}, True)
+        arena = ArenaCore()
+        with patch.object(arena, "_settle_battle", return_value=True), patch.object(arena, "_back_to_home", return_value=True):
+            self.assertTrue(arena._run(self.context, 1))
+        self.assertEqual(self.controller.post_click.call_args_list, [call(690, 336), call(25, 5), call(35, 5)])
+
+    def test_arena_unknown_window_defers_title_to_final_diagnostic(self):
+        arena = ArenaCore()
+        arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
+        arena._net_guard = _NetGuard()
+        arena.pending = None
+        arena._next_popup_probe = float("-inf")
+        start = self.now
+        seen = []
+
+        def recognize(node, image):
+            seen.append((node, self.now - start))
+            return None
+
+        self.context.run_recognition.side_effect = recognize
+        self.assertEqual(arena._wait_list_ready(), (None, None))
+        title_times = [t for node, t in seen if node == "OCR_NetTitleScreen"]
+        self.assertEqual(len(title_times), 1)
+        self.assertGreaterEqual(title_times[0], 8.0)
+        self.controller.post_click.assert_not_called()
+
+    def test_arena_slow_recognition_ends_window_before_next_node(self):
+        arena = ArenaCore()
+        arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
+        arena.pending = None
+
+        def slow(*args):
+            self.advance(8.1)
+            return SimpleNamespace(hit=True, box=(0, 0, 10, 10))
+
+        self.context.run_recognition.side_effect = slow
+        with patch.object(arena, "_recover", return_value=False) as diagnostic:
+            self.assertEqual(arena._wait_list_ready(), (None, None))
+        diagnostic.assert_called_once()
+        self.assertTrue(diagnostic.call_args.kwargs["force"])
+        self.context.run_recognition.assert_called_once()
+        self.controller.post_click.assert_not_called()
+
+    def test_all_pending_arena_operations_can_only_observe_disconnect(self):
+        arena = ArenaCore()
+        arena.screen = FrameSession(self.context, _ControllerActionFailed)
+        arena._net_guard = _NetGuard()
+        self.image = {node: ("", (0, 0, 10, 10)) for node in (
+            "OCR_NetInGameDisconnect", "OCR_NetPopupActionBtn",
+        )}
+        for kind in ("购旗", "发起挑战", "出战"):
+            arena.pending = PendingOperation(kind)
+            frame = arena.screen.capture()
+            self.assertTrue(arena._pending_network(frame))
+            self.assertTrue(arena.pending.evidence["断线"])
+            with self.assertRaises(_NetRecoveryFailed):
+                arena._recover(frame, force=True)
+        self.controller.post_click.assert_not_called()
 
     def test_arena_hot_path_skips_network_ocr(self):
         box = (0, 0, 10, 10)

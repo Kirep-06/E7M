@@ -94,6 +94,58 @@ class WeakNetTests(unittest.TestCase):
         self.assertEqual(capture.call_count, len(screens))
         self.assertEqual([c.args for c in self.controller.post_click.call_args_list], [(960, 540), (5, 5)])
 
+    def test_slow_negative_probe_cools_down_from_completion(self):
+        now = [0.0]
+
+        def probe(*args, **kwargs):
+            now[0] += 14.5
+            return network_recovery.NET_OK
+
+        with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
+            network_recovery, "_recover_network", side_effect=probe,
+        ) as recover:
+            guard = network_recovery._NetGuard()
+            for start in (0, 14.5, 16.9, 17.0):
+                now[0] = start
+                guard.check(self.context, object())
+            self.assertEqual(recover.call_count, 2)
+
+    def test_title_requires_sustained_miss_and_has_independent_cooldown(self):
+        image = object()
+        now = [0]
+        self.context.run_recognition = Mock(return_value=None)
+        with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
+            network_recovery, "_is_login_or_title_state", return_value=False,
+        ) as title:
+            guard = network_recovery._NetGuard(min_interval=0)
+            for now[0], count in ((0, 0), (3.9, 0), (4, 1), (7, 1), (9, 2)):
+                guard.check(self.context, image)
+                self.assertEqual(title.call_count, count)
+            guard.check(self.context, image, force=True)
+            self.assertEqual(title.call_count, 3)
+            title.assert_called_with(self.context, image)
+
+    def test_watchdog_finds_late_button_and_post_checks_remain_full(self):
+        now = [0]
+        body, button = "OCR_NetSystemErrorPopup", "OCR_NetSystemConfirmBtn"
+        initial, late, post = {body}, {body, button}, {"HomeFlag"}
+        self.context.run_recognition = Mock(side_effect=lambda n, img: SimpleNamespace(
+            hit=n in img, box=(0, 0, 10, 10),
+        ))
+        with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
+            network_recovery.time, "sleep",
+        ), patch.object(network_recovery, "_screencap", side_effect=[late, post]):
+            guard = network_recovery._NetGuard(min_interval=0)
+            now[0] = 9.99
+            self.assertEqual(guard.check(self.context, initial), network_recovery.NET_OK)
+            self.assertNotIn(body, [c.args[0] for c in self.context.run_recognition.call_args_list])
+            now[0] = 10
+            self.assertEqual(guard.check(self.context, initial), network_recovery.NET_RECOVERED_HOME)
+        checked = [c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is post]
+        self.assertIn("OCR_NetInGameDisconnect", checked)
+        self.assertIn("OCR_NetTitleScreen", checked)
+        self.controller.post_click.assert_called_once_with(5, 5)
+
     def test_common_click_failure_is_not_absence(self):
         self.context.run_recognition = Mock(return_value=SimpleNamespace(hit=True, box=(0, 0, 10, 10)))
         self.controller.post_click.return_value.wait.return_value.succeeded = False
