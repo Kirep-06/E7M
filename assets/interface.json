@@ -581,19 +581,8 @@
             "type": "select",
             "label": "祭坛属性",
             "description": "选择要挑战的精灵祭坛属性",
-            "default_case": "自动（当日开放）",
+            "default_case": "火",
             "cases": [
-                {
-                    "name": "自动（当日开放）",
-                    "label": "自动（选当日开放）",
-                    "pipeline_override": {
-                        "AltarTypeConfig": {
-                            "attach": {
-                                "altar_type": "auto"
-                            }
-                        }
-                    }
-                },
                 {
                     "name": "火",
                     "label": "火",

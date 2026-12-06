@@ -92,7 +92,7 @@
 
     "AltarTypeConfig": {
         "action": "DoNothing",
-        "attach": {"altar_type": "auto"}
+        "attach": {"altar_type": "fire"}
     },
 
     "AltarDifficultyConfig": {

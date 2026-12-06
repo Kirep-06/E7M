@@ -89,7 +89,7 @@ class InterfaceOptionsTests(unittest.TestCase):
 
         altar_param = merge_config_attach(ctx, {}, ALTAR_CONFIG_NODES)
         self.assertFalse(altar_param.keys() - ALTAR_PARAMS)
-        self.assertEqual(altar_param["altar_type"], "auto")
+        self.assertIn(altar_param["altar_type"], ALTAR_NAMES)
         self.assertEqual(resolve_altar_difficulty(altar_param["difficulty"]), "地狱级")
         self.assertEqual(BattleOptions.from_param(altar_param).max_runs, 10)
 
@@ -112,7 +112,7 @@ class InterfaceOptionsTests(unittest.TestCase):
             resolve_hunt_difficulty(case["pipeline_override"]["HuntDifficultyConfig"]["attach"])
         for case in options["祭坛属性"]["cases"]:
             val = case["pipeline_override"]["AltarTypeConfig"]["attach"]["altar_type"]
-            self.assertTrue(val == "auto" or val in ALTAR_NAMES)
+            self.assertIn(val, ALTAR_NAMES)
         for case in options["祭坛难度"]["cases"]:
             resolve_altar_difficulty(case["pipeline_override"]["AltarDifficultyConfig"]["attach"]["difficulty"])
         for case in options["异界之隙难度"]["cases"]:

@@ -109,7 +109,7 @@ class AltarSession(BattleSession):
 class AltarPreparation:
     def __init__(self, session, altar_type, difficulty):
         self.ui = session
-        self.candidates = tuple(ALTAR_NAMES.values()) if altar_type == "auto" else (ALTAR_NAMES[altar_type],)
+        self.candidates = (ALTAR_NAMES[altar_type],)
         self.difficulty = difficulty
         self.preferred = None
         self.closed = set()
@@ -330,17 +330,17 @@ class AltarCore(CustomAction):
             if unknown:
                 raise ValueError(f"不支持的精灵祭坛参数：{', '.join(sorted(map(str, unknown)))}")
 
-            altar_type = param.get("altar_type", "auto")
+            altar_type = param.get("altar_type", "fire")
             if isinstance(altar_type, str):
                 altar_type = altar_type.strip().lower()
-            if not isinstance(altar_type, str) or (altar_type != "auto" and altar_type not in ALTAR_NAMES):
-                raise ValueError("altar_type 必须为 auto、dark、fire、ice、earth 或 light")
+            if not isinstance(altar_type, str) or altar_type not in ALTAR_NAMES:
+                raise ValueError("altar_type 必须为 dark、fire、ice、earth 或 light")
 
             difficulty = resolve_difficulty(param.get("difficulty", "hell"))
             options = BattleOptions.from_param(param)
             if not bool_param(param.get("return_only", False), "return_only"):
                 preparation = AltarPreparation(session, altar_type, difficulty)
-                label = ALTAR_NAMES.get(altar_type, "自动选择开放祭坛")
+                label = ALTAR_NAMES[altar_type]
                 print(f"[Altar] {label}（{difficulty}），最多 {options.max_runs} 场")
                 RepeatedBattle(session, options).run(
                     preparation.prepare, "OCR_AltarStartButton", "OCR_AltarReturned"
