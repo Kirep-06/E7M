@@ -26,7 +26,6 @@ _REFRESH_CONFIRM = "Find_ShopRefreshConfirm"
 _BUY_CONFIRM = "OCR_ShopBuyConfirm"
 _DISPATCH = "Find_ShopDispatchRestart"
 _STONE_COST = 3
-_STONE_OCR_TOLERANCE = 2
 _STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷新")
 _PRICE = re.compile(r"(?<![0-9])[0-9]{1,3}(?:[,，.\s]?[0-9]{3}){1,3}(?![0-9])")
 _RED_CLOSE = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
@@ -654,50 +653,37 @@ class SecretShopCore(CustomAction):
             previous = current
             if not stable:
                 continue
-            if bright and (saw_transition or now - clear_since >= 1.5):
-                change = min(_delta(old_top, current), _delta(old_bottom, current))
-                if change >= 4.0:
-                    balance = self._refresh_balance(screen, state, last, before, change)
-                    if balance is not None:
-                        return last, balance
+            if saw_transition and bright and min(_delta(old_top, current), _delta(old_bottom, current)) >= 4.0:
+                return last, True
+            if now - clear_since >= 1.5 and self._stones(context, last.image) == before - _STONE_COST:
+                return last, True
         recovered, _ = self._recover(screen, state, last)
         if recovered is None:
             raise _ShopStop("刷新结果无法确认")
         return self._reconcile_refresh(screen, state, recovered, old_top, old_bottom, before)
 
-    def _refresh_balance(self, screen, state, frame, before, change):
-        balance = self._stones(screen.context, frame.image)
-        if state.pending is not None:
-            state.pending.evidence.update(最新余额=balance, 货架差异=round(change, 1))
-        if balance is not None and 0 < before - balance <= _STONE_COST + _STONE_OCR_TOLERANCE:
-            return balance
-        return None
-
     def _reconcile_refresh(self, screen, state, frame, old_top, old_bottom, before):
-        min_shelf_light = min(float(old_top.mean()), float(old_bottom.mean())) * 0.85
+        context = screen.context
         previous = _shelf(frame.image)
         for last in self._frames(screen):
-            if screen.context.tasker.stopping:
+            if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if not self._shop_clear(screen, state, last) or screen.visible(last, _REFRESH_CONFIRM) or screen.visible(last, _DISPATCH):
+            if not self._shop_button(screen, state, last) or screen.visible(last, _REFRESH_CONFIRM) or screen.visible(last, _DISPATCH):
                 previous = None
                 continue
             current = _shelf(last.image)
-            if previous is not None and _delta(previous, current) <= 2.5 and current.mean() >= min_shelf_light:
+            if previous is not None and _delta(previous, current) <= 2.5:
+                balance = self._stones(context, last.image)
                 change = min(_delta(old_top, current), _delta(old_bottom, current))
-                if state.pending is not None and change >= 8.0:
-                    balance = self._refresh_balance(screen, state, last, before, change)
-                    if balance is not None:
-                        return last, balance
-                if state.pending is None and change <= 2.5 and self._stones(screen.context, last.image) == before:
-                    return last, None
+                if balance == before - _STONE_COST or change >= 8.0:
+                    return last, True
+                if balance == before and change <= 2.5:
+                    return last, False
             previous = current
         raise _ShopStop("恢复后无法核对刷新的货架和天空石余额")
 
     def _refresh(self, screen, state, top, frame):
         context = screen.context
-        if state.pending is not None:
-            raise _ShopStop("前一次商店操作仍未核实")
         if state.stones is None or state.stones < _STONE_COST:
             state.stones = self._stones(context, frame.image)
         before = state.stones
@@ -720,15 +706,16 @@ class SecretShopCore(CustomAction):
                 if frame is None:
                     raise _ShopStop("未找到刷新按钮")
             if box is None:
-                frame, _ = self._reconcile_refresh(screen, state, frame, old_top, old_bottom, before)
-                continue
-            self._send_confirm(screen, state, frame, box, "刷新")
-            frame, balance = self._refresh_receipt(screen, state, old_top, old_bottom, before)
+                frame, completed = self._reconcile_refresh(screen, state, frame, old_top, old_bottom, before)
+            else:
+                self._send_confirm(screen, state, frame, box, "刷新")
+                frame, completed = self._refresh_receipt(screen, state, old_top, old_bottom, before)
             state.pending = None
-            state.refreshes += 1
-            state.stones = balance
-            return frame
-        raise _ShopStop("未能打开刷新确认弹窗")
+            if completed:
+                state.refreshes += 1
+                state.stones = before - _STONE_COST
+                return frame
+        raise _ShopStop("恢复后补刷一次仍未成功")
 
     @staticmethod
     def _record_next_refresh(context, frame, refreshes):

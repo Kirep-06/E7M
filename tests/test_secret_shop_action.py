@@ -366,9 +366,9 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual(self.state.button_light, 180)
         self.assertTrue(np.all(self.state.button_patch == 180))
 
-    def test_refresh_with_new_stable_shelf_accepts_single_digit_balance_error(self):
+    def test_refresh_with_new_stable_shelf_reuses_button_and_deducts_cached_balance(self):
         core = shop.SecretShopCore()
-        self.state.stones = 10565
+        self.state.stones = 100
         fresh = self.frame(30)
         self.sold.image[900:950, 100:220] = fresh.image[900:950, 100:220] = 150
         self.context.run_recognition.return_value = hit((100, 900, 120, 50))
@@ -378,27 +378,26 @@ class SecretShopTests(unittest.TestCase):
         blank = self.frame(15)
         blank.image[900:950, 100:220] = 150
         core._frames = Mock(return_value=iter([blank, fresh, fresh]))
-        core._stones = Mock(return_value=10564)
+        core._stones = Mock()
 
         self.assertIs(core._refresh(self.screen, self.state, self.clear, self.sold), fresh)
-        self.assertEqual((self.state.stones, self.state.refreshes), (10564, 1))
+        self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
         core._dialog.assert_called_once_with(self.screen, self.state, self.sold, (160, 925), None)
         self.context.run_recognition.assert_not_called()
         self.screen.dispatch_box.assert_called_once()
-        core._stones.assert_called_once_with(self.context, fresh.image)
+        core._stones.assert_not_called()
 
     def test_refresh_receipt_checks_confirm_only_on_clear_frames(self):
         blank, fresh = self.frame(15), self.frame(30)
         self.core._frames = Mock(return_value=iter([self.confirm, fresh, blank, fresh, fresh]))
         self.core._shop_clear = Mock(side_effect=(False, True, True, True, True))
-        self.core._stones = Mock(return_value=97)
         self.screen.visible.side_effect = (False, True, False, False, False)
 
-        frame, balance = self.core._refresh_receipt(
+        frame, completed = self.core._refresh_receipt(
             self.screen, self.state, shop._shelf(self.clear.image), shop._shelf(self.sold.image), 100
         )
         self.assertIs(frame, fresh)
-        self.assertEqual(balance, 97)
+        self.assertTrue(completed)
         self.assertEqual(self.screen.visible.call_args_list, [
             call(self.confirm, shop._DISPATCH),
             call(fresh, shop._REFRESH_CONFIRM),
@@ -421,59 +420,50 @@ class SecretShopTests(unittest.TestCase):
             animating,
             fresh, fresh,
         ]))
-        self.core._stones = Mock(return_value=97)
+        self.core._stones = Mock()
 
-        frame, balance = self.core._refresh_receipt(
+        frame, completed = self.core._refresh_receipt(
             self.screen, self.state, old_top, old_bottom, 100
         )
         self.assertIs(frame, fresh)
-        self.assertEqual(balance, 97)
-        self.core._stones.assert_called_once_with(self.context, fresh.image)
-
-    def test_refresh_with_unchanged_shelf_stays_pending_even_if_balance_drops(self):
-        self.state.stones = 100
-        self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        self.core._frames = Mock(side_effect=(iter([self.sold] * 3), iter([self.sold])))
-        self.core._recover = Mock(return_value=(self.sold, False))
-        self.core._stones = Mock(return_value=97)
-        with patch.object(shop.time, "monotonic", side_effect=(0.0, 1.0, 1.6)):
-            with self.assertRaisesRegex(shop._ShopStop, "无法核对"):
-                self.core._refresh(self.screen, self.state, self.clear, self.sold)
-        self.assertEqual((self.state.stones, self.state.refreshes, self.state.pending.target), (100, 0, "刷新"))
-        self.screen.dispatch_box.assert_called_once()
+        self.assertTrue(completed)
         self.core._stones.assert_not_called()
 
+    def test_refresh_with_similar_shelves_uses_balance_after_clear_wait(self):
+        self.core._frames = Mock(return_value=iter([self.sold, self.sold, self.sold]))
+        self.core._stones = Mock(return_value=97)
+        with patch.object(shop.time, "monotonic", side_effect=(0.0, 1.0, 1.6)):
+            frame, completed = self.core._refresh_receipt(
+                self.screen, self.state, shop._shelf(self.clear.image), shop._shelf(self.sold.image), 100
+            )
+        self.assertIs(frame, self.sold)
+        self.assertTrue(completed)
+        self.core._stones.assert_called_once()
+
     def test_disconnect_reconciles_paid_refresh_before_any_retry(self):
-        for balance in (97, 99, 100, 101, 90):
-            with self.subTest(balance=balance):
-                recovered = self.frame(30)
+        for value, balance in ((2, 97), (30, 100)):
+            with self.subTest(value=value, balance=balance):
+                recovered = self.frame(value)
                 self.state.stones, self.state.refreshes = 100, 0
-                self.state.pending = None
                 self.screen.reset_mock()
                 self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
                 self.core._frames = Mock(side_effect=(iter([]), iter([recovered])))
                 self.core._recover = Mock(return_value=(recovered, False))
                 self.core._stones = Mock(return_value=balance)
-                if balance in (97, 99):
-                    self.assertIs(self.core._refresh(self.screen, self.state, self.clear, self.sold), recovered)
-                    self.assertEqual((self.state.stones, self.state.refreshes), (balance, 1))
-                else:
-                    with self.assertRaisesRegex(shop._ShopStop, "无法核对"):
-                        self.core._refresh(self.screen, self.state, self.clear, self.sold)
-                    self.assertEqual((self.state.stones, self.state.refreshes, self.state.pending.target), (100, 0, "刷新"))
+                self.assertIs(self.core._refresh(self.screen, self.state, self.clear, self.sold), recovered)
+                self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
                 self.screen.dispatch_box.assert_called_once()
 
-    def test_disconnect_retries_opening_dialog_when_confirmation_was_never_sent(self):
+    def test_disconnect_only_retries_refresh_with_unchanged_shelf_and_balance(self):
         self.state.stones = 100
         fresh = self.frame(30)
-        self.core._dialog = Mock(side_effect=(
-            (self.sold, None, False), (self.confirm, (1100, 640, 100, 50), False),
-        ))
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
         blank = self.frame(15)
-        self.core._frames = Mock(side_effect=(iter([self.sold]), iter([blank, fresh, fresh])))
-        self.core._stones = Mock(side_effect=(100, 97))
+        self.core._frames = Mock(side_effect=(iter([]), iter([self.sold]), iter([blank, fresh, fresh])))
+        self.core._recover = Mock(return_value=(self.sold, False))
+        self.core._stones = Mock(return_value=100)
         self.assertIs(self.core._refresh(self.screen, self.state, self.clear, self.sold), fresh)
-        self.screen.dispatch_box.assert_called_once()
+        self.assertEqual(self.screen.dispatch_box.call_count, 2)
         self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
 
     def test_disconnect_with_unclear_refresh_keeps_pending_and_stops(self):
@@ -481,10 +471,8 @@ class SecretShopTests(unittest.TestCase):
         self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
         self.core._frames = Mock(side_effect=(iter([]), iter([self.sold])))
         self.core._recover = Mock(return_value=(self.sold, False))
-        self.core._stones = Mock(return_value=100)
+        self.core._stones = Mock(return_value=None)
         with self.assertRaisesRegex(shop._ShopStop, "无法核对"):
-            self.core._refresh(self.screen, self.state, self.clear, self.sold)
-        with self.assertRaisesRegex(shop._ShopStop, "前一次商店操作仍未核实"):
             self.core._refresh(self.screen, self.state, self.clear, self.sold)
         self.screen.dispatch_box.assert_called_once()
         self.assertEqual((self.state.stones, self.state.refreshes, self.state.pending.target), (100, 0, "刷新"))
