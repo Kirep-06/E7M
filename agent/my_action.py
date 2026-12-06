@@ -1877,12 +1877,23 @@ class DailyCollectCore(CustomAction):
                     if confirmed:
                         self._summon_pending.phase = "等待召唤结果"
                         miss_since = time.monotonic()
-            elif self._frames.visible(frame, "OCR_DailySummonResult"):
+                continue
+            if self._frames.visible(frame, "OCR_DailySummonResult"):
                 self._summon_pending = None
                 if not self._frames.click_node(frame, "OCR_DailySummonResultConfirm"):
                     self._frames.click_node(frame, "OCR_DailyDialogConfirm")
                 return "已确认召唤结果"
-            elif self._frames.click_node(frame, "OCR_DailySummonSkip"):
+
+            back = self._frames.recognize(frame, "OCR_DailySummonBack")
+            if (back and back.hit and back.box is not None
+                    and not self._frames.visible(frame, "OCR_DailyCovenantTitle")
+                    and not self._frames.visible(frame, "OCR_DailyDialogConfirm")
+                    and not self._frames.visible(frame, "OCR_DailySummonResultConfirm")):
+                self._summon_pending = None
+                self._frames.click_box(frame, back.box)
+                return "已确认召唤结果"
+
+            if self._frames.click_node(frame, "OCR_DailySummonSkip"):
                 miss_since = time.monotonic()
                 continue
             elif self._frames.click_node(frame, "OCR_DailySummonTap"):
