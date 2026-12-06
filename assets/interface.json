@@ -111,14 +111,6 @@
             "entry": "ArenaDaily"
         },
         {
-            "name": "竞技场玩家对战",
-            "entry": "ArenaPvp",
-            "option": [
-                "竞技场PVP参数",
-                "竞技场PVP友情点购旗"
-            ]
-        },
-        {
             "name": "讨伐",
             "entry": "HuntDaily",
             "option": [
@@ -294,77 +286,6 @@
                         "SecretShopPurchaseModeConfig": {
                             "attach": {
                                 "mystic_only": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "竞技场PVP参数": {
-            "type": "input",
-            "inputs": [
-                {
-                    "name": "max_runs",
-                    "label": "最大场次",
-                    "description": "最多挑战多少场（填 0 仅检查页面后返回）",
-                    "default": "1",
-                    "pipeline_type": "int",
-                    "verify": "^\\d+$",
-                    "pattern_msg": "请输入非负整数"
-                },
-                {
-                    "name": "max_refreshes",
-                    "label": "免费刷新次数上限",
-                    "description": "本轮最多触发多少次免费刷新列表",
-                    "default": "2",
-                    "pipeline_type": "int",
-                    "verify": "^\\d+$",
-                    "pattern_msg": "请输入非负整数"
-                },
-                {
-                    "name": "max_losses",
-                    "label": "连败保护阈值",
-                    "description": "连续失败达到此次数后尝试刷新列表或停止（至少为 1）",
-                    "default": "2",
-                    "pipeline_type": "int",
-                    "verify": "^[1-9]\\d*$",
-                    "pattern_msg": "请输入正整数"
-                }
-            ],
-            "pipeline_override": {
-                "ArenaPvpNumericConfig": {
-                    "attach": {
-                        "max_runs": "{max_runs}",
-                        "max_refreshes": "{max_refreshes}",
-                        "max_losses": "{max_losses}"
-                    }
-                }
-            }
-        },
-        "竞技场PVP友情点购旗": {
-            "type": "switch",
-            "label": "友情点购旗",
-            "description": "旗帜不足时是否尝试用友情点购买旗帜",
-            "default_case": "Yes",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "label": "开启（尝试购买）",
-                    "pipeline_override": {
-                        "ArenaPvpBuyFlagConfig": {
-                            "attach": {
-                                "buy_flag_with_friendship": true
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "label": "关闭（不购买）",
-                    "pipeline_override": {
-                        "ArenaPvpBuyFlagConfig": {
-                            "attach": {
-                                "buy_flag_with_friendship": false
                             }
                         }
                     }

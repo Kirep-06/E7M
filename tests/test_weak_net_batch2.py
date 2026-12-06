@@ -100,17 +100,17 @@ class BatchTwoSafetyTests(unittest.TestCase):
     def prepare_guild_aid(self):
         guild = GuildCore()
         self.home = {"HomeFlag": True}
-        aid_entry = ((960, 500, 60, 20), "援助")
+        activity_entry = ((22, 522, 122, 39), "骑士团活动")
         self.screen = {
             "OCR_GuildHeader": True,
-            "OCR_GuildLegacyMainRows": [((20, 400, 60, 20), "成员"), aid_entry],
-            "OCR_GuildAidEntry": aid_entry,
+            "OCR_GuildActivityEntry": activity_entry,
         }
         aid_page = {
+            "OCR_GuildActivityModal": True,
             "OCR_GuildAidPage": True,
             "OCR_GuildAidSupport": ((1500, 300, 60, 20), "捐赠"),
         }
-        self.transitions[(990, 510)] = lambda: (aid_page, True)
+        self.transitions[(83, 506)] = lambda: (aid_page, True)
         args = SimpleNamespace(custom_action_param={"do_aid": True, "do_weekly_task": False})
         return guild, args, aid_page
 
@@ -156,31 +156,15 @@ class BatchTwoSafetyTests(unittest.TestCase):
     def test_guild_main_evidence_and_scan_counts(self):
         guild = GuildCore()
         guild._frames = FrameSession(self.context, _ControllerActionFailed)
-        for labels, other, expected, scans in (
-            ([], {"OCR_GuildActivityEntry": True}, True, 0),
-            (["成员", "每周任务"], {}, True, 1),
-            (["成员"], {}, False, 1),
-            (["每周任务"], {}, False, 1),
-            (["团员", "成员", "援助"], {}, False, 1),
-            (["成员", "援助"], {"OCR_GuildSigninPopup": True}, False, 0),
+        for other, expected in (
+            ({"OCR_GuildActivityEntry": True}, True),
+            ({"OCR_GuildActivityEntry": True, "OCR_GuildSigninPopup": True}, False),
+            ({"OCR_GuildActivityEntry": True, "OCR_GuildActivityModal": True}, False),
+            ({}, False),
         ):
-            with self.subTest(labels=labels, other=other):
-                guild._next_scan = 0
+            with self.subTest(other=other):
                 self.screen = {"OCR_GuildHeader": True, **other}
-                if labels:
-                    self.screen["OCR_GuildLegacyMainRows"] = [((20, y, 40, 12), label)
-                                                           for y, label in enumerate(labels)]
-                self.context.run_recognition.reset_mock()
                 self.assertEqual(guild._visible(guild._frames.capture(), "OCR_GuildMain"), expected)
-                self.assertEqual(sum(args[0] == "OCR_GuildLegacyMainRows"
-                                     for args, _ in self.context.run_recognition.call_args_list), scans)
-        self.screen.pop("OCR_GuildSigninPopup")
-        self.screen.pop("OCR_GuildHeader")
-        self.assertFalse(guild._visible(guild._frames.capture(), "OCR_GuildMain"))
-        self.sleep(6)
-        self.context.run_recognition.reset_mock()
-        self.assertFalse(guild._visible(guild._frames.capture(), "OCR_GuildMain"))
-        self.assertNotIn("OCR_GuildLegacyMainRows", [c.args[0] for c in self.context.run_recognition.call_args_list])
 
     def test_guild_entry_retries_once_after_cooldown(self):
         guild = GuildCore()
@@ -198,34 +182,19 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(len(clicks), 2)
         self.assertGreaterEqual(clicks[1] - clicks[0], 2.5)
 
-    def test_guild_fallback_waits_for_menu_animation(self):
+    def test_guild_menu_entry_opens_without_legacy_fallback(self):
         guild = GuildCore()
         guild._frames = FrameSession(self.context, _ControllerActionFailed)
         guild._net_guard = network_recovery._NetGuard()
         self.screen = {"HomeFlag": True}
-        guild._next_scan = 0
         opened = self.now
-        fallback = {"OCR_GuildLobbyEntryFallback": ((600, 110, 40, 20), "骑士团")}
+        menu_ready = {"OCR_GuildLobbyEntry": ((1600, 570, 40, 20), "骑士团")}
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
-            lambda: self.screen if self.now - opened < 0.5 or "HomeFlag" not in self.screen else fallback
+            lambda: self.screen if self.now - opened < 0.5 or "HomeFlag" not in self.screen else menu_ready
         )
-        self.transitions[(620, 120)] = lambda: ({"OCR_GuildActivityEntry": True}, True)
+        self.transitions[(1620, 535)] = lambda: ({"OCR_GuildActivityEntry": True}, True)
         self.assertTrue(guild._enter_guild(self.context))
-        self.assertEqual(self.controller.post_click.call_args_list, [call(1860, 52), call(620, 120)])
-
-    def test_guild_alternate_layout_entry(self):
-        guild = GuildCore()
-        self.home = {"HomeFlag": True}
-        self.screen = self.home
-        self.transitions[(1860, 52)] = lambda: ({
-            "OCR_GuildLobbyEntryFallback": ((600, 110, 40, 20), "骑士团"),
-        }, True)
-        self.transitions[(620, 120)] = lambda: ({"OCR_GuildActivityEntry": True}, True)
-        args = SimpleNamespace(custom_action_param={
-            "do_aid": False, "do_weekly_task": False, "back_to_home": False,
-        })
-        self.assertTrue(guild.run(self.context, args))
-        self.assertEqual(self.controller.post_click.call_args_list, [call(1860, 52), call(620, 120)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(1860, 52), call(1620, 535)])
 
     def test_guild_donation_row_reverification(self):
         for stale in (False, True):
@@ -311,7 +280,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
                 self.assertTrue(guild._request_attempted)
                 self.assertIsNone(guild._aid_pending)
                 self.assertIs(self.screen, self.home)
-                expected = [call(990, 510), call(1560, 140), call(460, 440), call(1460, 900)]
+                expected = [call(83, 506), call(1560, 140), call(460, 440), call(1460, 900)]
                 if quota == 0:
                     expected.extend((call(1678, 491), call(970, 635)))
                 self.assertEqual(self.controller.post_click.call_args_list, expected)
@@ -341,7 +310,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
 
         self.assertTrue(guild.run(self.context, args))
         self.assertIsNone(guild._aid_pending)
-        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1530, 310)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506), call(1530, 310)])
 
     def test_guild_donation_timeout_stays_pending_without_retry(self):
         guild, args, aid_page = self.prepare_guild_aid()
@@ -352,7 +321,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(guild._aid_pending.before["按钮"], "捐赠")
         self.assertEqual(guild._aid_pending.evidence["按钮"], "捐赠")
         self.assertIs(self.screen, self.home)
-        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1530, 310)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506), call(1530, 310)])
         self.controller.post_click_key.assert_called_once_with(KEY_BACK)
 
     def test_guild_uses_support_confirmation_once(self):
@@ -364,7 +333,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         }
         result = {
             "OCR_GuildAidPage": True, "OCR_GuildAidSuccess": True,
-            "OCR_GuildPopupConfirm": ((960, 720, 40, 30), "关闭"),
+            "OCR_GuildAidRewardClose": ((960, 720, 40, 30), "点击关闭"),
         }
         self.transitions[(1530, 310)] = lambda: (dialog, True)
         self.transitions[(970, 635)] = lambda: (result, True)
@@ -373,7 +342,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertTrue(guild.run(self.context, args))
         self.assertIsNone(guild._aid_pending)
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(990, 510), call(1530, 310), call(970, 635), call(980, 735),
+            call(83, 506), call(1530, 310), call(970, 635), call(980, 735),
         ])
 
     def test_fresh_guild_donation_confirm_defers_on_paid_overlay(self):
@@ -447,7 +416,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertTrue(guild.run(self.context, args))
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(990, 510), call(1530, 310), call(960, 794), call(1530, 310), call(960, 794),
+            call(83, 506), call(1530, 310), call(960, 794), call(1530, 310), call(960, 794),
         ])
         self.assertFalse(any(
             args[0].startswith("OCR_Net") and args[1] is not aid_page
@@ -466,7 +435,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertTrue(guild.run(self.context, args))
         self.assertIsNone(guild._aid_pending)
         self.assertIs(self.screen, self.home)
-        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506)])
 
     def test_guild_aid_skips_item_when_remaining_quota_is_insufficient(self):
         guild, args, aid_page = self.prepare_guild_aid()
@@ -481,7 +450,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertTrue(guild.run(self.context, args))
         self.assertIsNone(guild._aid_pending)
         self.assertIs(self.screen, self.home)
-        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1678, 491)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506), call(1678, 491)])
 
     def test_guild_aid_reads_quota_from_reward_all_results(self):
         guild, args, aid_page = self.prepare_guild_aid()
@@ -501,7 +470,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertIsNone(guild._aid_pending)
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(990, 510), call(1530, 310), call(959, 789),
+            call(83, 506), call(1530, 310), call(959, 789),
         ])
 
     def prepare_summon(self, covenant):

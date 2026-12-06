@@ -29,7 +29,6 @@ class GuildCore(CustomAction):
         self._net_guard = _NetGuard(min_interval=2.5)
         self._request_attempted = False
         self._aid_pending = None
-        self._next_scan = 0
         reentries = 0
         max_reentries = 2
         succeeded = controller_failed = False
@@ -116,19 +115,6 @@ class GuildCore(CustomAction):
             self.ENTRY_SUPPORT_CLOSE, "OCR_GuildSigninPopup", "OCR_GuildActivityModal",
         ))
 
-    def _members_box(self, frame):
-        result = self._frames.recognize(frame, "OCR_GuildLegacyMainRows")
-        if not result or not result.hit:
-            return None
-        members = []
-        menu = False
-        for item in result.filtered_results or ():
-            if re.fullmatch(r"骑士团团员|团员|骑士团成员|成员", item.text):
-                members.append(item.box)
-            elif re.fullmatch(r"援助|团员援助|每周任务|骑士团任务|骑士团商店|骑士团战", item.text):
-                menu = True
-        return members[0] if menu and len(members) == 1 else None
-
     def _visible(self, frame, node, *, entry_popups_checked=False):
         if node != "OCR_GuildMain":
             return self._frames.visible(frame, node)
@@ -137,26 +123,13 @@ class GuildCore(CustomAction):
                 return False
         elif self._main_blocked(frame):
             return False
-        if self._frames.visible(frame, "OCR_GuildActivityEntry"):
-            return True
-        now = frame.captured_at
-        if now < self._next_scan:
-            return False
-        if not self._frames.visible(frame, "OCR_GuildHeader"):
-            return False
-        if self._members_box(frame) is not None:
-            return True
-        self._next_scan = now + 0.8
-        return False
+        return self._frames.visible(frame, "OCR_GuildActivityEntry")
 
     def _enter_guild(self, context: Context) -> bool:
         menu_opened = False
-        misses = 0
-        fallback_used = False
         last_menu_click = float("-inf")
         entry_clicked_at = None
         entry_attempts = 0
-        entry_node = "OCR_GuildLobbyEntry"
         next_close = float("-inf")
         deadline = time.monotonic() + 18
         while time.monotonic() < deadline:
@@ -184,25 +157,17 @@ class GuildCore(CustomAction):
             if on_home:
                 self._net_guard.mark_progress()
             if entry_clicked_at is None or (on_home and entry_attempts < 2 and now - entry_clicked_at >= 2.5):
-                node = entry_node
-                result = self._frames.recognize(frame, node)
-                if not (result and result.hit) and entry_clicked_at is None and now - last_menu_click >= 0.5:
-                    misses = misses + 1 if menu_opened else 0
-                    if misses >= 2 and menu_opened and not fallback_used:
-                        node = "OCR_GuildLobbyEntryFallback"
-                        result = self._frames.recognize(frame, node)
-                        fallback_used = True
+                result = self._frames.recognize(frame, "OCR_GuildLobbyEntry")
                 box = _recognition_box(result)
 
                 def entry_box(check):
                     if (entry_clicked_at is None or self._frames.visible(check, "HomeFlag")) and not self._main_blocked(check):
-                        return _recognition_box(self._frames.recognize(check, node))
+                        return _recognition_box(self._frames.recognize(check, "OCR_GuildLobbyEntry"))
 
                 if box is not None and self._frames.dispatch_box(
                     frame, box, reverify=entry_box, dy=-45, min_y=120,
                 ) is not ActionOutcome.DEFERRED:
                     entry_attempts += 1
-                    entry_node = node
                     entry_clicked_at = time.monotonic()
                     deadline = entry_clicked_at + self.ENTRY_LOAD_TIMEOUT
                     continue
@@ -213,9 +178,6 @@ class GuildCore(CustomAction):
                     and not self._main_blocked(check)
                     and not self._frames.visible(check, "OCR_GuildLobbyEntry")
                 ))):
-                    if not menu_opened:
-                        misses = 0
-                        fallback_used = False
                     menu_opened = True
                     last_menu_click = time.monotonic()
                     continue
@@ -223,8 +185,6 @@ class GuildCore(CustomAction):
             if not on_home and frame.captured_at - last_action >= 1.5:
                 if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
                     menu_opened = False
-                    misses = 0
-                    fallback_used = False
                     continue
             time.sleep(0.2)
         print("[Guild] 未找到骑士团入口或未确认进入骑士团")
@@ -278,9 +238,6 @@ class GuildCore(CustomAction):
                 return None
             if self._visible(frame, "OCR_GuildMain", entry_popups_checked=True):
                 self._net_guard.mark_progress()
-                if _sent(self._frames.dispatch_node(frame, "OCR_GuildSignin")):
-                    self._settle(context, signin=True)
-                    return None
                 clean_main_frames += 1
                 now = time.monotonic()
                 if clean_main_since is None:
@@ -319,14 +276,9 @@ class GuildCore(CustomAction):
             frame = self._frames.capture()
         if self._frames.visible(frame, "OCR_GuildAidPage"):
             frame = self._wait_aid_page(context)
-        elif self._frames.visible(frame, "OCR_GuildActivityEntry") or self._frames.visible(frame, "OCR_GuildActivityModal"):
+        else:
             frame = self._open_activity_modal(context, frame=frame)
             if frame is not None and not self._frames.visible(frame, "OCR_GuildAidPage"):
-                frame = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", frame)
-        else:
-            if not self._frames.visible(frame, "OCR_GuildAidEntry"):
-                frame = self._open_page(context, "OCR_GuildMembersEntry", "OCR_GuildMembersPage", frame)
-            if frame is not None:
                 frame = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", frame)
         if frame is None:
             print("[Guild] 未确认援助页面，跳过")
@@ -629,32 +581,17 @@ class GuildCore(CustomAction):
         last_probe = float("-inf")
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            close_node = "OCR_GuildAidRewardClose"
-            close = self._frames.recognize(frame, close_node)
+            close = self._frames.recognize(frame, "OCR_GuildAidRewardClose")
             reward = self._frames.recognize(frame, "OCR_GuildAidSuccess")
             dialog = None
             confirm = None
-            if reward and reward.hit and not (close and close.hit):
-                dialog = self._frames.recognize(frame, "OCR_GuildAidConfirm")
-                confirm = bool(dialog and dialog.hit)
-                if not confirm:
-                    legacy = self._frames.recognize(frame, "OCR_GuildPopupConfirm")
-                    if legacy and legacy.hit and re.fullmatch(
-                        r"(?:点击\s*(?:任意处|空白处|画面)?\s*)?关闭",
-                        getattr(legacy.best_result, "text", ""),
-                    ):
-                        close = legacy
-                        close_node = "OCR_GuildPopupConfirm"
             if close and close.hit and close.box is not None:
                 reward_quota = self._aid_quota(reward)
                 self._aid_pending = None
-                if close_node == "OCR_GuildPopupConfirm":
-                    sent = self._close_guild_popup(frame, close, ("OCR_GuildAidSuccess",))
-                else:
-                    sent = _sent(self._frames.dispatch_box(
-                        frame, close.box,
-                        reverify=lambda check: _recognition_box(self._frames.recognize(check, close_node)),
-                    ))
+                sent = _sent(self._frames.dispatch_box(
+                    frame, close.box,
+                    reverify=lambda check: _recognition_box(self._frames.recognize(check, "OCR_GuildAidRewardClose")),
+                ))
                 outcome = "limit" if reward_quota and reward_quota[0] >= reward_quota[1] else "confirmed"
                 return outcome, self._frames.clock() if sent else None
 
@@ -838,12 +775,10 @@ class GuildCore(CustomAction):
             frame = self._frames.capture()
         if self._frames.visible(frame, "OCR_GuildWeeklyPage"):
             pass
-        elif self._frames.visible(frame, "OCR_GuildActivityEntry") or self._frames.visible(frame, "OCR_GuildActivityModal"):
+        else:
             frame = self._open_activity_modal(context, frame=frame)
             if frame is not None and not self._frames.visible(frame, "OCR_GuildWeeklyPage"):
                 frame = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", frame)
-        else:
-            frame = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", frame)
         if frame is None:
             print("[Guild] 未确认每周任务页面，跳过")
             return
@@ -905,13 +840,6 @@ class GuildCore(CustomAction):
     def _open_page(self, context: Context, entry: str, page: str, frame):
         if context.tasker.stopping:
             return None
-        if entry == "OCR_GuildMembersEntry":
-            def member_box(check):
-                if not self._main_blocked(check):
-                    return self._members_box(check)
-            if not _sent(self._frames.dispatch_box(frame, member_box(frame), reverify=member_box)):
-                return None
-            return self._wait_visible(context, page, 5)
         if not _sent(self._frames.dispatch_node(frame, entry)):
             return None
         if page == "OCR_GuildAidPage":
