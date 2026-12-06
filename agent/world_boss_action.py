@@ -47,13 +47,15 @@ _PHASE_NODES = {
     "configure": ("OCR_WorldBossAutoConfigure", "OCR_WorldBossStart"),
     "start": ("OCR_WorldBossStart",),
     "battle": ("OCR_WorldBossSkip", "OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult",
-               "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
+               "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm",
+               "OCR_AccountRankUp"),
     "skipped": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult", "OCR_WorldBossSkip",
-                "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
+                "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm",
+                "OCR_AccountRankUp"),
     "battle_result": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult",
-                      "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
+                      "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm", "OCR_AccountRankUp"),
     "result": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult", "OCR_WorldBossLobbyTitle",
-               "HomeFlag", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
+               "HomeFlag", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm", "OCR_AccountRankUp"),
 }
 
 
@@ -285,6 +287,9 @@ class WorldBossCore(CustomAction):
                         deadline = time.monotonic() + 35.0
                     self._settle_result(current, result)
                     continue
+                if current.visible("OCR_AccountRankUp"):
+                    current.click("OCR_AccountRankUp", retry_after=0.8)
+                    continue
 
             if phase == "result":
                 if (resumed_battle or started >= max_battles) and current.visible("HomeFlag"):
@@ -500,8 +505,11 @@ class WorldBossCore(CustomAction):
             frame = _Frame(screen, captured, click_times)
             exit_popup = frame.visible("OCR_WorldBossExitGamePopup")
             blocked = frame.visible("OCR_WorldBossStaminaBlocked")
-            home = not (exit_popup or blocked) and frame.visible("HomeFlag")
-            scene = "OCR_WorldBossStaminaBlocked" if blocked else self._returnable_scene(context, frame)
+            rank_up = frame.visible("OCR_AccountRankUp")
+            home = not (exit_popup or blocked or rank_up) and frame.visible("HomeFlag")
+            scene = "OCR_WorldBossStaminaBlocked" if blocked else (
+                "OCR_AccountRankUp" if rank_up else self._returnable_scene(context, frame)
+            )
             net_state = frame.recover(gate, bool(exit_popup or home or scene))
             if net_state in (RecoveryStatus.FAILED, RecoveryStatus.STOPPED):
                 return False
@@ -529,6 +537,8 @@ class WorldBossCore(CustomAction):
 
             if blocked and frame.click("OCR_WorldBossPurchaseCancel", retry_after=2.2):
                 retry_back = time.monotonic() + 2.2
+            elif rank_up and frame.click("OCR_AccountRankUp", retry_after=0.8):
+                retry_back = time.monotonic() + 0.8
             else:
                 if scene in ("OCR_WorldBossLobbyTitle", "OCR_GuildHeader"):
                     screen.click_at(captured, 55, 50)

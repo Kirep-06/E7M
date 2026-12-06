@@ -110,6 +110,11 @@
         "action": "DoNothing"
     },
 
+    "OCR_AccountRankUp": {
+        "recognition": {"type": "OCR", "param": {"roi": [620, 860, 680, 160], "expected": "(?:灵魂)?\\s*Rank\\s*提升|请继续您的旅程吧"}},
+        "action": "DoNothing"
+    },
+
     "OCR_BattleResultTitle": {
         "recognition": {"type": "OCR", "param": {"roi": [1500, 20, 400, 120], "expected": "^获得的道具$"}},
         "action": "DoNothing"

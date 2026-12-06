@@ -104,6 +104,7 @@ class RiftSession(BattleSession):
             "OCR_BattleGoLobby",
             "OCR_BattleResultConfirm",
             "OCR_BattleClearBanner",
+            "OCR_AccountRankUp",
             "OCR_BattlePetFinishConfirm",
             "OCR_BattleExitConfirm",
         ):
@@ -197,7 +198,8 @@ class RiftRepeatedBattle(RepeatedBattle):
 
         expected = ("Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
                     "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_RiftReady",
-                    "OCR_RiftResume", "OCR_BattlePowerWarning", "OCR_BattleStaminaPopup", "OCR_BattleBagFull")
+                    "OCR_RiftResume", "OCR_BattlePowerWarning", "OCR_BattleStaminaPopup",
+                    "OCR_BattleBagFull", "OCR_AccountRankUp")
         for image in self.ui.frames(45 + 300 * max(1, pet_limit), interval=0.8, expected=expected):
             self.ui.check_stopping()
             now = time.monotonic()
@@ -304,6 +306,10 @@ class RiftRepeatedBattle(RepeatedBattle):
                 if self.ui.recognize("OCR_BattleClearBanner", image):
                     self._click_round_prompt(image, "OCR_BattleClearBanner", prompt_clicks)
                     continue
+            if in_battle and not pause_visible and self.ui.recognize("OCR_AccountRankUp", image):
+                auto_battle.interrupt()
+                self._click_rank_up(image, prompt_clicks)
+                continue
 
             candidate = None
             if not in_battle and retry_launch and (launch_node == "OCR_BattleRetry" or pending_launch):

@@ -272,6 +272,7 @@ class BattleSession:
             ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
             ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
             ("OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"),
+            ("OCR_AccountRankUp", "OCR_AccountRankUp"),
             ("OCR_BattleClearBanner", "OCR_BattleClearBanner"),
             ("OCR_BattleGoLobby", "OCR_BattleGoLobby"),
             ("OCR_BattleSettlement", "OCR_BattleResultConfirm"),
@@ -484,6 +485,13 @@ class RepeatedBattle:
             return True
         return False
 
+    def _click_rank_up(self, image, clicks):
+        count, last_click = clicks.get("OCR_AccountRankUp", (0, float("-inf")))
+        if count < 10 and time.monotonic() - last_click >= 0.8 and self.ui.click("OCR_AccountRankUp", image):
+            clicks["OCR_AccountRankUp"] = count + 1, time.monotonic()
+            return True
+        return False
+
     def _close_round_popup(self, image, popup_node, button):
         clicks = {}
         self._click_round_prompt(image, button, clicks)
@@ -528,7 +536,7 @@ class RepeatedBattle:
         expected = [
             "Find_BattlePauseIcon", "Find_BattleInProgress", "OCR_BattlePetProgress",
             "OCR_BattlePetFinished", "OCR_BattleSettlement", "OCR_BattleStaminaPopup",
-            "OCR_BattleBagFull", "OCR_BattleClearBanner",
+            "OCR_BattleBagFull", "OCR_BattleClearBanner", "OCR_AccountRankUp",
         ]
         if retry_start:
             expected.append(retry_start)
@@ -624,6 +632,10 @@ class RepeatedBattle:
                 in_battle = True
                 resume_launch = False
                 self._step_auto_battle(auto_battle, image, battle_ready=field, battle_ending=settled)
+                continue
+            if in_battle and self.ui.recognize("OCR_AccountRankUp", image):
+                auto_battle.interrupt()
+                self._click_rank_up(image, prompt_clicks)
                 continue
             self._step_auto_battle(auto_battle, image, battle_ready=False, battle_ending=settled)
 
@@ -757,7 +769,7 @@ class RepeatedBattle:
         # 宠物汇总、奖励确认与返回大厅各有独立的补点预算。
         sent = {}
         for image in self.ui.frames(20, interval=0.5, expected=(
-            "OCR_BattleSettlement", "OCR_BattlePetFinished", returned_node, "HomeFlag",
+            "OCR_BattleSettlement", "OCR_BattlePetFinished", returned_node, "HomeFlag", "OCR_AccountRankUp",
         )):
             self.ui.check_stopping()
             if self.ui.recognize("OCR_BattlePetFinished", image):
@@ -766,6 +778,8 @@ class RepeatedBattle:
                 button = "OCR_BattleGoLobby"
             elif self.ui.recognize("Find_BattleRewardConfirm", image):
                 button = "Find_BattleRewardConfirm"
+            elif self.ui.recognize("OCR_AccountRankUp", image):
+                button = "OCR_AccountRankUp"
             elif self.ui.recognize(returned_node, image) or self.ui.recognize("HomeFlag", image):
                 return
             else:

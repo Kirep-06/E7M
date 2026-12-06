@@ -728,6 +728,51 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertIsNone(ui.pending)
         self.assertIsNotNone(ui.recognize("OCR_BattleRetry", result_frame))
 
+    def test_repeated_battle_dismisses_account_rank_up_before_settlement(self):
+        battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True, False))
+        self.image = {"OCR_HuntStartButton": (5, 0, 10, 10)}
+        rank_up = {"OCR_AccountRankUp": (800, 930, 320, 40)}
+        settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_BattleResultTitle": True}
+        self.transitions[(10, 5)] = ({"Find_BattlePauseIcon": True}, True)
+        self.transitions[(960, 950)] = (settlement, True)
+        battle._launch("OCR_HuntStartButton", self.ui.frame("OCR_HuntStartButton"))
+        frames = self.ui.frames
+
+        def observe(*args, **kwargs):
+            for frame in frames(*args, **kwargs):
+                yield frame
+                if frame.image == {"Find_BattlePauseIcon": True}:
+                    self.image = rank_up
+
+        with patch.object(self.ui, "frames", side_effect=observe):
+            count, result_frame = battle._wait_round("OCR_HuntStartButton", 0, "OCR_HuntReady")
+        self.assertEqual(count, 1)
+        self.assertIs(result_frame.image, settlement)
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(10, 5), (960, 950)])
+
+    def test_rift_dismisses_account_rank_up_before_settlement(self):
+        ui = RiftSession(self.context)
+        battle = RiftRepeatedBattle(ui, BattleOptions(1, "none", True, False))
+        self.image = {"OCR_RiftTeamStart": (5, 0, 10, 10)}
+        rank_up = {"OCR_AccountRankUp": (800, 930, 320, 40)}
+        settlement = {"OCR_BattleGoLobby": (360, 965, 80, 50), "OCR_BattleResultTitle": True}
+        self.transitions[(10, 5)] = ({"Find_BattlePauseIcon": True}, True)
+        self.transitions[(960, 950)] = (settlement, True)
+        battle._launch("OCR_RiftTeamStart", ui.frame("OCR_RiftTeamStart"))
+        frames = ui.frames
+
+        def observe(*args, **kwargs):
+            for frame in frames(*args, **kwargs):
+                yield frame
+                if frame.image == {"Find_BattlePauseIcon": True}:
+                    self.image = rank_up
+
+        with patch.object(ui, "frames", side_effect=observe):
+            count, result_frame = battle._wait_round("OCR_RiftTeamStart", 0, "OCR_RiftReturned")
+        self.assertEqual(count, 1)
+        self.assertIs(result_frame.image, settlement)
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(10, 5), (960, 950)])
+
     def test_rift_power_warning_fails_fast_and_sets_error_node(self):
         self.context.override_pipeline = Mock()
         self.image = {"OCR_RiftReady": True, "OCR_RiftTeamStart": (5, 0, 10, 10)}
