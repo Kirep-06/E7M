@@ -115,6 +115,11 @@ class InterfaceOptionsTests(unittest.TestCase):
             self.assertIn(val, ALTAR_NAMES)
         for case in options["祭坛难度"]["cases"]:
             resolve_altar_difficulty(case["pipeline_override"]["AltarDifficultyConfig"]["attach"]["difficulty"])
+        altar_diff_names = [case["name"] for case in options["祭坛难度"]["cases"]]
+        self.assertEqual(altar_diff_names, ["地狱级", "上级", "中级", "初级"])
+        self.assertEqual(resolve_altar_difficulty("beginner"), "初级")
+        self.assertEqual(resolve_altar_difficulty("初级"), "初级")
+        self.assertEqual(resolve_altar_difficulty("精灵祭坛初级"), "初级")
         for case in options["异界之隙难度"]["cases"]:
             self.assertIn(
                 case["pipeline_override"]["RiftDifficultyConfig"]["attach"]["difficulty"],

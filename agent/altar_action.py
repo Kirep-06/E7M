@@ -36,6 +36,7 @@ ALTAR_NAMES = {
 }
 
 DIFFICULTY_NAMES = {
+    "beginner": "初级",
     "intermediate": "中级",
     "advanced": "上级",
     "hell": "地狱级",
@@ -52,7 +53,7 @@ PARAM_NAMES = {
 }
 
 ELEMENT_RE = re.compile("|".join(ALTAR_NAMES.values()))
-DIFFICULTY_RE = re.compile(r"(中级|上级|地狱级)$")
+DIFFICULTY_RE = re.compile(r"(初级|中级|上级|地狱级)$")
 MAX_SELECTION_ATTEMPTS = 2
 
 
@@ -64,7 +65,7 @@ def resolve_difficulty(value):
         label = value.removeprefix("精灵祭坛").strip()
         if label in DIFFICULTY_NAMES.values():
             return label
-    raise ValueError("difficulty 必须为 intermediate、advanced、hell 或对应的中文难度")
+    raise ValueError("difficulty 必须为 beginner、intermediate、advanced、hell 或对应的中文难度")
 
 
 def matched_text(result):

@@ -678,6 +678,17 @@
                             }
                         }
                     }
+                },
+                {
+                    "name": "初级",
+                    "label": "初级",
+                    "pipeline_override": {
+                        "AltarDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "beginner"
+                            }
+                        }
+                    }
                 }
             ]
         },
