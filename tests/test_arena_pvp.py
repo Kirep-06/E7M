@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from arena_pvp_action import ArenaPvpOptions, ArenaPvpSession
 from battle_common import BattleError, BattleStopped
 from my_action import KEY_BACK
-from weak_net import OperationStatus, PendingOperation, RecoveryStatus
+from weak_net import ActionOutcome, OperationStatus, PendingOperation, RecoveryStatus
 
 
 PLAYER_LIST = "ArenaPvpPlayerList"
@@ -89,6 +89,14 @@ class ArenaPvpSessionTests(unittest.TestCase):
 
     def advance_clock(self, seconds=1):
         self.now += seconds
+
+    def slow_recognition(self, target, seconds=2.3):
+        def recognize(node, image, override=None):
+            if node == target and node in self.visible:
+                self.advance_clock(seconds)
+            return self.recognize(node, image, override)
+
+        self.context.run_recognition.side_effect = recognize
 
     def capture(self):
         scene = next(self.scenes, None)
@@ -391,44 +399,167 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assertEqual((session.pending.kind, session.pending.status), ("免费刷新", OperationStatus.UNCERTAIN))
         self.assertFalse(session.can_return_home)
 
-    def test_stale_frame_skips_click_until_fresh_frame_arrives(self):
+    def test_continuously_slow_outcome_ocr_uses_lightweight_reverification(self):
         result = {OUTCOME: "VICTORY", CONFIRM: ""}
-        session = self.session([*SELECT_OPPONENT, result, result, (PLAYER_LIST,)], max_runs=1)
-        original_recognize = self.recognize
-        stalled = {"done": False}
-
-        def slow_confirm(node, image, override=None):
-            if node == CONFIRM and not stalled["done"]:
-                stalled["done"] = True
-                self.advance_clock(2.3)
-            return original_recognize(node, image, override)
-
-        self.context.run_recognition.side_effect = slow_confirm
+        scenes = [*SELECT_OPPONENT, result, result, *SELECT_OPPONENT, result, result, (PLAYER_LIST,)]
+        session = self.session(scenes, max_runs=2)
+        self.slow_recognition(OUTCOME)
         with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
             session.play()
-        self.assert_clicks(OPPONENT, CHALLENGE, START, CONFIRM)
-        self.assertEqual(session.completed, 1)
+        self.assert_clicks(OPPONENT, CHALLENGE, START, CONFIRM, OPPONENT, CHALLENGE, START, CONFIRM)
+        self.assertEqual(session.completed, 2)
+        self.assertEqual(self.controller.post_screencap.call_count, len(scenes))
+        outcome_images = [entry.args[1] for entry in self.context.run_recognition.call_args_list
+                          if entry.args[0] == OUTCOME]
+        confirm_images = [entry.args[1] for entry in self.context.run_recognition.call_args_list
+                          if entry.args[0] == CONFIRM]
+        self.assertEqual(len(confirm_images), 4)
+        self.assertTrue(all(all(image is not old for old in outcome_images) for image in confirm_images[1::2]))
 
-    def test_settlement_cooldown_uses_capture_time_not_delayed_click_time(self):
+    def test_fresh_transition_frame_cannot_bypass_settlement_cooldown(self):
         result = {OUTCOME: "VICTORY", CONFIRM: ""}
-        session = self.session([result, result, (PLAYER_LIST,)], max_runs=1)
+        session = self.session([result, result], max_runs=1)
         session.set_phase("field")
-        session.sleep = self.advance_clock
-        original_recognize = self.recognize
-        outcome_calls = {"count": 0}
+        post_click = self.click
 
-        def slow_second_outcome(node, image, override=None):
-            if node == OUTCOME:
-                outcome_calls["count"] += 1
-                if outcome_calls["count"] == 2:
-                    self.advance_clock(2.2)
-            return original_recognize(node, image, override)
+        def delayed_click(x, y):
+            self.advance_clock(0.4)
+            return post_click(x, y)
 
-        self.context.run_recognition.side_effect = slow_second_outcome
-        with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
-            session.play()
+        self.controller.post_click.side_effect = delayed_click
+        self.assertTrue(session.settle(session.frame()))
+        self.assertEqual(session.ui_clicks["result"], (1, 0.4))
+        self.advance_clock(1)
+        frame = session.frame()
+        self.slow_recognition(OUTCOME, seconds=0.5)
+        self.assertTrue(session.settle(frame))
+        self.assertTrue(session.screen.is_fresh(frame))
         self.assert_clicks(CONFIRM)
         self.assertEqual(session.completed, 1)
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
+
+    def test_stale_settlement_defers_when_scene_changes_but_confirm_still_matches(self):
+        result = {OUTCOME: "VICTORY", CONFIRM: ""}
+        for anchor in (PLAYER_LIST, "OCR_SideStorySkip"):
+            with self.subTest(anchor=anchor):
+                session = self.session([result, (anchor, CONFIRM)])
+                session.set_phase("field")
+                self.slow_recognition(OUTCOME)
+                self.assertTrue(session.settle(session.frame()))
+                self.assert_clicks()
+                self.assertEqual((session.phase, session.completed), ("field", 0))
+                self.assertFalse(session.result_exit_sent)
+                self.assertEqual(session.ui_clicks, {})
+
+    def test_stale_navigation_defers_when_arena_story_replaces_tab(self):
+        session = self.session([(ARENA_TITLE, PLAYER_SWITCH), (PLAYER_SWITCH, "OCR_SideStorySkip")])
+        self.slow_recognition(ARENA_TITLE)
+        session.navigate(session.frame())
+        self.assert_clicks()
+        self.assertIsNone(session.navigation_click)
+        self.assertEqual(session.ui_clicks, {})
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
+
+    def test_stale_free_refresh_defers_without_exhausting_budget(self):
+        free_list = (PLAYER_LIST, FREE)
+        for changed in ((PLAYER_LIST,), (*free_list, COOLDOWN), (*free_list, RANK)):
+            with self.subTest(changed=changed):
+                session = self.session([free_list, changed])
+                session.set_phase("list")
+                session.loss_refresh_pending = True
+                self.slow_recognition(FREE)
+                session.play_from_list(session.frame())
+                self.assert_clicks()
+                self.assertIsNone(session.pending)
+                self.assertTrue(session.loss_refresh_pending)
+                self.assertEqual((session.phase, session.refreshes, session.refresh_pending_until), ("list", 0, 0))
+
+    def test_stale_purchase_rechecks_currency_and_exclusive_dialogs(self):
+        offer = (FLAG_OFFER, FLAG_BUY, FRIENDSHIP)
+        for changed in ((FLAG_OFFER, FLAG_BUY), (*offer, FLAG_LIMIT), (*offer, EQUIP), offer):
+            with self.subTest(changed=changed):
+                session = self.session([offer, changed])
+                session.set_phase("launch")
+                launch = PendingOperation("开战", target=START)
+                session.pending = launch
+                self.slow_recognition(FRIENDSHIP)
+                self.assertTrue(session.handle_popup(session.frame()))
+                if changed == offer:
+                    self.assert_clicks(FLAG_BUY)
+                    self.assertEqual((session.phase, session.pending.kind), ("purchase", "购旗"))
+                    self.assertTrue(session.purchase_sent)
+                else:
+                    self.assert_clicks()
+                    self.assertIs(session.pending, launch)
+                    self.assertEqual(session.phase, "launch")
+                    self.assertFalse(session.purchase_sent)
+
+    def test_stale_start_defers_when_flag_dialog_covers_the_button(self):
+        session = self.session([(START,), (START, FLAG_OFFER), "stop"])
+        session.set_phase("prepare")
+        self.slow_recognition(START)
+        with self.assertRaisesRegex(BattleError, "任务已停止"):
+            session.play()
+        self.assert_clicks()
+        self.assertEqual(session.phase, "prepare")
+        self.assertIsNone(session.pending)
+
+    def test_dispatch_uses_original_box_at_age_limit_and_new_box_after_it(self):
+        for age in (0.8, 0.81):
+            with self.subTest(age=age):
+                self.now = 0
+                self.controller.reset_mock()
+                session = self.session([(), ()])
+                frame = session.frame()
+                self.advance_clock(age)
+                reverify = Mock(return_value=(120, 10, 20, 10))
+                outcome = session.screen.dispatch_box(frame, (10, 20, 10, 10), reverify=reverify)
+                self.assertIs(outcome, ActionOutcome.DISPATCHED)
+                self.context.run_recognition.assert_not_called()
+                if age == 0.8:
+                    reverify.assert_not_called()
+                    self.controller.post_screencap.assert_called_once_with()
+                    self.controller.post_click.assert_called_once_with(15, 25)
+                else:
+                    new_frame = reverify.call_args.args[0]
+                    self.assertEqual(new_frame.seq, frame.seq + 1)
+                    self.assertEqual(new_frame.captured_at, self.now)
+                    self.assertEqual(self.controller.post_screencap.call_count, 2)
+                    self.controller.post_click.assert_called_once_with(130, 15)
+
+    def test_return_home_deferred_popup_close_does_not_press_back(self):
+        session = self.session([(RANK, RANK_CLOSE), (RANK,), ("HomeFlag",)])
+        self.slow_recognition(RANK)
+        self.assertTrue(session.return_home())
+        self.assert_clicks()
+        self.controller.post_click_key.assert_not_called()
+        self.assertEqual(self.controller.post_screencap.call_count, 3)
+
+    def test_return_home_stale_key_checks_the_current_layer(self):
+        for updated in (("HomeFlag",), (START,), (START, RANK)):
+            with self.subTest(updated=updated):
+                self.controller.reset_mock()
+                session = self.session([(START,), updated, ("HomeFlag",)])
+                self.slow_recognition(START)
+                self.assertTrue(session.return_home())
+                expected = [call(KEY_BACK)] if updated == (START,) else []
+                self.assertEqual(self.controller.post_click_key.call_args_list, expected)
+                self.assertEqual(self.controller.post_screencap.call_count, 3)
+
+    def test_stale_auto_battle_does_not_consume_attempt_on_scene_change(self):
+        field = (FIELD, AUTO_OFF)
+        session = self.session([field, field, (PLAYER_LIST, AUTO_OFF), field, field, field])
+        session.set_phase("field")
+        session.step_auto_battle(session.frame(), battle_ready=True)
+        self.advance_clock(0.2)
+        self.slow_recognition(AUTO_OFF)
+        session.step_auto_battle(session.frame(), battle_ready=True)
+        self.assert_clicks()
+        self.assertEqual(session.auto_battle._attempts, 0)
+        session.step_auto_battle(session.frame(), battle_ready=True)
+        session.step_auto_battle(session.frame(), battle_ready=True)
+        self.assert_clicks(AUTO_OFF)
+        self.assertEqual(session.auto_battle._attempts, 1)
 
     def test_navigate_switches_from_non_player_arena_tab_to_player_list(self):
         session = self.session([(ARENA_TITLE, PLAYER_SWITCH), (PLAYER_LIST,), "stop"], max_runs=1)

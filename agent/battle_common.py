@@ -121,13 +121,15 @@ class BattleSession:
     recovery_miss_seconds = 1.2
     allow_pending_recovery = False
 
-    def __init__(self, context: Context):
+    def __init__(self, context: Context, *, clock=None):
         self.context = context
-        self.screen = FrameSession(context, BattleError)
-        self.recovery_gate = RecoveryGate(clock=time.monotonic, miss_seconds=self.recovery_miss_seconds)
+        self._matches = {}
+        session_clock = (lambda: time.monotonic()) if clock is None else clock
+        self.screen = FrameSession(context, BattleError, clock=session_clock, on_capture=self._matches.clear)
+        self.clock = self.screen.clock
+        self.recovery_gate = RecoveryGate(clock=self.clock, miss_seconds=self.recovery_miss_seconds)
         self.recovery_status = RecoveryStatus.OK
         self.pending = None
-        self._matches = {}
         self.capture_misses = 0
 
     @property
@@ -141,16 +143,18 @@ class BattleSession:
             raise BattleError("任务已停止")
 
     def sleep(self, seconds: float):
-        deadline = time.monotonic() + seconds
+        deadline = self.clock() + seconds
         while True:
             self.check_stopping()
-            remaining = deadline - time.monotonic()
+            remaining = deadline - self.clock()
             if remaining <= 0:
                 return
             time.sleep(min(0.2, remaining))
 
     def recognize(self, node, image, override=None):
         self.check_stopping()
+        if not self.screen.is_current(image):
+            return None
         if override is not None or node not in self._matches:
             result = self.screen.recognize(image, node, override)
             result = result if result and result.hit else None
@@ -180,7 +184,6 @@ class BattleSession:
             frame = self.screen.capture()
         except RuntimeError:
             frame = None
-        self._matches.clear()
         if frame is None or frame.image is None:
             self.capture_misses += 1
             if self.capture_misses >= 5:
@@ -222,14 +225,14 @@ class BattleSession:
                 self.recovery_status = status
                 self.screen.invalidate()
 
-    def frames(self, seconds, interval=0.6, *, expected=()):
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
+    def frames(self, seconds, interval=0.6, *, expected=(), allow_overrun=False):
+        deadline = self.clock() + seconds
+        while self.clock() < deadline:
             self.check_stopping()
             image = self.frame(*expected)
-            if image is not None and time.monotonic() < deadline:
+            if image is not None and (allow_overrun or self.clock() < deadline):
                 yield image
-            remaining = deadline - time.monotonic()
+            remaining = deadline - self.clock()
             if remaining > 0:
                 self.sleep(min(interval, remaining))
 
@@ -247,37 +250,39 @@ class BattleSession:
         recover_after = float("inf")
         while not self.context.tasker.stopping:
             # 正常返回的前三次操作只轮询主页，仍未到达时启用弱网恢复。
-            if time.monotonic() >= recover_after:
+            if self.clock() >= recover_after:
                 image = self.frame("HomeFlag")
             else:
                 image = self._capture_frame()
             if image is not None:
                 if self.recognize("HomeFlag", image):
                     return True
-                if time.monotonic() >= next_action_at:
+                if self.clock() >= next_action_at:
                     if actions >= 7:
                         return False
                     if not self._dismiss_on_exit(image):
                         self.screen.key(image, "post_click_key", KEY_BACK)
                     actions += 1
-                    next_action_at = time.monotonic() + 1.2
+                    next_action_at = self.clock() + 1.2
                     if actions == 3:
                         recover_after = next_action_at
             self.sleep(0.25)
         return False
 
+    EXIT_DIALOGS = (
+        ("OCR_BattleSpendDialog", "OCR_BattlePopupCancel"),
+        ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
+        ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
+        ("OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"),
+        ("OCR_AccountRankUp", "OCR_AccountRankUp"),
+        ("OCR_BattleClearBanner", "OCR_BattleClearBanner"),
+        ("OCR_BattleGoLobby", "OCR_BattleGoLobby"),
+        ("OCR_BattleSettlement", "OCR_BattleResultConfirm"),
+        ("OCR_BattleExitPopup", "OCR_BattleExitConfirm"),
+    )
+
     def _dismiss_on_exit(self, image):
-        for dialog, button in (
-            ("OCR_BattleSpendDialog", "OCR_BattlePopupCancel"),
-            ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
-            ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
-            ("OCR_BattlePetFinished", "OCR_BattlePetFinishConfirm"),
-            ("OCR_AccountRankUp", "OCR_AccountRankUp"),
-            ("OCR_BattleClearBanner", "OCR_BattleClearBanner"),
-            ("OCR_BattleGoLobby", "OCR_BattleGoLobby"),
-            ("OCR_BattleSettlement", "OCR_BattleResultConfirm"),
-            ("OCR_BattleExitPopup", "OCR_BattleExitConfirm"),
-        ):
+        for dialog, button in self.EXIT_DIALOGS:
             if self.context.tasker.stopping:
                 raise BattleError("任务已停止")
             if self.recognize(dialog, image):

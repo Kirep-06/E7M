@@ -3,6 +3,15 @@ from enum import Enum
 import time
 
 
+_monotonic = lambda: time.monotonic()
+
+
+class ActionOutcome(Enum):
+    DISPATCHED = "dispatched"
+    DEFERRED = "deferred"
+    UNCERTAIN = "uncertain"
+
+
 class RecoveryStatus(Enum):
     OK = "ok"
     RECOVERED_IN_PLACE = "recovered_in_place"
@@ -40,12 +49,19 @@ class Frame:
     image: object
     captured_at: float
     generation: int
+    seq: int = 0
 
 
 class Session:
-    def __init__(self, context):
+    def __init__(self, context, *, clock=None):
         self.context = context
+        self.clock = _monotonic if clock is None else clock
         self.generation = 0
+        self._seq = 0
+
+    def _new_frame(self, image):
+        self._seq += 1
+        return Frame(image, self.clock(), self.generation, self._seq)
 
     def invalidate(self):
         self.generation += 1
@@ -54,11 +70,14 @@ class Session:
         job = self.context.tasker.controller.post_screencap().wait()
         # 截图失败时 Maa 的 get() 仍可能返回上一次缓存图像。
         image = job.get() if job.succeeded else None
-        return Frame(image, time.monotonic(), self.generation)
+        return self._new_frame(image)
 
     def _act(self, frame, method, *args):
         if self.context.tasker.stopping or frame.generation != self.generation:
             return False
+        return self._post(method, *args)
+
+    def _post(self, method, *args):
         try:
             result = getattr(self.context.tasker.controller, method)(*args).wait()
             return bool(result.succeeded) and not self.context.tasker.stopping
@@ -73,22 +92,64 @@ class Session:
 
 
 class FrameSession(Session):
-    def __init__(self, context, action_error):
-        super().__init__(context)
+    def __init__(self, context, action_error, *, clock=None, on_capture=None):
+        super().__init__(context, clock=clock)
         self._frame = None
         self._action_error = action_error
+        self._on_capture = on_capture
 
     def capture(self):
         self._frame = None
+        if self._on_capture is not None:
+            self._on_capture()
         try:
             self._frame = super().capture()
         except RuntimeError:
-            self._frame = Frame(None, time.monotonic(), self.generation)
+            self._frame = self._new_frame(None)
         return self._frame
 
     def is_current(self, frame):
         return (frame is not None and frame is self._frame
                 and frame.generation == self.generation and frame.image is not None)
+
+    def frame_age(self, frame):
+        return self.clock() - frame.captured_at
+
+    def is_fresh(self, frame, max_age=0.8):
+        return self.is_current(frame) and self.frame_age(frame) <= max_age
+
+    def _dispatch_frame(self, frame, target, max_age, reverify):
+        if not self.is_current(frame) or self.context.tasker.stopping:
+            return None, None
+        if not self.is_fresh(frame, max_age):
+            frame = self.capture()
+            if reverify is None or not self.is_current(frame) or self.context.tasker.stopping:
+                return None, None
+            # 本次输入以重截帧的复核结果为准，避免慢设备反复重截。
+            target = reverify(frame)
+        return frame, target
+
+    def _dispatch(self, frame, method, *args):
+        if not self.is_current(frame) or self.context.tasker.stopping:
+            return ActionOutcome.DEFERRED
+        try:
+            if self._post(method, *args):
+                return ActionOutcome.DISPATCHED
+        except Exception:
+            pass
+        return ActionOutcome.UNCERTAIN
+
+    def dispatch_box(self, frame, box, *, max_age=0.8, reverify=None):
+        frame, box = self._dispatch_frame(frame, box, max_age, reverify)
+        if box is None or box is False:
+            return ActionOutcome.DEFERRED
+        return self._dispatch(frame, "post_click", *self._box_center(box))
+
+    def dispatch_key(self, frame, method, key, *, max_age=0.8, reverify=None):
+        frame, confirmed = self._dispatch_frame(frame, True, max_age, reverify)
+        if not confirmed:
+            return ActionOutcome.DEFERRED
+        return self._dispatch(frame, method, key)
 
     def clear(self):
         self._frame = None
@@ -117,9 +178,13 @@ class FrameSession(Session):
         if not self.click(frame, x, y):
             raise self._action_error("控制器点击失败、画面已失效或任务已停止")
 
-    def click_box(self, frame, box, dy=0, min_y=0):
+    @staticmethod
+    def _box_center(box, dy=0, min_y=0):
         x, y, w, h = box
-        self.click_at(frame, x + w // 2, max(min_y, y + h // 2 + dy))
+        return x + w // 2, max(min_y, y + h // 2 + dy)
+
+    def click_box(self, frame, box, dy=0, min_y=0):
+        self.click_at(frame, *self._box_center(box, dy, min_y))
 
     def click_node(self, frame, node):
         result = self.recognize(frame, node)
@@ -145,11 +210,11 @@ class FrameSession(Session):
 
 
 class RecoveryGate:
-    def __init__(self, threshold=3, cooldown=2.5, clock=time.monotonic, *,
+    def __init__(self, threshold=3, cooldown=2.5, clock=None, *,
                  miss_seconds=0, max_recoveries=3):
         self.threshold = max(1, threshold)
         self.cooldown = max(0, cooldown)
-        self.clock = clock
+        self.clock = _monotonic if clock is None else clock
         self.miss_seconds = miss_seconds
         self.max_recoveries = max_recoveries
         self.recoveries = 0
@@ -184,7 +249,7 @@ class RecoveryGate:
         return result
 
 
-def wait_until(context, predicate, timeout, interval=0.05, clock=time.monotonic, sleep=time.sleep):
+def wait_until(context, predicate, timeout, interval=0.05, clock=_monotonic, sleep=time.sleep):
     deadline = clock() + max(0, timeout)
     while not context.tasker.stopping:
         if predicate():

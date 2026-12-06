@@ -3,6 +3,8 @@ import time
 import cv2
 import numpy as np
 
+from weak_net import ActionOutcome
+
 
 class AutoBattleGuard:
     """在战斗帧之间确认自动战斗状态，并限制重复点击。"""
@@ -50,7 +52,7 @@ class AutoBattleGuard:
         return cv2.countNonZero(glow) / glow.size >= 0.12
 
     def step(self, image, *, battle_ready, battle_ending, find_off_box, click_box,
-             is_stopping=None, now=None):
+             is_stopping=None, now=None, captured_at=None):
         if battle_ending or (is_stopping is not None and is_stopping()):
             self.interrupt()
             return False
@@ -72,7 +74,7 @@ class AutoBattleGuard:
         self._icon_box = tuple(box)
         icon = self._crop(image, self.stability_box or self._icon_box)
         previous = self._previous_off
-        timestamp = time.monotonic() if now is None else now
+        timestamp = captured_at if captured_at is not None else (time.monotonic() if now is None else now)
         if icon is None:
             self._previous_off = None
             return False
@@ -90,13 +92,20 @@ class AutoBattleGuard:
         if is_stopping is not None and is_stopping():
             self.interrupt()
             return False
-        self._attempts += 1
         self._previous_off = None
         try:
             clicked = click_box(box)
-        finally:
-            self._retry_at = (time.monotonic() if now is None else now) + self.cooldown
+        except Exception:
+            self._record_attempt(now)
+            raise
+        if clicked is ActionOutcome.DEFERRED:
+            return False
+        self._record_attempt(now)
         if clicked is False:
             self._attempts = self.max_attempts
             return False
         return True
+
+    def _record_attempt(self, now):
+        self._attempts += 1
+        self._retry_at = (time.monotonic() if now is None else now) + self.cooldown
