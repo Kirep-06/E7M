@@ -108,6 +108,10 @@ class InterfaceOptionsTests(unittest.TestCase):
         options = self.interface["option"]
         for case in options["讨伐类型"]["cases"]:
             self.assertIn(case["pipeline_override"]["HuntTypeConfig"]["attach"]["hunt_type"], HUNT_NAMES)
+        hunt_type_names = [case["name"] for case in options["讨伐类型"]["cases"]]
+        self.assertIn("食人魔", hunt_type_names)
+        self.assertEqual(resolve_hunt_difficulty({"difficulty": "hell"}, "ogre"), "讨伐异界")
+        self.assertEqual(resolve_hunt_difficulty({"difficulty": "intermediate"}, "ogre"), "讨伐异界")
         for case in options["讨伐难度"]["cases"]:
             resolve_hunt_difficulty(case["pipeline_override"]["HuntDifficultyConfig"]["attach"])
         hunt_diff_names = [case["name"] for case in options["讨伐难度"]["cases"]]

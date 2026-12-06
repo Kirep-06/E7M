@@ -99,7 +99,7 @@
     },
 
     "OCR_HuntTypeEntry": {
-        "recognition": {"type": "OCR", "param": {"roi": [1530, 180, 380, 890], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|卡戴斯)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1530, 180, 380, 890], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|卡戴斯|食人魔)$"}},
         "action": "DoNothing"
     },
 
@@ -124,7 +124,7 @@
     },
 
     "OCR_HuntPrepType": {
-        "recognition": {"type": "OCR", "param": {"roi": [1370, 95, 290, 75], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|卡戴斯)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1370, 95, 290, 75], "expected": "^(?:讨伐)?(?:双足飞龙|魔像|报丧妖|阿吉玛纳克|卡戴斯|食人魔)$"}},
         "action": "DoNothing"
     },
 

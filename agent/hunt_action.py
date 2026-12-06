@@ -34,6 +34,11 @@ HUNT_NAMES = {
     "banshee": "报丧妖",
     "azimanak": "阿吉玛纳克",
     "caides": "卡戴斯",
+    "ogre": "食人魔",
+}
+
+HUNT_FIXED_DIFFICULTY = {
+    "ogre": "otherworldly",
 }
 
 DIFFICULTY_NAMES = {
@@ -44,7 +49,11 @@ DIFFICULTY_NAMES = {
 }
 
 
-def resolve_difficulty(param: dict) -> str:
+def resolve_difficulty(param: dict, hunt_type: str | None = None) -> str:
+    if hunt_type is not None:
+        fixed_key = HUNT_FIXED_DIFFICULTY.get(str(hunt_type).strip().lower())
+        if fixed_key is not None:
+            return DIFFICULTY_NAMES[fixed_key]
     raw_diff = param.get("difficulty")
     if raw_diff is not None and str(raw_diff).strip():
         key = str(raw_diff).strip().lower()
@@ -191,8 +200,12 @@ class HuntCore(CustomAction):
             else:
                 hunt_type = str(param.get("hunt_type", "wyvern")).strip().lower()
                 if hunt_type not in HUNT_NAMES:
-                    raise ValueError("hunt_type 必须为 wyvern、golem、banshee、azimanak 或 caides")
-                difficulty_name = resolve_difficulty(param)
+                    raise ValueError("hunt_type 必须为 wyvern、golem、banshee、azimanak、caides 或 ogre")
+                difficulty_name = resolve_difficulty(param, hunt_type)
+                fixed_key = HUNT_FIXED_DIFFICULTY.get(hunt_type)
+                raw_diff = str(param.get("difficulty") or "").strip().lower()
+                if fixed_key is not None and raw_diff and raw_diff != fixed_key:
+                    print(f"[Hunt] {HUNT_NAMES[hunt_type]}仅支持{difficulty_name}，已自动切换")
                 options = BattleOptions.from_param(param)
                 preparation = HuntPreparation(session, HUNT_NAMES[hunt_type], difficulty_name)
                 print(f"[Hunt] {HUNT_NAMES[hunt_type]}（{difficulty_name}），最多 {options.max_runs} 场")

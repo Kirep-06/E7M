@@ -430,13 +430,24 @@
                             }
                         }
                     }
+                },
+                {
+                    "name": "食人魔",
+                    "label": "食人魔",
+                    "pipeline_override": {
+                        "HuntTypeConfig": {
+                            "attach": {
+                                "hunt_type": "ogre"
+                            }
+                        }
+                    }
                 }
             ]
         },
         "讨伐难度": {
             "type": "select",
             "label": "讨伐难度",
-            "description": "选择讨伐难度等级",
+            "description": "选择讨伐难度等级（食人魔仅支持讨伐异界，选择食人魔时自动按讨伐异界处理）",
             "default_case": "地狱级",
             "cases": [
                 {
