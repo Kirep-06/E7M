@@ -378,7 +378,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/sweep_confirm.png"],
+                "template": ["arena/auto_battle_done_confirm.png"],
                 "roi": [900, 850, 440, 200]
             }
         },

@@ -10,9 +10,6 @@ import jsonc
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
 
-from lucky_sprint_action import LuckySprintCore
-from lucky_sprint_strategy import ACTION_PROTECT, ACTION_RUN
-
 
 PIPELINE = ROOT / "assets/resource/pipeline"
 POPUP_CLOSERS = {
@@ -33,7 +30,6 @@ CONSUMPTION_NODES = {
     "DailyCollectShopEnergy",
     "DailyShopRun",
     "GuildDaily",
-    "LuckySprintCore",
     "SecretShopRun",
     "Find_ShopRefreshConfirm",
     "OCR_ShopBuyConfirm",
@@ -250,68 +246,3 @@ class Batch4PipelineTests(unittest.TestCase):
             for label in positive + negative:
                 with self.subTest(node=node, label=label):
                     self.assertEqual(any(re.search(pattern, label) for pattern in patterns), label in positive)
-
-
-class Batch4LuckySprintTests(unittest.TestCase):
-    def setUp(self):
-        self.controller = Mock()
-        self.controller.post_screencap.return_value.wait.return_value.succeeded = True
-        self.context = SimpleNamespace(
-            tasker=SimpleNamespace(controller=self.controller, stopping=False),
-            run_recognition=Mock(side_effect=self.recognize),
-        )
-        self.visible = {"Find_RunBtn", "Find_ProtectBtn"}
-        self.argv = SimpleNamespace(custom_action_param={"max_rounds": 1})
-
-    def recognize(self, node, image):
-        if node in self.visible:
-            return SimpleNamespace(hit=True, box=(0, 0, 10, 10), best_result=None)
-        return None
-
-    def test_failed_run_or_item_click_aborts_before_result_handling(self):
-        self.controller.post_click.return_value.wait.return_value.succeeded = False
-        for action in (ACTION_RUN, ACTION_PROTECT):
-            with self.subTest(action=action):
-                self.controller.post_click.reset_mock()
-                core = LuckySprintCore()
-                with patch("lucky_sprint_action.get_action", return_value=action), \
-                        patch.object(core, "_handle_result") as result, \
-                        patch.object(core, "_claim_drink") as claim:
-                    self.assertFalse(core.run(self.context, self.argv))
-                self.controller.post_click.assert_called_once_with(5, 5)
-                result.assert_not_called()
-                claim.assert_called_once()
-
-    def test_stopping_during_capture_prevents_click(self):
-        def stop():
-            self.context.tasker.stopping = True
-            return SimpleNamespace(succeeded=True, get=Mock())
-
-        self.controller.post_screencap.return_value.wait.side_effect = stop
-        self.assertFalse(LuckySprintCore().run(self.context, self.argv))
-        self.context.run_recognition.assert_not_called()
-        self.controller.post_click.assert_not_called()
-
-    def test_failed_capture_does_not_read_cached_image(self):
-        job = self.controller.post_screencap.return_value.wait.return_value
-        job.succeeded = False
-        self.assertFalse(LuckySprintCore().run(self.context, self.argv))
-        job.get.assert_not_called()
-        self.controller.post_click.assert_not_called()
-
-    def test_failed_settlement_click_preserves_distance(self):
-        self.visible.update({"Find_Settlement", "Find_SettlementOK"})
-        click = self.controller.post_click
-        click.side_effect = [
-            Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True))),
-            Mock(wait=Mock(return_value=SimpleNamespace(succeeded=False))),
-        ]
-        core = LuckySprintCore()
-        with patch("lucky_sprint_action.get_action", return_value=ACTION_RUN), \
-                patch("lucky_sprint_action._ocr_int", side_effect=[200, 1]), \
-                patch("lucky_sprint_action.time.sleep"), \
-                patch.object(core, "_claim_drink") as claim:
-            self.assertFalse(core.run(self.context, self.argv))
-        self.assertEqual(core._distance, 200)
-        self.assertEqual(click.call_count, 2)
-        claim.assert_called_once()
