@@ -11,6 +11,7 @@ from my_action import (
     _NeedReenterHome,
     _NetGuard,
     _NetRecoveryFailed,
+    _dismiss_daily_reward,
     _parse_param,
 )
 from weak_net import FrameSession, OperationStatus, PendingOperation
@@ -161,46 +162,80 @@ class _PetDailyRun:
     def _on_subpage(self, frame) -> bool:
         return any(self.screen.visible(frame, node) for node in (ADOPT_PAGE, PET_DETAIL, CARE_MODAL, FULL))
 
-    def _open_quick_menu(self, context: Context) -> bool:
+    def _open_quick_menu(self, context: Context):
         deadline = time.monotonic() + 6.0
         tapped = False
         while time.monotonic() < deadline:
             if context.tasker.stopping:
-                return False
+                return None
             image = self._capture()
             if image is None:
                 time.sleep(0.25)
                 continue
             if self.screen.visible(image, MENU_ENTRY):
-                return True
+                return image
             if self._in_house(image) or self._on_subpage(image):
-                return False
+                return None
             if not tapped and self.screen.visible(image, HOME):
                 self.screen.click_at(image, *QUICK_MENU_BTN)
                 tapped = True
                 continue
             self._check_network_on_miss(image)
             time.sleep(0.25)
-        return False
+        return None
 
     def _claim_lobby_gift(self, context: Context) -> tuple[bool, str]:
-        image = self._capture()
-        if image is not None and (self._in_house(image) or self._on_subpage(image)):
-            return True, "当前已在宠物小屋内，跳过大厅礼物检查"
-
-        if not self._open_quick_menu(context):
+        frame = self._open_quick_menu(context)
+        if context.tasker.stopping:
+            return False, "已停止"
+        if frame is None:
             return True, "未打开快捷菜单，跳过大厅礼物检查"
 
-        # 快捷菜单已展开，检测 2 帧礼物气泡即可（无气泡立即放行）
-        for attempt in range(2):
-            if context.tasker.stopping:
-                return False, "已停止"
-            image = self._capture()
-            if image is not None and self.screen.click_node(image, MENU_GIFT_BUBBLE):
-                return True, "已点击快捷菜单宠物礼物气泡领取"
-            if attempt == 0:
-                time.sleep(0.2)
+        if self.screen.click_node(frame, MENU_GIFT_BUBBLE):
+            return self._finish_lobby_gift(context)
+        # 礼物气泡可能比快捷菜单文字晚出现。
+        time.sleep(0.15)
+        if context.tasker.stopping:
+            return False, "已停止"
+        frame = self._capture()
+        if self.screen.visible(frame, MENU_ENTRY) and self.screen.click_node(frame, MENU_GIFT_BUBBLE):
+            return self._finish_lobby_gift(context)
         return True, "当前无待领大厅宠物礼物，跳过"
+
+    def _finish_lobby_gift(self, context: Context) -> tuple[bool, str]:
+        miss_since = time.monotonic()
+        deadline = miss_since + 4.5
+        claim_clicked = False
+        reward_dismissed = False
+        previous_page = None
+        while time.monotonic() < deadline and not context.tasker.stopping:
+            frame = self._capture()
+            page = None
+            if self.screen.visible(frame, "OCR_DailyPetGift"):
+                if not claim_clicked:
+                    claim_clicked = self.screen.click_node(frame, "OCR_DailyPetClaim")
+                miss_since = time.monotonic()
+            else:
+                popup = _dismiss_daily_reward(self.screen, frame)
+                if popup is not None:
+                    reward_dismissed = reward_dismissed or popup
+                    miss_since = time.monotonic()
+                else:
+                    if self.screen.visible(frame, MENU_ENTRY):
+                        if not self.screen.visible(frame, MENU_GIFT_BUBBLE):
+                            page = MENU_ENTRY
+                    elif (claim_clicked or reward_dismissed) and self.screen.visible(frame, HOME):
+                        page = HOME
+                    if page is not None:
+                        # 弹窗过渡时可能短暂露出背景，连续两帧确认后再进入小屋。
+                        if page == previous_page:
+                            return True, "已确认大厅宠物礼物领取"
+                        miss_since = time.monotonic()
+                    elif time.monotonic() - miss_since >= 1.2 and self._check_network_on_miss(frame):
+                        miss_since = time.monotonic()
+            previous_page = page
+            time.sleep(0.15)
+        return False, "已停止" if context.tasker.stopping else "未能确认大厅宠物礼物领取并返回"
 
     def _enter_house(self, context: Context, *, target_page: str | None = None) -> bool:
         deadline = time.monotonic() + 9.0
@@ -220,13 +255,12 @@ class _PetDailyRun:
                 return True
             if self._in_house(image):
                 return True
-            if self.screen.visible(image, MENU_ENTRY):
-                if not clicked_house:
-                    result = self.screen.recognize(image, MENU_ENTRY)
-                    if result and result.hit and result.box is not None:
-                        self.screen.click_box(image, result.box, dy=-40)
-                        clicked_house = True
-                        continue
+            menu_entry = self.screen.recognize(image, MENU_ENTRY)
+            if menu_entry and menu_entry.hit:
+                if not clicked_house and menu_entry.box is not None:
+                    self.screen.click_box(image, menu_entry.box, dy=-40)
+                    clicked_house = True
+                    continue
             elif self._on_subpage(image) and time.monotonic() >= next_back:
                 if context.tasker.stopping:
                     return False

@@ -1736,6 +1736,15 @@ class GuildCore(CustomAction):
 # daily_collect_core — 日常领奖
 # ============================================================
 
+def _dismiss_daily_reward(screen, frame) -> bool | None:
+    """返回 None 表示未识别到弹窗，False 表示弹窗还在等关闭按钮。"""
+    if screen.click_node(frame, "OCR_DailyRewardTap"):
+        return True
+    if screen.visible(frame, "OCR_DailyRewardPopup"):
+        return screen.click_node(frame, "OCR_DailyDialogConfirm")
+    return None
+
+
 @AgentServer.custom_action("daily_collect_core")
 class DailyCollectCore(CustomAction):
     QUICK_MENU = (1860, 49)
@@ -1755,6 +1764,7 @@ class DailyCollectCore(CustomAction):
         self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = _NetGuard(min_interval=2.5)
         self._summon_pending = None
+        self._summon_exit_ready_at = 0.0
         steps = (
             ("do_free_summon", "免费圣约召唤", self._free_summon, True),
             ("do_reputation", "声望奖励", self._reputation, False),
@@ -1865,42 +1875,42 @@ class DailyCollectCore(CustomAction):
         miss_since = time.monotonic()
         deadline = miss_since + 20
         confirmed = False
+        in_anim = False
         while time.monotonic() < deadline and not context.tasker.stopping:
-            time.sleep(0.2)
             frame = self._frames.capture()
-            if self._frames.visible(frame, "OCR_DailySummonCost"):
+            awaiting_free = not confirmed and not in_anim
+            if awaiting_free and self._frames.visible(frame, "OCR_DailySummonCost"):
                 return "出现消耗提示，停止召唤"
-            if self._frames.visible(frame, "OCR_DailyFreeSummonPrompt"):
-                if not confirmed:
-                    self._summon_pending.phase = "发送免费确认"
-                    confirmed = self._frames.click_node(frame, "OCR_DailyDialogConfirm")
-                    if confirmed:
-                        self._summon_pending.phase = "等待召唤结果"
-                        miss_since = time.monotonic()
-                continue
-            if self._frames.visible(frame, "OCR_DailySummonResult"):
-                self._summon_pending = None
-                if not self._frames.click_node(frame, "OCR_DailySummonResultConfirm"):
-                    self._frames.click_node(frame, "OCR_DailyDialogConfirm")
-                return "已确认召唤结果"
-
-            back = self._frames.recognize(frame, "OCR_DailySummonBack")
-            if (back and back.hit and back.box is not None
-                    and not self._frames.visible(frame, "OCR_DailyCovenantTitle")
-                    and not self._frames.visible(frame, "OCR_DailyDialogConfirm")
-                    and not self._frames.visible(frame, "OCR_DailySummonResultConfirm")):
-                self._summon_pending = None
-                self._frames.click_box(frame, back.box)
-                return "已确认召唤结果"
-
-            if self._frames.click_node(frame, "OCR_DailySummonSkip"):
+            if awaiting_free and self._frames.visible(frame, "OCR_DailyFreeSummonPrompt"):
+                self._summon_pending.phase = "发送免费确认"
+                confirmed = self._frames.click_node(frame, "OCR_DailyDialogConfirm")
+                if confirmed:
+                    self._summon_pending.phase = "等待召唤结果"
+                    miss_since = time.monotonic()
+                    continue
+            elif (self._frames.click_node(frame, "OCR_DailySummonSkip")
+                    or self._frames.click_node(frame, "OCR_DailySummonTap")):
+                in_anim = True
                 miss_since = time.monotonic()
                 continue
-            elif self._frames.click_node(frame, "OCR_DailySummonTap"):
-                miss_since = time.monotonic()
-                continue
+            elif self._frames.visible(frame, "OCR_DailySummonResult"):
+                if (self._frames.click_node(frame, "OCR_DailySummonResultConfirm")
+                        or self._frames.click_node(frame, "OCR_DailyDialogConfirm")):
+                    self._summon_exit_ready_at = time.monotonic() + 0.45
+                self._summon_pending = None
+                return "已确认召唤结果"
             else:
-                if (self._frames.visible(frame, "OCR_DailySingleSummonPrice")
+                back = self._frames.recognize(frame, "OCR_DailySummonBack")
+                if (back and back.hit and back.box is not None
+                        and not self._frames.visible(frame, "OCR_DailyCovenantTitle")
+                        and not self._frames.visible(frame, "OCR_DailyDialogConfirm")
+                        and not self._frames.visible(frame, "OCR_DailySummonResultConfirm")):
+                    self._frames.click_box(frame, back.box)
+                    self._summon_exit_ready_at = time.monotonic() + 0.45
+                    self._summon_pending = None
+                    return "已确认召唤结果"
+
+                if (awaiting_free and self._frames.visible(frame, "OCR_DailySingleSummonPrice")
                         and self._frames.visible(frame, "OCR_DailyCovenantTitle")
                         and not self._frames.visible(frame, "OCR_DailyFreeSingle")
                         and not self._frames.visible(frame, "OCR_DailyFreeQuota")):
@@ -1910,8 +1920,9 @@ class DailyCollectCore(CustomAction):
                     return "已回大厅，未检测到召唤结果"
                 if self._recover_after_miss(frame, miss_since):
                     return "召唤后发生网络恢复，结果未确认"
-                if self._frames.visible(frame, "OCR_DailyDialogConfirm"):
+                if awaiting_free and self._frames.visible(frame, "OCR_DailyDialogConfirm"):
                     return "未识别到免费确认，停止召唤"
+            time.sleep(0.12)
         return "未确认召唤结果"
 
     def _reputation(self, context: Context) -> tuple[str, bool]:
@@ -2050,19 +2061,21 @@ class DailyCollectCore(CustomAction):
                     miss_since = time.monotonic()
                 time.sleep(0.15)
                 continue
-            popup = self._dismiss_reward(frame)
+            popup = _dismiss_daily_reward(self._frames, frame)
             if popup is not None:
                 progress_seen = False
                 if popup:
                     rewarded = True
                     miss_since = time.monotonic()
             elif self._frames.visible(frame, page):
-                ready = frame
                 current = self._mail_count(frame)
-                progressed = (
+                empty = current is None and self._frames.visible(frame, "OCR_DailyMailEmpty")
+                if current is not None or empty or self._frames.visible(frame, "OCR_DailyMailClaimAll"):
+                    ready = frame
+                progressed = ready is not None and (
                     current == 0
                     or (count is not None and current is not None and current < count)
-                    or (current is None and self._frames.visible(frame, "OCR_DailyMailEmpty"))
+                    or empty
                     or (rewarded and count is None)
                 )
                 if progressed and progress_seen:
@@ -2099,14 +2112,6 @@ class DailyCollectCore(CustomAction):
         settled = self._finish_rewards(context, menu, bubble, pet=True)
         return ("已确认礼物领取" if settled is not None else "礼物领取未确认"), True
 
-    def _dismiss_reward(self, frame) -> bool | None:
-        """返回 None 表示未识别到弹窗，False 表示弹窗还在等关闭按钮。"""
-        if self._frames.click_node(frame, "OCR_DailyRewardTap"):
-            return True
-        if self._frames.visible(frame, "OCR_DailyRewardPopup"):
-            return self._frames.click_node(frame, "OCR_DailyDialogConfirm")
-        return None
-
     def _finish_rewards(self, context: Context, page: str, button: str, *, pet=False):
         miss_since = time.monotonic()
         deadline = miss_since + 4.5
@@ -2122,7 +2127,7 @@ class DailyCollectCore(CustomAction):
                 page_seen = False
                 time.sleep(0.15)
                 continue
-            popup = self._dismiss_reward(frame)
+            popup = _dismiss_daily_reward(self._frames, frame)
             if popup is not None:
                 page_seen = False
                 if popup:
@@ -2149,6 +2154,9 @@ class DailyCollectCore(CustomAction):
     ) -> bool:
         miss_since = time.monotonic()
         next_back = miss_since + (0 if back_first else 1.2)
+        if check_summon_back:
+            next_back = max(next_back, self._summon_exit_ready_at)
+            self._summon_exit_ready_at = 0.0
         deadline = miss_since + 11
         presses = 0
         while time.monotonic() < deadline and not context.tasker.stopping:
@@ -2160,10 +2168,10 @@ class DailyCollectCore(CustomAction):
             if self._recover_after_miss(frame, miss_since):
                 miss_since = time.monotonic()
                 continue
-            if frame.image is not None and time.monotonic() >= next_back and presses < 6:
+            if frame.image is not None and frame.captured_at >= next_back and presses < 6:
                 if not (check_summon_back and self._frames.click_node(frame, "OCR_DailySummonBack")):
                     self._frames.key(frame, "post_click_key", KEY_BACK)
                 presses += 1
-                next_back = time.monotonic() + 1.8
+                next_back = time.monotonic() + 1.1
             time.sleep(0.25)
         return False

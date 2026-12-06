@@ -26,7 +26,7 @@
             "type": "Custom",
             "param": {
                 "custom_action": "pet_daily_core",
-                "custom_action_param": {"claim_lobby_gift": false, "free_adopt": true, "pet_interact": false}
+                "custom_action_param": {"claim_lobby_gift": true, "free_adopt": true, "pet_interact": false}
             }
         },
         "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "DailyCollectShopEntry"],
@@ -105,7 +105,7 @@
                     "do_free_summon": true,
                     "do_reputation": true,
                     "do_mail": true,
-                    "do_pet_gift": true
+                    "do_pet_gift": false
                 }
             }
         },
@@ -413,14 +413,20 @@
         },
         "action": "DoNothing"
     },
+    "OCR_DailyMailContentReady": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["OCR_DailyMailCount", "OCR_DailyMailClaimAll", "OCR_DailyMailEmpty"]
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_DailyMailReady": {
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": [
-                    "OCR_DailyMailPage",
-                    {"type": "Or", "param": {"any_of": ["OCR_DailyMailCount", "OCR_DailyMailClaimAll", "OCR_DailyMailEmpty"]}}
-                ]
+                "all_of": ["OCR_DailyMailPage", "OCR_DailyMailContentReady"]
             }
         },
         "action": "DoNothing"
