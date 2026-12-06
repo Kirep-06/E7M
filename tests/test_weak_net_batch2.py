@@ -107,6 +107,45 @@ class BatchTwoSafetyTests(unittest.TestCase):
         args = SimpleNamespace(custom_action_param={"do_aid": True, "do_weekly_task": False})
         return guild, args, aid_page
 
+    def test_guild_waits_for_black_loading_and_closes_support_popup(self):
+        self.assert_guild_entry_loading(seconds=7, success=True, lobby_delay=13)
+
+    def test_guild_timeout_closes_late_support_popup_and_returns_home(self):
+        self.assert_guild_entry_loading(seconds=12.6, success=False)
+
+    def assert_guild_entry_loading(self, *, seconds, success, lobby_delay=0):
+        guild = GuildCore()
+        self.home = {"HomeFlag": True}
+        self.screen = {**self.home, "OCR_GuildLobbyEntry": ((1600, 570, 40, 20), "骑士团")}
+        loading = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        popup = {
+            "OCR_GuildMain": True,
+            "OCR_GuildEntrySupportClose": ((900, 990, 120, 30), "点击关闭"),
+        }
+        self.transitions[(1620, 535)] = lambda: (loading, True)
+        self.transitions[(960, 1005)] = lambda: ({"OCR_GuildMain": True} if success else {}, True)
+        lobby_at = self.now + lobby_delay
+        ready_at = lobby_at + seconds
+
+        def capture():
+            if self.now < lobby_at:
+                return loading
+            if self.screen is loading and self.now >= ready_at:
+                self.screen = popup
+            return self.screen
+
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+        args = SimpleNamespace(custom_action_param={
+            "do_aid": False, "do_weekly_task": False, "back_to_home": False,
+        })
+        self.assertIs(guild.run(self.context, args), success)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(1620, 535), call(960, 1005)])
+        if success:
+            self.controller.post_click_key.assert_not_called()
+        else:
+            self.controller.post_click_key.assert_called_once_with(KEY_BACK)
+            self.assertIs(self.screen, self.home)
+
     def test_guild_daily_requests_aid_by_default(self):
         pipeline = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/guild.json"
         with pipeline.open(encoding="utf-8-sig") as source:

@@ -121,6 +121,9 @@ def click(context, box):
 
 @AgentServer.custom_action('labyrinth_shop_core')
 class LabyrinthShop(CustomAction):
+    ENTRY_NODES = ('LabyrinthOpenBattle', 'LabyrinthOpenCard', 'LabyrinthOpenCastle', 'LabyrinthSelectRegion')
+    MAX_ENTRY_RETRIES = 2
+
     def run(self, context, argv):
         self.context = context
         self.params = _parse_param(argv.custom_action_param)
@@ -164,7 +167,7 @@ class LabyrinthShop(CustomAction):
         if not self.blocked:
             self.blocked = message
 
-    def _handle_network_popup(self, f):
+    def _handle_network_popup(self, f, *, allow_home=False):
         """零正常热路径开销的网络弹窗兜底：仅在主态失配且距上次探测 >= 1.5s 时调用；超限即明确失败停止。"""
         if self.pending is not None:
             return None
@@ -188,39 +191,103 @@ class LabyrinthShop(CustomAction):
             return 'handled'
         if status == NET_RECOVERED_HOME:
             self.entered = False
+            if allow_home:
+                return 'home'
             self.fail('网络恢复后已回到大厅，迷宫流程中断')
         else:
             self.fail('网络恢复失败')
         return 'limit'
 
     def select_region(self):
+        stage = None
+        reentries = 0
+        selecting = False
         region_clicks = 0
         last_click = float('-inf')
-        last_seen = time.monotonic()
-        for f in frames(self.context, 8):
+        deadline = time.monotonic() + 8
+        probe_home_at = float('inf')
+        region_node = self.ENTRY_NODES[-1]
+        for f in frames(self.context, 8 + (self.MAX_ENTRY_RETRIES + 1) * 40):
             if self.context.tasker.stopping:
                 return False
             now = time.monotonic()
-            label = f.box('OCR_LabyrinthRegion1')
-            selected = f.box('Find_LabyrinthRegionSelected')
-            if label or selected:
-                last_seen = now
-            if label and selected:
-                dy = selected[1] + selected[3] / 2 - label[1] - label[3] / 2
-                if 20 <= dy <= 130:
-                    return click(self.context, f.box('OCR_LabyrinthDetail'))
-            if label and region_clicks < 3 and now - last_click >= 1.1:
-                click(self.context, label)
-                region_clicks += 1
-                last_click = time.monotonic()
-                continue
-            if now - last_seen >= 1.2:
-                net = self._handle_network_popup(f)
+            if now >= deadline:
+                break
+            label = f.box('OCR_LabyrinthRegion1') if selecting else None
+            selected = f.box('Find_LabyrinthRegionSelected') if selecting else None
+            current = len(self.ENTRY_NODES) - 1 if label else self._entry_stage(f, stage)
+            if current is None:
+                at_home = f.captured_at >= probe_home_at and f.visible('HomeFlag')
+                net = None if at_home else self._handle_network_popup(f, allow_home=True)
                 if net == 'limit':
                     return False
-                if net == 'handled':
-                    last_seen = time.monotonic()
-        self.fail('未能确认选中 1 区域')
+                if at_home or net == 'home':
+                    if reentries >= self.MAX_ENTRY_RETRIES:
+                        self.fail('回到大厅后重进迷宫超过上限')
+                        return False
+                    reentries += 1
+                    stage = 0
+                    selecting = False
+                    region_clicks = 0
+                    last_click = float('-inf')
+                    probe_home_at = float('inf')
+                    deadline = time.monotonic() + 8
+                continue
+            stage = current
+            node = self.ENTRY_NODES[stage]
+            if node != region_node:
+                dy = 80 if node == 'LabyrinthOpenCard' else 0
+
+                def target(check):
+                    box = check.box(node)
+                    if box is not None:
+                        x, y, w, h = box
+                        return x, y + dy, w, h
+                    return None
+
+                if f.dispatch_box(target(f), target) is not ActionOutcome.DEFERRED:
+                    stage += 1
+                    deadline = time.monotonic() + 10
+                    probe_home_at = time.monotonic() + 0.7
+                continue
+
+            if not selecting:
+                selecting = True
+                deadline = now + 8
+                probe_home_at = f.captured_at
+                label = f.box('OCR_LabyrinthRegion1')
+                selected = f.box('Find_LabyrinthRegionSelected')
+            if self._region_selected(label, selected):
+                def selected_target(check):
+                    detail = check.box(region_node)
+                    if detail and self._region_selected(
+                        check.box('OCR_LabyrinthRegion1'), check.box('Find_LabyrinthRegionSelected'),
+                    ):
+                        return detail
+                    return None
+
+                detail = f.box(region_node)
+                if detail is not None and f.dispatch_box(detail, selected_target) is not ActionOutcome.DEFERRED:
+                    return True
+                continue
+            if label and region_clicks < 3 and now - last_click >= 1.1:
+                if f.dispatch_box(label, lambda check: (
+                    check.box('OCR_LabyrinthRegion1') if check.box(region_node) else None
+                )) is not ActionOutcome.DEFERRED:
+                    region_clicks += 1
+                    last_click = time.monotonic()
+        self.fail('未能进入迷宫并确认选中 1 区域')
+        return False
+
+    def _entry_stage(self, frame, expected):
+        stages = range(len(self.ENTRY_NODES) - 1, -1, -1) if expected is None else (expected,)
+        return next((stage for stage in stages if frame.box(self.ENTRY_NODES[stage]) is not None), None)
+
+    @staticmethod
+    def _region_selected(label, selected):
+        if label and selected:
+            dy = selected[1] + selected[3] / 2 - label[1] - label[3] / 2
+            return 20 <= dy <= 130
         return False
 
     def _step_auto_battle(self, frame):
