@@ -16,7 +16,9 @@
                 }
             }
         },
-        "next": ["WorldBossResume"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": ["WorldBossFromGuild"],
         "timeout": 5000,
         "on_error": ["GuildDailyError"]
     },

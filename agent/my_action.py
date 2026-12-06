@@ -1481,17 +1481,18 @@ class GuildCore(CustomAction):
                     if not self._enter_guild(context):
                         return False
 
-                    self._check_in(context)
+                    main_frame = self._check_in(context)
 
                     for enabled, name, step in (
-                        (param.get("do_aid", True), "援助", lambda: self._aid(context, param.get("do_request_aid", False))),
-                        (param.get("do_weekly_task", True), "每周任务", lambda: self._weekly(context)),
+                        (param.get("do_aid", True), "援助", lambda f: self._aid(context, param.get("do_request_aid", False), frame=f)),
+                        (param.get("do_weekly_task", True), "每周任务", lambda f: self._weekly(context, frame=f)),
                     ):
                         if context.tasker.stopping:
                             return False
                         if enabled:
                             if name == "每周任务":
-                                frame = self._frames.capture()
+                                frame = main_frame or self._frames.capture()
+                                main_frame = None
                                 if self._frames.visible(frame, "OCR_GuildAidPage"):
                                     weekly = self._open_page(
                                         context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", frame
@@ -1499,8 +1500,16 @@ class GuildCore(CustomAction):
                                     if weekly is not None:
                                         self._weekly(context, weekly)
                                         continue
+                                if self._frames.visible(frame, "OCR_GuildMain"):
+                                    step(frame)
+                                    continue
+                            elif main_frame is not None:
+                                frame = main_frame
+                                main_frame = None
+                                step(frame)
+                                continue
                             if self._back_until(context, "OCR_GuildMain", 3):
-                                step()
+                                step(None)
                             else:
                                 print(f"[Guild] 未确认骑士团主界面，跳过{name}")
 
@@ -1532,6 +1541,7 @@ class GuildCore(CustomAction):
 
     def _enter_guild(self, context: Context) -> bool:
         menu_opened = False
+        last_menu_click = 0.0
         last_entry_click = 0.0
         deadline = time.monotonic() + 18
         while time.monotonic() < deadline:
@@ -1552,40 +1562,58 @@ class GuildCore(CustomAction):
                         # 侧边菜单的图标位于文字正上方约 45px，点击图标中心更稳妥
                         self._frames.click_box(frame, entry.box, dy=-45, min_y=120)
                         last_entry_click = time.monotonic()
-                        time.sleep(1.0)
+                        time.sleep(0.25)
                         continue
-                if on_home and not menu_opened:
-                    # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标。
+                if on_home and (not menu_opened or now - last_menu_click >= 2.0):
+                    # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标；未展开时允许重试。
                     self._frames.click_at(frame, 1860, 52)
                     menu_opened = True
-                    time.sleep(0.8)
+                    last_menu_click = time.monotonic()
+                    time.sleep(0.2)
                     continue
-            if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
-                menu_opened = False
-                continue
-            time.sleep(0.4)
+            last_action = max(last_entry_click, last_menu_click)
+            if not on_home and time.monotonic() - last_action >= 1.5:
+                if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
+                    menu_opened = False
+                    continue
+            time.sleep(0.2)
         print("[Guild] 未找到骑士团入口或未确认进入骑士团")
         return False
 
     def _check_in(self, context: Context):
         deadline = time.monotonic() + 3
+        clean_main_frames = 0
+        clean_main_since = None
         while time.monotonic() < deadline:
             if context.tasker.stopping:
-                return
+                return None
             frame = self._frames.capture()
             if self._frames.visible(frame, "OCR_GuildSigninPopup"):
                 self._settle(context, signin=True)
-                return
-            if self._frames.visible(frame, "OCR_GuildMain") and self._frames.click_node(frame, "OCR_GuildSignin"):
-                self._settle(context, signin=True)
-                return
+                return None
+            if self._frames.visible(frame, "OCR_GuildMain"):
+                if self._frames.click_node(frame, "OCR_GuildSignin"):
+                    self._settle(context, signin=True)
+                    return None
+                clean_main_frames += 1
+                now = time.monotonic()
+                if clean_main_since is None:
+                    clean_main_since = now
+                elif clean_main_frames >= 2 and now - clean_main_since >= 0.4:
+                    return frame
+                time.sleep(0.22)
+                continue
+            clean_main_frames = 0
+            clean_main_since = None
             if self._frames.recover(frame, self._net_guard.check_or_raise, expected_node="OCR_GuildMain"):
                 continue
-            time.sleep(0.4)
+            time.sleep(0.3)
+        return None
 
-    def _open_activity_modal(self, context: Context):
+    def _open_activity_modal(self, context: Context, frame=None):
         """打开新版骑士团「骑士团活动」弹窗（内含资源支援与每周任务）。"""
-        frame = self._frames.capture()
+        if frame is None:
+            frame = self._frames.capture()
         if self._frames.visible(frame, "OCR_GuildActivityModal"):
             return frame
         entry = self._frames.recognize(frame, "OCR_GuildActivityEntry")
@@ -1597,12 +1625,13 @@ class GuildCore(CustomAction):
             )
         return None
 
-    def _aid(self, context: Context, do_request: bool = False):
-        frame = self._frames.capture()
+    def _aid(self, context: Context, do_request: bool = False, frame=None):
+        if frame is None:
+            frame = self._frames.capture()
         if self._frames.visible(frame, "OCR_GuildAidPage"):
             frame = self._wait_aid_page(context)
         elif self._frames.visible(frame, "OCR_GuildActivityEntry") or self._frames.visible(frame, "OCR_GuildActivityModal"):
-            frame = self._open_activity_modal(context)
+            frame = self._open_activity_modal(context, frame=frame)
             if frame is not None and not self._frames.visible(frame, "OCR_GuildAidPage"):
                 frame = self._open_page(context, "OCR_GuildAidEntry", "OCR_GuildAidPage", frame)
         else:
@@ -1980,7 +2009,7 @@ class GuildCore(CustomAction):
         if self._frames.visible(frame, "OCR_GuildWeeklyPage"):
             pass
         elif self._frames.visible(frame, "OCR_GuildActivityEntry") or self._frames.visible(frame, "OCR_GuildActivityModal"):
-            frame = self._open_activity_modal(context)
+            frame = self._open_activity_modal(context, frame=frame)
             if frame is not None and not self._frames.visible(frame, "OCR_GuildWeeklyPage"):
                 frame = self._open_page(context, "OCR_GuildWeeklyEntry", "OCR_GuildWeeklyPage", frame)
         else:
