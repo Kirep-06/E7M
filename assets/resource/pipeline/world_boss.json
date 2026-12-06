@@ -154,7 +154,7 @@
                 "box_index": 1
             }
         },
-        "action": {"type": "Click", "param": {"target_offset": [0, -45, 0, 0]}},
+        "action": {"type": "Click", "param": {"target_offset": [0, -15, 0, 0]}},
         "pre_delay": 0,
         "post_delay": 150,
         "rate_limit": 250,
@@ -248,10 +248,31 @@
         },
         "action": "DoNothing"
     },
+    "Find_GuildWorldBossIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [340, 540, 200, 180],
+                "template": ["guild/world_boss_icon.png"],
+                "threshold": 0.8
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_WorldBossEntry": {
         "recognition": {
-            "type": "OCR",
-            "param": {"roi": [280, 620, 320, 130], "expected": "^世界首领战?$"}
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "Find_GuildWorldBossIcon",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {"roi": [280, 620, 320, 130], "expected": "^世界首领战?$"}
+                        }
+                    }
+                ]
+            }
         },
         "action": "DoNothing"
     },
@@ -317,7 +338,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1100, 820, 820, 250],
+                "roi": [1500, 910, 410, 150],
                 "expected": "^(?:(?:今日|每日)\\s*)?(?:(?:剩余|可用|可挑战|可参战|可入场|已挑战|已参战|已完成|已使用)\\s*(?:挑战|参战|入场)?\\s*次数|(?:挑战|参战|入场)\\s*(?:剩余|可用)\\s*次数)\\s*[:：]?\\s*[0-2]\\s*(?:[/／]\\s*2|次)?$"
             }
         },
@@ -337,7 +358,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [280, 100, 1530, 945],
+                "roi": [460, 240, 1000, 560],
                 "expected": "(?:挑战|参战|入场)次数(?:已用完|不足|已耗尽|已达上限)|(?:今日|今天)的?(?:挑战|参战|入场)次数已用完"
             }
         },
@@ -366,7 +387,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [240, 100, 1440, 900],
+                "roi": [420, 220, 1080, 580],
                 "expected": [
                     "^(当前|今日|今天|暂时)?(未开放|未开启|尚未开放|非开放日|休息日|休息期间?|休息中)[。！!]?$",
                     "世界首领.{0,12}(未开放|未开启|休息中|休息期间?|休息日)",
@@ -407,7 +428,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [100, 240, 1720, 710],
+                "roi": [100, 220, 1260, 740],
                 "expected": "^(选择|使用|选用|选择该团员)$",
                 "order_by": "Vertical"
             }
@@ -474,7 +495,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [280, 140, 1360, 760],
+                "roi": [480, 220, 960, 480],
                 "expected": [
                     "(体力|行动力).{0,12}(不足|不够|耗尽|购买|补充|恢复|充值)",
                     "(购买|补充|恢复|充值).{0,12}(体力|行动力)",
@@ -489,7 +510,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [385, 475, 1150, 525],
+                "roi": [480, 560, 960, 360],
                 "expected": "^(取消|关闭|返回|稍后|放弃购买)$"
             }
         },
