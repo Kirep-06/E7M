@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 import battle_common
 import world_boss_action
 from battle_common import KEY_BACK, BattleError, BattleOptions, BattleReturnedHome, BattleSession, RepeatedBattle
-from hunt_action import HuntCore
+from hunt_action import HuntCore, HuntPreparation
 from rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
 from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
 from weak_net import OperationStatus, RecoveryStatus
@@ -692,6 +692,41 @@ class BattleWeakNetworkTests(unittest.TestCase):
             self.assertFalse(HuntCore().run(self.context, SimpleNamespace(custom_action_param={"max_runs": 1})))
         self.controller.post_click.assert_called_once_with(5, 5)
         self.controller.post_click_key.assert_not_called()
+
+    def test_hunt_preparation_waits_for_diff_transition_before_reclicking(self):
+        hunt_list = {
+            "OCR_HuntHeader": True,
+            "readings": ("讨伐阿吉玛纳克", "讨伐地狱级"),
+        }
+        prep_screen = {
+            "OCR_HuntPrepTitle": True,
+            "OCR_HuntStartButton": (1620, 965, 140, 50),
+            "readings": ("讨伐阿吉玛纳克", "讨伐地狱级"),
+        }
+        self.image = hunt_list
+        diff_clicked_at = None
+
+        def click(x, y):
+            nonlocal diff_clicked_at
+            if self.controller.post_click.call_count == 2:
+                diff_clicked_at = self.now
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        self.controller.post_click.side_effect = click
+        frames = self.ui.frames
+
+        def observe(*args, **kwargs):
+            for frame in frames(*args, **kwargs):
+                yield frame
+                if diff_clicked_at is not None and self.now - diff_clicked_at >= 2.0:
+                    self.image = prep_screen
+
+        preparation = HuntPreparation(self.ui, "阿吉玛纳克", "讨伐地狱级")
+        with patch.object(self.ui, "frames", side_effect=observe), \
+             patch("hunt_action.time.monotonic", side_effect=lambda: self.now):
+            result = preparation.prepare()
+        self.assertIs(result.image, prep_screen)
+        self.assertEqual(self.controller.post_click.call_count, 2)
 
     def test_rift_failed_retry_does_not_click_ready(self):
         ui = RiftSession(self.context)

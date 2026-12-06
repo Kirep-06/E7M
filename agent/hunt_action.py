@@ -80,7 +80,8 @@ class HuntPreparation:
         })
 
     def prepare(self):
-        cooldown = 1.1
+        type_cooldown = 1.1
+        diff_cooldown = 3.0
         max_clicks = 3
         select_type = True
         type_clicks = 0
@@ -119,7 +120,7 @@ class HuntPreparation:
                 continue
 
             if not select_type:
-                if now - diff_click_at < cooldown:
+                if now - diff_click_at < diff_cooldown:
                     continue
                 if diff_clicks >= max_clicks:
                     break
@@ -129,12 +130,12 @@ class HuntPreparation:
                     diff_clicks += 1
                     diff_click_at = time.monotonic()
                     continue
-                if now - type_click_at < cooldown or type_clicks >= max_clicks:
+                if now - type_click_at < type_cooldown or type_clicks >= max_clicks:
                     continue
                 if self.ui.recognize("OCR_HuntDifficultyList", image):
                     continue
 
-            if now - type_click_at < cooldown or type_clicks >= max_clicks:
+            if now - type_click_at < type_cooldown or type_clicks >= max_clicks:
                 continue
             match = self._match("OCR_HuntTypeEntry", image)
             if match is not None and match.box is not None:
