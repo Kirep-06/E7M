@@ -50,6 +50,7 @@ class ArenaPvpSession(BattleSession):
     BATTLE_POPUPS = (*FLAG_POPUPS, "ArenaPvpEquipPopup")
     FRIENDSHIP_SHORTAGE = "OCR_ArenaPvpFriendshipShortage"
     SHORTAGE_PHASES = ("launch", "purchase")
+    MAX_CLICK_FRAME_AGE = 0.8
 
     def __init__(self, context, options):
         super().__init__(context)
@@ -71,7 +72,21 @@ class ArenaPvpSession(BattleSession):
         self.ui_clicks = {}
         self.phase = None
         self.list_frames = 0
+        self._frame_captured_at = 0.0
         self.set_phase("navigate")
+
+    def _capture_frame(self):
+        frame = super()._capture_frame()
+        if frame is not None:
+            self._frame_captured_at = time.monotonic()
+        return frame
+
+    def frame_is_fresh(self, frame):
+        return (
+            frame is not None
+            and self.screen.is_current(frame)
+            and time.monotonic() - self._frame_captured_at <= self.MAX_CLICK_FRAME_AGE
+        )
 
     def set_phase(self, phase):
         if self.phase != phase:
@@ -106,21 +121,26 @@ class ArenaPvpSession(BattleSession):
     def click(self, node, frame):
         return self.click_result(frame, self.recognize(node, frame))
 
-    def can_click(self, result):
-        return result is not None and result.box is not None and time.monotonic() >= self.next_click
+    def can_click(self, result, frame=None):
+        if result is None or result.box is None or time.monotonic() < self.next_click:
+            return False
+        return frame is None or self.frame_is_fresh(frame)
 
     def click_result(self, frame, result):
-        if not self.can_click(result):
+        if not self.can_click(result, frame):
             return False
         self.click_box(frame, result.box)
         return True
 
-    def ui_click_due(self, step, cooldown):
+    def ui_click_due(self, step, cooldown, frame=None):
         clicks, last_click = self.ui_clicks.get(step, (0, float("-inf")))
-        return clicks < 3 and time.monotonic() - last_click >= cooldown
+        observed_at = self._frame_captured_at if frame is not None else time.monotonic()
+        return clicks < 3 and observed_at - last_click >= cooldown
 
     def click_ui(self, step, frame, *nodes, cooldown=1.2):
-        if not self.ui_click_due(step, cooldown) or time.monotonic() < self.next_click:
+        if (not self.ui_click_due(step, cooldown, frame)
+                or time.monotonic() < self.next_click
+                or not self.frame_is_fresh(frame)):
             return False
         for node in nodes:
             self.check_stopping()
@@ -136,7 +156,7 @@ class ArenaPvpSession(BattleSession):
         self.screen.click_box(frame, box)
 
     def send_operation(self, frame, result, operation):
-        if not self.can_click(result):
+        if not self.can_click(result, frame):
             return False
         if self.pending is not None:
             raise BattleError("上一次竞技场操作结果未核实")
@@ -240,7 +260,7 @@ class ArenaPvpSession(BattleSession):
             self.step_auto_battle(frame, battle_ending=True)
             if self.phase in ("launch", "purchase") and self.pending is not None:
                 button = self.recognize("ArenaPvpEquipContinue", frame)
-                if self.can_click(button):
+                if self.can_click(button, frame):
                     self.send_pending_click(frame, button)
                     self.set_phase("equip")
             return True
@@ -249,13 +269,13 @@ class ArenaPvpSession(BattleSession):
     def settle(self, frame):
         if self.phase not in ("launch", "purchase", "equip", "field", "settlement"):
             return False
+        if self.result_exit_sent and self.phase == "settlement" and self.player_list(frame):
+            return False
         outcome = self.recognize("OCR_ArenaPvpOutcome", frame)
         if outcome is None:
             return False
         self.step_auto_battle(frame, battle_ending=True)
-        if self.result_exit_sent and self.phase == "settlement" and self.player_list(frame):
-            return False
-        if not self.ui_click_due("result", 1.2):
+        if not self.ui_click_due("result", 1.2, frame):
             return True
         if self.phase == "settlement" and any(self.recognize(node, frame) for node in self.BATTLE_POPUPS):
             return True
@@ -274,7 +294,7 @@ class ArenaPvpSession(BattleSession):
             self.loss_refresh_pending = self.losses >= self.options.max_losses
             self.set_phase("settlement")
             print(f"[ArenaPvp] 已结算 {self.completed} 场，当前连败 {self.losses} 场")
-        if self.click_ui("result", frame, "ArenaPvpResultConfirm", cooldown=0.6):
+        if self.click_ui("result", frame, "ArenaPvpResultConfirm", cooldown=1.2):
             self.result_exit_sent = True
         return True
 
@@ -292,7 +312,7 @@ class ArenaPvpSession(BattleSession):
                     self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab")
             elif self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab"):
                 self.navigation_click = "tab"
-        elif self.recognize("OCR_ArenaPvpArenaTitle", frame) and self.recognize("OCR_ArenaPvpNpcHeading", frame):
+        elif self.recognize("OCR_ArenaPvpArenaTitle", frame) and not self.recognize("OCR_ArenaPvpPlayerHeading", frame):
             if self.click_ui("switch", frame, "OCR_ArenaPvpPlayerSwitch"):
                 self.navigation_click = "switch"
         elif self.navigation_click != "switch" and self.click_ui("normal", frame, "ArenaPvpNormalEntry"):
@@ -322,7 +342,7 @@ class ArenaPvpSession(BattleSession):
                 self.result_exit_sent = False
                 self.auto_battle.reset()
                 self.set_phase("prepare")
-            elif not challenge and "opponent" in self.ui_clicks and self.ui_click_due("opponent", 1.2):
+            elif not challenge and "opponent" in self.ui_clicks and self.ui_click_due("opponent", 1.2, frame):
                 self.click_ui("opponent", frame, "OCR_ArenaPvpOpponentBattle")
             return
         opponent = None if self.loss_refresh_pending else self.recognize("OCR_ArenaPvpOpponentBattle", frame)
@@ -339,7 +359,7 @@ class ArenaPvpSession(BattleSession):
         cooldown = self.recognize("OCR_ArenaPvpRefreshCooldown", frame)
         free = self.recognize("OCR_ArenaPvpFreeRefresh", frame)
         operation = PendingOperation("免费刷新", target="OCR_ArenaPvpFreeRefresh", quantity=1, phase="等待刷新冷却")
-        if not cooldown and self.refreshes < self.options.max_refreshes and self.can_click(free):
+        if not cooldown and self.refreshes < self.options.max_refreshes and self.can_click(free, frame):
             if any(self.recognize(node, frame) for node in ("ArenaPvpRankPopup", *self.BATTLE_POPUPS)):
                 return
             if self.send_operation(frame, free, operation):
@@ -453,7 +473,7 @@ class ArenaPvpSession(BattleSession):
                 if self.send_operation(frame, start, operation):
                     self.set_phase("launch")
                     self.next_field_probe = time.monotonic() + 0.5
-                elif (start is None and self.ui_click_due("challenge", 1.2)
+                elif (start is None and self.ui_click_due("challenge", 1.2, frame)
                       and self.player_list(frame)):
                     self.click_ui("challenge", frame, "OCR_ArenaPvpChallengeBtn")
             elif self.phase in self.ACTIVE_PHASES:

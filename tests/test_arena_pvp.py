@@ -35,9 +35,11 @@ EQUIP_CONTINUE = "ArenaPvpEquipContinue"
 HOME_ENTRY = "OCR_ArenaPvpHomeEntry"
 RANK = "ArenaPvpRankPopup"
 RANK_CLOSE = "ArenaPvpRankClose"
+ARENA_TITLE = "OCR_ArenaPvpArenaTitle"
+PLAYER_SWITCH = "OCR_ArenaPvpPlayerSwitch"
 
 BUTTONS = (AUTO_OFF, OPPONENT, CHALLENGE, START, CONFIRM, FREE, FLAG_BUY, FLAG_CANCEL,
-           EQUIP_CONTINUE, HOME_ENTRY, RANK_CLOSE)
+           EQUIP_CONTINUE, HOME_ENTRY, RANK_CLOSE, PLAYER_SWITCH)
 BOXES = {node: (index * 20, 0, 10, 10) for index, node in enumerate(BUTTONS)}
 SELECT_OPPONENT = [(PLAYER_LIST, OPPONENT), (PLAYER_LIST, CHALLENGE), (START,)]
 
@@ -388,6 +390,51 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assertEqual((session.refreshes, session.losses), (1, 2))
         self.assertEqual((session.pending.kind, session.pending.status), ("免费刷新", OperationStatus.UNCERTAIN))
         self.assertFalse(session.can_return_home)
+
+    def test_stale_frame_skips_click_until_fresh_frame_arrives(self):
+        result = {OUTCOME: "VICTORY", CONFIRM: ""}
+        session = self.session([*SELECT_OPPONENT, result, result, (PLAYER_LIST,)], max_runs=1)
+        original_recognize = self.recognize
+        stalled = {"done": False}
+
+        def slow_confirm(node, image, override=None):
+            if node == CONFIRM and not stalled["done"]:
+                stalled["done"] = True
+                self.advance_clock(2.3)
+            return original_recognize(node, image, override)
+
+        self.context.run_recognition.side_effect = slow_confirm
+        with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
+            session.play()
+        self.assert_clicks(OPPONENT, CHALLENGE, START, CONFIRM)
+        self.assertEqual(session.completed, 1)
+
+    def test_settlement_cooldown_uses_capture_time_not_delayed_click_time(self):
+        result = {OUTCOME: "VICTORY", CONFIRM: ""}
+        session = self.session([result, result, (PLAYER_LIST,)], max_runs=1)
+        session.set_phase("field")
+        session.sleep = self.advance_clock
+        original_recognize = self.recognize
+        outcome_calls = {"count": 0}
+
+        def slow_second_outcome(node, image, override=None):
+            if node == OUTCOME:
+                outcome_calls["count"] += 1
+                if outcome_calls["count"] == 2:
+                    self.advance_clock(2.2)
+            return original_recognize(node, image, override)
+
+        self.context.run_recognition.side_effect = slow_second_outcome
+        with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
+            session.play()
+        self.assert_clicks(CONFIRM)
+        self.assertEqual(session.completed, 1)
+
+    def test_navigate_switches_from_non_player_arena_tab_to_player_list(self):
+        session = self.session([(ARENA_TITLE, PLAYER_SWITCH), (PLAYER_LIST,), "stop"], max_runs=1)
+        with self.assertRaisesRegex(BattleError, "任务已停止"):
+            session.play()
+        self.assert_clicks(PLAYER_SWITCH)
 
 
 if __name__ == "__main__":

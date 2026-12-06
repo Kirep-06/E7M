@@ -160,11 +160,11 @@
         "action": "DoNothing"
     },
     "OCR_ArenaPvpOutcome": {
-        "recognition": {"type": "OCR", "param": {"roi": [520, 120, 880, 520], "expected": "(?:(?i:victory|defeat|win|lose)|(?:战斗)?(?:胜利|失败))"}},
+        "recognition": {"type": "OCR", "param": {"roi": [600, 200, 720, 320], "expected": "(?:(?i:victory|defeat|win|lose)|(?:战斗)?(?:胜利|失败))"}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpResultConfirm": {
-        "recognition": {"type": "OCR", "param": {"roi": [650, 780, 1240, 290], "expected": "^(?:确认|确定|完成|返回|继续)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [650, 900, 1240, 170], "expected": "^(?:确认|确定|完成|返回|继续)$"}},
         "action": "DoNothing"
     },
     "ArenaPvpResultConfirm": {
@@ -172,8 +172,8 @@
             "type": "Or",
             "param": {
                 "any_of": [
-                    "OCR_ArenaPvpResultConfirm",
-                    "Find_AutoDoneConfirm"
+                    "Find_AutoDoneConfirm",
+                    "OCR_ArenaPvpResultConfirm"
                 ]
             }
         },
