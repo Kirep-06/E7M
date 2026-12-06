@@ -108,6 +108,39 @@ class FrameSession(Session):
             self._frame = self._new_frame(None)
         return self._frame
 
+    def poll_frames(self, timeout, interval, *, accept=None, stop_error=None,
+                    check_stop_after_capture=False, clip_interval=False, slow_capture=False):
+        """在截止时间前开始截屏，交帧后在迭代继续时等待下一轮。
+
+        check_stop_after_capture 同时在交帧前和休眠前检查停止状态。
+        slow_capture 允许慢截图延长轮询，但不交付达到六秒上限的帧。
+        """
+        if accept is None:
+            accept = self.is_current
+        started = self.clock()
+        deadline = started + timeout
+        while self.clock() < deadline:
+            if self.context.tasker.stopping:
+                if stop_error is not None:
+                    raise stop_error()
+                return
+            if slow_capture:
+                before = self.clock()
+            frame = self.capture()
+            if slow_capture:
+                now = self.clock()
+                if now >= started + 6.0:
+                    return
+                if now - before >= 0.5:
+                    deadline = min(started + 6.0, max(deadline, now + 1.0))
+            if accept(frame) and (not check_stop_after_capture or not self.context.tasker.stopping):
+                yield frame
+            if not check_stop_after_capture or not self.context.tasker.stopping:
+                delay = interval() if callable(interval) else interval
+                if clip_interval:
+                    delay = max(0.0, min(delay, deadline - self.clock()))
+                time.sleep(delay)
+
     def is_current(self, frame):
         return (frame is not None and frame is self._frame
                 and frame.generation == self.generation and frame.image is not None)

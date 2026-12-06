@@ -159,23 +159,13 @@ def _parse_shop_refresh_seconds(text):
 class SecretShopCore(CustomAction):
     @staticmethod
     def _frames(screen, timeout=2.5, interval=0.03, *, slow_capture=False):
-        context = screen.context
-        started = time.monotonic()
-        deadline = started + timeout
-        while time.monotonic() < deadline:
-            if context.tasker.stopping:
-                raise _ShopStop("手动停止")
-            before = time.monotonic()
-            frame = screen.capture()
-            if slow_capture:
-                now = time.monotonic()
-                if now >= started + 6.0:
-                    break
-                if now - before >= 0.5:
-                    deadline = min(started + 6.0, max(deadline, now + 1.0))
-            if frame.image is not None and frame.image.shape[:2] == (1080, 1920):
-                yield frame
-            time.sleep(max(0.0, min(interval, deadline - time.monotonic())))
+        yield from screen.poll_frames(
+            timeout, interval,
+            accept=lambda frame: frame.image is not None and frame.image.shape[:2] == (1080, 1920),
+            stop_error=lambda: _ShopStop("手动停止"),
+            clip_interval=True,
+            slow_capture=slow_capture,
+        )
 
     @staticmethod
     def _shop_button(screen, state, frame):

@@ -283,21 +283,40 @@ class SecretShopTests(unittest.TestCase):
 
     def test_scroll_poll_extends_for_slow_capture_within_hard_limit(self):
         now = [0.0]
+        screen = FrameSession(self.context, shop._ControllerActionFailed, clock=lambda: now[0])
+        controller = self.context.tasker.controller
 
         def capture():
             now[0] += 0.65
-            return self.clear
+            return SimpleNamespace(succeeded=True, get=lambda: self.clear.image)
 
         def sleep(delay):
             now[0] += delay
 
-        self.screen.capture.side_effect = capture
-        with patch.object(shop.time, "monotonic", side_effect=lambda: now[0]), patch.object(
-            shop.time, "sleep", side_effect=sleep
-        ):
-            delivered = list(self.core._frames(self.screen, interval=0.03, slow_capture=True))
+        controller.post_screencap.return_value.wait.side_effect = capture
+        with patch.object(shop.time, "sleep", side_effect=sleep) as pause:
+            delivered = list(self.core._frames(screen, interval=0.03, slow_capture=True))
         self.assertEqual(len(delivered), 8)
-        self.assertEqual(self.screen.capture.call_count, 9)
+        self.assertGreater(delivered[-1].captured_at, 2.5)
+        self.assertLess(delivered[-1].captured_at, 6.0)
+        self.assertGreaterEqual(now[0], 6.0)
+        self.assertEqual(controller.post_screencap.call_count, 9)
+        self.assertEqual(pause.call_args_list, [call(0.03)] * 8)
+
+    def test_poll_raises_shop_stop_on_next_attempt(self):
+        screen = FrameSession(self.context, shop._ControllerActionFailed, clock=lambda: 0.0)
+        controller = self.context.tasker.controller
+        job = controller.post_screencap.return_value.wait.return_value
+        job.succeeded = True
+        job.get.return_value = self.clear.image
+        frames = self.core._frames(screen)
+        self.assertIs(next(frames).image, self.clear.image)
+        self.context.tasker.stopping = True
+        with patch.object(shop.time, "sleep") as pause:
+            with self.assertRaisesRegex(shop._ShopStop, "^手动停止$"):
+                next(frames)
+        pause.assert_called_once_with(0.03)
+        controller.post_screencap.assert_called_once_with()
 
     def test_skystone_ocr_ignores_numbers_separated_from_crystal(self):
         def recognize(node, image, *args):

@@ -107,12 +107,8 @@ class Frame:
 
 def frames(context, seconds, interval=0.08):
     screen = FrameSession(context, _ControllerActionFailed)
-    end = time.monotonic() + seconds
-    while time.monotonic() < end and not context.tasker.stopping:
-        frame = screen.capture()
-        if screen.is_current(frame):
-            yield Frame(screen, frame)
-        time.sleep(interval)
+    for frame in screen.poll_frames(seconds, interval):
+        yield Frame(screen, frame)
 
 
 def click(context, box):
