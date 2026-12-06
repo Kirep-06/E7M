@@ -126,3 +126,40 @@ class FrameSessionPollTests(unittest.TestCase):
         self.screen.recover(frame, lambda *_: False)
         self.screen.recognize(frame, "node")
         self.assertEqual(recognize.call_count, 6)
+
+    def test_single_roi_nodes_crop_image_and_map_boxes_back(self):
+        import numpy as np
+
+        full = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        self.job.get.return_value = full
+        self.screen.context.get_node_data = Mock(side_effect=lambda name: {
+            "OCR_Small": {"recognition": {"type": "OCR", "param": {"roi": [40, 20, 240, 110]}}},
+            "OCR_Large": {"recognition": {"type": "OCR", "param": {"roi": [0, 0, 1800, 900]}}},
+            "And_Node": {"recognition": {"type": "And", "param": {"all_of": ["OCR_Small"]}}},
+        }.get(name))
+
+        def fake_reco(name, img, override=None):
+            item = SimpleNamespace(box=[10, 15, 50, 20], text="ok")
+            return SimpleNamespace(hit=True, box=(10, 15, 50, 20), best_result=item,
+                                   all_results=[item], filtered_results=[item])
+
+        recognize = self.screen.context.run_recognition = Mock(side_effect=fake_reco)
+        frame = self.screen.capture()
+
+        # 小单 ROI 节点自动裁图并映回全图坐标
+        res = self.screen.recognize(frame, "OCR_Small")
+        self.assertEqual(res.box, (50, 35, 50, 20))
+        self.assertEqual(res.best_result.box, [50, 35, 50, 20])
+        self.assertEqual(res.filtered_results[0].box, [50, 35, 50, 20])
+        self.assertEqual(recognize.call_args_list[0].args[1].shape, (110, 240, 3))
+        self.assertEqual(
+            recognize.call_args_list[0].args[2],
+            {"OCR_Small": {"recognition": {"param": {"roi": [0, 0, 240, 110]}}}},
+        )
+
+        # 大于 50% 面积或 And 节点不裁图，走整图
+        res_large = self.screen.recognize(frame, "OCR_Large")
+        self.assertEqual(res_large.box, (10, 15, 50, 20))
+        self.assertEqual(recognize.call_args_list[1].args[1].shape, (1080, 1920, 3))
+        self.screen.recognize(frame, "And_Node")
+        self.assertEqual(recognize.call_args_list[2].args[1].shape, (1080, 1920, 3))

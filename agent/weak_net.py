@@ -1,3 +1,4 @@
+import copy
 from dataclasses import dataclass, field
 from enum import Enum
 import json
@@ -97,6 +98,7 @@ class FrameSession(Session):
         super().__init__(context, clock=clock)
         self._frame = None
         self._results = {}
+        self._roi_cache = {}
         self._action_error = action_error
         self._on_capture = on_capture
 
@@ -218,16 +220,93 @@ class FrameSession(Session):
         except Exception as exc:
             raise self._action_error(f"控制器动作结果不明：{method}") from exc
 
+    @staticmethod
+    def _shift_box(box, dx: int, dy: int):
+        if box is None:
+            return None
+        if hasattr(box, "x") and hasattr(box, "y") and hasattr(box, "w") and hasattr(box, "h"):
+            return type(box)(box.x + dx, box.y + dy, box.w, box.h)
+        if isinstance(box, list) and len(box) == 4:
+            return [box[0] + dx, box[1] + dy, box[2], box[3]]
+        if isinstance(box, tuple) and len(box) == 4:
+            return (box[0] + dx, box[1] + dy, box[2], box[3])
+        return box
+
+    @classmethod
+    def _shift_item(cls, item, dx: int, dy: int):
+        if item is None or getattr(item, "box", None) is None:
+            return item
+        cloned = copy.copy(item)
+        cloned.box = cls._shift_box(item.box, dx, dy)
+        return cloned
+
+    @classmethod
+    def _shift_recognition(cls, result, dx: int, dy: int):
+        if result is None or (dx == 0 and dy == 0):
+            return result
+        shifted = copy.copy(result)
+        if getattr(shifted, "box", None) is not None:
+            shifted.box = cls._shift_box(shifted.box, dx, dy)
+        if getattr(shifted, "best_result", None) is not None:
+            shifted.best_result = cls._shift_item(shifted.best_result, dx, dy)
+        for attr in ("all_results", "filtered_results"):
+            items = getattr(shifted, attr, None)
+            if isinstance(items, list):
+                setattr(shifted, attr, [cls._shift_item(item, dx, dy) for item in items])
+            elif isinstance(items, tuple):
+                setattr(shifted, attr, tuple(cls._shift_item(item, dx, dy) for item in items))
+        return shifted
+
+    def _static_crop_roi(self, node: str):
+        if node in self._roi_cache:
+            return self._roi_cache[node]
+        roi_out = None
+        getter = getattr(self.context, "get_node_data", None)
+        if callable(getter):
+            try:
+                data = getter(node)
+            except Exception:
+                data = None
+            if isinstance(data, dict) and not data.get("inverse"):
+                reco = data.get("recognition")
+                if isinstance(reco, dict) and reco.get("type") in ("OCR", "TemplateMatch"):
+                    param = reco.get("param")
+                    roi = param.get("roi") if isinstance(param, dict) else None
+                    if (isinstance(roi, (list, tuple)) and len(roi) == 4
+                            and all(isinstance(v, int) and not isinstance(v, bool) for v in roi)
+                            and roi[2] > 0 and roi[3] > 0):
+                        roi_out = tuple(roi)
+        self._roi_cache[node] = roi_out
+        return roi_out
+
     def recognize(self, frame, node, override=None):
         if self.context.tasker.stopping or not self.is_current(frame):
             return None
         key = (frame.seq, node, json.dumps(override, sort_keys=True, separators=(",", ":"))
                if override is not None else None)
         if key not in self._results:
+            image = frame.image
+            crop_offset = None
             args = () if override is None else (override,)
-            result = self.context.run_recognition(node, frame.image, *args)
+            if override is None:
+                roi = self._static_crop_roi(node)
+                shape = getattr(image, "shape", None)
+                if roi is not None and shape is not None and len(shape) >= 2:
+                    img_h, img_w = int(shape[0]), int(shape[1])
+                    x0 = max(0, min(img_w, roi[0]))
+                    y0 = max(0, min(img_h, roi[1]))
+                    x1 = max(x0, min(img_w, x0 + roi[2]))
+                    y1 = max(y0, min(img_h, y0 + roi[3]))
+                    cw, ch = x1 - x0, y1 - y0
+                    if cw > 0 and ch > 0 and cw * ch * 2 < img_w * img_h:
+                        image = image[y0:y1, x0:x1].copy()
+                        args = ({node: {"recognition": {"param": {"roi": [0, 0, cw, ch]}}}},)
+                        crop_offset = (x0, y0)
+            result = self.context.run_recognition(node, image, *args)
             if result is None or self.context.tasker.stopping or not self.is_current(frame):
                 return None
+            if crop_offset is not None:
+                result = self._shift_recognition(result, *crop_offset)
             self._results[key] = result
         return self._results[key]
 
