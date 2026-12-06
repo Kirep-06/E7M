@@ -332,6 +332,20 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(130, 510), call(330, 410),
         ])
 
+    def test_sanctuary_no_harvest_skips_reward_popup_and_net_recovery_on_normal_path(self):
+        self.home = {"HomeFlag": True, "OCR_SanctuaryLobbyEntry": ((100, 500, 60, 20), "圣域")}
+        self.screen = self.home
+        main = {"OCR_SanctuaryMain": True, "OCR_SanctuaryForestEntry": ((300, 400, 60, 20), "精灵之森")}
+        forest = {"OCR_SanctuaryForestPage": True}
+        self.transitions[(130, 510)] = lambda: (main, True)
+        self.transitions[(330, 410)] = lambda: (forest, True)
+
+        self.assertTrue(action.SanctuaryCore().run(self.context, SimpleNamespace(custom_action_param={})))
+        called_nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertNotIn("OCR_SanctuaryRewardPopup", called_nodes)
+        self.assertNotIn("OCR_NetSystemErrorPopup", called_nodes)
+        self.assertEqual(called_nodes.count("OCR_SanctuaryForestHarvest"), 2)
+
     def test_mail_does_not_reopen_inbox_when_claim_result_is_unknown_after_disconnect(self):
         self.home = {"Find_DailyHome": True}
         self.screen = self.home
