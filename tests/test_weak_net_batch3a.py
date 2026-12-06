@@ -305,7 +305,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
             lambda: {} if self.image is prompt and self.now - started < 0.8 else self.image
         )
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "current", "auto", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "current", BattleOptions(1, "none", True, False),
         )
         self.assertIs(preparation.prepare().image, ready)
         self.assertEqual(preparation.stage, "2-1. 测试关卡")
@@ -315,7 +315,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.image = {"HomeFlag": True, "OCR_SideStoryEpilogueTitle": "Episode 1",
                       "OCR_SideStoryPrepareButton": True}
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "current", "auto", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "current", BattleOptions(1, "none", True, False),
         )
         with self.assertRaisesRegex(BattleError, "current 模式要求先打开可识别的支线或冒险准备战斗页"):
             preparation.prepare()
@@ -325,7 +325,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.image = {"OCR_SideStoryAdventureHeader": True, "OCR_SideStoryPrepareButton": True}
         self.transitions[(5, 5)] = (self.image, True)
         preparation = SideStoryPreparation(
-            SideStorySession(self.context), "current", "auto", BattleOptions(1, "none", True, False),
+            SideStorySession(self.context), "current", BattleOptions(1, "none", True, False),
         )
         started = self.now
         with self.assertRaisesRegex(BattleError, "点击准备战斗后未能确认已进入准备战斗页"):
@@ -356,13 +356,47 @@ class BattleWeakNetworkTests(unittest.TestCase):
         }
         session = SideStorySession(self.context)
         preparation = SideStoryPreparation(
-            session, "current", "auto", BattleOptions(1, "none", True, False),
+            session, "current", BattleOptions(1, "none", True, False),
         )
         with self.assertRaisesRegex(BattleError, "当前处于快速战斗模式，请先手动切换为普通战斗后再运行"):
             preparation.prepare()
         self.assertFalse(session.can_return_home)
         self.controller.post_click.assert_not_called()
         self.controller.post_click_key.assert_not_called()
+
+    def test_side_story_epilogue_waits_for_home_transition_frame(self):
+        home = {"HomeFlag": True, "OCR_SideStoryHomeAdventure": (10, 0, 10, 10)}
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": True,
+        }
+        self.image = home
+        self.transitions[(15, 5)] = (ready, True)
+        started = self.now
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: home if self.image is ready and self.now - started < 0.8 else self.image
+        )
+        preparation = SideStoryPreparation(
+            SideStorySession(self.context), "epilogue", BattleOptions(1, "none", True, False),
+        )
+        self.assertIs(preparation.prepare().image, ready)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(15, 5)])
+
+    def test_side_story_epilogue_still_rejects_returning_home_after_leaving(self):
+        home = {"HomeFlag": True, "OCR_SideStoryHomeAdventure": (10, 0, 10, 10)}
+        map_page = {"OCR_SideStoryEpilogueTitle": "Episode 1"}
+        self.image = home
+        self.transitions[(15, 5)] = (map_page, True)
+        after_click = iter([map_page, home])
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: next(after_click, home) if self.image is map_page else self.image
+        )
+        preparation = SideStoryPreparation(
+            SideStorySession(self.context), "epilogue", BattleOptions(1, "none", True, False),
+        )
+        with self.assertRaisesRegex(BattleError, "已返回主页，无法确认仍在原关卡"):
+            preparation.prepare()
+        self.assertEqual(self.controller.post_click.call_args_list, [call(15, 5)])
 
     def test_hunt_failed_launch_never_runs_cleanup(self):
         self.image = {"OCR_HuntStartButton": True}
