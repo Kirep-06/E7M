@@ -1199,10 +1199,15 @@ class BattleWeakNetworkTests(unittest.TestCase):
         rift_data = jsonc.loads((root / "rift.json").read_text(encoding="utf-8"))
         battle_data = jsonc.loads((root / "common_battle.json").read_text(encoding="utf-8"))
 
-        card_pat = re.compile(rift_data["OCR_RiftCard"]["recognition"]["param"]["expected"])
-        for text in ("异界之隙", "2异界之隙", "龟裂"):
+        card_expected = rift_data["OCR_RiftCard"]["recognition"]["param"]["expected"]
+        self.assertNotIn("\\u", card_expected)
+        card_pat = re.compile(card_expected)
+        for text in ("异界之隙", "2异界之隙", "·异界之隙", "龟裂"):
             self.assertIsNotNone(card_pat.search(text), text)
-        self.assertIsNone(card_pat.search("异界之隙装备额外获得几率增"))
+        for text in ("异界之隙装备额外获得几率增", "进入异界之隙"):
+            self.assertIsNone(card_pat.search(text), text)
+        self.assertGreaterEqual(rift_data["RiftSwipeLeft"]["post_delay"], 500)
+        self.assertGreaterEqual(rift_data["RiftSwipeRight"]["post_delay"], 500)
 
         warn_pat = re.compile(battle_data["OCR_BattlePowerWarning"]["recognition"]["param"]["expected"])
         self.assertIsNotNone(warn_pat.search("登场的敌方战斗力比我方队伍高出许多。"))

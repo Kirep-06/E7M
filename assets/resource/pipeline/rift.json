@@ -48,9 +48,9 @@
         "recognition": {"type": "And", "param": {"all_of": ["OCR_RiftBattleMenu"]}},
         "action": {
             "type": "Swipe",
-            "param": {"begin": [360, 620, 1, 1], "end": [1600, 620, 1, 1], "duration": 300, "end_hold": 80}
+            "param": {"begin": [360, 620, 1, 1], "end": [1600, 620, 1, 1], "duration": 300, "end_hold": 100}
         },
-        "post_delay": 250,
+        "post_delay": 550,
         "max_hit": 3,
         "timeout": 3000,
         "next": [
@@ -67,9 +67,9 @@
         "recognition": {"type": "And", "param": {"all_of": ["OCR_RiftBattleMenu"]}},
         "action": {
             "type": "Swipe",
-            "param": {"begin": [1600, 620, 1, 1], "end": [360, 620, 1, 1], "duration": 300, "end_hold": 80}
+            "param": {"begin": [1600, 620, 1, 1], "end": [360, 620, 1, 1], "duration": 300, "end_hold": 100}
         },
-        "post_delay": 250,
+        "post_delay": 550,
         "max_hit": 6,
         "timeout": 3000,
         "next": [
@@ -136,7 +136,7 @@
         "action": "DoNothing"
     },
     "OCR_RiftCard": {
-        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "(?:^|[^\\u4e00-\\u9fff])(?:龟裂|异界之隙)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [100, 255, 1750, 85], "expected": "^(?:[\\x20-\\x7E]|·|•){0,3}(?:龟裂|异界之隙)$"}},
         "action": "DoNothing"
     },
     "OCR_RiftLobby": {
