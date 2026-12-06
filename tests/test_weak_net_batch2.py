@@ -767,6 +767,22 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(1330, 460), call(85, 405), call(85, 520), call(85, 640),
         ])
 
+    def test_guild_aid_center_reuses_same_roi_ocr_results(self):
+        guild = GuildCore()
+        guild._frames = FrameSession(self.context, _ControllerActionFailed)
+        item_limit = SimpleNamespace(box=(700, 300, 320, 40), text="今日已达到次数上限！")
+        item_other = SimpleNamespace(box=(700, 360, 200, 40), text="团员列表")
+        self.context.run_recognition.side_effect = None
+        self.context.run_recognition.return_value = SimpleNamespace(
+            hit=False, box=None, all_results=[item_other, item_limit], filtered_results=[], best_result=None,
+        )
+        frame = guild._frames.capture()
+        self.assertFalse(guild._aid_center_visible(frame, "OCR_GuildAidConfirm"))
+        self.assertTrue(guild._aid_center_visible(frame, "OCR_GuildLimit"))
+        self.assertFalse(guild._aid_center_visible(frame, "OCR_GuildAidSuccess"))
+        self.assertEqual(self.context.run_recognition.call_count, 1)
+        self.assertEqual(self.context.run_recognition.call_args_list[0].args[0], "OCR_GuildAidConfirm")
+
 
 if __name__ == '__main__':
     unittest.main()
