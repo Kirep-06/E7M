@@ -121,7 +121,6 @@
             "entry": "HuntDaily",
             "option": [
                 "讨伐类型",
-                "讨伐难度",
                 "讨伐最大场次",
                 "讨伐补体策略",
                 "讨伐满包停机"
@@ -379,6 +378,9 @@
                 {
                     "name": "火",
                     "label": "火",
+                    "option": [
+                        "讨伐难度"
+                    ],
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -390,6 +392,9 @@
                 {
                     "name": "木",
                     "label": "木",
+                    "option": [
+                        "讨伐难度"
+                    ],
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -401,6 +406,9 @@
                 {
                     "name": "水",
                     "label": "水",
+                    "option": [
+                        "讨伐难度"
+                    ],
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -412,6 +420,9 @@
                 {
                     "name": "光",
                     "label": "光",
+                    "option": [
+                        "讨伐难度"
+                    ],
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -423,6 +434,9 @@
                 {
                     "name": "暗",
                     "label": "暗",
+                    "option": [
+                        "讨伐难度"
+                    ],
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -434,10 +448,16 @@
                 {
                     "name": "食人魔",
                     "label": "食人魔",
+                    "description": "仅支持讨伐异界",
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
                                 "hunt_type": "ogre"
+                            }
+                        },
+                        "HuntDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "otherworldly"
                             }
                         }
                     }
@@ -447,7 +467,7 @@
         "讨伐难度": {
             "type": "select",
             "label": "讨伐难度",
-            "description": "选择讨伐难度等级（食人魔仅支持讨伐异界，选择食人魔时自动按讨伐异界处理）",
+            "description": "选择讨伐难度等级",
             "default_case": "地狱级",
             "cases": [
                 {

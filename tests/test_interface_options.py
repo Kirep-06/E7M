@@ -57,22 +57,32 @@ class InterfaceOptionsTests(unittest.TestCase):
 
     def test_all_select_and_switch_options_override_existing_config_nodes(self):
         options = self.interface["option"]
+        visited = set()
+
+        def check_option(opt_name: str, owner: str):
+            self.assertIn(opt_name, options, f"{owner} 引用了未定义选项 {opt_name}")
+            if opt_name in visited:
+                return
+            visited.add(opt_name)
+            opt = options[opt_name]
+            opt_type = opt.get("type")
+            if opt_type in ("select", "switch"):
+                case_names = {case["name"] for case in opt["cases"]}
+                self.assertIn(opt["default_case"], case_names, f"{opt_name} default_case 无效")
+                for case in opt["cases"]:
+                    override = case.get("pipeline_override", {})
+                    self.assertTrue(override, f"{opt_name}/{case['name']} 缺少 pipeline_override")
+                    for node_name in override:
+                        self.assertIn(node_name, self.nodes, f"{opt_name} 覆写的节点 {node_name} 不存在")
+                    for sub_opt in case.get("option", []):
+                        check_option(sub_opt, f"{opt_name}/{case['name']}")
+            elif opt_type == "input":
+                for node_name in opt.get("pipeline_override", {}):
+                    self.assertIn(node_name, self.nodes, f"{opt_name} 覆写的节点 {node_name} 不存在")
+
         for task in self.interface["task"]:
             for opt_name in task.get("option", []):
-                self.assertIn(opt_name, options, f"任务 {task['name']} 引用了未定义选项 {opt_name}")
-                opt = options[opt_name]
-                opt_type = opt.get("type")
-                if opt_type in ("select", "switch"):
-                    case_names = {case["name"] for case in opt["cases"]}
-                    self.assertIn(opt["default_case"], case_names, f"{opt_name} default_case 无效")
-                    for case in opt["cases"]:
-                        override = case.get("pipeline_override", {})
-                        self.assertTrue(override, f"{opt_name}/{case['name']} 缺少 pipeline_override")
-                        for node_name in override:
-                            self.assertIn(node_name, self.nodes, f"{opt_name} 覆写的节点 {node_name} 不存在")
-                elif opt_type == "input":
-                    for node_name in opt.get("pipeline_override", {}):
-                        self.assertIn(node_name, self.nodes, f"{opt_name} 覆写的节点 {node_name} 不存在")
+                check_option(opt_name, f"任务 {task['name']}")
 
     def test_config_nodes_produce_valid_task_options(self):
         ctx = _FakeContext(self.nodes)
@@ -108,6 +118,14 @@ class InterfaceOptionsTests(unittest.TestCase):
         options = self.interface["option"]
         for case in options["讨伐类型"]["cases"]:
             self.assertIn(case["pipeline_override"]["HuntTypeConfig"]["attach"]["hunt_type"], HUNT_NAMES)
+            if case["name"] == "食人魔":
+                self.assertNotIn("讨伐难度", case.get("option", []))
+                self.assertEqual(
+                    case["pipeline_override"]["HuntDifficultyConfig"]["attach"]["difficulty"],
+                    "otherworldly",
+                )
+            else:
+                self.assertIn("讨伐难度", case.get("option", []))
         hunt_type_names = [case["name"] for case in options["讨伐类型"]["cases"]]
         self.assertIn("食人魔", hunt_type_names)
         self.assertEqual(resolve_hunt_difficulty({"difficulty": "hell"}, "ogre"), "讨伐异界")
