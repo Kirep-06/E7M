@@ -11,7 +11,7 @@ import battle_common
 import world_boss_action
 from battle_common import KEY_BACK, BattleError, BattleOptions, BattleReturnedHome, BattleSession, RepeatedBattle
 from hunt_action import HuntCore
-from rift_action import RiftRepeatedBattle, RiftSession
+from rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
 from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
 from weak_net import OperationStatus, RecoveryStatus
 
@@ -696,6 +696,42 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertEqual(count, 1)
         self.assertIsNone(ui.pending)
         self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(5, 5), (15, 5)])
+
+    def test_rift_power_warning_fails_fast_and_sets_error_node(self):
+        self.context.override_pipeline = Mock()
+        self.image = {"OCR_RiftReady": True, "OCR_RiftTeamStart": (5, 0, 10, 10)}
+        warning_screen = {
+            "OCR_RiftReady": True,
+            "OCR_BattlePowerWarning": True,
+            "OCR_BattlePopupCancel": (20, 0, 10, 10),
+        }
+        self.transitions[(10, 5)] = (warning_screen, True)
+        self.transitions[(25, 5)] = ({"HomeFlag": True}, True)
+        with patch("rift_action.RiftPreparation.prepare", autospec=True,
+                   side_effect=lambda preparation: preparation.ui.frame("OCR_RiftReady")):
+            ok = RiftCore().run(self.context, SimpleNamespace(custom_action_param={"max_runs": 1}))
+        self.assertFalse(ok)
+        self.context.override_pipeline.assert_called_once_with(
+            {"RiftRun": {"on_error": ["RiftPowerInsufficientFailed"]}}
+        )
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(10, 5), (25, 5)])
+
+    def test_rift_card_and_power_warning_regex(self):
+        import jsonc
+
+        root = Path(__file__).resolve().parents[1] / "assets" / "resource" / "pipeline"
+        rift_data = jsonc.loads((root / "rift.json").read_text(encoding="utf-8"))
+        battle_data = jsonc.loads((root / "common_battle.json").read_text(encoding="utf-8"))
+
+        card_pat = re.compile(rift_data["OCR_RiftCard"]["recognition"]["param"]["expected"])
+        for text in ("异界之隙", "2异界之隙", "龟裂"):
+            self.assertIsNotNone(card_pat.search(text), text)
+        self.assertIsNone(card_pat.search("异界之隙装备额外获得几率增"))
+
+        warn_pat = re.compile(battle_data["OCR_BattlePowerWarning"]["recognition"]["param"]["expected"])
+        self.assertIsNotNone(warn_pat.search("登场的敌方战斗力比我方队伍高出许多。"))
+        self.assertIsNotNone(warn_pat.search("比我方队伍高出许多。"))
+        self.assertIsNone(warn_pat.search("准备战斗"))
 
     def test_world_boss_rechecks_count_without_retrying_pending_start(self):
         lobby = {"OCR_WorldBossLobby": True, "OCR_WorldBossLobbyTitle": True}
