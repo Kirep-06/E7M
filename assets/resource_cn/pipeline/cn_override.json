@@ -13,6 +13,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
+            "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "WaitStartTitle",

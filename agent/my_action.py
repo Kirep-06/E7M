@@ -211,7 +211,7 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
 
             # 两帧都必须通过启动流程的大厅及遮挡校验。
             if any(_find_and_click(context, node, img) for node in (
-                "CloseAnnouncement", "CloseFriendPoints", "CloseLobbyClickClose",
+                "CloseAnnouncement", "CloseFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
             )):
                 home_frames = 0
                 time.sleep(0.3)

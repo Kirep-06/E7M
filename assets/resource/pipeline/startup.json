@@ -43,6 +43,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
+            "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "WaitStartTitle",
@@ -65,6 +66,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
+            "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "WaitStartTitle",
@@ -142,6 +144,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseAnnouncement",
             "CheckFriendPoints",
+            "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "WaitStartTitle",
@@ -226,6 +229,48 @@
         "on_error": ["StartupHomeFailed"]
     },
 
+    // 签到奖励弹窗（如「梅露铃的签到奖励」）：先用右下角极小 ROI「确认」短路，命中后再校验顶部「签到奖励」标题防误触。
+    "OCR_CheckinConfirmBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1500, 950, 220, 90],
+                "expected": ["^确认$"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_CheckinTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [300, 60, 760, 120],
+                "expected": ["签到奖励"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "CloseCheckinReward": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "OCR_CheckinConfirmBtn",
+                    "OCR_CheckinTitle"
+                ],
+                "box_index": 0
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 300,
+        "max_hit": 5
+    },
+
     // 关闭大厅半透明覆盖弹窗（如「增益效果」等底部带「× 点击关闭」的弹窗），防止 HomeFlag 隔着遮罩误判。
     "CloseLobbyClickClose": {
         "recognition": {
@@ -248,7 +293,7 @@
         "recognition": {
             "type": "Or",
             "param": {
-                "any_of": ["WaitAnnouncement", "CheckFriendPoints", "CloseLobbyClickClose",
+                "any_of": ["WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
                            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"]
             }
         },
@@ -266,6 +311,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
+            "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag"
         ],
@@ -284,6 +330,7 @@
             "[JumpBack]NetHandleInGamePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
+            "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag",
             "RetryStartTitle",
