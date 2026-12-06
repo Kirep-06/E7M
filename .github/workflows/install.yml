@@ -406,6 +406,7 @@ jobs:
           body: |
             - 首次安装、从旧版非便携安装迁移或更换便携运行库，请将 `E7M-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 完整解压到新目录。
             - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `E7M-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
+            - 持有 Mirror酱 CDK 时，可在「版本更新」中选择 Mirror酱 并填写 CDK 更新；Android 版也可从 Mirror酱 下载。
 
             ${{ needs.changelog.outputs.release_body }}
 
