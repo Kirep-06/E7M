@@ -123,7 +123,7 @@
     },
 
     "OCR_BattleFieldText": {
-        "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(自动战斗|关闭自动战斗|开启自动战斗|暂停|AUTO)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(?:自动战斗|关闭自动战斗|开启自动战斗|暂停|(?i:AUTO))$"}},
         "action": "DoNothing"
     },
 
@@ -133,7 +133,7 @@
     },
 
     "Find_BattleInProgress": {
-        "recognition": {"type": "Or", "param": {"any_of": ["Find_BattlePauseIcon", "OCR_BattleWaveCounter", "OCR_BattleFieldText", "Find_BattleFieldIcon"]}},
+        "recognition": {"type": "Or", "param": {"any_of": ["Find_BattlePauseIcon", "Find_BattleFieldIcon", "OCR_BattleWaveCounter", "OCR_BattleFieldText"]}},
         "action": "DoNothing"
     },
 
