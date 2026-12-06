@@ -360,7 +360,7 @@
             "[JumpBack]CloseLobbyClickClose",
             "HomeFlag"
         ],
-        "on_error": ["WaitHomeAfterLogin"]
+        "on_error": ["StartupHomeFailed"]
     },
     "RetryAgreement": {
         "recognition": {

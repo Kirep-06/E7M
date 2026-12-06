@@ -17,6 +17,7 @@ PIPELINE = ROOT / "assets/resource/pipeline"
 POPUP_CLOSERS = {
     "ClickRankClose",
     "CloseAnnouncement",
+    "CloseCheckinReward",
     "CloseFriendPoints",
     "CloseLobbyClickClose",
     "CloseShopDispatchPopup",
@@ -172,14 +173,20 @@ class Batch4PipelineTests(unittest.TestCase):
         self.assertEqual(self.nodes["Find_NetFriendPoints"]["recognition"]["type"], "TemplateMatch")
         uncovered = self.nodes["Find_StartupLobbyUncovered"]
         self.assertTrue(uncovered["inverse"])
-        self.assertLessEqual({"WaitAnnouncement", "CheckFriendPoints", "CloseLobbyClickClose"},
+        self.assertLessEqual({"WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose"},
                              set(uncovered["recognition"]["param"]["any_of"]))
         for name in ("StartUp", "LaunchGame", "WaitHomeQuick", "WaitHomeAfterLogin"):
             with self.subTest(node=name):
                 next_nodes = self.nodes[name]["next"]
-                self.assertLessEqual({"HomeFlag", "[JumpBack]NetHandleSystemPopup",
+                self.assertNotIn("HomeFlag", next_nodes)
+                self.assertLessEqual({"ConfirmHomeSettled", "[JumpBack]NetHandleSystemPopup",
                                       "[JumpBack]NetHandleInGamePopup"}, set(next_nodes))
-                self.assertGreater(next_nodes.index("HomeFlag"), next_nodes.index("[JumpBack]NetHandleInGamePopup"))
+                self.assertGreater(next_nodes.index("ConfirmHomeSettled"),
+                                   next_nodes.index("[JumpBack]NetHandleInGamePopup"))
+        settled_next = self.nodes["ConfirmHomeSettled"]["next"]
+        self.assertLessEqual({"HomeFlag", "[JumpBack]NetHandleSystemPopup",
+                              "[JumpBack]NetHandleInGamePopup"}, set(settled_next))
+        self.assertGreater(settled_next.index("HomeFlag"), settled_next.index("[JumpBack]NetHandleInGamePopup"))
 
     def test_network_variants_and_strict_title_prompt(self):
         cases = {
