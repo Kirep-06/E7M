@@ -225,15 +225,5 @@
             }
         },
         "action": "DoNothing"
-    },
-
-    "SideStoryClickText": {
-        "action": {"type": "Click", "param": {"target": true}}
-    },
-    "SideStoryClickIcon": {
-        "action": {"type": "Click", "param": {"target": true}}
-    },
-    "SideStoryClickBattleCard": {
-        "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}}
     }
 }

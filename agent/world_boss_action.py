@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 from maa.define import RecognitionDetail
 
 from battle_common import BattleError, recover_battle_network
-from my_action import KEY_BACK, _parse_param
+from agent_common import KEY_BACK, _parse_param
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
 _POLL_INTERVAL = 0.18

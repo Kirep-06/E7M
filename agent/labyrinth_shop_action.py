@@ -7,10 +7,8 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
 from auto_battle import AutoBattleGuard
-from my_action import (
-    NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _ControllerActionFailed,
-    _parse_param, _recover_network,
-)
+from agent_common import _ControllerActionFailed, _parse_param
+from network_recovery import NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
 
 

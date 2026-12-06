@@ -5,12 +5,12 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent_common import KEY_BACK, parse_strict_param
 from auto_battle import AutoBattleGuard
 from battle_common import (
     BattleError, BattleReturnedHome, BattleSession, BattleStopped,
-    bool_param, int_param, merge_config_attach, parse_strict_param,
+    bool_param, int_param, merge_config_attach,
 )
-from my_action import KEY_BACK
 from weak_net import ActionOutcome, OperationStatus, PendingOperation, RecoveryStatus
 
 

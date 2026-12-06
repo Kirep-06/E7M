@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
 import daily_shop_action as shop
 import pet_daily_action as pet
-from my_action import KEY_BACK, ArenaCore, _ControllerActionFailed
+from agent_common import KEY_BACK, _ControllerActionFailed
+from arena_npc_action import ArenaCore
 from weak_net import FrameSession, OperationStatus
 
 

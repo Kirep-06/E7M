@@ -1,0 +1,316 @@
+import time
+
+from maa.agent.agent_server import AgentServer
+from maa.context import Context
+from maa.custom_action import CustomAction
+
+from agent_common import _check_visible, _checked_click, _find_and_click, _parse_param, _screencap
+
+
+NET_OK = "ok"
+NET_RECOVERED_INPLACE = "recovered_inplace"
+NET_RECOVERED_HOME = "recovered_home"
+NET_FAILED = "failed"
+
+# 标题页安全点击坐标（避开右上角修复资源与底部版权区）
+NET_TITLE_TAP_X = 960
+NET_TITLE_TAP_Y = 540
+
+
+class _NeedReenterHome(Exception):
+    """内部控制信号：断线后已重连回大厅，需从大厅重新进入当前任务并续跑。"""
+
+
+class _NetRecoveryFailed(Exception):
+    """内部控制信号：断线重连超过上限或收到停止信号，需干净退出任务。"""
+
+
+def _is_login_or_title_state(context: Context, image) -> bool:
+    """判定当前画面是否处于标题页、登录公告或协议页。"""
+    return (
+        _check_visible(context, "OCR_NetTitleScreen", image)
+        or _check_visible(context, "WaitAnnouncement", image)
+        or _check_visible(context, "Find_NetAgreement", image)
+    )
+
+
+def _try_dismiss_network_popup(context: Context, image) -> str | None:
+    """
+    同帧校验断线弹窗正文与确认/关闭按钮，避免误点普通业务弹窗。
+    返回：
+      - "system" / "ingame"             : 已识别并点击对应断线弹窗按钮
+      - "system_no_btn" / "ingame_no_btn": 识别到弹窗正文但本帧未识别到按钮
+      - None                            : 未检测到断线弹窗
+    """
+    if image is None or context.tasker.stopping:
+        return None
+    if _check_visible(context, "OCR_NetSystemErrorPopup", image):
+        if _find_and_click(context, "OCR_NetSystemConfirmBtn", image):
+            print("[Network] 检测到系统网络出错弹窗，已点击确定")
+            return "system"
+        return "system_no_btn"
+
+    if _check_visible(context, "OCR_NetInGameDisconnect", image):
+        if _find_and_click(context, "OCR_NetPopupActionBtn", image):
+            print("[Network] 检测到游戏内断线弹窗，已点击关闭/重试")
+            return "ingame"
+        return "ingame_no_btn"
+
+    return None
+
+
+def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
+    """
+    从标题页/公告/协议状态自动重连回大厅 HomeFlag（不触发冷启动 LaunchGame）。
+    """
+    for attempt in range(1, max_retries + 1):
+        if context.tasker.stopping:
+            return False
+        print(f"[Network] 开始自动重连登录回大厅（第 {attempt}/{max_retries} 次）...")
+        deadline = time.monotonic() + 75.0
+        last_tap = float("-inf")
+        popup_hits = 0
+        home_frames = 0
+
+        while time.monotonic() < deadline:
+            if context.tasker.stopping:
+                return False
+
+            img = _screencap(context)
+            if img is None:
+                home_frames = 0
+                time.sleep(0.5)
+                continue
+
+            # 1. 优先处理登录途中再次弹出的断线弹窗
+            popup = _try_dismiss_network_popup(context, img)
+            if popup is not None:
+                home_frames = 0
+            if popup in ("system", "ingame"):
+                popup_hits += 1
+                time.sleep(1.2)
+                if popup_hits >= 6:
+                    print("[Network] 本轮重连连续出现断线弹窗过多，切换下一轮重试")
+                    break
+                continue
+            if popup in ("system_no_btn", "ingame_no_btn"):
+                time.sleep(0.5)
+                continue
+
+            # 两帧都必须通过启动流程的大厅及遮挡校验。
+            if any(_find_and_click(context, node, img) for node in (
+                "CloseAnnouncement", "CloseFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
+            )):
+                home_frames = 0
+                time.sleep(0.3)
+                continue
+            if _check_visible(context, "HomeFlag", img):
+                home_frames += 1
+                if home_frames >= 2:
+                    print("[Network] 自动重连登录成功，已回到大厅")
+                    return True
+                time.sleep(0.3)
+                continue
+            home_frames = 0
+
+            # 标题页辅助特征用于识别退回登录，出现入场提示后才点击。
+            if (_check_visible(context, "Find_StartupLobbyUncovered", img)
+                    and (_check_visible(context, "Find_NetAgreement", img)
+                         or _check_visible(context, "OCR_NetTitleTapToStart", img))):
+                now = time.monotonic()
+                if now - last_tap >= 2.5:
+                    print(f"[Network] 检测到标题/登录页，点击 ({NET_TITLE_TAP_X}, {NET_TITLE_TAP_Y}) 进入游戏")
+                    _checked_click(context, NET_TITLE_TAP_X, NET_TITLE_TAP_Y)
+                    last_tap = time.monotonic()
+                    continue
+
+            time.sleep(0.5)
+
+        print(f"[Network] 第 {attempt}/{max_retries} 次重连超时，准备重试")
+
+    print(f"[Network] 重连回大厅失败（已达最大重试次数 {max_retries}）")
+    return False
+
+
+def _recover_network(
+    context: Context,
+    image=None,
+    *,
+    expected_node: str | None = None,
+    max_retries: int = 3,
+) -> str:
+    """
+    统一网络断线检测与恢复入口（复用调用方已截取的帧，无异常时快速返回 NET_OK）。
+    """
+    if context.tasker.stopping:
+        return NET_FAILED
+
+    img = _screencap(context) if image is None else image
+    if img is None:
+        return NET_OK
+
+    popup = _try_dismiss_network_popup(context, img)
+    if popup is None:
+        if _is_login_or_title_state(context, img):
+            print("[Network] 检测到已退回标题/登录页，开始自动重连...")
+            return (
+                NET_RECOVERED_HOME
+                if _relogin_to_home(context, max_retries=max_retries)
+                else NET_FAILED
+            )
+        return NET_OK
+
+    # 检测到断线弹窗正文但首帧未点到按钮 → 短重试最多 3 帧
+    if popup in ("system_no_btn", "ingame_no_btn"):
+        clicked = False
+        for _ in range(3):
+            if context.tasker.stopping:
+                return NET_FAILED
+            time.sleep(0.35)
+            retry_img = _screencap(context)
+            if retry_img is None:
+                continue
+            res = _try_dismiss_network_popup(context, retry_img)
+            if res in ("system", "ingame"):
+                clicked = True
+                break
+            if res is None:
+                clicked = True
+                break
+        if not clicked:
+            print("[Network] 检测到断线弹窗但未能定位关闭按钮")
+            return NET_FAILED
+
+    # 关闭弹窗后有界复检：区分原地重连成功 vs 退回标题页
+    time.sleep(0.9)
+    clean_frames = 0
+    extra_popups = 0
+    post_deadline = time.monotonic() + 4.5
+    while time.monotonic() < post_deadline:
+        if context.tasker.stopping:
+            return NET_FAILED
+        chk_img = _screencap(context)
+        if chk_img is None:
+            time.sleep(0.35)
+            continue
+
+        again = _try_dismiss_network_popup(context, chk_img)
+        if again in ("system", "ingame"):
+            clean_frames = 0
+            extra_popups += 1
+            if extra_popups >= 4:
+                print("[Network] 关闭断线弹窗后持续反复弹窗，中止恢复")
+                return NET_FAILED
+            time.sleep(1.0)
+            continue
+        if again in ("system_no_btn", "ingame_no_btn"):
+            clean_frames = 0
+            time.sleep(0.35)
+            continue
+
+        if _is_login_or_title_state(context, chk_img):
+            print("[Network] 断线弹窗关闭后退回标题/登录页，开始自动重连...")
+            return (
+                NET_RECOVERED_HOME
+                if _relogin_to_home(context, max_retries=max_retries)
+                else NET_FAILED
+            )
+
+        if expected_node and expected_node != "HomeFlag" and _check_visible(context, expected_node, chk_img):
+            print("[Network] 断线弹窗已关闭，原页面已恢复")
+            return NET_RECOVERED_INPLACE
+
+        if _check_visible(context, "HomeFlag", chk_img):
+            if expected_node == "HomeFlag":
+                print("[Network] 断线弹窗已关闭，大厅已恢复")
+                return NET_RECOVERED_INPLACE
+            print("[Network] 断线弹窗关闭后已回到大厅")
+            return NET_RECOVERED_HOME
+
+        clean_frames += 1
+        if expected_node is None and clean_frames >= 3:
+            print("[Network] 断线弹窗已关闭，继续当前流程")
+            return NET_RECOVERED_INPLACE
+        time.sleep(0.35)
+
+    print("[Network] 断线弹窗关闭后未能验证页面，停止恢复")
+    return NET_FAILED
+
+
+class _NetGuard:
+    """按时间节流且防重入的轻量网络守卫，仅在业务元素未命中时复用同帧检查。"""
+
+    def __init__(self, min_interval: float = 2.5):
+        self.min_interval = min_interval
+        self._last_check = float("-inf")
+        self._in_recovery = False
+        self._recoveries = 0
+
+    def check(
+        self,
+        context: Context,
+        image=None,
+        *,
+        expected_node: str | None = None,
+        force: bool = False,
+        max_retries: int = 3,
+    ) -> str:
+        if context.tasker.stopping:
+            return NET_FAILED
+        if self._in_recovery:
+            return NET_OK
+        now = time.monotonic()
+        if not force and (now - self._last_check) < self.min_interval:
+            return NET_OK
+        if self._recoveries >= max_retries:
+            return NET_FAILED
+        self._last_check = now
+        self._in_recovery = True
+        try:
+            status = _recover_network(
+                context,
+                image,
+                expected_node=expected_node,
+                max_retries=max_retries,
+            )
+            if status in (NET_RECOVERED_INPLACE, NET_RECOVERED_HOME):
+                self._recoveries += 1
+            return status
+        finally:
+            self._in_recovery = False
+
+    def check_or_raise(
+        self,
+        context: Context,
+        image=None,
+        *,
+        expected_node: str | None = None,
+        force: bool = False,
+        max_retries: int = 3,
+    ) -> bool:
+        """
+        返回 True 表示发生了原地恢复（调用方应重截继续）；
+        若重连回大厅则抛出 _NeedReenterHome，恢复失败则抛出 _NetRecoveryFailed。
+        """
+        status = self.check(
+            context,
+            image,
+            expected_node=expected_node,
+            force=force,
+            max_retries=max_retries,
+        )
+        if status == NET_RECOVERED_HOME:
+            raise _NeedReenterHome()
+        if status == NET_FAILED:
+            raise _NetRecoveryFailed()
+        return status == NET_RECOVERED_INPLACE
+
+
+@AgentServer.custom_action("net_relogin_to_home")
+class NetReloginToHome(CustomAction):
+    """供纯 Pipeline 导航节点在被踢回标题页时调用的重连动作。"""
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        param = _parse_param(argv.custom_action_param)
+        max_retries = max(1, int(param.get("max_retries", 3)))
+        return _relogin_to_home(context, max_retries=max_retries)

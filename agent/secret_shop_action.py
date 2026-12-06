@@ -10,10 +10,8 @@ import numpy as np
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
-from my_action import (
-    KEY_BACK, _ControllerActionFailed, _NeedReenterHome, _NetGuard, _NetRecoveryFailed,
-    _check_visible, _find_box, _ocr_text, _parse_param,
-)
+from agent_common import KEY_BACK, _ControllerActionFailed, _check_visible, _find_box, _ocr_text, _parse_param
+from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
 from weak_net import ActionOutcome, FrameSession, PendingOperation
 
 
