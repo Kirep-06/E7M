@@ -1,0 +1,119 @@
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import jsonc
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "agent"))
+
+from altar_action import ALTAR_CONFIG_NODES, ALTAR_NAMES, PARAM_NAMES as ALTAR_PARAMS, resolve_difficulty as resolve_altar_difficulty
+from arena_pvp_action import ARENA_PVP_CONFIG_NODES, ArenaPvpOptions
+from battle_common import BattleOptions, merge_config_attach
+from hunt_action import HUNT_CONFIG_NODES, HUNT_NAMES, resolve_difficulty as resolve_hunt_difficulty
+from rift_action import RIFT_CONFIG_NODES, RIFT_DIFFICULTIES, RIFT_PARAMS
+from side_story_action import SIDE_STORY_CONFIG_NODES, parse_options as parse_side_story_options
+
+
+def _load_all_pipeline_nodes() -> dict:
+    nodes = {}
+    for path in sorted((ROOT / "assets" / "resource" / "pipeline").glob("*.json")):
+        data = jsonc.loads(path.read_text(encoding="utf-8"))
+        nodes.update(data)
+    return nodes
+
+
+class _FakeContext:
+    def __init__(self, nodes: dict):
+        self._nodes = nodes
+
+    def get_node_data(self, name: str):
+        return self._nodes.get(name)
+
+
+class InterfaceOptionsTests(unittest.TestCase):
+    def setUp(self):
+        self.interface = jsonc.loads((ROOT / "assets" / "interface.json").read_text(encoding="utf-8"))
+        self.nodes = _load_all_pipeline_nodes()
+
+    def test_merge_config_attach_prefers_explicit_param(self):
+        ctx = _FakeContext({
+            "NodeA": {"attach": {"mode": "epilogue", "max_runs": 10}},
+            "NodeB": {"attach": {"refill_mode": "none"}},
+        })
+        merged = merge_config_attach(ctx, {"mode": "current"}, ("NodeA", "NodeB"))
+        self.assertEqual(merged, {"mode": "current", "max_runs": 10, "refill_mode": "none"})
+
+    def test_all_select_and_switch_options_override_existing_config_nodes(self):
+        options = self.interface["option"]
+        for task in self.interface["task"]:
+            for opt_name in task.get("option", []):
+                self.assertIn(opt_name, options, f"任务 {task['name']} 引用了未定义选项 {opt_name}")
+                opt = options[opt_name]
+                opt_type = opt.get("type")
+                if opt_type in ("select", "switch"):
+                    case_names = {case["name"] for case in opt["cases"]}
+                    self.assertIn(opt["default_case"], case_names, f"{opt_name} default_case 无效")
+                    for case in opt["cases"]:
+                        override = case.get("pipeline_override", {})
+                        self.assertTrue(override, f"{opt_name}/{case['name']} 缺少 pipeline_override")
+                        for node_name in override:
+                            self.assertIn(node_name, self.nodes, f"{opt_name} 覆写的节点 {node_name} 不存在")
+                elif opt_type == "input":
+                    for node_name in opt.get("pipeline_override", {}):
+                        self.assertIn(node_name, self.nodes, f"{opt_name} 覆写的节点 {node_name} 不存在")
+
+    def test_config_nodes_produce_valid_task_options(self):
+        ctx = _FakeContext(self.nodes)
+
+        arena_param = merge_config_attach(ctx, {}, ARENA_PVP_CONFIG_NODES)
+        arena_opt = ArenaPvpOptions.from_param(arena_param)
+        self.assertEqual(arena_opt.max_runs, 5)
+        self.assertTrue(arena_opt.buy_flag_with_friendship)
+
+        hunt_param = merge_config_attach(ctx, {}, HUNT_CONFIG_NODES)
+        self.assertIn(hunt_param["hunt_type"], HUNT_NAMES)
+        self.assertEqual(resolve_hunt_difficulty(hunt_param), "讨伐地狱级")
+        self.assertEqual(BattleOptions.from_param(hunt_param).max_runs, 10)
+
+        altar_param = merge_config_attach(ctx, {}, ALTAR_CONFIG_NODES)
+        self.assertFalse(altar_param.keys() - ALTAR_PARAMS)
+        self.assertEqual(altar_param["altar_type"], "auto")
+        self.assertEqual(resolve_altar_difficulty(altar_param["difficulty"]), "地狱级")
+        self.assertEqual(BattleOptions.from_param(altar_param).max_runs, 10)
+
+        rift_param = merge_config_attach(ctx, {}, RIFT_CONFIG_NODES)
+        self.assertFalse(rift_param.keys() - RIFT_PARAMS)
+        self.assertIn(rift_param["difficulty"], RIFT_DIFFICULTIES)
+        self.assertEqual(BattleOptions.from_param(rift_param).max_runs, 10)
+
+        side_param = merge_config_attach(ctx, {}, SIDE_STORY_CONFIG_NODES)
+        mode, options, return_only = parse_side_story_options(side_param)
+        self.assertEqual(mode, "epilogue")
+        self.assertEqual(options.max_runs, 10)
+        self.assertFalse(return_only)
+
+    def test_every_select_case_value_is_accepted_by_agent(self):
+        options = self.interface["option"]
+        for case in options["讨伐类型"]["cases"]:
+            self.assertIn(case["pipeline_override"]["HuntTypeConfig"]["attach"]["hunt_type"], HUNT_NAMES)
+        for case in options["讨伐难度"]["cases"]:
+            resolve_hunt_difficulty(case["pipeline_override"]["HuntDifficultyConfig"]["attach"])
+        for case in options["祭坛属性"]["cases"]:
+            val = case["pipeline_override"]["AltarTypeConfig"]["attach"]["altar_type"]
+            self.assertTrue(val == "auto" or val in ALTAR_NAMES)
+        for case in options["祭坛难度"]["cases"]:
+            resolve_altar_difficulty(case["pipeline_override"]["AltarDifficultyConfig"]["attach"]["difficulty"])
+        for case in options["异界之隙难度"]["cases"]:
+            self.assertIn(
+                case["pipeline_override"]["RiftDifficultyConfig"]["attach"]["difficulty"],
+                RIFT_DIFFICULTIES,
+            )
+        for case in options["冒险与支线运行模式"]["cases"]:
+            mode, _, _ = parse_side_story_options(case["pipeline_override"]["SideStoryModeConfig"]["attach"])
+            self.assertIn(mode, ("epilogue", "current"))
+
+
+if __name__ == "__main__":
+    unittest.main()

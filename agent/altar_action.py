@@ -12,9 +12,20 @@ from battle_common import (
     BattleStopped,
     RepeatedBattle,
     bool_param,
+    merge_config_attach,
     parse_strict_param,
 )
 from my_action import KEY_BACK
+
+
+ALTAR_CONFIG_NODES = (
+    "AltarTypeConfig",
+    "AltarDifficultyConfig",
+    "AltarMaxRunsConfig",
+    "AltarRefillModeConfig",
+    "AltarFullBagConfig",
+    "AltarPetRepeatConfig",
+)
 
 
 ALTAR_NAMES = {
@@ -313,7 +324,9 @@ class AltarCore(CustomAction):
         returned = False
         try:
             session.check_stopping()
-            param = parse_strict_param(argv.custom_action_param)
+            param = merge_config_attach(
+                context, parse_strict_param(argv.custom_action_param), ALTAR_CONFIG_NODES
+            )
             unknown = param.keys() - PARAM_NAMES
             if unknown:
                 raise ValueError(f"不支持的精灵祭坛参数：{', '.join(sorted(map(str, unknown)))}")

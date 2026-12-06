@@ -3,6 +3,20 @@
     "ArenaPvp": {
         "action": {"type": "Custom", "param": {"custom_action": "arena_pvp_core"}}
     },
+    "ArenaPvpNumericConfig": {
+        "action": "DoNothing",
+        "attach": {
+            "max_runs": 5,
+            "max_refreshes": 2,
+            "max_losses": 2
+        }
+    },
+    "ArenaPvpBuyFlagConfig": {
+        "action": "DoNothing",
+        "attach": {
+            "buy_flag_with_friendship": true
+        }
+    },
     "OCR_ArenaPvpHomeEntry": {
         "recognition": {"type": "OCR", "param": {"roi": [1550, 275, 370, 600], "expected": "^竞技场$"}},
         "action": "DoNothing"

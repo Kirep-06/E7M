@@ -112,35 +112,54 @@
             "name": "竞技场玩家对战",
             "entry": "ArenaPvp",
             "option": [
-                "竞技场PVP设置"
+                "竞技场PVP参数",
+                "竞技场PVP友情点购旗"
             ]
         },
         {
             "name": "讨伐连刷",
             "entry": "HuntDaily",
             "option": [
-                "讨伐设置"
+                "讨伐类型",
+                "讨伐难度",
+                "讨伐最大场次",
+                "讨伐补体策略",
+                "讨伐满包停机",
+                "讨伐宠物重复战斗"
             ]
         },
         {
             "name": "精灵祭坛",
             "entry": "AltarDaily",
             "option": [
-                "精灵祭坛设置"
+                "祭坛属性",
+                "祭坛难度",
+                "祭坛最大场次",
+                "祭坛补体策略",
+                "祭坛满包停机",
+                "祭坛宠物重复战斗"
             ]
         },
         {
             "name": "异界之隙",
             "entry": "RiftDaily",
             "option": [
-                "异界之隙设置"
+                "异界之隙难度",
+                "异界之隙最大场次",
+                "异界之隙补体策略",
+                "异界之隙满包停机",
+                "异界之隙宠物重复战斗"
             ]
         },
         {
             "name": "冒险与支线",
             "entry": "SideStoryDaily",
             "option": [
-                "冒险与支线设置"
+                "冒险与支线运行模式",
+                "冒险与支线最大场次",
+                "冒险与支线补体策略",
+                "冒险与支线满包停机",
+                "冒险与支线宠物重复战斗"
             ]
         }
     ],
@@ -284,7 +303,7 @@
                 }
             ]
         },
-        "竞技场PVP设置": {
+        "竞技场PVP参数": {
             "type": "input",
             "inputs": [
                 {
@@ -295,13 +314,6 @@
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
-                },
-                {
-                    "name": "buy_flag_with_friendship",
-                    "label": "友情点购旗",
-                    "description": "旗帜不足时是否尝试用友情点购买旗帜（true / false）",
-                    "default": "true",
-                    "pipeline_type": "bool"
                 },
                 {
                     "name": "max_refreshes",
@@ -323,43 +335,163 @@
                 }
             ],
             "pipeline_override": {
-                "ArenaPvp": {
-                    "action": {
-                        "type": "Custom",
-                        "param": {
-                            "custom_action": "arena_pvp_core",
-                            "custom_action_param": {
-                                "max_runs": "{max_runs}",
-                                "buy_flag_with_friendship": "{buy_flag_with_friendship}",
-                                "max_refreshes": "{max_refreshes}",
-                                "max_losses": "{max_losses}"
-                            }
-                        }
+                "ArenaPvpNumericConfig": {
+                    "attach": {
+                        "max_runs": "{max_runs}",
+                        "max_refreshes": "{max_refreshes}",
+                        "max_losses": "{max_losses}"
                     }
                 }
             }
         },
-        "讨伐设置": {
+        "竞技场PVP友情点购旗": {
+            "type": "switch",
+            "label": "友情点购旗",
+            "description": "旗帜不足时是否尝试用友情点购买旗帜",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启（尝试购买）",
+                    "pipeline_override": {
+                        "ArenaPvpBuyFlagConfig": {
+                            "attach": {
+                                "buy_flag_with_friendship": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭（不购买）",
+                    "pipeline_override": {
+                        "ArenaPvpBuyFlagConfig": {
+                            "attach": {
+                                "buy_flag_with_friendship": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "讨伐类型": {
+            "type": "select",
+            "label": "讨伐类型",
+            "description": "选择要连刷的讨伐首领",
+            "default_case": "双足飞龙",
+            "cases": [
+                {
+                    "name": "双足飞龙",
+                    "label": "双足飞龙",
+                    "pipeline_override": {
+                        "HuntTypeConfig": {
+                            "attach": {
+                                "hunt_type": "wyvern"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "魔像",
+                    "label": "魔像",
+                    "pipeline_override": {
+                        "HuntTypeConfig": {
+                            "attach": {
+                                "hunt_type": "golem"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "报丧妖",
+                    "label": "报丧妖",
+                    "pipeline_override": {
+                        "HuntTypeConfig": {
+                            "attach": {
+                                "hunt_type": "banshee"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "阿吉玛纳克",
+                    "label": "阿吉玛纳克",
+                    "pipeline_override": {
+                        "HuntTypeConfig": {
+                            "attach": {
+                                "hunt_type": "azimanak"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "凯戴斯",
+                    "label": "凯戴斯",
+                    "pipeline_override": {
+                        "HuntTypeConfig": {
+                            "attach": {
+                                "hunt_type": "caides"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "讨伐难度": {
+            "type": "select",
+            "label": "讨伐难度",
+            "description": "选择讨伐难度等级",
+            "default_case": "地狱级",
+            "cases": [
+                {
+                    "name": "地狱级",
+                    "label": "讨伐地狱级",
+                    "pipeline_override": {
+                        "HuntDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "hell"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "异界",
+                    "label": "讨伐异界",
+                    "pipeline_override": {
+                        "HuntDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "otherworldly"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "上级",
+                    "label": "讨伐上级",
+                    "pipeline_override": {
+                        "HuntDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "advanced"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "中级",
+                    "label": "讨伐中级",
+                    "pipeline_override": {
+                        "HuntDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "intermediate"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "讨伐最大场次": {
             "type": "input",
             "inputs": [
-                {
-                    "name": "hunt_type",
-                    "label": "讨伐类型",
-                    "description": "可选 wyvern（双足飞龙）/ golem（魔像）/ banshee（报丧妖）/ azimanak（阿吉玛纳克）/ caides（凯戴斯）",
-                    "default": "wyvern",
-                    "pipeline_type": "string",
-                    "verify": "^(wyvern|golem|banshee|azimanak|caides)$",
-                    "pattern_msg": "请输入 wyvern、golem、banshee、azimanak 或 caides"
-                },
-                {
-                    "name": "difficulty",
-                    "label": "讨伐难度",
-                    "description": "可选 hell（讨伐地狱级）/ otherworldly（讨伐异界）/ advanced（讨伐上级）/ intermediate（讨伐中级）",
-                    "default": "hell",
-                    "pipeline_type": "string",
-                    "verify": "^(intermediate|advanced|hell|otherworldly)$",
-                    "pattern_msg": "请输入 intermediate、advanced、hell 或 otherworldly"
-                },
                 {
                     "name": "max_runs",
                     "label": "最大场次",
@@ -368,71 +500,235 @@
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
-                },
-                {
-                    "name": "refill_mode",
-                    "label": "补体策略",
-                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
-                    "default": "none",
-                    "pipeline_type": "string",
-                    "verify": "^(none|leif|skystone)$",
-                    "pattern_msg": "请输入 none、leif 或 skystone"
-                },
-                {
-                    "name": "stop_on_full_bag",
-                    "label": "满包停机",
-                    "description": "装备或英雄背包已满时自动停机（true / false）",
-                    "default": "true",
-                    "pipeline_type": "bool"
-                },
-                {
-                    "name": "pet_repeat",
-                    "label": "宠物重复战斗",
-                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
-                    "default": "false",
-                    "pipeline_type": "bool"
                 }
             ],
             "pipeline_override": {
-                "HuntRun": {
-                    "action": {
-                        "type": "Custom",
-                        "param": {
-                            "custom_action": "hunt_core",
-                            "custom_action_param": {
-                                "hunt_type": "{hunt_type}",
-                                "difficulty": "{difficulty}",
-                                "max_runs": "{max_runs}",
-                                "refill_mode": "{refill_mode}",
-                                "stop_on_full_bag": "{stop_on_full_bag}",
-                                "pet_repeat": "{pet_repeat}"
-                            }
-                        }
+                "HuntMaxRunsConfig": {
+                    "attach": {
+                        "max_runs": "{max_runs}"
                     }
                 }
             }
         },
-        "精灵祭坛设置": {
+        "讨伐补体策略": {
+            "type": "select",
+            "label": "补体策略",
+            "description": "行动力不足时的处理方式",
+            "default_case": "缺体停机",
+            "cases": [
+                {
+                    "name": "缺体停机",
+                    "label": "缺体停机",
+                    "pipeline_override": {
+                        "HuntRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "生命之叶补体",
+                    "label": "生命之叶补体",
+                    "pipeline_override": {
+                        "HuntRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "leif"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "天空石补体",
+                    "label": "天空石补体",
+                    "pipeline_override": {
+                        "HuntRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "skystone"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "讨伐满包停机": {
+            "type": "switch",
+            "label": "满包停机",
+            "description": "装备或英雄背包已满时自动停机",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启（满包停机）",
+                    "pipeline_override": {
+                        "HuntFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭（忽略继续）",
+                    "pipeline_override": {
+                        "HuntFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "讨伐宠物重复战斗": {
+            "type": "switch",
+            "label": "宠物重复战斗",
+            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启",
+                    "pipeline_override": {
+                        "HuntPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭",
+                    "pipeline_override": {
+                        "HuntPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "祭坛属性": {
+            "type": "select",
+            "label": "祭坛属性",
+            "description": "选择要挑战的精灵祭坛属性",
+            "default_case": "自动（当日开放）",
+            "cases": [
+                {
+                    "name": "自动（当日开放）",
+                    "label": "自动（选当日开放）",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "auto"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "暗",
+                    "label": "暗黑祭坛",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "dark"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "火",
+                    "label": "火焰祭坛",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "fire"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "冰",
+                    "label": "寒气祭坛",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "ice"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "木",
+                    "label": "自然祭坛",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "earth"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "光",
+                    "label": "光明祭坛",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "light"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "祭坛难度": {
+            "type": "select",
+            "label": "祭坛难度",
+            "description": "选择精灵祭坛难度等级",
+            "default_case": "地狱级",
+            "cases": [
+                {
+                    "name": "地狱级",
+                    "label": "地狱级",
+                    "pipeline_override": {
+                        "AltarDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "hell"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "上级",
+                    "label": "上级",
+                    "pipeline_override": {
+                        "AltarDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "advanced"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "中级",
+                    "label": "中级",
+                    "pipeline_override": {
+                        "AltarDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "intermediate"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "祭坛最大场次": {
             "type": "input",
             "inputs": [
-                {
-                    "name": "altar_type",
-                    "label": "祭坛属性",
-                    "description": "可选 auto（自动选当日开放）/ dark / fire / ice / earth / light",
-                    "default": "auto",
-                    "pipeline_type": "string",
-                    "verify": "^(auto|dark|fire|ice|earth|light)$",
-                    "pattern_msg": "请输入 auto、dark、fire、ice、earth 或 light"
-                },
-                {
-                    "name": "difficulty",
-                    "label": "祭坛难度",
-                    "description": "可选 intermediate（中级）/ advanced（上级）/ hell（地狱级）",
-                    "default": "hell",
-                    "pipeline_type": "string",
-                    "verify": "^(intermediate|advanced|hell)$",
-                    "pattern_msg": "请输入 intermediate、advanced 或 hell"
-                },
                 {
                     "name": "max_runs",
                     "label": "最大场次",
@@ -441,62 +737,161 @@
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
-                },
-                {
-                    "name": "refill_mode",
-                    "label": "补体策略",
-                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
-                    "default": "none",
-                    "pipeline_type": "string",
-                    "verify": "^(none|leif|skystone)$",
-                    "pattern_msg": "请输入 none、leif 或 skystone"
-                },
-                {
-                    "name": "stop_on_full_bag",
-                    "label": "满包停机",
-                    "description": "装备或英雄背包已满时自动停机（true / false）",
-                    "default": "true",
-                    "pipeline_type": "bool"
-                },
-                {
-                    "name": "pet_repeat",
-                    "label": "宠物重复战斗",
-                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
-                    "default": "false",
-                    "pipeline_type": "bool"
                 }
             ],
             "pipeline_override": {
-                "AltarRun": {
-                    "action": {
-                        "type": "Custom",
-                        "param": {
-                            "custom_action": "altar_core",
-                            "custom_action_param": {
-                                "altar_type": "{altar_type}",
-                                "difficulty": "{difficulty}",
-                                "max_runs": "{max_runs}",
-                                "refill_mode": "{refill_mode}",
-                                "stop_on_full_bag": "{stop_on_full_bag}",
-                                "pet_repeat": "{pet_repeat}"
-                            }
-                        }
+                "AltarMaxRunsConfig": {
+                    "attach": {
+                        "max_runs": "{max_runs}"
                     }
                 }
             }
         },
-        "异界之隙设置": {
+        "祭坛补体策略": {
+            "type": "select",
+            "label": "补体策略",
+            "description": "行动力不足时的处理方式",
+            "default_case": "缺体停机",
+            "cases": [
+                {
+                    "name": "缺体停机",
+                    "label": "缺体停机",
+                    "pipeline_override": {
+                        "AltarRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "生命之叶补体",
+                    "label": "生命之叶补体",
+                    "pipeline_override": {
+                        "AltarRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "leif"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "天空石补体",
+                    "label": "天空石补体",
+                    "pipeline_override": {
+                        "AltarRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "skystone"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "祭坛满包停机": {
+            "type": "switch",
+            "label": "满包停机",
+            "description": "装备或英雄背包已满时自动停机",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启（满包停机）",
+                    "pipeline_override": {
+                        "AltarFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭（忽略继续）",
+                    "pipeline_override": {
+                        "AltarFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "祭坛宠物重复战斗": {
+            "type": "switch",
+            "label": "宠物重复战斗",
+            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启",
+                    "pipeline_override": {
+                        "AltarPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭",
+                    "pipeline_override": {
+                        "AltarPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "异界之隙难度": {
+            "type": "select",
+            "label": "异界之隙难度",
+            "description": "选择异界之隙难度等级",
+            "default_case": "地狱级",
+            "cases": [
+                {
+                    "name": "地狱级",
+                    "label": "地狱级",
+                    "pipeline_override": {
+                        "RiftDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "hell"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "上级",
+                    "label": "上级",
+                    "pipeline_override": {
+                        "RiftDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "advanced"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "中级",
+                    "label": "中级",
+                    "pipeline_override": {
+                        "RiftDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "intermediate"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "异界之隙最大场次": {
             "type": "input",
             "inputs": [
-                {
-                    "name": "difficulty",
-                    "label": "异界之隙难度",
-                    "description": "可选 intermediate（中级）/ advanced（上级）/ hell（地狱级）",
-                    "default": "hell",
-                    "pipeline_type": "string",
-                    "verify": "^(intermediate|advanced|hell)$",
-                    "pattern_msg": "请输入 intermediate、advanced 或 hell"
-                },
                 {
                     "name": "max_runs",
                     "label": "最大场次",
@@ -505,61 +900,150 @@
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
-                },
-                {
-                    "name": "refill_mode",
-                    "label": "补体策略",
-                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
-                    "default": "none",
-                    "pipeline_type": "string",
-                    "verify": "^(none|leif|skystone)$",
-                    "pattern_msg": "请输入 none、leif 或 skystone"
-                },
-                {
-                    "name": "stop_on_full_bag",
-                    "label": "满包停机",
-                    "description": "装备或英雄背包已满时自动停机（true / false）",
-                    "default": "true",
-                    "pipeline_type": "bool"
-                },
-                {
-                    "name": "pet_repeat",
-                    "label": "宠物重复战斗",
-                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
-                    "default": "false",
-                    "pipeline_type": "bool"
                 }
             ],
             "pipeline_override": {
-                "RiftRun": {
-                    "action": {
-                        "type": "Custom",
-                        "param": {
-                            "custom_action": "rift_core",
-                            "custom_action_param": {
-                                "difficulty": "{difficulty}",
-                                "max_runs": "{max_runs}",
-                                "refill_mode": "{refill_mode}",
-                                "stop_on_full_bag": "{stop_on_full_bag}",
-                                "pet_repeat": "{pet_repeat}"
-                            }
-                        }
+                "RiftMaxRunsConfig": {
+                    "attach": {
+                        "max_runs": "{max_runs}"
                     }
                 }
             }
         },
-        "冒险与支线设置": {
+        "异界之隙补体策略": {
+            "type": "select",
+            "label": "补体策略",
+            "description": "行动力不足时的处理方式",
+            "default_case": "缺体停机",
+            "cases": [
+                {
+                    "name": "缺体停机",
+                    "label": "缺体停机",
+                    "pipeline_override": {
+                        "RiftRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "生命之叶补体",
+                    "label": "生命之叶补体",
+                    "pipeline_override": {
+                        "RiftRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "leif"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "天空石补体",
+                    "label": "天空石补体",
+                    "pipeline_override": {
+                        "RiftRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "skystone"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "异界之隙满包停机": {
+            "type": "switch",
+            "label": "满包停机",
+            "description": "装备或英雄背包已满时自动停机",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启（满包停机）",
+                    "pipeline_override": {
+                        "RiftFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭（忽略继续）",
+                    "pipeline_override": {
+                        "RiftFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "异界之隙宠物重复战斗": {
+            "type": "switch",
+            "label": "宠物重复战斗",
+            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启",
+                    "pipeline_override": {
+                        "RiftPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭",
+                    "pipeline_override": {
+                        "RiftPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "冒险与支线运行模式": {
+            "type": "select",
+            "label": "运行模式",
+            "description": "选择从大厅进入后记/Episode，还是接管当前已打开的支线/冒险准备页",
+            "default_case": "后记/Episode",
+            "cases": [
+                {
+                    "name": "后记/Episode",
+                    "label": "后记/Episode（从大厅进入）",
+                    "pipeline_override": {
+                        "SideStoryModeConfig": {
+                            "attach": {
+                                "mode": "epilogue"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "接管当前页面",
+                    "label": "接管当前页面（已打开准备页）",
+                    "pipeline_override": {
+                        "SideStoryModeConfig": {
+                            "attach": {
+                                "mode": "current"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "冒险与支线最大场次": {
             "type": "input",
             "inputs": [
-                {
-                    "name": "mode",
-                    "label": "运行模式",
-                    "description": "可选 epilogue（从大厅进入 Episode/后记当前关卡）或 current（接管当前已打开的支线/冒险准备页）",
-                    "default": "epilogue",
-                    "pipeline_type": "string",
-                    "verify": "^(epilogue|current)$",
-                    "pattern_msg": "请输入 epilogue 或 current"
-                },
                 {
                     "name": "max_runs",
                     "label": "最大场次",
@@ -568,48 +1052,116 @@
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
                     "pattern_msg": "请输入非负整数"
-                },
-                {
-                    "name": "refill_mode",
-                    "label": "补体策略",
-                    "description": "可选 none（缺体停机）/ leif（生命之叶补体）/ skystone（天空石补体）",
-                    "default": "none",
-                    "pipeline_type": "string",
-                    "verify": "^(none|leif|skystone)$",
-                    "pattern_msg": "请输入 none、leif 或 skystone"
-                },
-                {
-                    "name": "stop_on_full_bag",
-                    "label": "满包停机",
-                    "description": "装备或英雄背包已满时自动停机（true / false）",
-                    "default": "true",
-                    "pipeline_type": "bool"
-                },
-                {
-                    "name": "pet_repeat",
-                    "label": "宠物重复战斗",
-                    "description": "无常驻开关界面将自动回退为脚本逐场结算（true / false）",
-                    "default": "false",
-                    "pipeline_type": "bool"
                 }
             ],
             "pipeline_override": {
-                "SideStoryRun": {
-                    "action": {
-                        "type": "Custom",
-                        "param": {
-                            "custom_action": "side_story_core",
-                            "custom_action_param": {
-                                "mode": "{mode}",
-                                "max_runs": "{max_runs}",
-                                "refill_mode": "{refill_mode}",
-                                "stop_on_full_bag": "{stop_on_full_bag}",
-                                "pet_repeat": "{pet_repeat}"
+                "SideStoryMaxRunsConfig": {
+                    "attach": {
+                        "max_runs": "{max_runs}"
+                    }
+                }
+            }
+        },
+        "冒险与支线补体策略": {
+            "type": "select",
+            "label": "补体策略",
+            "description": "行动力不足时的处理方式",
+            "default_case": "缺体停机",
+            "cases": [
+                {
+                    "name": "缺体停机",
+                    "label": "缺体停机",
+                    "pipeline_override": {
+                        "SideStoryRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "生命之叶补体",
+                    "label": "生命之叶补体",
+                    "pipeline_override": {
+                        "SideStoryRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "leif"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "天空石补体",
+                    "label": "天空石补体",
+                    "pipeline_override": {
+                        "SideStoryRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "skystone"
                             }
                         }
                     }
                 }
-            }
+            ]
+        },
+        "冒险与支线满包停机": {
+            "type": "switch",
+            "label": "满包停机",
+            "description": "装备或英雄背包已满时自动停机",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启（满包停机）",
+                    "pipeline_override": {
+                        "SideStoryFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭（忽略继续）",
+                    "pipeline_override": {
+                        "SideStoryFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "冒险与支线宠物重复战斗": {
+            "type": "switch",
+            "label": "宠物重复战斗",
+            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启",
+                    "pipeline_override": {
+                        "SideStoryPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭",
+                    "pipeline_override": {
+                        "SideStoryPetRepeatConfig": {
+                            "attach": {
+                                "pet_repeat": false
+                            }
+                        }
+                    }
+                }
+            ]
         }
     }
 }

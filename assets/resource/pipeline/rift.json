@@ -90,17 +90,30 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "rift_core",
-                "custom_action_param": {
-                    "max_runs": 10,
-                    "refill_mode": "none",
-                    "stop_on_full_bag": true,
-                    "pet_repeat": false,
-                    "return_only": false
-                }
+                "custom_action": "rift_core"
             }
         },
         "on_error": ["RiftRunFailed"]
+    },
+    "RiftDifficultyConfig": {
+        "action": "DoNothing",
+        "attach": {"difficulty": "hell"}
+    },
+    "RiftMaxRunsConfig": {
+        "action": "DoNothing",
+        "attach": {"max_runs": 10}
+    },
+    "RiftRefillModeConfig": {
+        "action": "DoNothing",
+        "attach": {"refill_mode": "none"}
+    },
+    "RiftFullBagConfig": {
+        "action": "DoNothing",
+        "attach": {"stop_on_full_bag": true}
+    },
+    "RiftPetRepeatConfig": {
+        "action": "DoNothing",
+        "attach": {"pet_repeat": false}
     },
     "RiftNavFailed": {
         "action": "DoNothing",
