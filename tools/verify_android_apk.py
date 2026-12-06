@@ -17,12 +17,25 @@ LEGACY_STORAGE_TRUE_RE = re.compile(
 )
 
 
-def verify_apk_archive(apk_path: Path, aapt2: str | None) -> None:
+def verify_agent_archive(archive: zipfile.ZipFile, expected: set[str]) -> None:
+    bundle = "assets/agent/bundle.zip"
+    if bundle not in archive.namelist():
+        raise ValueError(f"APK is missing {bundle}")
+    with archive.open(bundle) as stream, zipfile.ZipFile(stream) as runtime:
+        abis = {entry.filename.split("/", 1)[0] for entry in runtime.infolist() if not entry.is_dir()}
+        if abis != expected:
+            raise ValueError(f"{bundle} Agent ABIs {sorted(abis)}, expected {sorted(expected)}")
+
+
+def verify_apk_archive(apk_path: Path, aapt2: str | None, exact_abis: set[str] | None = None) -> None:
     if not apk_path.is_file():
         raise FileNotFoundError(f"APK not found: {apk_path}")
 
     with zipfile.ZipFile(apk_path) as archive:
         names = archive.namelist()
+        expected = exact_abis or set(REQUIRED_ABIS)
+        if exact_abis is not None:
+            verify_agent_archive(archive, exact_abis)
         pi_names: list[str] | None = None
         if "assets/pi.zip" in names:
             with zipfile.ZipFile(io.BytesIO(archive.read("assets/pi.zip"))) as pi_archive:
@@ -33,7 +46,10 @@ def verify_apk_archive(apk_path: Path, aapt2: str | None) -> None:
     if not any(name.startswith("classes") and name.endswith(".dex") for name in names):
         raise ValueError(f"{apk_path.name} is missing DEX bytecode")
 
-    for abi in REQUIRED_ABIS:
+    native_abis = {name.split("/")[1] for name in names if re.fullmatch(r"lib/[^/]+/.+", name)}
+    if exact_abis is not None and native_abis != exact_abis:
+        raise ValueError(f"{apk_path.name} native ABIs {sorted(native_abis)}, expected {sorted(exact_abis)}")
+    for abi in expected:
         prefix = f"lib/{abi}/"
         if not any(name.startswith(prefix) and name.endswith(".so") for name in names):
             raise ValueError(f"{apk_path.name} is missing native .so libraries for {abi}")
@@ -118,10 +134,11 @@ def main() -> None:
     parser.add_argument("--adb-serial", help="optional connected device/emulator serial for install+boot smoke")
     parser.add_argument("--package-name", default="com.aliothmoon.maafw", help="Android package name for ADB smoke")
     parser.add_argument("--wait-seconds", type=int, default=5, help="seconds to wait before checking process survival")
+    parser.add_argument("--exact-abis", action="append", metavar="ABI", help="exact native ABI set (repeatable)")
     args = parser.parse_args()
 
     for apk in args.apks:
-        verify_apk_archive(apk, args.aapt2)
+        verify_apk_archive(apk, args.aapt2, set(args.exact_abis) if args.exact_abis else None)
         if args.adb_serial:
             run_adb_smoke(apk, args.adb, args.adb_serial, args.package_name, args.wait_seconds)
 

@@ -68,16 +68,19 @@ python tools/prepare_android_bundle.py "$E7M_ANDROID_ASSETS" --version "$BUILD_V
 git clone --no-checkout https://github.com/Aliothmoon/MaaFwApp.git ../MaaFwApp
 git -C ../MaaFwApp switch --detach 1736e50deef562dc7bc0addf7c232a64897b55ac
 git -C ../MaaFwApp apply "$PWD/android/maafwapp-build.patch" \
+  "$PWD/android/maafwapp-agent.patch" \
   "$PWD/android/maafwapp-resolution.patch" \
   "$PWD/android/maafwapp-hide-accessibility.patch"
 
 e7m="$PWD"
 cd ../MaaFwApp
+echo 'build.releaseAbi=arm64-v8a' >> local.properties
 python scripts/setup_maa_framework.py --tag v5.15.0
 python scripts/build_agent_bundle.py --out "$E7M_ANDROID_AGENT_DIST" \
   --core-tag 3.13.15-maafw5.15.0 --abi arm64-v8a
 python "$e7m/android/build_opencv.py" --agent-dist "$E7M_ANDROID_AGENT_DIST" \
   --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+python "$e7m/android/slim_agent.py" "$E7M_ANDROID_AGENT_DIST/arm64-v8a/bundle"
 ./gradlew :app:assembleDebug :app:assembleRelease
 ```
 
@@ -85,4 +88,6 @@ APK 位于 MaaFwApp 的 `app/build/outputs/apk/{debug,release}/`。从 Windows P
 
 APK 的版本名取自 E7M 的 Git 标签或提交，版本代码取自提交计数。连续发布使用同一条 Git 历史及同一签名。若用同一提交反复构建资源，更新 APK 后在 E7M 设置内执行「重新解压资源」，再跑任务。
 
-Android 包在构建时复制资源并生成独立的 Project Interface。MaaFwApp 从资源根目录启动 `agent/main.py`，由 Agent Core 提供 CPython 3.13.15、`maa` 和 NumPy。OpenCV 由 NDK 为两个 ABI 构建，提供 Agent 使用的 `cv2`。 [MaaFwApp 资源接入](https://github.com/Aliothmoon/MaaFwApp/blob/1736e50deef562dc7bc0addf7c232a64897b55ac/INTEGRATION.md) · [MaaAgentCoreAndroid 运行时](https://github.com/Aliothmoon/MaaAgentCoreAndroid/releases/tag/3.13.15-maafw5.15.0)
+Android 包在构建时复制资源并生成独立的 Project Interface。MaaFwApp 从资源根目录启动 `agent/main.py`，由 Agent Core 提供 CPython 3.13.15、`maa` 和 NumPy。OpenCV 由 NDK 为 arm64-v8a 构建，提供 Agent 使用的 `cv2`。 [MaaFwApp 资源接入](https://github.com/Aliothmoon/MaaFwApp/blob/1736e50deef562dc7bc0addf7c232a64897b55ac/INTEGRATION.md) · [MaaAgentCoreAndroid 运行时](https://github.com/Aliothmoon/MaaAgentCoreAndroid/releases/tag/3.13.15-maafw5.15.0)
+
+Release 壳、Agent 和缓存壳重打包均使用 `arm64-v8a`。可运行 `python tools/verify_android_apk.py --exact-abis arm64-v8a <Release APK>` 校验。Agent 归档移除 CPython 测试扩展，并为内容相同的 OpenSSL、SQLite 动态库记录加载别名。首次解包时优先创建硬链接，文件系统不支持时复制。后续启动会先核对运行时指纹、UID、ABI 和本地文件，命中后直接复用。
