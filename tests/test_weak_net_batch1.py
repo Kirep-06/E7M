@@ -125,6 +125,46 @@ class WeakNetTests(unittest.TestCase):
             self.assertEqual(title.call_count, 3)
             title.assert_called_with(self.context, image)
 
+    def test_sparse_probes_keep_miss_until_business_progress(self):
+        now = [0]
+        self.context.run_recognition = Mock(side_effect=lambda node, image: SimpleNamespace(
+            hit=node == "OCR_NetTitleScreen", box=(0, 0, 10, 10),
+        ))
+        with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
+            network_recovery, "_relogin_to_home", return_value=True,
+        ) as relogin:
+            guard = network_recovery._NetGuard()
+            for start, reconnect in ((0, False), (6, True), (9, False), (16, False), (22, True)):
+                now[0] = start
+                if start == 16:
+                    guard.mark_progress()
+                expected = network_recovery.NET_RECOVERED_HOME if reconnect else network_recovery.NET_OK
+                self.assertEqual(guard.check(self.context, object()), expected)
+            self.assertEqual(relogin.call_count, 2)
+
+    def test_failed_or_empty_capture_cools_down_from_completion(self):
+        for fails in (True, False):
+            with self.subTest(fails=fails):
+                now = [0]
+
+                def capture(_):
+                    now[0] += 6
+                    if fails:
+                        raise RuntimeError("截屏失败")
+
+                with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
+                    network_recovery, "_screencap", side_effect=capture,
+                ) as screenshot:
+                    guard = network_recovery._NetGuard()
+                    if fails:
+                        with self.assertRaises(RuntimeError):
+                            guard.check(self.context)
+                    else:
+                        guard.check(self.context)
+                    now[0] += 2.4
+                    self.assertEqual(guard.check(self.context), network_recovery.NET_OK)
+                    screenshot.assert_called_once()
+
     def test_watchdog_finds_late_button_and_post_checks_remain_full(self):
         now = [0]
         body, button = "OCR_NetSystemErrorPopup", "OCR_NetSystemConfirmBtn"

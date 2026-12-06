@@ -302,6 +302,7 @@ class _PetDailyRun:
                 time.sleep(_POLL_INTERVAL)
                 continue
             if self.screen.visible(image, MENU_ENTRY):
+                self.net_guard.mark_progress()
                 return image
             if clicks == 0:
                 if self.screen.visible(image, HOME):
@@ -480,6 +481,7 @@ class _PetDailyRun:
             if self.screen.visible(frame, FULL):
                 return self._dismiss_full(frame)
             if self.screen.visible(frame, ADOPT_PAGE):
+                self.net_guard.mark_progress()
                 reached_page = True
                 miss_since = time.monotonic()
                 if self.screen.visible(frame, ADOPT_USED):

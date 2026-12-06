@@ -187,6 +187,7 @@ class _DailyShopRun:
         last_click_at = float("-inf")
         for frame in _frames(self.screen, 4.0):
             if frame.active(tab):
+                self.net_guard.mark_progress()
                 return frame
             if frame.back is None:
                 if self._recover(frame):
@@ -219,6 +220,7 @@ class _DailyShopRun:
             if self.context.tasker.stopping or not frame.active(tab):
                 self._recover(frame)
                 return None, None, 0
+            self.net_guard.mark_progress()
             if (card := _card(frame, name, row, limit, price_limit)) is not None:
                 return frame, card, 0
         for page in range(1, 4):
@@ -228,6 +230,7 @@ class _DailyShopRun:
             frame = self._scroll(frame, tab, timeout=timeout)
             if frame is None:
                 break
+            self.net_guard.mark_progress()
             if (card := _card(frame, name, row, limit, price_limit)) is not None:
                 return frame, card, page
         return None, None, 0
@@ -545,6 +548,7 @@ class _DailyShopRun:
                 stalled_since = None
                 continue
             elif frame.active(tab):
+                self.net_guard.mark_progress()
                 missing_since = None
                 card = _card(frame, DAILY_FREE, row, limit)
                 pages = 0

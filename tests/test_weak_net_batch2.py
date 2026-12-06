@@ -166,7 +166,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         ):
             with self.subTest(labels=labels, other=other):
                 guild._next_scan = 0
-                guild._probe_at = self.now + 1
                 self.screen = {"OCR_GuildHeader": True, **other}
                 if labels:
                     self.screen["OCR_GuildLegacyMainRows"] = [((20, y, 40, 12), label)
@@ -178,8 +177,41 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.screen.pop("OCR_GuildSigninPopup")
         self.screen.pop("OCR_GuildHeader")
         self.assertFalse(guild._visible(guild._frames.capture(), "OCR_GuildMain"))
-        self.sleep(1)
-        self.assertTrue(guild._visible(guild._frames.capture(), "OCR_GuildMain"))
+        self.sleep(6)
+        self.context.run_recognition.reset_mock()
+        self.assertFalse(guild._visible(guild._frames.capture(), "OCR_GuildMain"))
+        self.assertNotIn("OCR_GuildLegacyMainRows", [c.args[0] for c in self.context.run_recognition.call_args_list])
+
+    def test_guild_entry_retries_once_after_cooldown(self):
+        guild = GuildCore()
+        guild._frames = FrameSession(self.context, _ControllerActionFailed)
+        guild._net_guard = network_recovery._NetGuard()
+        self.screen = {"HomeFlag": True, "OCR_GuildLobbyEntry": ((600, 110, 40, 20), "骑士团")}
+        clicks = []
+
+        def swallowed():
+            clicks.append(self.now)
+            return self.screen, True
+
+        self.transitions[(620, 120)] = swallowed
+        self.assertFalse(guild._enter_guild(self.context))
+        self.assertEqual(len(clicks), 2)
+        self.assertGreaterEqual(clicks[1] - clicks[0], 2.5)
+
+    def test_guild_fallback_waits_for_menu_animation(self):
+        guild = GuildCore()
+        guild._frames = FrameSession(self.context, _ControllerActionFailed)
+        guild._net_guard = network_recovery._NetGuard()
+        self.screen = {"HomeFlag": True}
+        guild._next_scan = 0
+        opened = self.now
+        fallback = {"OCR_GuildLobbyEntryFallback": ((600, 110, 40, 20), "骑士团")}
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: self.screen if self.now - opened < 0.5 or "HomeFlag" not in self.screen else fallback
+        )
+        self.transitions[(620, 120)] = lambda: ({"OCR_GuildActivityEntry": True}, True)
+        self.assertTrue(guild._enter_guild(self.context))
+        self.assertEqual(self.controller.post_click.call_args_list, [call(1860, 52), call(620, 120)])
 
     def test_guild_alternate_layout_entry(self):
         guild = GuildCore()
@@ -283,6 +315,25 @@ class BatchTwoSafetyTests(unittest.TestCase):
                 if quota == 0:
                     expected.extend((call(1678, 491), call(970, 635)))
                 self.assertEqual(self.controller.post_click.call_args_list, expected)
+
+    def test_guild_request_blocks_overlay_on_fresh_selected_frame(self):
+        for overlay in ("OCR_NetInGameDisconnect", "付费"):
+            with self.subTest(overlay=overlay):
+                guild = GuildCore()
+                guild._frames = FrameSession(self.context, _ControllerActionFailed)
+                guild._net_guard = network_recovery._NetGuard()
+                guild._request_attempted = False
+                self.screen = {"OCR_GuildRequestEntry": True, "OCR_GuildAidPage": True}
+                request = {"OCR_GuildRequestTitle": True, "Find_GuildInitialPenguin": ((20, 0, 10, 10), "")}
+                selected = {**request, "OCR_GuildSelectedPenguin": True,
+                            "OCR_GuildRequestSubmit": ((40, 0, 10, 10), ""), overlay: True}
+                self.transitions[(5, 5)] = lambda: (request, True)
+                self.transitions[(25, 5)] = lambda: (selected, True)
+                self.controller.post_click.reset_mock()
+                with patch.object(guild, "_guild_spend_prompt", side_effect=lambda f: "付费" in f.image):
+                    guild._request_aid(self.context, guild._frames.capture())
+                self.assertFalse(guild._request_attempted)
+                self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
 
     def test_guild_donation_succeeds_when_button_disappears(self):
         guild, args, _ = self.prepare_guild_aid()

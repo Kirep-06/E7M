@@ -266,6 +266,9 @@ class _NetGuard:
         self._in_recovery = False
         self._recoveries = 0
 
+    def mark_progress(self):
+        self._miss_since = None
+
     def body_due(self):
         return time.monotonic() - self._last_body >= 10.0
 
@@ -287,7 +290,7 @@ class _NetGuard:
         if self._in_recovery:
             return NET_OK
         now = time.monotonic()
-        if self._miss_since is None or now - self._last_check > max(4.0, self.min_interval * 2):
+        if self._miss_since is None:
             self._miss_since = now
         if evidence is None and not force and (now - self._last_check) < self.min_interval:
             return NET_OK
@@ -308,16 +311,16 @@ class _NetGuard:
                 expected_node=expected_node,
                 max_retries=max_retries,
             )
-            self._last_check = time.monotonic()
             if full_body:
                 self.body_checked()
             if check_title:
-                self._last_title = self._last_check
+                self._last_title = time.monotonic()
             if status in (NET_RECOVERED_INPLACE, NET_RECOVERED_HOME):
                 self._miss_since = None
                 self._recoveries += 1
             return status
         finally:
+            self._last_check = time.monotonic()
             self._in_recovery = False
 
     def check_or_raise(

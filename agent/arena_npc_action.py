@@ -25,12 +25,24 @@ class _WindowExpired(Exception):
 class _ArenaScreen(FrameSession):
     deadline = None
 
+    def check_deadline(self):
+        if self.deadline is not None and self.clock() >= self.deadline:
+            raise _WindowExpired()
+
+    def capture(self):
+        self.check_deadline()
+        frame = super().capture()
+        self.check_deadline()
+        return frame
+
+    def _dispatch(self, frame, method, *args):
+        self.check_deadline()
+        return super()._dispatch(frame, method, *args)
+
     def recognize(self, frame, node, override=None):
-        if self.deadline is not None and self.clock() >= self.deadline:
-            raise _WindowExpired()
+        self.check_deadline()
         result = super().recognize(frame, node, override)
-        if self.deadline is not None and self.clock() >= self.deadline:
-            raise _WindowExpired()
+        self.check_deadline()
         return result
 
 
@@ -95,6 +107,9 @@ class ArenaCore(CustomAction):
                 safe_return_home(context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"))
 
     def _frames(self, timeout, interval=0.15):
+        if isinstance(interval, (int, float)) and self.screen.deadline is not None:
+            delay = interval
+            interval = lambda: max(0.0, min(delay, self.screen.deadline - self.screen.clock()))
         yield from self.screen.poll_frames(timeout, interval)
 
     def _visible(self, frame, node):
@@ -256,8 +271,6 @@ class ArenaCore(CustomAction):
     def _poll_list(self):
         ready = 0
         for frame in self._frames(90):
-            if self.screen.clock() >= self.screen.deadline:
-                break
             if self._visible(frame, "Find_BuyLimitFlag"):
                 _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
                 return None, "limit"
@@ -269,6 +282,7 @@ class ArenaCore(CustomAction):
                 self._unknown_since = None
                 continue
             if self._on_list_page(frame):
+                self._net_guard.mark_progress()
                 ready += 1
                 self._unknown_since = None
                 if ready >= 2:
@@ -276,6 +290,7 @@ class ArenaCore(CustomAction):
                 continue
             ready = 0
             if self._prepare_button(frame)[0]:
+                self._net_guard.mark_progress()
                 return frame, "prepare"
             if self._unknown_since is None:
                 self._unknown_since = frame.captured_at
@@ -286,6 +301,15 @@ class ArenaCore(CustomAction):
     def _challenge(self, frame):
         if self.screen.context.tasker.stopping:
             return False
+        self.screen.deadline = self.screen.clock() + 2.7
+        try:
+            return self._select_slot(frame)
+        except _WindowExpired:
+            return False
+        finally:
+            self.screen.deadline = None
+
+    def _select_slot(self, frame):
         point = ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y
         sent = int(_sent(_dispatch_point(self.screen, frame, point, self._on_list_page)))
         retry_at = time.monotonic() + 0.55 if sent else float("-inf")
@@ -302,6 +326,7 @@ class ArenaCore(CustomAction):
                     continue
             on_list = self._on_list_page(frame)
             if on_list:
+                self._net_guard.mark_progress()
                 missing_since = None
                 if sent < 2 and frame.captured_at >= retry_at:
                     if self.screen.context.tasker.stopping:
@@ -352,13 +377,12 @@ class ArenaCore(CustomAction):
 
         for frame in self._frames(90):
             now = frame.captured_at
-            if time.monotonic() >= self.screen.deadline:
-                break
 
             kind = self.pending.kind if self.pending is not None else None
             limited = self._visible(frame, "Find_BuyLimitFlag")
             buy_popup = limited or self._visible(frame, "Find_BuyFlagPopup")
             if buy_popup:
+                self._net_guard.mark_progress()
                 purchase_ready = 0
                 self._unknown_since = None
                 if kind == "购旗":
@@ -384,7 +408,7 @@ class ArenaCore(CustomAction):
                 if outcome == "deferred":
                     return "failed"
                 if outcome == "sent":
-                    self.screen.deadline = time.monotonic() + 12.0
+                    self.screen.deadline = self.screen.clock() + 12.0
                     stalled_since = None
                 continue
 
@@ -401,7 +425,10 @@ class ArenaCore(CustomAction):
                     if kind not in ("出战", "购旗"):
                         return "failed"
                     return self._complete_battle(kind, "局内图标", self._fight_real)
-                if kind is None and _sent(self.screen.dispatch_node(frame, "Find_EquipTipConfirm")):
+                if (kind in (None, "出战") and self._visible(frame, "Find_EquipTipConfirm")
+                        and not self._network_popup(frame)
+                        and _sent(self.screen.dispatch_node(frame, "Find_EquipTipConfirm",
+                                                            allowed=lambda check: not self._network_popup(check)))):
                     purchase_ready = 0
                     self._unknown_since = None
                     stalled_since = None
@@ -438,6 +465,7 @@ class ArenaCore(CustomAction):
                     purchase_ready = 0
 
             if node and (kind == "发起挑战" or (self.pending is None and awaiting == "prepare")):
+                self._net_guard.mark_progress()
                 self._unknown_since = None
                 stalled_since = None
                 cached_before = self.pending.before if kind == "发起挑战" and self.pending is not None else None
@@ -445,7 +473,7 @@ class ArenaCore(CustomAction):
                 before = cached_before if cached_before is not None else self._flag_count(frame)
                 awaiting = "prepare"
                 if self._send(frame, "出战", node, box, before=before):
-                    self.screen.deadline = time.monotonic() + (25.0 if node == "Find_BattleStartBtn" else 20.0)
+                    self.screen.deadline = self.screen.clock() + (25.0 if node == "Find_BattleStartBtn" else 20.0)
                 continue
 
             if node:
@@ -520,6 +548,7 @@ class ArenaCore(CustomAction):
             if battle_ending:
                 break
             if field:
+                self._net_guard.mark_progress()
                 icon_lost = 0
                 last_field_at = frame.captured_at
             elif frame.captured_at >= opening_deadline and frame.captured_at - last_field_at >= 1.2:
@@ -546,6 +575,7 @@ class ArenaCore(CustomAction):
                         missing_since = None
                         break
             if showing_result:
+                self._net_guard.mark_progress()
                 missing_since = None
                 continue
             if self.screen.is_current(frame):
@@ -590,6 +620,7 @@ class ArenaCore(CustomAction):
             can_back = presses < 6 and page in ("prepare", "list", "entry")
             now = frame.captured_at
             if page is not None:
+                self._net_guard.mark_progress()
                 unknown_since = None
             elif unknown_since is None:
                 unknown_since = now
