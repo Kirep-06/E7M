@@ -271,6 +271,46 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assertTrue(any(entry.kwargs["battle_ending"] and entry.args[0] is not None for entry in step.call_args_list))
         self.recover.assert_not_called()
 
+    def test_stable_field_skips_peripheral_recognition_and_checks_settlement(self):
+        pause = "Find_BattlePauseIcon"
+        for pause_on_result in (False, True):
+            with self.subTest(pause_on_result=pause_on_result):
+                scenes = [(pause,), (pause,)]
+                result = {OUTCOME: "Victory", CONFIRM: ""}
+                if pause_on_result:
+                    result[pause] = ""
+                    scenes.extend((result, {pause: "", OUTCOME: "Victory"}))
+                scenes.extend((result, (PLAYER_LIST,)))
+                self.now = 0
+                self.controller.post_click.reset_mock()
+                session = self.session(scenes, max_runs=1)
+                session.set_phase("field")
+                session.auto_battle.confirmed_on = True
+                checked = {}
+
+                def recognize(node, image, override=None):
+                    checked.setdefault(self.now, []).append(node)
+                    return self.recognize(node, image, override)
+
+                self.context.run_recognition.side_effect = recognize
+                with patch.object(session, "sleep", wraps=session.sleep) as sleep:
+                    with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
+                        session.play()
+
+                self.assertEqual(checked[1], [pause, OUTCOME])
+                self.assertEqual(checked[2], [pause])
+                self.assertEqual(sleep.call_args_list[:2], [call(0.6), call(0.6)])
+                if pause_on_result:
+                    self.assertEqual(checked[3], [pause])
+                    self.assertEqual(checked[4], [pause, OUTCOME, CONFIRM])
+                    self.assertEqual(checked[5], [pause, OUTCOME, CONFIRM])
+                else:
+                    self.assertIn("HomeFlag", checked[3])
+                    self.assertIn(CONFIRM, checked[3])
+                self.assertEqual(session.completed, 1)
+                self.assert_clicks(CONFIRM)
+                self.recover.assert_not_called()
+
     def test_loss_streak_refreshes_once_and_requires_new_list_cooldown(self):
         loss = {OUTCOME: "失败", CONFIRM: ""}
         session = self.session(

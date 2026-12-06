@@ -816,6 +816,48 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertIs(result_frame.image, settlement)
         self.assertIn((35, 5), [c.args for c in self.controller.post_click.call_args_list])
 
+    def test_repeated_battle_skips_hot_path_ocr_and_detects_settlement(self):
+        for pause_on_result in (False, True):
+            with self.subTest(pause_on_result=pause_on_result):
+                battle = RepeatedBattle(BattleSession(self.context), BattleOptions(1, "none", True))
+                opening = {"Find_BattlePauseIcon": True}
+                overlay_check = opening.copy()
+                hot_frame = opening.copy()
+                result = {"OCR_BattleGoLobby": True}
+                scenes = [opening, overlay_check, hot_frame]
+                if pause_on_result:
+                    banner = {**opening, "OCR_BattleClearBanner": "CLEAR"}
+                    result.update(opening)
+                    scenes.extend((banner, banner))
+                    self.transitions[(5, 5)] = (result, True)
+                scenes.append(result)
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter(scenes)
+                self.context.run_recognition.reset_mock()
+                self.controller.post_click.reset_mock()
+
+                count, frame = battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
+
+                self.assertEqual(count, 1)
+                self.assertIs(frame.image, result)
+                checked = self.context.run_recognition.call_args_list
+                self.assertEqual(
+                    [entry.args[0] for entry in checked if entry.args[1] is hot_frame],
+                    ["Find_BattlePauseIcon", "Find_BattleAutoOff"],
+                )
+                overlay_nodes = {entry.args[0] for entry in checked if entry.args[1] is overlay_check}
+                self.assertIn("OCR_BattleClearBanner", overlay_nodes)
+                self.assertTrue(overlay_nodes.isdisjoint((
+                    "HomeFlag", "OCR_BattleBagFull", "OCR_BattleSpendDialog",
+                    "OCR_BattleStaminaPopup", "OCR_AccountRankUp", "OCR_BattleSettlement",
+                )))
+                self.assertIn("HomeFlag", {entry.args[0] for entry in checked if entry.args[1] is result})
+                if pause_on_result:
+                    banner_nodes = [entry.args[0] for entry in checked if entry.args[1] is banner]
+                    self.assertEqual(banner_nodes.count("OCR_BattleClearBanner"), 1)
+                    self.controller.post_click.assert_called_once_with(5, 5)
+                else:
+                    self.controller.post_click.assert_not_called()
+
     def test_repeated_battle_dismisses_account_rank_up_before_settlement(self):
         battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
         self.image = {"OCR_HuntStartButton": (5, 0, 10, 10)}

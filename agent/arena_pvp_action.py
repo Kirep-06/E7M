@@ -45,7 +45,7 @@ class ArenaPvpSession(BattleSession):
     recovery_miss_seconds = 0
     allow_pending_recovery = True
     ACTIVE_PHASES = ("launch", "purchase", "equip", "field")
-    FIELD_NODES = ("Find_BattleInProgress", "Find_InBattleIcon")
+    FIELD_NODES = ("Find_BattlePauseIcon", "Find_BattleInProgress", "Find_InBattleIcon")
     FLAG_POPUPS = ("ArenaPvpFlagLimit", "ArenaPvpFlagOffer")
     BATTLE_POPUPS = (*FLAG_POPUPS, "ArenaPvpEquipPopup")
     FRIENDSHIP_SHORTAGE = "OCR_ArenaPvpFriendshipShortage"
@@ -114,6 +114,8 @@ class ArenaPvpSession(BattleSession):
         if self.phase == "settlement":
             returned = ("ArenaPvpRankPopup", "ArenaPvpPlayerList")
             return (*returned, "OCR_ArenaPvpOutcome") if self.result_exit_sent else ("OCR_ArenaPvpOutcome", *returned)
+        if self.phase == "field" and self.pending is None:
+            return (*self.FIELD_NODES, *self.BATTLE_POPUPS, "OCR_ArenaPvpOutcome")
         popups = self.FLAG_POPUPS if self.phase == "equip" else self.BATTLE_POPUPS
         shortage = (self.FRIENDSHIP_SHORTAGE,) if self.phase in self.SHORTAGE_PHASES else ()
         return (*popups, *self.FIELD_NODES, *shortage, "OCR_ArenaPvpOutcome")
@@ -426,11 +428,13 @@ class ArenaPvpSession(BattleSession):
 
     def _play(self):
         recoveries = 0
+        next_overlay_check = 0.0
         while True:
             self.check_stopping()
             if time.monotonic() >= self.deadline:
                 raise BattleError(f"等待竞技场界面超时（{self.phase}）")
-            self.sleep(0.2)
+            stable_phase = self.phase == "field" and self.pending is None
+            self.sleep(0.6 if stable_phase and self.auto_battle.confirmed_on else 0.2)
             try:
                 frame = self.frame(*self.expected_nodes())
             except BattleReturnedHome:
@@ -441,6 +445,7 @@ class ArenaPvpSession(BattleSession):
                     raise BattleError("竞技场重连次数超过上限")
                 continue
             if frame is None:
+                next_overlay_check = 0.0
                 self.list_frames = 0
                 self.step_auto_battle(battle_ending=True)
                 if self.capture_misses == 0 and self.recovery_status == RecoveryStatus.RECOVERED_IN_PLACE:
@@ -449,6 +454,16 @@ class ArenaPvpSession(BattleSession):
                         raise BattleError("竞技场重连次数超过上限")
                     self.set_phase(self.phase)
                 continue
+            if stable_phase and self.recognize("Find_BattlePauseIcon", frame):
+                now = time.monotonic()
+                # 结算层可能保留暂停图标，命中结果后每帧核对确认按钮。
+                if now >= next_overlay_check:
+                    if self.settle(frame):
+                        continue
+                    next_overlay_check = now + 2.5
+                self.probe_field(frame)
+                continue
+            next_overlay_check = 0.0
             if self.phase != "navigate" and self.recognize("HomeFlag", frame):
                 if self.returned_home():
                     return

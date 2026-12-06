@@ -456,6 +456,7 @@ class RepeatedBattle:
     def _wait_round(self, launch_node, returned_node):
         in_battle = False
         settlement_seen = False
+        next_overlay_check = 0.0
         auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
@@ -486,13 +487,15 @@ class RepeatedBattle:
             now = time.monotonic()
             if now >= round_deadline:
                 break
+            pause_visible = bool(self.ui.recognize("Find_BattlePauseIcon", image))
+            stable_battle = in_battle and pause_visible and self.ui.pending is None and not settlement_seen
             if not in_battle and now >= launch_deadline:
                 self._check_launch_debit(image)
                 raise BattleError("开战后未看到新战斗或结算")
-            if self.ui.recognize("HomeFlag", image):
+            if not stable_battle and self.ui.recognize("HomeFlag", image):
                 raise BattleError("战斗中已返回主页，场次无法核对")
 
-            if self.ui.recognize("OCR_BattleBagFull", image):
+            if not stable_battle and self.ui.recognize("OCR_BattleBagFull", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
                 self._launch_blocked(image, "背包已满")
@@ -506,9 +509,9 @@ class RepeatedBattle:
                 round_deadline = min(hard_deadline, max(round_deadline, time.monotonic() + self.refill_extend_seconds))
                 continue
 
-            if self.ui.recognize("OCR_BattleSpendDialog", image):
+            if not stable_battle and self.ui.recognize("OCR_BattleSpendDialog", image):
                 raise BattleError("出现未经当前补体流程确认的消费弹窗")
-            if self.ui.recognize("OCR_BattleStaminaPopup", image):
+            if not stable_battle and self.ui.recognize("OCR_BattleStaminaPopup", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
                 before_stamina = self._launch_blocked(image, "体力不足")
@@ -533,7 +536,9 @@ class RepeatedBattle:
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入新一轮奖励结算")
                     in_battle = True
 
-            if in_battle:
+            # 暗化结算层有时仍能识别到暂停图标，定期检查结算横幅和按钮。
+            if in_battle and (not stable_battle or now >= next_overlay_check):
+                next_overlay_check = now + 2.5
                 prompt = None
                 banner = self.ui.recognize("OCR_BattleClearBanner", image)
                 if banner:
@@ -554,6 +559,10 @@ class RepeatedBattle:
                     round_deadline = min(hard_deadline, max(round_deadline, now + self.settlement_extend_seconds))
                     self._click_round_prompt(image, prompt, prompt_clicks)
                     continue
+
+            if stable_battle:
+                self._step_auto_battle(auto_battle, image, battle_ready=True, battle_ending=False)
+                continue
 
             settled = self.ui.recognize("OCR_BattleSettlement", image)
             if (in_battle and settlement_seen and not settled
