@@ -41,7 +41,9 @@ class BatchTwoSafetyTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     @staticmethod
-    def recognize(node, image):
+    def recognize(node, image, override=None):
+        if override:
+            return None
         value = image.get(node)
         if value is None:
             return None
@@ -98,7 +100,12 @@ class BatchTwoSafetyTests(unittest.TestCase):
     def prepare_guild_aid(self):
         guild = GuildCore()
         self.home = {"HomeFlag": True}
-        self.screen = {"OCR_GuildMain": True, "OCR_GuildAidEntry": ((960, 500, 60, 20), "援助")}
+        aid_entry = ((960, 500, 60, 20), "援助")
+        self.screen = {
+            "OCR_GuildHeader": True,
+            "OCR_GuildLegacyMainRows": [((20, 400, 60, 20), "成员"), aid_entry],
+            "OCR_GuildAidEntry": aid_entry,
+        }
         aid_page = {
             "OCR_GuildAidPage": True,
             "OCR_GuildAidSupport": ((1500, 300, 60, 20), "捐赠"),
@@ -116,14 +123,14 @@ class BatchTwoSafetyTests(unittest.TestCase):
     def assert_guild_entry_loading(self, *, seconds, success, lobby_delay=0):
         guild = GuildCore()
         self.home = {"HomeFlag": True}
-        self.screen = {**self.home, "OCR_GuildLobbyEntry": ((1600, 570, 40, 20), "骑士团")}
+        self.screen = {"OCR_GuildLobbyEntry": ((1600, 570, 40, 20), "骑士团")}
         loading = np.zeros((1080, 1920, 3), dtype=np.uint8)
         popup = {
-            "OCR_GuildMain": True,
+            "OCR_GuildActivityEntry": True,
             "OCR_GuildEntrySupportClose": ((900, 990, 120, 30), "点击关闭"),
         }
         self.transitions[(1620, 535)] = lambda: (loading, True)
-        self.transitions[(960, 1005)] = lambda: ({"OCR_GuildMain": True} if success else {}, True)
+        self.transitions[(960, 1005)] = lambda: ({"OCR_GuildActivityEntry": True} if success else {}, True)
         lobby_at = self.now + lobby_delay
         ready_at = lobby_at + seconds
 
@@ -145,6 +152,86 @@ class BatchTwoSafetyTests(unittest.TestCase):
         else:
             self.controller.post_click_key.assert_called_once_with(KEY_BACK)
             self.assertIs(self.screen, self.home)
+
+    def test_guild_main_evidence_and_scan_counts(self):
+        guild = GuildCore()
+        guild._frames = FrameSession(self.context, _ControllerActionFailed)
+        for labels, other, expected, scans in (
+            ([], {"OCR_GuildActivityEntry": True}, True, 0),
+            (["成员", "每周任务"], {}, True, 1),
+            (["成员"], {}, False, 1),
+            (["每周任务"], {}, False, 1),
+            (["团员", "成员", "援助"], {}, False, 1),
+            (["成员", "援助"], {"OCR_GuildSigninPopup": True}, False, 0),
+        ):
+            with self.subTest(labels=labels, other=other):
+                guild._next_scan = 0
+                guild._probe_at = self.now + 1
+                self.screen = {"OCR_GuildHeader": True, **other}
+                if labels:
+                    self.screen["OCR_GuildLegacyMainRows"] = [((20, y, 40, 12), label)
+                                                           for y, label in enumerate(labels)]
+                self.context.run_recognition.reset_mock()
+                self.assertEqual(guild._visible(guild._frames.capture(), "OCR_GuildMain"), expected)
+                self.assertEqual(sum(args[0] == "OCR_GuildLegacyMainRows"
+                                     for args, _ in self.context.run_recognition.call_args_list), scans)
+        self.screen.pop("OCR_GuildSigninPopup")
+        self.screen.pop("OCR_GuildHeader")
+        self.assertFalse(guild._visible(guild._frames.capture(), "OCR_GuildMain"))
+        self.sleep(1)
+        self.assertTrue(guild._visible(guild._frames.capture(), "OCR_GuildMain"))
+
+    def test_guild_alternate_layout_entry(self):
+        guild = GuildCore()
+        self.home = {"HomeFlag": True}
+        self.screen = self.home
+        self.transitions[(1860, 52)] = lambda: ({
+            "OCR_GuildLobbyEntryFallback": ((600, 110, 40, 20), "骑士团"),
+        }, True)
+        self.transitions[(620, 120)] = lambda: ({"OCR_GuildActivityEntry": True}, True)
+        args = SimpleNamespace(custom_action_param={
+            "do_aid": False, "do_weekly_task": False, "back_to_home": False,
+        })
+        self.assertTrue(guild.run(self.context, args))
+        self.assertEqual(self.controller.post_click.call_args_list, [call(1860, 52), call(620, 120)])
+
+    def test_guild_donation_row_reverification(self):
+        for stale in (False, True):
+            for change in ("paid", "row", "quota", "unknown"):
+                with self.subTest(stale=stale, change=change):
+                    guild, _, page = self.prepare_guild_aid()
+                    guild._frames = FrameSession(self.context, _ControllerActionFailed)
+                    guild._aid_pending = None
+                    box = page["OCR_GuildAidSupport"][0]
+                    page["OCR_GuildAidPage"] = [((0, 0, 10, 10), "今日支援上限 0/200")]
+                    changed = dict(page)
+                    if change == "row":
+                        changed["OCR_GuildAidSupport"] = ((1500, 440, 60, 20), "捐赠")
+                    if change == "quota":
+                        changed["OCR_GuildAidPage"] = [((0, 0, 10, 10), "今日支援上限 1/200")]
+                    if change == "paid":
+                        changed["paid"] = True
+                    def recognize(node, image, override=None):
+                        if override:
+                            return self.recognize("paid", image)
+                        return self.recognize(node, image)
+                    self.context.run_recognition.side_effect = recognize
+                    self.screen = page if stale else changed
+                    frame = guild._frames.capture()
+                    self.screen = changed
+                    if stale:
+                        self.sleep(1)
+                    self.controller.post_click.reset_mock()
+                    self.transitions[(1530, 310)] = lambda: (changed, False)
+                    if change == "unknown":
+                        with self.assertRaises(network_recovery._NetRecoveryFailed):
+                            guild._send_aid(self.context, frame, box, "捐赠", None, quota=(0, 200))
+                        self.controller.post_click.assert_called_once_with(1530, 310)
+                        self.assertIs(guild._aid_pending.status, OperationStatus.UNCERTAIN)
+                    else:
+                        self.assertEqual(guild._send_aid(self.context, frame, box, "捐赠", None,
+                                                         quota=(0, 200)), ("deferred", None))
+                        self.controller.post_click.assert_not_called()
 
     def test_guild_daily_requests_aid_by_default(self):
         pipeline = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/guild.json"
@@ -238,6 +325,26 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(990, 510), call(1530, 310), call(970, 635), call(980, 735),
         ])
 
+    def test_fresh_guild_donation_confirm_defers_on_paid_overlay(self):
+        guild, _, page = self.prepare_guild_aid()
+        guild._frames = FrameSession(self.context, _ControllerActionFailed)
+        self.screen = page
+        dialog = {"OCR_GuildAidConfirm": ((800, 250, 100, 30), "确认捐赠"),
+                  "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认")}
+        self.transitions[(1530, 310)] = lambda: (dialog, True)
+
+        def recognize(node, image, override=None):
+            if override and image is not dialog:
+                return None
+            return self.recognize(node, image)
+
+        self.context.run_recognition.side_effect = recognize
+        box = page["OCR_GuildAidSupport"][0]
+        self.assertEqual(guild._send_aid(self.context, guild._frames.capture(), box, "捐赠", None),
+                         ("deferred", None))
+        self.controller.post_click.assert_called_once_with(1530, 310)
+        self.assertIs(guild._aid_pending.status, OperationStatus.UNCERTAIN)
+
     def test_stale_guild_donation_confirm_defers_on_paid_overlay(self):
         guild, _, page = self.prepare_guild_aid()
         guild._frames = FrameSession(self.context, _ControllerActionFailed)
@@ -261,7 +368,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(guild._send_aid(self.context, guild._frames.capture(), box, "捐赠", None),
                          ("deferred", None))
         self.controller.post_click.assert_called_once_with(1530, 310)
-        self.assertIsNone(guild._aid_pending)
+        self.assertIsNotNone(guild._aid_pending)
 
     def test_guild_closes_rewards_and_reuses_same_button_until_quota_is_full(self):
         guild, args, aid_page = self.prepare_guild_aid()
@@ -292,7 +399,8 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(990, 510), call(1530, 310), call(960, 794), call(1530, 310), call(960, 794),
         ])
         self.assertFalse(any(
-            node.startswith("OCR_Net") for (node, _), _ in self.context.run_recognition.call_args_list
+            args[0].startswith("OCR_Net") and args[1] is not aid_page
+            for args, _ in self.context.run_recognition.call_args_list
         ))
 
     def test_guild_aid_stops_immediately_when_page_quota_is_full(self):
