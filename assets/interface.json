@@ -77,7 +77,7 @@
             "entry": "DailyFreeSummon"
         },
         {
-            "name": "声望领奖",
+            "name": "成就领取",
             "entry": "DailyReputation"
         },
         {
@@ -97,7 +97,7 @@
             "entry": "LabyrinthShop"
         },
         {
-            "name": "圣域收菜",
+            "name": "圣域",
             "entry": "SanctuaryDaily"
         },
         {
@@ -117,7 +117,7 @@
             ]
         },
         {
-            "name": "讨伐连刷",
+            "name": "讨伐",
             "entry": "HuntDaily",
             "option": [
                 "讨伐类型",
@@ -149,13 +149,13 @@
             ]
         },
         {
-            "name": "冒险与支线",
+            "name": "刷本",
             "entry": "SideStoryDaily",
             "option": [
-                "冒险与支线运行模式",
-                "冒险与支线最大场次",
-                "冒险与支线补体策略",
-                "冒险与支线满包停机"
+                "刷本运行模式",
+                "刷本最大场次",
+                "刷本补体策略",
+                "刷本满包停机"
             ]
         }
     ],
@@ -440,6 +440,28 @@
             "default_case": "地狱级",
             "cases": [
                 {
+                    "name": "中级",
+                    "label": "讨伐中级",
+                    "pipeline_override": {
+                        "HuntDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "intermediate"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "上级",
+                    "label": "讨伐上级",
+                    "pipeline_override": {
+                        "HuntDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "advanced"
+                            }
+                        }
+                    }
+                },
+                {
                     "name": "地狱级",
                     "label": "讨伐地狱级",
                     "pipeline_override": {
@@ -457,28 +479,6 @@
                         "HuntDifficultyConfig": {
                             "attach": {
                                 "difficulty": "otherworldly"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "上级",
-                    "label": "讨伐上级",
-                    "pipeline_override": {
-                        "HuntDifficultyConfig": {
-                            "attach": {
-                                "difficulty": "advanced"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "中级",
-                    "label": "讨伐中级",
-                    "pipeline_override": {
-                        "HuntDifficultyConfig": {
-                            "attach": {
-                                "difficulty": "intermediate"
                             }
                         }
                     }
@@ -647,23 +647,12 @@
             "default_case": "地狱级",
             "cases": [
                 {
-                    "name": "地狱级",
-                    "label": "地狱级",
+                    "name": "初级",
+                    "label": "初级",
                     "pipeline_override": {
                         "AltarDifficultyConfig": {
                             "attach": {
-                                "difficulty": "hell"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "上级",
-                    "label": "上级",
-                    "pipeline_override": {
-                        "AltarDifficultyConfig": {
-                            "attach": {
-                                "difficulty": "advanced"
+                                "difficulty": "beginner"
                             }
                         }
                     }
@@ -680,12 +669,23 @@
                     }
                 },
                 {
-                    "name": "初级",
-                    "label": "初级",
+                    "name": "上级",
+                    "label": "上级",
                     "pipeline_override": {
                         "AltarDifficultyConfig": {
                             "attach": {
-                                "difficulty": "beginner"
+                                "difficulty": "advanced"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "地狱级",
+                    "label": "地狱级",
+                    "pipeline_override": {
+                        "AltarDifficultyConfig": {
+                            "attach": {
+                                "difficulty": "hell"
                             }
                         }
                     }
@@ -791,12 +791,12 @@
             "default_case": "地狱级",
             "cases": [
                 {
-                    "name": "地狱级",
-                    "label": "地狱级",
+                    "name": "中级",
+                    "label": "中级",
                     "pipeline_override": {
                         "RiftDifficultyConfig": {
                             "attach": {
-                                "difficulty": "hell"
+                                "difficulty": "intermediate"
                             }
                         }
                     }
@@ -813,12 +813,12 @@
                     }
                 },
                 {
-                    "name": "中级",
-                    "label": "中级",
+                    "name": "地狱级",
+                    "label": "地狱级",
                     "pipeline_override": {
                         "RiftDifficultyConfig": {
                             "attach": {
-                                "difficulty": "intermediate"
+                                "difficulty": "hell"
                             }
                         }
                     }
@@ -917,7 +917,7 @@
                 }
             ]
         },
-        "冒险与支线运行模式": {
+        "刷本运行模式": {
             "type": "select",
             "label": "运行模式",
             "description": "选择从大厅进入后记/Episode，还是接管当前已打开的支线/冒险准备页",
@@ -947,7 +947,7 @@
                 }
             ]
         },
-        "冒险与支线最大场次": {
+        "刷本最大场次": {
             "type": "input",
             "inputs": [
                 {
@@ -968,7 +968,7 @@
                 }
             }
         },
-        "冒险与支线补体策略": {
+        "刷本补体策略": {
             "type": "select",
             "label": "补体策略",
             "description": "行动力不足时的处理方式",
@@ -1009,7 +1009,7 @@
                 }
             ]
         },
-        "冒险与支线满包停机": {
+        "刷本满包停机": {
             "type": "switch",
             "label": "满包停机",
             "description": "装备或英雄背包已满时自动停机",
