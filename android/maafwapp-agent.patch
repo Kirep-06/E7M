@@ -29,7 +29,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt b/a
          val abis = readArchiveAbis()
          val abi = supportedAbis.firstOrNull(abis::contains)
              ?: throw AgentLaunchException(
-@@ -47,25 +59,55 @@
+@@ -47,25 +59,57 @@
              )
  
          val target = File(ShellDirs.AGENT_DIR, abi)
@@ -69,7 +69,9 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt b/a
 +    }
 +
 +    private fun libraries(root: File): List<Pair<File, File>> {
-+        val aliases = JSONObject(File(root, "library-aliases.json").readText())
++        val manifest = File(root, "library-aliases.json")
++        if (!manifest.isFile) return emptyList()
++        val aliases = JSONObject(manifest.readText())
 +        return aliases.keys().asSequence().map { alias ->
 +            runtimeFile(root, alias) to runtimeFile(root, aliases.getString(alias))
 +        }.toList()
@@ -97,7 +99,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt b/a
      }
  
      /**
-@@ -88,7 +130,7 @@
+@@ -88,7 +132,7 @@
                      zip.closeEntry()
                      continue
                  }
