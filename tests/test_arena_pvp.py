@@ -36,10 +36,11 @@ HOME_ENTRY = "OCR_ArenaPvpHomeEntry"
 RANK = "ArenaPvpRankPopup"
 RANK_CLOSE = "ArenaPvpRankClose"
 ARENA_TITLE = "OCR_ArenaPvpArenaTitle"
+NORMAL_ENTRY = "ArenaPvpNormalEntry"
 PLAYER_SWITCH = "OCR_ArenaPvpPlayerSwitch"
 
 BUTTONS = (AUTO_OFF, OPPONENT, CHALLENGE, START, CONFIRM, FREE, FLAG_BUY, FLAG_CANCEL,
-           EQUIP_CONTINUE, HOME_ENTRY, RANK_CLOSE, PLAYER_SWITCH)
+           EQUIP_CONTINUE, HOME_ENTRY, RANK_CLOSE, PLAYER_SWITCH, NORMAL_ENTRY)
 BOXES = {node: (index * 20, 0, 10, 10) for index, node in enumerate(BUTTONS)}
 SELECT_OPPONENT = [(PLAYER_LIST, OPPONENT), (PLAYER_LIST, CHALLENGE), (START,)]
 
@@ -275,6 +276,7 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assert_clicks(OPPONENT, CHALLENGE, START, AUTO_OFF, CONFIRM)
         self.assertEqual(session.completed, 1)
         self.assertIsNone(session.pending)
+        self.assertNotIn(ARENA_TITLE, [entry.args[0] for entry in self.context.run_recognition.call_args_list])
         reset.assert_called_once_with()
         self.assertTrue(any(entry.kwargs["battle_ending"] and entry.args[0] is not None for entry in step.call_args_list))
         self.recover.assert_not_called()
@@ -601,11 +603,49 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assert_clicks(AUTO_OFF)
         self.assertEqual(session.auto_battle._attempts, 1)
 
+    def test_navigate_enters_normal_arena_when_entry_selection_has_arena_title(self):
+        session = self.session(
+            [("HomeFlag", HOME_ENTRY), (ARENA_TITLE, NORMAL_ENTRY), (PLAYER_LIST,), "stop"], max_runs=1,
+        )
+        with self.assertRaisesRegex(BattleError, "任务已停止"):
+            session.play()
+        self.assert_clicks(HOME_ENTRY, NORMAL_ENTRY)
+        self.assertEqual(session.phase, "list")
+        self.recover.assert_not_called()
+
     def test_navigate_switches_from_non_player_arena_tab_to_player_list(self):
-        session = self.session([(ARENA_TITLE, PLAYER_SWITCH), (PLAYER_LIST,), "stop"], max_runs=1)
+        session = self.session([(ARENA_TITLE, PLAYER_SWITCH, NORMAL_ENTRY), (PLAYER_LIST,), "stop"], max_runs=1)
         with self.assertRaisesRegex(BattleError, "任务已停止"):
             session.play()
         self.assert_clicks(PLAYER_SWITCH)
+        self.assertEqual(session.phase, "list")
+        checked_nodes = [entry.args[0] for entry in self.context.run_recognition.call_args_list]
+        self.assertEqual(checked_nodes.count(PLAYER_SWITCH), 1)
+        self.assertNotIn(NORMAL_ENTRY, checked_nodes)
+
+    def test_stale_normal_entry_defers_when_player_switch_appears(self):
+        session = self.session([(ARENA_TITLE, NORMAL_ENTRY), (ARENA_TITLE, PLAYER_SWITCH, NORMAL_ENTRY)])
+        self.slow_recognition(ARENA_TITLE)
+        session.navigate(session.frame())
+        self.assert_clicks()
+        self.assertIsNone(session.navigation_click)
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
+
+    def test_settlement_recovers_player_list_from_non_player_arena_tab(self):
+        result = {OUTCOME: "Victory", CONFIRM: ""}
+        session = self.session([result, (ARENA_TITLE, PLAYER_SWITCH), (PLAYER_LIST,)], max_runs=1)
+        session.set_phase("field")
+        session.navigation_click = "switch"
+        with patch.object(session, "set_phase", wraps=session.set_phase) as set_phase:
+            with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
+                session.play()
+        self.assertEqual(set_phase.call_args_list, [call("settlement"), call("navigate"), call("list")])
+        self.assert_clicks(CONFIRM, PLAYER_SWITCH)
+        self.assertEqual(session.completed, 1)
+        checked_nodes = [entry.args[0] for entry in self.context.run_recognition.call_args_list]
+        self.assertEqual(checked_nodes.count(ARENA_TITLE), 1)
+        self.assertEqual(checked_nodes.count(PLAYER_SWITCH), 1)
+        self.recover.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -102,7 +102,9 @@ class ArenaPvpSession(BattleSession):
             return (*self.BATTLE_POPUPS, "ArenaPvpStart", "ArenaPvpPlayerList", "ArenaPvpRankPopup")
         if self.phase == "settlement":
             returned = ("ArenaPvpRankPopup", "ArenaPvpPlayerList")
-            return (*returned, "OCR_ArenaPvpOutcome") if self.result_exit_sent else ("OCR_ArenaPvpOutcome", *returned)
+            if self.result_exit_sent:
+                return (*returned, "OCR_ArenaPvpOutcome", "OCR_ArenaPvpArenaTitle")
+            return ("OCR_ArenaPvpOutcome", *returned)
         if self.phase == "field" and self.pending is None:
             return (*self.FIELD_NODES, *self.BATTLE_POPUPS, "OCR_ArenaPvpOutcome")
         popups = self.FLAG_POPUPS if self.phase == "equip" else self.BATTLE_POPUPS
@@ -346,6 +348,11 @@ class ArenaPvpSession(BattleSession):
         def at_menu(new):
             return self.recognize("OCR_ArenaPvpBattleMenu", new)
 
+        def can_switch(new):
+            return (self.recognize("OCR_ArenaPvpArenaTitle", new)
+                    and not self.recognize("OCR_ArenaPvpPlayerHeading", new)
+                    and self.recognize("OCR_ArenaPvpPlayerSwitch", new))
+
         if self.recognize("HomeFlag", frame):
             if self.navigation_click in (None, "home") and self.click_ui(
                 "home", frame, "OCR_ArenaPvpHomeEntry", "OCR_ArenaPvpHomeBattle",
@@ -360,15 +367,14 @@ class ArenaPvpSession(BattleSession):
                     self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab", scene=at_menu)
             elif self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab", scene=at_menu) is ActionOutcome.DISPATCHED:
                 self.navigation_click = "tab"
-        elif self.recognize("OCR_ArenaPvpArenaTitle", frame) and not self.recognize("OCR_ArenaPvpPlayerHeading", frame):
+        elif can_switch(frame):
             if self.click_ui(
-                "switch", frame, "OCR_ArenaPvpPlayerSwitch",
-                scene=lambda new: self.recognize("OCR_ArenaPvpArenaTitle", new)
-                and not self.recognize("OCR_ArenaPvpPlayerHeading", new),
+                "switch", frame, "OCR_ArenaPvpPlayerSwitch", scene=can_switch,
             ) is ActionOutcome.DISPATCHED:
                 self.navigation_click = "switch"
         elif self.navigation_click != "switch" and self.click_ui(
-            "normal", frame, "ArenaPvpNormalEntry", scene=lambda new: not self.player_list(new),
+            "normal", frame, "ArenaPvpNormalEntry",
+            scene=lambda new: not (self.player_list(new) or can_switch(new)),
         ) is ActionOutcome.DISPATCHED:
             self.navigation_click = "normal"
 
@@ -561,6 +567,12 @@ class ArenaPvpSession(BattleSession):
                     self.set_phase("list")
                 self.play_from_list(frame)
             elif self.phase == "navigate":
+                self.navigate(frame)
+            elif (self.phase == "settlement" and self.result_exit_sent
+                  and self.recognize("OCR_ArenaPvpArenaTitle", frame)
+                  and self.recognize("OCR_ArenaPvpPlayerSwitch", frame)):
+                self.navigation_click = None
+                self.set_phase("navigate")
                 self.navigate(frame)
             elif self.phase == "prepare":
                 start = self.recognize("ArenaPvpStart", frame)
