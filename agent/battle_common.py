@@ -293,17 +293,30 @@ class BattleSession:
                         return False
                     outcome = self._dismiss_on_exit(image)
                     if outcome is None:
+                        saw_home = False
+
+                        def allow_back(check):
+                            nonlocal saw_home
+                            if self.recognize("HomeFlag", check):
+                                saw_home = True
+                                return False
+                            return self._exit_dialog(check) is None
+
                         outcome = self.screen.dispatch_key(
-                            image, "post_click_key", KEY_BACK,
-                            reverify=lambda check: not self.recognize("HomeFlag", check)
-                            and self._exit_dialog(check) is None,
+                            image, "post_click_key", KEY_BACK, reverify=allow_back,
                         )
+                        if saw_home:
+                            return True
                     if self.sent(outcome):
                         actions += 1
                         last_action = self.clock()
                         if actions == 3:
                             recover_after = last_action + 1.2
             self.sleep(0.25)
+        if not self.context.tasker.stopping:
+            final = self._capture_frame()
+            if final is not None and self.recognize("HomeFlag", final):
+                return True
         return False
 
     EXIT_DIALOGS = (

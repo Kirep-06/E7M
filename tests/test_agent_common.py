@@ -79,12 +79,26 @@ class SafeReturnHomeTests(unittest.TestCase):
     def test_confirms_home_with_a_new_frame_after_the_last_back(self):
         home_frame = object()
         self.capture.get.side_effect = [self.frame, home_frame]
-        self.context.run_recognition.side_effect = [None, SimpleNamespace(hit=True)]
+        self.context.run_recognition.side_effect = [None, None, SimpleNamespace(hit=True)]
         self.assertTrue(safe_return_home(self.context, max_steps=1, step_wait=0))
         self.controller.post_click_key.assert_called_once_with(KEY_BACK)
         self.assertEqual(self.context.run_recognition.call_args_list, [
-            call("HomeFlag", self.frame), call("HomeFlag", home_frame),
+            call("HomeFlag", self.frame), call("Find_ExitGameCancel", self.frame), call("HomeFlag", home_frame),
         ])
+
+    def test_cancels_exit_game_prompt_instead_of_pressing_back(self):
+        home_frame = object()
+        self.capture.get.side_effect = [self.frame, home_frame]
+        self.context.run_recognition.side_effect = [
+            None,
+            SimpleNamespace(hit=True, box=(760, 668, 72, 42)),
+            SimpleNamespace(hit=True),
+        ]
+        click = self.controller.post_click.return_value.wait.return_value
+        click.succeeded = True
+        self.assertTrue(safe_return_home(self.context, max_steps=1, step_wait=0))
+        self.controller.post_click.assert_called_once_with(796, 689)
+        self.controller.post_click_key.assert_not_called()
 
     def test_back_steps_are_bounded(self):
         self.assertFalse(safe_return_home(self.context, max_steps=2, step_wait=0))

@@ -205,7 +205,7 @@
         "on_error": ["DailyCollectLabyrinthError"]
     },
     "DailyCollectLabyrinthError": {
-        "action": "DoNothing",
+        "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
         "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">迷宫商店未能确认返回大厅</span>"}
     },
     "NetRecoverDailyTitle": {
@@ -257,7 +257,7 @@
         "on_error": ["DailyCollectHomeError"]
     },
     "DailyCollectHomeError": {
-        "action": "StopTask",
+        "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">日常领奖未完成，请检查当前界面和任务日志</span>"
         }

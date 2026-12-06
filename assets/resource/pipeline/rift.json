@@ -117,14 +117,15 @@
     },
     "RiftNavReturnHome": {
         "action": {"type": "Custom", "param": {"custom_action": "rift_core", "custom_action_param": {"return_only": true}}},
+        "next": ["RiftRunFailed"],
         "on_error": ["RiftRunFailed"]
     },
     "RiftRunFailed": {
-        "action": "DoNothing",
+        "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
         "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">龟裂任务未完成，请查看任务日志。</span>"}
     },
     "RiftPowerInsufficientFailed": {
-        "action": "DoNothing",
+        "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
         "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">异界之隙：敌方战斗力过高（触发战斗指南警告），任务已终止。</span>"}
     },
     "OCR_RiftBattleEntry": {

@@ -19,6 +19,7 @@ POPUP_CLOSERS = {
     "ClickRankClose",
     "CloseAnnouncement",
     "CloseCheckinReward",
+    "CloseExitGameCancel",
     "CloseFriendPoints",
     "CloseLobbyClickClose",
     "CloseShopDispatchPopup",
@@ -171,7 +172,7 @@ class Batch4PipelineTests(unittest.TestCase):
         self.assertEqual([task["name"] for task in interface["task"] if task["entry"] == "StartUp"], ["开启游戏"])
 
         self.assertEqual(self.nodes["WaitAnnouncement"]["recognition"]["type"], "OCR")
-        self.assertEqual(self.nodes["Find_NetFriendPoints"]["recognition"]["type"], "TemplateMatch")
+        self.assertEqual(self.nodes["Find_NetFriendPoints"]["recognition"]["type"], "And")
         uncovered = self.nodes["Find_StartupLobbyUncovered"]
         self.assertTrue(uncovered["inverse"])
         self.assertLessEqual({"WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose"},
