@@ -62,11 +62,6 @@
         "attach": {"stop_on_full_bag": true}
     },
 
-    "HuntPetRepeatConfig": {
-        "action": "DoNothing",
-        "attach": {"pet_repeat": false}
-    },
-
     "HuntNavFailed": {
         "action": "DoNothing",
         "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">讨伐导航失败，正在尝试返回主页</span>"},

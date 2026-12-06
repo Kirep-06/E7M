@@ -24,7 +24,6 @@ ALTAR_CONFIG_NODES = (
     "AltarMaxRunsConfig",
     "AltarRefillModeConfig",
     "AltarFullBagConfig",
-    "AltarPetRepeatConfig",
 )
 
 

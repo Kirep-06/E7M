@@ -115,11 +115,6 @@
         "attach": {"stop_on_full_bag": true}
     },
 
-    "AltarPetRepeatConfig": {
-        "action": "DoNothing",
-        "attach": {"pet_repeat": false}
-    },
-
     "AltarNavFailed": {
         "action": "DoNothing",
         "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">精灵祭坛导航失败，正在尝试返回主页</span>"},

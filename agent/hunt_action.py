@@ -26,7 +26,6 @@ HUNT_CONFIG_NODES = (
     "HuntMaxRunsConfig",
     "HuntRefillModeConfig",
     "HuntFullBagConfig",
-    "HuntPetRepeatConfig",
 )
 
 

@@ -124,8 +124,7 @@
                 "讨伐难度",
                 "讨伐最大场次",
                 "讨伐补体策略",
-                "讨伐满包停机",
-                "讨伐宠物重复战斗"
+                "讨伐满包停机"
             ]
         },
         {
@@ -136,8 +135,7 @@
                 "祭坛难度",
                 "祭坛最大场次",
                 "祭坛补体策略",
-                "祭坛满包停机",
-                "祭坛宠物重复战斗"
+                "祭坛满包停机"
             ]
         },
         {
@@ -147,8 +145,7 @@
                 "异界之隙难度",
                 "异界之隙最大场次",
                 "异界之隙补体策略",
-                "异界之隙满包停机",
-                "异界之隙宠物重复战斗"
+                "异界之隙满包停机"
             ]
         },
         {
@@ -158,8 +155,7 @@
                 "冒险与支线运行模式",
                 "冒险与支线最大场次",
                 "冒险与支线补体策略",
-                "冒险与支线满包停机",
-                "冒险与支线宠物重复战斗"
+                "冒险与支线满包停机"
             ]
         }
     ],
@@ -378,11 +374,11 @@
             "type": "select",
             "label": "讨伐类型",
             "description": "选择要连刷的讨伐首领",
-            "default_case": "双足飞龙",
+            "default_case": "火",
             "cases": [
                 {
-                    "name": "双足飞龙",
-                    "label": "双足飞龙",
+                    "name": "火",
+                    "label": "火",
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -392,8 +388,8 @@
                     }
                 },
                 {
-                    "name": "魔像",
-                    "label": "魔像",
+                    "name": "木",
+                    "label": "木",
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -403,8 +399,8 @@
                     }
                 },
                 {
-                    "name": "报丧妖",
-                    "label": "报丧妖",
+                    "name": "水",
+                    "label": "水",
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
@@ -414,23 +410,23 @@
                     }
                 },
                 {
-                    "name": "阿吉玛纳克",
-                    "label": "阿吉玛纳克",
+                    "name": "光",
+                    "label": "光",
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
-                                "hunt_type": "azimanak"
+                                "hunt_type": "caides"
                             }
                         }
                     }
                 },
                 {
-                    "name": "凯戴斯",
-                    "label": "凯戴斯",
+                    "name": "暗",
+                    "label": "暗",
                     "pipeline_override": {
                         "HuntTypeConfig": {
                             "attach": {
-                                "hunt_type": "caides"
+                                "hunt_type": "azimanak"
                             }
                         }
                     }
@@ -581,36 +577,6 @@
                 }
             ]
         },
-        "讨伐宠物重复战斗": {
-            "type": "switch",
-            "label": "宠物重复战斗",
-            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
-            "default_case": "No",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "label": "开启",
-                    "pipeline_override": {
-                        "HuntPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": true
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "label": "关闭",
-                    "pipeline_override": {
-                        "HuntPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
         "祭坛属性": {
             "type": "select",
             "label": "祭坛属性",
@@ -629,19 +595,8 @@
                     }
                 },
                 {
-                    "name": "暗",
-                    "label": "暗黑祭坛",
-                    "pipeline_override": {
-                        "AltarTypeConfig": {
-                            "attach": {
-                                "altar_type": "dark"
-                            }
-                        }
-                    }
-                },
-                {
                     "name": "火",
-                    "label": "火焰祭坛",
+                    "label": "火",
                     "pipeline_override": {
                         "AltarTypeConfig": {
                             "attach": {
@@ -651,19 +606,8 @@
                     }
                 },
                 {
-                    "name": "冰",
-                    "label": "寒气祭坛",
-                    "pipeline_override": {
-                        "AltarTypeConfig": {
-                            "attach": {
-                                "altar_type": "ice"
-                            }
-                        }
-                    }
-                },
-                {
                     "name": "木",
-                    "label": "自然祭坛",
+                    "label": "木",
                     "pipeline_override": {
                         "AltarTypeConfig": {
                             "attach": {
@@ -673,12 +617,34 @@
                     }
                 },
                 {
+                    "name": "水",
+                    "label": "水",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "ice"
+                            }
+                        }
+                    }
+                },
+                {
                     "name": "光",
-                    "label": "光明祭坛",
+                    "label": "光",
                     "pipeline_override": {
                         "AltarTypeConfig": {
                             "attach": {
                                 "altar_type": "light"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "暗",
+                    "label": "暗",
+                    "pipeline_override": {
+                        "AltarTypeConfig": {
+                            "attach": {
+                                "altar_type": "dark"
                             }
                         }
                     }
@@ -818,36 +784,6 @@
                 }
             ]
         },
-        "祭坛宠物重复战斗": {
-            "type": "switch",
-            "label": "宠物重复战斗",
-            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
-            "default_case": "No",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "label": "开启",
-                    "pipeline_override": {
-                        "AltarPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": true
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "label": "关闭",
-                    "pipeline_override": {
-                        "AltarPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
         "异界之隙难度": {
             "type": "select",
             "label": "异界之隙难度",
@@ -981,36 +917,6 @@
                 }
             ]
         },
-        "异界之隙宠物重复战斗": {
-            "type": "switch",
-            "label": "宠物重复战斗",
-            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
-            "default_case": "No",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "label": "开启",
-                    "pipeline_override": {
-                        "RiftPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": true
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "label": "关闭",
-                    "pipeline_override": {
-                        "RiftPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
         "冒险与支线运行模式": {
             "type": "select",
             "label": "运行模式",
@@ -1127,36 +1033,6 @@
                         "SideStoryFullBagConfig": {
                             "attach": {
                                 "stop_on_full_bag": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "冒险与支线宠物重复战斗": {
-            "type": "switch",
-            "label": "宠物重复战斗",
-            "description": "优先启用宠物重复战斗；无常驻开关界面时自动回退为脚本逐场结算",
-            "default_case": "No",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "label": "开启",
-                    "pipeline_override": {
-                        "SideStoryPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": true
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "label": "关闭",
-                    "pipeline_override": {
-                        "SideStoryPetRepeatConfig": {
-                            "attach": {
-                                "pet_repeat": false
                             }
                         }
                     }

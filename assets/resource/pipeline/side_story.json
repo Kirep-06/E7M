@@ -35,10 +35,6 @@
         "action": "DoNothing",
         "attach": {"stop_on_full_bag": true}
     },
-    "SideStoryPetRepeatConfig": {
-        "action": "DoNothing",
-        "attach": {"pet_repeat": false}
-    },
     "SideStoryFailed": {
         "action": "DoNothing",
         "focus": {

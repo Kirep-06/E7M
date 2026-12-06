@@ -22,7 +22,6 @@ SIDE_STORY_CONFIG_NODES = (
     "SideStoryMaxRunsConfig",
     "SideStoryRefillModeConfig",
     "SideStoryFullBagConfig",
-    "SideStoryPetRepeatConfig",
 )
 
 
