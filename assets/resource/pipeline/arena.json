@@ -156,7 +156,7 @@
                 "template": [
                     "arena/rank_close_btn.png"
                 ],
-                "roi": [550, 140, 850, 820]
+                "roi": [680, 560, 560, 440]
             }
         },
         "action": {
@@ -260,7 +260,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["arena/rank_close_btn.png"],
-                "roi": [550, 140, 850, 820]
+                "roi": [680, 560, 560, 440]
             }
         },
         "action": "DoNothing"
@@ -337,7 +337,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/confirm_btn.png"],
+                "template": ["arena/challenge_btn.png"],
                 "roi": [700, 890, 520, 190]
             }
         },
@@ -347,7 +347,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/confirm_btn.png"],
+                "template": ["arena/challenge_btn.png"],
                 "roi": [755, 925, 410, 135],
                 "threshold": 0.86
             }
@@ -412,7 +412,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/equip_tip_confirm.png"],
+                "template": ["arena/equip_tip_dont_show.png"],
                 "roi": [1120, 740, 330, 180],
                 "threshold": 0.78
             }
