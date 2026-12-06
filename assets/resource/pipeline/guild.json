@@ -10,7 +10,7 @@
                 "custom_action": "guild_core",
                 "custom_action_param": {
                     "do_aid": true,
-                    "do_request_aid": false,
+                    "do_request_aid": true,
                     "do_weekly_task": true,
                     "back_to_home": false
                 }

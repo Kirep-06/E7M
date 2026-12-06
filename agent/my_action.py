@@ -1613,10 +1613,23 @@ class GuildCore(CustomAction):
         if frame is None:
             print("[Guild] 未确认援助页面，跳过")
             return
+        if do_request and not context.tasker.stopping:
+            frame = self._request_aid(context, frame)
+            if self._request_attempted or frame is None:
+                frame = self._wait_aid_page(context, hidden_node="OCR_GuildRequestTitle")
+                if context.tasker.stopping:
+                    return
+                if frame is None:
+                    raise _NetRecoveryFailed("请求后未确认返回资源支援页面")
         settled = []
         for _ in range(24):
             if context.tasker.stopping:
                 return
+            page_res = self._frames.recognize(frame, "OCR_GuildAidPage")
+            quota = self._aid_quota(page_res)
+            if quota and quota[0] >= quota[1]:
+                print(f"[Guild] 今日支援已达上限({quota[0]}/{quota[1]})，结束支援")
+                break
             rows = self._aid_buttons(frame)
             next_row = next((row for row in rows if not any(
                 self._same_aid_position(row[0], old_box) and row[1] == old_label
@@ -1626,8 +1639,8 @@ class GuildCore(CustomAction):
                 break
 
             box, label, chroma = next_row
-            outcome, dismissed_at = self._send_aid(context, frame, box, label, chroma)
-            if outcome == "dimmed":
+            outcome, dismissed_at = self._send_aid(context, frame, box, label, chroma, quota=quota)
+            if outcome in ("dimmed", "quota_exceeded"):
                 settled.append((box, label))
             elif outcome == "confirmed":
                 # 支援成功会重排列表，原位置可能已经是另一位团员。
@@ -1641,9 +1654,7 @@ class GuildCore(CustomAction):
             if frame is None:
                 raise _NetRecoveryFailed("支援后未确认返回资源支援页面")
             if outcome == "limit":
-                return
-        if do_request and not context.tasker.stopping:
-            self._request_aid(context)
+                break
 
     def _aid_buttons(self, frame):
         result = self._frames.recognize(frame, "OCR_GuildAidSupport")
@@ -1660,6 +1671,7 @@ class GuildCore(CustomAction):
     def _wait_aid_page(
         self, context: Context, *, timeout=3, stable=False,
         retry_entry: str | None = None, dismissed_at: float | None = None,
+        hidden_node: str | None = None,
     ):
         page = "OCR_GuildAidPage"
         deadline = time.monotonic() + timeout
@@ -1689,7 +1701,8 @@ class GuildCore(CustomAction):
                 or self._frames.visible(frame, "OCR_GuildLimit")
             )
             popup = confirm or reward_or_limit
-            if not popup and self._frames.visible(frame, page):
+            if (not popup and self._frames.visible(frame, page)
+                    and (hidden_node is None or not self._frames.visible(frame, hidden_node))):
                 if clear_frame or not stable:
                     return frame
                 clear_frame = True
@@ -1752,7 +1765,37 @@ class GuildCore(CustomAction):
         nx, ny, nw, nh = second
         return abs(2 * x + w - 2 * nx - nw) < 60 and abs(2 * y + h - 2 * ny - nh) < 48
 
-    def _send_aid(self, context: Context, frame, box, label: str, chroma):
+    _MAX_SINGLE_AID_POINTS = 30
+
+    @staticmethod
+    def _aid_quota(result) -> tuple[int, int] | None:
+        if not result or not result.hit:
+            return None
+        texts = [
+            getattr(item, "text", "")
+            for item in (getattr(result, "all_results", None) or ())
+            if getattr(item, "text", "")
+        ]
+        best_text = getattr(getattr(result, "best_result", None), "text", "")
+        if best_text and best_text not in texts:
+            texts.append(best_text)
+        if not texts:
+            return None
+        joined = " ".join(texts)
+        match = re.search(r"(?:今日|每日)\s*支援\s*上限\s*[:：]?\s*(\d+)\s*[/／]\s*(\d+)", joined)
+        if match:
+            cur, cap = int(match[1]), int(match[2])
+            return (cur, cap) if cap > 0 else None
+        if re.search(r"支援\s*上限", joined):
+            for text in texts:
+                pair = re.fullmatch(r"\s*(\d+)\s*[/／]\s*(\d+)\s*", text)
+                if pair:
+                    cur, cap = int(pair[1]), int(pair[2])
+                    if cap > 0:
+                        return cur, cap
+        return None
+
+    def _send_aid(self, context: Context, frame, box, label: str, chroma, *, quota=None):
         self._aid_pending = PendingOperation(
             kind="骑士团捐赠/支援", target=box, before={"按钮": label, "色度": chroma},
             phase="发送按钮点击",
@@ -1763,6 +1806,7 @@ class GuildCore(CustomAction):
         last_change = None
         confirmed_dialog = False
         missing_since = None
+        unchanged_since = None
         last_probe = float("-inf")
         self._aid_pending.phase = "等待支援结果"
         while time.monotonic() < deadline and not context.tasker.stopping:
@@ -1780,11 +1824,10 @@ class GuildCore(CustomAction):
                     ):
                         close = legacy
             if close and close.hit and close.box is not None:
-                reward_text = getattr(reward.best_result, "text", "") if reward and reward.hit else ""
-                quota = re.search(r"(?:今日|每日)\s*支援\s*上限\s*[:：]?\s*(\d+)\s*[/／]\s*(\d+)", reward_text)
+                reward_quota = self._aid_quota(reward)
                 self._aid_pending = None
                 self._frames.click_box(frame, close.box)
-                outcome = "limit" if quota and int(quota[1]) >= int(quota[2]) > 0 else "confirmed"
+                outcome = "limit" if reward_quota and reward_quota[0] >= reward_quota[1] else "confirmed"
                 return outcome, time.monotonic()
 
             limit = self._frames.visible(frame, "OCR_GuildLimit")
@@ -1803,6 +1846,7 @@ class GuildCore(CustomAction):
             if confirm or limit or (reward and reward.hit):
                 last_change = None
                 missing_since = None
+                unchanged_since = None
                 if confirm and not (limit or (reward and reward.hit)) and not confirmed_dialog:
                     self._aid_pending.phase = "发送支援确认"
                     confirmed_dialog = self._frames.click_node(frame, "OCR_GuildAidSubmit")
@@ -1811,8 +1855,10 @@ class GuildCore(CustomAction):
                         continue
                 time.sleep(0.11)
                 continue
-            if not self._frames.visible(frame, "OCR_GuildAidPage"):
+            page_res = self._frames.recognize(frame, "OCR_GuildAidPage")
+            if not (page_res and page_res.hit):
                 last_change = None
+                unchanged_since = None
                 if missing_since is None:
                     missing_since = frame.captured_at
                 if (frame.image is not None and frame.captured_at - missing_since >= 1.2
@@ -1827,6 +1873,11 @@ class GuildCore(CustomAction):
                 continue
 
             missing_since = None
+            current_quota = self._aid_quota(page_res) or quota
+            if current_quota and current_quota[0] >= current_quota[1]:
+                self._aid_pending = None
+                print(f"[Guild] 今日支援已达上限({current_quota[0]}/{current_quota[1]})，结束支援")
+                return "limit", None
             rows = self._aid_buttons(frame)
             current = next((row for row in rows if self._same_aid_position(box, row[0])), None)
             current_chroma = self._aid_button_chroma(frame, box)
@@ -1849,12 +1900,29 @@ class GuildCore(CustomAction):
                 self._aid_pending = None
                 return change, None
             last_change = change
+            if (
+                change is None
+                and not confirmed_dialog
+                and current_quota is not None
+                and 0 < current_quota[1] - current_quota[0] < self._MAX_SINGLE_AID_POINTS
+            ):
+                if unchanged_since is None:
+                    unchanged_since = frame.captured_at
+                elif frame.captured_at - unchanged_since >= 2.5:
+                    self._aid_pending = None
+                    print(
+                        f"[Guild] 今日剩余支援上限({current_quota[0]}/{current_quota[1]})"
+                        f"不足以支援该项，跳过"
+                    )
+                    return "quota_exceeded", None
+            else:
+                unchanged_since = None
             time.sleep(0.11)
         raise _NetRecoveryFailed("支援点击后未能确认结果")
 
-    def _request_aid(self, context: Context):
+    def _request_aid(self, context: Context, frame):
         if self._request_attempted or context.tasker.stopping:
-            return
+            return frame
         page = "OCR_GuildAidPage"
         title = "OCR_GuildRequestTitle"
         entry = "OCR_GuildRequestEntry"
@@ -1870,19 +1938,15 @@ class GuildCore(CustomAction):
                 )
             )
 
-        frame = self._frames.capture()
-        if not self._frames.visible(frame, page):
-            return
         if not self._frames.click_node(frame, entry):
-            return
+            return frame
         frame = self._wait_visible(
             context, title, 2.5, retry_entry=entry, retry_interval=1.0,
             retry_if=lambda frame: request_retry_allowed(frame, page),
         )
         if frame is None:
             print("[Guild] 请求支援入口不可用或未打开，跳过")
-            return
-        if not self._frames.click_node(frame, penguin):
+        elif not self._frames.click_node(frame, penguin):
             print("[Guild] 未找到初始企鹅，跳过请求")
         else:
             frame = self._wait_visible(
@@ -1894,21 +1958,21 @@ class GuildCore(CustomAction):
                 if submit and submit.hit and submit.box is not None and not context.tasker.stopping:
                     self._request_attempted = True
                     self._frames.click_box(frame, submit.box)
-                    frame = self._wait_visible(context, page, 3, hidden_node=title)
-                    if frame is not None:
-                        print("[Guild] 已点击请求，返回资源支援页面；结果需核实")
-                    else:
-                        print("[Guild] 请求结果未确认，本次不再重试")
+                    print("[Guild] 已点击请求支援，等待返回资源支援页面")
                     return
             print("[Guild] 未确认所选资源为初始企鹅，跳过请求")
         if context.tasker.stopping:
             return
-        frame = self._frames.capture()
-        if self._frames.visible(frame, title) and self._frames.click_node(frame, close):
-            self._wait_visible(
-                context, page, 2.5, hidden_node=title, retry_entry=close, retry_interval=0.6,
-                retry_if=lambda frame: request_retry_allowed(frame, title),
-            )
+        if frame is None:
+            frame = self._frames.capture()
+        if self._frames.visible(frame, title):
+            if self._frames.click_node(frame, close):
+                return self._wait_visible(
+                    context, page, 2.5, hidden_node=title, retry_entry=close, retry_interval=0.6,
+                    retry_if=lambda frame: request_retry_allowed(frame, title),
+                )
+        elif self._frames.visible(frame, page):
+            return frame
 
     def _weekly(self, context: Context, frame=None):
         if frame is None:

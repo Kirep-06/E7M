@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch, call
 
+import jsonc
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agent'))
@@ -43,7 +44,10 @@ class BatchTwoSafetyTests(unittest.TestCase):
             value = ((0, 0, 10, 10), "")
         candidates = value if isinstance(value, list) else [value]
         matches = [SimpleNamespace(box=box, text=label) for box, label in candidates]
-        return SimpleNamespace(hit=True, box=matches[0].box, best_result=matches[0], filtered_results=matches)
+        return SimpleNamespace(
+            hit=True, box=matches[0].box, best_result=matches[0],
+            filtered_results=matches, all_results=matches,
+        )
 
     def sleep(self, delay):
         self.now += delay
@@ -97,6 +101,57 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(990, 510)] = lambda: (aid_page, True)
         args = SimpleNamespace(custom_action_param={"do_aid": True, "do_weekly_task": False})
         return guild, args, aid_page
+
+    def test_guild_daily_requests_aid_by_default(self):
+        pipeline = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/guild.json"
+        with pipeline.open(encoding="utf-8-sig") as source:
+            guild_daily = jsonc.load(source)["GuildDaily"]
+        params = guild_daily["action"]["param"]["custom_action_param"]
+        self.assertIs(params["do_request_aid"], True)
+
+    def test_guild_requests_aid_before_supporting_members(self):
+        for quota in (200, 0):
+            with self.subTest(quota=quota):
+                guild, args, aid_page = self.prepare_guild_aid()
+                self.controller.post_click.reset_mock()
+                args.custom_action_param["do_request_aid"] = True
+                aid_page["OCR_GuildAidPage"] = [
+                    ((471, 110, 169, 48), "资源支援"),
+                    ((1240, 140, 120, 35), f"{quota}/200"),
+                    ((1240, 100, 150, 35), "今日支援上限"),
+                ]
+                aid_page["OCR_GuildRequestEntry"] = ((1500, 120, 120, 40), "请求支援")
+                request = {
+                    "OCR_GuildRequestTitle": True,
+                    "Find_GuildInitialPenguin": ((420, 400, 80, 80), ""),
+                }
+                selected = {
+                    **request,
+                    "OCR_GuildSelectedPenguin": True,
+                    "OCR_GuildRequestSubmit": ((1400, 880, 120, 40), "请求支援"),
+                }
+                returned = {
+                    "OCR_GuildAidPage": aid_page["OCR_GuildAidPage"],
+                    "OCR_GuildAidSupport": ((1616, 470, 124, 42), "支援2个"),
+                }
+                confirm = {
+                    **returned, "OCR_GuildAidConfirm": True,
+                    "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认"),
+                }
+                self.transitions[(1560, 140)] = lambda: (request, True)
+                self.transitions[(460, 440)] = lambda: (selected, True)
+                self.transitions[(1460, 900)] = lambda: (returned, True)
+                self.transitions[(1678, 491)] = lambda: (confirm, True)
+                self.transitions[(970, 635)] = lambda: ({"OCR_GuildAidPage": True}, True)
+
+                self.assertTrue(guild.run(self.context, args))
+                self.assertTrue(guild._request_attempted)
+                self.assertIsNone(guild._aid_pending)
+                self.assertIs(self.screen, self.home)
+                expected = [call(990, 510), call(1560, 140), call(460, 440), call(1460, 900)]
+                if quota == 0:
+                    expected.extend((call(1678, 491), call(970, 635)))
+                self.assertEqual(self.controller.post_click.call_args_list, expected)
 
     def test_guild_donation_succeeds_when_button_disappears(self):
         guild, args, _ = self.prepare_guild_aid()
@@ -170,6 +225,56 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertFalse(any(
             node.startswith("OCR_Net") for (node, _), _ in self.context.run_recognition.call_args_list
         ))
+
+    def test_guild_aid_stops_immediately_when_page_quota_is_full(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidPage"] = [
+            ((471, 110, 169, 48), "资源支援"),
+            ((1240, 140, 120, 35), "200/200"),
+            ((1240, 100, 150, 35), "今日支援上限"),
+        ]
+        aid_page["OCR_GuildAidSupport"] = ((1616, 470, 124, 42), "支援2个")
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510)])
+
+    def test_guild_aid_skips_item_when_remaining_quota_is_insufficient(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidPage"] = [
+            ((471, 110, 169, 48), "资源支援"),
+            ((1240, 140, 120, 35), "180/200"),
+            ((1240, 100, 150, 35), "今日支援上限"),
+        ]
+        aid_page["OCR_GuildAidSupport"] = ((1616, 470, 124, 42), "支援2个")
+        self.transitions[(1678, 491)] = lambda: (aid_page, True)
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(990, 510), call(1678, 491)])
+
+    def test_guild_aid_reads_quota_from_reward_all_results(self):
+        guild, args, aid_page = self.prepare_guild_aid()
+        aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援2个")
+        reward_page = {
+            **aid_page,
+            "OCR_GuildAidSuccess": [
+                ((767, 332, 370, 31), "成功支援，已获得下列的奖励。"),
+                ((790, 370, 320, 30), "(今日支援上限：200/200)"),
+            ],
+            "OCR_GuildAidRewardClose": ((894, 769, 131, 41), "点击关闭"),
+        }
+        self.transitions[(1530, 310)] = lambda: (reward_page, True)
+        self.transitions[(959, 789)] = lambda: (aid_page, True)
+
+        self.assertTrue(guild.run(self.context, args))
+        self.assertIsNone(guild._aid_pending)
+        self.assertIs(self.screen, self.home)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(990, 510), call(1530, 310), call(959, 789),
+        ])
 
     def prepare_summon(self, covenant):
         self.home = {"Find_DailyHome": True, "OCR_DailySummonEntry": ((1650, 500, 80, 20), "召唤")}
