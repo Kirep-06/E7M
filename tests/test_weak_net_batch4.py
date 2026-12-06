@@ -10,7 +10,8 @@ import jsonc
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
 
-from my_action import ACTION_PROTECT, ACTION_RUN, LuckySprintCore
+from lucky_sprint_action import LuckySprintCore
+from lucky_sprint_strategy import ACTION_PROTECT, ACTION_RUN
 
 
 PIPELINE = ROOT / "assets/resource/pipeline"
@@ -224,7 +225,7 @@ class Batch4LuckySprintTests(unittest.TestCase):
             with self.subTest(action=action):
                 self.controller.post_click.reset_mock()
                 core = LuckySprintCore()
-                with patch("my_action.get_action", return_value=action), \
+                with patch("lucky_sprint_action.get_action", return_value=action), \
                         patch.object(core, "_handle_result") as result, \
                         patch.object(core, "_claim_drink") as claim:
                     self.assertFalse(core.run(self.context, self.argv))
@@ -257,9 +258,9 @@ class Batch4LuckySprintTests(unittest.TestCase):
             Mock(wait=Mock(return_value=SimpleNamespace(succeeded=False))),
         ]
         core = LuckySprintCore()
-        with patch("my_action.get_action", return_value=ACTION_RUN), \
-                patch("my_action._ocr_int", side_effect=[200, 1]), \
-                patch("my_action.time.sleep"), \
+        with patch("lucky_sprint_action.get_action", return_value=ACTION_RUN), \
+                patch("lucky_sprint_action._ocr_int", side_effect=[200, 1]), \
+                patch("lucky_sprint_action.time.sleep"), \
                 patch.object(core, "_claim_drink") as claim:
             self.assertFalse(core.run(self.context, self.argv))
         self.assertEqual(core._distance, 200)

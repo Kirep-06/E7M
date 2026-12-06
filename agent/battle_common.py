@@ -1,12 +1,12 @@
-import json
 import re
 import time
 from dataclasses import dataclass
 
 from maa.context import Context
 
+from agent_common import KEY_BACK
 from auto_battle import AutoBattleGuard
-from my_action import KEY_BACK, NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
+from network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
 
@@ -37,27 +37,6 @@ class BattleStopped(RuntimeError):
     def __init__(self, message: str, completed: int = 0):
         super().__init__(message)
         self.completed = completed
-
-
-def parse_strict_param(raw_param) -> dict:
-    if raw_param is None:
-        return {}
-    if isinstance(raw_param, dict):
-        return raw_param
-    if isinstance(raw_param, str):
-        text = raw_param.strip()
-        if not text:
-            return {}
-        try:
-            parsed = json.loads(text)
-        except json.JSONDecodeError as error:
-            raise ValueError(f"custom_action_param 不是合法 JSON：{error.msg}") from error
-        if parsed is None:
-            return {}
-        if not isinstance(parsed, dict):
-            raise ValueError("custom_action_param 必须为 JSON 对象")
-        return parsed
-    raise ValueError("custom_action_param 必须为 JSON 对象")
 
 
 def merge_config_attach(context, param: dict, config_nodes: tuple[str, ...]) -> dict:

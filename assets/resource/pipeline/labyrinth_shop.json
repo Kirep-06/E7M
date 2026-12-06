@@ -368,22 +368,6 @@
         },
         "action": "DoNothing"
     },
-    "Find_LabBackArrow": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    10,
-                    0,
-                    140,
-                    108
-                ],
-                "template": "labyrinth_shop/back_arrow.png",
-                "threshold": 0.8
-            }
-        },
-        "action": "DoNothing"
-    },
     "Find_LabGold": {
         "recognition": {
             "type": "TemplateMatch",
@@ -533,16 +517,6 @@
                     580
                 ],
                 "expected": "金币不足|货币不足|余额不足"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_LabClose": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [650, 500, 700, 400],
-                "expected": "^(确认|确定|关闭)$"
             }
         },
         "action": "DoNothing"

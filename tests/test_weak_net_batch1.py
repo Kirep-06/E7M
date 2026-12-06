@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+import network_recovery
+from agent_common import _ControllerActionFailed, _find_and_click
 from weak_net import Frame, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus, Session
 
 
@@ -67,17 +69,15 @@ class WeakNetTests(unittest.TestCase):
         self.assertEqual(recover.call_count, 3)
 
     def test_recovery_ignores_failed_screenshots_after_unpaired_popup(self):
-        import my_action as action
         self.context.run_recognition = Mock(side_effect=lambda node, image: SimpleNamespace(
             hit=node == "OCR_NetSystemErrorPopup", box=None,
         ))
-        with patch.object(action, "_screencap", return_value=None), patch.object(action.time, "sleep"):
-            self.assertEqual(action._recover_network(self.context, object()), action.NET_FAILED)
+        with patch.object(network_recovery, "_screencap", return_value=None), patch.object(network_recovery.time, "sleep"):
+            self.assertEqual(network_recovery._recover_network(self.context, object()), network_recovery.NET_FAILED)
         self.assertEqual(self.context.run_recognition.call_count, 2)
         self.controller.post_click.assert_not_called()
 
     def test_relogin_waits_for_title_prompt_and_two_uncovered_home_frames(self):
-        import my_action as action
         screens = [
             {"OCR_NetTitleScreen"},
             {"OCR_NetTitleTapToStart", "Find_StartupLobbyUncovered"},
@@ -89,17 +89,16 @@ class WeakNetTests(unittest.TestCase):
         self.context.run_recognition = Mock(side_effect=lambda node, image: SimpleNamespace(
             hit=node in image, box=(0, 0, 10, 10),
         ))
-        with patch.object(action, "_screencap", side_effect=screens) as capture, patch.object(action.time, "sleep"):
-            self.assertTrue(action._relogin_to_home(self.context, max_retries=1))
+        with patch.object(network_recovery, "_screencap", side_effect=screens) as capture, patch.object(network_recovery.time, "sleep"):
+            self.assertTrue(network_recovery._relogin_to_home(self.context, max_retries=1))
         self.assertEqual(capture.call_count, len(screens))
         self.assertEqual([c.args for c in self.controller.post_click.call_args_list], [(960, 540), (5, 5)])
 
     def test_common_click_failure_is_not_absence(self):
-        import my_action as action
         self.context.run_recognition = Mock(return_value=SimpleNamespace(hit=True, box=(0, 0, 10, 10)))
         self.controller.post_click.return_value.wait.return_value.succeeded = False
-        with self.assertRaises(action._ControllerActionFailed):
-            action._find_and_click(self.context, "node", None)
+        with self.assertRaises(_ControllerActionFailed):
+            _find_and_click(self.context, "node", None)
 
 
 if __name__ == "__main__":

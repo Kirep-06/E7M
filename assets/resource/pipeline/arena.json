@@ -288,18 +288,6 @@
         },
         "action": "DoNothing"
     },
-    // 战场内的自动战斗按钮
-    "Find_AutoBattleBtn": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["arena/auto_battle_btn.png"],
-                "roi": [1580, 0, 220, 140],
-                "threshold": 0.86
-            }
-        },
-        "action": "DoNothing"
-    },
     // 自动战斗完成的确认图标:真实战斗打完弹出,点击后回到 NPC 列表页
     "Find_AutoDoneConfirm": {
         "recognition": {

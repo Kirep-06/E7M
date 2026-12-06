@@ -4,6 +4,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent_common import KEY_BACK, parse_strict_param
 from battle_common import (
     BattleError,
     BattleOptions,
@@ -12,9 +13,7 @@ from battle_common import (
     RepeatedBattle,
     bool_param,
     merge_config_attach,
-    parse_strict_param,
 )
-from my_action import KEY_BACK
 
 
 ALTAR_CONFIG_NODES = (

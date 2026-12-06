@@ -46,16 +46,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_BattleEquipmentFull": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 260, 950, 365], "expected": "(?:装备|饰品).{0,12}(?:已满|不足|超过上限|达到上限|没有空间)|无法再持有(?:更多)?装备"}},
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleHeroFull": {
-        "recognition": {"type": "OCR", "param": {"roi": [485, 260, 950, 365], "expected": "(?:英雄|英雄栏).{0,12}(?:已满|不足|超过上限|达到上限|没有空间)|无法再持有(?:更多)?英雄"}},
-        "action": "DoNothing"
-    },
-
     "OCR_BattleBagFull": {
         "recognition": {
             "type": "OCR",
@@ -146,11 +136,6 @@
                 "threshold": 0.86
             }
         },
-        "action": "DoNothing"
-    },
-
-    "OCR_BattleAutoOff": {
-        "recognition": {"type": "OCR", "param": {"roi": [1360, 5, 555, 245], "expected": "^(开启自动战斗|开始自动战斗|启用自动战斗)$"}},
         "action": "DoNothing"
     },
 

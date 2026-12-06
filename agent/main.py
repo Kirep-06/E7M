@@ -84,7 +84,12 @@ except ModuleNotFoundError as error:
     )
     sys.exit(1)
 
-import my_action
+import network_recovery
+import lucky_sprint_action
+import arena_npc_action
+import sanctuary_action
+import guild_action
+import daily_collect_action
 import secret_shop_action
 import hunt_action
 import altar_action

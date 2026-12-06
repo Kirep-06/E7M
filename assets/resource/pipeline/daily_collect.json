@@ -465,36 +465,6 @@
         },
         "action": "DoNothing"
     },
-    "OCR_DailyReputationDaily": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [0, 105, 1570, 800],
-                "expected": "^(日常|每日)(任务|声望|声誉)?$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_DailyReputationWeekly": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [0, 105, 1570, 800],
-                "expected": "^(每周|周常)(任务|声望|声誉)?$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_DailyReputationPhantom": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [0, 105, 1570, 800],
-                "expected": "^特务幻影队$"
-            }
-        },
-        "action": "DoNothing"
-    },
     "OCR_DailyReputationClaimAll": {
         "recognition": {
             "type": "OCR",

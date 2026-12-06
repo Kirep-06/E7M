@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
 from arena_pvp_action import ArenaPvpOptions, ArenaPvpSession
 from battle_common import BattleError, BattleStopped
-from my_action import KEY_BACK
+from agent_common import KEY_BACK
 from weak_net import ActionOutcome, OperationStatus, PendingOperation, RecoveryStatus
 
 

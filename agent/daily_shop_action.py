@@ -8,7 +8,8 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from my_action import _ControllerActionFailed, _NeedReenterHome, _NetGuard, _NetRecoveryFailed, _parse_param
+from agent_common import _ControllerActionFailed, _parse_param
+from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
 
 POLL_INTERVAL = 0.12
