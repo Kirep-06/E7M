@@ -30,10 +30,20 @@
     // 供 sanctuary_core 调用的识别节点。
     "OCR_SanctuaryLobbyEntry": {
         "recognition": {
-            "type": "OCR",
+            "type": "Or",
             "param": {
-                "roi": [24, 246, 148, 75],
-                "expected": "^[圣聖]\\s*域$"
+                "any_of": [
+                    "Find_HomeSanctuaryIcon",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [24, 246, 148, 75],
+                                "expected": "^[圣聖]\\s*域$"
+                            }
+                        }
+                    }
+                ]
             }
         },
         "action": "DoNothing"
