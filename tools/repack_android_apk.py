@@ -75,12 +75,15 @@ def copy_zip_entry(src: ZipFile, dst: ZipFile, info: ZipInfo) -> None:
     dst.NameToInfo[entry.filename] = entry
 
 
-def repack_apk(base_apk: Path, pi_zip: Path, out_apk: Path) -> None:
+def repack_apk(base_apk: Path, pi_zip: Path, out_apk: Path, abis: set[str] | None = None) -> None:
     out_apk.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".e7m-repack-", dir=out_apk.parent) as temp_dir:
         staged_apk = Path(temp_dir) / out_apk.name
         with ZipFile(base_apk, "r") as src, ZipFile(staged_apk, "w") as dst:
             for info in src.infolist():
+                parts = info.filename.split("/", 2)
+                if abis is not None and len(parts) == 3 and parts[0] == "lib" and parts[1] not in abis:
+                    continue
                 if info.filename != PI_ENTRY and not SIGNATURE_ENTRY.fullmatch(info.filename):
                     copy_zip_entry(src, dst, info)
             # Only entry records are copied, so the old APK Signing Block is omitted.
@@ -94,13 +97,14 @@ def main() -> None:
     parser.add_argument("--base-apk", required=True, type=Path, help="cached MaaFwApp APK")
     parser.add_argument("--bundle-dir", required=True, type=Path, help="prepared E7M bundle directory")
     parser.add_argument("--out-apk", required=True, type=Path, help="repacked output APK path")
+    parser.add_argument("--abis", nargs="+", help="retain native libraries only for these ABIs")
     args = parser.parse_args()
 
     args.out_apk.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".e7m-pi-", dir=args.out_apk.parent) as temp_dir:
         pi_zip = Path(temp_dir) / "pi.zip"
         build_pi_archive(args.bundle_dir, pi_zip)
-        repack_apk(args.base_apk, pi_zip, args.out_apk)
+        repack_apk(args.base_apk, pi_zip, args.out_apk, set(args.abis) if args.abis else None)
 
     print(f"[OK] Repacked {args.out_apk} from {args.base_apk.name}", flush=True)
 

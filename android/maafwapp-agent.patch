@@ -1,0 +1,108 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt b/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt
+@@ -3,8 +3,11 @@
+ import android.os.Build
+ import android.os.Process
+ import android.os.SystemClock
++import android.system.ErrnoException
++import android.system.Os
+ import com.aliothmoon.maafw.constant.ShellDirs
+ import com.aliothmoon.maafw.third.Ln
++import org.json.JSONObject
+ import java.io.File
+ import java.io.InputStream
+ import java.io.OutputStream
+@@ -40,6 +43,15 @@
+         val fingerprint = readAsset(FINGERPRINT_ASSET)?.trim()?.takeIf(String::isNotEmpty)
+             ?: throw AgentLaunchException("no agent runtime bundled (assets has no $FINGERPRINT_ASSET)")
+ 
++        val marker = File(ShellDirs.AGENT_DIR, MARKER_NAME)
++        val stamp = "v2:$fingerprint:$uid:"
++        val cached = runCatching { marker.readText() }.getOrNull()
++        val cachedAbi = supportedAbis.firstOrNull { cached == stamp + it }
++        if (cachedAbi != null) {
++            val target = File(ShellDirs.AGENT_DIR, cachedAbi)
++            if (runCatching { runtimeReady(target) }.getOrDefault(false)) return target
++        }
++
+         val abis = readArchiveAbis()
+         val abi = supportedAbis.firstOrNull(abis::contains)
+             ?: throw AgentLaunchException(
+@@ -47,25 +59,55 @@
+             )
+ 
+         val target = File(ShellDirs.AGENT_DIR, abi)
+-        val marker = File(ShellDirs.AGENT_DIR, MARKER_NAME)
+-        val stamp = "$fingerprint:$uid"
+-        if (target.isDirectory && marker.isFile && marker.readText().trim() == stamp) {
+-            return target
+-        }
+-
+-        // 顺序与 PiInstaller 一致：标记先失效，解包中途掉电时残留内容不会被当成完整的一份
+-        marker.delete()
+-        target.deleteRecursively()
+-        target.mkdirs()
++        check(!marker.exists() || marker.delete()) { "Cannot invalidate $marker" }
++        check(target.deleteRecursively() && target.mkdirs()) { "Cannot prepare $target" }
+         val startedAt = SystemClock.elapsedRealtime()
+         val count = unpack(abi, target)
+-        marker.parentFile?.mkdirs()
+-        marker.writeText(stamp)
++        restoreAliases(target)
++        check(runtimeReady(target)) { "Incomplete Agent runtime in $target" }
++        val pending = File(marker.parentFile, "$MARKER_NAME.tmp")
++        pending.writeText(stamp + abi)
++        Os.rename(pending.path, marker.path)
+         Ln.i(
+             "AgentInstaller: unpacked $abi runtime, $count files in " +
+                 "${SystemClock.elapsedRealtime() - startedAt}ms -> ${target.absolutePath}",
+         )
+         return target
++    }
++
++    private fun runtimeFile(root: File, relative: String): File {
++        require(relative.isNotEmpty() && relative.split('/').none { it.isEmpty() || it == "." || it == ".." })
++        val file = File(root, relative)
++        require(file.canonicalPath == root.canonicalPath + "/" + relative)
++        return file
++    }
++
++    private fun libraries(root: File): List<Pair<File, File>> {
++        val aliases = JSONObject(File(root, "library-aliases.json").readText())
++        return aliases.keys().asSequence().map { alias ->
++            runtimeFile(root, alias) to runtimeFile(root, aliases.getString(alias))
++        }.toList()
++    }
++
++    private fun runtimeReady(root: File): Boolean {
++        val python = File(root, "bin/python3")
++        return root.isDirectory && python.isFile && python.canExecute() &&
++            listOf("agent-core.json", "prefix/lib/libpython3.13.so", "site-packages/pure.zip", "site-packages/cv2.so")
++                .all { File(root, it).isFile } &&
++            libraries(root).all { (alias, source) -> source.isFile && alias.isFile && alias.length() == source.length() }
++    }
++
++    private fun restoreAliases(root: File) {
++        for ((alias, source) in libraries(root)) {
++            check(source.isFile && !alias.exists()) { "Invalid library alias $alias -> $source" }
++            alias.parentFile?.mkdirs()
++            try {
++                Os.link(source.path, alias.path)
++            } catch (error: ErrnoException) {
++                source.copyTo(alias)
++                alias.setExecutable(true, true)
++            }
++        }
+     }
+ 
+     /**
+@@ -88,7 +130,7 @@
+                     zip.closeEntry()
+                     continue
+                 }
+-                val outFile = File(dest, name.removePrefix(prefix))
++                val outFile = runtimeFile(dest, name.removePrefix(prefix))
+                 outFile.parentFile?.mkdirs()
+                 outFile.outputStream().use { output -> zip.copyTo(output, buffer) }
+                 // 逐个判哪些该可执行不如整棵树都给：漏标一个就要到 exec 那一刻才报错，

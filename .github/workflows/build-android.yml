@@ -72,7 +72,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.E7M_ANDROID_SHELL_CACHE }}
-          key: android-shell-v1-${{ env.MAAFWAPP_REVISION }}-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_TOOLS_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/maafwapp-*.patch', 'android/icon.png', 'android/pi-profile.yaml') }}
+          key: android-shell-arm64-v2-${{ env.MAAFWAPP_REVISION }}-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_TOOLS_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/slim_agent.py', 'android/maafwapp-*.patch', 'android/icon.png', 'android/pi-profile.yaml') }}
 
       - name: Check out MaaFwApp
         if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
@@ -164,8 +164,10 @@ jobs:
           if [[ "${{ inputs.require_signing }}" == "true" || "${{ steps.shell-cache.outputs.cache-hit }}" != "true" ]]; then
             python tools/check_android_contract.py --maafwapp-dir MaaFwApp
             git -C MaaFwApp apply "$GITHUB_WORKSPACE/android/maafwapp-build.patch" \
+              "$GITHUB_WORKSPACE/android/maafwapp-agent.patch" \
               "$GITHUB_WORKSPACE/android/maafwapp-resolution.patch" \
               "$GITHUB_WORKSPACE/android/maafwapp-hide-accessibility.patch"
+            echo 'build.releaseAbi=arm64-v8a' >> MaaFwApp/local.properties
           else
             python tools/check_android_contract.py
           fi
@@ -178,7 +180,7 @@ jobs:
           path: |
             ${{ env.E7M_ANDROID_AGENT_DIST }}
             ${{ env.E7M_ANDROID_DOWNLOADS }}
-          key: android-agent-v2-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py') }}
+          key: android-agent-arm64-v3-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/slim_agent.py') }}
 
       - name: Setup MaaFramework for Android
         if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
@@ -199,6 +201,7 @@ jobs:
           python "$GITHUB_WORKSPACE/android/build_opencv.py" --agent-dist "$E7M_ANDROID_AGENT_DIST" \
             --ndk "$ANDROID_HOME/ndk/$BUILD_NDK_VERSION" --cmake "$ANDROID_HOME/cmake/3.22.1/bin/cmake" \
             --download-dir "$E7M_ANDROID_DOWNLOADS"
+          python "$GITHUB_WORKSPACE/android/slim_agent.py" "$E7M_ANDROID_AGENT_DIST/arm64-v8a/bundle"
 
       - name: Save Android native runtime
         if: ${{ (inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true') && steps.agent-cache.outputs.cache-hit != 'true' }}
@@ -207,7 +210,7 @@ jobs:
           path: |
             ${{ env.E7M_ANDROID_AGENT_DIST }}
             ${{ env.E7M_ANDROID_DOWNLOADS }}
-          key: android-agent-v2-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py') }}
+          key: android-agent-arm64-v3-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/slim_agent.py') }}
 
       - name: Assemble Debug and Release
         if: ${{ inputs.require_signing || steps.shell-cache.outputs.cache-hit != 'true' }}
@@ -228,7 +231,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.E7M_ANDROID_SHELL_CACHE }}
-          key: android-shell-v1-${{ env.MAAFWAPP_REVISION }}-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_TOOLS_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/maafwapp-*.patch', 'android/icon.png', 'android/pi-profile.yaml') }}
+          key: android-shell-arm64-v2-${{ env.MAAFWAPP_REVISION }}-${{ env.MAAFW_VERSION }}-${{ env.AGENT_CORE_VERSION }}-${{ env.BUILD_TOOLS_VERSION }}-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('android/build_opencv.py', 'android/slim_agent.py', 'android/maafwapp-*.patch', 'android/icon.png', 'android/pi-profile.yaml') }}
 
       - name: Repack cached Debug and Release APKs
         if: ${{ !inputs.require_signing && steps.shell-cache.outputs.cache-hit == 'true' }}
@@ -266,7 +269,7 @@ jobs:
           python tools/repack_android_apk.py \
             --base-apk "$E7M_ANDROID_SHELL_CACHE/app-release-unsigned.apk" \
             --bundle-dir "$E7M_ANDROID_ASSETS" \
-            --out-apk "$work_dir/release-unaligned.apk"
+            --abis arm64-v8a --out-apk "$work_dir/release-unaligned.apk"
           "$build_tools/zipalign" -P 16 -f 4 "$work_dir/release-unaligned.apk" "$release_dir/app-release-unsigned.apk"
           "$build_tools/zipalign" -c -P 16 4 "$release_dir/app-release-unsigned.apk"
 
@@ -313,7 +316,9 @@ jobs:
           set -euo pipefail
           python tools/verify_android_apk.py \
             --aapt2 "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" \
-            MaaFwApp/app/build/outputs/apk/debug/*.apk \
+            MaaFwApp/app/build/outputs/apk/debug/*.apk
+          python tools/verify_android_apk.py --exact-abis arm64-v8a \
+            --aapt2 "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" \
             "$RUNNER_TEMP/e7m-release-apk/"*.apk
 
       - name: Upload Debug APK
