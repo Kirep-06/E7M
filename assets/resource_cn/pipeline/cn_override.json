@@ -15,7 +15,7 @@
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
-            "HomeFlag",
+            "ConfirmHomeSettled",
             "WaitStartTitle",
             "WaitAgreement"
         ],

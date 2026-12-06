@@ -45,7 +45,7 @@
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
-            "HomeFlag",
+            "ConfirmHomeSettled",
             "WaitStartTitle",
             "WaitAgreement",
             "LaunchGame"
@@ -68,7 +68,7 @@
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
-            "HomeFlag",
+            "ConfirmHomeSettled",
             "WaitStartTitle",
             "WaitAgreement"
         ],
@@ -146,7 +146,7 @@
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
-            "HomeFlag",
+            "ConfirmHomeSettled",
             "WaitStartTitle",
             "WaitAgreement"
         ],
@@ -313,7 +313,7 @@
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
-            "HomeFlag"
+            "ConfirmHomeSettled"
         ],
         "on_error": [
             "WaitHomeAfterLogin"
@@ -332,11 +332,35 @@
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
-            "HomeFlag",
+            "ConfirmHomeSettled",
             "RetryStartTitle",
             "RetryAgreement"
         ],
         "on_error": ["StartupHomeFailed"]
+    },
+
+    // 首次见到大厅后短暂复核（兜底进厅后延迟弹出的增益/签到/友情点弹窗），二次确认无遮挡才收尾。
+    "ConfirmHomeSettled": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["HomeFlag"]
+            }
+        },
+        "action": "DoNothing",
+        "post_delay": 550,
+        "rate_limit": 200,
+        "timeout": 10000,
+        "next": [
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]CloseAnnouncement",
+            "[JumpBack]CloseFriendPoints",
+            "[JumpBack]CloseCheckinReward",
+            "[JumpBack]CloseLobbyClickClose",
+            "HomeFlag"
+        ],
+        "on_error": ["WaitHomeAfterLogin"]
     },
     "RetryAgreement": {
         "recognition": {
