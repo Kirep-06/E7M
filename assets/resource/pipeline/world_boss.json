@@ -239,8 +239,8 @@
                             "type": "Or",
                             "param": {
                                 "any_of": [
-                                    "OCR_WorldBossClosed",
                                     "OCR_WorldBossChallenge",
+                                    "OCR_WorldBossClosed",
                                     "OCR_WorldBossExhausted",
                                     "OCR_WorldBossRemaining",
                                     "OCR_WorldBossSupportEntry",
@@ -298,8 +298,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": "OCR_WorldBossChallenge",
-                "roi_offset": [-220, -100, 440, 170],
+                "roi": [1555, 955, 115, 80],
                 "expected": "^(?:(?:剩余|可用|可挑战|可参战|可入场|已挑战|已参战|已完成|已使用)\\s*[:：]?\\s*)?[0-2]\\s*[/／]\\s*2$"
             }
         },
@@ -351,7 +350,7 @@
     "OCR_WorldBossChallenge": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [1500, 900, 420, 180], "expected": "^(选择队伍|挑战|开始挑战|入场|参战|准备战斗)$"}
+            "param": {"roi": [1685, 940, 200, 115], "expected": "^(选择队伍|挑战|开始挑战|入场|参战|准备战斗)$"}
         },
         "action": "DoNothing"
     },

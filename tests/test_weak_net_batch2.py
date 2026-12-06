@@ -4,6 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch, call
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agent'))
 import my_action as action
 from weak_net import FrameSession, OperationStatus
@@ -137,39 +139,55 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(990, 510), call(1530, 310), call(970, 635), call(980, 735),
         ])
 
-    def test_guild_confirms_support_and_closes_reward_popup(self):
+    def test_guild_closes_rewards_and_reuses_same_button_until_quota_is_full(self):
         guild, args, aid_page = self.prepare_guild_aid()
         aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援2个")
-        reward_popup = {
-            **aid_page,
-            "OCR_GuildRewardPopup": ((860, 250, 200, 40), "获得奖励"),
-            "OCR_GuildPopupConfirm": ((895, 771, 129, 39), "点击关闭"),
-        }
-        self.transitions[(1530, 310)] = lambda: (reward_popup, True)
+        quotas = iter((30, 200))
+
+        def show_reward():
+            quota = next(quotas)
+            return {
+                **aid_page,
+                "OCR_GuildAidSuccess": ((750, 250, 420, 40), f"成功支援，已获得下列的奖励。 (今日支援上限：{quota}/200)"),
+                "OCR_GuildAidRewardClose": ((897, 776, 126, 36), "点击关闭"),
+                "OCR_GuildAidConfirm": True,
+                "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认"),
+            }, True
+
+        self.transitions[(1530, 310)] = show_reward
 
         def close_reward():
             self.assertIsNone(guild._aid_pending)
             return aid_page, True
 
-        self.transitions[(959, 790)] = close_reward
+        self.transitions[(960, 794)] = close_reward
 
         self.assertTrue(guild.run(self.context, args))
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(990, 510), call(1530, 310), call(959, 790),
+            call(990, 510), call(1530, 310), call(960, 794), call(1530, 310), call(960, 794),
         ])
+        self.assertFalse(any(
+            node.startswith("OCR_Net") for (node, _), _ in self.context.run_recognition.call_args_list
+        ))
 
     def prepare_summon(self, covenant):
         self.home = {"Find_DailyHome": True, "OCR_DailySummonEntry": ((1650, 500, 80, 20), "召唤")}
         self.screen = self.home
         tab = {"OCR_DailyCovenantTab": ((120, 350, 80, 20), "圣约召唤")}
         self.transitions[(1690, 510)] = lambda: (tab, True)
+        for page in (tab, covenant):
+            page.setdefault("OCR_DailyCovenantTab", tab["OCR_DailyCovenantTab"])
         self.transitions[(160, 360)] = lambda: (covenant, True)
+        panel = patch.object(action.DailyCollectCore, "_summon_panel", return_value=np.zeros((2, 2), dtype=np.uint8))
+        panel.start()
+        self.addCleanup(panel.stop)
 
     def test_summon_requires_quota_and_button_in_the_same_frame(self):
         quota_only = {"OCR_DailyCovenantTitle": True, "OCR_DailyFreeQuota": True}
         button_only = {
             "OCR_DailyCovenantTitle": True,
+            "OCR_DailyCovenantTab": True,
             "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
         }
         self.prepare_summon(quota_only)
@@ -314,19 +332,16 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(130, 510), call(330, 410),
         ])
 
-    def test_mail_reentry_does_not_claim_again_when_inbox_is_empty(self):
+    def test_mail_does_not_reopen_inbox_when_claim_result_is_unknown_after_disconnect(self):
         self.home = {"Find_DailyHome": True}
         self.screen = self.home
-        mail_pages = iter([
-            {"OCR_DailyMailReady": True, "OCR_DailyMailClaimAll": ((1500, 900, 80, 20), "全部领取")},
-            {"OCR_DailyMailReady": True, "OCR_DailyMailEmpty": True},
-        ])
-        self.transitions[action.DailyCollectCore.MAIL_ICON] = lambda: (next(mail_pages), True)
+        inbox = {"OCR_DailyMailReady": True, "OCR_DailyMailClaimAll": ((1500, 900, 80, 20), "全部领取")}
+        self.transitions[action.DailyCollectCore.MAIL_ICON] = lambda: (inbox, True)
         self.transitions[(1540, 910)] = lambda: ({"disconnect": True}, True)
 
         self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_mail"))
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(*action.DailyCollectCore.MAIL_ICON), call(1540, 910), call(*action.DailyCollectCore.MAIL_ICON),
+            call(*action.DailyCollectCore.MAIL_ICON), call(1540, 910),
         ])
 
     def test_reputation_reentry_rechecks_tabs_after_disconnect(self):
@@ -335,15 +350,20 @@ class BatchTwoSafetyTests(unittest.TestCase):
         menu = {"OCR_DailyReputationEntry": ((1500, 450, 60, 20), "声望")}
         empty = {"OCR_DailyReputationPage": True}
         first = {**empty, "OCR_DailyReputationClaim": ((1300, 350, 60, 20), "领取")}
-        second = {**empty, "OCR_DailyReputationClaim": ((1300, 450, 60, 20), "领取")}
+        second = {**empty, "tab": 1, "OCR_DailyReputationClaim": ((1300, 450, 60, 20), "领取")}
         entries = iter([first, empty])
         self.transitions[action.DailyCollectCore.QUICK_MENU] = lambda: (menu, True)
         self.transitions[(1530, 415)] = lambda: (next(entries), True)
         self.transitions[(1330, 360)] = lambda: ({"disconnect": True}, True)
         self.transitions[action.DailyCollectCore.REPUTATION_ICON_TABS[1]] = lambda: (second, True)
-        self.transitions[(1330, 460)] = lambda: (empty, True)
+        self.transitions[(1330, 460)] = lambda: ({**empty, "tab": 1}, True)
+        for index, tab in enumerate(action.DailyCollectCore.REPUTATION_ICON_TABS[2:], start=2):
+            self.transitions[tab] = lambda index=index: ({**empty, "tab": index}, True)
 
-        self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_reputation"))
+        with patch.object(action.DailyCollectCore, "_reputation_panel", side_effect=lambda frame: np.full(
+            (2, 2), 10 * frame.image.get("tab", 0), dtype=np.uint8,
+        )):
+            self.assertTrue(self.run_daily(action.DailyCollectCore(), "do_reputation"))
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(*action.DailyCollectCore.QUICK_MENU), call(1530, 415), call(1330, 360),
             call(*action.DailyCollectCore.QUICK_MENU), call(1530, 415), call(85, 285),

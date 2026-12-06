@@ -437,6 +437,55 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 self.assertEqual(positions, [(15, 5), (25, 5), (55, 50)] if succeeds else [(15, 5), (25, 5)])
                 self.controller.post_click_key.assert_not_called()
 
+    def test_world_boss_retries_swallowed_challenge_after_returning_to_lobby(self):
+        lobby = {
+            "OCR_WorldBossLobbyTitle": True,
+            "OCR_WorldBossRemainingRatio": "1/2",
+            "OCR_WorldBossChallenge": (1690, 960, 150, 40),
+        }
+        support = {
+            "OCR_WorldBossLobbyTitle": True,
+            "OCR_WorldBossSupportTitle": True,
+            "OCR_WorldBossSupportApply": (1610, 970, 60, 30),
+        }
+        configure = {"OCR_WorldBossLobbyTitle": True, "OCR_WorldBossAutoConfigure": (160, 970, 60, 30)}
+        team = {"OCR_WorldBossStart": (1300, 970, 60, 30), "OCR_WorldBossTeamsReady": True}
+        full_lobby = {**lobby, "OCR_WorldBossRemainingRatio": "2/2"}
+        empty_lobby = {**lobby, "OCR_WorldBossRemainingRatio": "0/2"}
+        result = {"OCR_WorldBossResult": True, "OCR_WorldBossResultReturn": (1710, 970, 60, 30)}
+        self.image = full_lobby
+        self.transitions.update({
+            (1640, 985): (configure, True),
+            (190, 985): (team, True),
+            (1330, 985): (result, True),
+        })
+        challenge_times = []
+        returns = iter((lobby, empty_lobby))
+
+        def click(x, y):
+            if (x, y) == (1765, 980):
+                challenge_times.append(self.now)
+                if len(challenge_times) != 2:
+                    self.image = support
+            elif (x, y) == (1740, 985):
+                self.image = next(returns)
+            else:
+                return self.click(x, y)
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        self.controller.post_click.side_effect = click
+        with patch.object(world_boss_action, "recover_battle_network") as probe:
+            self.assertTrue(world_boss_action.WorldBossCore()._run_daily(self.context, max_battles=2))
+        probe.assert_not_called()
+        self.assertEqual(len(challenge_times), 3)
+        self.assertGreaterEqual(challenge_times[2] - challenge_times[1], 1.0)
+        self.assertEqual(self.controller.post_click.call_args_list.count(call(1330, 985)), 2)
+        forbidden = {"OCR_WorldBossRemaining", "OCR_WorldBossClosed", "OCR_WorldBossExhausted", "OCR_WorldBossSupportEntry"}
+        for (node, image), _ in self.context.run_recognition.call_args_list:
+            self.assertNotIn(node, forbidden)
+            if image is support or image is configure:
+                self.assertNotIn(node, {"OCR_WorldBossLobbyTitle", "OCR_WorldBossRemainingRatio", "OCR_WorldBossStaminaBlocked"})
+
 
 if __name__ == "__main__":
     unittest.main()

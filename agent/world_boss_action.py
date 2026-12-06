@@ -21,10 +21,10 @@ _RESULT_NODES = (
 )
 _CORE_PHASES = (
     ("OCR_WorldBossBattleGradeReward", "result"),
-    ("OCR_WorldBossLobby", "lobby"),
     ("OCR_WorldBossSupportTitle", "select_support"),
     ("OCR_WorldBossAutoConfigure", "configure"),
     ("OCR_WorldBossStart", "start"),
+    ("OCR_WorldBossLobby", "lobby"),
     ("OCR_WorldBossRewardPopup", "result"),
     ("OCR_WorldBossReturnConfirm", "result"),
     ("OCR_WorldBossResult", "result"),
@@ -32,16 +32,23 @@ _CORE_PHASES = (
     ("OCR_WorldBossSkip", "battle"),
 )
 _PHASE_NODES = {
-    "init": tuple(node for node, _ in _CORE_PHASES),
+    "init": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossSupportTitle", "OCR_WorldBossAutoConfigure",
+             "OCR_WorldBossStart", "OCR_WorldBossLobbyTitle", "OCR_WorldBossSkip", "OCR_WorldBossResult",
+             "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
     "lobby": ("OCR_WorldBossLobbyTitle",),
-    "open_support": ("OCR_WorldBossSupportTitle", "OCR_WorldBossLobbyTitle"),
-    "select_support": ("OCR_WorldBossSupportTitle", "OCR_WorldBossAutoConfigure"),
+    "open_support": ("OCR_WorldBossSupportTitle", "OCR_WorldBossAutoConfigure",
+                     "OCR_WorldBossStart", "OCR_WorldBossLobbyTitle"),
+    "select_support": ("OCR_WorldBossSupportTitle", "OCR_WorldBossAutoConfigure", "OCR_WorldBossStart"),
     "configure": ("OCR_WorldBossAutoConfigure", "OCR_WorldBossStart"),
     "start": ("OCR_WorldBossStart",),
-    "battle": ("OCR_WorldBossSkip", "OCR_WorldBossSkipConfirm", *_RESULT_NODES),
-    "skipped": ("OCR_WorldBossSkipConfirm", *_RESULT_NODES),
-    "battle_result": _RESULT_NODES,
-    "result": (*_RESULT_NODES, "OCR_WorldBossLobbyTitle"),
+    "battle": ("OCR_WorldBossSkip", "OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult",
+               "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
+    "skipped": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult", "OCR_WorldBossSkip",
+                "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
+    "battle_result": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult",
+                      "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
+    "result": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossResult", "OCR_WorldBossLobbyTitle",
+               "HomeFlag", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
 }
 
 
@@ -98,6 +105,14 @@ class _Frame:
 
 def _parse_remaining_count(frame: _Frame) -> int | None:
     """区分剩余次数与已用次数，未确认的数字不用于发起挑战。"""
+    ratio_text = frame.text("OCR_WorldBossRemainingRatio")
+    match = re.fullmatch(r"(?:(?:剩余|可用|可挑战|可参战|可入场|已挑战|已参战|已完成|已使用)\s*[:：]?\s*)?([0-2])\s*[/／]\s*2", ratio_text)
+    if match:
+        value = int(match[1])
+        return 2 - value if _USED_COUNT_RE.search(ratio_text) else value
+    if frame.visible("OCR_WorldBossZeroRemaining"):
+        return 0
+
     text = frame.text("OCR_WorldBossRemaining")
     match = re.search(r"([0-2])", text)
     if match:
@@ -107,13 +122,6 @@ def _parse_remaining_count(frame: _Frame) -> int | None:
         if _REMAINING_LABEL_RE.search(text):
             return value
 
-    if not frame.visible("OCR_WorldBossChallenge"):
-        return None
-    ratio_text = frame.text("OCR_WorldBossRemainingRatio")
-    match = re.search(r"([0-2])\s*[/／]\s*2", ratio_text)
-    if match:
-        value = int(match.group(1))
-        return 2 - value if _USED_COUNT_RE.search(ratio_text) else value
     return None
 
 
@@ -182,12 +190,20 @@ class WorldBossCore(CustomAction):
                 recheck_count = True
                 continue
 
-            lobby_title = current.visible("OCR_WorldBossLobbyTitle")
+            check_lobby = phase in ("init", "lobby", "open_support", "result") or pending_start is not None or recheck_count
+            on_team_page = (phase in ("init", "lobby", "open_support")
+                            or (check_lobby and current.visible("OCR_WorldBossLobbyTitle"))) and any(
+                current.visible(node) for node in (
+                    "OCR_WorldBossSupportTitle", "OCR_WorldBossAutoConfigure", "OCR_WorldBossStart",
+                )
+            )
+            lobby_title = (
+                check_lobby and not on_team_page and current.visible("OCR_WorldBossLobbyTitle")
+                and not current.visible("OCR_WorldBossBattleGradeReward") and not current.visible("OCR_WorldBossResult")
+            )
             remaining = None
-            if lobby_title:
+            if lobby_title and (phase != "result" or pending_start is not None or recheck_count):
                 remaining = _parse_remaining_count(current)
-                if remaining is None and current.visible("OCR_WorldBossZeroRemaining"):
-                    remaining = 0
                 if pending_start is not None or (recheck_count and count_unverified):
                     if count_before_start is None or remaining != count_before_start - 1:
                         if pending_start is not None:
@@ -211,19 +227,14 @@ class WorldBossCore(CustomAction):
                     phase = "lobby"
                     previous_remaining = None
 
-            if current.visible("OCR_WorldBossStaminaBlocked"):
-                if pending_start is not None and (recheck_count or pending_start.evidence.get("发送失败")):
-                    pending_start.evidence["界面"] = "体力不足或出现购买弹窗"
-                    print(pending_start.log())
-                    return False
-                print("[世界首领] 体力不足或出现购买弹窗")
-                return not recheck_count
-
             if phase == "init":
-                detected = self._detect_phase(context, current)
+                detected = "lobby" if remaining is not None else self._detect_phase(context, current)
                 if detected is None:
                     if current.visible("OCR_WorldBossClosed"):
                         print("[世界首领] 当前未开放或处于休息期，结束挑战")
+                        return not recheck_count
+                    if current.visible("OCR_WorldBossStaminaBlocked"):
+                        print("[世界首领] 体力不足或出现购买弹窗")
                         return not recheck_count
                     continue
                 phase = detected
@@ -232,8 +243,15 @@ class WorldBossCore(CustomAction):
                 deadline = time.monotonic() + _phase_timeout(phase)
 
             if pending_start is not None:
-                if not (current.visible("OCR_WorldBossSkip") or current.visible("OCR_WorldBossSkipConfirm")
-                        or self._find_result(context, current)):
+                if not (current.visible("OCR_WorldBossSkip") or self._find_result(context, current)
+                        or current.visible("OCR_WorldBossSkipConfirm")):
+                    if current.visible("OCR_WorldBossStaminaBlocked"):
+                        if recheck_count or pending_start.evidence.get("发送失败"):
+                            pending_start.evidence["界面"] = "体力不足或出现购买弹窗"
+                            print(pending_start.log())
+                            return False
+                        print("[世界首领] 体力不足或出现购买弹窗")
+                        return True
                     continue
                 pending_start.status = OperationStatus.CONFIRMED
                 started += 1
@@ -242,7 +260,7 @@ class WorldBossCore(CustomAction):
                 deadline = time.monotonic() + 120.0
 
             if phase in ("battle", "skipped", "battle_result", "result"):
-                result = self._find_result(context, current)
+                result = self._find_result(context, current, lobby=lobby_title)
                 if result:
                     if phase != "result":
                         phase = "result"
@@ -262,19 +280,26 @@ class WorldBossCore(CustomAction):
                     return not recheck_count
                 phase = "lobby"
                 deadline = time.monotonic() + 15.0
+                continue
 
             if recheck_count and phase not in ("battle", "skipped", "battle_result", "result"):
                 continue
-            lobby_visible = phase == "lobby" and lobby_title
-            if phase in ("lobby", "open_support") and current.visible("OCR_WorldBossClosed"):
-                print("[世界首领] 当前未开放或处于休息期，结束挑战")
-                return True
-            if phase in ("lobby", "open_support") and current.visible("OCR_WorldBossExhausted"):
+            in_lobby = phase in ("lobby", "open_support") and not on_team_page
+            if in_lobby and remaining == 0:
                 print("[世界首领] 当日挑战次数已用完，结束挑战")
                 return True
-            if lobby_visible and remaining == 0:
-                print("[世界首领] 当日挑战次数已用完，结束挑战")
-                return True
+            challenge = in_lobby and lobby_title and current.visible("OCR_WorldBossChallenge")
+            if in_lobby and not (challenge and remaining in (1, 2)):
+                if current.visible("OCR_WorldBossClosed"):
+                    print("[世界首领] 当前未开放或处于休息期，结束挑战")
+                    return True
+                if current.visible("OCR_WorldBossExhausted"):
+                    print("[世界首领] 当日挑战次数已用完，结束挑战")
+                    return True
+                if (not challenge and not current.visible("OCR_WorldBossSupportEntry")
+                        and current.visible("OCR_WorldBossStaminaBlocked")):
+                    print("[世界首领] 体力不足或出现购买弹窗")
+                    return True
 
             if phase in ("lobby", "open_support", "select_support", "configure"):
                 if current.visible("OCR_WorldBossSupportTitle"):
@@ -304,14 +329,16 @@ class WorldBossCore(CustomAction):
                     phase = "start"
                     deadline = time.monotonic() + 15.0
                 elif phase == "open_support":
-                    current.click("OCR_WorldBossSupportEntry")
+                    if challenge and remaining in (None, previous_remaining):
+                        current.click("OCR_WorldBossChallenge", retry_after=1.0, click_key="open_support")
+                    elif not challenge and (remaining is None or remaining == previous_remaining):
+                        current.click("OCR_WorldBossSupportEntry", retry_after=1.0, click_key="open_support")
                     continue
-                elif lobby_visible and remaining in (1, 2) and (
+                elif phase == "lobby" and lobby_title and remaining in (1, 2) and (
                     previous_remaining is None or remaining < previous_remaining
                 ):
-                    if current.click("OCR_WorldBossSupportEntry"):
-                        phase = "select_support"
-                    elif current.click("OCR_WorldBossChallenge"):
+                    entry = "OCR_WorldBossChallenge" if challenge else "OCR_WorldBossSupportEntry"
+                    if current.click(entry, retry_after=1.0, click_key="open_support"):
                         phase = "open_support"
                     if phase != "lobby":
                         previous_remaining = remaining
@@ -325,7 +352,15 @@ class WorldBossCore(CustomAction):
                 else:
                     continue
 
-            if phase == "start" and current.visible("OCR_WorldBossTeamsReady"):
+            if phase == "start" and current.visible("OCR_WorldBossStart"):
+                if (current.visible("OCR_WorldBossSupportTitle") or current.visible("OCR_WorldBossChallenge")
+                        or current.visible("OCR_WorldBossBattleGradeReward") or current.visible("OCR_WorldBossResult")):
+                    continue
+                if current.visible("OCR_WorldBossStaminaBlocked"):
+                    print("[世界首领] 体力不足或出现购买弹窗")
+                    return not recheck_count
+                if not current.visible("OCR_WorldBossTeamsReady"):
+                    continue
                 count_before_start = previous_remaining
                 operation = PendingOperation("世界首领开战", before=count_before_start, phase="等待挑战结果")
                 try:
@@ -364,13 +399,20 @@ class WorldBossCore(CustomAction):
         return None
 
     @staticmethod
-    def _find_result(context: Context, frame: _Frame) -> str | None:
-        for node in _RESULT_NODES:
+    def _find_result(context: Context, frame: _Frame, *, lobby=False) -> str | None:
+        grade = "OCR_WorldBossBattleGradeReward"
+        standard = "OCR_WorldBossResult"
+        if frame.visible(grade):
+            return grade
+        result = frame.visible(standard)
+        if not result and (lobby or frame.visible("OCR_WorldBossSkip")):
+            return None
+        for node in ("OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"):
             if context.tasker.stopping:
                 return None
             if frame.visible(node):
                 return node
-        return None
+        return standard if result else None
 
     @staticmethod
     def _settle_result(frame: _Frame, result: str) -> None:
