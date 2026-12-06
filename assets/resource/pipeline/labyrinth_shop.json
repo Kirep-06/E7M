@@ -68,7 +68,7 @@
                 "custom_action": "safe_return_home",
                 "custom_action_param": {
                     "fail_after_return": true,
-                    "blocked_nodes": ["Find_LabPauseIcon", "Find_LabBattleTurnBar", "Find_LabBuyDialogTitle", "Find_LabTeleportTitle"]
+                    "blocked_nodes": ["Find_LabPauseIcon", "Find_LabBattleHourglass", "Find_LabBuyDialogTitle", "Find_LabTeleportTitle"]
                 }
             }
         }
@@ -83,17 +83,6 @@
         "timeout": 10000
     },
 
-    "Find_LabBattleTurnBar": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [600, 948, 760, 132],
-                "template": "labyrinth_shop/battle_turn_bar.png",
-                "threshold": 0.8
-            }
-        },
-        "action": "DoNothing"
-    },
     "Find_LabBattleHourglass": {
         "recognition": {
             "type": "TemplateMatch",
@@ -110,7 +99,7 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [1640, 10, 100, 80],
-                "template": "labyrinth_shop/auto_battle_off.png",
+                "template": "arena/auto_battle_btn.png",
                 "threshold": 0.85
             }
         },
@@ -143,7 +132,7 @@
                     188
                 ],
                 "template": "labyrinth_shop/map_button.png",
-                "threshold": 0.3
+                "threshold": 0.75
             }
         },
         "action": "DoNothing"
@@ -239,7 +228,7 @@
                     140,
                     110
                 ],
-                "template": "labyrinth_shop/pause_icon.png",
+                "template": "battle/pause_icon.png",
                 "threshold": 0.8
             }
         },

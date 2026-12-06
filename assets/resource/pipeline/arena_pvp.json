@@ -58,7 +58,7 @@
         "action": "DoNothing"
     },
     "ArenaPvpRankClose": {
-        "recognition": {"type": "TemplateMatch", "param": {"roi": [550, 140, 850, 820], "template": ["arena/rank_close_btn.png"]}},
+        "recognition": {"type": "TemplateMatch", "param": {"roi": [680, 560, 560, 440], "template": ["arena/rank_close_btn.png"]}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpArenaTitle": {
@@ -152,11 +152,11 @@
         "action": "DoNothing"
     },
     "ArenaPvpEquipPopup": {
-        "recognition": {"type": "TemplateMatch", "param": {"roi": [560, 250, 800, 360], "template": ["arena/equip_tip_popup.png"]}},
+        "recognition": {"type": "OCR", "param": {"roi": [560, 250, 800, 360], "expected": ["未配戴装备的英雄"]}},
         "action": "DoNothing"
     },
     "ArenaPvpEquipContinue": {
-        "recognition": {"type": "TemplateMatch", "param": {"roi": [1120, 740, 330, 180], "template": ["arena/equip_tip_confirm.png"], "threshold": 0.78}},
+        "recognition": {"type": "TemplateMatch", "param": {"roi": [1120, 740, 330, 180], "template": ["arena/equip_tip_dont_show.png"], "threshold": 0.78}},
         "action": "DoNothing"
     },
     "OCR_ArenaPvpOutcome": {

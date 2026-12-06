@@ -118,7 +118,7 @@
     },
 
     "Find_BattleFieldIcon": {
-        "recognition": {"type": "TemplateMatch", "param": {"roi": [0, 0, 1920, 360], "template": ["arena/in_battle_icon.png"]}},
+        "recognition": {"type": "TemplateMatch", "param": {"roi": [760, 0, 400, 240], "template": ["arena/in_battle_icon.png"]}},
         "action": "DoNothing"
     },
 

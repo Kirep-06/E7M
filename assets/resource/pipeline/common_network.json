@@ -118,8 +118,9 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
+                "roi": [100, 0, 1720, 420],
                 "template": ["login/LoginAnnouncement.png"],
-                "threshold": 0.6
+                "threshold": 0.78
             }
         },
         "action": "DoNothing"
@@ -128,6 +129,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
+                "roi": [1200, 0, 720, 420],
                 "template": ["login/LoginCancel.png"]
             }
         },
@@ -137,7 +139,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "roi": [0, 500, 1920, 580],
+                "roi": [200, 520, 1520, 500],
                 "template": ["login/AgreementCheckbox.png"]
             }
         },

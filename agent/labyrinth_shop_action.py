@@ -306,7 +306,7 @@ class LabyrinthShop(CustomAction):
                         if net == 'handled':
                             last_matched = time.monotonic()
                     continue
-                if f.box('Find_LabBattleHourglass') or f.box('Find_LabBattleTurnBar'):
+                if f.box('Find_LabBattleHourglass'):
                     last_matched = now
                     w_seen_at = 0.0
                     # 战斗期间刷新动作计时，避免清怪刚结束回到走廊就误触发左箭头兜底长按。
@@ -416,7 +416,7 @@ class LabyrinthShop(CustomAction):
             if f.pause_title():
                 self.fail('意外进入暂停菜单')
                 break
-            if f.box('Find_LabBattleTurnBar'):
+            if f.box('Find_LabBattleHourglass'):
                 self.fail('遇到真实战斗')
                 break
             if f.box('OCR_LabMapClose'):
@@ -778,7 +778,7 @@ class LabyrinthShop(CustomAction):
                     self.entered = False
                     state, action = 'back_nav', lambda: self.context.tasker.controller.post_click_key(4).wait()
                 elif (now - giveup_at > 2.0) and (
-                    f.box('Find_LabMoraleSmiley') or f.box('OCR_LabMerchant') or f.box('Find_LabBattleHourglass') or f.box('Find_LabBattleTurnBar')
+                    f.box('Find_LabMoraleSmiley') or f.box('OCR_LabMerchant') or f.box('Find_LabBattleHourglass')
                 ):
                     box = f.box('Find_LabPauseIcon')
                     if box:
