@@ -7,7 +7,7 @@ from maa.context import Context
 
 from auto_battle import AutoBattleGuard
 from my_action import KEY_BACK, NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
-from weak_net import FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
+from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
 
 class BattleError(RuntimeError):
@@ -587,6 +587,8 @@ class RepeatedBattle:
                         self._collect_pet_stop_count(pet_limit, "体力不足，停止连刷")
                     raise BattleStopped("体力不足，停止连刷")
                 entered_battle = self._refill(image, launch_node, before_stamina)
+                if entered_battle is None:
+                    continue
                 refilled = True
                 resume_launch = not entered_battle
                 if entered_battle:
@@ -699,44 +701,70 @@ class RepeatedBattle:
 
     def _refill(self, image, launch_node, before_stamina=None):
         suffix = "Leif" if self.options.refill_mode == "leif" else "Skystone"
+        other = "Skystone" if suffix == "Leif" else "Leif"
         before_stamina = self._read_stamina(image) or before_stamina
         currency_label = "生命之叶|叶子" if suffix == "Leif" else "天空石"
         balance_pattern = rf"^(?:持有|剩余)\s*(?:{currency_label})\s*[:：]?\s*\d{{1,7}}$"
-        entry = self.ui.recognize(f"OCR_BattleRefill{suffix}", image)
+        entry_node = f"OCR_BattleRefill{suffix}"
+        entry = self.ui.recognize(entry_node, image)
         if entry is None or entry.box is None:
             self.ui.click("OCR_BattlePopupCancel", image)
             raise BattleStopped("找不到指定货币的补体入口")
+        def recheck_entry(frame):
+            if (not self.ui.recognize("OCR_BattleStaminaPopup", frame)
+                    or self.ui.recognize("OCR_BattleSpendDialog", frame)):
+                return None
+            result = self.ui.recognize(entry_node, frame)
+            if result and self._refill_label(result) == self._refill_label(entry):
+                return result.box
+
+        outcome = self.ui.screen.dispatch_box(image, entry.box, reverify=recheck_entry)
+        if outcome is ActionOutcome.DEFERRED:
+            return None
         operation = PendingOperation("补体", currency=self.options.refill_mode,
                                      before={"体力": before_stamina}, phase="等待补体确认弹窗")
-        self.ui.pending = operation
-        try:
-            self.ui.screen.click_box(image, entry.box)
-        except BattleError as error:
-            operation.evidence["发送失败"] = str(error)
-            raise BattleError("补体入口发送失败，交易未决") from error
+        if outcome is ActionOutcome.UNCERTAIN:
+            self.ui.pending = operation
+            operation.evidence["入口发送结果"] = "未知"
 
         self.ui.sleep(0.8)
         for check in self.ui.frames(12):
             if not self.ui.recognize("OCR_BattleSpendDialog", check):
                 continue
-            other = "Skystone" if suffix == "Leif" else "Leif"
+            self.ui.pending = None
             if self.ui.recognize(f"OCR_BattleMention{other}", check):
                 raise BattleError("补体确认弹窗含有其他货币")
-            if not self.ui.recognize(f"OCR_BattleSpend{suffix}", check):
+            spend = self.ui.recognize(f"OCR_BattleSpend{suffix}", check)
+            if not spend:
                 continue
             button = self.ui.recognize("OCR_BattlePopupConfirm", check)
             if button is None or button.box is None:
                 continue
             balance = self._battle_ocr(check, [485, 350, 950, 435], balance_pattern)
             operation.before = {"体力": self._read_stamina(check) or before_stamina, "余额": balance}
+            def recheck_confirm(frame):
+                if (not self.ui.recognize("OCR_BattleSpendDialog", frame)
+                        or self.ui.recognize(f"OCR_BattleMention{other}", frame)):
+                    return None
+                latest = self.ui.recognize(f"OCR_BattleSpend{suffix}", frame)
+                if not latest or self._refill_label(latest) != self._refill_label(spend):
+                    return None
+                confirm = self.ui.recognize("OCR_BattlePopupConfirm", frame)
+                return confirm.box if confirm else None
+
+            outcome = self.ui.screen.dispatch_box(check, button.box, reverify=recheck_confirm)
+            if outcome is ActionOutcome.DEFERRED:
+                return None
             operation.phase = "等待补体结果"
-            try:
-                self.ui.screen.click_box(check, button.box)
-            except BattleError as error:
-                operation.evidence["发送失败"] = str(error)
-                raise BattleError("补体确认发送失败，交易未决") from error
+            self.ui.pending = operation
+            if outcome is ActionOutcome.UNCERTAIN:
+                operation.evidence["发送失败"] = "补体确认发送结果未知"
             return self._verify_refill(launch_node, operation, balance_pattern)
         raise BattleError("未能同时核实授权币种与补体确认按钮")
+
+    @staticmethod
+    def _refill_label(result):
+        return re.sub(r"\s+", "", getattr(result.best_result, "text", ""))
 
     def _verify_refill(self, launch_node, operation, balance_pattern):
         clear_frames = 0

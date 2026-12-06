@@ -194,6 +194,31 @@ class BatchTwoSafetyTests(unittest.TestCase):
             call(990, 510), call(1530, 310), call(970, 635), call(980, 735),
         ])
 
+    def test_stale_guild_donation_confirm_defers_on_paid_overlay(self):
+        guild, _, page = self.prepare_guild_aid()
+        guild._frames = FrameSession(self.context, action._ControllerActionFailed)
+        self.screen = page
+        box = page["OCR_GuildAidSupport"][0]
+        dialog = {"OCR_GuildAidConfirm": ((800, 250, 100, 30), "确认捐赠"),
+                  "OCR_GuildAidSubmit": ((950, 620, 40, 30), "确认")}
+        overlay = dialog | {"cost": True}
+        self.transitions[(1530, 310)] = lambda: (dialog, True)
+
+        def recognize(node, image, override=None):
+            if override:
+                self.assertEqual(node, "OCR_GuildAidConfirm")
+                return self.recognize(node, image) if image.get("cost") else None
+            if node == "OCR_GuildAidSubmit" and image is dialog:
+                self.sleep(1.0)
+                self.screen = overlay
+            return self.recognize(node, image)
+
+        self.context.run_recognition.side_effect = recognize
+        self.assertEqual(guild._send_aid(self.context, guild._frames.capture(), box, "捐赠", None),
+                         ("deferred", None))
+        self.controller.post_click.assert_called_once_with(1530, 310)
+        self.assertIsNone(guild._aid_pending)
+
     def test_guild_closes_rewards_and_reuses_same_button_until_quota_is_full(self):
         guild, args, aid_page = self.prepare_guild_aid()
         aid_page["OCR_GuildAidSupport"] = ((1500, 300, 60, 20), "支援2个")
@@ -334,6 +359,32 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertIs(daily._summon_pending.status, OperationStatus.UNCERTAIN)
         self.assertIs(self.screen, cost)
         self.assertEqual(self.controller.post_click.call_count, 3)
+
+    def test_stale_free_summon_confirmation_rejects_paid_prompt(self):
+        self.prepare_summon({
+            "OCR_DailyFreeQuota": True,
+            "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
+        })
+        prompt = {"OCR_DailyFreeSummonPrompt": True, "OCR_DailyDialogConfirm": ((1100, 620, 80, 20), "确认")}
+        self.transitions[(1240, 970)] = lambda: (prompt, True)
+        paid = prompt | {"OCR_DailySummonCost": True}
+
+        def recognize(node, image):
+            if node == "OCR_DailyDialogConfirm" and image is prompt:
+                self.sleep(1.0)
+                self.screen = paid
+            return self.recognize(node, image)
+
+        self.context.run_recognition.side_effect = recognize
+        daily = action.DailyCollectCore()
+        daily._frames = FrameSession(self.context, action._ControllerActionFailed)
+        daily._summon_pending = None
+        daily._net_guard = action._NetGuard()
+        self.assertIn("无法复核免费确认", daily._free_summon(self.context)[0])
+        self.assertIsNone(daily._summon_pending)
+        self.assertEqual(self.controller.post_click.call_args_list, [
+            call(1690, 510), call(160, 360), call(1240, 970),
+        ])
 
     def prepare_sanctuary(self):
         sanctuary = action.SanctuaryCore()

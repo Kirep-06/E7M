@@ -157,10 +157,11 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
     def test_refill_confirmation_failure_is_uncertain(self):
         battle = self.setup_refill(False, {})
-        with self.assertRaisesRegex(BattleError, "发送失败"):
+        with self.assertRaisesRegex(BattleError, "缺少可核实"):
             battle._refill(self.ui.frame(), "Start")
         self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
         self.assertEqual(self.ui.pending.currency, "leif")
+        self.assertIn("发送失败", self.ui.pending.evidence)
         self.assertFalse(self.ui.return_home())
         self.assertEqual(self.controller.post_click.call_count, 2)
         self.controller.post_click_key.assert_not_called()
@@ -185,6 +186,55 @@ class BattleWeakNetworkTests(unittest.TestCase):
         with self.assertRaisesRegex(BattleError, "其他货币"):
             battle._refill(self.ui.frame(), "Start")
         self.controller.post_click.assert_called_once_with(15, 5)
+
+    def test_slow_refill_rechecks_latest_prompt_and_uses_its_button(self):
+        after = {"Start": True, "readings": ("85/150",)}
+        battle = self.setup_refill(False, after)
+        original = self.transitions[(15, 5)][0]
+        latest = original | {"OCR_BattlePopupConfirm": (40, 0, 10, 10)}
+        self.transitions[(45, 5)] = (after, False)
+        ocr = battle._battle_ocr
+
+        def read(frame, roi, expected):
+            if frame.image is original and roi == [485, 350, 950, 435]:
+                self.advance(1.0)
+                self.image = latest
+            return ocr(frame, roi, expected)
+
+        recognize = self.context.run_recognition.side_effect
+
+        def slow_recognition(node, image, override=None):
+            if image is latest and node == "OCR_BattleSpendLeif":
+                self.advance(1.0)
+            return recognize(node, image, override)
+
+        self.context.run_recognition.side_effect = slow_recognition
+        with patch.object(battle, "_battle_ocr", side_effect=read):
+            self.assertIs(battle._refill(self.ui.frame(), "Start"), False)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(15, 5), call(45, 5)])
+        self.assertIsNone(self.ui.pending)
+
+    def test_stale_refill_rejects_disappeared_or_changed_currency_prompt(self):
+        for other_currency in (False, True):
+            with self.subTest(other_currency=other_currency):
+                self.controller.post_click.reset_mock()
+                battle = self.setup_refill(True, {})
+                original = self.transitions[(15, 5)][0]
+                latest = (original | {"OCR_BattleMentionSkystone": True}) if other_currency else {
+                    "OCR_BattlePopupConfirm": (40, 0, 10, 10),
+                }
+                ocr = battle._battle_ocr
+
+                def read(frame, roi, expected):
+                    if frame.image is original and roi == [485, 350, 950, 435]:
+                        self.advance(1.0)
+                        self.image = latest
+                    return ocr(frame, roi, expected)
+
+                with patch.object(battle, "_battle_ocr", side_effect=read):
+                    self.assertIsNone(battle._refill(self.ui.frame(), "Start"))
+                self.assertIsNone(self.ui.pending)
+                self.controller.post_click.assert_called_once_with(15, 5)
 
     def test_launch_with_debit_but_no_battle_cannot_be_replayed(self):
         start = "OCR_HuntStartButton"

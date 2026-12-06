@@ -15,7 +15,7 @@ from my_action import (
     _dismiss_daily_reward,
     _parse_param,
 )
-from weak_net import FrameSession, OperationStatus, PendingOperation
+from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
 
 
 HOME = "PetDailyHome"
@@ -108,12 +108,72 @@ class _PetDailyRun:
             if self.pending is not None:
                 print(self.pending.log())
 
-    def _send_free(self, frame, box, target):
+    def _send_free(self, frame, box, target, reverify):
         if self._pending_disconnect(frame):
             raise _NetRecoveryFailed("免费确认前出现断线提示")
-        self.pending = PendingOperation(target, target=tuple(box), currency="免费次数", quantity=1, phase="免费确认")
-        self.screen.click_box(frame, box)
-        self.pending.phase = "等待画面核对"
+        outcome = self.screen.dispatch_box(frame, box, reverify=reverify)
+        if outcome is ActionOutcome.DEFERRED:
+            return False
+        self.pending = PendingOperation(
+            target, target=tuple(box), currency="免费次数", quantity=1, phase="等待画面核对",
+        )
+        return True
+
+    def _free_adopt_result(self, frame):
+        result = self.screen.recognize(frame, FREE_ADOPT)
+        if result and result.hit and result.box is not None:
+            label = str(getattr(result.best_result, "text", "") or "").strip()
+            if _PAID_TEXT_RE.search(label):
+                raise _PaidOption("领养按钮显示付费文案，保留现场")
+            if "免费" in label and not _ZERO_COUNT_RE.search(label):
+                return result
+        elif self._text_result(frame, FREE_ADOPT, _PAID_TEXT_RE.pattern):
+            raise _PaidOption("领养按钮显示付费文案，保留现场")
+
+    def _care_has_cost(self, frame):
+        return (
+            self.screen.visible(frame, CARE_STIGMA_COST)
+            or self._text_result(frame, CARE_STIGMA_COST, r"^\s*[1-9１-９][0-9０-９]*\s*$")
+            or self._text_result(frame, CARE_CONFIRM, r"天空石|宠物玩具|雌蕊圣叶|消耗|购买")
+        )
+
+    def _care_free_result(self, frame):
+        return self._text_result(frame, CARE_CONFIRM, r"^(免费|免费\s*照顾|照顾\s*[（(]?免费[）)]?)$")
+
+    def _recheck_free(self, frame, *, care):
+        if (self.screen.visible(frame, COST) or self._pending_disconnect(frame)
+                or self.screen.visible(frame, FULL)
+                or self._text_result(frame, COST, r"天空石|领养券|宠物玩具|雌蕊圣叶|消耗|付费")):
+            return None
+        if care:
+            if (not self.screen.visible(frame, CARE_MODAL) or self.screen.visible(frame, CARE_USED)
+                    or self._care_has_cost(frame)):
+                return None
+            result = self._care_free_result(frame)
+        else:
+            if (not self.screen.visible(frame, ADOPT_PAGE) or self.screen.visible(frame, ADOPT_USED)
+                    or self.screen.visible(frame, CARE_MODAL)):
+                return None
+            try:
+                result = self._free_adopt_result(frame)
+            except _PaidOption:
+                return None
+        return result.box if result else None
+
+    def _dispatch_entry(self, frame, source, node):
+        def recheck(fresh):
+            if (self.screen.visible(fresh, COST) or self._pending_disconnect(fresh)
+                    or self.screen.visible(fresh, FULL) or self.screen.visible(fresh, CARE_MODAL)
+                    or not self.screen.visible(fresh, source)
+                    or (node == CARE_ENTRY and self.screen.visible(fresh, AFFINITY_MAX))):
+                return None
+            result = self.screen.recognize(fresh, node)
+            return result.box if result and result.hit else None
+
+        result = self.screen.recognize(frame, node)
+        if not result or not result.hit or result.box is None:
+            return False
+        return self.screen.dispatch_box(frame, result.box, reverify=recheck) is not ActionOutcome.DEFERRED
 
     def _confirm(self):
         self.pending.status = OperationStatus.CONFIRMED
@@ -379,9 +439,9 @@ class _PetDailyRun:
         deadline = now + 7.0
         miss_since = now
         entry_clicks = 0
-        next_entry = 0.0
         reached_page = False
         missed_free_frames = 0
+        last_entry = float("-inf")
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._take_handover(check_cost=True)
             if frame is None:
@@ -396,26 +456,23 @@ class _PetDailyRun:
                 miss_since = time.monotonic()
                 if self.screen.visible(frame, ADOPT_USED):
                     return True, "今日免费领养次数已用尽，跳过"
-                result = self.screen.recognize(frame, FREE_ADOPT)
-                if result and result.hit and result.box is not None:
-                    label = str(getattr(result.best_result, "text", "") or "").strip()
-                    if _PAID_TEXT_RE.search(label):
-                        raise _PaidOption("领养按钮显示付费文案，保留现场")
-                    if "免费" in label and not _ZERO_COUNT_RE.search(label):
-                        self._send_free(frame, result.box, "免费领养")
+                result = self._free_adopt_result(frame)
+                if result:
+                    if self._send_free(frame, result.box, "免费领养",
+                                       lambda fresh: self._recheck_free(fresh, care=False)):
                         return self._finish_adopt(context)
-                elif self._text_result(frame, FREE_ADOPT, _PAID_TEXT_RE.pattern):
-                    raise _PaidOption("领养按钮显示付费文案，保留现场")
-                missed_free_frames += 1
+                    return False, "当前画面无法复核免费领养"
+                else:
+                    missed_free_frames += 1
                 if missed_free_frames >= 2 and not self.screen.visible(frame, FREE_ADOPT_BUBBLE):
                     return True, "未识别到可用的免费领养按钮，跳过"
-            elif (not reached_page and entry_clicks < _CLICK_LIMIT and time.monotonic() >= next_entry
+            elif (not reached_page and entry_clicks < _CLICK_LIMIT
+                    and frame.captured_at - last_entry >= _ENTRY_COOLDOWN
                     and self.screen.visible(frame, HOUSE)):
-                if self.screen.click_node(frame, ADOPT_ENTRY):
+                if self._dispatch_entry(frame, HOUSE, ADOPT_ENTRY):
                     entry_clicks += 1
-                    now = time.monotonic()
-                    next_entry = now + _ENTRY_COOLDOWN
-                    miss_since = now
+                    last_entry = self.screen.clock()
+                    miss_since = last_entry
             elif self._check_network_on_miss(frame, miss_since):
                 miss_since = time.monotonic()
             time.sleep(_POLL_INTERVAL)
@@ -427,7 +484,7 @@ class _PetDailyRun:
         result_box = None
         result_patch = None
         close_clicks = 0
-        next_close = 0.0
+        last_close = float("-inf")
         while time.monotonic() < deadline and not context.tasker.stopping:
             if not result_seen:
                 frame = self._capture()
@@ -447,7 +504,7 @@ class _PetDailyRun:
                         result_box = result.box
                     if self.screen.click_node(frame, CLOSE):
                         close_clicks = 1
-                        next_close = time.monotonic() + _CLOSE_COOLDOWN
+                        last_close = self.screen.clock()
                         continue
             else:
                 frame = self.screen.capture()
@@ -455,7 +512,7 @@ class _PetDailyRun:
                     if (result_patch is not None and result_patch.size
                             and _find_patch(frame.image, result_box, result_patch, margin=24) is None):
                         return True, "免费领养完成"
-                    if time.monotonic() >= next_close:
+                    if frame.captured_at - last_close >= _CLOSE_COOLDOWN:
                         if self.screen.visible(frame, COST):
                             raise _PaidOption("检测到付费提示，保留现场")
                         if self._pending_disconnect(frame) or self.screen.visible(frame, FULL):
@@ -466,7 +523,7 @@ class _PetDailyRun:
                             break
                         if self.screen.click_node(frame, CLOSE):
                             close_clicks += 1
-                            next_close = time.monotonic() + _CLOSE_COOLDOWN
+                            last_close = self.screen.clock()
                             continue
             time.sleep(_POLL_INTERVAL)
         if result_seen:
@@ -499,11 +556,10 @@ class _PetDailyRun:
                 if frame is not None and self.screen.visible(frame, PET_DETAIL):
                     break
             if frame is not None and self.screen.visible(frame, PET_DETAIL) and not self.screen.visible(frame, AFFINITY_MAX):
-                if self.screen.click_node(frame, CARE_ENTRY):
-                    now = time.monotonic()
-                    next_care = now + _ENTRY_COOLDOWN
-                    miss_since = now
-                    deadline = next_care + 2.0
+                if self._dispatch_entry(frame, PET_DETAIL, CARE_ENTRY):
+                    last_care = self.screen.clock()
+                    miss_since = last_care
+                    deadline = last_care + _ENTRY_COOLDOWN + 2.0
                     care_clicks = 1
                     while time.monotonic() < deadline and not context.tasker.stopping:
                         frame = self._capture(check_cost=True)
@@ -512,14 +568,13 @@ class _PetDailyRun:
                             continue
                         if self.screen.visible(frame, CARE_MODAL):
                             return frame
-                        if (care_clicks < _CLICK_LIMIT and time.monotonic() >= next_care
+                        if (care_clicks < _CLICK_LIMIT and frame.captured_at - last_care >= _ENTRY_COOLDOWN
                                 and self.screen.visible(frame, PET_DETAIL)
                                 and not self.screen.visible(frame, AFFINITY_MAX)
-                                and self.screen.click_node(frame, CARE_ENTRY)):
+                                and self._dispatch_entry(frame, PET_DETAIL, CARE_ENTRY)):
                             care_clicks += 1
-                            now = time.monotonic()
-                            next_care = now + _ENTRY_COOLDOWN
-                            miss_since = now
+                            last_care = self.screen.clock()
+                            miss_since = last_care
                             continue
                         if self._check_network_on_miss(frame, miss_since):
                             miss_since = time.monotonic()
@@ -535,19 +590,17 @@ class _PetDailyRun:
         deadline = time.monotonic() + 4.0
         while time.monotonic() < deadline and not context.tasker.stopping:
             if frame is not None and self.screen.visible(frame, CARE_MODAL):
-                if (
-                    self.screen.visible(frame, CARE_STIGMA_COST)
-                    or self._text_result(frame, CARE_STIGMA_COST, r"^\s*[1-9１-９][0-9０-９]*\s*$")
-                    or self._text_result(frame, CARE_CONFIRM, r"天空石|宠物玩具|雌蕊圣叶|消耗|购买")
-                ):
+                if self._care_has_cost(frame):
                     raise _PaidOption("照顾弹窗显示消耗，保留现场")
                 if self.screen.visible(frame, CARE_USED):
                     self.screen.click_node(frame, CANCEL)
                     return True, "今日照顾次数已用尽，跳过"
-                free = self._text_result(frame, CARE_CONFIRM, r"^(免费|免费\s*照顾|照顾\s*[（(]?免费[）)]?)$")
+                free = self._care_free_result(frame)
                 if free is not None and free.box is not None:
-                    self._send_free(frame, free.box, "免费照顾")
-                    return self._finish_care(context)
+                    if self._send_free(frame, free.box, "免费照顾",
+                                       lambda fresh: self._recheck_free(fresh, care=True)):
+                        return self._finish_care(context)
+                    return False, "当前画面无法复核免费照顾"
             time.sleep(_POLL_INTERVAL)
             frame = self._capture(check_cost=True)
         return False, "未能确认免费照顾按钮"

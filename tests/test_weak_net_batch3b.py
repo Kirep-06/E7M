@@ -35,6 +35,12 @@ class Batch3BTests(unittest.TestCase):
     def advance(self, seconds):
         self.now += seconds
 
+    def labyrinth_frame(self):
+        from labyrinth_shop_action import Frame
+
+        screen = FrameSession(self.context, _ControllerActionFailed)
+        return Frame(screen, screen.capture())
+
     @staticmethod
     def recognize(node, image, override=None):
         value = image.get(node)
@@ -98,6 +104,110 @@ class Batch3BTests(unittest.TestCase):
                 self.assertIs(run.pending.status, OperationStatus.UNCERTAIN)
                 self.controller.post_click.assert_called_once_with(1045, 805)
                 home.assert_not_called()
+
+    def test_paid_shop_slow_price_ocr_revalidates_item_currency_and_button(self):
+        title = ("购买商品", (800, 170, 100, 20))
+        currency = ("", (950, 800, 10, 10))
+        for change in ("same", "gone", "other_currency"):
+            with self.subTest(change=change):
+                self.controller.post_click.reset_mock()
+                original = {
+                    "OCR_DailyShopDialogTitle": title,
+                    "Find_DailyShopFriendshipCurrency": currency,
+                    "button_x": 1040,
+                }
+                latest = original | {"button_x": 1080}
+                if change == "gone":
+                    latest.pop("OCR_DailyShopDialogTitle")
+                elif change == "other_currency":
+                    latest["Find_DailyShopConquestCurrency"] = currency
+                self.image = original
+                self.transitions[(1085, 805)] = ({}, True)
+                run = shop._DailyShopRun(self.context)
+                original_words = shop._ShopFrame.words
+
+                def words(frame, name, roi=None):
+                    image = frame.frame.image
+                    if name == "DialogItem":
+                        return [(shop.ENERGY, (0, 0, 10, 10)), ("剩余可购买次数1次", (0, 0, 10, 10))]
+                    if name == "Buttons" and "button_x" in image:
+                        return [("取消", (850, 800, 10, 10)), ("购买", (image["button_x"], 800, 10, 10))]
+                    if name == "Price":
+                        if image is original:
+                            self.image = latest
+                        self.advance(1.0)
+                        return [("100", (1000, 800, 10, 10))]
+                    return original_words(frame, name, roi)
+
+                with patch.object(shop._ShopFrame, "words", words):
+                    result = run._confirm_purchase("Friendship", shop.ENERGY, 1, 1, 100, 200)
+                if change == "same":
+                    self.assertTrue(result)
+                    self.assertIsNotNone(run.pending)
+                    self.controller.post_click.assert_called_once_with(1085, 805)
+                else:
+                    self.assertIsNone(result)
+                    self.assertIsNone(run.pending)
+                    self.controller.post_click.assert_not_called()
+
+    def test_daily_shop_back_retry_uses_capture_time_and_post_click_clock(self):
+        run = shop._DailyShopRun(self.context)
+        clicks_at = []
+        box = (0, 0, 10, 10)
+
+        def click(x, y):
+            clicks_at.append(self.now)
+            self.advance(0.6)
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        def back(frame):
+            if frame.frame.image == "early":
+                self.advance(0.8)
+            return None if frame.frame.image == "home" else box
+
+        def back_frames(*args):
+            for timestamp, page in ((100, "shop"), (101.1, "early"), (102, "shop"), (103, "home")):
+                self.now = timestamp
+                self.image = page
+                yield shop._ShopFrame(run.screen, run.screen.capture())
+
+        self.controller.post_click.side_effect = click
+        with patch.object(shop, "_frames", back_frames), \
+                patch.object(shop._ShopFrame, "back", property(back)), \
+                patch.object(shop._ShopFrame, "visible", lambda frame, node: (
+                    frame.frame.image == "home" if node == "Find_DailyHome" else node == "DailyShopRun"
+                )):
+            self.assertTrue(run._back_to_home())
+        self.assertEqual(clicks_at, [100, 102])
+
+    def test_stale_pet_free_care_never_uses_old_box_after_cost_prompt(self):
+        runner = pet._PetDailyRun(self.context)
+        box = (5, 0, 10, 10)
+        self.image = {pet.CARE_MODAL: ("照顾", box), (pet.CARE_CONFIRM, "override"): ("免费", box)}
+        frame = runner.screen.capture()
+        self.advance(0.81)
+        self.image |= {pet.COST: ("消耗雌蕊圣叶", box)}
+
+        self.assertFalse(runner._send_free(
+            frame, box, "免费照顾", lambda fresh: runner._recheck_free(fresh, care=True),
+        ))
+        self.assertIsNone(runner.pending)
+        self.controller.post_click.assert_not_called()
+
+    def test_stale_npc_flag_offer_requires_same_popup_before_submitting(self):
+        arena = ArenaCore()
+        arena.screen = FrameSession(self.context, _ControllerActionFailed)
+        arena._bought = False
+        arena.pending = None
+        box = (20, 0, 10, 10)
+        self.image = {"Find_BuyFlagPopup": ("", box), "Find_BuyFlagBtn": ("购买", box)}
+        frame = arena.screen.capture()
+        self.advance(0.81)
+        self.image = {"Find_BuyFlagBtn": ("购买", (40, 0, 10, 10))}
+
+        self.assertEqual(arena._handle_buy_popup(frame), "deferred")
+        self.assertIsNone(arena.pending)
+        self.controller.post_click.assert_not_called()
 
     def test_shop_reads_shifted_balance_once_per_frame(self):
         for currency, icon_x, balance in (("Friendship", 850, 7), ("Conquest", 1130, 42)):
@@ -244,12 +354,16 @@ class Batch3BTests(unittest.TestCase):
             ]
 
         dialog.words.side_effect = words
+        dialog.dispatch_box.side_effect = lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
         self.transitions[(5, 5)] = ({}, True)
         self.transitions[(1127, 770)] = ({}, False)
         with patch.object(shop, "select_region", return_value=True), patch.object(
             shop, "explore",
-            side_effect=lambda: shop.purchase(None, (0, 0, 10, 10), "下级装备强化石", 19_800, 30_000),
-        ), patch("labyrinth_shop_action.frames", return_value=iter([dialog])), patch.object(shop, "exit_home") as home:
+            side_effect=lambda: shop.purchase(
+                self.labyrinth_frame(), (0, 0, 10, 10), "下级装备强化石", 19_800, 30_000,
+            ),
+        ), patch("labyrinth_shop_action.frames", side_effect=(iter([dialog]), iter([]))), \
+                patch.object(shop, "exit_home") as home:
             self.assertFalse(shop.run(self.context, SimpleNamespace(custom_action_param={})))
         dialog.words.assert_called_once_with("OCR_LabText", (560, 250, 800, 570))
         self.assertIs(shop.pending.status, OperationStatus.UNCERTAIN)
@@ -431,14 +545,59 @@ class Batch3BTests(unittest.TestCase):
                 dialog.dialog_cancel.return_value = (10, 0, 10, 10)
                 dialog.dialog_confirm.return_value = (20, 0, 10, 10)
                 dialog.words.return_value = words
+                dialog.dispatch_box.side_effect = (
+                    lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
+                )
                 self.transitions[(5, 5)] = ({}, True)
                 self.transitions[(15, 5)] = ({}, True)
                 with patch("labyrinth_shop_action.frames", return_value=iter([dialog])):
-                    self.assertIsNone(shop.purchase(None, (0, 0, 10, 10), "目标商品", 100, 200))
+                    self.assertIsNone(shop.purchase(self.labyrinth_frame(), (0, 0, 10, 10), "目标商品", 100, 200))
                 dialog.words.assert_called_once_with("OCR_LabText", (560, 250, 800, 570))
                 self.assertIsNone(shop.pending)
                 self.assertIn("购买弹窗内容与目标不符", shop.blocked)
                 self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
+
+    def test_labyrinth_retry_waits_for_frame_captured_after_cooldown(self):
+        from labyrinth_shop_action import LabyrinthShop
+
+        run = LabyrinthShop()
+        run.context = self.context
+        run.pending = None
+        run.blocked = None
+        first, retry = (0, 0, 10, 10), (20, 0, 10, 10)
+        self.transitions.update({(5, 5): ({}, True), (25, 5): ({}, True)})
+        click = self.controller.post_click.side_effect
+
+        def slow_click(x, y):
+            self.advance(0.4)
+            return click(x, y)
+
+        self.controller.post_click.side_effect = slow_click
+
+        def confirmation_frames(*args):
+            self.advance(1.7)
+            early = Mock(captured_at=self.now)
+            early.buy_title.return_value = early.dialog_cancel.return_value = None
+
+            def read_early_button():
+                self.advance(1.0)
+                return None
+
+            early.dialog_confirm.side_effect = read_early_button
+            yield early
+            ready = self.labyrinth_frame()
+            yield ready
+
+        initial = self.labyrinth_frame()
+        with patch("labyrinth_shop_action.frames", side_effect=confirmation_frames), \
+                patch.object(run, "_handle_network_popup", return_value=None) as network, \
+                patch.object(run, "_purchase_row", return_value=retry) as relocate:
+            self.assertIsNone(run.purchase(initial, first, "目标商品", 100, 200))
+        network.assert_called_once()
+        relocate.assert_called_once()
+        self.assertGreaterEqual(relocate.call_args.args[0].captured_at, 102.2)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        self.assertIsNone(run.pending)
 
     def test_labyrinth_failed_start_click_does_not_mark_entered(self):
         from labyrinth_shop_action import LabyrinthShop
