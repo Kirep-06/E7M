@@ -267,11 +267,13 @@
                             "param": {
                                 "any_of": [
                                     "OCR_WorldBossChallenge",
-                                    "OCR_WorldBossClosed",
+                                    "OCR_WorldBossCooldown",
+                                    "OCR_WorldBossRemainingRatio",
+                                    "OCR_WorldBossStaminaBlocked",
+                                    "OCR_WorldBossClosedNotice",
                                     "OCR_WorldBossExhausted",
                                     "OCR_WorldBossRemaining",
-                                    "OCR_WorldBossSupportEntry",
-                                    "OCR_WorldBossStaminaBlocked"
+                                    "OCR_WorldBossSupportEntry"
                                 ]
                             }
                         }

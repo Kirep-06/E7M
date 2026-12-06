@@ -38,6 +38,15 @@ class InterfaceOptionsTests(unittest.TestCase):
         self.interface = jsonc.loads((ROOT / "assets" / "interface.json").read_text(encoding="utf-8"))
         self.nodes = _load_all_pipeline_nodes()
 
+    def test_world_boss_lobby_checks_small_regions_before_fallbacks(self):
+        title, detail = self.nodes["OCR_WorldBossLobby"]["recognition"]["param"]["all_of"]
+        self.assertEqual(title, "OCR_WorldBossLobbyTitle")
+        self.assertEqual(detail["recognition"]["param"]["any_of"], [
+            "OCR_WorldBossChallenge", "OCR_WorldBossCooldown", "OCR_WorldBossRemainingRatio",
+            "OCR_WorldBossStaminaBlocked", "OCR_WorldBossClosedNotice", "OCR_WorldBossExhausted",
+            "OCR_WorldBossRemaining", "OCR_WorldBossSupportEntry",
+        ])
+
     def test_parse_strict_param_accepts_json_null(self):
         self.assertEqual(parse_strict_param(None), {})
         self.assertEqual(parse_strict_param(""), {})
