@@ -52,6 +52,8 @@ def parse_strict_param(raw_param) -> dict:
             parsed = json.loads(text)
         except json.JSONDecodeError as error:
             raise ValueError(f"custom_action_param 不是合法 JSON：{error.msg}") from error
+        if parsed is None:
+            return {}
         if not isinstance(parsed, dict):
             raise ValueError("custom_action_param 必须为 JSON 对象")
         return parsed

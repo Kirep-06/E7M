@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "agent"))
 
 from altar_action import ALTAR_CONFIG_NODES, ALTAR_NAMES, PARAM_NAMES as ALTAR_PARAMS, resolve_difficulty as resolve_altar_difficulty
 from arena_pvp_action import ARENA_PVP_CONFIG_NODES, ArenaPvpOptions
-from battle_common import BattleOptions, merge_config_attach
+from battle_common import BattleOptions, merge_config_attach, parse_strict_param
 from hunt_action import HUNT_CONFIG_NODES, HUNT_NAMES, resolve_difficulty as resolve_hunt_difficulty
 from rift_action import RIFT_CONFIG_NODES, RIFT_DIFFICULTIES, RIFT_PARAMS
 from side_story_action import SIDE_STORY_CONFIG_NODES, parse_options as parse_side_story_options
@@ -36,6 +36,16 @@ class InterfaceOptionsTests(unittest.TestCase):
     def setUp(self):
         self.interface = jsonc.loads((ROOT / "assets" / "interface.json").read_text(encoding="utf-8"))
         self.nodes = _load_all_pipeline_nodes()
+
+    def test_parse_strict_param_accepts_json_null(self):
+        self.assertEqual(parse_strict_param(None), {})
+        self.assertEqual(parse_strict_param(""), {})
+        self.assertEqual(parse_strict_param("null"), {})
+        self.assertEqual(parse_strict_param("  null  "), {})
+        with self.assertRaises(ValueError):
+            parse_strict_param("[1, 2]")
+        with self.assertRaises(ValueError):
+            parse_strict_param("123")
 
     def test_merge_config_attach_prefers_explicit_param(self):
         ctx = _FakeContext({
