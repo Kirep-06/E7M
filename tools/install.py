@@ -147,6 +147,11 @@ def install_chores():
         asset_path = working_dir / "assets" / asset_name
         if asset_path.is_file():
             shutil.copy2(asset_path, install_path / asset_name)
+    logo_ico = working_dir / "assets" / "logo.ico"
+    if logo_ico.is_file():
+        assets_dir = install_path / "Assets"
+        assets_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(logo_ico, assets_dir / "logo.ico")
 
 
 def install_agent():

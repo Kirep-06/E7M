@@ -122,7 +122,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: install
-          key: windows-2025-x64-runtime-v1-${{ inputs.mfaa_version || env.MFAA_VERSION }}-${{ needs.meta.outputs.maafw_version }}-${{ env.WINDOWS_DOTNET_SDK_VERSION }}-${{ hashFiles('tools/requirements.txt', 'tools/requirements-portable-win-x64.txt', 'tools/package_windows_portable.ps1', 'tools/install.py') }}
+          key: windows-2025-x64-runtime-v1-${{ inputs.mfaa_version || env.MFAA_VERSION }}-${{ needs.meta.outputs.maafw_version }}-${{ env.WINDOWS_DOTNET_SDK_VERSION }}-${{ hashFiles('tools/requirements.txt', 'tools/requirements-portable-win-x64.txt', 'tools/package_windows_portable.ps1', 'tools/install.py', 'assets/logo.ico') }}
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -201,6 +201,7 @@ jobs:
           }
           foreach ($required in @(
             'install/agent/main.py',
+            'install/Assets/logo.ico',
             'install/resource/pipeline',
             'install/resource/model/ocr/det.onnx',
             'install/resource/model/ocr/rec.onnx',
