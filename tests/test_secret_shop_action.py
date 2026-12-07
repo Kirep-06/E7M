@@ -488,3 +488,21 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual(entry, "SecretShop")
         self.assertEqual(override["SecretShopRun"]["action"]["param"]["custom_action_param"]["max_refresh"], 0)
         self.assertEqual(shop._parse_shop_refresh_seconds("还剩 1 小时 2 分钟"), 3780)
+
+    def test_home_dismisses_confirm_popup_before_clicking_back(self):
+        popup = Frame(self.confirm.image, 0.0, 0)
+        clear = Frame(self.clear.image, 1.0, 1)
+        home = Frame(self.sold.image, 2.0, 2)
+        self.core._frames = Mock(return_value=iter([popup, clear, home]))
+        self.core._shop_clear = Mock(side_effect=(False, True))
+        self.state.button_box = (100, 900, 120, 50)
+        self.screen.visible.side_effect = lambda frame, node: (
+            (frame is popup and node == shop._BUY_CONFIRM)
+            or (frame is home and node == "HomeFlag")
+        )
+        with patch.object(shop.time, "monotonic", side_effect=(0.0, 1.0)):
+            self.core._home(self.screen, self.state)
+        self.assertEqual(self.screen.click_at.call_args_list, [
+            call(popup, 720, 760),
+            call(clear, 60, 48),
+        ])

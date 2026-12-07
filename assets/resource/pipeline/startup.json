@@ -207,9 +207,10 @@
             "param": {"all_of": ["Find_NetAgreement"]}
         },
         "action": {"type": "Click", "param": {"target": [960, 540, 1, 1]}},
+        "post_delay": 1000,
         "max_hit": 1,
         "timeout": 5000,
-        "next": ["WaitHomeQuick"],
+        "next": ["WaitHomeAfterLogin"],
         "on_error": ["StartupHomeFailed"]
     },
     "WaitStartTitle": {
@@ -345,21 +346,38 @@
         "action": "DoNothing"
     },
 
-    // 点击入场后先观察 2.2s（仅处理弹窗与大厅，不触发补点，兼顾快速交接与防过渡帧误补点）。
+    // 点击入场后先观察约 2s（仅处理弹窗与大厅，不触发补点，兼顾快速交接与防过渡帧误补点；计数耗尽后平滑落入 WaitHomeAfterLogin，避免触发 on_error 截图）。
     "WaitHomeQuick": {
         "action": "DoNothing",
         "rate_limit": 250,
-        "timeout": 2200,
+        "timeout": 10000,
         "next": [
             "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
-            "ConfirmHomeSettled"
+            "ConfirmHomeSettled",
+            "WaitHomeQuickTick",
+            "WaitHomeAfterLogin"
         ],
         "on_error": [
-            "WaitHomeAfterLogin"
+            "StartupHomeFailed"
+        ]
+    },
+    "WaitHomeQuickTick": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": "DoNothing",
+        "post_delay": 250,
+        "max_hit": 8,
+        "timeout": 5000,
+        "next": [
+            "WaitHomeQuick"
+        ],
+        "on_error": [
+            "StartupHomeFailed"
         ]
     },
 
@@ -417,9 +435,10 @@
                 "target": [960, 540, 1, 1]
             }
         },
+        "post_delay": 2000,
         "max_hit": 2,
         "timeout": 5000,
-        "next": ["WaitHomeQuick"],
+        "next": ["WaitHomeAfterLogin"],
         "on_error": ["StartupHomeFailed"]
     },
     "RetryStartTitle": {
@@ -435,9 +454,10 @@
                 "target": [960, 540, 1, 1]
             }
         },
+        "post_delay": 2000,
         "max_hit": 2,
         "timeout": 5000,
-        "next": ["WaitHomeQuick"],
+        "next": ["WaitHomeAfterLogin"],
         "on_error": ["StartupHomeFailed"]
     },
     "StartupHomeFailed": {

@@ -511,7 +511,7 @@ class SecretShopCore(CustomAction):
             return None
         node = "OCR_ShopRefreshDetailsWide"
         result = screen.recognize(frame, node, {node: {"recognition": {"param": {
-            "roi": [640, 310, 660, 470],
+            "roi": [640, 405, 660, 375],
             "expected": r"天空石|金币|生命之叶|叶子|圣约书签|神秘奖牌|^\s*\d+\s*$",
         }}}})
         words = [match.text.strip() for match in result.filtered_results] if result and result.hit else []
@@ -745,7 +745,18 @@ class SecretShopCore(CustomAction):
                 return
             if screen.visible(frame, "HomeFlag"):
                 return
-            if frame.captured_at - clicked_at >= 0.8 and self._shop_button(screen, state, frame):
+            if frame.captured_at - clicked_at < 0.8:
+                continue
+            if state.button_box is not None and self._shop_clear(screen, state, frame):
+                screen.click_at(frame, 60, 48)
+                clicked_at = time.monotonic()
+            elif screen.visible(frame, _BUY_CONFIRM):
+                screen.click_at(frame, 720, 760)
+                clicked_at = time.monotonic()
+            elif screen.visible(frame, _REFRESH_CONFIRM):
+                screen.click_at(frame, 750, 690)
+                clicked_at = time.monotonic()
+            elif self._shop_button(screen, state, frame):
                 screen.click_at(frame, 60, 48)
                 clicked_at = time.monotonic()
         print("[SecretShop] 未识别到主页标记")
