@@ -108,7 +108,10 @@
         },
         {
             "name": "竞技场 NPC 对战",
-            "entry": "ArenaDaily"
+            "entry": "ArenaDaily",
+            "option": [
+                "竞技场每周结算奖励"
+            ]
         },
         {
             "name": "讨伐",
@@ -986,6 +989,52 @@
                         "SideStoryFullBagConfig": {
                             "attach": {
                                 "stop_on_full_bag": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "竞技场每周结算奖励": {
+            "type": "select",
+            "label": "每周结算奖励",
+            "description": "周一进入普通竞技场遇到每周排名二选一弹窗时自动选择的奖励",
+            "default_case": "天空石",
+            "cases": [
+                {
+                    "name": "天空石",
+                    "label": "天空石",
+                    "pipeline_override": {
+                        "ArenaWeeklyRewardSelect": {
+                            "action": {
+                                "type": "Click",
+                                "param": {
+                                    "target": [
+                                        775,
+                                        520,
+                                        120,
+                                        120
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "神秘奖牌",
+                    "label": "神秘奖牌",
+                    "pipeline_override": {
+                        "ArenaWeeklyRewardSelect": {
+                            "action": {
+                                "type": "Click",
+                                "param": {
+                                    "target": [
+                                        1020,
+                                        520,
+                                        120,
+                                        120
+                                    ]
+                                }
                             }
                         }
                     }

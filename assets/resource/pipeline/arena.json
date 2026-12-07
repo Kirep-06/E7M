@@ -107,6 +107,8 @@
         "post_delay": 300,
         "timeout": 12000,
         "next": [
+            // 周一每周排名二选一弹窗 → 按配置选择并领取后继续进入 NPC 对战
+            "ArenaWeeklyRewardSelect",
             // 段位弹窗在 → 点关闭后 JumpBack 回来继续轮询
             "[JumpBack]ClickRankClose",
             // 无弹窗(或已关) → 切换 NPC 对战
@@ -145,6 +147,108 @@
             "ArenaNavError"
         ],
         "max_hit": 3
+    },
+
+    // 周一每周排名选择奖励弹窗（天空石 / 神秘奖牌二选一）
+    //   默认选左侧天空石，interface.json 的「竞技场每周结算奖励」可覆写点击目标为右侧神秘奖牌
+    "ArenaWeeklyRewardSelect": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": [
+                    "每周排名选择奖励"
+                ],
+                "roi": [700, 220, 520, 100]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [775, 520, 120, 120]
+            }
+        },
+        "post_delay": 400,
+        "timeout": 5000,
+        "max_hit": 3,
+        "next": [
+            "ArenaWeeklyRewardClaim"
+        ]
+    },
+
+    // 点击「领取选择的奖励」按钮
+    "ArenaWeeklyRewardClaim": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": [
+                    "领取选择的奖励"
+                ],
+                "roi": [800, 750, 320, 90]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 600,
+        "timeout": 2500,
+        "next": [
+            "ArenaWeeklyRewardDismiss"
+        ],
+        "on_error": [
+            "ArenaWeeklyRewardAfter"
+        ]
+    },
+
+    // 领取后若弹出获得奖励确认/轻触层，点掉后继续进入竞技场
+    "ArenaWeeklyRewardDismiss": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": [
+                    "轻触屏幕",
+                    "点击屏幕",
+                    "确定",
+                    "确认",
+                    "关闭"
+                ],
+                "roi": [400, 620, 1120, 420]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 400,
+        "next": [
+            "ArenaWeeklyRewardAfter"
+        ]
+    },
+
+    // 领取每周奖励后继续处理段位弹窗并切换 NPC 对战
+    "ArenaWeeklyRewardAfter": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "rate_limit": 150,
+        "timeout": 12000,
+        "next": [
+            "[JumpBack]ClickRankClose",
+            "ClickNpcSwitch",
+            "[JumpBack]NetHandleSystemPopup",
+            "[JumpBack]NetHandleInGamePopup",
+            "NetRecoverArenaTitle"
+        ],
+        "on_error": [
+            "ArenaNavError"
+        ]
     },
 
     // 段位变化弹窗关闭(进入普通竞技场后可能弹出)
