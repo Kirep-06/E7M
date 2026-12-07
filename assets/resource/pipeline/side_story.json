@@ -13,8 +13,7 @@
         "action": "DoNothing",
         "timeout": 8000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "SideStoryRun"
         ],
         "on_error": ["SideStoryFailed"]

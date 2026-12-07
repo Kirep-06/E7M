@@ -20,8 +20,7 @@ POPUP_CLOSERS = {
     "CloseFriendPoints",
     "CloseLobbyClickClose",
     "CloseShopDispatchPopup",
-    "NetHandleInGamePopup",
-    "NetHandleSystemPopup",
+    "NetHandlePopup",
     "WorldBossDismissGuildPopup",
 }
 CONSUMPTION_NODES = {
@@ -121,17 +120,31 @@ class Batch4PipelineTests(unittest.TestCase):
                 self.assertEqual(recognition["param"]["threshold"], 0.87)
 
     def test_network_popup_requires_button_and_distinct_body(self):
-        for handler, button, body in (
-            ("NetHandleSystemPopup", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
-            ("NetHandleInGamePopup", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
-        ):
-            with self.subTest(handler=handler):
-                recognition = self.nodes[handler]["recognition"]
-                self.assertEqual(recognition["type"], "Custom")
-                self.assertEqual(recognition["param"]["custom_recognition"], "net_popup_guard")
-                param = recognition["param"]["custom_recognition_param"]
-                self.assertEqual(param["button"], button)
-                self.assertEqual(param["body"], body)
+        handler = self.nodes["NetHandlePopup"]
+        self.assertEqual(handler["recognition"], {"type": "And", "param": {
+            "all_of": ["OCR_NetNavigationButton", "Find_NetPairedButton"], "box_index": 1,
+        }})
+        self.assertEqual(handler["action"], {"type": "Click", "param": {"target": True}})
+        gate = self.nodes["OCR_NetNavigationButton"]["recognition"]["param"]
+        gx, gy, gw, gh = gate["roi"]
+        paired = self.nodes["Find_NetPairedButton"]["recognition"]
+        self.assertEqual(paired["type"], "Or")
+        pairs = paired["param"]["any_of"]
+        self.assertEqual(len(pairs), 2)
+        for branch, (button, body) in zip(pairs, (
+            ("OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
+            ("OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
+        )):
+            with self.subTest(button=button):
+                self.assertEqual(branch["recognition"], {"type": "And", "param": {
+                    "all_of": [button, body], "box_index": 0,
+                }})
+                original = self.nodes[button]["recognition"]["param"]
+                x, y, w, h = original["roi"]
+                self.assertTrue(gx <= x and gy <= y and gx + gw >= x + w and gy + gh >= y + h)
+                for label in ("点击重试", "点击关闭", "确定", "确认", "重试", "重新连接", "关闭"):
+                    if any(re.search(pattern, label) for pattern in original["expected"]):
+                        self.assertTrue(any(re.search(pattern, label) for pattern in gate["expected"]), label)
                 patterns = self.nodes[body]["recognition"]["param"]["expected"]
                 for label in ("确定", "确认", "重试", "重新连接", "关闭", "点击关闭"):
                     self.assertFalse(any(re.search(pattern, label) for pattern in patterns), label)
@@ -225,14 +238,17 @@ class Batch4PipelineTests(unittest.TestCase):
             with self.subTest(node=name):
                 next_nodes = self.nodes[name]["next"]
                 self.assertNotIn("HomeFlag", next_nodes)
-                self.assertLessEqual({"ConfirmHomeSettled", "[JumpBack]NetHandleSystemPopup",
-                                      "[JumpBack]NetHandleInGamePopup"}, set(next_nodes))
+                self.assertEqual(next_nodes.count("[JumpBack]NetHandlePopup"), 1)
                 self.assertGreater(next_nodes.index("ConfirmHomeSettled"),
-                                   next_nodes.index("[JumpBack]NetHandleInGamePopup"))
+                                   next_nodes.index("[JumpBack]NetHandlePopup"))
         settled_next = self.nodes["ConfirmHomeSettled"]["next"]
-        self.assertLessEqual({"HomeFlag", "[JumpBack]NetHandleSystemPopup",
-                              "[JumpBack]NetHandleInGamePopup"}, set(settled_next))
-        self.assertGreater(settled_next.index("HomeFlag"), settled_next.index("[JumpBack]NetHandleInGamePopup"))
+        self.assertEqual(settled_next.count("[JumpBack]NetHandlePopup"), 1)
+        self.assertGreater(settled_next.index("HomeFlag"), settled_next.index("[JumpBack]NetHandlePopup"))
+        for override in PIPELINE.parents[1].glob("resource_*/pipeline/*_override.json"):
+            with override.open(encoding="utf-8-sig") as source:
+                launch = jsonc.load(source).get("LaunchGame", {})
+            if "next" in launch:
+                self.assertEqual(launch["next"], self.nodes["LaunchGame"]["next"], override)
 
     def test_network_variants_and_strict_title_prompt(self):
         cases = {

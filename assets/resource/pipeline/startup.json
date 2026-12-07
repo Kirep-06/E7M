@@ -92,8 +92,7 @@
         "action": "DoNothing",
         "timeout": 10000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
@@ -115,8 +114,7 @@
         "rate_limit": 600,
         "timeout": 120000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
@@ -147,8 +145,7 @@
         "rate_limit": 300,
         "timeout": 15000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "CheckAnnouncementGone"
         ],
@@ -193,8 +190,7 @@
         "rate_limit": 300,
         "timeout": 60000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
@@ -238,8 +234,7 @@
         "rate_limit": 300,
         "timeout": 10000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseFriendPoints",
             "CheckFriendPointsGone"
         ],
@@ -356,8 +351,7 @@
         "rate_limit": 250,
         "timeout": 2200,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
@@ -375,8 +369,7 @@
         "rate_limit": 600,
         "timeout": 60000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
@@ -401,8 +394,7 @@
         "rate_limit": 200,
         "timeout": 10000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseExitGameCancel",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",

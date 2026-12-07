@@ -6,8 +6,7 @@
     "PetDaily": {
         "action": "DoNothing",
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "PetDailyCore"
         ],
         "timeout": 8000,
@@ -49,8 +48,7 @@
             }
         },
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "PetDailyHome"
         ],
         "timeout": 8000,

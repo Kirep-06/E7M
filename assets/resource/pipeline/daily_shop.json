@@ -3,8 +3,7 @@
     "DailyShop": {
         "action": "DoNothing",
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "ClickDailyShopEntry",
             "DailyShopRun"
         ],
@@ -28,8 +27,7 @@
         "rate_limit": 150,
         "timeout": 6000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "DailyShopRun"
         ],
         "on_error": ["DailyShopNavError"]
