@@ -100,6 +100,7 @@ import daily_shop_action
 import labyrinth_shop_action
 import world_boss_action
 import arena_pvp_action
+import auto_story_action
 
 
 def main():

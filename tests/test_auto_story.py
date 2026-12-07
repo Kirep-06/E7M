@@ -1,0 +1,270 @@
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+
+ROOT = Path(__file__).resolve().parents[1]
+AGENT_DIR = ROOT / "agent"
+if str(AGENT_DIR) not in sys.path:
+    sys.path.insert(0, str(AGENT_DIR))
+
+import auto_story_action as mod  # noqa: E402
+
+
+class FakeJob:
+    def __init__(self, succeeded=True, result=None):
+        self.succeeded = succeeded
+        self._result = result
+
+    def wait(self):
+        return self
+
+    def get(self):
+        return self._result
+
+
+class FakeController:
+    def __init__(self, frames):
+        self._frames = list(frames)
+        self._index = 0
+        self.events = []
+
+    def post_screencap(self):
+        if self._index < len(self._frames):
+            frame = self._frames[self._index]
+            self._index += 1
+            return FakeJob(True, frame)
+        return FakeJob(True, self._frames[-1])
+
+    def post_click(self, x, y):
+        self.events.append(("click", x, y))
+        return FakeJob(True)
+
+    def post_swipe(self, x1, y1, x2, y2, duration):
+        self.events.append(("swipe", x1, y1, x2, y2, duration))
+        return FakeJob(True)
+
+    def post_touch_down(self, x, y):
+        self.events.append(("touch_down", x, y))
+        return FakeJob(True)
+
+    def post_touch_up(self):
+        self.events.append(("touch_up",))
+        return FakeJob(True)
+
+
+class FakeContext:
+    def __init__(self, frames, recognizer):
+        self.controller = FakeController(frames)
+        self.tasker = SimpleNamespace(controller=self.controller, stopping=False)
+        self._recognizer = recognizer
+
+    def run_recognition(self, node_name, image):
+        return self._recognizer(node_name, image)
+
+
+def hit(box=(100, 100, 40, 40), text=""):
+    return SimpleNamespace(hit=True, box=box, best_result=SimpleNamespace(text=text))
+
+
+def miss():
+    return SimpleNamespace(hit=False, box=None, best_result=None)
+
+
+class FakeClock:
+    def __init__(self, start=0.0):
+        self.now = start
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class AutoStoryRunnerTests(unittest.TestCase):
+    def test_select_stage_swipes_to_target_and_finishes_story(self):
+        frames = [
+            "cleared_stage",
+            "locked_stage",
+            "target_story",
+            "story_skip",
+            "story_confirm",
+            "story_reward_close",
+            "back_to_chapter",
+        ]
+
+        def recognize(node, frame):
+            if frame == "cleared_stage":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "Find_AutoStoryStageCleared":
+                    return hit()
+                if node == "OCR_AutoStorySelectedTitle":
+                    return hit(text="1.前往贤者之塔的路")
+            elif frame == "locked_stage":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "Find_AutoStoryStageLocked":
+                    return hit()
+                if node == "OCR_AutoStorySelectedTitle":
+                    return hit(text="3.临时结盟")
+            elif frame == "target_story":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="观看故事")
+            elif frame == "story_skip":
+                if node == "OCR_AutoStorySkipBtn":
+                    return hit(box=(1769, 26, 123, 60), text="跳过")
+            elif frame == "story_confirm":
+                if node == "Find_AutoStorySkipConfirm":
+                    return hit(box=(1088, 668, 67, 42), text="确认")
+            elif frame == "story_reward_close":
+                if node == "OCR_AutoStoryClickClose":
+                    return hit(box=(899, 702, 123, 36), text="点击关闭")
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok"):
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        self.assertEqual(runner.completed_stages, 1)
+        swipes = [e for e in ctx.controller.events if e[0] == "swipe"]
+        self.assertEqual(len(swipes), 2)
+        self.assertGreater(swipes[0][2], swipes[0][4])  # 已通关 -> 上滑找下一关
+        self.assertLess(swipes[1][2], swipes[1][4])     # 未解锁 -> 下滑找上一关
+
+    def test_battle_flow_with_mid_story_and_friend_popup(self):
+        frames = [
+            "target_battle",
+            "supporter",
+            "team_prepare",
+            "in_battle",
+            "mid_story_skip",
+            "mid_story_confirm",
+            "clear_banner",
+            "friend_popup",
+            "reward_confirm",
+            "click_close",
+            "back_to_chapter",
+        ]
+
+        def recognize(node, frame):
+            if frame == "target_battle":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="准备战斗")
+            elif frame == "supporter":
+                if node == "Find_AutoStorySelectTeam":
+                    return hit(box=(1562, 975, 130, 43), text="选择队伍")
+            elif frame == "team_prepare":
+                if node == "OCR_AutoStoryStartMission":
+                    return hit(box=(1659, 972, 129, 45), text="进行任务")
+            elif frame == "in_battle":
+                if node == "Find_BattlePauseIcon":
+                    return hit()
+            elif frame == "mid_story_skip":
+                if node == "OCR_AutoStorySkipBtn":
+                    return hit(box=(1769, 26, 123, 60), text="跳过")
+            elif frame == "mid_story_confirm":
+                if node == "Find_AutoStorySkipConfirm":
+                    return hit(box=(1088, 668, 67, 42), text="确认")
+            elif frame == "clear_banner":
+                if node == "OCR_AutoStoryClearBanner":
+                    return hit(text="CLEAR")
+            elif frame == "friend_popup":
+                # 好友弹窗覆盖在结算页上，优先点取消而非穿透点确认
+                if node == "Find_AutoStoryFriendCancel":
+                    return hit(box=(764, 769, 67, 40), text="取消")
+                if node == "Find_BattleRewardConfirm":
+                    return hit(box=(1650, 960, 120, 40), text="确认")
+            elif frame == "reward_confirm":
+                if node == "Find_BattleRewardConfirm":
+                    return hit(box=(1650, 960, 120, 40), text="确认")
+            elif frame == "click_close":
+                if node == "OCR_AutoStoryClickClose":
+                    return hit(box=(899, 702, 123, 36), text="点击关闭")
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok"):
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        self.assertEqual(runner.completed_stages, 1)
+        clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
+        self.assertIn((797, 789), clicks)  # 好友申请点击了取消
+
+    def test_stops_immediately_on_defeat_stamina_or_full_bag(self):
+        for stop_node in ("OCR_AutoStoryDefeatBanner", "OCR_BattleStaminaPopup", "OCR_BattleBagFull"):
+            with self.subTest(stop_node=stop_node):
+                frames = ["target_battle", "team_prepare", "stop_frame"]
+
+                def recognize(node, frame, target=stop_node):
+                    if frame == "target_battle":
+                        if node == "OCR_AutoStoryEpisodeHeader":
+                            return hit(text="Episode 1")
+                        if node == "OCR_AutoStoryStageActionBtn":
+                            return hit(box=(1600, 960, 130, 40), text="准备战斗")
+                    elif frame == "team_prepare":
+                        if node == "OCR_AutoStoryStartMission":
+                            return hit(box=(1659, 972, 129, 45), text="进行任务")
+                    elif frame == "stop_frame" and node == target:
+                        return hit()
+                    return miss()
+
+                clock = FakeClock()
+                ctx = FakeContext(frames, recognize)
+                runner = mod.AutoStoryRunner(ctx, max_stages=0, clock=clock, sleep=clock.sleep)
+                with mock.patch.object(mod, "_recover_network", return_value="ok"):
+                    self.assertFalse(runner.run())
+
+    def test_story_cutscene_without_skip_triggers_long_press(self):
+        frames = ["target_story"] + ["cutscene"] * 25 + ["back_to_chapter"]
+
+        def recognize(node, frame):
+            if frame == "target_story":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="观看故事")
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(
+            ctx,
+            max_stages=1,
+            story_long_press_after=1.0,
+            long_press_cooldown=1.0,
+            clock=clock,
+            sleep=clock.sleep,
+        )
+        with mock.patch.object(mod, "_recover_network", return_value="ok"):
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        self.assertIn(("touch_down", mod.LONG_PRESS_X, mod.LONG_PRESS_Y), ctx.controller.events)
+        self.assertIn(("touch_up",), ctx.controller.events)
+
+
+if __name__ == "__main__":
+    unittest.main()

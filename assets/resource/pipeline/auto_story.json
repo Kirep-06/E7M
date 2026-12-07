@@ -1,0 +1,225 @@
+// 亚服简中 1920×1080。从主线章节页启动，自动寻找未通关已解锁关卡并推进战斗与故事。
+{
+    "AutoStory": {
+        "action": "DoNothing",
+        "timeout": 8000,
+        "next": [
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "AutoStoryRun"
+        ],
+        "on_error": ["AutoStoryFailed"]
+    },
+    "AutoStoryRun": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "auto_story_core"
+            }
+        },
+        "on_error": ["AutoStoryFailed"]
+    },
+    "AutoStoryFailed": {
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">自动推图已停止，请查看任务日志</span>"
+        }
+    },
+
+    "OCR_AutoStoryEpisodeHeader": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [80, 15, 240, 75],
+                "expected": "^Episode(?:\\s*\\d+)?$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStorySelectedTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [135, 315, 380, 65],
+                "expected": "\\S+"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStoryStageCleared": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [85, 345, 65, 65],
+                "template": ["auto_story/stage_cleared_check.png"],
+                "threshold": 0.75
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStoryStageLocked": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [85, 345, 65, 65],
+                "template": ["auto_story/stage_locked_icon.png"],
+                "threshold": 0.75
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryStageActionBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1520, 950, 320, 85],
+                "expected": "^(?:准备战斗|观看故事|开始|进入)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStorySkipBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1740, 15, 175, 85],
+                "expected": "^跳过"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStorySkipConfirmTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [790, 445, 340, 75],
+                "expected": "确定要跳过故事"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStorySkipConfirmBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1020, 650, 210, 80],
+                "expected": "^确认$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStorySkipConfirm": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStorySkipConfirmTitle", "OCR_AutoStorySkipConfirmBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStoryClickClose": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [850, 680, 220, 180],
+                "expected": "^点击关闭$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryFriendTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [760, 215, 400, 85],
+                "expected": "^给予协助的朋友$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryFriendCancel": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [690, 750, 220, 80],
+                "expected": "^取消$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStoryFriendCancel": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStoryFriendTitle", "OCR_AutoStoryFriendCancel"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStorySupporterTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [320, 110, 330, 80],
+                "expected": "^选择辅助英雄$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStorySelectTeamBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1500, 955, 280, 80],
+                "expected": "^选择队伍$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStorySelectTeam": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStorySupporterTitle", "OCR_AutoStorySelectTeamBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryStartMission": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1600, 955, 250, 85],
+                "expected": "^进行任务$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStoryClearBanner": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [720, 610, 480, 120],
+                "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|胜利)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryDefeatBanner": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [600, 300, 720, 420],
+                "expected": "^(?:D\\s*E\\s*F\\s*E\\s*A\\s*T|失败)$"
+            }
+        },
+        "action": "DoNothing"
+    }
+}
