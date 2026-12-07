@@ -27,6 +27,7 @@ class SecretShopTests(unittest.TestCase):
         self.context.get_node_data.return_value = {}
         self.screen = Mock(context=self.context)
         self.screen.visible.return_value = False
+        self.screen.find_box.side_effect = lambda frame, node: shop._find_box(self.context, node, frame.image)
         self.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
         self.core = shop.SecretShopCore()
         self.core._shop_button = Mock(return_value=(100, 900, 120, 50))
@@ -197,6 +198,13 @@ class SecretShopTests(unittest.TestCase):
                 self.core._dialog(screen, self.state, original, (5, 5), None)
         controller.post_click.assert_called_once_with(20, 15)
         self.assertIsNone(self.state.pending)
+
+    def test_refresh_prompt_keeps_configured_composite_when_overridden(self):
+        node = {"type": "Or", "param": {"any_of": list(shop._REFRESH_DETAIL_NODES)}}
+        self.context.get_node_data.return_value = {"recognition": node}
+        self.assertEqual(shop._refresh_detail_nodes(self.context), shop._REFRESH_DETAIL_NODES)
+        node["param"]["any_of"].reverse()
+        self.assertEqual(shop._refresh_detail_nodes(self.context), (shop._REFRESH_DETAILS,))
 
     def test_stale_refresh_confirmation_requires_three_skystones(self):
         for cost, button_cost in ((3, None), (30, 3), (None, 3), (None, 30), (None, None)):
