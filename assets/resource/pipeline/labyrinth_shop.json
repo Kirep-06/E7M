@@ -516,6 +516,16 @@
         },
         "action": "DoNothing"
     },
+    "OCR_LabPurchaseWarning": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [360, 200, 1200, 580],
+                "expected": "网络|连接|服务器|重试|出错|错误|金币不足|货币不足|余额不足"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_LabInsufficient": {
         "recognition": {
             "type": "OCR",
