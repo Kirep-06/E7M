@@ -134,7 +134,8 @@ class FrameSessionPollTests(unittest.TestCase):
         self.job.get.return_value = full
         self.screen.context.get_node_data = Mock(side_effect=lambda name: {
             "OCR_Small": {"recognition": {"type": "OCR", "param": {"roi": [40, 20, 240, 110]}}},
-            "OCR_Large": {"recognition": {"type": "OCR", "param": {"roi": [0, 0, 1800, 900]}}},
+            "OCR_Large": {"recognition": {"type": "OCR", "param": {"roi": [40, 0, 1727, 1080]}}},
+            "OCR_Limit": {"recognition": {"type": "OCR", "param": {"roi": [40, 0, 1728, 1080]}}},
             "And_Node": {"recognition": {"type": "And", "param": {"all_of": ["OCR_Small"]}}},
         }.get(name))
 
@@ -157,9 +158,9 @@ class FrameSessionPollTests(unittest.TestCase):
             {"OCR_Small": {"recognition": {"param": {"roi": [0, 0, 240, 110]}}}},
         )
 
-        # 大于 50% 面积或 And 节点不裁图，走整图
         res_large = self.screen.recognize(frame, "OCR_Large")
-        self.assertEqual(res_large.box, (10, 15, 50, 20))
-        self.assertEqual(recognize.call_args_list[1].args[1].shape, (1080, 1920, 3))
-        self.screen.recognize(frame, "And_Node")
-        self.assertEqual(recognize.call_args_list[2].args[1].shape, (1080, 1920, 3))
+        self.assertEqual(res_large.box, (50, 15, 50, 20))
+        self.assertEqual(recognize.call_args.args[1].shape, (1080, 1727, 3))
+        for node in ("OCR_Limit", "And_Node"):
+            self.screen.recognize(frame, node)
+            self.assertIs(recognize.call_args.args[1], full)

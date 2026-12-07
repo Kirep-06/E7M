@@ -88,7 +88,7 @@ class DynamicRoiTests(unittest.TestCase):
         cases = [(base, change(roi=roi)) for roi in (
             [-1, 1, 4, 4], [1, -1, 4, 4], [1, 1, 0, 4], [1, 1, 4, -1],
             [1919, 0, 2, 1], [0, 1079, 1, 2], "Anchor", [True, 1, 1, 1], [1, 2, 3],
-            [0, 0, 960, 1080],
+            [0, 0, 1728, 1080],
         )]
         cases.extend([
             (base, change(roi_offset=[0, 0, 0, 0])),

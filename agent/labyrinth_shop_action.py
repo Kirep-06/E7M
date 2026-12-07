@@ -129,6 +129,7 @@ class LabyrinthShop(CustomAction):
         self.teleport_landed = False
         self.pre_teleport_crop = None
         self.last_net_check = 0.0
+        self.last_net_body_check = time.monotonic()
         self.count = self.scrolls = self.drags = self.walks = self.net_recoveries = 0
         self.max_purchases = self.params.get('max_purchases', 0)
         if not isinstance(self.max_purchases, int) or isinstance(self.max_purchases, bool) or self.max_purchases < 0:
@@ -172,7 +173,10 @@ class LabyrinthShop(CustomAction):
             self.fail('网络断线弹窗恢复超限')
             return 'limit'
         try:
-            status = _recover_network(self.context, f.image)
+            full_body = now - self.last_net_body_check >= 10.0
+            if full_body:
+                self.last_net_body_check = now
+            status = _recover_network(self.context, f.image, full_body=full_body)
         except RuntimeError as error:
             self.fail(f'网络恢复动作失败：{error}')
             return 'limit'
@@ -608,7 +612,6 @@ class LabyrinthShop(CustomAction):
 
     def _purchase_row(self, frame, name, price, balance, previous):
         if (not frame.shop_title() or frame.buy_title() or frame.dialog_cancel()
-                or frame.box('OCR_LabPurchaseWarning')
                 or frame.balance() != balance):
             return None
         matches = []
@@ -618,10 +621,11 @@ class LabyrinthShop(CustomAction):
             row, _, error = self._scan_buyable_row(frame, button, balance)
             if not error and row and row[1:3] == (name, price):
                 matches.append(row[0])
-        return matches[0] if len(matches) == 1 else None
+        if len(matches) == 1 and not frame.box('OCR_LabPurchaseWarning'):
+            return matches[0]
 
     def _purchase_confirm(self, frame, name, price):
-        if not frame.buy_title() or not frame.dialog_cancel() or frame.box('OCR_LabPurchaseWarning'):
+        if not frame.buy_title() or not frame.dialog_cancel():
             return None
         confirm = frame.dialog_confirm()
         price_roi = (880, 688, 490, 140)
@@ -635,7 +639,7 @@ class LabyrinthShop(CustomAction):
                           if x >= 880 and y >= 688 and x + w <= 1370 and y + h <= 828)
         amounts = {int(value.replace(',', '').replace('，', ''))
                    for value in re.findall(r'\d[\d,，]*', footer)}
-        if amounts == {price}:
+        if amounts == {price} and not frame.box('OCR_LabPurchaseWarning'):
             return confirm
 
     @staticmethod
@@ -703,37 +707,58 @@ class LabyrinthShop(CustomAction):
             self.fail('购买确认弹窗未出现')
             return None
         # 游戏内重试可能重放购买请求，待对账时保留当前弹窗与交易证据。
+        next_warning_at = time.monotonic() + 1.8
+        unchecked = None
         for f in frames(self.context, 9.0):
-            if f.box('OCR_LabPurchaseWarning'):
-                self.pending.evidence['界面'] = '提示断线或余额不足'
-                self.fail('购买后出现异常提示，保留未决交易')
-                return None
-            if not f.shop_title() or f.buy_title():
-                continue
-            after = f.balance()
-            self.pending.evidence['最新余额'] = after
-            if after is None or balance - after != price:
-                continue
-            x, y, w, h = map(int, active_button)
-            matching = f.boxes(
-                'Find_LabBuyButton',
-                (max(0, x - 20), max(0, y - 20), min(1920 - max(0, x - 20), w + 40), min(1080 - max(0, y - 20), h + 40)),
-                'TemplateMatch',
-            )
-            sold_gray = bool(matching) and not any(f.white(b) for b in matching)
-            sold = sold_gray
-            if not sold:
-                quota = f.words('OCR_LabQuota', (1590, max(0, int(y + h / 2) - 35), 145, 70))
-                sold = any('售罄' in q or re.fullmatch(r'0[/／][1-9]\d*', q) for q in quota)
-            self.pending.evidence['售罄'] = sold
-            if sold:
-                self.pending.status = OperationStatus.CONFIRMED
-                self.pending = None
-                self.count += 1
-                print(f'[LabyrinthShop] 已购买 {name}，单价 {price}，金币 {balance} → {after}')
-                return f
+            if f.shop_title() and not f.buy_title():
+                after = f.balance()
+                self.pending.evidence['最新余额'] = after
+                if after is not None and balance - after == price:
+                    sold = self._row_sold(f, active_button)
+                    self.pending.evidence['售罄'] = sold
+                    if sold:
+                        self.pending.status = OperationStatus.CONFIRMED
+                        self.pending = None
+                        self.count += 1
+                        print(f'[LabyrinthShop] 已购买 {name}，单价 {price}，金币 {balance} → {after}')
+                        return f
+            unchecked = f
+            if f.captured_at >= next_warning_at:
+                if self._purchase_warning(f):
+                    return None
+                next_warning_at = f.captured_at + 1.8
+                unchecked = None
+        if unchecked is not None and self._purchase_warning(unchecked):
+            return None
         self.fail(f'确认购买 {name} 后扣款与售罄未能同时核实')
         return None
+
+    def _purchase_warning(self, frame):
+        if self.context.tasker.stopping:
+            return False
+        if frame.screen.is_current(frame.frame):
+            warning = frame.visible('OCR_LabPurchaseWarning')
+        else:
+            # 后续截屏失败可能已使末帧缓存失效，保留的图像仅用于核对异常提示。
+            result = self.context.run_recognition('OCR_LabPurchaseWarning', frame.image)
+            warning = result and result.hit
+        if not warning:
+            return False
+        self.pending.evidence['界面'] = '提示断线或余额不足'
+        self.fail('购买后出现异常提示，保留未决交易')
+        return True
+
+    @staticmethod
+    def _row_sold(frame, button):
+        x, y, w, h = map(int, button)
+        left, top = max(0, x - 20), max(0, y - 20)
+        matching = frame.boxes('Find_LabBuyButton',
+                               (left, top, min(1920 - left, w + 40), min(1080 - top, h + 40)),
+                               'TemplateMatch')
+        if matching and not any(frame.white(b) for b in matching):
+            return True
+        quota = frame.words('OCR_LabQuota', (1590, max(0, int(y + h / 2) - 35), 145, 70))
+        return any('售罄' in q or re.fullmatch(r'0[/／][1-9]\d*', q) for q in quota)
 
     def exit_home(self):
         last_state = None

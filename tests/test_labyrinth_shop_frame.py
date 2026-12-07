@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from labyrinth_shop_action import Frame, LabyrinthShop
+from network_recovery import NET_OK
 from weak_net import ActionOutcome, FrameSession
 
 
@@ -110,29 +111,59 @@ class LabyrinthShopFrameTests(unittest.TestCase):
                 f.teleport_title.assert_not_called()
                 f.pause_title.assert_not_called()
                 f.visible.assert_not_called()
+                self.assertEqual(call('OCR_LabPurchaseWarning') in f.box.call_args_list, gold and footer == '1,200')
+
+    def test_row_balance_mismatch_skips_warning(self):
+        f = Mock()
+        f.buy_title.return_value = f.dialog_cancel.return_value = None
+        f.balance.return_value = 999
+        self.assertIsNone(LabyrinthShop()._purchase_row(f, '目标商品', 200, 1000, (1740, 730, 80, 40)))
+        f.box.assert_not_called()
+
+    def test_network_body_checks_are_ten_seconds_apart(self):
+        shop = LabyrinthShop()
+        shop.context = Mock()
+        shop.pending = None
+        shop.net_recoveries = 0
+        shop.last_net_check = shop.last_net_body_check = 100.0
+        f = Mock()
+        with patch('labyrinth_shop_action.time.monotonic', side_effect=[102, 103, 110, 118, 120]), patch(
+            'labyrinth_shop_action._recover_network', return_value=NET_OK
+        ) as recover:
+            for _ in range(5):
+                self.assertIsNone(shop._handle_network_popup(f))
+        self.assertEqual([c.kwargs['full_body'] for c in recover.call_args_list], [False, True, False, True])
 
     def test_purchase_reconciles_exact_debit_and_sold_row_without_replaying(self):
         for after, sold, warning, success in (
             (800, True, False, True), (801, True, False, False),
-            (800, False, False, False), (800, True, True, False),
+            (800, False, False, False), (801, True, True, False),
         ):
             with self.subTest(after=after, sold=sold, warning=warning):
                 shop = LabyrinthShop()
                 shop.context = Mock()
+                shop.context.tasker.stopping = False
                 shop.pending = shop.blocked = None
                 shop.count = 0
                 first, dialog, result = Mock(), Mock(), Mock()
                 first.box.return_value = None
                 first.dispatch_box.return_value = ActionOutcome.DISPATCHED
                 dialog.dispatch_box.return_value = ActionOutcome.UNCERTAIN
-                result.box.return_value = warning
+                result.captured_at = 108.9
+                result.visible.return_value = warning
                 result.buy_title.return_value = None
                 result.balance.return_value = after
                 button = (1740, 730, 80, 40)
                 result.boxes.return_value = [button]
                 result.white.return_value = not sold
                 result.words.return_value = ['10/10']
-                with patch('labyrinth_shop_action.frames', side_effect=([dialog], [result])), patch.object(
+                waiting = [Mock(captured_at=t) for t in (100.1, 101.8, 102.0, 108.5)]
+                for f in waiting:
+                    f.shop_title.return_value = f.visible.return_value = None
+                results = [waiting[0], result] if success else [*waiting, result]
+                with patch('labyrinth_shop_action.time.monotonic', return_value=100), patch(
+                    'labyrinth_shop_action.frames', side_effect=([dialog], results)
+                ), patch.object(
                     shop, '_purchase_confirm', return_value=button
                 ), patch.object(shop, '_handle_network_popup') as recover:
                     fresh = shop.purchase(first, button, '目标商品', 200, 1000)
@@ -142,5 +173,23 @@ class LabyrinthShopFrameTests(unittest.TestCase):
                 dialog.dispatch_box.assert_called_once()
                 result.dispatch_box.assert_not_called()
                 recover.assert_not_called()
+                self.assertEqual([f.visible.call_count for f in waiting], [0, 0, 0, 0] if success else [0, 1, 0, 1])
+                self.assertEqual(result.visible.call_count, int(not success))
+                if warning:
+                    self.assertEqual(shop.pending.evidence['界面'], '提示断线或余额不足')
                 if sold:
                     result.words.assert_not_called()
+
+    def test_timeout_checks_last_image_after_failed_capture_invalidates_frame(self):
+        shop = LabyrinthShop()
+        shop.context = Mock()
+        shop.context.tasker.stopping = False
+        shop.pending = SimpleNamespace(evidence={})
+        shop.blocked = None
+        last = Mock()
+        last.screen.is_current.return_value = False
+        shop.context.run_recognition.return_value = SimpleNamespace(hit=True)
+        self.assertTrue(shop._purchase_warning(last))
+        shop.context.run_recognition.assert_called_once_with('OCR_LabPurchaseWarning', last.image)
+        self.assertEqual(shop.pending.evidence['界面'], '提示断线或余额不足')
+        last.dispatch_box.assert_not_called()

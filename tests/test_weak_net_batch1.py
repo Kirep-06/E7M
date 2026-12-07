@@ -30,6 +30,17 @@ class WeakNetTests(unittest.TestCase):
         self.assertFalse(Session(self.context).click(Frame(None, 0, 0), 1, 2))
         self.controller.post_click.assert_not_called()
 
+    def test_login_detection_stops_after_first_matching_node(self):
+        nodes = ["Find_NetAgreement", "Find_NetLoginAnnouncement", "OCR_NetTitleScreen", "WaitAnnouncement"]
+        image = object()
+        for hit in [*nodes, None]:
+            with self.subTest(hit=hit), patch.object(
+                network_recovery, "_check_visible", side_effect=lambda _, node, img: node == hit
+            ) as check:
+                self.assertEqual(network_recovery._is_login_or_title_state(self.context, image), hit is not None)
+                expected = nodes[:nodes.index(hit) + 1] if hit else nodes
+                self.assertEqual([c.args for c in check.call_args_list], [(self.context, n, image) for n in expected])
+
     def test_capture_does_not_return_cached_image_on_failure(self):
         job = self.controller.post_screencap.return_value.wait.return_value
         job.succeeded = False

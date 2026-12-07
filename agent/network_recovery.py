@@ -30,9 +30,10 @@ class _NetRecoveryFailed(Exception):
 def _is_login_or_title_state(context: Context, image) -> bool:
     """判定当前画面是否处于标题页、登录公告或协议页。"""
     return (
-        _check_visible(context, "OCR_NetTitleScreen", image)
+        _check_visible(context, "Find_NetAgreement", image)
+        or _check_visible(context, "Find_NetLoginAnnouncement", image)
+        or _check_visible(context, "OCR_NetTitleScreen", image)
         or _check_visible(context, "WaitAnnouncement", image)
-        or _check_visible(context, "Find_NetAgreement", image)
     )
 
 

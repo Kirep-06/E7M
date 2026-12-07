@@ -279,6 +279,14 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_click.assert_not_called()
         self.controller.post_click_key.assert_not_called()
 
+    def test_world_boss_checks_stamina_before_support_entry_in_lobby(self):
+        self.image = {"OCR_WorldBossLobbyTitle": True, "OCR_WorldBossRemainingRatio": "1/2",
+                      "OCR_WorldBossStaminaBlocked": True}
+        self.assertTrue(world_boss_action.WorldBossCore()._run_daily(self.context, max_battles=1))
+        nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertLess(nodes.index("OCR_WorldBossStaminaBlocked"), nodes.index("OCR_WorldBossSupportEntry"))
+        self.controller.post_click.assert_not_called()
+
     def test_world_boss_return_defers_popup_close_without_sending_back(self):
         self.image = {"OCR_WorldBossStaminaBlocked": True, "OCR_WorldBossPurchaseCancel": True}
 

@@ -337,8 +337,8 @@ class WorldBossCore(CustomAction):
                 if current.visible("OCR_WorldBossExhausted"):
                     print("[世界首领] 当日挑战次数已用完，结束挑战")
                     return True
-                if (not challenge and not current.visible("OCR_WorldBossSupportEntry")
-                        and current.visible("OCR_WorldBossStaminaBlocked")):
+                if (not challenge and current.visible("OCR_WorldBossStaminaBlocked")
+                        and not current.visible("OCR_WorldBossSupportEntry")):
                     print("[世界首领] 体力不足或出现购买弹窗")
                     return True
 

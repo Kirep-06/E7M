@@ -314,7 +314,7 @@ class FrameSession(Session):
         x, y, w, h = roi
         img_h, img_w = shape[:2]
         if (x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > img_w or y + h > img_h
-                or w * h * 2 >= img_w * img_h):
+                or w * h * 10 >= img_w * img_h * 9):
             return None
         local = copy.deepcopy(recognition) if recognition is not None else {}
         local.setdefault("param", {})["roi"] = [0, 0, w, h]
