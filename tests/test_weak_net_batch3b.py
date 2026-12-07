@@ -496,11 +496,19 @@ class Batch3BTests(unittest.TestCase):
         retry_normal = nodes["RetryClickNormalArena"]
         self.assertGreaterEqual(click_normal["pre_wait_freezes"]["time"], 150)
         self.assertLessEqual(click_normal["timeout"], 4000)
-        self.assertEqual(click_normal["on_error"], ["RetryClickNormalArena", "ArenaNavError"])
+        self.assertEqual(click_normal["on_error"], ["RetryClickNormalArena", "WaitArenaInnerAfterClick"])
         self.assertEqual(retry_normal["next"], click_normal["next"])
         self.assertEqual(retry_normal["on_error"], ["ArenaNavError"])
-        self.assertEqual(nodes["ClickArenaIcon"]["on_error"], ["RetryClickArenaIcon", "ArenaNavError"])
+        wait_inner = nodes["WaitArenaInnerAfterClick"]
+        self.assertEqual(wait_inner["next"], click_normal["next"])
+        self.assertGreaterEqual(wait_inner["timeout"], 10000)
+        self.assertEqual(wait_inner["on_error"], ["ArenaNavError"])
+        self.assertEqual(nodes["ClickArenaIcon"]["on_error"], ["RetryClickArenaIcon", "WaitArenaEntryAfterClick"])
         self.assertEqual(nodes["RetryClickArenaIcon"]["on_error"], ["ArenaNavError"])
+        wait_entry = nodes["WaitArenaEntryAfterClick"]
+        self.assertEqual(wait_entry["next"], nodes["ClickArenaIcon"]["next"])
+        self.assertGreaterEqual(wait_entry["timeout"], 10000)
+        self.assertEqual(wait_entry["on_error"], ["ArenaNavError"])
 
     def test_pet_adopt_switch_to_paid_preserves_scene(self):
         box = (0, 0, 10, 10)

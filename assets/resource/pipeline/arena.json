@@ -68,7 +68,7 @@
         },
         "rate_limit": 150,
         "post_delay": 300,
-        "timeout": 2500,
+        "timeout": 3500,
         "next": [
             "ClickNormalArena",
             "[JumpBack]NetWaitBanner",
@@ -77,6 +77,25 @@
         ],
         "on_error": [
             "RetryClickArenaIcon",
+            "WaitArenaEntryAfterClick"
+        ]
+    },
+
+    // 大厅点击已生效但切页加载超过短观察窗口时，继续等待竞技场入口与弱网恢复
+    "WaitArenaEntryAfterClick": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": "DoNothing",
+        "rate_limit": 150,
+        "timeout": 10000,
+        "next": [
+            "ClickNormalArena",
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "NetRecoverArenaTitle"
+        ],
+        "on_error": [
             "ArenaNavError"
         ]
     },
@@ -154,7 +173,7 @@
         },
         "rate_limit": 150,
         "post_delay": 300,
-        "timeout": 2500,
+        "timeout": 3500,
         "next": [
             // 周一每周排名二选一弹窗 → 按配置选择并领取后继续进入 NPC 对战
             "ArenaWeeklyRewardSelect",
@@ -168,6 +187,27 @@
         ],
         "on_error": [
             "RetryClickNormalArena",
+            "WaitArenaInnerAfterClick"
+        ]
+    },
+
+    // 入口点击已生效但黑屏/弱网加载超过短观察窗口时，继续等待内页与网络恢复
+    "WaitArenaInnerAfterClick": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": "DoNothing",
+        "rate_limit": 150,
+        "timeout": 10000,
+        "next": [
+            "ArenaWeeklyRewardSelect",
+            "[JumpBack]ClickRankClose",
+            "ClickNpcSwitch",
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "NetRecoverArenaTitle"
+        ],
+        "on_error": [
             "ArenaNavError"
         ]
     },
