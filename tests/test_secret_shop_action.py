@@ -337,18 +337,16 @@ class SecretShopTests(unittest.TestCase):
                     self.core._sold.assert_called_once_with(self.context, self.sold.image, 710, reconcile=True)
                 self.screen.dispatch_box.assert_called_once()
 
-    def test_red_equipment_prefilter_checks_price_and_level(self):
+    def test_red_equipment_prefilter_checks_price_only(self):
         image = self.clear.image.copy()
         cv2.rectangle(image, (824, 220), (948, 346), (10, 10, 240), thickness=7)
-        for level, expected in (("Lv.85", True), ("", True), ("Lv.70", False)):
-            with self.subTest(level=level):
-                self.context.run_recognition.side_effect = lambda node, crop: hit(
-                    None, text("1,400,000" if node == "OCR_ShopEquipRedPrice" else level))
+        for price, expected in (("1,400,000", True), ("940,000", False), ("29,000", False)):
+            with self.subTest(price=price):
+                self.context.run_recognition.reset_mock()
+                self.context.run_recognition.side_effect = lambda node, crop, p=price: hit(None, text(p))
                 self.assertEqual(self.core._red(self.context, image), expected)
-        self.context.run_recognition.reset_mock()
-        self.context.run_recognition.side_effect = lambda node, crop: hit(None, text("29,000"))
-        self.assertFalse(self.core._red(self.context, image))
-        self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list], ["OCR_ShopEquipRedPrice"])
+                self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
+                                 ["OCR_ShopEquipRedPrice"])
         self.context.run_recognition.reset_mock()
         self.assertFalse(self.core._red(self.context, self.clear.image))
         self.context.run_recognition.assert_not_called()
@@ -363,9 +361,11 @@ class SecretShopTests(unittest.TestCase):
         cv2.rectangle(label_only, (1040, 235), (1095, 258), (15, 15, 235), thickness=-1)
         for name, image in (("broken_frame", broken), ("red_label", label_only)):
             with self.subTest(case=name):
-                self.context.run_recognition.side_effect = lambda node, crop: hit(
-                    None, text("1,400,000" if node == "OCR_ShopEquipRedPrice" else "85"))
+                self.context.run_recognition.reset_mock()
+                self.context.run_recognition.side_effect = lambda node, crop: hit(None, text("1,400,000"))
                 self.assertTrue(self.core._red(self.context, image))
+                self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
+                                 ["OCR_ShopEquipRedPrice"])
 
     def test_bottom_retries_swallowed_swipe_and_uses_fresh_frame(self):
         still, moving, bottom = self.frame(0), self.frame(10), self.frame(35)

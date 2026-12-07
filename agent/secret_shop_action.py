@@ -802,10 +802,7 @@ class SecretShopCore(CustomAction):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             price = _ocr_text(context, "OCR_ShopEquipRedPrice", image[max(0, cy - 85):min(1080, cy + 85), 1420:1890])
-            if _digits(price) != 1_400_000:
-                continue
-            level = _ocr_text(context, "OCR_ShopEquipLevel", image[max(0, cy - 85):min(1080, cy + 15), 825:935])
-            if _digits(level) in (85, None):
+            if _digits(price) == 1_400_000:
                 return True
         return False
 
