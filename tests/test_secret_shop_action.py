@@ -26,6 +26,7 @@ class SecretShopTests(unittest.TestCase):
         self.context.tasker.stopping = False
         self.context.get_node_data.return_value = {}
         self.screen = Mock(context=self.context)
+        self.screen.clock.return_value = 0.0
         self.screen.visible.return_value = False
         self.screen.find_box.side_effect = lambda frame, node: shop._find_box(self.context, node, frame.image)
         self.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
@@ -106,6 +107,61 @@ class SecretShopTests(unittest.TestCase):
             self.core._scan(self.screen, self.state, self.clear, self.times)
         self.core._gold.assert_called_once()
         self.screen.dispatch_box.assert_not_called()
+
+    def test_next_confirm_frame_skips_gold_shortage_ocr(self):
+        self.core._frames = Mock(return_value=iter([self.clear, self.confirm]))
+        self.context.run_recognition.side_effect = self.purchase_recognition
+        frame, _, _ = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.assertNotIn("OCR_ShopGoldShortage",
+                         [c.args[0] for c in self.context.run_recognition.call_args_list])
+        self.screen.dispatch_box.assert_called_once()
+
+    def test_slow_shortage_ocr_rechecks_popup_before_retry(self):
+        now = 0.0
+        self.screen.clock.side_effect = lambda: now
+        self.screen.is_fresh.side_effect = lambda frame: now - frame.captured_at <= 0.8
+        self.core._frames = Mock(side_effect=(iter([self.clear]), iter([self.confirm])))
+
+        def recognize(node, image):
+            nonlocal now
+            if node == "OCR_ShopGoldShortage":
+                now += 1.5
+            return self.purchase_recognition(node, image)
+
+        self.context.run_recognition.side_effect = recognize
+        frame, _, _ = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.assertGreater(now, 2.5)
+        self.screen.dispatch_box.assert_called_once()
+        self.screen.recover.assert_not_called()
+
+    def test_retry_entry_uses_fresh_row_after_slow_ocr(self):
+        fresh = Frame(self.clear.image, 2.8, 0)
+        self.core._frames = Mock(side_effect=(iter([self.clear]), iter([fresh]), iter([self.confirm])))
+        self.screen.is_fresh.side_effect = lambda frame: frame is not self.clear
+        self.core._buy_row = Mock(return_value=(1700, 340))
+        self.context.run_recognition.side_effect = self.purchase_recognition
+
+        frame, _, _ = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.core._buy_row.assert_called_once_with(self.screen, self.state, fresh, "covenant",
+                                                   335 - self.state.offset_y, verify_price=False)
+        self.assertEqual(self.screen.dispatch_box.call_args_list, [
+            call(self.clear, (1685, 335, 0, 0), reverify=ANY),
+            call(fresh, (1700, 340, 0, 0), reverify=ANY),
+        ])
+
+    def test_recover_skips_network_ocr_on_clear_shop(self):
+        self.screen.find_box.side_effect = None
+        self.screen.find_box.return_value = None
+        self.assertEqual(self.core._recover(self.screen, self.state, self.clear), (None, False))
+        self.screen.recover.assert_not_called()
+        self.core._shop_button.return_value = None
+        self.screen.recover.return_value = False
+        self.state.net = Mock()
+        self.core._recover(self.screen, self.state, self.clear)
+        self.screen.recover.assert_called_once_with(self.clear, self.state.net.check_or_raise, force=True)
 
     def test_gold_shortage_toast_stops_without_retry(self):
         self.core._frames = Mock(return_value=iter([self.clear]))

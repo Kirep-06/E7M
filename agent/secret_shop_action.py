@@ -159,6 +159,16 @@ class SecretShopCore(CustomAction):
             slow_capture=slow_capture,
         )
 
+    def _frames_with_final_check(self, screen):
+        last = None
+        for last in self._frames(screen):
+            yield last
+        # 行状态或余额 OCR 可能耗尽轮询窗口，再给最新画面一次核验机会。
+        if last is not None and not screen.is_fresh(last):
+            fresh = next(self._frames(screen, timeout=0.6), None)
+            if fresh is not None:
+                yield fresh
+
     @staticmethod
     def _shop_button(screen, state, frame):
         box = screen.find_box(frame, _REFRESH)
@@ -230,12 +240,14 @@ class SecretShopCore(CustomAction):
         return True
 
     def _recover(self, screen, state, frame):
-        if not screen.is_current(frame):
+        if not screen.is_fresh(frame):
             frame = next(self._frames(screen, timeout=0.6), None)
         if frame is None:
             return None, False
         if self._dispatch(screen, state, frame):
             return self._ready(screen, state), False
+        if self._shop_button(screen, state, frame):
+            return None, False
         try:
             recovered = screen.recover(frame, state.net.check_or_raise, force=True)
         except _NeedReenterHome:
@@ -421,7 +433,9 @@ class SecretShopCore(CustomAction):
                 raise _ShopStop("当前画面无法复核秘密商店入口")
             clicked_at = screen.clock()
             last, saw_confirm = None, False
-            for last in self._frames(screen):
+
+            def inspect(last):
+                nonlocal saw_confirm
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
                 image = last.image
@@ -435,11 +449,26 @@ class SecretShopCore(CustomAction):
                         return last, box, False
                 elif self._dispatch(screen, state, last):
                     return self._ready(screen, state), None, False
-                elif kind and (
-                    _check_visible(context, "OCR_ShopGoldShortage", image[300:705, 620:1380])
-                    or _check_visible(context, "OCR_ShopGoldShortage", image[100:270, 600:1450])
-                ):
-                    raise _ShopStop("金币不足，已停止购买")
+
+            for last in self._frames_with_final_check(screen):
+                result = inspect(last)
+                if result is not None:
+                    return result
+            shortage = False
+            if kind and not saw_confirm and last is not None:
+                image = last.image
+                shortage = (_check_visible(context, "OCR_ShopGoldShortage", image[300:705, 620:1380])
+                        or _check_visible(context, "OCR_ShopGoldShortage", image[100:270, 600:1450]))
+            if (last is None or not screen.is_fresh(last)
+                    or (kind and last.captured_at - clicked_at < 1.8 <= screen.clock() - clicked_at)):
+                last = next(self._frames(screen, timeout=0.6), None)
+                if last is None:
+                    raise _ShopStop("未取得可核验确认弹窗的新画面")
+                result = inspect(last)
+                if result is not None:
+                    return result
+            if shortage:
+                raise _ShopStop("金币不足，已停止购买")
             recovered, reentered = self._recover(screen, state, last)
             if recovered is not None:
                 return recovered, None, reentered
@@ -554,7 +583,7 @@ class SecretShopCore(CustomAction):
             return self._scroll(screen, state, confirmation, to_bottom=True) if reentered and bottom else confirmation
         self._send_confirm(screen, state, confirmation, box, name, kind)
         last, bought = None, False
-        for last in self._frames(screen):
+        for last in self._frames_with_final_check(screen):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             if screen.visible(last, _BUY_CONFIRM) or not self._shop_button(screen, state, last):
@@ -674,7 +703,7 @@ class SecretShopCore(CustomAction):
         context = screen.context
         min_shelf_light = min(float(old_top.mean()), float(old_bottom.mean())) * 0.85
         previous = _shelf(frame.image)
-        for last in self._frames(screen):
+        for last in self._frames_with_final_check(screen):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             if not self._shop_button(screen, state, last) or screen.visible(last, _REFRESH_CONFIRM) or screen.visible(last, _DISPATCH):
