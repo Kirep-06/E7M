@@ -326,7 +326,7 @@ class GuildCore(CustomAction):
                 settled.clear()
             frame = self._wait_aid_page(
                 context,
-                timeout=4.5 if outcome in ("confirmed", "limit") else 3,
+                timeout=9 if outcome in ("confirmed", "limit") else 3,
                 stable=outcome in ("confirmed", "limit"),
                 dismissed_at=dismissed_at,
             )
