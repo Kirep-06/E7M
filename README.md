@@ -8,7 +8,7 @@
 
 <p align="center">
   基于 <strong>MaaFramework v5</strong> 的《第七史诗》（Epic Seven）免费开源自动化助手<br />
-  支持 <strong>Android 免 Root 后台虚拟屏挂机</strong> 与 <strong>Windows 模拟器</strong>，秘密商店平均约 3 秒/刷<br />
+  支持 <strong>Android 免 Root 后台虚拟屏挂机</strong> 与 <strong>Windows 模拟器</strong>，秘密商店平均约 4 秒/刷<br />
   <sub>基于 <a href="https://github.com/zNine0414/M7A">zNine0414/M7A</a> 二次开发</sub>
 </p>
 
@@ -37,7 +37,7 @@
 | 任务 | 说明 |
 | --- | --- |
 | **开启游戏** | 自动启动游戏并关闭弹窗，直至进入大厅 |
-| **秘密商店** | 自动刷取并购买圣约书签、神秘奖牌（约 3 秒/刷），支持 85 级红装停刷、金币保留额、只买神秘、0 刷仅扫当前货架 |
+| **秘密商店** | 自动刷取并购买圣约书签、神秘奖牌（约 4 秒/刷），支持 85 级红装停刷、金币保留额、只买神秘、0 刷仅扫当前货架 |
 | **竞技场 NPC 对战** | 自动清理普通竞技场 NPC 对战，支持周一结算奖励自动二选一（天空石 / 神秘奖牌） |
 
 <details>
