@@ -60,6 +60,7 @@ class NetBudget:
     recovery_seq: int = 0
     last_blocked: bool = False
     verify_by: float | None = None
+    relogin_seq: int = 0
 
     @property
     def recoveries(self):
@@ -80,6 +81,8 @@ class NetBudget:
             self.failures += 1
         elif result.status in (RecoveryStatus.RECOVERED_IN_PLACE, RecoveryStatus.RETURNED_HOME):
             self.recovery_seq += 1
+            if result.status == RecoveryStatus.RETURNED_HOME and result.kind == "title":
+                self.relogin_seq += 1
             self.unproductive += 1
             if result.verified:
                 self.failures = 0
@@ -162,11 +165,19 @@ class PendingOperation:
     phase: str = "pending"
     evidence: dict = field(default_factory=dict)
     status: OperationStatus = OperationStatus.UNCERTAIN
+    baseline: dict = field(default_factory=dict)
+
+    @property
+    def resolution(self):
+        return {OperationStatus.CONFIRMED: "EXECUTED", OperationStatus.NOT_EXECUTED: "NOT_EXECUTED",
+                OperationStatus.UNCERTAIN: "UNRESOLVED"}[self.status]
 
     def log(self):
-        return (f"[待核查未决交易] 类型={self.kind} 目标={self.target} "
+        tag = "交易裁决" if self.baseline and self.status is not OperationStatus.UNCERTAIN else "待核查未决交易"
+        verdict = f" 裁决={self.resolution}" if self.baseline else ""
+        return (f"[{tag}] 类型={self.kind} 目标={self.target} "
                 f"币种={self.currency} 数量={self.quantity} 价格={self.price} "
-                f"操作前={self.before} 阶段={self.phase} 证据={self.evidence}")
+                f"操作前={self.before} 阶段={self.phase}{verdict} 证据={self.evidence}")
 
 
 @dataclass(frozen=True)
