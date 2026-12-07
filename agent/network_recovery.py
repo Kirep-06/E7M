@@ -356,8 +356,8 @@ class _NetGuard:
 _NET_NODE_ROIS = {
     "OCR_NetSystemConfirmBtn": (800, 540, 700, 260),
     "OCR_NetSystemErrorPopup": (360, 260, 1200, 480),
-    "OCR_NetPopupActionBtn": (520, 560, 880, 360),
-    "OCR_NetInGameDisconnect": (420, 220, 1080, 560),
+    "OCR_NetPopupActionBtn": (640, 580, 640, 220),
+    "OCR_NetInGameDisconnect": (520, 340, 880, 280),
 }
 
 

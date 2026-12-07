@@ -59,7 +59,7 @@
         "action": "DoNothing"
     },
     "OCR_SideStoryShortcut": {
-        "recognition": {"type": "OCR", "param": {"roi": [1050, 155, 860, 750], "expected": "^支线故事$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1080, 300, 320, 180], "expected": "^支线故事$"}},
         "action": "DoNothing"
     },
     "OCR_SideStoryBattleMenu": {
