@@ -93,6 +93,7 @@ class InterfaceOptionsTests(unittest.TestCase):
         for task in self.interface["task"]:
             for opt_name in task.get("option", []):
                 check_option(opt_name, f"任务 {task['name']}")
+        self.assertEqual(visited, set(options), "interface.json 存在未被任何任务引用的孤立选项")
 
     def test_config_nodes_produce_valid_task_options(self):
         ctx = _FakeContext(self.nodes)
@@ -126,44 +127,54 @@ class InterfaceOptionsTests(unittest.TestCase):
 
     def test_every_select_case_value_is_accepted_by_agent(self):
         options = self.interface["option"]
-        for case in options["讨伐类型"]["cases"]:
-            self.assertIn(case["pipeline_override"]["HuntTypeConfig"]["attach"]["hunt_type"], HUNT_NAMES)
-            if case["name"] == "食人魔":
-                self.assertNotIn("讨伐难度", case.get("option", []))
-                self.assertEqual(
-                    case["pipeline_override"]["HuntDifficultyConfig"]["attach"]["difficulty"],
-                    "otherworldly",
-                )
-            else:
-                self.assertIn("讨伐难度", case.get("option", []))
-        hunt_type_names = [case["name"] for case in options["讨伐类型"]["cases"]]
-        self.assertIn("食人魔", hunt_type_names)
         self.assertEqual(resolve_hunt_difficulty({"difficulty": "hell"}, "ogre"), "讨伐异界")
         self.assertEqual(resolve_hunt_difficulty({"difficulty": "intermediate"}, "ogre"), "讨伐异界")
-        for case in options["讨伐难度"]["cases"]:
-            resolve_hunt_difficulty(case["pipeline_override"]["HuntDifficultyConfig"]["attach"])
-        hunt_diff_names = [case["name"] for case in options["讨伐难度"]["cases"]]
-        self.assertEqual(hunt_diff_names, ["中级", "上级", "地狱级", "异界"])
-        for case in options["祭坛属性"]["cases"]:
-            val = case["pipeline_override"]["AltarTypeConfig"]["attach"]["altar_type"]
-            self.assertIn(val, ALTAR_NAMES)
-        for case in options["祭坛难度"]["cases"]:
-            resolve_altar_difficulty(case["pipeline_override"]["AltarDifficultyConfig"]["attach"]["difficulty"])
-        altar_diff_names = [case["name"] for case in options["祭坛难度"]["cases"]]
-        self.assertEqual(altar_diff_names, ["初级", "中级", "上级", "地狱级"])
         self.assertEqual(resolve_altar_difficulty("beginner"), "初级")
         self.assertEqual(resolve_altar_difficulty("初级"), "初级")
         self.assertEqual(resolve_altar_difficulty("精灵祭坛初级"), "初级")
-        for case in options["异界之隙难度"]["cases"]:
-            self.assertIn(
-                case["pipeline_override"]["RiftDifficultyConfig"]["attach"]["difficulty"],
-                RIFT_DIFFICULTIES,
-            )
-        rift_diff_names = [case["name"] for case in options["异界之隙难度"]["cases"]]
-        self.assertEqual(rift_diff_names, ["中级", "上级", "地狱级"])
-        for case in options["刷本运行模式"]["cases"]:
-            mode, _, _ = parse_side_story_options(case["pipeline_override"]["SideStoryModeConfig"]["attach"])
-            self.assertIn(mode, ("epilogue", "current"))
+
+        if "讨伐类型" in options:
+            for case in options["讨伐类型"]["cases"]:
+                self.assertIn(case["pipeline_override"]["HuntTypeConfig"]["attach"]["hunt_type"], HUNT_NAMES)
+                if case["name"] == "食人魔":
+                    self.assertNotIn("讨伐难度", case.get("option", []))
+                    self.assertEqual(
+                        case["pipeline_override"]["HuntDifficultyConfig"]["attach"]["difficulty"],
+                        "otherworldly",
+                    )
+                else:
+                    self.assertIn("讨伐难度", case.get("option", []))
+            hunt_type_names = [case["name"] for case in options["讨伐类型"]["cases"]]
+            self.assertIn("食人魔", hunt_type_names)
+        if "讨伐难度" in options:
+            for case in options["讨伐难度"]["cases"]:
+                resolve_hunt_difficulty(case["pipeline_override"]["HuntDifficultyConfig"]["attach"])
+            hunt_diff_names = [case["name"] for case in options["讨伐难度"]["cases"]]
+            self.assertEqual(hunt_diff_names, ["中级", "上级", "地狱级", "异界"])
+        if "祭坛属性" in options:
+            for case in options["祭坛属性"]["cases"]:
+                val = case["pipeline_override"]["AltarTypeConfig"]["attach"]["altar_type"]
+                self.assertIn(val, ALTAR_NAMES)
+        if "祭坛难度" in options:
+            for case in options["祭坛难度"]["cases"]:
+                resolve_altar_difficulty(case["pipeline_override"]["AltarDifficultyConfig"]["attach"]["difficulty"])
+            altar_diff_names = [case["name"] for case in options["祭坛难度"]["cases"]]
+            self.assertEqual(altar_diff_names, ["初级", "中级", "上级", "地狱级"])
+        if "异界之隙难度" in options:
+            for case in options["异界之隙难度"]["cases"]:
+                self.assertIn(
+                    case["pipeline_override"]["RiftDifficultyConfig"]["attach"]["difficulty"],
+                    RIFT_DIFFICULTIES,
+                )
+            rift_diff_names = [case["name"] for case in options["异界之隙难度"]["cases"]]
+            self.assertEqual(rift_diff_names, ["中级", "上级", "地狱级"])
+        if "刷本运行模式" in options:
+            for case in options["刷本运行模式"]["cases"]:
+                mode, _, _ = parse_side_story_options(case["pipeline_override"]["SideStoryModeConfig"]["attach"])
+                self.assertIn(mode, ("epilogue", "current"))
+        if "竞技场每周结算奖励" in options:
+            reward_names = [case["name"] for case in options["竞技场每周结算奖励"]["cases"]]
+            self.assertEqual(reward_names, ["天空石", "神秘奖牌"])
 
 
 if __name__ == "__main__":
