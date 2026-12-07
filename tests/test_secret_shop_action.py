@@ -199,8 +199,8 @@ class SecretShopTests(unittest.TestCase):
         self.assertIsNone(self.state.pending)
 
     def test_stale_refresh_confirmation_requires_three_skystones(self):
-        for cost in (3, 30):
-            with self.subTest(cost=cost):
+        for cost, button_cost in ((3, None), (30, 3), (None, 3), (None, 30), (None, None)):
+            with self.subTest(cost=cost, button_cost=button_cost):
                 now = 0.0
                 controller = self.context.tasker.controller
                 controller.reset_mock()
@@ -216,14 +216,20 @@ class SecretShopTests(unittest.TestCase):
                         return hit((1180, 650, 100, 40))
                     if node == "OCR_ShopRefreshDetails":
                         return hit()
+                    if node == shop._REFRESH:
+                        return hit((119, 957, 362, 70))
                     if node == "OCR_ShopRefreshDetailsWide":
-                        return hit(None, text("要消耗天空石立即更新吗？"), text(str(cost)))
+                        roi = override[node]["recognition"]["param"]["roi"]
+                        if roi == [164, 961, 108, 62]:
+                            return hit(None, text(str(button_cost))) if button_cost is not None else None
+                        amounts = (text(str(cost)),) if cost is not None else ()
+                        return hit(None, text("要消耗天空石立即更新吗？"), *amounts)
                     return SimpleNamespace(hit=False)
 
                 self.context.run_recognition.side_effect = recognize
                 now = 1.0
                 args = (screen, state, original, (1100, 650, 100, 40), "刷新")
-                if cost == 3:
+                if cost == 3 or (cost is None and button_cost == 3):
                     self.core._send_confirm(*args)
                     self.assertEqual(state.pending.price, 3)
                     controller.post_click.assert_called_once_with(1230, 670)
@@ -429,10 +435,23 @@ class SecretShopTests(unittest.TestCase):
         self.assertTrue(completed)
         self.core._stones.assert_not_called()
 
+    def test_late_refresh_waits_for_goods_even_when_balance_has_dropped(self):
+        old = self.frame(48)
+        blank, fresh = self.frame(20), self.frame(54)
+        self.core._frames = Mock(return_value=iter([blank, blank, fresh, fresh]))
+        self.core._stones = Mock(return_value=97)
+        shelf = shop._shelf(old.image)
+        with patch.object(shop.time, "monotonic", side_effect=(0.0, 0.1, 4.2, 6.0, 6.2)):
+            self.assertEqual(
+                self.core._refresh_receipt(self.screen, self.state, shelf, shelf, 100), (fresh, True)
+            )
+        self.assertEqual(self.core._frames.call_args.kwargs["timeout"], 10.0)
+        self.core._stones.assert_not_called()
+
     def test_refresh_with_similar_shelves_uses_balance_after_clear_wait(self):
         self.core._frames = Mock(return_value=iter([self.sold, self.sold, self.sold]))
         self.core._stones = Mock(return_value=97)
-        with patch.object(shop.time, "monotonic", side_effect=(0.0, 1.0, 1.6)):
+        with patch.object(shop.time, "monotonic", side_effect=(0.0, 0.0, 1.0, 1.6)):
             frame, completed = self.core._refresh_receipt(
                 self.screen, self.state, shop._shelf(self.clear.image), shop._shelf(self.sold.image), 100
             )
@@ -441,7 +460,7 @@ class SecretShopTests(unittest.TestCase):
         self.core._stones.assert_called_once()
 
     def test_disconnect_reconciles_paid_refresh_before_any_retry(self):
-        for value, balance in ((2, 97), (30, 100)):
+        for value, balance in ((2, 97), (30, 97)):
             with self.subTest(value=value, balance=balance):
                 recovered = self.frame(value)
                 self.state.stones, self.state.refreshes = 100, 0
@@ -454,17 +473,16 @@ class SecretShopTests(unittest.TestCase):
                 self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
                 self.screen.dispatch_box.assert_called_once()
 
-    def test_disconnect_only_retries_refresh_with_unchanged_shelf_and_balance(self):
+    def test_disconnect_with_unchanged_balance_does_not_replay_submitted_refresh(self):
         self.state.stones = 100
-        fresh = self.frame(30)
         self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        blank = self.frame(15)
-        self.core._frames = Mock(side_effect=(iter([]), iter([self.sold]), iter([blank, fresh, fresh])))
+        self.core._frames = Mock(side_effect=(iter([]), iter([self.sold])))
         self.core._recover = Mock(return_value=(self.sold, False))
         self.core._stones = Mock(return_value=100)
-        self.assertIs(self.core._refresh(self.screen, self.state, self.clear, self.sold), fresh)
-        self.assertEqual(self.screen.dispatch_box.call_count, 2)
-        self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
+        with self.assertRaisesRegex(shop._ShopStop, "无法核对"):
+            self.core._refresh(self.screen, self.state, self.clear, self.sold)
+        self.screen.dispatch_box.assert_called_once()
+        self.assertEqual((self.state.stones, self.state.refreshes, self.state.pending.price), (100, 0, 3))
 
     def test_disconnect_with_unclear_refresh_keeps_pending_and_stops(self):
         self.state.stones = 100

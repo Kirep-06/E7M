@@ -511,7 +511,7 @@ class SecretShopCore(CustomAction):
             return None
         node = "OCR_ShopRefreshDetailsWide"
         result = screen.recognize(frame, node, {node: {"recognition": {"param": {
-            "roi": [640, 310, 660, 470],
+            "roi": [640, 405, 660, 375],
             "expected": r"天空石|金币|生命之叶|叶子|圣约书签|神秘奖牌|^\s*\d+\s*$",
         }}}})
         words = [match.text.strip() for match in result.filtered_results] if result and result.hit else []
@@ -519,7 +519,21 @@ class SecretShopCore(CustomAction):
                 or any(re.search(r"金币|生命之叶|叶子|圣约书签|神秘奖牌", word) for word in words)):
             return None
         amounts = {int(amount) for word in words for amount in re.findall(r"\d+", word)}
-        return box if amounts == {_STONE_COST} else None
+        if amounts:
+            return box if amounts == {_STONE_COST} else None
+        # 刷新弹窗可只显示消费文案，金额位于同帧左下角的刷新按钮。
+        if not any(re.fullmatch(r"要消耗天空石立即更新吗[？?]", word) for word in words):
+            return None
+        refresh = screen.recognize(frame, _REFRESH)
+        if not refresh or not refresh.hit or refresh.box is None:
+            return None
+        x, y, w, h = refresh.box
+        cost = screen.recognize(frame, node, {node: {"recognition": {"param": {
+            "roi": [x + w // 8, y + 4, w * 3 // 10, h - 8],
+            "expected": r"^\s*[0-9]+\s*$",
+        }}}})
+        prices = {_digits(match.text) for match in cost.filtered_results} if cost and cost.hit else set()
+        return box if prices == {_STONE_COST} else None
 
     def _send_confirm(self, screen, state, frame, box, label, kind=None):
         outcome = screen.dispatch_box(
@@ -631,7 +645,9 @@ class SecretShopCore(CustomAction):
         min_shelf_light = base_light * 0.85
         blank_shelf_light = base_light * 0.75
         last, previous, clear_since, saw_transition = None, None, None, False
-        for last in self._frames(screen, timeout=4.0):
+        fast_until = time.monotonic() + 4.0
+        for last in self._frames(screen, timeout=10.0,
+                                 interval=lambda: 0.03 if time.monotonic() < fast_until else 0.15):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             clear = self._shop_clear(screen, state, last)
@@ -651,9 +667,9 @@ class SecretShopCore(CustomAction):
                 saw_transition = True
             stable = previous is not None and step_delta <= 2.5
             previous = current
-            if not stable:
+            if not stable or not bright:
                 continue
-            if saw_transition and bright and min(_delta(old_top, current), _delta(old_bottom, current)) >= 4.0:
+            if saw_transition and min(_delta(old_top, current), _delta(old_bottom, current)) >= 4.0:
                 return last, True
             if now - clear_since >= 1.5 and self._stones(context, last.image) == before - _STONE_COST:
                 return last, True
@@ -664,6 +680,7 @@ class SecretShopCore(CustomAction):
 
     def _reconcile_refresh(self, screen, state, frame, old_top, old_bottom, before):
         context = screen.context
+        min_shelf_light = min(float(old_top.mean()), float(old_bottom.mean())) * 0.85
         previous = _shelf(frame.image)
         for last in self._frames(screen):
             if context.tasker.stopping:
@@ -672,13 +689,17 @@ class SecretShopCore(CustomAction):
                 previous = None
                 continue
             current = _shelf(last.image)
+            if current.mean() < min_shelf_light:
+                previous = None
+                continue
             if previous is not None and _delta(previous, current) <= 2.5:
                 balance = self._stones(context, last.image)
-                change = min(_delta(old_top, current), _delta(old_bottom, current))
-                if balance == before - _STONE_COST or change >= 8.0:
+                if balance == before - _STONE_COST:
                     return last, True
-                if balance == before and change <= 2.5:
-                    return last, False
+                # 确认已发出时，余额未变仍可能是服务器延迟结算。
+                if state.pending is None and balance == before:
+                    if min(_delta(old_top, current), _delta(old_bottom, current)) <= 2.5:
+                        return last, False
             previous = current
         raise _ShopStop("恢复后无法核对刷新的货架和天空石余额")
 
