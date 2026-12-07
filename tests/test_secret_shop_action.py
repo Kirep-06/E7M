@@ -352,13 +352,33 @@ class SecretShopTests(unittest.TestCase):
     def test_bottom_retries_swallowed_swipe_and_uses_fresh_frame(self):
         still, moving, bottom = self.frame(0), self.frame(10), self.frame(35)
         self.context.run_recognition.return_value = SimpleNamespace(hit=False)
-        self.core._frames = Mock(side_effect=(iter([self.clear, still]), iter([moving, bottom, bottom])))
+        self.core._frames = Mock(side_effect=(iter([self.clear, still]), iter([moving, bottom, bottom, bottom])))
         self.screen.clock.side_effect = (0.0, 0.21, 0.22)
         with patch.object(time, "sleep") as sleep:
             self.assertIs(self.core._scroll(self.screen, self.state, self.clear, to_bottom=True), bottom)
         self.assertEqual([call.args[0] for call in self.screen.swipe.call_args_list], [self.clear, still])
         self.assertEqual(self.screen.swipe.call_args.args[1:], (1250, 880, 1250, 260, 280))
         sleep.assert_not_called()
+
+    def test_scroll_waits_past_brief_rebound_apex_until_truly_settled(self):
+        apex, rebound, settled = self.frame(25), self.frame(30), self.frame(40)
+        self.context.run_recognition.return_value = SimpleNamespace(hit=False)
+        self.core._frames = Mock(return_value=iter([apex, apex, rebound, settled, settled, settled]))
+        self.screen.clock.return_value = 0.0
+        result = self.core._scroll(self.screen, self.state, self.clear, to_bottom=True)
+        self.assertIs(result, settled)
+
+    def test_buy_row_relocates_unique_target_after_rebound_drift(self):
+        self.core._targets = Mock(return_value={("mystic", 649): 901})
+        self.core._sold = Mock(return_value=False)
+        self.core._has_gold_icon = Mock(return_value=True)
+        self.context.run_recognition.return_value = hit((10, 10, 80, 30), text("280,000"))
+        target = self.core._buy_row(self.screen, self.state, self.clear, "mystic", 551)
+        self.assertEqual(target, (901 + self.state.offset_x, 649 + self.state.offset_y))
+
+    def test_buy_row_rejects_ambiguous_relocation_when_multiple_targets_exist(self):
+        self.core._targets = Mock(return_value={("mystic", 400): 901, ("mystic", 649): 901})
+        self.assertIsNone(self.core._buy_row(self.screen, self.state, self.clear, "mystic", 551))
 
     def test_dispatch_restarts_only_with_option_enabled(self):
         box = (800, 630, 130, 60)

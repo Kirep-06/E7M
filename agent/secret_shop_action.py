@@ -301,25 +301,33 @@ class SecretShopCore(CustomAction):
             if not screen.swipe(frame, 1250, start, 1250, end, 280):
                 raise _ShopStop("货架滑动动作未完成")
             swiped_at = screen.clock()
-            last, previous = None, None
+            last, previous, anchor, stable = None, None, None, 0
             for last in self._frames(screen, interval=0.03, slow_capture=True):
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
                 if not self._shop_clear(screen, state, last):
                     self._dispatch(screen, state, last)
-                    previous = None
+                    previous, anchor, stable = None, None, 0
                     continue
                 current = _shelf(last.image)
                 if previous is not None and _delta(previous, current) <= 2.5:
                     if _delta(old, current) >= 6.0:
-                        return last
+                        if anchor is not None and _delta(anchor, current) <= 2.5:
+                            stable += 1
+                            if stable >= 2:
+                                return last
+                        else:
+                            anchor, stable = previous, 1
+                        previous = current
+                        continue
                     if screen.clock() - swiped_at < 0.20:
+                        previous, anchor, stable = current, None, 0
                         continue
                     if not to_bottom:
                         return last
                     frame = last
                     break
-                previous = current
+                previous, anchor, stable = current, None, 0
             else:
                 frame, _ = self._recover(screen, state, last)
                 if frame is None:
@@ -544,8 +552,10 @@ class SecretShopCore(CustomAction):
 
     def _buy_row(self, screen, state, frame, kind, cy, *, verify_price=True):
         context = screen.context
-        matches = [(cx, y) for (_, y), cx in self._targets(context, frame.image, (kind,)).items()
-                   if abs(y - cy) <= 20]
+        candidates = [(cx, y) for (_, y), cx in self._targets(context, frame.image, (kind,)).items()]
+        matches = [(cx, y) for cx, y in candidates if abs(y - cy) <= 20]
+        if not matches and len(candidates) == 1:
+            matches = candidates
         if len(matches) != 1:
             return None
         cx, y = matches[0]
