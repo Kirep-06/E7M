@@ -15,7 +15,8 @@
 <p align="center">
   <a href="#功能一览">功能一览</a> ·
   <a href="#下载与使用">下载与使用</a> ·
-  <a href="./docs/tutorial.md">图文教程</a> ·
+  <a href="./docs/tutorial-android.md">手机版教程</a> ·
+  <a href="./docs/tutorial-windows.md">电脑版教程</a> ·
   <a href="#反馈与交流">反馈与交流</a> ·
   <a href="#开发与许可">开发与许可</a>
 </p>
@@ -45,8 +46,8 @@
 ## 下载与使用
 
 - **下载地址**：[GitHub Releases](https://github.com/Kirep-06/E7M/releases) ｜ [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载 / 软件内热更新）
-- **手机端（Android）**：下载 `E7M-android-*.apk`，配合 Shizuku 后台虚拟屏运行 → **[查看手机版图文教程](./docs/tutorial.md#一手机版android)**（含定时白嫖商店与现成配置导入）
-- **电脑端（Windows）**：下载 `E7M-Portable-Windows_x64-*.zip` 解压运行 `MFAAvalonia.exe` → **[查看电脑版图文教程](./docs/tutorial.md#二电脑版windows)**（含 MuMu 设置与每小时定时脚本）
+- **手机端（Android）**：下载 `E7M-android-*.apk`，配合 Shizuku 后台虚拟屏运行 → [查看手机版图文教程](./docs/tutorial-android.md)
+- **电脑端（Windows）**：下载 `E7M-Portable-Windows_x64-*.zip` 解压运行 `MFAAvalonia.exe` → [查看电脑版图文教程](./docs/tutorial-windows.md)
 
 ---
 
