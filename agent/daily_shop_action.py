@@ -452,7 +452,14 @@ class _DailyShopRun:
                 if retry_entry is not None and now >= retry_after:
                     box = retry_entry(frame.frame)
                     if box is not None:
-                        self.screen.dispatch_box(frame.frame, box, reverify=retry_entry)
+                        self.screen.dispatch_box(
+                            frame.frame,
+                            box,
+                            reverify=lambda fresh: (
+                                None if _ShopFrame(self.screen, fresh).purchase_dialog else retry_entry(fresh)
+                            ),
+                            refresh=True,
+                        )
                         retry_entry = None
                         continue
                 if missing_since is None:

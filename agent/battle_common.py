@@ -753,8 +753,8 @@ class RepeatedBattle:
             elif check_rank:
                 next_rank_check = now + 2
 
-            # 暗化结算层有时仍能识别到暂停图标，定期检查结算横幅和按钮。
-            if in_battle and (not stable_battle or check_blockers):
+            # 暗化结算层有时仍能识别到暂停图标，定期检查并在轮次截止前复核末帧结算。
+            if in_battle and (not stable_battle or check_blockers or round_deadline - now <= 3.0):
                 prompt = None
                 if self.ui.recognize("OCR_BattleRetry", image):
                     if self._retry_returns and not self._round_won:

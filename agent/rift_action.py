@@ -318,13 +318,13 @@ class RiftRepeatedBattle(RepeatedBattle):
                         last_blocker_check = float("-inf")
                     continue
                 # HUD 仍在时，需标题佐证，避免把底层按钮当作结算。
-                result_layer = (not icon or pause_lost or self.ui.recognize("OCR_RiftCompleteTitle", image)
+                result_layer = (not icon or self.ui.recognize("OCR_RiftCompleteTitle", image)
                                 or self.ui.recognize("OCR_BattleResultTitle", image))
                 if result_layer and (self.ui.recognize("OCR_BattleGoLobby", image)
                                      or self.ui.recognize("OCR_BattleRetry", image)):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
                     return 1, image
-                if self.ui.recognize("OCR_BattleResultConfirm", image):
+                if result_layer and self.ui.recognize("OCR_BattleResultConfirm", image):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
                     if self._click_round_prompt(
                         image, "OCR_BattleResultConfirm", prompt_clicks, scene="OCR_BattleResultTitle",
