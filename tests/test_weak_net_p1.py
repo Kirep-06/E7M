@@ -57,6 +57,54 @@ class BannerRecoveryTests(unittest.TestCase):
         return net.recover_episode(self.context, image, detector=self.screen.net.detector,
                                    expected_node=shop._REFRESH, clock=self.screen.clock, **kwargs)
 
+    def test_navigation_recovers_seventh_banner_and_eleventh_popup(self):
+        task = SimpleNamespace(task_id=17, node_id_list=[])
+        args = SimpleNamespace(task_detail=task, node_name="NetWaitBanner")
+        lifecycle = net.NavigationRecoveryLifecycle()
+        self.addCleanup(lifecycle.on_tasker_task, self.context.tasker, net.NotificationType.Succeeded, task)
+        popup = object()
+        self.context.tasker.get_node_detail.side_effect = lambda node_id: SimpleNamespace(
+            name=args.node_name if node_id % 2 else "WaitHomeQuick", completed=True,
+        )
+
+        def recognize(node, image, *args):
+            hit = (image is self.clean and node == "HomeFlag" or image is popup and
+                   node in ("OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"))
+            return SimpleNamespace(hit=hit, box=(10, 20, 12, 10) if hit else None)
+
+        self.context.run_recognition.side_effect = recognize
+        job = self.controller.post_screencap.return_value.wait.return_value
+        with patch.object(net.time, "monotonic", side_effect=lambda: self.now):
+            for n in range(18):
+                task.node_id_list.extend([2 * n, 2 * n + 1])
+                if n < 7:
+                    job.get.side_effect = [self.clean, self.clean]
+                else:
+                    args.node_name = "NetHandlePopup"
+                    job.get.side_effect = [popup, self.clean, self.clean]
+                self.assertTrue(net.NetWaitRecover().run(self.context, args), n)
+                self.assertEqual(net._navigation_runs[17][0].budget.recovery_seq, n + 1)
+            self.assertEqual(self.controller.post_click.call_count, 11)
+            lifecycle.on_tasker_task(self.context.tasker, net.NotificationType.Succeeded, task)
+            self.assertNotIn(17, net._navigation_runs)
+            task.task_id = 18
+            args.node_name = "NetWaitBanner"
+            task.node_id_list = [1]
+            job.get.side_effect = [self.clean, self.clean]
+            self.assertTrue(net.NetWaitRecover().run(self.context, args))
+            self.assertEqual(net._navigation_runs[18][0].budget.recovery_seq, 1)
+
+    def test_consecutive_jump_backs_without_navigation_exhaust_budget(self):
+        task = SimpleNamespace(task_id=19, node_id_list=[])
+        args = SimpleNamespace(task_detail=task, node_name="NetWaitBanner")
+        self.addCleanup(net._navigation_runs.pop, 19, None)
+        result = RecoveryResult(Status.RECOVERED_IN_PLACE, False, "banner", 6)
+        with patch.object(net, "recover_episode", return_value=result):
+            for index in range(6):
+                task.node_id_list.append(index)
+                self.assertEqual(net.NetWaitRecover().run(self.context, args), index < 5)
+        self.assertTrue(net._navigation_runs[19][0].budget.exhausted)
+
     def test_zero_inputs_on_original_and_recaptured_blocked_frames(self):
         fresh = self.screen.capture()
         self.context.run_recognition.assert_not_called()

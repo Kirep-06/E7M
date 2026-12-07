@@ -9,6 +9,7 @@
         "rate_limit": 300,
         "timeout": 120000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",

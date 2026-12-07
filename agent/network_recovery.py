@@ -5,6 +5,8 @@ from weak_net import BannerDetector, NetBudget, RecoveryResult, RecoveryStatus
 
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
+from maa.event_sink import NotificationType
+from maa.tasker import TaskerEventSink
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
 
@@ -343,10 +345,11 @@ class _NetGuard:
         return blocked
 
     def require_budget(self):
+        if not self.budget.exhausted:
+            return
         if self.budget.unproductive >= 6:
             raise _NetRecoveryFailed("连续六次恢复后业务无推进")
-        if self.budget.failures >= 3:
-            raise _NetRecoveryFailed("连续三次网络恢复失败")
+        raise _NetRecoveryFailed("连续三次网络恢复失败")
 
     def mark_progress(self):
         self.budget.expire(self.clock())
@@ -371,7 +374,7 @@ class _NetGuard:
                 else RecoveryStatus.RECOVERED_IN_PLACE)
 
     def check(self, context, image=None, *, expected_node=None, force=False, evidence=None,
-              max_retries=1, blocked=None):
+              max_retries=1, blocked=None, full_body=False, check_title=False, retry_kind=None):
         if context.tasker.stopping:
             return NET_FAILED
         if self._in_recovery:
@@ -395,13 +398,12 @@ class _NetGuard:
         if not blocked and not due:
             return NET_OK
         miss_start = self._last_progress if force else self._miss_since
-        check_title = now - miss_start >= 4 and (force or now - self._last_title >= 5)
+        check_title = check_title or (now - miss_start >= 4 and (force or now - self._last_title >= 5))
         self._in_recovery = True
-        retry_kind = None
         try:
             while not context.tasker.stopping:
                 result = recover_episode(context, image, detector=self.detector, clock=self.clock,
-                                         expected_node=expected_node, blocked=blocked,
+                                         expected_node=expected_node, blocked=blocked, full_body=full_body,
                                          check_title=check_title, evidence=evidence,
                                          retry_kind=retry_kind, max_retries=1)
                 if context.tasker.stopping or result.status == RecoveryStatus.STOPPED:
@@ -526,16 +528,39 @@ class NetReloginToHome(CustomAction):
         return _relogin_to_home(context, max_retries=max_retries)
 
 
+# task_id 标识一次运行。两个 JumpBack 节点共享守卫，交错运行的任务各自计数。
+_navigation_runs = {}
+
+
+@AgentServer.tasker_sink()
+class NavigationRecoveryLifecycle(TaskerEventSink):
+    def on_tasker_task(self, tasker, noti_type, detail):
+        if noti_type in (NotificationType.Starting, NotificationType.Succeeded, NotificationType.Failed):
+            _navigation_runs.pop(detail.task_id, None)
+
+
 @AgentServer.custom_action("net_wait_recover")
 class NetWaitRecover(CustomAction):
     def run(self, context, argv):
-        # action 实例会跨任务复用，预算只属于本次顶层任务。
-        key = argv.task_detail.task_id
-        if getattr(self, "_task_key", None) != key:
-            self._task_key = key
-            self._guard = _NetGuard()
+        if context.tasker.stopping:
+            return False
+        task = argv.task_detail
+        previous = _navigation_runs.get(task.task_id)
+        guard = previous[0] if previous else _NetGuard()
         try:
-            return self._guard.check(context, blocked=True) != NET_FAILED
+            if previous and len(task.node_id_list) > previous[1] + 1:
+                # 只认已完成的业务节点；横幅和弹窗互相切换不算推进。
+                for index in range(len(task.node_id_list) - 1, previous[1] - 1, -1):
+                    if context.tasker.stopping:
+                        return False
+                    node = context.tasker.get_node_detail(task.node_id_list[index])
+                    if node and node.completed and node.name not in ("NetWaitBanner", "NetHandlePopup"):
+                        guard.mark_progress()
+                        break
+            _navigation_runs[task.task_id] = guard, len(task.node_id_list)
+            banner = argv.node_name == "NetWaitBanner"
+            return guard.check(context, blocked=True if banner else None, force=True,
+                               check_title=True, retry_kind="banner" if banner else "popup") != NET_FAILED
         except _NetRecoveryFailed as exc:
             print(f"[Network] {exc}")
             return False

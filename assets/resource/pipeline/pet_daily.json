@@ -6,6 +6,7 @@
     "PetDaily": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "PetDailyCore"
         ],
@@ -48,6 +49,7 @@
             }
         },
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "PetDailyHome"
         ],

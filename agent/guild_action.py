@@ -10,7 +10,7 @@ from agent_common import (
     KEY_BACK, _ControllerActionFailed, _dispatch_node, _dispatch_point, _parse_param, _recognition_box, _sent,
     safe_return_home,
 )
-from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
+from network_recovery import _NeedReenterHome, _NetRecoveryFailed
 from weak_net import ActionOutcome, PendingOperation
 
 
@@ -27,11 +27,9 @@ class GuildCore(CustomAction):
         from weak_net import FrameSession
 
         self._frames = FrameSession(context, _ControllerActionFailed)
-        self._net_guard = _NetGuard(min_interval=2.5)
+        self._net_guard = self._frames.net
         self._request_attempted = False
         self._aid_pending = None
-        reentries = 0
-        max_reentries = 2
         succeeded = controller_failed = False
 
         try:
@@ -86,14 +84,11 @@ class GuildCore(CustomAction):
                         succeeded = self._back_until(context, "OCR_GuildMain", 3)
                     return succeeded
                 except _NeedReenterHome:
-                    reentries += 1
-                    if reentries > max_reentries:
-                        print(f"[Guild] 断线重进骑士团超过上限({max_reentries})，中止任务")
+                    if self._aid_pending is not None:
+                        print(self._aid_pending.log())
                         return False
-                    print(
-                        f"[Guild] 断线重连已回大厅，重新检查签到、支援和奖励，"
-                        f"重新进入骑士团({reentries}/{max_reentries})..."
-                    )
+                    self._net_guard.require_budget()
+                    print("[Guild] 断线重连已回大厅，重新进入骑士团，检查签到、支援和奖励")
                     continue
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
             controller_failed = controller_failed or isinstance(exc, _ControllerActionFailed)
@@ -980,6 +975,7 @@ class GuildCore(CustomAction):
             if not entry_cleanup and self._frames.recover(frame, self._net_guard.check_or_raise, expected_node=target):
                 continue
             if target != "HomeFlag" and self._frames.visible(frame, "HomeFlag"):
+                self._net_guard.budget.unproductive += 1
                 raise _NeedReenterHome()
             if presses >= max_presses:
                 return False

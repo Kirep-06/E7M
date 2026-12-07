@@ -66,9 +66,6 @@ class ArenaPvpOptionsTests(unittest.TestCase):
 class ArenaPvpSessionTests(unittest.TestCase):
     def setUp(self):
         self.now = 0
-        clock = patch("arena_pvp_action.time.monotonic", side_effect=lambda: self.now)
-        clock.start()
-        self.addCleanup(clock.stop)
         recovery = patch("battle_common.recover_battle_network", return_value=RecoveryStatus.OK)
         self.recover = recovery.start()
         self.addCleanup(recovery.stop)
@@ -84,9 +81,27 @@ class ArenaPvpSessionTests(unittest.TestCase):
 
     def session(self, scenes, **options):
         self.scenes = iter(scenes)
-        session = ArenaPvpSession(self.context, ArenaPvpOptions.from_param(options))
+        session = ArenaPvpSession(self.context, ArenaPvpOptions.from_param(options), clock=lambda: self.now)
         session.sleep = lambda _seconds: self.advance_clock()
         return session
+
+    def test_fourth_in_place_recovery_reaches_next_frame(self):
+        session = self.session([])
+        session.recovery_status = RecoveryStatus.RECOVERED_IN_PLACE
+        with patch.object(session, "frame", side_effect=[None] * 4 + [BattleStopped("done")]) as frame:
+            with self.assertRaisesRegex(BattleStopped, "done"):
+                session.play()
+        self.assertEqual(frame.call_count, 5)
+
+    def test_field_overlay_probe_follows_injected_clock(self):
+        session = self.session([])
+        session.set_phase("field")
+        with patch.object(session, "frame", side_effect=[object()] * 4 + [BattleStopped("done")]), \
+             patch.object(session, "recognize", return_value=True), \
+             patch.object(session, "probe_field"), patch.object(session, "settle", return_value=False) as settle:
+            with self.assertRaisesRegex(BattleStopped, "done"):
+                session.play()
+        self.assertEqual(settle.call_count, 2)
 
     def advance_clock(self, seconds=1):
         self.now += seconds

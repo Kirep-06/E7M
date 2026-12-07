@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT / "agent"))
 
 
 PIPELINE = ROOT / "assets/resource/pipeline"
-POPUP_CLOSERS = {
+NETWORK_HANDLERS = {"NetWaitBanner", "NetHandlePopup"}
+POPUP_CLOSERS = NETWORK_HANDLERS | {
     "ClickRankClose",
     "CloseAnnouncement",
     "CloseCheckinReward",
@@ -20,7 +21,6 @@ POPUP_CLOSERS = {
     "CloseFriendPoints",
     "CloseLobbyClickClose",
     "CloseShopDispatchPopup",
-    "NetHandlePopup",
     "WorldBossDismissGuildPopup",
 }
 CONSUMPTION_NODES = {
@@ -106,8 +106,23 @@ class Batch4PipelineTests(unittest.TestCase):
                     self.assertIn(target, POPUP_CLOSERS)
                     self.assertGreater(node.get("timeout", 20000), 0)
                     popup = self.nodes[target]
-                    self.assertTrue(has_hit_limit(popup))
+                    if target not in NETWORK_HANDLERS:
+                        self.assertTrue(has_hit_limit(popup))
                     self.assertFalse(list(self.edges(popup)))
+
+    def test_navigation_banner_immediately_precedes_each_popup(self):
+        banner, popup = "[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup"
+        for filename, nodes in self.files.items():
+            for name, node in nodes.items():
+                for field in ("next", "on_error"):
+                    edges = node.get(field, [])
+                    if popup in edges:
+                        with self.subTest(file=filename, node=name, field=field):
+                            self.assertEqual(edges.count(banner), edges.count(popup))
+                            for index, edge in enumerate(edges):
+                                if edge == popup:
+                                    self.assertGreater(index, 0)
+                                    self.assertEqual(edges[index - 1], banner)
 
     def test_daily_shop_balance_icon_search_covers_shifted_top_bar(self):
         nodes = self.files["daily_shop.json"]
@@ -124,7 +139,11 @@ class Batch4PipelineTests(unittest.TestCase):
         self.assertEqual(handler["recognition"], {"type": "And", "param": {
             "all_of": ["OCR_NetNavigationButton", "Find_NetPairedButton"], "box_index": 1,
         }})
-        self.assertEqual(handler["action"], {"type": "Click", "param": {"target": True}})
+        for name in NETWORK_HANDLERS:
+            self.assertNotIn("max_hit", self.nodes[name])
+            self.assertEqual(self.nodes[name]["action"], {"type": "Custom", "param": {
+                "custom_action": "net_wait_recover",
+            }})
         gate = self.nodes["OCR_NetNavigationButton"]["recognition"]["param"]
         gx, gy, gw, gh = gate["roi"]
         paired = self.nodes["Find_NetPairedButton"]["recognition"]
@@ -207,7 +226,7 @@ class Batch4PipelineTests(unittest.TestCase):
             self.assertNotIn(name, visiting, f"unbounded startup cycle at {name}")
             visiting.add(name)
             for target, jump_back in self.edges(self.nodes[name]):
-                if jump_back:
+                if jump_back and target not in NETWORK_HANDLERS:
                     self.assertTrue(has_hit_limit(self.nodes[target]), target)
                 visit(target)
             visiting.remove(name)

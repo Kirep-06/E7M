@@ -9,7 +9,7 @@ from agent_common import (
     KEY_BACK, _ControllerActionFailed, _dispatch_point, _parse_param, _recognition_box, _sent, safe_return_home,
 )
 from auto_battle import AutoBattleGuard
-from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed, _observe_network_popup
+from network_recovery import _NeedReenterHome, _NetRecoveryFailed, _observe_network_popup
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
 
 
@@ -56,12 +56,11 @@ class ArenaCore(CustomAction):
 
     def _run(self, context, max_rounds):
         self.screen = _ArenaScreen(context, _ControllerActionFailed)
-        self._net_guard = _NetGuard()
+        self._net_guard = self.screen.net
         self._next_popup_probe = float("-inf")
         self._bought = False
         self.pending = None
         done = 0
-        reentries = 0
         succeeded = controller_failed = False
         try:
             while done < max_rounds and not context.tasker.stopping:
@@ -86,9 +85,8 @@ class ArenaCore(CustomAction):
                     elif result != "ready":
                         return False
                 except _NeedReenterHome:
-                    if self.pending is not None or reentries >= 3:
+                    if self.pending is not None or self._net_guard.budget.exhausted:
                         return False
-                    reentries += 1
                     if not self._reenter_npc_arena():
                         return False
             if self.pending is not None or context.tasker.stopping:

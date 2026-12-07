@@ -3,6 +3,7 @@
     "DailyShop": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "ClickDailyShopEntry",
             "DailyShopRun"
@@ -27,6 +28,7 @@
         "rate_limit": 150,
         "timeout": 6000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "DailyShopRun"
         ],

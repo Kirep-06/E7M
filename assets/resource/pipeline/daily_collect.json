@@ -12,6 +12,7 @@
     "DailyCollect": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "DailyCollectCore",
             "NetRecoverDailyTitle"
@@ -22,6 +23,7 @@
     "DailyFreeSummon": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "DailyFreeSummonCore"
         ],
@@ -47,6 +49,7 @@
     "DailyReputation": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "DailyReputationCore"
         ],
@@ -72,6 +75,7 @@
     "DailyMail": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "DailyMailCore"
         ],
@@ -97,6 +101,7 @@
     "DailyPetAdopt": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "DailyPetAdoptCore"
         ],
@@ -112,13 +117,14 @@
                 "custom_action_param": {"claim_lobby_gift": true, "free_adopt": true, "pet_interact": false}
             }
         },
-        "next": ["[JumpBack]NetHandlePopup", "PetDailyHome"],
+        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "PetDailyHome"],
         "timeout": 8000,
         "on_error": ["PetDailyFailed"]
     },
     "DailyShopEnergy": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "DailyShopEnergyEntry",
             "DailyShopEnergyRun"
@@ -133,7 +139,7 @@
         "post_delay": 0,
         "rate_limit": 150,
         "timeout": 6000,
-        "next": ["[JumpBack]NetHandlePopup", "DailyShopEnergyRun"],
+        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyShopEnergyRun"],
         "on_error": ["DailyShopNavError"]
     },
     "DailyShopEnergyRun": {
@@ -161,7 +167,7 @@
                 "custom_action_param": {"claim_lobby_gift": true, "free_adopt": true, "pet_interact": false}
             }
         },
-        "next": ["[JumpBack]NetHandlePopup", "DailyCollectShopEntry"],
+        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyCollectShopEntry"],
         "timeout": 8000,
         "on_error": ["PetDailyFailed"]
     },
@@ -171,7 +177,7 @@
         "post_delay": 0,
         "rate_limit": 150,
         "timeout": 6000,
-        "next": ["[JumpBack]NetHandlePopup", "DailyCollectShopEnergy"],
+        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyCollectShopEnergy"],
         "on_error": ["DailyShopNavError"]
     },
     "DailyCollectShopEnergy": {
@@ -188,7 +194,7 @@
                 }
             }
         },
-        "next": ["[JumpBack]NetHandlePopup", "DailyCollectLabyrinthShop"],
+        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyCollectLabyrinthShop"],
         "on_error": ["DailyShopActionError"]
     },
     "DailyCollectLabyrinthShop": {

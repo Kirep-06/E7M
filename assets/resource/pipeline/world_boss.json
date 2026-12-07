@@ -12,6 +12,7 @@
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
@@ -24,6 +25,7 @@
     "WorldBossResume": {
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossFromHome",
@@ -39,6 +41,7 @@
         "recognition": {"type": "And", "param": {"all_of": ["HomeFlag"]}},
         "action": "DoNothing",
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "WorldBossOpenGuild",
             "WorldBossOpenHomeMenu"
@@ -52,6 +55,7 @@
         "post_delay": 300,
         "rate_limit": 250,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "WorldBossOpenGuild"
         ],
@@ -76,6 +80,7 @@
         "post_delay": 150,
         "rate_limit": 250,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
@@ -124,6 +129,7 @@
         "post_delay": 150,
         "rate_limit": 250,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
@@ -153,6 +159,7 @@
         "post_delay": 150,
         "rate_limit": 250,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossRunLobby"

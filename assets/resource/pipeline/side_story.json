@@ -13,6 +13,7 @@
         "action": "DoNothing",
         "timeout": 8000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "SideStoryRun"
         ],

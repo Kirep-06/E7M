@@ -1,4 +1,3 @@
-import time
 from dataclasses import dataclass
 
 from maa.agent.agent_server import AgentServer
@@ -55,8 +54,8 @@ class ArenaPvpSession(BattleSession):
     SHORTAGE_PHASES = ("launch", "purchase")
     MAX_CLICK_FRAME_AGE = 0.8
 
-    def __init__(self, context, options):
-        super().__init__(context, clock=lambda: time.monotonic())
+    def __init__(self, context, options, *, clock=None):
+        super().__init__(context, clock=clock)
         self.options = options
         self.completed = 0
         self.losses = 0
@@ -513,7 +512,6 @@ class ArenaPvpSession(BattleSession):
                 print(self.pending.log())
 
     def _play(self):
-        recoveries = 0
         next_overlay_check = 0.0
         while True:
             self.check_stopping()
@@ -526,22 +524,20 @@ class ArenaPvpSession(BattleSession):
             except BattleReturnedHome:
                 if self.returned_home():
                     return
-                recoveries += 1
-                if recoveries > 3:
-                    raise BattleError("竞技场重连次数超过上限")
+                if self.recovery_gate.budget.exhausted:
+                    raise BattleError("竞技场网络恢复预算耗尽")
                 continue
             if frame is None:
                 next_overlay_check = 0.0
                 self.list_frames = 0
                 self.step_auto_battle(battle_ending=True)
                 if self.capture_misses == 0 and self.recovery_status == RecoveryStatus.RECOVERED_IN_PLACE:
-                    recoveries += 1
-                    if recoveries > 3:
-                        raise BattleError("竞技场重连次数超过上限")
+                    if self.recovery_gate.budget.exhausted:
+                        raise BattleError("竞技场网络恢复预算耗尽")
                     self.set_phase(self.phase)
                 continue
             if stable_phase and self.recognize("Find_BattlePauseIcon", frame):
-                now = time.monotonic()
+                now = self.clock()
                 # 结算层可能保留暂停图标，命中结果后每帧核对确认按钮。
                 if now >= next_overlay_check:
                     if self.settle(frame):

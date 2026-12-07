@@ -124,11 +124,11 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         shop = LabyrinthShop()
         shop.context = Mock()
         shop.pending = None
-        shop.net_recoveries = 0
+        shop.net_guard = Mock()
         shop.last_net_check = shop.last_net_body_check = 100.0
         f = Mock()
-        with patch('labyrinth_shop_action.time.monotonic', side_effect=[102, 103, 110, 118, 120]), patch(
-            'labyrinth_shop_action._recover_network', return_value=NET_OK
+        with patch('labyrinth_shop_action.time.monotonic', side_effect=[102, 103, 110, 118, 120]), patch.object(
+            shop.net_guard, 'check', return_value=NET_OK
         ) as recover:
             for _ in range(5):
                 self.assertIsNone(shop._handle_network_popup(f))

@@ -7,7 +7,7 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, _sent, safe_return_home
-from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
+from network_recovery import _NeedReenterHome, _NetRecoveryFailed
 
 
 @AgentServer.custom_action("sanctuary_core")
@@ -19,9 +19,7 @@ class SanctuaryCore(CustomAction):
         from weak_net import FrameSession
 
         self._frames = FrameSession(context, _ControllerActionFailed)
-        self._net_guard = _NetGuard(min_interval=2.5)
-        reentries = 0
-        max_reentries = 2
+        self._net_guard = self._frames.net
         succeeded = controller_failed = False
 
         try:
@@ -54,14 +52,8 @@ class SanctuaryCore(CustomAction):
                     succeeded = not context.tasker.stopping
                     return succeeded
                 except _NeedReenterHome:
-                    reentries += 1
-                    if reentries > max_reentries:
-                        print(f"[Sanctuary] 断线重进圣域超过上限({max_reentries})，中止任务")
-                        return False
-                    print(
-                        f"[Sanctuary] 断线重连已回大厅，重新检查可收取资源，"
-                        f"重新进入圣域({reentries}/{max_reentries})..."
-                    )
+                    self._net_guard.require_budget()
+                    print("[Sanctuary] 断线重连已回大厅，重新进入圣域，检查可收取资源")
                     continue
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
             controller_failed = isinstance(exc, _ControllerActionFailed)
@@ -289,6 +281,7 @@ class SanctuaryCore(CustomAction):
             frame = self._frames.capture()
             if self._on_home(frame):
                 if target != "HomeFlag":
+                    self._net_guard.budget.unproductive += 1
                     raise _NeedReenterHome()
                 return True
             if target != "HomeFlag" and self._frames.visible(frame, target):

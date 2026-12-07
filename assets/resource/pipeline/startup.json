@@ -92,6 +92,7 @@
         "action": "DoNothing",
         "timeout": 10000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
@@ -114,6 +115,7 @@
         "rate_limit": 600,
         "timeout": 120000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
@@ -145,6 +147,7 @@
         "rate_limit": 300,
         "timeout": 15000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "CheckAnnouncementGone"
@@ -190,6 +193,7 @@
         "rate_limit": 300,
         "timeout": 60000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "CheckFriendPoints",
@@ -235,6 +239,7 @@
         "rate_limit": 300,
         "timeout": 10000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseFriendPoints",
             "CheckFriendPointsGone"
@@ -352,6 +357,7 @@
         "rate_limit": 250,
         "timeout": 10000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
@@ -387,6 +393,7 @@
         "rate_limit": 600,
         "timeout": 60000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseAnnouncement",
             "[JumpBack]CloseFriendPoints",
@@ -412,6 +419,7 @@
         "rate_limit": 200,
         "timeout": 10000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "[JumpBack]CloseExitGameCancel",
             "[JumpBack]CloseAnnouncement",

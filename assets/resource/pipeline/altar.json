@@ -6,6 +6,7 @@
         "action": "DoNothing",
         "timeout": 12000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "AltarRun",
             "AltarOpenList",
@@ -33,6 +34,7 @@
         "action": {"type": "Click", "param": {"target": true}},
         "timeout": 12000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "AltarRun",
             "AltarOpenList",
@@ -51,6 +53,7 @@
         "max_hit": 2,
         "timeout": 8000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "AltarRun",
             "AltarOpenList"
@@ -66,6 +69,7 @@
         "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}},
         "timeout": 12000,
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "AltarRun"
         ],
@@ -115,6 +119,7 @@
         "action": "DoNothing",
         "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">精灵祭坛导航失败，正在尝试返回主页</span>"},
         "next": [
+            "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
             "AltarNavReturnHome"
         ]
