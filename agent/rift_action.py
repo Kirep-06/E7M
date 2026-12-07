@@ -203,7 +203,6 @@ class RiftRepeatedBattle(RepeatedBattle):
         launch_candidate = None
         launch_frames = 0
         resume_field_frames = 0
-        next_resume_check = 0.0
         reward_confirm_at = None
         prompt_clicks = {}
         started_at = time.monotonic()
@@ -223,71 +222,68 @@ class RiftRepeatedBattle(RepeatedBattle):
                 return ("Find_BattlePauseIcon", "Find_BattleFieldIcon", "OCR_BattleGoLobby")
             return expected
 
-        next_blocker_check = 0.0
+        last_blocker_check = float("-inf")
+        had_pause = False
         for image in self.ui.frames(hard_timeout, interval=1.0, expected=phase_expected):
             self.ui.check_stopping()
             now = time.monotonic()
             if now >= round_deadline:
                 break
             pause_visible = self.ui.recognize("Find_BattlePauseIcon", image)
+            pause_lost = had_pause and not pause_visible
+            had_pause = bool(pause_visible)
             stable = in_battle and self.ui.pending is None and reward_confirm_at is None
             icon = bool(pause_visible or self.ui.recognize("Find_BattleFieldIcon", image))
-            check_overlay = not stable or now >= next_resume_check
-            check_blockers = not stable or now >= next_blocker_check or (not icon and check_overlay)
-            if stable and not icon and self.ui.recognize("OCR_BattleGoLobby", image):
-                check_blockers = check_overlay = True
-            if stable and check_overlay and not check_blockers:
-                check_blockers = any(self.ui.recognize(node, image) for node in (
-                    "OCR_RiftResume", "OCR_RiftRewardTap", "OCR_RiftCompleteTitle", "OCR_BattleResultTitle",
-                ))
-            if stable and not (check_blockers or check_overlay):
+            patrol_interval = self.blocker_check_seconds if pause_visible else self.field_check_seconds
+            if stable and not pause_lost and now - last_blocker_check < patrol_interval and (
+                icon or not self.ui.recognize("OCR_BattleGoLobby", image)
+            ):
                 self._step_auto_battle(auto_battle, image, battle_ready=icon, battle_ending=False)
                 continue
 
-            if check_blockers:
-                next_blocker_check = now + self.blocker_check_seconds
-                if stable and icon and self.ui.recover_masked_disconnect(image):
-                    continue
-                if (not stable or not icon) and self.ui.recognize("HomeFlag", image):
-                    raise BattleError("战斗中已返回主页，场次无法核对")
-                if (not in_battle or self.ui.pending is not None) and now >= launch_deadline:
-                    self._check_launch_debit(image)
-                    raise BattleError("龟裂开战后未看到新战斗或结算")
+            last_blocker_check = now
+            if stable and self.ui.recover_masked_disconnect(image):
+                continue
+            if (not stable or not pause_visible) and self.ui.recognize("HomeFlag", image):
+                raise BattleError("战斗中已返回主页，场次无法核对")
+            if (not in_battle or self.ui.pending is not None) and now >= launch_deadline:
+                self._check_launch_debit(image)
+                raise BattleError("龟裂开战后未看到新战斗或结算")
 
-                if not in_battle and self.ui.recognize("OCR_BattlePowerWarning", image):
-                    self._launch_blocked(image, "敌方战斗力过高")
-                    self._close_round_popup(image, "OCR_BattlePowerWarning", "OCR_BattlePopupCancel")
-                    raise RiftPowerWarningError("敌方战斗力过高（触发战斗指南警告），终止异界之隙任务")
+            if not in_battle and self.ui.recognize("OCR_BattlePowerWarning", image):
+                self._launch_blocked(image, "敌方战斗力过高")
+                self._close_round_popup(image, "OCR_BattlePowerWarning", "OCR_BattlePopupCancel")
+                raise RiftPowerWarningError("敌方战斗力过高（触发战斗指南警告），终止异界之隙任务")
 
-                if self.ui.recognize("OCR_BattleBagFull", image):
-                    self._launch_blocked(image, "背包已满")
-                    dismissed = not bag_dismissed and self._close_round_popup(
-                        image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
-                    )
-                    if self.options.stop_on_full_bag or not dismissed:
-                        raise BattleStopped("装备或英雄背包已满")
-                    bag_dismissed = True
-                    pending_launch = not in_battle
-                    launch_candidate = None
-                    launch_frames = 0
-                    continue
+            if self.ui.recognize("OCR_BattleBagFull", image):
+                self._launch_blocked(image, "背包已满")
+                dismissed = not bag_dismissed and self._close_round_popup(
+                    image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
+                )
+                if self.options.stop_on_full_bag or not dismissed:
+                    raise BattleStopped("装备或英雄背包已满")
+                bag_dismissed = True
+                pending_launch = not in_battle
+                launch_candidate = None
+                launch_frames = 0
+                continue
 
-                if self.ui.recognize("OCR_BattleStaminaPopup", image):
-                    before_stamina = self._launch_blocked(image, "资源不足")
-                    if in_battle or refilled or self.options.refill_mode == "none":
-                        self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
-                        raise BattleStopped("行动力或光谱核心不足，停止连刷")
-                    entered_battle = self._refill(image, launch_node, before_stamina)
-                    if entered_battle is None:
-                        continue
-                    refilled = True
-                    pending_launch = not entered_battle
-                    if entered_battle:
-                        in_battle = True
-                    launch_candidate = None
-                    launch_frames = 0
-                    launch_deadline = time.monotonic() + 45
+            if self.ui.recognize("OCR_BattleStaminaPopup", image):
+                before_stamina = self._launch_blocked(image, "资源不足")
+                if in_battle or refilled or self.options.refill_mode == "none":
+                    self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
+                    raise BattleStopped("行动力或光谱核心不足，停止连刷")
+                entered_battle = self._refill(image, launch_node, before_stamina)
+                if entered_battle is None:
                     continue
+                refilled = True
+                pending_launch = not entered_battle
+                if entered_battle:
+                    in_battle = True
+                launch_candidate = None
+                launch_frames = 0
+                launch_deadline = time.monotonic() + 45
+                continue
 
             if not in_battle:
                 self.ui.check_rift_access(image)
@@ -298,38 +294,36 @@ class RiftRepeatedBattle(RepeatedBattle):
                 return 1, image
 
             # 稳定战中间隔检查续打与暗化遮罩结算，兼顾底层暂停按钮仍可见的弹窗/奖励层。
-            if check_overlay:
-                next_resume_check = image.captured_at + 4
-                if self.ui.recognize("OCR_RiftResume", image):
-                    resume_field_frames = 0
-                    operation = self.ui.pending
-                    if operation is None or (operation.target != "OCR_RiftResume"
-                                             and operation.evidence.get("发送成功")):
-                        self._resolve_pending(OperationStatus.CONFIRMED, "已进入龟裂续打界面")
-                        if self._launch("OCR_RiftResume", image) is ActionOutcome.DEFERRED:
-                            next_resume_check = 0.0
-                            continue
-                        sent_at = self.ui.clock()
-                        launch_deadline = sent_at + 45
-                        round_deadline = min(hard_deadline, max(round_deadline, sent_at + self.resume_extend_seconds))
-                        print("[Rift] 继续当前龟裂战斗")
-                    pending_launch = False
-                    launch_candidate = None
-                    launch_frames = 0
-                    continue
+            if self.ui.recognize("OCR_RiftResume", image):
+                resume_field_frames = 0
+                operation = self.ui.pending
+                if operation is None or (operation.target != "OCR_RiftResume"
+                                         and operation.evidence.get("发送成功")):
+                    self._resolve_pending(OperationStatus.CONFIRMED, "已进入龟裂续打界面")
+                    if self._launch("OCR_RiftResume", image) is ActionOutcome.DEFERRED:
+                        last_blocker_check = float("-inf")
+                        continue
+                    sent_at = self.ui.clock()
+                    launch_deadline = sent_at + 45
+                    round_deadline = min(hard_deadline, max(round_deadline, sent_at + self.resume_extend_seconds))
+                    print("[Rift] 继续当前龟裂战斗")
+                pending_launch = False
+                launch_candidate = None
+                launch_frames = 0
+                continue
 
             if in_battle:
-                if check_overlay and self.ui.recognize("OCR_RiftRewardTap", image):
+                if self.ui.recognize("OCR_RiftRewardTap", image):
                     if self._click_round_prompt(image, "OCR_RiftRewardTap", prompt_clicks):
-                        next_resume_check = 0.0
+                        last_blocker_check = float("-inf")
                     continue
-                if (not icon or (check_overlay and (self.ui.recognize("OCR_RiftCompleteTitle", image)
-                                                   or self.ui.recognize("OCR_BattleResultTitle", image)))) and (
-                    self.ui.recognize("OCR_BattleGoLobby", image) or self.ui.recognize("OCR_BattleRetry", image)
-                ):
+                # HUD 仍在时，需标题佐证，避免把底层按钮当作结算。
+                result_layer = (not icon or pause_lost or self.ui.recognize("OCR_RiftCompleteTitle", image)
+                                or self.ui.recognize("OCR_BattleResultTitle", image))
+                if result_layer and (self.ui.recognize("OCR_BattleGoLobby", image)
+                                     or self.ui.recognize("OCR_BattleRetry", image)):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
                     return 1, image
-            if in_battle and (not icon or (check_overlay and self.ui.recognize("OCR_BattleResultTitle", image))):
                 if self.ui.recognize("OCR_BattleResultConfirm", image):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入战斗结算")
                     if self._click_round_prompt(
@@ -337,10 +331,10 @@ class RiftRepeatedBattle(RepeatedBattle):
                     ):
                         reward_confirm_at = time.monotonic()
                     continue
-            if in_battle and check_blockers and self.ui.recognize("OCR_BattleClearBanner", image):
+            if in_battle and self.ui.recognize("OCR_BattleClearBanner", image):
                 self._click_round_prompt(image, "OCR_BattleClearBanner", prompt_clicks)
                 continue
-            if in_battle and check_blockers and self.ui.recognize("OCR_AccountRankUp", image):
+            if in_battle and self.ui.recognize("OCR_AccountRankUp", image):
                 auto_battle.interrupt()
                 self._click_rank_up(image, prompt_clicks)
                 continue
