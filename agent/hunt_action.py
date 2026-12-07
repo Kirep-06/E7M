@@ -15,6 +15,7 @@ from battle_common import (
     int_param,
     merge_config_attach,
 )
+from weak_net import NAVIGATION_MAX_AGE
 
 
 HUNT_CONFIG_NODES = (
@@ -105,6 +106,8 @@ class HuntPreparation:
         for image in self.ui.frames(60, expected=("OCR_HuntPrepTitle", "OCR_HuntHeader")):
             if self.ui.context.tasker.stopping:
                 raise BattleError("任务已停止")
+            if self.ui.recognize("OCR_BattleStaminaPopup", image):
+                raise BattleStopped("准备阶段行动力或光谱核心不足，停止连刷")
             if self.ui.recognize("HomeFlag", image):
                 raise BattleError("已离开讨伐界面并返回主页")
             now = image.captured_at
@@ -151,7 +154,7 @@ class HuntPreparation:
                 if diff_row is not None and diff_row.box is not None:
                     if self.ui.sent(self.ui.dispatch_result(
                         image, diff_row, lambda check: self._match("OCR_HuntDifficultyRow", check),
-                        allowed=lambda check: self.ui.recognize("OCR_HuntHeader", check),
+                        max_age=NAVIGATION_MAX_AGE,
                     )):
                         diff_clicks += 1
                         diff_click_at = self.ui.clock()
@@ -167,7 +170,7 @@ class HuntPreparation:
             if match is not None and match.box is not None:
                 if self.ui.sent(self.ui.dispatch_result(
                     image, match, lambda check: self._match("OCR_HuntTypeEntry", check),
-                    allowed=lambda check: self.ui.recognize("OCR_HuntHeader", check),
+                    max_age=NAVIGATION_MAX_AGE,
                 )):
                     type_clicks += 1
                     type_click_at = self.ui.clock()

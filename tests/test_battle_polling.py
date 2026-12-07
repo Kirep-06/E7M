@@ -110,7 +110,7 @@ class BattlePollingTests(unittest.TestCase):
                     self.assertLess(ocr_calls, baseline * 0.30)
                 self.probe.assert_not_called()
 
-    def test_pause_loss_checks_result_and_blockers_on_same_frame(self):
+    def test_pause_loss_checks_result_and_blockers_after_debounce(self):
         for session_type, runner in ((BattleSession, RepeatedBattle), (RiftSession, RiftRepeatedBattle)):
             for blocker in (None, "OCR_BattleStaminaPopup", "OCR_BattleBagFull", "OCR_BattleNetworkPopup"):
                 with self.subTest(session=session_type.__name__, blocker=blocker):
@@ -121,9 +121,9 @@ class BattlePollingTests(unittest.TestCase):
                               "OCR_BattleResultTitle": "失败"}
                     if blocker:
                         result[blocker] = True
-                    self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter(
-                        (pause, pause, result)
-                    )
+                    flicker = {}
+                    frames = (pause, pause, flicker, result) if runner is RepeatedBattle else (pause, pause, result)
+                    self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter(frames)
                     self.probe.return_value = RecoveryStatus.FAILED
                     with patch.object(battle, "_close_round_popup", return_value=True) as close:
                         if blocker == "OCR_BattleNetworkPopup":
@@ -137,6 +137,8 @@ class BattlePollingTests(unittest.TestCase):
                             count, frame = battle._wait_round("Start", "Returned")
                             self.assertEqual(count, 1)
                             self.assertIs(frame.image, result)
+                    self.assertFalse(any(c.args[1] is flicker and c.args[0].startswith("OCR_")
+                                         for c in self.context.run_recognition.call_args_list))
 
     def test_rift_stamina_abort_returns_home_after_black_transition(self):
         session = RiftSession(self.context)
@@ -164,6 +166,28 @@ class BattlePollingTests(unittest.TestCase):
         self.assertTrue(session.return_home())
         self.controller.post_click_key.assert_called_once()
         self.probe.assert_not_called()
+
+    def test_full_bag_exit_waits_through_unknown_menu_and_cancels_game_exit(self):
+        for session_type in (AltarSession, RiftSession):
+            with self.subTest(session=session_type.__name__):
+                session = session_type(self.context)
+                self.image = {"OCR_BattleBagFull": True, "OCR_BattleBagDismiss": True}
+                menu = {}
+                self.transitions[(5, 5)] = (menu, True)
+                exit_popup = {"HomeFlag": True, "OCR_ExitGamePrompt": True,
+                              "Find_ExitGameCancel": (10, 0, 10, 10)}
+                self.transitions[(15, 5)] = ({"HomeFlag": True}, True)
+                started = self.now
+
+                def capture():
+                    if self.image is menu and self.now - started >= 3:
+                        self.image = exit_popup
+                    return self.image
+
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+                self.assertTrue(session.return_home())
+                self.controller.post_click.assert_called_with(15, 5)
+                self.controller.post_click_key.assert_not_called()
 
     def test_rift_waits_for_home_after_last_back(self):
         session = RiftSession(self.context)

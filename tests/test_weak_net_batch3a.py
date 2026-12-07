@@ -1132,7 +1132,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
                 opening = {"Find_BattlePauseIcon": True}
                 result = {"OCR_BattleGoLobby": True, "OCR_BattleClearBanner": "CLEAR"}
-                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter([opening, result])
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter([opening, {}, result])
                 self.context.run_recognition.reset_mock()
                 count, frame = battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
                 self.assertEqual(count, 1)
@@ -1150,7 +1150,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
                 battle._retry_returns = returns
                 result = {"OCR_BattleRetry": True, "OCR_BattleClearBanner": "VICTORY"}
                 self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter([
-                    {"Find_BattlePauseIcon": True}, result,
+                    {"Find_BattlePauseIcon": True}, {}, result,
                 ])
                 self.context.run_recognition.reset_mock()
                 count, frame = battle._wait_round("OCR_HuntStartButton", "OCR_HuntReady")
@@ -1187,7 +1187,8 @@ class BattleWeakNetworkTests(unittest.TestCase):
                     [entry.args[0] for entry in checked if entry.args[1] is hot_frame],
                     ["Find_BattlePauseIcon", "Find_BattleAutoOff"],
                 )
-                self.assertIn("HomeFlag", {entry.args[0] for entry in checked if entry.args[1] is result})
+                self.assertEqual("HomeFlag" in {entry.args[0] for entry in checked if entry.args[1] is result},
+                                 not pause_on_result)
                 if pause_on_result:
                     banner_nodes = [entry.args[0] for entry in checked if entry.args[1] is banner]
                     self.assertEqual(banner_nodes.count("OCR_BattleClearBanner"), 1)
