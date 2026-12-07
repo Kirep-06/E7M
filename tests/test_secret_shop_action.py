@@ -367,6 +367,20 @@ class SecretShopTests(unittest.TestCase):
                 self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
                                  ["OCR_ShopEquipRedPrice"])
 
+    def test_red_equipment_excludes_mystic_row_without_affecting_adjacent_row(self):
+        image = self.clear.image.copy()
+        # 上方神秘奖牌行（cy≈283）与相邻下方 85 红装行（cy≈493，间距 210px）同屏。
+        cv2.rectangle(image, (845, 227), (957, 339), (10, 10, 240), thickness=-1)
+        self.context.run_recognition.reset_mock()
+        self.assertFalse(self.core._red(self.context, image, exclude_ys=(283,)))
+        self.context.run_recognition.assert_not_called()
+
+        cv2.rectangle(image, (835, 430), (965, 556), (10, 10, 240), thickness=6)
+        self.context.run_recognition.reset_mock()
+        self.context.run_recognition.side_effect = lambda node, crop: hit(None, text("1,400,000"))
+        self.assertTrue(self.core._red(self.context, image, exclude_ys=(283,)))
+        self.assertEqual(self.context.run_recognition.call_count, 1)
+
     def test_bottom_retries_swallowed_swipe_and_uses_fresh_frame(self):
         still, moving, bottom = self.frame(0), self.frame(10), self.frame(35)
         self.context.run_recognition.return_value = SimpleNamespace(hit=False)

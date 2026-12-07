@@ -60,6 +60,7 @@ class _Run:
     button_box: tuple[int, int, int, int] | None = None
     button_patch: np.ndarray | None = None
     refresh_detail_nodes: tuple[str, ...] = (_REFRESH_DETAILS,)
+    last_target_ys: tuple[int, ...] = ()
 
 
 @contextmanager
@@ -756,6 +757,7 @@ class SecretShopCore(CustomAction):
                     frame = self._buy(screen, state, frame, kind, cx, cy, bottom=bottom)
                 break
             else:
+                state.last_target_ys = tuple(cy for _, cy in targets)
                 return frame
         raise _ShopStop("同屏购买重扫超过上限")
 
@@ -767,7 +769,7 @@ class SecretShopCore(CustomAction):
         return mask
 
     @classmethod
-    def _red_candidates(cls, image):
+    def _red_candidates(cls, image, exclude_ys=()):
         candidates = []
         icon_mask = cls._red_mask(image[_RED_ICON_STRIP], 115, 95)
         ys = np.flatnonzero(icon_mask.any(axis=1))
@@ -794,11 +796,11 @@ class SecretShopCore(CustomAction):
         for cy in sorted(candidates):
             if not merged or cy - merged[-1] > 90:
                 merged.append(cy)
-        return merged
+        return [cy for cy in merged if all(abs(cy - ey) > 75 for ey in exclude_ys)]
 
     @classmethod
-    def _red(cls, context, image):
-        for cy in cls._red_candidates(image):
+    def _red(cls, context, image, exclude_ys=()):
+        for cy in cls._red_candidates(image, exclude_ys=exclude_ys):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             price = _ocr_text(context, "OCR_ShopEquipRedPrice", image[max(0, cy - 85):min(1080, cy + 85), 1420:1890])
@@ -1001,12 +1003,12 @@ class SecretShopCore(CustomAction):
                 times = dict.fromkeys(_STAGES, 0.0)
                 with _measure(times, "上屏扫描", screen.clock):
                     top = self._scan(screen, state, frame, times)
-                    top_red = red_enabled and self._red(context, top.image)
+                    top_red = red_enabled and self._red(context, top.image, exclude_ys=state.last_target_ys)
                 with _measure(times, "下滑稳态", screen.clock):
                     frame = self._scroll(screen, state, top, to_bottom=True)
                 with _measure(times, "下屏扫描", screen.clock):
                     frame = self._scan(screen, state, frame, times, bottom=True)
-                    bottom_red = red_enabled and self._red(context, frame.image)
+                    bottom_red = red_enabled and self._red(context, frame.image, exclude_ys=state.last_target_ys)
                 if top_red or bottom_red:
                     found_red = success = True
                     status = "发现 85 级传说红装，已停刷并留在商店"
