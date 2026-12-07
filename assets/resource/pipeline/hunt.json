@@ -4,7 +4,7 @@
     "HuntDaily": {
         "action": "DoNothing",
         "timeout": 10000,
-        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "HuntOpenBattle"],
+        "next": ["[JumpBack]NetHandlePopup", "HuntOpenBattle"],
         "on_error": ["HuntNavFailed"]
     },
 
@@ -13,7 +13,7 @@
         "action": {"type": "Click", "param": {"target": true}},
         "post_delay": 1200,
         "timeout": 12000,
-        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "HuntOpenHunt"],
+        "next": ["[JumpBack]NetHandlePopup", "HuntOpenHunt"],
         "on_error": ["HuntNavFailed"]
     },
 
@@ -22,7 +22,7 @@
         "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}},
         "post_delay": 1200,
         "timeout": 12000,
-        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "HuntRun"],
+        "next": ["[JumpBack]NetHandlePopup", "HuntRun"],
         "on_error": ["HuntNavFailed"]
     },
 

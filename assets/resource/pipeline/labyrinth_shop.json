@@ -2,7 +2,7 @@
     // 迷宫商店：先验证大厅到迷宫列表的导航，再接入购买流程。
     "LabyrinthShop": {
         "action": "DoNothing",
-        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthSelectRegion", "LabyrinthOpenCastle", "LabyrinthOpenCard", "LabyrinthOpenBattle"],
+        "next": ["[JumpBack]NetHandlePopup", "LabyrinthSelectRegion", "LabyrinthOpenCastle", "LabyrinthOpenCard", "LabyrinthOpenBattle"],
         "timeout": 8000,
         "on_error": ["LabyrinthShopNavError"]
     },
@@ -11,7 +11,7 @@
         "action": {"type": "Click", "param": {"target": true}},
         "post_delay": 0,
         "rate_limit": 120,
-        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthOpenCard"],
+        "next": ["[JumpBack]NetHandlePopup", "LabyrinthOpenCard"],
         "timeout": 8000,
         "on_error": ["LabyrinthShopNavError"]
     },
@@ -20,7 +20,7 @@
         "action": {"type": "Click", "param": {"target": true, "target_offset": [0, 80, 0, 0]}},
         "post_delay": 0,
         "rate_limit": 120,
-        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthOpenCastle"],
+        "next": ["[JumpBack]NetHandlePopup", "LabyrinthOpenCastle"],
         "timeout": 10000,
         "on_error": ["LabyrinthShopNavError"]
     },
@@ -38,7 +38,7 @@
         "action": {"type": "Click", "param": {"target": true}},
         "post_delay": 0,
         "rate_limit": 120,
-        "next": ["[JumpBack]NetHandleSystemPopup", "[JumpBack]NetHandleInGamePopup", "LabyrinthSelectRegion"],
+        "next": ["[JumpBack]NetHandlePopup", "LabyrinthSelectRegion"],
         "timeout": 10000,
         "on_error": ["LabyrinthShopNavError"]
     },

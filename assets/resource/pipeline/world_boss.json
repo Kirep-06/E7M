@@ -12,8 +12,7 @@
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
             "WorldBossOpenBattlefield"
@@ -25,8 +24,7 @@
     "WorldBossResume": {
         "action": "DoNothing",
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossFromHome",
             "WorldBossEnterFromGuild",
@@ -41,8 +39,7 @@
         "recognition": {"type": "And", "param": {"all_of": ["HomeFlag"]}},
         "action": "DoNothing",
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "WorldBossOpenGuild",
             "WorldBossOpenHomeMenu"
         ],
@@ -55,8 +52,7 @@
         "post_delay": 300,
         "rate_limit": 250,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "WorldBossOpenGuild"
         ],
         "timeout": 1800,
@@ -80,8 +76,7 @@
         "post_delay": 150,
         "rate_limit": 250,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
             "WorldBossOpenBattlefield",
@@ -129,8 +124,7 @@
         "post_delay": 150,
         "rate_limit": 250,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
             "WorldBossRunLobby"
@@ -159,8 +153,7 @@
         "post_delay": 150,
         "rate_limit": 250,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossRunLobby"
         ],

@@ -176,38 +176,27 @@
         "recognition": {"type": "OCR", "param": {"roi": [815, 808, 290, 135], "expected": "^点击关闭$"}}
     },
 
-    // ── 纯 Pipeline 导航期 [JumpBack] 断线弹窗处理（Custom 顺序短路，阻断引擎提前预取大 ROI 正文）──
-    "NetHandleSystemPopup": {
-        "recognition": {
-            "type": "Custom",
-            "param": {
-                "custom_recognition": "net_popup_guard",
-                "custom_recognition_param": {
-                    "button": "OCR_NetSystemConfirmBtn",
-                    "body": "OCR_NetSystemErrorPopup"
-                }
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": true
-            }
-        },
-        "post_delay": 1200,
-        "max_hit": 5
+    // 两类按钮的搜索范围取并集。粗筛框仅用于判断，点击坐标由原配对规则给出。
+    "OCR_NetNavigationButton": {
+        "recognition": {"type": "OCR", "param": {
+            "roi": [520, 540, 980, 380],
+            "expected": ["^(点击重试|点击关闭|确定|确认|重试|重新连接|关闭)$"]
+        }}
     },
-    "NetHandleInGamePopup": {
-        "recognition": {
-            "type": "Custom",
-            "param": {
-                "custom_recognition": "net_popup_guard",
-                "custom_recognition_param": {
-                    "button": "OCR_NetPopupActionBtn",
-                    "body": "OCR_NetInGameDisconnect"
-                }
-            }
-        },
+    "Find_NetPairedButton": {
+        "recognition": {"type": "Or", "param": {"any_of": [
+            {"recognition": {"type": "And", "param": {
+                "all_of": ["OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"], "box_index": 0
+            }}},
+            {"recognition": {"type": "And", "param": {
+                "all_of": ["OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"], "box_index": 0
+            }}}
+        ]}}
+    },
+    "NetHandlePopup": {
+        "recognition": {"type": "And", "param": {
+            "all_of": ["OCR_NetNavigationButton", "Find_NetPairedButton"], "box_index": 1
+        }},
         "action": {
             "type": "Click",
             "param": {
@@ -215,6 +204,6 @@
             }
         },
         "post_delay": 1200,
-        "max_hit": 5
+        "max_hit": 10
     }
 }

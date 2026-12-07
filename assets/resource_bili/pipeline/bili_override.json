@@ -9,8 +9,7 @@
         "rate_limit": 300,
         "timeout": 120000,
         "next": [
-            "[JumpBack]NetHandleSystemPopup",
-            "[JumpBack]NetHandleInGamePopup",
+            "[JumpBack]NetHandlePopup",
             "WaitAnnouncement",
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
