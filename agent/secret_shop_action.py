@@ -18,6 +18,9 @@ _KINDS = {
 }
 _ICON_Y, _ICON_X = 50, 810
 _ICON_STRIP = np.s_[50:1065, 810:995]
+_RED_Y = 85
+_RED_ICON_STRIP = np.s_[85:1035, 830:985]
+_RED_LABEL_STRIP = np.s_[85:1035, 1025:1130]
 _REFRESH = "Find_ShopRefreshBtn"
 _REFRESH_CONFIRM = "Find_ShopRefreshConfirm"
 _REFRESH_DETAILS = "OCR_ShopRefreshDetails"
@@ -27,7 +30,7 @@ _DISPATCH = "Find_ShopDispatchRestart"
 _STONE_COST = 3
 _STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷新")
 _PRICE = re.compile(r"(?<![0-9])[0-9]{1,3}(?:[,，.\s]?[0-9]{3}){1,3}(?![0-9])")
-_RED_CLOSE = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
+_RED_LABEL_CLOSE = cv2.getStructuringElement(cv2.MORPH_RECT, (25, 9))
 
 
 class _ShopStop(RuntimeError):
@@ -757,24 +760,52 @@ class SecretShopCore(CustomAction):
         raise _ShopStop("同屏购买重扫超过上限")
 
     @staticmethod
-    def _red(context, image):
-        hsv = cv2.cvtColor(image[_ICON_STRIP], cv2.COLOR_BGR2HSV)
-        mask = cv2.inRange(hsv, (0, 130, 110), (10, 255, 255))
-        mask |= cv2.inRange(hsv, (170, 130, 110), (179, 255, 255))
-        if cv2.countNonZero(mask) < 220:
-            return False
-        closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _RED_CLOSE)
-        _, _, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
-        for x, y, w, h, _ in stats[1:]:
+    def _red_mask(region, s_min, v_min):
+        hsv = cv2.cvtColor(region, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (0, s_min, v_min), (10, 255, 255))
+        mask |= cv2.inRange(hsv, (170, s_min, v_min), (179, 255, 255))
+        return mask
+
+    @classmethod
+    def _red_candidates(cls, image):
+        candidates = []
+        icon_mask = cls._red_mask(image[_RED_ICON_STRIP], 115, 95)
+        ys = np.flatnonzero(icon_mask.any(axis=1))
+        if ys.size:
+            splits = np.flatnonzero(np.diff(ys) > 45) + 1
+            for band in np.split(ys, splits):
+                y1, y2 = int(band[0]), int(band[-1])
+                patch = icon_mask[y1:y2 + 1]
+                if cv2.countNonZero(patch) < 140:
+                    continue
+                xs = np.flatnonzero(patch.any(axis=0))
+                span_x = int(xs[-1] - xs[0] + 1)
+                span_y = y2 - y1 + 1
+                if (span_x >= 55 or span_y >= 55) and span_y <= 190:
+                    candidates.append(_RED_Y + (y1 + y2) // 2)
+        label_mask = cls._red_mask(image[_RED_LABEL_STRIP], 120, 100)
+        if cv2.countNonZero(label_mask) >= 40:
+            closed = cv2.morphologyEx(label_mask, cv2.MORPH_CLOSE, _RED_LABEL_CLOSE)
+            _, _, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
+            for x, y, w, h, _ in stats[1:]:
+                if w >= 20 and h >= 14 and cv2.countNonZero(label_mask[y:y + h, x:x + w]) >= 40:
+                    candidates.append(_RED_Y + int(y + h // 2) + 45)
+        merged = []
+        for cy in sorted(candidates):
+            if not merged or cy - merged[-1] > 90:
+                merged.append(cy)
+        return merged
+
+    @classmethod
+    def _red(cls, context, image):
+        for cy in cls._red_candidates(image):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if not (65 <= w <= 185 and 65 <= h <= 190):
+            price = _ocr_text(context, "OCR_ShopEquipRedPrice", image[max(0, cy - 85):min(1080, cy + 85), 1420:1890])
+            if _digits(price) != 1_400_000:
                 continue
-            cy = _ICON_Y + y + h // 2
-            price = _ocr_text(context, "OCR_ShopEquipRedPrice", image[max(0, cy - 78):cy + 65, 1420:1890])
-            x, y = _ICON_X + x, _ICON_Y + y
-            level = _ocr_text(context, "OCR_ShopEquipLevel", image[y - 8:y + h // 2 + 12, x - 8:x + w // 2 + 8])
-            if _digits(price) == 1_400_000 and _digits(level) == 85:
+            level = _ocr_text(context, "OCR_ShopEquipLevel", image[max(0, cy - 85):min(1080, cy + 15), 825:935])
+            if _digits(level) in (85, None):
                 return True
         return False
 

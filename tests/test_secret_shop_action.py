@@ -340,14 +340,32 @@ class SecretShopTests(unittest.TestCase):
     def test_red_equipment_prefilter_checks_price_and_level(self):
         image = self.clear.image.copy()
         cv2.rectangle(image, (824, 220), (948, 346), (10, 10, 240), thickness=7)
-        for level, expected in (("Lv.85", True), ("Lv.70", False)):
+        for level, expected in (("Lv.85", True), ("", True), ("Lv.70", False)):
             with self.subTest(level=level):
                 self.context.run_recognition.side_effect = lambda node, crop: hit(
                     None, text("1,400,000" if node == "OCR_ShopEquipRedPrice" else level))
                 self.assertEqual(self.core._red(self.context, image), expected)
         self.context.run_recognition.reset_mock()
+        self.context.run_recognition.side_effect = lambda node, crop: hit(None, text("29,000"))
+        self.assertFalse(self.core._red(self.context, image))
+        self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list], ["OCR_ShopEquipRedPrice"])
+        self.context.run_recognition.reset_mock()
         self.assertFalse(self.core._red(self.context, self.clear.image))
         self.context.run_recognition.assert_not_called()
+
+    def test_red_equipment_detects_broken_frame_and_red_label(self):
+        broken = self.clear.image.copy()
+        # 模拟左上角被等级数字、右下角被套装图标截断的碎红边（单段宽/高均 < 65）。
+        cv2.line(broken, (885, 224), (940, 224), (10, 10, 230), thickness=4)
+        cv2.line(broken, (840, 280), (840, 338), (10, 10, 230), thickness=4)
+        label_only = self.clear.image.copy()
+        # 模拟图标暗红漏出阈值，仅右侧品质标签“装备”为红色。
+        cv2.rectangle(label_only, (1040, 235), (1095, 258), (15, 15, 235), thickness=-1)
+        for name, image in (("broken_frame", broken), ("red_label", label_only)):
+            with self.subTest(case=name):
+                self.context.run_recognition.side_effect = lambda node, crop: hit(
+                    None, text("1,400,000" if node == "OCR_ShopEquipRedPrice" else "85"))
+                self.assertTrue(self.core._red(self.context, image))
 
     def test_bottom_retries_swallowed_swipe_and_uses_fresh_frame(self):
         still, moving, bottom = self.frame(0), self.frame(10), self.frame(35)
