@@ -23,6 +23,8 @@ _ICON_Y, _ICON_X = 50, 810
 _ICON_STRIP = np.s_[50:1065, 810:995]
 _REFRESH = "Find_ShopRefreshBtn"
 _REFRESH_CONFIRM = "Find_ShopRefreshConfirm"
+_REFRESH_DETAILS = "OCR_ShopRefreshDetails"
+_REFRESH_DETAIL_NODES = ("OCR_ShopRefreshDetailsNarrow", "OCR_ShopRefreshDetailsWide")
 _BUY_CONFIRM = "OCR_ShopBuyConfirm"
 _DISPATCH = "Find_ShopDispatchRestart"
 _STONE_COST = 3
@@ -55,6 +57,7 @@ class _Run:
     button_light: float | None = None
     button_box: tuple[int, int, int, int] | None = None
     button_patch: np.ndarray | None = None
+    refresh_detail_nodes: tuple[str, ...] = (_REFRESH_DETAILS,)
 
 
 @contextmanager
@@ -114,6 +117,19 @@ def _bool(value, default=True):
     return default
 
 
+def _refresh_detail_nodes(context):
+    try:
+        data = context.get_node_data(_REFRESH_DETAILS)
+    except Exception:
+        return (_REFRESH_DETAILS,)
+    if (isinstance(data, dict) and data.get("enabled", True) and not data.get("inverse")
+            and data.get("recognition") == {
+                "type": "Or", "param": {"any_of": list(_REFRESH_DETAIL_NODES)},
+            }):
+        return _REFRESH_DETAIL_NODES
+    return (_REFRESH_DETAILS,)
+
+
 def _targets_from_options(context, param):
     if _bool(_option(context, param, "SecretShopPurchaseModeConfig", "mystic_only", False), False):
         return ("mystic",)
@@ -169,7 +185,7 @@ class SecretShopCore(CustomAction):
 
     @staticmethod
     def _shop_button(screen, state, frame):
-        box = _find_box(screen.context, _REFRESH, frame.image)
+        box = screen.find_box(frame, _REFRESH)
         if box is None:
             return None
         # 确认弹窗的蒙层有时仍能匹配到刷新模板，用按钮亮度排除暗帧。
@@ -228,7 +244,7 @@ class SecretShopCore(CustomAction):
 
     @staticmethod
     def _dispatch(screen, state, frame):
-        box = _find_box(screen.context, _DISPATCH, frame.image)
+        box = screen.find_box(frame, _DISPATCH)
         if box is None:
             return False
         if not state.dispatch:
@@ -433,11 +449,11 @@ class SecretShopCore(CustomAction):
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
                 image = last.image
-                box = _find_box(context, node, image)
+                box = screen.find_box(last, node)
                 if box is not None:
                     saw_confirm = True
-                    valid = self._buy_details(context, image, kind) if kind else _check_visible(
-                        context, "OCR_ShopRefreshDetails", image
+                    valid = self._buy_details(context, image, kind) if kind else any(
+                        screen.visible(last, detail) for detail in state.refresh_detail_nodes
                     )
                     if valid:
                         return last, box, False
@@ -495,19 +511,19 @@ class SecretShopCore(CustomAction):
     def _present(self, context, frame, kind, cy):
         return any(abs(y - cy) <= 20 for _, y in self._targets(context, frame.image, (kind,)))
 
-    def _recheck_confirm(self, screen, frame, kind):
+    def _recheck_confirm(self, screen, state, frame, kind):
         context, image = screen.context, frame.image
         if any(screen.visible(frame, node) for node in (
             _DISPATCH, "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
             _REFRESH_CONFIRM if kind else _BUY_CONFIRM,
         )):
             return None
-        box = _find_box(context, _BUY_CONFIRM if kind else _REFRESH_CONFIRM, image)
+        box = screen.find_box(frame, _BUY_CONFIRM if kind else _REFRESH_CONFIRM)
         if box is None:
             return None
         if kind:
             return box if self._buy_details(context, image, kind, strict=True) else None
-        if not _check_visible(context, "OCR_ShopRefreshDetails", image):
+        if not any(screen.visible(frame, detail) for detail in state.refresh_detail_nodes):
             return None
         node = "OCR_ShopRefreshDetailsWide"
         result = screen.recognize(frame, node, {node: {"recognition": {"param": {
@@ -537,7 +553,7 @@ class SecretShopCore(CustomAction):
 
     def _send_confirm(self, screen, state, frame, box, label, kind=None):
         outcome = screen.dispatch_box(
-            frame, box, reverify=lambda latest: self._recheck_confirm(screen, latest, kind),
+            frame, box, reverify=lambda latest: self._recheck_confirm(screen, state, latest, kind),
         )
         if outcome is ActionOutcome.DEFERRED:
             raise _ShopStop(f"当前画面无法复核{label}确认")
@@ -783,6 +799,7 @@ class SecretShopCore(CustomAction):
                      _bool(param.get("auto_restart_dispatch", True)),
                      int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)))
         red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True))
+        state.refresh_detail_nodes = _refresh_detail_nodes(context)
         screen = FrameSession(context, _ControllerActionFailed)
         started = time.monotonic()
         totals = dict.fromkeys(_STAGES, 0.0)
