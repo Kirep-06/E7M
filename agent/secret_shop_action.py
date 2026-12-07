@@ -470,7 +470,7 @@ class SecretShopCore(CustomAction):
             for match in result.filtered_results
         )
 
-    def _dialog(self, screen, state, frame, point, kind):
+    def _dialog(self, screen, state, frame, point, kind, *, on_relocate=None):
         context = screen.context
         node = _BUY_CONFIRM if kind else _REFRESH_CONFIRM
         cy = point[1] - state.offset_y
@@ -491,6 +491,8 @@ class SecretShopCore(CustomAction):
             target = self._buy_row(screen, state, fresh, kind, cy)
             if target is not None:
                 cy = target[1] - state.offset_y
+                if on_relocate is not None:
+                    on_relocate(cy)
                 return (*target, 0, 0)
 
         for attempt in range(2 if kind else 1):
@@ -661,7 +663,10 @@ class SecretShopCore(CustomAction):
         _, name, price, unit = _KINDS[kind]
         seq = state.net.recovery_seq
         point = (cx + state.offset_x, cy + state.offset_y)
-        confirmation, box, reentered = self._dialog(screen, state, frame, point, kind)
+        def sync_cy(new_cy):
+            nonlocal cy
+            cy = new_cy
+        confirmation, box, reentered = self._dialog(screen, state, frame, point, kind, on_relocate=sync_cy)
         if box is None:
             return self._scroll(screen, state, confirmation, to_bottom=True) if reentered and bottom else confirmation
         if seq != state.net.recovery_seq:

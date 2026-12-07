@@ -380,6 +380,24 @@ class SecretShopTests(unittest.TestCase):
         self.core._targets = Mock(return_value={("mystic", 400): 901, ("mystic", 649): 901})
         self.assertIsNone(self.core._buy_row(self.screen, self.state, self.clear, "mystic", 551))
 
+    def test_buy_receipt_uses_relocated_cy_after_dialog_retry(self):
+        fresh = Frame(self.clear.image, 10.1, 0)
+        after_buy = Frame(self.clear.image, 11.0, 0)
+        def first_window(*args, **kwargs):
+            self.screen.clock.return_value = 10.1
+            yield self.clear
+        self.core._frames = Mock(side_effect=(first_window(), iter([self.clear]), iter([fresh]), iter([self.confirm])))
+        self.core._frames_with_final_check = Mock(return_value=iter([after_buy]))
+        self.core._buy_row = Mock(return_value=(901 + self.state.offset_x, 649 + self.state.offset_y))
+        self.core._sold = Mock(return_value=True)
+        self.core._present = Mock(return_value=True)
+        self.context.run_recognition.side_effect = lambda node, image: (
+            hit(None, text("神秘奖牌"), text("280,000")) if node == "OCR_ShopBuyDetails"
+            else self.purchase_recognition(node, image)
+        )
+        self.core._buy(self.screen, self.state, self.clear, "mystic", 901, 551, bottom=True)
+        self.core._sold.assert_called_once_with(self.context, after_buy.image, 649)
+
     def test_dispatch_restarts_only_with_option_enabled(self):
         box = (800, 630, 130, 60)
         self.context.run_recognition.return_value = hit(box)
