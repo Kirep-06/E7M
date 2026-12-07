@@ -34,7 +34,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         for target, name, callback in (
             (time, "monotonic", lambda: self.now),
             (time, "sleep", self.sleep),
-            (network_recovery, "_recover_network", self.recover),
+            (network_recovery, "recover_episode", self.recover),
         ):
             patcher = patch.object(target, name, side_effect=callback)
             patcher.start()
@@ -74,8 +74,10 @@ class BatchTwoSafetyTests(unittest.TestCase):
     def recover(self, context, image, **kwargs):
         if image.get("disconnect"):
             self.screen = self.home
-            return network_recovery.NET_RECOVERED_HOME
-        return network_recovery.NET_OK
+            status = network_recovery.RecoveryStatus.RETURNED_HOME
+        else:
+            status = network_recovery.RecoveryStatus.OK
+        return network_recovery.RecoveryResult(status, True, "test", 0)
 
     def run_daily(self, daily, option):
         options = dict.fromkeys(("do_free_summon", "do_reputation", "do_mail", "do_pet_gift"), False)

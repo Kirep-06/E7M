@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 import time
 
+from weak_net import BannerDetector, NetBudget, RecoveryResult, RecoveryStatus
+
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
 
-from agent_common import _check_visible, _checked_click, _find_and_click, _parse_param, _screencap
+from agent_common import _ControllerActionFailed, _check_visible, _checked_click, _find_and_click, _parse_param, _screencap
 
 
 NET_OK = "ok"
@@ -45,11 +47,14 @@ class _PopupEvidence:
     frame: object = None
 
 
+_POPUP_PAIRS = (
+    ("system", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
+    ("ingame", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
+)
+
+
 def _observe_network_popup(image, recognize, *, full_body, frame=None):
-    for kind, button, body in (
-        ("system", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
-        ("ingame", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
-    ):
+    for kind, button, body in _POPUP_PAIRS:
         result = recognize(button)
         box = result.box if result and result.hit else None
         if box is not None or full_body:
@@ -63,9 +68,7 @@ def _try_dismiss_network_popup(context, image, *, full_body=True, evidence=None)
     if image is None or context.tasker.stopping:
         return None
     if evidence is None or evidence.image is not image:
-        evidence = _observe_network_popup(
-            image, lambda node: context.run_recognition(node, image), full_body=full_body,
-        )
+        evidence = observe_network(context, image, full_body=full_body, blocked=False)
     if evidence is None:
         return None
     if evidence.box is None:
@@ -75,10 +78,12 @@ def _try_dismiss_network_popup(context, image, *, full_body=True, evidence=None)
     return evidence.kind
 
 
-def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
+def _relogin_to_home(context: Context, max_retries: int = 1) -> bool:
     """
     从标题页/公告/协议状态自动重连回大厅 HomeFlag（不触发冷启动 LaunchGame）。
     """
+    detector = BannerDetector()
+    passive = False
     for attempt in range(1, max_retries + 1):
         if context.tasker.stopping:
             return False
@@ -93,13 +98,16 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
                 return False
 
             img = _screencap(context)
-            if img is None:
+            if img is not None:
+                passive = (detector.tinted(context, img) if passive else
+                           detector.blocked(context, img, time.monotonic))
+            if img is None or passive:
                 home_frames = 0
                 time.sleep(0.5)
                 continue
 
             # 1. 优先处理登录途中再次弹出的断线弹窗
-            popup = _try_dismiss_network_popup(context, img)
+            popup = _try_dismiss_network_popup(context, img, full_body=False)
             if popup is not None:
                 home_frames = 0
             if popup in ("system", "ingame"):
@@ -148,181 +156,280 @@ def _relogin_to_home(context: Context, max_retries: int = 3) -> bool:
     return False
 
 
-def _recover_network(
-    context: Context,
-    image=None,
-    *,
-    expected_node: str | None = None,
-    max_retries: int = 3,
-    full_body=True,
-    check_title=True,
-    evidence=None,
-) -> str:
-    """
-    统一网络断线检测与恢复入口（复用调用方已截取的帧，无异常时快速返回 NET_OK）。
-    """
+def observe_network(context, image, *, detector=None, clock=None, blocked=None,
+                    full_body=False, check_title=False, evidence=None):
+    if context.tasker.stopping or image is None:
+        return None
+    if blocked is None:
+        detector = detector or BannerDetector()
+        blocked = detector.blocked(context, image, clock or time.monotonic)
+    if blocked:
+        return _PopupEvidence(image, "banner", None)
+    if evidence is not None and evidence.image is image:
+        return evidence
+    for kind, button, body in _POPUP_PAIRS:
+        if context.tasker.stopping:
+            return None
+        box = _recognize_node_cropped(context, button, image)
+        if (box is not None or full_body) and not context.tasker.stopping:
+            if _check_visible(context, body, image):
+                return _PopupEvidence(image, kind, box)
+    if check_title and not context.tasker.stopping and _is_login_or_title_state(context, image):
+        return _PopupEvidence(image, "title", None)
+    return None
+
+
+def recover_episode(context, image, *, detector=None, clock=None, expected_node=None, blocked=None,
+                    full_body=False, check_title=False, evidence=None, retry_kind=None, max_retries=1):
+    clock = clock or time.monotonic
+    detector = detector or BannerDetector()
+    started = clock()
+    kind = retry_kind or "none"
+
+    def finish(status, verified=False):
+        return RecoveryResult(status, verified, kind, clock() - started)
+
+    if context.tasker.stopping:
+        return finish(RecoveryStatus.STOPPED)
+    if image is None and not retry_kind and not blocked:
+        return finish(RecoveryStatus.OK)
+    observation = observe_network(context, image, detector=detector, clock=clock, blocked=blocked,
+                                  full_body=full_body, check_title=check_title, evidence=evidence)
+    blocked = blocked or (observation is not None and observation.kind == "banner")
+    if not blocked and observation is None and not retry_kind:
+        return finish(RecoveryStatus.OK)
+    passive = blocked
+    if blocked:
+        kind = "banner"
+    deadline = started + 21
+    passive_left = 15.0
+    delay = 0.0
+    verify_until = None
+    previous_anchor = clean_since = None
+    clicks = body_frames = 0
+    while not context.tasker.stopping and clock() < deadline:
+        if passive:
+            previous_anchor = clean_since = None
+            before = clock()
+            if delay:
+                time.sleep(max(0, min(delay, passive_left, deadline - clock())))
+            if context.tasker.stopping:
+                break
+            image = _screencap(context)
+            passive_left -= clock() - before
+            if passive_left <= 0 or clock() >= deadline:
+                break
+            if image is None:
+                delay = 1.0
+                continue
+            still_blocked = (detector.tinted(context, image) if kind == "banner"
+                             else detector.blocked(context, image, clock))
+            if still_blocked:
+                kind = "banner"
+                delay = 0.5 if delay == 0 else 1.0
+                continue
+            passive = False
+            body_frames = 0
+            verify_until = None
+            observation = observe_network(context, image, blocked=False, check_title=True)
+
+        if observation is not None:
+            previous_anchor = clean_since = None
+            kind = observation.kind
+            if kind == "title":
+                try:
+                    ok = _relogin_to_home(context, max_retries=max_retries)
+                except _ControllerActionFailed:
+                    ok = False
+                return finish(RecoveryStatus.RETURNED_HOME if ok else RecoveryStatus.FAILED, ok)
+            if observation.box is None:
+                body_frames += 1
+                if body_frames > 3:
+                    passive, delay = True, 0
+                    continue
+                delay = 0.35
+            else:
+                if clicks >= 3 or context.tasker.stopping:
+                    return finish(RecoveryStatus.FAILED)
+                x, y, w, h = observation.box
+                try:
+                    _checked_click(context, x + w // 2, y + h // 2)
+                except _ControllerActionFailed:
+                    return finish(RecoveryStatus.FAILED)
+                clicks += 1
+                body_frames = 0
+                delay = 0
+            verify_until = None
+        elif image is not None:
+            body_frames = 0
+            if clean_since is None:
+                clean_since = clock()
+            anchor = None
+            if expected_node and _check_visible(context, expected_node, image):
+                anchor = RecoveryStatus.RECOVERED_IN_PLACE
+            elif _check_visible(context, "HomeFlag", image):
+                anchor = RecoveryStatus.RETURNED_HOME
+            if anchor and anchor == previous_anchor:
+                return finish(anchor, True)
+            previous_anchor = anchor
+            delay = 0.35
+        else:
+            previous_anchor = clean_since = None
+            delay = 0.35
+
+        if verify_until is None and observation is None:
+            verify_until = min(deadline, clock() + 6)
+        remaining_until = verify_until or deadline
+        if clock() >= remaining_until:
+            if clean_since is not None and clock() - clean_since >= 6:
+                return finish(RecoveryStatus.RECOVERED_IN_PLACE)
+            break
+        if delay:
+            time.sleep(max(0, min(delay, remaining_until - clock())))
+        if context.tasker.stopping:
+            break
+        image = _screencap(context)
+        passive = image is not None and detector.blocked(context, image, clock)
+        if passive:
+            kind, delay = "banner", 0
+        observation = None if passive or image is None else observe_network(
+            context, image, blocked=False, full_body=body_frames > 0, check_title=True)
+    return finish(RecoveryStatus.STOPPED if context.tasker.stopping else RecoveryStatus.FAILED)
+
+
+_STATUS = {
+    RecoveryStatus.OK: NET_OK, RecoveryStatus.RECOVERED_IN_PLACE: NET_RECOVERED_INPLACE,
+    RecoveryStatus.RETURNED_HOME: NET_RECOVERED_HOME, RecoveryStatus.FAILED: NET_FAILED,
+    RecoveryStatus.STOPPED: NET_FAILED,
+}
+
+
+def _recover_network(context, image=None, *, expected_node=None, max_retries=1,
+                     full_body=True, check_title=True, evidence=None):
     if context.tasker.stopping:
         return NET_FAILED
-
-    img = _screencap(context) if image is None else image
-    if img is None:
-        return NET_OK
-
-    popup = _try_dismiss_network_popup(context, img, full_body=full_body, evidence=evidence)
-    if popup is None:
-        if check_title and _is_login_or_title_state(context, img):
-            print("[Network] 检测到已退回标题/登录页，开始自动重连...")
-            return (
-                NET_RECOVERED_HOME
-                if _relogin_to_home(context, max_retries=max_retries)
-                else NET_FAILED
-            )
-        return NET_OK
-
-    # 检测到断线弹窗正文但首帧未点到按钮 → 短重试最多 3 帧
-    if popup in ("system_no_btn", "ingame_no_btn"):
-        clicked = False
-        for _ in range(3):
-            if context.tasker.stopping:
-                return NET_FAILED
-            time.sleep(0.35)
-            retry_img = _screencap(context)
-            if retry_img is None:
-                continue
-            res = _try_dismiss_network_popup(context, retry_img)
-            if res in ("system", "ingame"):
-                clicked = True
-                break
-            if res is None:
-                clicked = True
-                break
-        if not clicked:
-            print("[Network] 检测到断线弹窗但未能定位关闭按钮")
-            return NET_FAILED
-
-    # 关闭弹窗后有界复检：区分原地重连成功 vs 退回标题页
-    time.sleep(0.9)
-    clean_frames = 0
-    extra_popups = 0
-    post_deadline = time.monotonic() + 4.5
-    while time.monotonic() < post_deadline:
-        if context.tasker.stopping:
-            return NET_FAILED
-        chk_img = _screencap(context)
-        if chk_img is None:
-            time.sleep(0.35)
-            continue
-
-        again = _try_dismiss_network_popup(context, chk_img)
-        if again in ("system", "ingame"):
-            clean_frames = 0
-            extra_popups += 1
-            if extra_popups >= 4:
-                print("[Network] 关闭断线弹窗后持续反复弹窗，中止恢复")
-                return NET_FAILED
-            time.sleep(1.0)
-            continue
-        if again in ("system_no_btn", "ingame_no_btn"):
-            clean_frames = 0
-            time.sleep(0.35)
-            continue
-
-        if _is_login_or_title_state(context, chk_img):
-            print("[Network] 断线弹窗关闭后退回标题/登录页，开始自动重连...")
-            return (
-                NET_RECOVERED_HOME
-                if _relogin_to_home(context, max_retries=max_retries)
-                else NET_FAILED
-            )
-
-        if expected_node and expected_node != "HomeFlag" and _check_visible(context, expected_node, chk_img):
-            print("[Network] 断线弹窗已关闭，原页面已恢复")
-            return NET_RECOVERED_INPLACE
-
-        if _check_visible(context, "HomeFlag", chk_img):
-            if expected_node == "HomeFlag":
-                print("[Network] 断线弹窗已关闭，大厅已恢复")
-                return NET_RECOVERED_INPLACE
-            print("[Network] 断线弹窗关闭后已回到大厅")
-            return NET_RECOVERED_HOME
-
-        clean_frames += 1
-        if expected_node is None and clean_frames >= 3:
-            print("[Network] 断线弹窗已关闭，继续当前流程")
-            return NET_RECOVERED_INPLACE
-        time.sleep(0.35)
-
-    print("[Network] 断线弹窗关闭后未能验证页面，停止恢复")
-    return NET_FAILED
+    if image is None:
+        image = _screencap(context)
+    result = recover_episode(context, image, full_body=full_body, check_title=check_title, evidence=evidence,
+                             expected_node=expected_node, max_retries=max_retries)
+    return _STATUS[result.status]
 
 
 class _NetGuard:
-    """按时间节流且防重入的轻量网络守卫，仅在业务元素未命中时复用同帧检查。"""
-
-    def __init__(self, min_interval: float = 2.5):
+    def __init__(self, min_interval=2.5, *, clock=None):
+        self.clock = clock or (lambda: time.monotonic())
+        self.budget = NetBudget()
+        self.detector = BannerDetector()
         self.min_interval = min_interval
-        self._last_check = float("-inf")
-        self._last_body = time.monotonic()
-        self._last_title = float("-inf")
+        self._last_check = self._last_title = float("-inf")
+        self._last_body = self._last_progress = self.clock()
         self._miss_since = None
         self._in_recovery = False
-        self._recoveries = 0
+        self._negatives = 0
+
+    @property
+    def recovery_seq(self):
+        return self.budget.recovery_seq
+
+    recoveries = recovery_seq
+
+    def classify(self, context, image):
+        self.budget.expire(self.clock())
+        blocked = self.detector.blocked(context, image, self.clock)
+        if self.budget.last_blocked and not blocked:
+            self._negatives = 0
+        self.budget.last_blocked = blocked or image is None
+        self.require_budget()
+        return blocked
+
+    def require_budget(self):
+        if self.budget.unproductive >= 6:
+            raise _NetRecoveryFailed("连续六次恢复后业务无推进")
+        if self.budget.failures >= 3:
+            raise _NetRecoveryFailed("连续三次网络恢复失败")
 
     def mark_progress(self):
-        self._miss_since = None
+        self.budget.expire(self.clock())
+        self.require_budget()
+        self.budget.mark_progress()
+        if not self.budget.last_blocked:
+            self._last_progress = self.clock()
+            self._miss_since = None
+            self._negatives = 0
 
     def body_due(self):
-        return time.monotonic() - self._last_body >= 10.0
+        return self.clock() - self._last_body >= 10
 
     def body_checked(self):
-        self._last_body = time.monotonic()
+        self._last_body = self.clock()
 
-    def check(
-        self,
-        context: Context,
-        image=None,
-        *,
-        expected_node: str | None = None,
-        force: bool = False,
-        evidence=None,
-        max_retries: int = 3,
-    ) -> str:
+    def resolve_blocked(self, context, image, expected_node):
+        status = self.check(context, image, expected_node=expected_node, blocked=True)
+        if status == NET_FAILED:
+            raise _NetRecoveryFailed("网络恢复停止")
+        return (RecoveryStatus.RETURNED_HOME if status == NET_RECOVERED_HOME
+                else RecoveryStatus.RECOVERED_IN_PLACE)
+
+    def check(self, context, image=None, *, expected_node=None, force=False, evidence=None,
+              max_retries=1, blocked=None):
         if context.tasker.stopping:
             return NET_FAILED
         if self._in_recovery:
             return NET_OK
-        now = time.monotonic()
+        now = self.clock()
         if self._miss_since is None:
             self._miss_since = now
-        if evidence is None and not force and (now - self._last_check) < self.min_interval:
-            return NET_OK
-        if self._recoveries >= max_retries:
-            return NET_FAILED
-        full_body = force or self.body_due()
-        check_title = force or (now - self._miss_since >= 4 and now - self._last_title >= 5)
-        self._in_recovery = True
-        try:
-            if image is None:
+        interval = min(10, self.min_interval * 2 ** min(2, max(0, self._negatives - 1)))
+        due = force or evidence is not None or now - self._last_check >= interval
+        if image is None and not blocked:
+            if not due:
+                return NET_OK
+            try:
                 image = _screencap(context)
-                if image is None:
-                    return NET_OK
-            status = _recover_network(
-                context,
-                image,
-                full_body=full_body, check_title=check_title, evidence=evidence,
-                expected_node=expected_node,
-                max_retries=max_retries,
-            )
-            if full_body:
-                self.body_checked()
-            if check_title:
-                self._last_title = time.monotonic()
-            if status in (NET_RECOVERED_INPLACE, NET_RECOVERED_HOME):
-                self._miss_since = None
-                self._recoveries += 1
-            return status
+            finally:
+                self._last_check = self.clock()
+        if blocked is None:
+            blocked = self.classify(context, image)
+        else:
+            self.require_budget()
+        if not blocked and not due:
+            return NET_OK
+        miss_start = self._last_progress if force else self._miss_since
+        check_title = now - miss_start >= 4 and (force or now - self._last_title >= 5)
+        self._in_recovery = True
+        retry_kind = None
+        try:
+            while not context.tasker.stopping:
+                result = recover_episode(context, image, detector=self.detector, clock=self.clock,
+                                         expected_node=expected_node, blocked=blocked,
+                                         check_title=check_title, evidence=evidence,
+                                         retry_kind=retry_kind, max_retries=1)
+                if context.tasker.stopping or result.status == RecoveryStatus.STOPPED:
+                    return NET_FAILED
+                self.budget.on_episode(result, self.clock())
+                self.require_budget()
+                if result.status != RecoveryStatus.FAILED:
+                    if result.status == RecoveryStatus.OK:
+                        self._negatives += 1
+                    else:
+                        self._last_progress = self.clock()
+                        self._negatives = 0
+                        self._miss_since = None
+                        self.budget.last_blocked = False
+                    return _STATUS[result.status]
+                end = self.clock() + self.budget.failures
+                while not context.tasker.stopping and self.clock() < end:
+                    time.sleep(max(0, min(0.2, end - self.clock())))
+                if context.tasker.stopping:
+                    return NET_FAILED
+                image = _screencap(context)
+                blocked = self.classify(context, image)
+                retry_kind, check_title, evidence = result.kind, True, None
+            return NET_FAILED
         finally:
-            self._last_check = time.monotonic()
+            self._last_check = self.clock()
+            if check_title:
+                self._last_title = self._last_check
             self._in_recovery = False
 
     def check_or_raise(
@@ -333,7 +440,8 @@ class _NetGuard:
         expected_node: str | None = None,
         force: bool = False,
         evidence=None,
-        max_retries: int = 3,
+        max_retries: int = 1,
+        blocked=None,
     ) -> bool:
         """
         返回 True 表示发生了原地恢复（调用方应重截继续）；
@@ -343,7 +451,7 @@ class _NetGuard:
             context,
             image,
             expected_node=expected_node,
-            force=force, evidence=evidence,
+            force=force, evidence=evidence, blocked=blocked,
             max_retries=max_retries,
         )
         if status == NET_RECOVERED_HOME:
@@ -414,5 +522,20 @@ class NetReloginToHome(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
-        max_retries = max(1, int(param.get("max_retries", 3)))
+        max_retries = max(1, int(param.get("max_retries", 1)))
         return _relogin_to_home(context, max_retries=max_retries)
+
+
+@AgentServer.custom_action("net_wait_recover")
+class NetWaitRecover(CustomAction):
+    def run(self, context, argv):
+        # action 实例会跨任务复用，预算只属于本次顶层任务。
+        key = argv.task_detail.task_id
+        if getattr(self, "_task_key", None) != key:
+            self._task_key = key
+            self._guard = _NetGuard()
+        try:
+            return self._guard.check(context, blocked=True) != NET_FAILED
+        except _NetRecoveryFailed as exc:
+            print(f"[Network] {exc}")
+            return False

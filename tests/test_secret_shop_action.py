@@ -1,4 +1,5 @@
 import sys
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +28,8 @@ class SecretShopTests(unittest.TestCase):
         self.context.get_node_data.return_value = {}
         self.screen = Mock(context=self.context)
         self.screen.clock.return_value = 0.0
+        self.screen.take_home.return_value = False
+        self.screen.paused = 0.0
         self.screen.visible.return_value = False
         self.screen.find_box.side_effect = lambda frame, node: shop._find_box(self.context, node, frame.image)
         self.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
@@ -117,40 +120,33 @@ class SecretShopTests(unittest.TestCase):
                          [c.args[0] for c in self.context.run_recognition.call_args_list])
         self.screen.dispatch_box.assert_called_once()
 
-    def test_slow_shortage_ocr_rechecks_popup_before_retry(self):
-        now = 0.0
-        self.screen.clock.side_effect = lambda: now
-        self.screen.is_fresh.side_effect = lambda frame: now - frame.captured_at <= 0.8
-        self.core._frames = Mock(side_effect=(iter([self.clear]), iter([self.confirm])))
-
-        def recognize(node, image):
-            nonlocal now
-            if node == "OCR_ShopGoldShortage":
-                now += 1.5
-            return self.purchase_recognition(node, image)
-
-        self.context.run_recognition.side_effect = recognize
-        frame, _, _ = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
-        self.assertIs(frame, self.confirm)
-        self.assertGreater(now, 2.5)
-        self.screen.dispatch_box.assert_called_once()
-        self.screen.recover.assert_not_called()
-
-    def test_retry_entry_uses_fresh_row_after_slow_ocr(self):
-        fresh = Frame(self.clear.image, 2.8, 0)
-        self.core._frames = Mock(side_effect=(iter([self.clear]), iter([fresh]), iter([self.confirm])))
-        self.screen.is_fresh.side_effect = lambda frame: frame is not self.clear
+    def test_retry_entry_rechecks_latest_row_after_full_window(self):
+        fresh = Frame(self.clear.image, 10.1, 0)
+        def frames(*args, **kwargs):
+            self.screen.clock.return_value = 10.1
+            yield self.clear
+        self.core._frames = Mock(side_effect=(frames(), iter([self.clear]), iter([fresh]), iter([self.confirm])))
         self.core._buy_row = Mock(return_value=(1700, 340))
         self.context.run_recognition.side_effect = self.purchase_recognition
-
         frame, _, _ = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
         self.assertIs(frame, self.confirm)
         self.core._buy_row.assert_called_once_with(self.screen, self.state, fresh, "covenant",
-                                                   335 - self.state.offset_y, verify_price=False)
+                                                   335 - self.state.offset_y)
         self.assertEqual(self.screen.dispatch_box.call_args_list, [
             call(self.clear, (1685, 335, 0, 0), reverify=ANY),
             call(fresh, (1700, 340, 0, 0), reverify=ANY),
         ])
+
+    def test_confirm_arriving_during_final_shortage_ocr_prevents_retry(self):
+        self.core._frames = Mock(side_effect=(iter([self.clear]), iter([self.clear]), iter([self.confirm])))
+        def recognize(node, image):
+            if node == "OCR_ShopGoldShortage":
+                self.screen.clock.return_value = 11
+            return self.purchase_recognition(node, image)
+        self.context.run_recognition.side_effect = recognize
+        frame, _, _ = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.screen.dispatch_box.assert_called_once()
 
     def test_recover_skips_network_ocr_on_clear_shop(self):
         self.screen.find_box.side_effect = None
@@ -161,10 +157,11 @@ class SecretShopTests(unittest.TestCase):
         self.screen.recover.return_value = False
         self.state.net = Mock()
         self.core._recover(self.screen, self.state, self.clear)
-        self.screen.recover.assert_called_once_with(self.clear, self.state.net.check_or_raise, force=True)
+        self.screen.recover.assert_called_once_with(self.clear, self.state.net.check_or_raise, force=True, blocked=False,
+                                                        expected_node=shop._REFRESH)
 
     def test_gold_shortage_toast_stops_without_retry(self):
-        self.core._frames = Mock(return_value=iter([self.clear]))
+        self.core._frames = Mock(side_effect=lambda *a, **kw: iter([self.clear]))
         self.context.run_recognition.side_effect = lambda node, image: (
             hit() if node == "OCR_ShopGoldShortage" else SimpleNamespace(hit=False)
         )
@@ -334,11 +331,12 @@ class SecretShopTests(unittest.TestCase):
         still, moving, bottom = self.frame(0), self.frame(10), self.frame(35)
         self.context.run_recognition.return_value = SimpleNamespace(hit=False)
         self.core._frames = Mock(side_effect=(iter([self.clear, still]), iter([moving, bottom, bottom])))
-        with patch.object(shop.time, "sleep") as sleep:
+        self.screen.clock.side_effect = (0.0, 0.21, 0.22)
+        with patch.object(time, "sleep") as sleep:
             self.assertIs(self.core._scroll(self.screen, self.state, self.clear, to_bottom=True), bottom)
         self.assertEqual([call.args[0] for call in self.screen.swipe.call_args_list], [self.clear, still])
         self.assertEqual(self.screen.swipe.call_args.args[1:], (1250, 880, 1250, 260, 280))
-        self.assertEqual(sleep.call_args_list, [call(0.20), call(0.20)])
+        sleep.assert_not_called()
 
     def test_dispatch_restarts_only_with_option_enabled(self):
         box = (800, 630, 130, 60)
@@ -364,7 +362,7 @@ class SecretShopTests(unittest.TestCase):
             now[0] += delay
 
         controller.post_screencap.return_value.wait.side_effect = capture
-        with patch.object(shop.time, "sleep", side_effect=sleep) as pause:
+        with patch.object(time, "sleep", side_effect=sleep) as pause:
             delivered = list(self.core._frames(screen, interval=0.03, slow_capture=True))
         self.assertEqual(len(delivered), 8)
         self.assertGreater(delivered[-1].captured_at, 2.5)
@@ -382,7 +380,7 @@ class SecretShopTests(unittest.TestCase):
         frames = self.core._frames(screen)
         self.assertIs(next(frames).image, self.clear.image)
         self.context.tasker.stopping = True
-        with patch.object(shop.time, "sleep") as pause:
+        with patch.object(time, "sleep") as pause:
             with self.assertRaisesRegex(shop._ShopStop, "^手动停止$"):
                 next(frames)
         pause.assert_called_once_with(0.03)
@@ -505,7 +503,7 @@ class SecretShopTests(unittest.TestCase):
         self.core._frames = Mock(return_value=iter([blank, blank, fresh, fresh]))
         self.core._stones = Mock(return_value=97)
         shelf = shop._shelf(old.image)
-        with patch.object(shop.time, "monotonic", side_effect=(0.0, 0.1, 4.2, 6.0, 6.2)):
+        with patch.object(self.screen, "clock", side_effect=(0.0, 0.1, 4.2, 6.0, 6.2)):
             self.assertEqual(
                 self.core._refresh_receipt(self.screen, self.state, shelf, shelf, 100), (fresh, True)
             )
@@ -515,7 +513,7 @@ class SecretShopTests(unittest.TestCase):
     def test_refresh_with_similar_shelves_uses_balance_after_clear_wait(self):
         self.core._frames = Mock(return_value=iter([self.sold, self.sold, self.sold]))
         self.core._stones = Mock(return_value=97)
-        with patch.object(shop.time, "monotonic", side_effect=(0.0, 0.0, 1.0, 1.6)):
+        with patch.object(self.screen, "clock", side_effect=(0.0, 0.0, 1.0, 1.6)):
             frame, completed = self.core._refresh_receipt(
                 self.screen, self.state, shop._shelf(self.clear.image), shop._shelf(self.sold.image), 100
             )
@@ -590,7 +588,7 @@ class SecretShopTests(unittest.TestCase):
             (frame is popup and node == shop._BUY_CONFIRM)
             or (frame is home and node == "HomeFlag")
         )
-        with patch.object(shop.time, "monotonic", side_effect=(0.0, 1.0)):
+        with patch.object(self.screen, "clock", side_effect=(0.0, 1.0)):
             self.core._home(self.screen, self.state)
         self.assertEqual(self.screen.click_at.call_args_list, [
             call(popup, 720, 760),

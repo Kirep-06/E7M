@@ -240,7 +240,7 @@ class DailyCollectCore(CustomAction):
             if self._recover_after_miss(frame, miss_since, expected_node=tab):
                 miss_since = time.monotonic()
                 continue
-            if (swipes < 2 and frame.captured_at >= next_swipe
+            if (swipes < 2 and not frame.blocked and frame.captured_at >= next_swipe
                     and self._frames.visible(frame, "OCR_DailyOtherSummonTab")):
                 if context.tasker.stopping:
                     break

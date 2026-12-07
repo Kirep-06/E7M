@@ -193,6 +193,28 @@
             }}}
         ]}}
     },
+    "Find_NetBannerLeft": {
+        "recognition": {"type": "ColorMatch", "param": {
+            "roi": [0, 600, 300, 150], "method": 40,
+            "lower": [100, 160, 28], "upper": [112, 230, 75], "count": 38000
+        }}
+    },
+    "Find_NetBannerRight": {
+        "recognition": {"type": "ColorMatch", "param": {
+            "roi": [1620, 600, 300, 150], "method": 40,
+            "lower": [100, 160, 28], "upper": [112, 230, 75], "count": 38000
+        }}
+    },
+    "Find_NetBannerTint": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_NetBannerLeft", "Find_NetBannerRight"]}}
+    },
+    "OCR_NetReconnectBanner": {
+        "recognition": {"type": "OCR", "param": {"roi": [560, 440, 800, 110], "expected": ["网络连接异常|请重新连接"]}}
+    },
+    "NetWaitBanner": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_NetBannerTint", "OCR_NetReconnectBanner"]}},
+        "action": {"type": "Custom", "param": {"custom_action": "net_wait_recover"}}
+    },
     "NetHandlePopup": {
         "recognition": {"type": "And", "param": {
             "all_of": ["OCR_NetNavigationButton", "Find_NetPairedButton"], "box_index": 1

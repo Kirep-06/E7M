@@ -1,5 +1,4 @@
 import re
-import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
@@ -10,7 +9,7 @@ from maa.custom_action import CustomAction
 
 from agent_common import KEY_BACK, _ControllerActionFailed, _check_visible, _find_box, _ocr_text, _parse_param
 from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
-from weak_net import ActionOutcome, FrameSession, PendingOperation
+from weak_net import ActionOutcome, FrameSession, PendingOperation, observe_after
 
 
 _KINDS = {
@@ -58,12 +57,12 @@ class _Run:
 
 
 @contextmanager
-def _measure(times, stage):
-    start, buying = time.monotonic(), times["购买"]
+def _measure(times, stage, clock):
+    start, buying = clock(), times["购买"]
     try:
         yield
     finally:
-        elapsed = time.monotonic() - start
+        elapsed = clock() - start
         if stage in ("上屏扫描", "下屏扫描"):
             elapsed -= times["购买"] - buying
         times[stage] += elapsed
@@ -217,7 +216,7 @@ class SecretShopCore(CustomAction):
                     screen.key(frame, "post_press_key", KEY_BACK)
                     cancelled_confirm = confirm
                     cancel_clicks += 1
-                    last_cancel = time.monotonic()
+                    last_cancel = screen.clock()
                 continue
             if self._shop_button(screen, state, frame):
                 return frame
@@ -225,7 +224,9 @@ class SecretShopCore(CustomAction):
                 entry = _find_box(context, "OCR_ShopHomeEntry", frame.image)
                 if entry is not None:
                     screen.click_box(frame, entry, dy=-35, min_y=20)
-                    last_entry = time.monotonic()
+                    last_entry = screen.clock()
+        if screen.take_home() and not enter:
+            return self._ready(screen, state, enter=True, timeout=16.0)
         raise _ShopStop("未确认秘密商店货架已就绪")
 
     @staticmethod
@@ -240,16 +241,20 @@ class SecretShopCore(CustomAction):
         return True
 
     def _recover(self, screen, state, frame):
+        if screen.take_home():
+            return self._ready(screen, state, enter=True, timeout=16.0), True
         if not screen.is_fresh(frame):
             frame = next(self._frames(screen, timeout=0.6), None)
+        if screen.take_home():
+            return self._ready(screen, state, enter=True, timeout=16.0), True
         if frame is None:
             return None, False
-        if self._dispatch(screen, state, frame):
+        if not frame.blocked and self._dispatch(screen, state, frame):
             return self._ready(screen, state), False
-        if self._shop_button(screen, state, frame):
+        if not frame.blocked and self._shop_button(screen, state, frame):
             return None, False
         try:
-            recovered = screen.recover(frame, state.net.check_or_raise, force=True)
+            recovered = screen.recover(frame, state.net.check_or_raise, force=True, blocked=frame.blocked, expected_node=_REFRESH)
         except _NeedReenterHome:
             return self._ready(screen, state, enter=True, timeout=16.0), True
         return (self._ready(screen, state, cancel_residual=True), False) if recovered else (None, False)
@@ -263,7 +268,7 @@ class SecretShopCore(CustomAction):
             start, end = (880, 260) if to_bottom else (260, 880)
             if not screen.swipe(frame, 1250, start, 1250, end, 280):
                 raise _ShopStop("货架滑动动作未完成")
-            time.sleep(0.20)
+            swiped_at = screen.clock()
             last, previous = None, None
             for last in self._frames(screen, interval=0.03, slow_capture=True):
                 if context.tasker.stopping:
@@ -274,7 +279,11 @@ class SecretShopCore(CustomAction):
                     continue
                 current = _shelf(last.image)
                 if previous is not None and _delta(previous, current) <= 2.5:
-                    if not to_bottom or _delta(old, current) >= 6.0:
+                    if _delta(old, current) >= 6.0:
+                        return last
+                    if screen.clock() - swiped_at < 0.20:
+                        continue
+                    if not to_bottom:
                         return last
                     frame = last
                     break
@@ -450,37 +459,33 @@ class SecretShopCore(CustomAction):
                 elif self._dispatch(screen, state, last):
                     return self._ready(screen, state), None, False
 
-            for last in self._frames_with_final_check(screen):
-                result = inspect(last)
-                if result is not None:
-                    return result
-            shortage = False
-            if kind and not saw_confirm and last is not None:
-                image = last.image
-                shortage = (_check_visible(context, "OCR_ShopGoldShortage", image[300:705, 620:1380])
-                        or _check_visible(context, "OCR_ShopGoldShortage", image[100:270, 600:1450]))
-            if (last is None or not screen.is_fresh(last)
-                    or (kind and last.captured_at - clicked_at < 1.8 <= screen.clock() - clicked_at)):
-                last = next(self._frames(screen, timeout=0.6), None)
-                if last is None:
-                    raise _ShopStop("未取得可核验确认弹窗的新画面")
-                result = inspect(last)
-                if result is not None:
-                    return result
-            if shortage:
-                raise _ShopStop("金币不足，已停止购买")
-            recovered, reentered = self._recover(screen, state, last)
-            if recovered is not None:
-                return recovered, None, reentered
-            if saw_confirm or last is None or not self._shop_button(screen, state, last):
+            try:
+                result, last = observe_after(screen, inspect, window=10.0, net=state.net, frames=self._frames)
+            except _NeedReenterHome:
+                return self._ready(screen, state, enter=True, timeout=16.0), None, True
+            if result is not None:
+                return result
+            if screen.take_home():
+                return self._ready(screen, state, enter=True, timeout=16.0), None, True
+            if last is None or saw_confirm:
                 raise _ShopStop("确认弹窗未通过商品或价格核验")
-            if (kind and not attempt and sent is ActionOutcome.DISPATCHED
-                    and last.captured_at - clicked_at >= 1.8):
-                point = self._buy_row(screen, state, last, kind, cy, verify_price=False)
-                if point is None:
-                    return last, None, False
-                cy = point[1] - state.offset_y
-                frame = last
+            if kind and (_check_visible(context, "OCR_ShopGoldShortage", last.image[300:705, 620:1380])
+                         or _check_visible(context, "OCR_ShopGoldShortage", last.image[100:270, 600:1450])):
+                raise _ShopStop("金币不足，已停止购买")
+            if kind and not attempt and sent is ActionOutcome.DISPATCHED and screen.clock() - clicked_at >= 10:
+                # 补点必须从当前货架重新定位，并复核价格和弹窗。
+                frame = next(self._frames(screen, timeout=0.6), None)
+                if frame is None:
+                    if screen.take_home():
+                        return self._ready(screen, state, enter=True, timeout=16.0), None, True
+                    raise _ShopStop("未取得可复核入口的新画面")
+                result = inspect(frame)
+                if result is not None:
+                    return result
+                target = None if saw_confirm else recheck_entry(frame)
+                if target is None:
+                    raise _ShopStop("无法重新核验秘密商店入口")
+                point = target[:2]
             else:
                 break
         raise _ShopStop("点击后未出现可核验的确认弹窗")
@@ -602,6 +607,7 @@ class SecretShopCore(CustomAction):
         # 恢复后若原处仍有可买商品，交回同屏扫描，由整套购买校验重新判断。
         if bought or self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
             state.purchases[kind] += 1
+            state.net.mark_progress()
             _notify(context, f"购入 {name} ×{unit}，金币 {price:,}")
         state.pending = None
         return last
@@ -631,7 +637,7 @@ class SecretShopCore(CustomAction):
                         raise _ReserveReached(f"当前金币 {balance:,}，继续购买将低于保留额 {state.reserve:,}")
                     if balance - _KINDS[kind][2] < state.reserve:
                         continue
-                with _measure(times, "购买"):
+                with _measure(times, "购买", screen.clock):
                     frame = self._buy(screen, state, frame, kind, cx, cy, bottom=bottom)
                 break
             else:
@@ -666,9 +672,9 @@ class SecretShopCore(CustomAction):
         min_shelf_light = base_light * 0.85
         blank_shelf_light = base_light * 0.75
         last, previous, clear_since, saw_transition = None, None, None, False
-        fast_until = time.monotonic() + 4.0
+        fast_until = screen.clock() + 4.0
         for last in self._frames(screen, timeout=10.0,
-                                 interval=lambda: 0.03 if time.monotonic() < fast_until else 0.15):
+                                 interval=lambda: 0.03 if screen.clock() < fast_until else 0.15):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             clear = self._shop_clear(screen, state, last)
@@ -677,7 +683,7 @@ class SecretShopCore(CustomAction):
                     break
                 previous, clear_since, saw_transition = None, None, False
                 continue
-            now = time.monotonic()
+            now = screen.clock()
             if clear_since is None:
                 clear_since = now
             current = _shelf(last.image)
@@ -755,6 +761,7 @@ class SecretShopCore(CustomAction):
             state.pending = None
             if completed:
                 state.refreshes += 1
+                state.net.mark_progress()
                 state.stones = before - _STONE_COST
                 return frame
         raise _ShopStop("恢复后补刷一次仍未成功")
@@ -771,16 +778,16 @@ class SecretShopCore(CustomAction):
                 continue
             if state.button_box is not None and self._shop_clear(screen, state, frame):
                 screen.click_at(frame, 60, 48)
-                clicked_at = time.monotonic()
+                clicked_at = screen.clock()
             elif screen.visible(frame, _BUY_CONFIRM):
                 screen.click_at(frame, 720, 760)
-                clicked_at = time.monotonic()
+                clicked_at = screen.clock()
             elif screen.visible(frame, _REFRESH_CONFIRM):
                 screen.click_at(frame, 750, 690)
-                clicked_at = time.monotonic()
+                clicked_at = screen.clock()
             elif self._shop_button(screen, state, frame):
                 screen.click_at(frame, 60, 48)
-                clicked_at = time.monotonic()
+                clicked_at = screen.clock()
         print("[SecretShop] 未识别到主页标记")
 
     def run(self, context, argv):
@@ -796,8 +803,9 @@ class SecretShopCore(CustomAction):
                      int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)))
         red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True))
         state.refresh_detail_nodes = _refresh_detail_nodes(context)
-        screen = FrameSession(context, _ControllerActionFailed)
-        started = time.monotonic()
+        screen = FrameSession(context, _ControllerActionFailed, net=state.net)
+        screen.expected_node = _REFRESH
+        started = screen.clock()
         totals = dict.fromkeys(_STAGES, 0.0)
         times = totals.copy()
         found_red = success = network_failed = False
@@ -811,12 +819,12 @@ class SecretShopCore(CustomAction):
                 if context.tasker.stopping:
                     break
                 times = dict.fromkeys(_STAGES, 0.0)
-                with _measure(times, "上屏扫描"):
+                with _measure(times, "上屏扫描", screen.clock):
                     top = self._scan(screen, state, frame, times)
                     top_red = red_enabled and self._red(context, top.image)
-                with _measure(times, "下滑稳态"):
+                with _measure(times, "下滑稳态", screen.clock):
                     frame = self._scroll(screen, state, top, to_bottom=True)
-                with _measure(times, "下屏扫描"):
+                with _measure(times, "下屏扫描", screen.clock):
                     frame = self._scan(screen, state, frame, times, bottom=True)
                     bottom_red = red_enabled and self._red(context, frame.image)
                 if top_red or bottom_red:
@@ -828,7 +836,7 @@ class SecretShopCore(CustomAction):
                 if state.refreshes >= limit:
                     success, status = True, "已完成全部刷新和末轮货架扫描"
                     break
-                with _measure(times, "刷新"):
+                with _measure(times, "刷新", screen.clock):
                     frame = self._refresh(screen, state, top, frame)
                 self._log_round(context, state.refreshes, times, totals)
                 times = dict.fromkeys(_STAGES, 0.0)
@@ -839,12 +847,12 @@ class SecretShopCore(CustomAction):
             success, status = True, str(exc)
         except (_ShopStop, _ControllerActionFailed) as exc:
             success, status = False, str(exc)
-        except _NetRecoveryFailed:
-            network_failed, status = True, "网络恢复失败"
+        except _NetRecoveryFailed as exc:
+            network_failed, status = True, str(exc) or "网络恢复失败"
         if context.tasker.stopping:
             status = "手动停止"
         self._log_round(context, state.refreshes + 1, times, totals)
-        elapsed = time.monotonic() - started
+        elapsed = screen.clock() - started
         print("[SecretShop] 阶段汇总 " + self._format_times(totals)
               + f" / 平均单轮 {sum(totals.values()) / (state.refreshes + 1):.2f}s（含末轮扫描）")
         covenant, mystic = state.purchases["covenant"], state.purchases["mystic"]
@@ -858,7 +866,7 @@ class SecretShopCore(CustomAction):
             if not found_red and _bool(param.get("back_to_home", True)):
                 try:
                     self._home(screen, state)
-                except _ControllerActionFailed as exc:
+                except (_ControllerActionFailed, _NetRecoveryFailed) as exc:
                     print(f"[SecretShop] 返回主页动作失败 {exc}")
         return (success or context.tasker.stopping) and not state.pending
 

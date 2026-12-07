@@ -306,7 +306,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.probe.return_value = RecoveryStatus.RETURNED_HOME
 
         self.assertTrue(self.ui.return_home())
-        self.probe.assert_called_once_with(self.context, self.image)
+        self.probe.assert_called_once_with(self.context, self.image, self.ui.screen.net, blocked=False, expected_node="HomeFlag")
         self.assertGreaterEqual(self.controller.post_click_key.call_count, 3)
         self.assertIs(self.ui.recovery_status, RecoveryStatus.RETURNED_HOME)
 

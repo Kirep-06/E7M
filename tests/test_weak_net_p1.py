@@ -1,0 +1,275 @@
+from itertools import cycle
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import cv2
+import jsonc
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "agent"))
+
+import network_recovery as net
+import secret_shop_action as shop
+from agent_common import _ControllerActionFailed
+from weak_net import (ActionOutcome, FrameBlocked, FrameSession, NetBudget, RecoveryResult,
+                      RecoveryStatus as Status, Session)
+
+
+class BannerRecoveryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with (ROOT / "assets/resource/pipeline/common_network.json").open(encoding="utf8") as source:
+            cls.rules = jsonc.load(source)
+
+    def setUp(self):
+        self.now = 0.0
+        self.clean = np.zeros((1080, 1920, 3), np.uint8)
+        self.blue = self.clean.copy()
+        blue = cv2.cvtColor(np.uint8([[[107, 195, 50]]]), cv2.COLOR_HSV2BGR)[0, 0]
+        self.blue[600:750, :300] = self.blue[600:750, 1620:] = blue
+        self.image = self.clean
+        self.context = Mock()
+        self.context.tasker.stopping = False
+        self.context.get_node_data.side_effect = self.rules.get
+        self.context.run_recognition.side_effect = self.recognize
+        self.controller = self.context.tasker.controller
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: self.image
+        self.screen = FrameSession(self.context, RuntimeError, clock=lambda: self.now)
+        self.screen.expected_node = shop._REFRESH
+        self.banner_text = True
+        pause = patch.object(net.time, "sleep", side_effect=self.advance)
+        pause.start()
+        self.addCleanup(pause.stop)
+
+    def advance(self, delay):
+        self.now += delay
+
+    def recognize(self, node, image, *args):
+        matched = (node == "OCR_NetReconnectBanner" and self.banner_text
+                   or node == shop._REFRESH and image is self.clean)
+        return SimpleNamespace(hit=matched, box=(10, 20, 12, 10) if matched else None)
+
+    def episode(self, image, **kwargs):
+        return net.recover_episode(self.context, image, detector=self.screen.net.detector,
+                                   expected_node=shop._REFRESH, clock=self.screen.clock, **kwargs)
+
+    def test_zero_inputs_on_original_and_recaptured_blocked_frames(self):
+        fresh = self.screen.capture()
+        self.context.run_recognition.assert_not_called()
+        self.image = self.blue
+        self.now = 1
+        verify = Mock()
+        self.assertIs(self.screen.dispatch_box(fresh, (0, 0, 1, 1), reverify=verify), ActionOutcome.DEFERRED)
+        verify.assert_not_called()
+        frame = self.screen.capture()
+        self.assertTrue(frame.blocked)
+        for send in (lambda: self.screen.click_at(frame, 1, 1),
+                     lambda: self.screen.swipe(frame, 1, 1, 2, 2, 10),
+                     lambda: self.screen.key(frame, "post_click_key", 4),
+                     lambda: self.screen._dispatch(frame, "post_click", 1, 1)):
+            with self.assertRaises(FrameBlocked):
+                send()
+        self.assertIs(self.screen.dispatch_node(frame, "node"), ActionOutcome.DEFERRED)
+        self.assertIs(self.screen.dispatch_key(frame, "post_click_key", 4), ActionOutcome.DEFERRED)
+        self.assertIs(self.screen.dispatch_box(frame, (0, 0, 2, 2), refresh=True), ActionOutcome.DEFERRED)
+        self.controller.post_click.assert_not_called()
+        self.controller.post_swipe.assert_not_called()
+        self.controller.post_click_key.assert_not_called()
+
+    def test_blocked_input_uses_session_error_and_failed_capture_does_not_latch(self):
+        screen = FrameSession(self.context, _ControllerActionFailed, clock=lambda: self.now)
+        self.image = self.blue
+        with self.assertRaises(_ControllerActionFailed) as caught:
+            screen.click_at(screen.capture(), 1, 1)
+        self.assertIsInstance(caught.exception, FrameBlocked)
+        plain = Session(self.context, clock=lambda: self.now)
+        self.image = self.clean
+        frame = plain.capture()
+        plain.net.classify(self.context, None)
+        self.assertTrue(plain.net.budget.last_blocked)
+        self.assertTrue(plain.click(frame, 3, 4))
+        self.controller.post_click.assert_called_once_with(3, 4)
+
+    def test_blue_negative_cache_expires_on_change_or_time(self):
+        self.image, self.banner_text = self.blue, False
+        self.assertFalse(self.screen.capture().blocked)
+        self.now = 2.9
+        clean = next(self.screen.poll_frames(1, 0.1))
+        self.screen.click_at(clean, 5, 5)
+        self.assertEqual(self.context.run_recognition.call_count, 1)
+        self.image = self.blue.copy()
+        self.image[:450] = 200
+        self.assertFalse(self.screen.capture().blocked)
+        self.assertEqual(self.context.run_recognition.call_count, 2)
+        self.now += 3
+        self.banner_text = True
+        self.assertTrue(self.screen.capture().blocked)
+
+    def test_poll_pauses_deadline_invalidates_old_frame_and_resumes_receipt(self):
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: self.blue if self.now < 4 else self.clean)
+        frames = list(self.screen.poll_frames(1, 0.2))
+        self.assertGreaterEqual(len(frames), 4)
+        self.assertTrue(all(f.image is self.clean and f.generation == 1 for f in frames))
+        checks = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertEqual(checks.count("OCR_NetReconnectBanner"), 1)
+        self.assertEqual(self.screen.net.recoveries, 1)
+        self.assertFalse(self.screen.is_current(frames[0]))
+
+    def test_home_event_consumed_once(self):
+        self.image = self.blue
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            self.blue, self.clean, self.clean)
+        self.context.run_recognition.side_effect = lambda node, img, *args: SimpleNamespace(
+            hit=node in ("HomeFlag", "OCR_NetReconnectBanner"), box=None)
+        self.assertEqual(list(self.screen.poll_frames(1, 0.1)), [])
+        self.assertEqual(list(self.screen.poll_frames(1, 0.1)), [])
+        self.assertTrue(self.screen.take_home())
+        self.assertFalse(self.screen.take_home())
+
+    def test_banner_to_title_and_body_to_banner(self):
+        with patch.object(net, "_is_login_or_title_state", return_value=True), patch.object(
+                net, "_relogin_to_home", return_value=True) as login:
+            result = self.episode(self.blue)
+        self.assertEqual(result.status, Status.RETURNED_HOME)
+        login.assert_called_once_with(self.context, max_retries=1)
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            self.blue, self.blue, self.clean, self.clean)
+        evidence = net._PopupEvidence(self.clean, "ingame", None)
+        result = self.episode(self.clean, evidence=evidence)
+        self.assertTrue(result.verified)
+        self.assertEqual(result.status, Status.RECOVERED_IN_PLACE)
+        self.controller.post_click.assert_not_called()
+
+    def test_reappearing_banner_and_failed_captures_are_bounded(self):
+        for missing in (False, True):
+            self.now = 0
+            capture = self.controller.post_screencap.return_value.wait.return_value
+            capture.get.side_effect = cycle((self.blue, self.clean, self.blue))
+            capture.succeeded = not missing
+            result = self.episode(self.blue, blocked=True)
+            self.assertEqual(result.status, Status.FAILED)
+            self.assertLessEqual(result.elapsed, 22)
+        self.context.tasker.stopping = True
+        self.assertEqual(self.episode(self.blue).status, Status.STOPPED)
+
+    def test_unverified_releases_input_and_expires_once(self):
+        self.context.run_recognition.side_effect = lambda *args: None
+        self.image = self.clean
+        guard = self.screen.net
+        guard.check(self.context, self.blue, blocked=True)
+        self.assertAlmostEqual(self.now, 6)
+        self.assertEqual(guard.budget.verify_by, 12)
+        self.screen.click_at(self.screen.capture(), 10, 10)
+        for self.now in (12, 13):
+            self.screen.capture()
+            self.assertEqual(guard.budget.failures, 1)
+
+    def test_counters_require_clean_progress_and_sequence_never_resets(self):
+        budget = NetBudget()
+        failed = RecoveryResult(Status.FAILED, False, "banner", 15)
+        success = RecoveryResult(Status.RECOVERED_IN_PLACE, True, "popup", 1)
+        for index in range(5):
+            budget.on_episode(failed, self.now)
+            budget.last_blocked = True
+            budget.mark_progress()
+            self.assertEqual(budget.failures, 1)
+            budget.on_episode(success, self.now)
+            self.assertFalse(budget.exhausted)
+            self.assertEqual(budget.recoveries, index + 1)
+        budget.on_episode(success, self.now)
+        budget.mark_progress()
+        self.assertTrue(budget.exhausted)
+        budget.last_blocked = False
+        budget.mark_progress()
+        self.assertFalse(budget.exhausted)
+        self.assertEqual(budget.recoveries, 6)
+
+    def test_guard_retries_three_failures_and_can_stop_during_backoff(self):
+        failed = RecoveryResult(Status.FAILED, False, "banner", 15)
+        with patch.object(net, "recover_episode", return_value=failed) as recover:
+            with self.assertRaisesRegex(net._NetRecoveryFailed, "三次"):
+                self.screen.net.check(self.context, self.clean)
+            self.assertEqual(recover.call_count, 3)
+            self.assertAlmostEqual(self.now, 3)
+            guard = net._NetGuard(clock=self.screen.clock)
+            def stop(delay):
+                self.advance(delay)
+                self.context.tasker.stopping = True
+            with patch.object(net.time, "sleep", side_effect=stop):
+                self.assertEqual(guard.check(self.context, self.clean), net.NET_FAILED)
+            self.assertLessEqual(self.now, 3.2)
+            self.assertEqual(recover.call_count, 4)
+
+    def test_late_dialog_uses_new_frame_after_probe_without_second_entry(self):
+        core = shop.SecretShopCore()
+        state = shop._Run(("covenant",), net=self.screen.net)
+        original = self.screen.capture()
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        inspected = []
+        probed = []
+        def find(frame, node):
+            if node == shop._BUY_CONFIRM:
+                inspected.append(frame.seq)
+                if self.now >= 8.4:
+                    return (100, 100, 20, 20)
+            return None
+        def probe(*args, **kwargs):
+            probed.append(self.screen._frame.seq)
+            self.advance(0.6)
+            return False
+        with patch.object(state.net, "check_or_raise", side_effect=probe), patch.object(
+                self.screen, "find_box", side_effect=find), patch.object(core, "_buy_details", return_value=True):
+            frame, box, _ = core._dialog(self.screen, state, original, (50, 60), "covenant")
+        self.controller.post_click.assert_called_once_with(50, 60)
+        self.assertEqual(len(probed), 1)
+        self.assertIn(probed[0] + 1, inspected)
+        self.assertGreaterEqual(self.now, 8.4)
+        self.assertLessEqual(self.now, 10.1)
+        core._send_confirm(self.screen, state, frame, box, "圣约书签", "covenant")
+        self.assertIsNotNone(state.pending)
+        self.assertEqual(self.controller.post_click.call_count, 2)
+        self.assertGreater(capture.call_count, len(inspected))
+
+    def test_refresh_receipt_after_banner_charges_once(self):
+        state = shop._Run((), net=self.screen.net, stones=100)
+        core = shop.SecretShopCore()
+        shelf_frame = self.screen.capture()
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: self.blue if self.now < 12 else self.clean)
+        with patch.object(core, "_shop_button", return_value=(10, 10, 20, 20)), patch.object(
+                core, "_dialog", return_value=(shelf_frame, (30, 30, 20, 20), False)), patch.object(
+                core, "_shop_clear", return_value=True), patch.object(core, "_stones", return_value=97):
+            core._refresh(self.screen, state, shelf_frame, shelf_frame)
+        self.controller.post_click.assert_called_once_with(40, 40)
+        self.assertEqual((state.refreshes, state.stones, state.pending), (1, 97, None))
+        self.assertEqual(state.net.budget.unproductive, 0)
+        self.assertGreater(self.now, 12)
+
+    def test_negative_probe_backoff_resets_after_progress(self):
+        guard = self.screen.net
+        checked = []
+        def observe(*args, **kwargs):
+            checked.append(self.now)
+            return RecoveryResult(Status.OK, False, "none", 0)
+        with patch.object(net, "recover_episode", side_effect=observe):
+            for self.now in (0, 2.49, 2.5, 7.49, 7.5, 17.49, 17.5):
+                guard.check(self.context, self.clean)
+            guard.mark_progress()
+            self.now = 20
+            guard.check(self.context, self.clean)
+        self.assertEqual(checked, [0, 2.5, 7.5, 17.5, 20])
+
+    def test_unverified_anchor_within_grace_cancels_failure(self):
+        budget = self.screen.net.budget
+        budget.on_episode(RecoveryResult(Status.RECOVERED_IN_PLACE, False, "banner", 6), 0)
+        self.now = 5.9
+        self.screen.capture()
+        self.now = 12
+        self.screen.capture()
+        self.assertIsNone(budget.verify_by)
+        self.assertEqual((budget.failures, budget.unproductive, budget.recoveries), (0, 0, 1))

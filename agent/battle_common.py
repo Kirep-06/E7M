@@ -7,7 +7,7 @@ from maa.context import Context
 
 from agent_common import KEY_BACK
 from auto_battle import AutoBattleGuard
-from network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
+from network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetRecoveryFailed
 from weak_net import (
     NAVIGATION_MAX_AGE, ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus,
 )
@@ -21,9 +21,11 @@ class BattleReturnedHome(BattleError):
     pass
 
 
-def recover_battle_network(context, image):
+def recover_battle_network(context, image, guard, *, blocked=False, expected_node=None):
     try:
-        status = _recover_network(context, image)
+        status = guard.check(context, image, blocked=blocked, force=blocked, expected_node=expected_node)
+    except _NetRecoveryFailed as error:
+        raise BattleError(str(error)) from error
     except RuntimeError as error:
         raise BattleError("网络恢复动作失败") from error
     return {
@@ -108,7 +110,7 @@ class BattleSession:
         session_clock = (lambda: time.monotonic()) if clock is None else clock
         self.screen = FrameSession(context, BattleError, clock=session_clock, on_capture=self._matches.clear)
         self.clock = self.screen.clock
-        self.recovery_gate = RecoveryGate(clock=self.clock, miss_seconds=self.recovery_miss_seconds)
+        self.recovery_gate = RecoveryGate(clock=self.clock, miss_seconds=self.recovery_miss_seconds, net=self.screen.net)
         self.recovery_status = RecoveryStatus.OK
         self.pending = None
         self.capture_misses = 0
@@ -218,10 +220,14 @@ class BattleSession:
     def battle_visible(self, image):
         return self.recognize("Find_BattlePauseIcon", image) or self.recognize("Find_BattleInProgress", image)
 
-    def _capture_frame(self):
+    def _capture_frame(self, expected_node=None):
         self.check_stopping()
+        self.screen.expected_node = expected_node
         try:
             frame = self.screen.capture()
+        except _NetRecoveryFailed as exc:
+            self.recovery_status = RecoveryStatus.FAILED
+            raise BattleError(str(exc)) from exc
         except RuntimeError:
             frame = None
         if frame is None or frame.image is None:
@@ -230,10 +236,17 @@ class BattleSession:
                 raise BattleError("连续截图失败")
             return None
         self.capture_misses = 0
+        if frame.blocked:
+            status = self._recover(frame, expected_node=expected_node)
+            if status == RecoveryStatus.RETURNED_HOME:
+                raise BattleReturnedHome("网络恢复后已回到主页，当前流程中断")
+            if status == RecoveryStatus.FAILED:
+                raise BattleError("网络恢复失败")
+            return None
         return frame
 
     def frame(self, *expected):
-        frame = self._capture_frame()
+        frame = self._capture_frame(expected[0] if expected else None)
         if frame is None:
             return None
         return self._check_frame(frame, expected)
@@ -247,7 +260,7 @@ class BattleSession:
             expected = tuple(node for node in expected if node != old_state)
         self.recovery_status = self.recovery_gate.check(
             self.context, any(self.recognize(node, frame) for node in expected),
-            lambda: self._recover(frame),
+            lambda: self._recover(frame, expected_node=expected[0] if expected else None),
         )
         if self.recovery_status == RecoveryStatus.RECOVERED_IN_PLACE:
             return None
@@ -262,7 +275,7 @@ class BattleSession:
         # 弹窗下方的图标可继续命中，此时失配计数无法触发弱网探测。
         if self.pending is not None or not self.recognize("OCR_BattleNetworkPopup", frame):
             return False
-        if self.recovery_gate.recoveries >= self.recovery_gate.max_recoveries:
+        if self.recovery_gate.budget.exhausted:
             self.recovery_status = RecoveryStatus.FAILED
             raise BattleError("网络恢复次数超限")
         status = self._recover(frame)
@@ -271,14 +284,13 @@ class BattleSession:
             raise BattleReturnedHome("网络恢复后已回到主页，当前流程中断")
         if status == RecoveryStatus.FAILED:
             raise BattleError("网络恢复失败")
-        if status == RecoveryStatus.RECOVERED_IN_PLACE:
-            self.recovery_gate.recoveries += 1
         return True
 
-    def _recover(self, frame):
+    def _recover(self, frame, expected_node=None):
         status = RecoveryStatus.FAILED
         try:
-            status = recover_battle_network(self.context, frame.image)
+            status = recover_battle_network(self.context, frame.image, self.screen.net,
+                                            blocked=frame.blocked, expected_node=expected_node)
             return status
         finally:
             if status != RecoveryStatus.OK:
@@ -910,7 +922,7 @@ class RepeatedBattle:
         raise BattleError("等待战斗结算超时")
 
     def _step_auto_battle(self, guard, frame, *, battle_ready, battle_ending):
-        recoveries = self.ui.recovery_gate.recoveries
+        recoveries = self.ui.recovery_gate.recovery_seq
         if recoveries != self._auto_recovery_count:
             guard.interrupt()
             self._auto_recovery_count = recoveries

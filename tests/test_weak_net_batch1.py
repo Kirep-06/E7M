@@ -69,11 +69,12 @@ class WeakNetTests(unittest.TestCase):
         self.assertIn("[待核查未决交易]", pending.log())
 
     def test_gate_limits_recoveries_and_does_not_probe_on_matches_or_stop(self):
-        gate = RecoveryGate(threshold=1, cooldown=0, max_recoveries=2)
+        gate = RecoveryGate(threshold=1, cooldown=0)
         recover = Mock(side_effect=(RecoveryStatus.OK,) + (RecoveryStatus.RECOVERED_IN_PLACE,) * 2)
         for expected in (RecoveryStatus.OK,) + (RecoveryStatus.RECOVERED_IN_PLACE,) * 2:
             self.assertEqual(gate.check(self.context, False, recover), expected)
         self.assertEqual(gate.check(self.context, True, recover), RecoveryStatus.OK)
+        gate.budget.failures = 3
         self.assertEqual(gate.check(self.context, False, recover), RecoveryStatus.FAILED)
         self.context.tasker.stopping = True
         self.assertEqual(gate.check(self.context, False, recover), RecoveryStatus.STOPPED)
@@ -83,7 +84,10 @@ class WeakNetTests(unittest.TestCase):
         self.context.run_recognition = Mock(side_effect=lambda node, image: SimpleNamespace(
             hit=node == "OCR_NetSystemErrorPopup", box=None,
         ))
-        with patch.object(network_recovery, "_screencap", return_value=None), patch.object(network_recovery.time, "sleep"):
+        now = [0.0]
+        with patch.object(network_recovery, "_screencap", return_value=None), patch.object(
+            network_recovery.time, "monotonic", side_effect=lambda: now[0]
+        ), patch.object(network_recovery.time, "sleep", side_effect=lambda dt: now.__setitem__(0, now[0] + dt)):
             self.assertEqual(network_recovery._recover_network(self.context, object()), network_recovery.NET_FAILED)
         self.assertEqual(self.context.run_recognition.call_count, 2)
         self.controller.post_click.assert_not_called()
@@ -110,10 +114,10 @@ class WeakNetTests(unittest.TestCase):
 
         def probe(*args, **kwargs):
             now[0] += 14.5
-            return network_recovery.NET_OK
+            return network_recovery.RecoveryResult(RecoveryStatus.OK, False, "none", 14.5)
 
         with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
-            network_recovery, "_recover_network", side_effect=probe,
+            network_recovery, "recover_episode", side_effect=probe,
         ) as recover:
             guard = network_recovery._NetGuard()
             for start in (0, 14.5, 16.9, 17.0):
@@ -176,7 +180,7 @@ class WeakNetTests(unittest.TestCase):
                     self.assertEqual(guard.check(self.context), network_recovery.NET_OK)
                     screenshot.assert_called_once()
 
-    def test_watchdog_finds_late_button_and_post_checks_remain_full(self):
+    def test_body_evidence_finds_late_button_and_verifies_two_home_frames(self):
         now = [0]
         body, button = "OCR_NetSystemErrorPopup", "OCR_NetSystemConfirmBtn"
         initial, late, post = {body}, {body, button}, {"HomeFlag"}
@@ -185,15 +189,16 @@ class WeakNetTests(unittest.TestCase):
         ))
         with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
             network_recovery.time, "sleep",
-        ), patch.object(network_recovery, "_screencap", side_effect=[late, post]):
+        ), patch.object(network_recovery, "_screencap", side_effect=[late, post, post]):
             guard = network_recovery._NetGuard(min_interval=0)
             now[0] = 9.99
             self.assertEqual(guard.check(self.context, initial), network_recovery.NET_OK)
             self.assertNotIn(body, [c.args[0] for c in self.context.run_recognition.call_args_list])
             now[0] = 10
-            self.assertEqual(guard.check(self.context, initial), network_recovery.NET_RECOVERED_HOME)
+            self.assertEqual(guard.check(self.context, initial, evidence=network_recovery._PopupEvidence(initial, "system", None)),
+                             network_recovery.NET_RECOVERED_HOME)
         checked = [c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is post]
-        self.assertIn("OCR_NetInGameDisconnect", checked)
+        self.assertNotIn("OCR_NetInGameDisconnect", checked)
         self.assertIn("OCR_NetTitleScreen", checked)
         self.controller.post_click.assert_called_once_with(5, 5)
 

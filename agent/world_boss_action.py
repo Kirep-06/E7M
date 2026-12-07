@@ -6,7 +6,8 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 from maa.define import RecognitionDetail
 
-from battle_common import recover_battle_network
+from battle_common import BattleError, recover_battle_network
+from network_recovery import _NetGuard, _NetRecoveryFailed
 from agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home
 from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
 
@@ -76,16 +77,19 @@ class _Frame:
             self.results[node] = self.screen.recognize(self.frame, node)
         return self.results[node]
 
-    def recover(self, gate, matched):
+    def recover(self, gate, matched, expected_node=None):
         def probe():
             status = RecoveryStatus.FAILED
             try:
-                status = recover_battle_network(self.screen.context, self.frame.image)
+                status = recover_battle_network(self.screen.context, self.frame.image, self.screen.net,
+                                              blocked=self.frame.blocked, expected_node=expected_node)
                 return status
             finally:
                 if status != RecoveryStatus.OK:
                     self.screen.invalidate()
 
+        if self.frame.blocked:
+            return probe()
         return gate.check(self.screen.context, matched, probe)
 
     def visible(self, node: str) -> bool:
@@ -158,18 +162,19 @@ class WorldBossCore(CustomAction):
             if type(max_battles) is not int or not 1 <= max_battles <= 2:
                 print("[世界首领] 挑战上限必须为 1 或 2")
                 return False
-            succeeded = (self._run_daily(context, max_battles)
-                         and self._back_to_home(context) and not context.tasker.stopping)
+            net = _NetGuard()
+            succeeded = (self._run_daily(context, max_battles, net=net)
+                         and self._back_to_home(context, net=net) and not context.tasker.stopping)
             return succeeded
-        except RuntimeError as error:
-            controller_failed = isinstance(error, _ControllerActionFailed)
+        except (RuntimeError, _NetRecoveryFailed) as error:
+            controller_failed = isinstance(error, (_ControllerActionFailed, _NetRecoveryFailed, BattleError))
             print(f"[世界首领] {error}")
             return False
         finally:
             if not succeeded and not controller_failed and not context.tasker.stopping:
-                safe_return_home(context)
+                safe_return_home(context, blocked_nodes=("NetWaitBanner",))
 
-    def _run_daily(self, context: Context, max_battles: int) -> bool:
+    def _run_daily(self, context: Context, max_battles: int, *, net=None) -> bool:
         phase = "init"
         started = 0
         previous_remaining = None
@@ -181,8 +186,8 @@ class WorldBossCore(CustomAction):
         click_times: dict[str, float] = {}
         setup_clicks: dict[str, int] = {}
         deadline = time.monotonic() + 15.0
-        screen = FrameSession(context, _ControllerActionFailed)
-        gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
+        screen = FrameSession(context, _ControllerActionFailed, net=net)
+        gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2, net=screen.net)
         next_poll = time.monotonic()
 
         def setup_due(current: _Frame, node: str) -> bool:
@@ -212,11 +217,13 @@ class WorldBossCore(CustomAction):
             current = _Frame(screen, frame, click_times)
             # 等待开战结果期间只核对局内状态和挑战次数，避免重试弹窗重放开战请求。
             net_state = RecoveryStatus.OK
-            if pending_start is None:
+            if frame.blocked:
+                net_state = current.recover(gate, False, _PHASE_NODES[phase][0])
+            elif pending_start is None:
                 matched = any(current.visible(node) for node in _PHASE_NODES[phase])
                 if not matched and phase == "start" and _AUTO_CONFIGURE in setup_clicks and setup_due(current, _AUTO_CONFIGURE):
                     matched = current.visible(_AUTO_CONFIGURE)
-                net_state = current.recover(gate, matched)
+                net_state = current.recover(gate, matched, _PHASE_NODES[phase][0])
             if net_state in (RecoveryStatus.FAILED, RecoveryStatus.RETURNED_HOME, RecoveryStatus.STOPPED):
                 print(f"[世界首领] 网络状态 {net_state.value}，当前流程无法核实")
                 if pending_start is not None:
@@ -502,15 +509,15 @@ class WorldBossCore(CustomAction):
                 return node
         return None
 
-    def _back_to_home(self, context: Context) -> bool:
+    def _back_to_home(self, context: Context, *, net=None) -> bool:
         deadline = time.monotonic() + 30.0
         next_poll = time.monotonic()
         earliest_back = next_poll
         retry_back = next_poll
         last_scene = None
         click_times: dict[str, float] = {}
-        screen = FrameSession(context, _ControllerActionFailed)
-        gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2)
+        screen = FrameSession(context, _ControllerActionFailed, net=net)
+        gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2, net=screen.net)
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:
@@ -524,6 +531,11 @@ class WorldBossCore(CustomAction):
             if captured.image is None:
                 continue
             frame = _Frame(screen, captured, click_times)
+            if captured.blocked:
+                status = frame.recover(gate, False)
+                if status == RecoveryStatus.RECOVERED_IN_PLACE:
+                    continue
+                return status == RecoveryStatus.RETURNED_HOME
             exit_popup = frame.visible("OCR_WorldBossExitGamePopup")
             blocked = frame.visible("OCR_WorldBossStaminaBlocked")
             rank_up = frame.visible("OCR_AccountRankUp")

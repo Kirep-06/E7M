@@ -4,6 +4,9 @@ from enum import Enum
 import json
 import time
 
+import cv2
+import numpy as np
+
 
 _monotonic = lambda: time.monotonic()
 
@@ -23,6 +26,123 @@ class RecoveryStatus(Enum):
     RETURNED_HOME = "returned_home"
     FAILED = "failed"
     STOPPED = "stopped"
+
+
+@dataclass(frozen=True)
+class RecoveryResult:
+    status: RecoveryStatus
+    verified: bool
+    kind: str
+    elapsed: float
+
+
+class FrameBlocked(RuntimeError):
+    """输入所依据的帧被网络横幅遮挡。"""
+
+
+_BLOCKED_TYPES = {}
+
+
+def _blocked_error(base):
+    """让遮挡异常同时属于会话的动作异常，未适配模块按原有异常分支干净退出。"""
+    message = "画面被网络横幅遮挡，已拦截输入"
+    if not (isinstance(base, type) and issubclass(base, Exception)) or issubclass(FrameBlocked, base):
+        return FrameBlocked(message)
+    if base not in _BLOCKED_TYPES:
+        _BLOCKED_TYPES[base] = type(f"FrameBlocked{base.__name__}", (FrameBlocked, base), {})
+    return _BLOCKED_TYPES[base](message)
+
+
+@dataclass
+class NetBudget:
+    failures: int = 0
+    unproductive: int = 0
+    recovery_seq: int = 0
+    last_blocked: bool = False
+    verify_by: float | None = None
+
+    @property
+    def recoveries(self):
+        return self.recovery_seq
+
+    @property
+    def exhausted(self):
+        return self.failures >= 3 or self.unproductive >= 6
+
+    def expire(self, now):
+        if self.verify_by is not None and now >= self.verify_by:
+            self.failures += 1
+            self.verify_by = None
+
+    def on_episode(self, result, now):
+        self.expire(now)
+        if result.status == RecoveryStatus.FAILED:
+            self.failures += 1
+        elif result.status in (RecoveryStatus.RECOVERED_IN_PLACE, RecoveryStatus.RETURNED_HOME):
+            self.recovery_seq += 1
+            self.unproductive += 1
+            if result.verified:
+                self.failures = 0
+                self.verify_by = None
+            elif self.verify_by is None:
+                self.verify_by = now + 6
+
+    def mark_progress(self):
+        if not self.last_blocked:
+            self.failures = self.unproductive = 0
+            self.verify_by = None
+
+
+def fingerprint(image):
+    if not isinstance(image, np.ndarray):
+        return None
+    small = cv2.resize(image, (16, 9), interpolation=cv2.INTER_AREA)
+    return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.int16)
+
+
+def changed(previous, current):
+    return previous is None or current is None or np.abs(previous - current).mean() > 2
+
+
+class BannerDetector:
+    def __init__(self):
+        self.rules = None
+        self.negative = None
+        self.negative_until = 0
+
+    def tinted(self, context, image):
+        if not isinstance(image, np.ndarray) or image.shape != (1080, 1920, 3):
+            return False
+        if self.rules is None:
+            self.rules = []
+            for node in ("Find_NetBannerLeft", "Find_NetBannerRight"):
+                getter = getattr(context, "get_node_data", None)
+                data = getter(node) if getter else None
+                if not isinstance(data, dict) or "recognition" not in data:
+                    self.rules = []
+                    break
+                param = data["recognition"]["param"]
+                self.rules.append((param["roi"], param["method"],
+                                   np.array(param["lower"], np.uint8).reshape(3),
+                                   np.array(param["upper"], np.uint8).reshape(3), param["count"]))
+        for (x, y, w, h), method, lower, upper, count in self.rules:
+            hsv = cv2.cvtColor(image[y:y+h, x:x+w], method)
+            if cv2.countNonZero(cv2.inRange(hsv, lower, upper)) < count:
+                return False
+        return bool(self.rules)
+
+    def blocked(self, context, image, clock):
+        if not self.tinted(context, image):
+            return False
+        sample = fingerprint(image)
+        if clock() < self.negative_until and not changed(self.negative, sample):
+            return False
+        result = context.run_recognition("OCR_NetReconnectBanner", image)
+        if result and result.hit:
+            self.negative = None
+            return True
+        self.negative, self.negative_until = sample, clock() + 3
+        return False
 
 
 class OperationStatus(Enum):
@@ -55,18 +175,28 @@ class Frame:
     captured_at: float
     generation: int
     seq: int = 0
+    blocked: bool = False
 
 
 class Session:
-    def __init__(self, context, *, clock=None):
+    def __init__(self, context, *, clock=None, net=None):
         self.context = context
         self.clock = _monotonic if clock is None else clock
+        if net is None:
+            from network_recovery import _NetGuard
+            net = _NetGuard(clock=self.clock)
+        self.net = net
+        self.expected_node = None
+        self.paused = 0.0
+        self.net_event = None
         self.generation = 0
         self._seq = 0
 
     def _new_frame(self, image):
         self._seq += 1
-        return Frame(image, self.clock(), self.generation, self._seq)
+        captured_at = self.clock()
+        blocked = self.net.classify(self.context, image)
+        return Frame(image, captured_at, self.generation, self._seq, blocked)
 
     def invalidate(self):
         self.generation += 1
@@ -78,6 +208,8 @@ class Session:
         return self._new_frame(image)
 
     def _act(self, frame, method, *args):
+        if frame.blocked:
+            raise FrameBlocked()
         if self.context.tasker.stopping or frame.generation != self.generation:
             return False
         return self._post(method, *args)
@@ -97,8 +229,8 @@ class Session:
 
 
 class FrameSession(Session):
-    def __init__(self, context, action_error, *, clock=None, on_capture=None):
-        super().__init__(context, clock=clock)
+    def __init__(self, context, action_error, *, clock=None, on_capture=None, net=None):
+        super().__init__(context, clock=clock, net=net)
         self._frame = None
         self._results = {}
         self._roi_cache = {}
@@ -118,7 +250,21 @@ class FrameSession(Session):
             self._frame = super().capture()
         except RuntimeError:
             self._frame = self._new_frame(None)
-        return self._frame
+        frame = self._frame
+        if (self.net.budget.verify_by is not None and self.expected_node and not frame.blocked
+                and self.visible(frame, self.expected_node)):
+            self.net.mark_progress()
+        return frame
+
+    def recover_blocked(self, frame, expected_node=None):
+        try:
+            return self.net.resolve_blocked(self.context, frame.image, expected_node)
+        finally:
+            self.invalidate()
+
+    def take_home(self):
+        event, self.net_event = self.net_event, None
+        return event == RecoveryStatus.RETURNED_HOME
 
     def poll_frames(self, timeout, interval, *, accept=None, stop_error=None,
                     check_stop_after_capture=False, clip_interval=False, slow_capture=False):
@@ -136,9 +282,20 @@ class FrameSession(Session):
                 if stop_error is not None:
                     raise stop_error()
                 return
-            if slow_capture:
-                before = self.clock()
+            if self.net_event is not None:
+                return
+            before = self.clock()
             frame = self.capture()
+            if frame.blocked:
+                status = self.recover_blocked(frame, self.expected_node)
+                if status == RecoveryStatus.RETURNED_HOME:
+                    self.net_event = status
+                    return
+                paused = self.clock() - before
+                self.paused += paused
+                started += paused
+                deadline += paused
+                continue
             if slow_capture:
                 now = self.clock()
                 if now >= started + 6.0:
@@ -164,17 +321,21 @@ class FrameSession(Session):
         return self.is_current(frame) and self.frame_age(frame) <= max_age
 
     def _dispatch_frame(self, frame, target, max_age, reverify, refresh=False):
+        if frame is not None and frame.blocked:
+            return None, None
         if self.context.tasker.stopping or (not refresh and not self.is_current(frame)):
             return None, None
         if refresh or not self.is_fresh(frame, max_age):
             frame = self.capture()
-            if reverify is None or not self.is_current(frame) or self.context.tasker.stopping:
+            if frame.blocked or reverify is None or not self.is_current(frame) or self.context.tasker.stopping:
                 return None, None
             # 本次输入以重截帧的复核结果为准，避免慢设备反复重截。
             target = reverify(frame)
         return frame, target
 
     def _dispatch(self, frame, method, *args):
+        if frame.blocked:
+            raise _blocked_error(self._action_error)
         if not self.is_current(frame) or self.context.tasker.stopping:
             return ActionOutcome.DEFERRED
         try:
@@ -192,6 +353,8 @@ class FrameSession(Session):
         return self._dispatch(frame, "post_click", *self._box_center(box, dy, min_y))
 
     def dispatch_node(self, frame, node, *, allowed=None, dy=0, min_y=0):
+        if frame.blocked:
+            return ActionOutcome.DEFERRED
         def find_box(check):
             result = self.recognize(check, node)
             return result.box if result and result.hit else None
@@ -216,10 +379,14 @@ class FrameSession(Session):
         self.invalidate()
 
     def _act(self, frame, method, *args):
+        if frame.blocked:
+            raise _blocked_error(self._action_error)
         if not self.is_current(frame):
             return False
         try:
             return super()._act(frame, method, *args)
+        except FrameBlocked:
+            raise
         except Exception as exc:
             raise self._action_error(f"控制器动作结果不明：{method}") from exc
 
@@ -387,23 +554,73 @@ class FrameSession(Session):
                 self.invalidate()
 
 
+def observe_after(screen, inspect, *, window, net, frames=None):
+    """等待入口回包，返回 inspect 的命中结果和最近一次核验的帧。"""
+    if frames is None:
+        def frames(session, timeout, interval=0.03):
+            return session.poll_frames(timeout, interval, clip_interval=True)
+
+    started = screen.clock() - screen.paused
+    probed = False
+    previous = last = None
+    rounds = 0
+
+    def interval():
+        if after_probe:
+            return 0.0
+        if screen.clock() - screen.paused - started < 2.5:
+            return 0.03
+        return (0.3, 0.6, 1.0)[min(max(rounds - 1, 0), 2)]
+
+    after_probe = False
+    for last in frames(screen, timeout=window, interval=interval):
+        slow = screen.clock() - screen.paused - started >= 2.5
+        if after_probe:
+            after_probe = False
+        elif slow and not probed:
+            probed = after_probe = True
+            screen.recover(last, net.check_or_raise, expected_node=screen.expected_node, blocked=False)
+            continue
+        elif slow:
+            rounds += 1
+            sample = fingerprint(last.image)
+            different = changed(previous, sample)
+            if not different and rounds % 2:
+                continue
+            previous = sample
+        result = inspect(last)
+        if result is not None:
+            return result, last
+
+    # 慢识别可能已跨过截止时间；对窗口末尾的新帧作最后一次核验。
+    final = next(frames(screen, timeout=0.6), None)
+    return (inspect(final), final) if final is not None else (None, None)
+
+
 class RecoveryGate:
     def __init__(self, threshold=3, cooldown=2.5, clock=None, *,
-                 miss_seconds=0, max_recoveries=3):
+                 miss_seconds=0, net=None):
         self.threshold = max(1, threshold)
         self.cooldown = max(0, cooldown)
         self.clock = _monotonic if clock is None else clock
         self.miss_seconds = miss_seconds
-        self.max_recoveries = max_recoveries
-        self.recoveries = 0
+        self.budget = net.budget if net is not None else NetBudget()
+        self.mark_progress = net.mark_progress if net is not None else self.budget.mark_progress
         self.misses = 0
         self.first_miss = None
         self.last_probe = float("-inf")
 
+    @property
+    def recovery_seq(self):
+        return self.budget.recovery_seq
+
+    recoveries = recovery_seq
+
     def check(self, context, matched, recover):
         if context.tasker.stopping:
             return RecoveryStatus.STOPPED
-        if matched:
+        if matched and not self.budget.last_blocked:
+            self.mark_progress()
             self.misses = 0
             self.first_miss = None
             return RecoveryStatus.OK
@@ -414,7 +631,7 @@ class RecoveryGate:
         if (self.misses < self.threshold or now < self.first_miss + self.miss_seconds
                 or now - self.last_probe < self.cooldown):
             return RecoveryStatus.OK
-        if self.recoveries >= self.max_recoveries:
+        if self.budget.exhausted:
             return RecoveryStatus.FAILED
         self.last_probe = now
         result = recover()
@@ -423,7 +640,6 @@ class RecoveryGate:
         if result != RecoveryStatus.OK:
             self.misses = 0
             self.first_miss = None
-            self.recoveries += 1
         return result
 
 

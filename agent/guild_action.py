@@ -857,6 +857,9 @@ class GuildCore(CustomAction):
             frame = self._wait_visible(context, page, 2.5)
             if frame is None:
                 return
+            if frame.blocked:
+                self._frames.recover_blocked(frame, page)
+                continue
             result = self._frames.recognize(frame, button)
             if not result or not result.hit:
                 return
