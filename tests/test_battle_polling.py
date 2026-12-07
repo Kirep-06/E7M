@@ -256,6 +256,27 @@ class BattlePollingTests(unittest.TestCase):
         self.assertTrue(session.return_home())
         self.assertEqual(self.controller.post_click_key.call_count, 7)
 
+    def test_rift_last_menu_fades_across_navigation_deadline(self):
+        session = RiftSession(self.context)
+        started = self.now
+        menu = {"Find_CommonBackArrow": True, "OCR_RiftExitMenuTitle": True}
+        fade = np.zeros((100, 100, 3), dtype=np.uint8)
+        fade[0:2, 0:2] = 64
+
+        def capture():
+            if self.now - started < 29:
+                return fade
+            if not self.controller.post_click_key.called:
+                return menu
+            return fade if self.now - started < 33 else {"HomeFlag": True}
+
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+        self.assertTrue(session.return_home())
+        self.controller.post_click_key.assert_called_once()
+        checks = self.context.run_recognition.call_args_list
+        self.assertFalse(any(c.args[1] is fade for c in checks))
+        self.assertFalse(any(c.args[0] == "OCR_BattleResultTitle" for c in checks))
+
     def test_blockers_and_disconnect_over_visible_field(self):
         for session_type, runner in ((BattleSession, RepeatedBattle), (RiftSession, RiftRepeatedBattle)):
             for blocker in ("OCR_BattleStaminaPopup", "OCR_BattleBagFull", "OCR_BattleNetworkPopup"):

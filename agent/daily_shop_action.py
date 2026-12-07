@@ -310,8 +310,26 @@ class _DailyShopRun:
             return self._card_entry(_ShopFrame(self.screen, fresh), tab, name, row, limit,
                                     price_limit, remaining, unit_price, currency, balance)
 
-        if self.screen.dispatch_box(current.frame, box, refresh=True, reverify=reverify) is ActionOutcome.DEFERRED:
-            return None
+        entry = self.screen.dispatch_box(current.frame, box, refresh=True, reverify=reverify)
+        if entry is ActionOutcome.DEFERRED:
+            # 尚未发出输入。换帧核对滚动后的卡片，允许商品在此期间变为售罄。
+            for fresh in _frames(self.screen, 3.0):
+                if not fresh.active(tab) or fresh.purchase_dialog or fresh.cancel is not None or fresh.network_popup:
+                    continue
+                if fresh.visible("OCR_DailyShopRewardTitle"):
+                    continue
+                latest = _card(fresh, name, row, limit, price_limit)
+                if latest is not None and latest[0] == 0:
+                    return fresh
+                box = self._card_entry(fresh, tab, name, row, limit, price_limit, remaining,
+                                       unit_price, currency, balance)
+                if box is not None:
+                    entry = self.screen.dispatch_box(fresh.frame, box, reverify=reverify)
+                    if entry is not ActionOutcome.DEFERRED:
+                        break
+            else:
+                print(f"[DailyShop] {item}未能复核商品入口")
+                return None
         result = self._confirm_purchase(currency, name, remaining, quantity, unit_price, balance,
                                         retry_entry=reverify)
         if result is None:
@@ -641,15 +659,19 @@ class _DailyShopRun:
     def _back_to_home(self):
         back_clicks = 0
         last_back_at = float("-inf")
-        for frame in _frames(self.screen, 5.0):
+        for frame in _frames(self.screen, 8.0):
+            if back_clicks and frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
+                return True
             if frame.back is not None and frame.visible("DailyShopRun"):
                 now = frame.frame.captured_at
                 if back_clicks < 3 and (not back_clicks or now - last_back_at >= 1.0):
                     if frame.click(frame.back):
                         back_clicks += 1
                         last_back_at = self.screen.clock()
-            elif frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
+            elif not back_clicks and frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
                 return True
+            elif back_clicks and frame.frame.captured_at - last_back_at < 1.0:
+                continue
             elif not (frame.click(frame.cancel) or self._close_reward(frame) or self._close_notice(frame)):
                 if self._recover(frame):
                     back_clicks = 0

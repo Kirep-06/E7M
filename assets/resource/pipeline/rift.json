@@ -168,6 +168,10 @@
         "recognition": {"type": "OCR", "param": {"roi": [1620, 400, 290, 200], "expected": "^战斗$"}},
         "action": "DoNothing"
     },
+    "OCR_RiftExitMenuTitle": {
+        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^(?:战斗|龟裂|异界之隙|(?:龟裂\\s*)?准备战斗)$"}},
+        "action": "DoNothing"
+    },
     "OCR_RiftBattleMenu": {
         "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
         "action": "DoNothing"
