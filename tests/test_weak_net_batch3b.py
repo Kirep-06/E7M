@@ -348,14 +348,8 @@ class Batch3BTests(unittest.TestCase):
             ((960, 744, 240, 48), "19,800 购买"),
         ]
 
-        def words(node, roi):
-            x, y, width, height = roi
-            return [
-                label for (left, top, w, h), label in recognized_text
-                if x <= left and y <= top and left + w <= x + width and top + h <= y + height
-            ]
-
-        dialog.words.side_effect = words
+        dialog.box.side_effect = lambda node, *args: (920, 730, 30, 30) if node == 'Find_LabRowGold' else None
+        dialog.words_with_boxes.return_value = [(label, box) for box, label in recognized_text]
         dialog.dispatch_box.side_effect = lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
         self.transitions[(5, 5)] = ({}, True)
         self.transitions[(1127, 770)] = ({}, False)
@@ -367,7 +361,7 @@ class Batch3BTests(unittest.TestCase):
         ), patch("labyrinth_shop_action.frames", side_effect=(iter([dialog]), iter([]))), \
                 patch.object(shop, "exit_home") as home:
             self.assertFalse(shop.run(self.context, SimpleNamespace(custom_action_param={})))
-        dialog.words.assert_called_once_with("OCR_LabText", (560, 250, 800, 570))
+        dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
         self.assertIs(shop.pending.status, OperationStatus.UNCERTAIN)
         self.assertIn("发送失败", shop.pending.evidence)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(1127, 770)])
@@ -700,7 +694,8 @@ class Batch3BTests(unittest.TestCase):
                 dialog.buy_title.return_value = (0, 0, 10, 10)
                 dialog.dialog_cancel.return_value = (10, 0, 10, 10)
                 dialog.dialog_confirm.return_value = (20, 0, 10, 10)
-                dialog.words.return_value = words
+                dialog.box.side_effect = lambda node, *args: (930, 730, 30, 30) if node == "Find_LabRowGold" else None
+                dialog.words_with_boxes.return_value = [(word, (950, 740, 100, 30)) for word in words]
                 dialog.dispatch_box.side_effect = (
                     lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
                 )
@@ -708,7 +703,7 @@ class Batch3BTests(unittest.TestCase):
                 self.transitions[(15, 5)] = ({}, True)
                 with patch("labyrinth_shop_action.frames", return_value=iter([dialog])):
                     self.assertIsNone(shop.purchase(self.labyrinth_frame(), (0, 0, 10, 10), "目标商品", 100, 200))
-                dialog.words.assert_called_once_with("OCR_LabText", (560, 250, 800, 570))
+                dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
                 self.assertIsNone(shop.pending)
                 self.assertIn("购买弹窗内容与目标不符", shop.blocked)
                 self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
@@ -735,12 +730,8 @@ class Batch3BTests(unittest.TestCase):
             early = Mock(captured_at=self.now)
             early.buy_title.return_value = early.dialog_cancel.return_value = None
 
-            def read_early_button():
-                self.advance(1.0)
-                return None
-
-            early.dialog_confirm.side_effect = read_early_button
             yield early
+            self.advance(1.0)
             ready = self.labyrinth_frame()
             yield ready
 
