@@ -175,8 +175,11 @@ class _DailyShopRun:
                 print(f"[DailyShop] 未能进入{section}／{tab_label}")
                 return False
             print(f"[DailyShop] {label} → {section}／{tab_label}")
-            for name, row, limit, price_limit in selected:
-                frame = self._buy_item(frame, label, tab, currency, name, row, limit, price_limit)
+            for index, (name, row, limit, price_limit) in enumerate(selected):
+                if self.context.tasker.stopping:
+                    return False
+                frame = self._buy_item(frame, label, tab, currency, name, row, limit, price_limit,
+                                       rewind=index + 1 < len(selected))
                 if frame is None or self.context.tasker.stopping:
                     return False
         return True
@@ -258,11 +261,18 @@ class _DailyShopRun:
                 return current
     def _rewind(self, frame, tab, pages):
         for _ in range(pages):
-            if self.context.tasker.stopping or (frame := self._scroll(frame, tab, reverse=True)) is None:
+            if self.context.tasker.stopping:
                 return None
+            frame = self._scroll(frame, tab, reverse=True)
+            if frame is None:
+                # 列表已到左端时反向滑动没有位移，重新确认当前标签再查下一件。
+                return next((fresh for fresh in _frames(self.screen, 1.2)
+                             if fresh.active(tab) and not fresh.purchase_dialog
+                             and fresh.cancel is None and not fresh.network_popup
+                             and not fresh.visible("OCR_DailyShopRewardTitle")), None)
         return frame
 
-    def _buy_item(self, frame, label, tab, currency, name, row, limit, price_limit):
+    def _buy_item(self, frame, label, tab, currency, name, row, limit, price_limit, *, rewind=True):
         current, card, pages = self._find_card(frame, tab, name, row, limit, price_limit)
         item = f"{label}·{name}"
         if card is None:
@@ -271,9 +281,9 @@ class _DailyShopRun:
         remaining, unit_price, box = card
         if remaining == 0:
             print(f"[DailyShop] {item}已售罄、达限或暂不可购")
-            return self._rewind(current, tab, pages) if price_limit == 0 else current
+            return self._rewind(current, tab, pages) if rewind and price_limit == 0 else current
         if price_limit == 0:
-            return self._claim_free(current, box, tab, row, limit, pages)
+            return self._claim_free(current, box, tab, row, limit, pages, rewind)
         balance = current.balance(currency)
         if balance is None:
             for fresh in _frames(self.screen, 1.2):
@@ -342,7 +352,7 @@ class _DailyShopRun:
                 return None
         return box
 
-    def _claim_free(self, frame, box, tab, row, limit, pages):
+    def _claim_free(self, frame, box, tab, row, limit, pages, rewind):
         outcome = self.screen.dispatch_box(
             frame.frame, box,
             reverify=lambda fresh: self._card_entry(
@@ -353,14 +363,15 @@ class _DailyShopRun:
         # 免费按钮可能直接发放奖励，仍需核对限购与奖励。
         self.pending = PendingOperation("日常商店领取", DAILY_FREE, quantity=1,
                                         before={"剩余次数": 1}, phase="等待免费商品反馈")
-        fresh = self._wait_free_result(tab, row, limit)
-        if fresh is None:
+        result = self._wait_free_result(tab, row, limit)
+        if result is None:
             print(f"[DailyShop] {DAILY_FREE}未能核对领取结果")
             return None
         message = "领取成功" if self.pending.status is OperationStatus.CONFIRMED else "已售罄或达限"
         print(f"[DailyShop] {DAILY_FREE}{message}")
         self.pending = None
-        return self._rewind(fresh, tab, pages)
+        fresh, result_pages = result
+        return self._rewind(fresh, tab, pages + result_pages) if rewind else fresh
     def _confirm_button(self, frame, name, remaining):
         free = name == DAILY_FREE
         texts = ("免费", "购买") if free else ("购买",)
@@ -579,7 +590,7 @@ class _DailyShopRun:
                     if card[0] == 0 and self.pending is not None:
                         if pending.status is OperationStatus.UNCERTAIN:
                             pending.status = OperationStatus.CONFIRMED
-                        return self._rewind(frame, tab, pages)
+                        return frame, pages
                 if stalled_since is None:
                     stalled_since = now
                 elif now - stalled_since >= 2.0 and now - last_net_check >= 1.5:

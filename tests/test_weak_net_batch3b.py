@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 import numpy as np
+import jsonc
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 
@@ -328,6 +329,96 @@ class Batch3BTests(unittest.TestCase):
                     self.assertGreaterEqual(after.frame.captured_at - before.frame.captured_at, 0.7)
                 else:
                     self.assertIsNone(after)
+
+    def test_shop_sold_out_free_item_continues_to_next_section(self):
+        run = shop._DailyShopRun(self.context)
+        general, arena = Mock(), Mock()
+        with patch.object(run, "_switch_section", side_effect=[general, arena]), \
+                patch.object(run, "_find_card", side_effect=[
+                    (general, (0, None, None), 2), (arena, (0, None, None), 0),
+                ]) as find, patch.object(run, "_rewind") as rewind, \
+                patch.object(run, "_back_to_home", return_value=True) as home:
+            self.assertTrue(run.run({"buy_friendship_energy": False, "buy_friendship_flag": False}))
+        self.assertEqual(find.call_args.args[:3], (arena, "Arena", shop.ENERGY))
+        rewind.assert_not_called()
+        home.assert_called_once()
+
+    def test_shop_free_claim_last_item_accepts_verified_zero_quota_without_rewind(self):
+        run = shop._DailyShopRun(self.context)
+        entry, settled = Mock(), Mock()
+        settled.purchase_dialog = False
+        settled.frame.captured_at = self.now
+        with patch.object(run, "_switch_section", return_value=entry), \
+                patch.object(run, "_find_card", return_value=(entry, (1, 0, (0, 0, 10, 10)), 2)), \
+                patch.object(run.screen, "dispatch_box", return_value=shop.ActionOutcome.DISPATCHED), \
+                patch.object(shop, "_frames", return_value=[settled]), \
+                patch.object(run, "_close_reward", return_value=False), \
+                patch.object(shop, "_card", return_value=(0, None, None)), \
+                patch.object(run, "_rewind") as rewind, patch.object(run, "_back_to_home", return_value=True):
+            self.assertTrue(run.run({"buy_friendship_energy": False, "buy_friendship_flag": False,
+                                     "buy_conquest_energy": False}))
+        rewind.assert_not_called()
+        self.assertIsNone(run.pending)
+
+    def test_shop_rewind_requires_fresh_tab_before_next_item(self):
+        for active in (True, False):
+            with self.subTest(active=active):
+                run = shop._DailyShopRun(self.context)
+                general, fresh = Mock(), Mock()
+                fresh.active.return_value = active
+                fresh.purchase_dialog = fresh.network_popup = False
+                fresh.cancel = None
+                fresh.visible.return_value = False
+                with patch.object(run, "_switch_section", return_value=general), \
+                        patch.object(run, "_scroll", return_value=None), \
+                        patch.object(shop, "_frames", return_value=[fresh]), \
+                        patch.object(run, "_find_card", side_effect=[
+                            (general, (0, None, None), 1), (fresh, (0, None, None), 0),
+                        ]) as find:
+                    self.assertIs(run._shop({"buy_friendship_flag": False, "buy_conquest_energy": False}), active)
+                if active:
+                    self.assertEqual(find.call_args.args[:3], (fresh, "General", shop.ENERGY))
+                else:
+                    self.assertEqual(find.call_count, 1)
+
+    def test_pet_adopt_exhausted_continues_care_and_returns_home(self):
+        box = (0, 0, 10, 10)
+        for nodes in ({pet.ADOPT_USED: "可免费领养0", pet.FREE_ADOPT: "免费"},
+                      {},
+                      {pet.FREE_ADOPT: "免费", (pet.FREE_ADOPT, "override"): "领养券"}):
+            with self.subTest(nodes=nodes):
+                self.image = {node: (label, box) for node, label in nodes.items()}
+                self.image[pet.ADOPT_PAGE] = ("领养宠物", box)
+                run = pet._PetDailyRun(self.context)
+                with patch.object(run, "_enter_house", return_value=True), \
+                        patch.object(run, "_do_free_care", return_value=(True, "已照顾")) as care, \
+                        patch.object(run, "_return_to", return_value=True) as leave:
+                    self.assertTrue(run.run({"claim_lobby_gift": False}))
+                care.assert_called_once_with(self.context)
+                self.assertEqual(leave.call_args_list, [call(self.context, allow_house=True), call(self.context)])
+                self.controller.post_click.assert_not_called()
+
+    def test_pet_adopt_missing_page_or_transient_page_fails(self):
+        box = (0, 0, 10, 10)
+        for first in ({}, {pet.ADOPT_PAGE: ("领养宠物", box)}):
+            with self.subTest(first=first):
+                frames = iter([first])
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: next(frames, {})
+                run = pet._PetDailyRun(self.context)
+                self.assertFalse(run._do_free_adopt(self.context)[0])
+                self.controller.post_click.assert_not_called()
+        bubble_frame = {pet.ADOPT_PAGE: ("领养宠物", box), pet.FREE_ADOPT_BUBBLE: ("可免费领养1", box)}
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: bubble_frame
+        run = pet._PetDailyRun(self.context)
+        self.assertFalse(run._do_free_adopt(self.context)[0])
+        self.controller.post_click.assert_not_called()
+
+    def test_arena_weekly_reward_claim_recognizes_arena_after_popups(self):
+        path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/arena.json"
+        nodes = jsonc.loads(path.read_text(encoding="utf-8"))
+        routes = nodes["ArenaWeeklyRewardClaim"]["next"]
+        self.assertLess(routes.index("ArenaWeeklyRewardDismiss"), routes.index("ClickNpcSwitch"))
+        self.assertLess(routes.index("[JumpBack]ClickRankClose"), routes.index("ClickNpcSwitch"))
 
     def test_pet_adopt_switch_to_paid_preserves_scene(self):
         box = (0, 0, 10, 10)

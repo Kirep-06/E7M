@@ -191,7 +191,9 @@
         "post_delay": 600,
         "timeout": 2500,
         "next": [
-            "ArenaWeeklyRewardDismiss"
+            "ArenaWeeklyRewardDismiss",
+            "[JumpBack]ClickRankClose",
+            "ClickNpcSwitch"
         ],
         "on_error": [
             "ArenaWeeklyRewardAfter"

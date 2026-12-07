@@ -63,7 +63,7 @@ PET_CARD_POINTS = (
     (1680, 855),
 )
 
-_ZERO_COUNT_RE = re.compile(r"(剩余\s*[0０]|[0０]\s*[/／次）)])")
+_FREE_ADOPT_RE = re.compile(r"免费(?:\s*领养)?(?:\s*[（(]?\s*(?:剩余\s*)?[1-9１-９]\d*(?:\s*[/／]\s*\d+)?\s*次?\s*[）)]?)?")
 _PAID_TEXT_RE = re.compile(r"(领养券|天空石|宠物玩具|消耗|购买)")
 
 
@@ -129,12 +129,9 @@ class _PetDailyRun:
         result = self.screen.recognize(frame, FREE_ADOPT)
         if result and result.hit and result.box is not None:
             label = str(getattr(result.best_result, "text", "") or "").strip()
-            if _PAID_TEXT_RE.search(label):
-                raise _PaidOption("领养按钮显示付费文案，保留现场")
-            if "免费" in label and not _ZERO_COUNT_RE.search(label):
+            if (_FREE_ADOPT_RE.fullmatch(label)
+                    and not self._text_result(frame, FREE_ADOPT, _PAID_TEXT_RE.pattern)):
                 return result
-        elif self._text_result(frame, FREE_ADOPT, _PAID_TEXT_RE.pattern):
-            raise _PaidOption("领养按钮显示付费文案，保留现场")
 
     def _care_has_cost(self, frame):
         return (
@@ -164,10 +161,7 @@ class _PetDailyRun:
             if (not self.screen.visible(frame, ADOPT_PAGE) or self.screen.visible(frame, ADOPT_USED)
                     or self.screen.visible(frame, CARE_MODAL)):
                 return None
-            try:
-                result = self._free_adopt_result(frame)
-            except _PaidOption:
-                return None
+            result = self._free_adopt_result(frame)
         return result.box if result else None
 
     def _dispatch_entry(self, frame, source, node):
@@ -476,6 +470,7 @@ class _PetDailyRun:
             if frame is None:
                 frame = self._capture(check_cost=True)
             if frame is None:
+                missed_free_frames = 0
                 time.sleep(_POLL_INTERVAL)
                 continue
             if self.screen.visible(frame, FULL):
@@ -484,29 +479,36 @@ class _PetDailyRun:
                 self.net_guard.mark_progress()
                 reached_page = True
                 miss_since = time.monotonic()
+                if self.screen.visible(frame, CARE_MODAL) or self._pending_disconnect(frame):
+                    return False, "领养页被其他弹窗遮挡"
                 if self.screen.visible(frame, ADOPT_USED):
                     return True, "今日免费领养次数已用尽，跳过"
                 result = self._free_adopt_result(frame)
                 if result:
-                    if self._send_free(frame, result.box, "免费领养",
-                                       lambda fresh: self._recheck_free(fresh, care=False)):
+                    missed_free_frames = 0
+                    if (not self._text_result(frame, COST, r"天空石|领养券|宠物玩具|雌蕊圣叶|消耗|付费")
+                            and self._send_free(frame, result.box, "免费领养",
+                                                lambda fresh: self._recheck_free(fresh, care=False))):
                         return self._finish_adopt(context)
-                    return False, "当前画面无法复核免费领养"
                 else:
                     missed_free_frames += 1
                 if missed_free_frames >= 2 and not self.screen.visible(frame, FREE_ADOPT_BUBBLE):
                     return True, "未识别到可用的免费领养按钮，跳过"
-            elif (not reached_page and entry_clicks < _CLICK_LIMIT
-                    and frame.captured_at - last_entry >= _ENTRY_COOLDOWN
-                    and self.screen.visible(frame, HOUSE)):
-                if self._dispatch_entry(frame, HOUSE, ADOPT_ENTRY):
+            else:
+                missed_free_frames = 0
+                if (not reached_page and entry_clicks < _CLICK_LIMIT
+                        and frame.captured_at - last_entry >= _ENTRY_COOLDOWN
+                        and self.screen.visible(frame, HOUSE)
+                        and self._dispatch_entry(frame, HOUSE, ADOPT_ENTRY)):
                     entry_clicks += 1
                     last_entry = self.screen.clock()
                     miss_since = last_entry
-            elif self._check_network_on_miss(frame, miss_since):
-                miss_since = time.monotonic()
+                elif self._check_network_on_miss(frame, miss_since):
+                    miss_since = time.monotonic()
             time.sleep(_POLL_INTERVAL)
-        return False, "未能确认免费领养选项"
+        if context.tasker.stopping:
+            return False, "已停止"
+        return False, "未能确认免费领养选项" if reached_page else "未能进入宠物领养界面"
 
     def _finish_adopt(self, context: Context) -> tuple[bool, str]:
         deadline = time.monotonic() + 18.0
