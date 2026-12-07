@@ -1,9 +1,7 @@
-import json
 import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -31,7 +29,6 @@ _STONE_COST = 3
 _STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷新")
 _PRICE = re.compile(r"(?<![0-9])[0-9]{1,3}(?:[,，.\s]?[0-9]{3}){1,3}(?![0-9])")
 _RED_CLOSE = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
-_SCHEDULE_PATH = Path(__file__).resolve().parent / ".state" / "secret_shop_schedule.json"
 
 
 class _ShopStop(RuntimeError):
@@ -148,27 +145,6 @@ def _notify(context, message, color="#16803c"):
         })
     except Exception as exc:
         print(f"[SecretShop] 日志面板播报失败 {exc}")
-
-
-def _load_shop_next_refresh_at():
-    try:
-        data = json.loads(_SCHEDULE_PATH.read_text(encoding="utf-8"))
-        next_at = float(data.get("next_auto_refresh_at", 0.0))
-        return next_at if next_at > 0 else None
-    except (OSError, ValueError, TypeError, AttributeError):
-        return None
-
-
-def _parse_shop_refresh_seconds(text):
-    hours = re.search(r"(\d+)\s*小时", text)
-    minutes = re.search(r"(\d+)\s*分", text)
-    seconds = re.search(r"(\d+)\s*秒", text)
-    total = (
-        (int(hours[1]) * 3600 if hours else 0)
-        + (int(minutes[1]) * 60 if minutes else 0)
-        + (int(seconds[1]) if seconds else 60 if minutes else 0)
-    )
-    return total or (60 if "不足" in text or "不到" in text else None)
 
 
 @AgentServer.custom_action("secret_shop_core")
@@ -754,26 +730,6 @@ class SecretShopCore(CustomAction):
                 return frame
         raise _ShopStop("恢复后补刷一次仍未成功")
 
-    @staticmethod
-    def _record_next_refresh(context, frame, refreshes):
-        remaining = None
-        if frame is not None:
-            remaining = _parse_shop_refresh_seconds(_ocr_text(context, "OCR_ShopNextRefreshTime", frame.image))
-        remaining = remaining or (3600 if refreshes else None)
-        if remaining is None:
-            return
-        now = time.time()
-        try:
-            _SCHEDULE_PATH.parent.mkdir(parents=True, exist_ok=True)
-            _SCHEDULE_PATH.write_text(json.dumps({
-                "next_auto_refresh_at": round(now + remaining, 3),
-                "remaining_seconds": remaining, "updated_at": round(now, 3),
-            }), encoding="utf-8")
-        except OSError as exc:
-            print(f"[SecretShop] 记录下次自动刷新时间失败 {exc}")
-        else:
-            print(f"[SecretShop] 已记录下次自动刷新时间（约 {(remaining + 59) // 60} 分钟后）")
-
     def _home(self, screen, state):
         context = screen.context
         clicked_at = float("-inf")
@@ -815,7 +771,7 @@ class SecretShopCore(CustomAction):
         started = time.monotonic()
         totals = dict.fromkeys(_STAGES, 0.0)
         times = totals.copy()
-        frame, found_red, success, network_failed = None, False, False, False
+        found_red = success = network_failed = False
         status = "手动停止"
         _notify(context, f"秘密商店开始，目标刷新 {limit} 次，金币保留额 {state.reserve:,}")
         try:
@@ -870,7 +826,6 @@ class SecretShopCore(CustomAction):
                 f"神秘 {mystic} 笔 / {mystic * 50} 个 | 已入账金币 {gold:,}{pending}",
                 "#16803c" if success else "crimson")
         if not network_failed and not state.pending and not context.tasker.stopping:
-            self._record_next_refresh(context, frame, state.refreshes)
             if not found_red and _bool(param.get("back_to_home", True)):
                 try:
                     self._home(screen, state)
@@ -888,30 +843,3 @@ class SecretShopCore(CustomAction):
                 break
             totals[stage] += seconds
         print(f"[SecretShop] 第 {number} 轮 {sum(times.values()):.2f}s，{self._format_times(times)}")
-
-
-@AgentServer.custom_action("secret_shop_scheduled_check")
-class SecretShopScheduledCheck(CustomAction):
-    def run(self, context, argv):
-        if context.tasker.stopping:
-            return False
-        param = _parse_param(argv.custom_action_param)
-        force = _bool(_option(context, param, "SecretShopScheduleConfig", "force_verify_next_time", False), False)
-        now = time.time()
-        next_at = None if force else _load_shop_next_refresh_at()
-        if next_at is not None and now < next_at:
-            remain_min = max(1, int((next_at - now + 59) // 60))
-            _notify(context, f"距离秘密商店下次自动刷新约 {remain_min} 分钟，本次跳过")
-            return True
-        reason = "已开启手动核验下次时间" if force else "已到自动刷新时间或尚无记录"
-        _notify(context, f"{reason}，进入秘密商店检查当前货架")
-        # 其余设置沿用核心默认值和独立配置节点。
-        detail = context.run_task("SecretShop", {"SecretShopRun": {"action": {
-            "type": "Custom", "param": {
-                "custom_action": "secret_shop_core", "custom_action_param": {"max_refresh": 0},
-            },
-        }}})
-        if context.tasker.stopping:
-            return False
-        status = getattr(detail, "status", None)
-        return bool(status.succeeded) if hasattr(status, "succeeded") else detail is not None

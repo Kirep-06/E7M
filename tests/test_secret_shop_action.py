@@ -503,17 +503,25 @@ class SecretShopTests(unittest.TestCase):
         self.screen.dispatch_box.assert_called_once()
         self.assertEqual((self.state.stones, self.state.refreshes, self.state.pending.target), (100, 0, "刷新"))
 
-    def test_scheduled_check_skips_future_and_force_scans_without_refresh(self):
-        scheduled = shop.SecretShopScheduledCheck()
-        with patch.object(shop, "_load_shop_next_refresh_at", return_value=200), patch.object(shop.time, "time", return_value=100):
-            self.assertTrue(scheduled.run(self.context, SimpleNamespace(custom_action_param={})))
-            self.context.run_task.assert_not_called()
-            self.assertTrue(scheduled.run(self.context, SimpleNamespace(
-                custom_action_param={"force_verify_next_time": True})))
-        entry, override = self.context.run_task.call_args.args
-        self.assertEqual(entry, "SecretShop")
-        self.assertEqual(override["SecretShopRun"]["action"]["param"]["custom_action_param"]["max_refresh"], 0)
-        self.assertEqual(shop._parse_shop_refresh_seconds("还剩 1 小时 2 分钟"), 3780)
+    def test_zero_refresh_scans_both_shelves_and_returns_home(self):
+        self.core._ready = Mock(return_value=self.clear)
+        self.core._stones = Mock(return_value=100)
+        self.core._scroll = Mock(side_effect=(self.clear, self.confirm))
+        self.core._scan = Mock(side_effect=(self.clear, self.sold))
+        self.core._red = Mock(return_value=False)
+        self.core._refresh = Mock()
+        self.core._home = Mock()
+        args = SimpleNamespace(custom_action_param={"max_refresh": 0})
+
+        with patch.object(shop, "FrameSession", return_value=self.screen):
+            self.assertTrue(self.core.run(self.context, args))
+
+        self.assertEqual(self.core._scan.call_args_list, [
+            call(self.screen, ANY, self.clear, ANY),
+            call(self.screen, ANY, self.confirm, ANY, bottom=True),
+        ])
+        self.core._refresh.assert_not_called()
+        self.core._home.assert_called_once_with(self.screen, ANY)
 
     def test_home_dismisses_confirm_popup_before_clicking_back(self):
         popup = Frame(self.confirm.image, 0.0, 0)

@@ -65,16 +65,6 @@
             ]
         },
         {
-            "name": "秘密商店定时检查",
-            "entry": "SecretShopScheduledCheck",
-            "option": [
-                "手动核验下次时间",
-                "85级红装是否停止",
-                "金币保留额",
-                "只买神秘"
-            ]
-        },
-        {
             "name": "竞技场 NPC 对战",
             "entry": "ArenaDaily",
             "option": [
@@ -84,36 +74,6 @@
     ],
 
     "option": {
-        "手动核验下次时间": {
-            "type": "switch",
-            "label": "手动核验下次时间",
-            "description": "开启后忽略本地记录，强制进店扫描并更新下次自动刷新时间；关闭时未到刷新时间自动跳过",
-            "default_case": "No",
-            "cases": [
-                {
-                    "name": "No",
-                    "label": "否（未到时间自动跳过）",
-                    "pipeline_override": {
-                        "SecretShopScheduleConfig": {
-                            "attach": {
-                                "force_verify_next_time": false
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Yes",
-                    "label": "是（强制进店并更新下次时间）",
-                    "pipeline_override": {
-                        "SecretShopScheduleConfig": {
-                            "attach": {
-                                "force_verify_next_time": true
-                            }
-                        }
-                    }
-                }
-            ]
-        },
         "秘密商店刷新次数": {
             "type": "input",
             "inputs": [
