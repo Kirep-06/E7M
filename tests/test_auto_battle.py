@@ -229,7 +229,6 @@ class ArenaChallengeTests(unittest.TestCase):
         self.arena.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
         self.arena.screen.context.tasker.stopping = False
         self.arena._network_popup = Mock(return_value=None)
-        self.arena._flag_count = Mock(return_value=5)
         self.arena._on_list_page = Mock(side_effect=lambda frame: frame.image == "list")
         self.arena._visible = Mock(side_effect=lambda frame, node: frame.image == "selected"
                                    and node == "Find_NpcSwitch")
@@ -260,7 +259,7 @@ class ArenaChallengeTests(unittest.TestCase):
             call(retry, point, max_age=None),
         ])
         self.arena._send.assert_called_once_with(
-            selected, "发起挑战", "Find_ArenaConfirmReady", self.box, before=5,
+            selected, "发起挑战", self.box,
         )
 
     def test_selected_button_has_priority_over_slot_retry(self):

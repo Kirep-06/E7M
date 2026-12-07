@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, patch
 
 import jsonc
 
@@ -105,25 +105,15 @@ class TaskHomeIsolationTests(unittest.TestCase):
         self.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
         self.argv = SimpleNamespace(custom_action_param={})
 
-    def test_arena_logs_pending_before_attempting_recovery(self):
+    def test_arena_recovery_avoids_battle_and_purchase_dialogs(self):
         arena = ArenaCore()
-        events = Mock()
-        events.recover.return_value = True
-
-        def fail_with_pending():
-            arena.pending = SimpleNamespace(log=events.pending_log)
-            return None, None
-
-        with (
-            patch.object(arena, "_wait_list_ready", side_effect=fail_with_pending),
-            patch("arena_npc_action.safe_return_home", events.recover),
-            patch("builtins.print"),
-        ):
+        with patch.object(arena, "_wait_list_ready", return_value=(None, None)), patch(
+            "arena_npc_action.safe_return_home",
+        ) as recover:
             self.assertFalse(arena._run(self.context, 1))
-        self.assertEqual(events.mock_calls, [
-            call.pending_log(),
-            call.recover(self.context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag")),
-        ])
+        recover.assert_called_once_with(
+            self.context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"),
+        )
 
     def test_arena_skips_recovery_after_controller_failure_or_stop(self):
         for stopping, error in ((False, _ControllerActionFailed("BACK 失败")), (True, None)):

@@ -15,7 +15,7 @@ import pet_daily_action as pet
 from agent_common import KEY_BACK, _ControllerActionFailed
 from arena_npc_action import ArenaCore, _ArenaScreen
 from network_recovery import _NetGuard, _NetRecoveryFailed
-from weak_net import FrameSession, OperationStatus, PendingOperation
+from weak_net import FrameSession
 
 
 class Batch3BTests(unittest.TestCase):
@@ -87,8 +87,8 @@ class Batch3BTests(unittest.TestCase):
                 run = shop._DailyShopRun(self.context)
 
                 def buy(params):
-                    result = run._confirm_purchase("Friendship", shop.ENERGY, 1, 1, 100, 200)
-                    return bool(result and run._wait_paid_result("General", "Friendship", 100, 626, 1, 0))
+                    result = run._confirm_purchase("Friendship", shop.ENERGY, 1, 1, 100)
+                    return bool(result and run._wait_paid_result("General", "Friendship", 100))
 
                 original_words = shop._ShopFrame.words
 
@@ -104,7 +104,6 @@ class Batch3BTests(unittest.TestCase):
                 with patch.object(run, "_shop", side_effect=buy), patch.object(run, "_back_to_home") as home, \
                         patch.object(shop._ShopFrame, "words", words):
                     self.assertFalse(run.run({}))
-                self.assertIs(run.pending.status, OperationStatus.UNCERTAIN)
                 self.controller.post_click.assert_called_once_with(1045, 805)
                 home.assert_not_called()
 
@@ -143,14 +142,12 @@ class Batch3BTests(unittest.TestCase):
                     return original_words(frame, name, roi)
 
                 with patch.object(shop._ShopFrame, "words", words):
-                    result = run._confirm_purchase("Friendship", shop.ENERGY, 1, 1, 100, 200)
+                    result = run._confirm_purchase("Friendship", shop.ENERGY, 1, 1, 100)
                 if change == "same":
                     self.assertTrue(result)
-                    self.assertIsNotNone(run.pending)
                     self.controller.post_click.assert_called_once_with(1085, 805)
                 else:
                     self.assertIsNone(result)
-                    self.assertIsNone(run.pending)
                     self.controller.post_click.assert_not_called()
 
     def test_daily_shop_energy_retries_price_button_before_confirming_once(self):
@@ -201,7 +198,7 @@ class Batch3BTests(unittest.TestCase):
                     expected.append(call(614, 536))
                 if change == "delayed_dialog":
                     expected.append(call(1045, 805))
-                    settled.assert_called_once_with("General", "Friendship", 668, 626, 1, 0)
+                    settled.assert_called_once_with("General", "Friendship", 668)
                     self.assertIs(result, settled.return_value)
                 else:
                     self.assertIsNone(result)
@@ -256,7 +253,7 @@ class Batch3BTests(unittest.TestCase):
 
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
         def adopt(context):
-            run.pending = PendingOperation("领养")
+            run.awaiting_free_result = True
             return run._finish_adopt(context)
 
         def care(context):
@@ -270,11 +267,10 @@ class Batch3BTests(unittest.TestCase):
             self.assertTrue(run.run({"claim_lobby_gift": False}))
         interact.assert_called_once()
         self.controller.post_click_key.assert_called_once_with(KEY_BACK)
-        self.assertIsNone(run.pending)
 
     def test_adopt_blank_after_confirmed_result_cannot_complete(self):
         run = pet._PetDailyRun(self.context)
-        run.pending = PendingOperation("领养")
+        run.awaiting_free_result = True
         self.image = {(pet.ADOPT_RESULT, "override"): ("领养结果", (860, 120, 197, 63))}
         def back(key):
             self.image = {}
@@ -292,16 +288,15 @@ class Batch3BTests(unittest.TestCase):
         self.image |= {pet.COST: ("消耗雌蕊圣叶", box)}
 
         self.assertFalse(runner._send_free(
-            frame, box, "免费照顾", lambda fresh: runner._recheck_free(fresh, care=True),
+            frame, box, lambda fresh: runner._recheck_free(fresh, care=True),
         ))
-        self.assertIsNone(runner.pending)
         self.controller.post_click.assert_not_called()
 
     def test_stale_npc_flag_offer_requires_same_popup_before_submitting(self):
         arena = ArenaCore()
         arena.screen = FrameSession(self.context, _ControllerActionFailed)
         arena._bought = False
-        arena.pending = None
+        arena.awaiting = None
         box = (20, 0, 10, 10)
         self.image = {"Find_BuyFlagPopup": ("", box), "Find_BuyFlagBtn": ("购买", box)}
         frame = arena.screen.capture()
@@ -309,7 +304,7 @@ class Batch3BTests(unittest.TestCase):
         self.image = {"Find_BuyFlagBtn": ("购买", (40, 0, 10, 10))}
 
         self.assertEqual(arena._handle_buy_popup(frame), "deferred")
-        self.assertIsNone(arena.pending)
+        self.assertIsNone(arena.awaiting)
         self.controller.post_click.assert_not_called()
 
     def test_shop_reads_shifted_balance_once_per_frame(self):
@@ -430,7 +425,6 @@ class Batch3BTests(unittest.TestCase):
             self.assertTrue(run.run({"buy_friendship_energy": False, "buy_friendship_flag": False,
                                      "buy_conquest_energy": False}))
         rewind.assert_not_called()
-        self.assertIsNone(run.pending)
 
     def test_shop_rewind_requires_fresh_tab_before_next_item(self):
         for active in (True, False):
@@ -511,7 +505,6 @@ class Batch3BTests(unittest.TestCase):
         run = pet._PetDailyRun(self.context)
         with patch.object(run, "_return_to") as leave:
             self.assertFalse(run.run({"claim_lobby_gift": False, "pet_interact": False}))
-        self.assertIs(run.pending.status, OperationStatus.UNCERTAIN)
         self.controller.post_click.assert_called_once_with(5, 5)
         leave.assert_not_called()
 
@@ -535,7 +528,6 @@ class Batch3BTests(unittest.TestCase):
         run = pet._PetDailyRun(self.context)
         with patch.object(run, "_return_to") as leave:
             self.assertFalse(run.run({"claim_lobby_gift": False, "free_adopt": False}))
-        self.assertIs(run.pending.status, OperationStatus.UNCERTAIN)
         self.controller.post_click.assert_called_once_with(5, 5)
         leave.assert_not_called()
 
@@ -548,8 +540,7 @@ class Batch3BTests(unittest.TestCase):
         arena = ArenaCore()
         with patch.object(arena, "_back_to_home") as home:
             self.assertFalse(arena._run(self.context, 2))
-        self.assertEqual(arena.pending.kind, "购旗")
-        self.assertIs(arena.pending.status, OperationStatus.UNCERTAIN)
+        self.assertEqual(arena.awaiting, "购旗")
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
         home.assert_not_called()
 
@@ -580,8 +571,6 @@ class Batch3BTests(unittest.TestCase):
                 patch.object(shop, "exit_home") as home:
             self.assertFalse(shop.run(self.context, SimpleNamespace(custom_action_param={})))
         dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
-        self.assertIs(shop.pending.status, OperationStatus.UNCERTAIN)
-        self.assertIn("发送失败", shop.pending.evidence)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(1127, 770)])
         home.assert_not_called()
 
@@ -593,12 +582,10 @@ class Batch3BTests(unittest.TestCase):
         arena = ArenaCore()
         with patch.object(arena, "_back_to_home") as home:
             self.assertFalse(arena._run(self.context, 2))
-        self.assertEqual(arena.pending.kind, "出战")
-        self.assertIs(arena.pending.status, OperationStatus.UNCERTAIN)
-        self.assertTrue(arena.pending.evidence["断线"])
+        self.assertEqual(arena.awaiting, "出战")
+        self.assertTrue(arena.disconnected)
         self.controller.post_click.assert_called_once_with(5, 5)
-        with self.assertRaises(_ControllerActionFailed):
-            arena._send(arena.screen.capture(), "出战", "Find_BattleStartBtn", (0, 0, 10, 10))
+        self.assertFalse(arena._send(arena.screen.capture(), "出战", (0, 0, 10, 10)))
         home.assert_not_called()
 
     def test_arena_equipment_tip_preserves_pending_start(self):
@@ -607,7 +594,7 @@ class Batch3BTests(unittest.TestCase):
                 arena = ArenaCore()
                 arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
                 arena._net_guard = _NetGuard()
-                pending = arena.pending = PendingOperation("出战")
+                arena.awaiting = "出战"
                 self.image = {"Find_EquipTipConfirm": ("", (20, 0, 10, 10))}
                 if blocked:
                     self.image["OCR_NetSystemErrorPopup"] = ("", (0, 0, 10, 10))
@@ -615,26 +602,26 @@ class Batch3BTests(unittest.TestCase):
                 self.controller.post_click.reset_mock()
                 with patch.object(arena, "_frames", return_value=[arena.screen.capture()]):
                     self.assertEqual(arena._one_fight(), "failed")
-                self.assertIs(arena.pending, pending)
+                self.assertEqual(arena.awaiting, "出战")
                 self.assertEqual(self.controller.post_click.call_args_list, [] if blocked else [call(25, 5)])
 
     def test_arena_slot_recognition_at_deadline_cannot_send_challenge(self):
         arena = ArenaCore()
         arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
-        arena.pending = None
+        arena.awaiting = None
         box = (0, 0, 10, 10)
         self.image = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirmReady": ("", box)}
         self.transitions[(690, 336)] = (self.image, True)
 
         def slow_count(*args):
-            if len(args) == 3:
+            if args[0] == "Find_ArenaConfirmReady":
                 self.advance(2.7)
             return self.recognize(*args)
 
         self.context.run_recognition.side_effect = slow_count
         self.assertFalse(arena._challenge(arena.screen.capture()))
         self.assertIsNone(arena.screen.deadline)
-        self.assertIsNone(arena.pending)
+        self.assertIsNone(arena.awaiting)
         self.controller.post_click.assert_called_once_with(690, 336)
 
     def test_arena_bad_captures_stop_at_business_deadline(self):
@@ -642,7 +629,7 @@ class Batch3BTests(unittest.TestCase):
             with self.subTest(method=method):
                 arena = ArenaCore()
                 arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
-                arena.pending = None
+                arena.awaiting = None
                 self.image = None
                 start = self.now
                 with patch.object(arena, "_recover", return_value=False):
@@ -696,7 +683,7 @@ class Batch3BTests(unittest.TestCase):
         arena = ArenaCore()
         with patch.object(arena, "_settle_battle", return_value=True), patch.object(arena, "_back_to_home", return_value=True):
             self.assertTrue(arena._run(self.context, 1))
-        self.assertIsNone(arena.pending)
+        self.assertIsNone(arena.awaiting)
         self.assertFalse(readings)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
 
@@ -704,7 +691,7 @@ class Batch3BTests(unittest.TestCase):
         arena = ArenaCore()
         arena.screen = FrameSession(self.context, _ControllerActionFailed)
         arena._net_guard = _NetGuard()
-        arena.pending = None
+        arena.awaiting = None
         body, button = "OCR_NetInGameDisconnect", "OCR_NetPopupActionBtn"
         lost = self.image = {body: ("", (0, 0, 10, 10)), button: ("", (20, 0, 10, 10))}
         self.transitions[(25, 5)] = ({}, True)
@@ -734,7 +721,7 @@ class Batch3BTests(unittest.TestCase):
         arena = ArenaCore()
         arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
         arena._net_guard = _NetGuard()
-        arena.pending = None
+        arena.awaiting = None
         arena._next_popup_probe = float("-inf")
         start = self.now
         seen = []
@@ -753,7 +740,7 @@ class Batch3BTests(unittest.TestCase):
     def test_arena_slow_recognition_ends_window_before_next_node(self):
         arena = ArenaCore()
         arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
-        arena.pending = None
+        arena.awaiting = None
 
         def slow(*args):
             self.advance(8.1)
@@ -775,10 +762,10 @@ class Batch3BTests(unittest.TestCase):
             "OCR_NetInGameDisconnect", "OCR_NetPopupActionBtn",
         )}
         for kind in ("购旗", "发起挑战", "出战"):
-            arena.pending = PendingOperation(kind)
+            arena.awaiting = kind
             frame = arena.screen.capture()
             self.assertTrue(arena._pending_network(frame))
-            self.assertTrue(arena.pending.evidence["断线"])
+            self.assertTrue(arena.disconnected)
             with self.assertRaises(_NetRecoveryFailed):
                 arena._recover(frame, force=True)
         self.controller.post_click.assert_not_called()
@@ -803,7 +790,7 @@ class Batch3BTests(unittest.TestCase):
             self.assertTrue(arena._run(self.context, 1))
         network.assert_not_called()
         pending_net.assert_not_called()
-        self.assertIsNone(arena.pending)
+        self.assertIsNone(arena.awaiting)
         self.assertEqual(
             self.controller.post_click.call_args_list,
             [call(690, 336), call(15, 5), call(25, 5), call(45, 5)],
@@ -907,22 +894,20 @@ class Batch3BTests(unittest.TestCase):
                 shop = LabyrinthShop()
                 shop.context = self.context
                 shop.blocked = None
-                shop.pending = None
+                shop.awaiting_purchase = False
                 dialog = Mock()
                 dialog.buy_title.return_value = (0, 0, 10, 10)
                 dialog.dialog_cancel.return_value = (10, 0, 10, 10)
                 dialog.dialog_confirm.return_value = (20, 0, 10, 10)
                 dialog.box.side_effect = lambda node, *args: (930, 730, 30, 30) if node == "Find_LabRowGold" else None
                 dialog.words_with_boxes.return_value = [(word, (950, 740, 100, 30)) for word in words]
-                dialog.dispatch_box.side_effect = (
-                    lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
-                )
+                current = self.labyrinth_frame()
+                dialog.screen, dialog.frame = current.screen, current.frame
                 self.transitions[(5, 5)] = ({}, True)
                 self.transitions[(15, 5)] = ({}, True)
                 with patch("labyrinth_shop_action.frames", return_value=iter([dialog])):
                     self.assertIsNone(shop.purchase(self.labyrinth_frame(), (0, 0, 10, 10), "目标商品", 100, 200))
                 dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
-                self.assertIsNone(shop.pending)
                 self.assertIn("购买弹窗内容与目标不符", shop.blocked)
                 self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
 
@@ -931,7 +916,7 @@ class Batch3BTests(unittest.TestCase):
 
         run = LabyrinthShop()
         run.context = self.context
-        run.pending = None
+        run.awaiting_purchase = False
         run.blocked = None
         first, retry = (0, 0, 10, 10), (20, 0, 10, 10)
         self.transitions.update({(5, 5): ({}, True), (25, 5): ({}, True)})
@@ -962,7 +947,6 @@ class Batch3BTests(unittest.TestCase):
         relocate.assert_called_once()
         self.assertGreaterEqual(relocate.call_args.args[0].captured_at, 102.2)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
-        self.assertIsNone(run.pending)
 
     def test_labyrinth_failed_start_click_does_not_mark_entered(self):
         from labyrinth_shop_action import LabyrinthShop

@@ -10,7 +10,7 @@ from battle_common import (
     BattleError, BattleReturnedHome, BattleSession, BattleStopped,
     bool_param, int_param, merge_config_attach,
 )
-from weak_net import ActionOutcome, OperationStatus, PendingOperation, RecoveryStatus
+from weak_net import ActionOutcome, RecoveryStatus
 
 
 ARENA_PVP_CONFIG_NODES = (
@@ -42,17 +42,14 @@ class ArenaPvpOptions:
 
 class ArenaPvpSession(BattleSession):
     recovery_miss_seconds = 0
-    allow_pending_recovery = True
-    ACTIVE_PHASES = ("launch", "purchase", "equip", "field")
+    ACTIVE_PHASES = ("launch", "purchase", "equip", "purchase_equip", "field")
     FIELD_NODES = ("Find_BattlePauseIcon", "Find_BattleInProgress", "Find_InBattleIcon")
     FLAG_POPUPS = ("ArenaPvpFlagLimit", "ArenaPvpFlagOffer")
     BATTLE_POPUPS = (*FLAG_POPUPS, "ArenaPvpEquipPopup")
     ARENA_POPUPS = ("ArenaPvpRankPopup", *BATTLE_POPUPS)
     FRIENDSHIP_SHORTAGE = "OCR_ArenaPvpFriendshipShortage"
     INPUT_POPUPS = (*ARENA_POPUPS, FRIENDSHIP_SHORTAGE, "OCR_BattleNetworkPopup")
-    BACK_BLOCKERS = ("OCR_BattleExitPopup", "OCR_BattleNetworkPopup")
     SHORTAGE_PHASES = ("launch", "purchase")
-    MAX_CLICK_FRAME_AGE = 0.8
 
     def __init__(self, context, options, *, clock=None):
         super().__init__(context, clock=clock)
@@ -93,9 +90,9 @@ class ArenaPvpSession(BattleSession):
         if self.phase == "navigate":
             return ("HomeFlag", "ArenaPvpPlayerList", "ArenaPvpRankPopup", "OCR_ArenaPvpBattleMenu",
                     "OCR_ArenaPvpArenaTitle", "ArenaPvpNormalEntry")
+        if self.phase == "refresh":
+            return ("OCR_ArenaPvpRefreshCooldown",)
         if self.phase == "list":
-            if self.pending is not None:
-                return ("OCR_ArenaPvpRefreshCooldown",)
             return ("ArenaPvpPlayerList",)
         if self.phase == "prepare":
             return (*self.BATTLE_POPUPS, "ArenaPvpStart", "ArenaPvpPlayerList", "ArenaPvpRankPopup")
@@ -104,10 +101,12 @@ class ArenaPvpSession(BattleSession):
             if self.result_exit_sent:
                 return (*returned, "OCR_ArenaPvpOutcome", "OCR_ArenaPvpArenaTitle")
             return ("OCR_ArenaPvpOutcome", *returned)
-        if self.phase == "field" and self.pending is None:
+        if self.phase == "field":
             return (*self.FIELD_NODES, *self.BATTLE_POPUPS, "OCR_ArenaPvpOutcome")
-        popups = self.FLAG_POPUPS if self.phase == "equip" else self.BATTLE_POPUPS
+        popups = self.FLAG_POPUPS if self.phase in ("equip", "purchase_equip") else self.BATTLE_POPUPS
         shortage = (self.FRIENDSHIP_SHORTAGE,) if self.phase in self.SHORTAGE_PHASES else ()
+        if self.phase == "purchase":
+            popups = tuple(node for node in popups if node != "ArenaPvpFlagOffer")
         return (*popups, *self.FIELD_NODES, *shortage, "OCR_ArenaPvpOutcome")
 
     def button_box(self, node, frame):
@@ -121,7 +120,7 @@ class ArenaPvpSession(BattleSession):
         clicks, last_click = self.ui_clicks.get(step, (0, float("-inf")))
         return clicks < 3 and frame.captured_at - last_click >= cooldown
 
-    def click_ui(self, step, frame, *nodes, scene, cooldown=1.2):
+    def click_ui(self, step, frame, *nodes, cooldown=1.2):
         if (not self.screen.is_current(frame) or not self.ui_click_due(step, cooldown, frame)
                 or self.clock() < self.next_click):
             return ActionOutcome.DEFERRED
@@ -129,44 +128,26 @@ class ArenaPvpSession(BattleSession):
             box = self.button_box(node, frame)
             if box is None:
                 continue
-            outcome = self.click_box(
-                frame, box, reverify=lambda new: self.button_box(node, new)
-                if self.ui_click_due(step, cooldown, new) and scene(new) else None,
-            )
+            outcome = self.click_box(frame, box)
             if outcome is ActionOutcome.DISPATCHED:
                 clicks, _ = self.ui_clicks.get(step, (0, 0))
                 self.ui_clicks[step] = clicks + 1, self.clock()
             return outcome
         return ActionOutcome.DEFERRED
 
-    def click_box(self, frame, box, *, reverify, operation=None):
+    def click_box(self, frame, box, *, reverify=None):
         self.check_stopping()
         if box is None or self.clock() < self.next_click:
             return ActionOutcome.DEFERRED
-        outcome = self.screen.dispatch_box(frame, box, max_age=self.MAX_CLICK_FRAME_AGE, reverify=reverify)
+        outcome = self.screen.dispatch_box(frame, box, max_age=0.8 if reverify else None, reverify=reverify)
         if outcome is not ActionOutcome.DEFERRED:
             self.next_click = self.clock() + 0.35
-        if outcome is ActionOutcome.UNCERTAIN:
-            if operation is None:
-                raise BattleError("控制器点击结果不明")
-            operation.evidence["发送结果"] = "控制器点击结果不明"
         return outcome
 
-    def send_operation(self, frame, box, operation, *, reverify, replaces_launch=False):
-        if self.pending is not None and not (replaces_launch and self.pending.kind == "开战"):
-            raise BattleError("上一次竞技场操作结果未核实")
-        outcome = self.click_box(frame, box, reverify=reverify, operation=operation)
-        if outcome is not ActionOutcome.DEFERRED:
-            if replaces_launch:
-                self.resolve_pending(OperationStatus.NOT_EXECUTED, "旗帜不足，开战被拦截")
-            self.pending = operation
-        return outcome
-
-    def resolve_pending(self, status, evidence):
-        if self.pending is not None:
-            self.pending.status = status
-            self.pending.evidence["界面"] = evidence
-            self.pending = None
+    def return_home(self):
+        if self.phase in ("launch", "purchase", "equip", "purchase_equip", "refresh"):
+            return False
+        return super().return_home()
 
     def _return_home(self):
         close_buttons = dict.fromkeys(self.FLAG_POPUPS, "ArenaPvpFlagCancel")
@@ -193,27 +174,15 @@ class ArenaPvpSession(BattleSession):
                     continue
                 if actions == 7:
                     return False
-                dialog, button = state, close_buttons.get(state)
+                button = close_buttons.get(state)
                 if not state:
-                    dialog, button = next(
-                        ((node, close) for node, close in self.EXIT_DIALOGS if self.recognize(node, frame)),
-                        (None, None),
+                    button = next(
+                        (close for node, close in self.EXIT_DIALOGS if self.recognize(node, frame)), None,
                     )
                 if button is not None:
-                    outcome = self.click_box(
-                        frame, self.button_box(button, frame),
-                        reverify=lambda new: self.button_box(button, new)
-                        if self.recognize(dialog, new) and not self.recognize("HomeFlag", new) else None,
-                    )
+                    outcome = self.click_box(frame, self.button_box(button, frame))
                 else:
-                    outcome = self.screen.dispatch_key(
-                        frame, "post_click_key", KEY_BACK, max_age=self.MAX_CLICK_FRAME_AGE,
-                        reverify=lambda new: bool(state and self.recognize(state, new)
-                                                  and not self.recognize("HomeFlag", new)
-                                                  and not self.blocked(new, (*close_buttons, *self.BACK_BLOCKERS))),
-                    )
-                    if outcome is ActionOutcome.UNCERTAIN:
-                        raise BattleError("控制器返回键结果不明")
+                    outcome = self.screen.dispatch_key(frame, "post_click_key", KEY_BACK)
                 if outcome is ActionOutcome.DEFERRED:
                     continue
                 actions += 1
@@ -224,11 +193,8 @@ class ArenaPvpSession(BattleSession):
                 previous = None
         return False
 
-    def flag_cancel(self, frame, *dialogs):
-        return self.click_ui(
-            "ArenaPvpFlagCancel", frame, "ArenaPvpFlagCancel", cooldown=0.6,
-            scene=lambda new: self.blocked(new, dialogs),
-        )
+    def flag_cancel(self, frame):
+        return self.click_ui("ArenaPvpFlagCancel", frame, "ArenaPvpFlagCancel", cooldown=0.6)
 
     def friendship_box(self, frame):
         box = self.button_box("ArenaPvpFlagBuy", frame)
@@ -253,8 +219,7 @@ class ArenaPvpSession(BattleSession):
     def handle_popup(self, frame):
         if self.phase in ("navigate", "list", "prepare", "settlement") and self.recognize("ArenaPvpRankPopup", frame):
             self.step_auto_battle(frame, battle_ending=True)
-            self.click_ui("ArenaPvpRankClose", frame, "ArenaPvpRankClose", cooldown=0.6,
-                          scene=lambda new: self.recognize("ArenaPvpRankPopup", new))
+            self.click_ui("ArenaPvpRankClose", frame, "ArenaPvpRankClose", cooldown=0.6)
             return True
         if self.phase not in ("prepare", *self.ACTIVE_PHASES):
             return False
@@ -263,53 +228,47 @@ class ArenaPvpSession(BattleSession):
             self.phase in self.SHORTAGE_PHASES and self.recognize(self.FRIENDSHIP_SHORTAGE, frame)
         ):
             self.step_auto_battle(frame, battle_ending=True)
-            if self.flag_cancel(frame, "ArenaPvpFlagLimit", self.FRIENDSHIP_SHORTAGE) is ActionOutcome.DEFERRED:
+            if self.flag_cancel(frame) is ActionOutcome.DEFERRED:
                 return True
-            self.resolve_pending(OperationStatus.NOT_EXECUTED, "购买上限或友情点不足")
+            self.set_phase("list")
             raise BattleStopped("友情点不足或旗帜购买次数已达上限")
         if popup == "ArenaPvpFlagOffer":
             self.step_auto_battle(frame, battle_ending=True)
-            if self.pending is not None and self.pending.kind == "购旗":
+            if self.phase in ("purchase", "purchase_equip"):
                 return True
             if (
                 not self.options.buy_flag_with_friendship
                 or self.purchase_sent
                 or self.phase != "launch"
             ):
-                if self.flag_cancel(frame, "ArenaPvpFlagOffer") is ActionOutcome.DEFERRED:
+                if self.flag_cancel(frame) is ActionOutcome.DEFERRED:
                     return True
-                self.resolve_pending(OperationStatus.NOT_EXECUTED, "旗帜不足，开战被拦截")
+                self.set_phase("list")
                 raise BattleStopped("挑战旗帜耗尽")
             if self.recognize("ArenaPvpEquipPopup", frame):
                 return True
-            box = self.friendship_box(frame)
+            box = self.reverify_purchase(frame)
             if box is None:
-                if self.flag_cancel(frame, "ArenaPvpFlagOffer") is ActionOutcome.DEFERRED:
+                if self.flag_cancel(frame) is ActionOutcome.DEFERRED:
                     return True
-                self.resolve_pending(OperationStatus.NOT_EXECUTED, "旗帜不足，开战被拦截")
+                self.set_phase("list")
                 raise BattleStopped("无法确认友情点购买选项")
-            operation = PendingOperation("购旗", target="ArenaPvpFlagOffer", currency="友情点", phase="等待购旗结果")
-            outcome = self.send_operation(frame, box, operation, reverify=self.reverify_purchase, replaces_launch=True)
+            outcome = self.click_box(frame, box, reverify=self.reverify_purchase)
             if outcome is not ActionOutcome.DEFERRED:
                 self.purchase_sent = True
                 self.set_phase("purchase")
             return True
         if popup == "ArenaPvpEquipPopup":
             self.step_auto_battle(frame, battle_ending=True)
-            if self.phase in ("launch", "purchase") and self.pending is not None:
-                button = "ArenaPvpEquipContinue"
-                outcome = self.click_box(
-                    frame, self.button_box(button, frame), operation=self.pending,
-                    reverify=lambda new: self.button_box(button, new)
-                    if self.recognize("ArenaPvpEquipPopup", new) and not self.blocked(new, self.FLAG_POPUPS) else None,
-                )
+            if self.phase in ("launch", "purchase"):
+                outcome = self.click_box(frame, self.button_box("ArenaPvpEquipContinue", frame))
                 if outcome is not ActionOutcome.DEFERRED:
-                    self.set_phase("equip")
+                    self.set_phase("purchase_equip" if self.phase == "purchase" else "equip")
             return True
         return False
 
     def settle(self, frame):
-        if self.phase not in ("launch", "purchase", "equip", "field", "settlement"):
+        if self.phase not in ("launch", "purchase", "equip", "purchase_equip", "field", "settlement"):
             return False
         if self.result_exit_sent and self.phase == "settlement" and self.player_list(frame):
             return False
@@ -329,13 +288,10 @@ class ArenaPvpSession(BattleSession):
                 return True
         if self.click_ui(
             "result", frame, "ArenaPvpResultConfirm",
-            scene=lambda new: not (self.player_list(new) or self.recognize("HomeFlag", new)
-                                   or self.recognize("OCR_SideStorySkip", new) or self.blocked(new)),
         ) is ActionOutcome.DEFERRED:
             return True
         self.result_exit_sent = True
         if self.phase != "settlement":
-            self.resolve_pending(OperationStatus.CONFIRMED, "已识别战斗结算")
             self.completed += 1
             self.losses = 0 if win else self.losses + 1
             self.loss_refresh_pending = self.losses >= self.options.max_losses
@@ -344,9 +300,6 @@ class ArenaPvpSession(BattleSession):
         return True
 
     def navigate(self, frame):
-        def at_menu(new):
-            return self.recognize("OCR_ArenaPvpBattleMenu", new)
-
         def can_switch(new):
             return (self.recognize("OCR_ArenaPvpArenaTitle", new)
                     and not self.recognize("OCR_ArenaPvpPlayerHeading", new)
@@ -355,33 +308,28 @@ class ArenaPvpSession(BattleSession):
         if self.recognize("HomeFlag", frame):
             if self.navigation_click in (None, "home") and self.click_ui(
                 "home", frame, "OCR_ArenaPvpHomeEntry", "OCR_ArenaPvpHomeBattle",
-                scene=lambda new: self.recognize("HomeFlag", new),
             ) is ActionOutcome.DISPATCHED:
                 self.navigation_click = "home"
         elif self.recognize("OCR_ArenaPvpBattleMenu", frame):
             if self.navigation_click in ("tab", "card"):
-                if self.click_ui("card", frame, "OCR_ArenaPvpBattleCard", scene=at_menu) is ActionOutcome.DISPATCHED:
+                if self.click_ui("card", frame, "OCR_ArenaPvpBattleCard") is ActionOutcome.DISPATCHED:
                     self.navigation_click = "card"
                 elif self.navigation_click == "tab" and not self.recognize("OCR_ArenaPvpBattleCard", frame):
-                    self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab", scene=at_menu)
-            elif self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab", scene=at_menu) is ActionOutcome.DISPATCHED:
+                    self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab")
+            elif self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab") is ActionOutcome.DISPATCHED:
                 self.navigation_click = "tab"
         elif can_switch(frame):
             if self.click_ui(
-                "switch", frame, "OCR_ArenaPvpPlayerSwitch", scene=can_switch,
+                "switch", frame, "OCR_ArenaPvpPlayerSwitch",
             ) is ActionOutcome.DISPATCHED:
                 self.navigation_click = "switch"
         elif self.navigation_click != "switch" and self.click_ui(
             "normal", frame, "ArenaPvpNormalEntry",
-            scene=lambda new: not (self.player_list(new) or can_switch(new)),
         ) is ActionOutcome.DISPATCHED:
             self.navigation_click = "normal"
 
     def player_list(self, frame):
         return self.recognize("ArenaPvpPlayerList", frame) and not self.recognize("OCR_ArenaPvpNpcHeading", frame)
-
-    def list_ready(self, frame):
-        return self.player_list(frame) and not self.blocked(frame)
 
     def reverify_refresh(self, frame):
         if (self.refreshes < self.options.max_refreshes and self.player_list(frame)
@@ -392,7 +340,6 @@ class ArenaPvpSession(BattleSession):
 
     def verify_refresh(self, frame):
         if self.player_list(frame) and self.recognize("OCR_ArenaPvpRefreshCooldown", frame):
-            self.resolve_pending(OperationStatus.CONFIRMED, "玩家列表出现刷新冷却")
             if self.loss_refresh_pending:
                 self.losses = 0
             self.loss_refresh_pending = False
@@ -407,19 +354,19 @@ class ArenaPvpSession(BattleSession):
         if self.opponent_selected:
             challenge = self.recognize("OCR_ArenaPvpChallengeBtn", frame)
             if challenge and self.click_ui(
-                "challenge", frame, "OCR_ArenaPvpChallengeBtn", scene=self.list_ready,
+                "challenge", frame, "OCR_ArenaPvpChallengeBtn",
             ) is ActionOutcome.DISPATCHED:
                 self.opponent_selected = False
                 self.result_exit_sent = False
                 self.auto_battle.reset()
                 self.set_phase("prepare")
             elif not challenge and "opponent" in self.ui_clicks and self.ui_click_due("opponent", 1.2, frame):
-                self.click_ui("opponent", frame, "OCR_ArenaPvpOpponentBattle", scene=self.list_ready)
+                self.click_ui("opponent", frame, "OCR_ArenaPvpOpponentBattle")
             return
         opponent = None if self.loss_refresh_pending else self.recognize("OCR_ArenaPvpOpponentBattle", frame)
         if opponent:
             if self.click_ui(
-                "opponent", frame, "OCR_ArenaPvpOpponentBattle", scene=self.list_ready,
+                "opponent", frame, "OCR_ArenaPvpOpponentBattle",
             ) is ActionOutcome.DISPATCHED:
                 self.list_frames = 0
                 self.opponent_selected = True
@@ -432,42 +379,29 @@ class ArenaPvpSession(BattleSession):
             return
         cooldown = self.recognize("OCR_ArenaPvpRefreshCooldown", frame)
         free = self.recognize("OCR_ArenaPvpFreeRefresh", frame)
-        operation = PendingOperation("免费刷新", target="OCR_ArenaPvpFreeRefresh", quantity=1, phase="等待刷新冷却")
         if not cooldown and self.refreshes < self.options.max_refreshes and free is not None and free.box is not None:
             if self.blocked(frame):
                 return
-            outcome = self.send_operation(frame, free.box, operation, reverify=self.reverify_refresh)
+            outcome = self.click_box(frame, free.box, reverify=self.reverify_refresh)
             if outcome is ActionOutcome.DEFERRED:
                 return
             self.refreshes += 1
             self.refresh_pending_until = self.clock() + 4
-            self.set_phase("list")
+            self.set_phase("refresh")
             return
         if self.loss_refresh_pending or cooldown or empty or free or self.recognize("OCR_ArenaPvpPaidRefresh", frame):
             raise BattleStopped("已达连败上限或没有可挑战对手，可用免费刷新已用尽")
 
     def step_auto_battle(self, frame=None, *, battle_ready=False, battle_ending=False):
-        def reverify(new):
-            if self.blocked(new) or not any(self.recognize(node, new) for node in reversed(self.FIELD_NODES)):
-                return None
-            return self.button_box("Find_BattleAutoOff", new)
-
         self.auto_battle.step(
             frame.image if frame is not None else None,
             battle_ready=battle_ready, battle_ending=battle_ending,
             find_off_box=lambda _: self.button_box("Find_BattleAutoOff", frame),
-            click_box=lambda box: self.click_box(frame, box, reverify=reverify),
+            click_box=lambda box: self.click_box(frame, box),
             is_stopping=lambda: self.context.tasker.stopping,
             captured_at=frame.captured_at if frame is not None else None,
             clock=self.clock,
         )
-
-    def reverify_start(self, frame):
-        if (self.phase == "prepare" and not self.player_list(frame)
-                and not self.recognize("HomeFlag", frame) and not self.recognize("Find_InBattleIcon", frame)
-                and not self.blocked(frame, self.INPUT_POPUPS)):
-            return self.button_box("ArenaPvpStart", frame)
-        return None
 
     def probe_field(self, frame):
         now = self.clock()
@@ -478,7 +412,6 @@ class ArenaPvpSession(BattleSession):
         if in_battle and self.phase != "field":
             if self.recognize("ArenaPvpStart", frame):
                 return
-            self.resolve_pending(OperationStatus.CONFIRMED, "已进入战斗")
             self.set_phase("field")
         self.step_auto_battle(frame, battle_ready=in_battle)
         if self.auto_battle.confirmed_on:
@@ -489,9 +422,7 @@ class ArenaPvpSession(BattleSession):
         if self.phase in self.ACTIVE_PHASES:
             self.uncertain_runs += 1
             print("[ArenaPvp] 已回主页，保留一个未核对场次额度")
-        if self.pending is not None and self.pending.kind == "开战":
-            self.resolve_pending(OperationStatus.UNCERTAIN, "已回主页，保留场次额度")
-        if self.pending is not None:
+        if self.phase in ("purchase", "purchase_equip", "refresh"):
             self.home_confirmed = True
             raise BattleError("已回主页，竞技场操作结果未核实，保留本次额度")
         if self.completed + self.uncertain_runs >= self.options.max_runs:
@@ -508,8 +439,6 @@ class ArenaPvpSession(BattleSession):
                 self._play()
         finally:
             self.step_auto_battle(battle_ending=True)
-            if self.pending is not None:
-                print(self.pending.log())
 
     def _play(self):
         next_overlay_check = 0.0
@@ -517,7 +446,7 @@ class ArenaPvpSession(BattleSession):
             self.check_stopping()
             if self.clock() >= self.deadline:
                 raise BattleError(f"等待竞技场界面超时（{self.phase}）")
-            stable_phase = self.phase == "field" and self.pending is None
+            stable_phase = self.phase == "field"
             self.sleep(0.6 if stable_phase and self.auto_battle.confirmed_on else 0.2)
             try:
                 frame = self.frame(*self.expected_nodes())
@@ -549,15 +478,15 @@ class ArenaPvpSession(BattleSession):
             if self.phase != "navigate" and self.recognize("HomeFlag", frame):
                 if self.returned_home():
                     return
-            elif self.phase == "list" and self.pending is not None:
+            elif self.phase == "refresh":
                 self.verify_refresh(frame)
             elif self.handle_popup(frame) or self.settle(frame):
                 continue
             elif self.phase != "prepare" and self.player_list(frame):
                 if self.phase in self.ACTIVE_PHASES:
                     self.uncertain_runs += 1
-                    if self.pending is not None and self.pending.kind == "开战":
-                        self.resolve_pending(OperationStatus.UNCERTAIN, "回到玩家列表，保留场次额度")
+                    if self.phase in ("launch", "equip", "field"):
+                        self.set_phase("list")
                     raise BattleStopped("本次开战后直接回到玩家列表，保留一个未核对场次额度")
                 if self.phase != "list":
                     self.set_phase("list")
@@ -572,15 +501,12 @@ class ArenaPvpSession(BattleSession):
                 self.navigate(frame)
             elif self.phase == "prepare":
                 start = self.recognize("ArenaPvpStart", frame)
-                operation = PendingOperation("开战", target="ArenaPvpStart", phase="等待战斗")
-                if start is not None and self.send_operation(
-                    frame, start.box, operation, reverify=self.reverify_start,
-                ) is not ActionOutcome.DEFERRED:
+                if start is not None and self.click_box(frame, start.box) is not ActionOutcome.DEFERRED:
                     self.set_phase("launch")
                     self.next_field_probe = self.clock() + 0.5
                 elif (start is None and self.ui_click_due("challenge", 1.2, frame)
                       and self.player_list(frame)):
-                    self.click_ui("challenge", frame, "OCR_ArenaPvpChallengeBtn", scene=self.list_ready)
+                    self.click_ui("challenge", frame, "OCR_ArenaPvpChallengeBtn")
             elif self.phase in self.ACTIVE_PHASES:
                 self.probe_field(frame)
             else:

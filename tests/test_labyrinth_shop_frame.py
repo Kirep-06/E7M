@@ -123,7 +123,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
     def test_network_body_checks_are_ten_seconds_apart(self):
         shop = LabyrinthShop()
         shop.context = Mock()
-        shop.pending = None
+        shop.awaiting_purchase = False
         shop.net_guard = Mock()
         shop.last_net_check = shop.last_net_body_check = 100.0
         f = Mock()
@@ -143,7 +143,8 @@ class LabyrinthShopFrameTests(unittest.TestCase):
                 shop = LabyrinthShop()
                 shop.context = Mock()
                 shop.context.tasker.stopping = False
-                shop.pending = shop.blocked = None
+                shop.blocked = None
+                shop.awaiting_purchase = False
                 shop.count = 0
                 first, dialog, result = Mock(), Mock(), Mock()
                 first.box.return_value = None
@@ -169,14 +170,11 @@ class LabyrinthShopFrameTests(unittest.TestCase):
                     fresh = shop.purchase(first, button, '目标商品', 200, 1000)
                 self.assertIs(fresh, result if success else None)
                 self.assertEqual(shop.count, int(success))
-                self.assertEqual(shop.pending is None, success)
                 dialog.dispatch_box.assert_called_once()
                 result.dispatch_box.assert_not_called()
                 recover.assert_not_called()
                 self.assertEqual([f.visible.call_count for f in waiting], [0, 0, 0, 0] if success else [0, 1, 0, 1])
                 self.assertEqual(result.visible.call_count, int(not success))
-                if warning:
-                    self.assertEqual(shop.pending.evidence['界面'], '提示断线或余额不足')
                 if sold:
                     result.words.assert_not_called()
 
@@ -184,12 +182,11 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         shop = LabyrinthShop()
         shop.context = Mock()
         shop.context.tasker.stopping = False
-        shop.pending = SimpleNamespace(evidence={})
         shop.blocked = None
         last = Mock()
         last.screen.is_current.return_value = False
         shop.context.run_recognition.return_value = SimpleNamespace(hit=True)
         self.assertTrue(shop._purchase_warning(last))
         shop.context.run_recognition.assert_called_once_with('OCR_LabPurchaseWarning', last.image)
-        self.assertEqual(shop.pending.evidence['界面'], '提示断线或余额不足')
+        self.assertIn('购买后出现异常提示', shop.blocked)
         last.dispatch_box.assert_not_called()

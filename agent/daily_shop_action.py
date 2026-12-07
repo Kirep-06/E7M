@@ -10,7 +10,7 @@ from maa.custom_action import CustomAction
 
 from agent_common import _ControllerActionFailed, _parse_param
 from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
-from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
+from weak_net import ActionOutcome, FrameSession
 
 POLL_INTERVAL = 0.12
 ENERGY = "40点行动力"
@@ -91,10 +91,8 @@ class _ShopFrame:
     def network_popup(self):
         return self.visible("OCR_NetSystemErrorPopup") or self.visible("OCR_NetInGameDisconnect")
     def click(self, box):
-        if box is None or self.screen.context.tasker.stopping:
-            return False
-        self.screen.click_box(self.frame, box)
-        return True
+        return box is not None and self.screen.dispatch_box(
+            self.frame, box, max_age=None) is not ActionOutcome.DEFERRED
     def list_image(self):
         return cv2.resize(self.frame.image[220:970, 460:1900], (144, 75), interpolation=cv2.INTER_AREA)
 
@@ -143,12 +141,12 @@ class _DailyShopRun:
         self.context = context
         self.screen = FrameSession(context, _ControllerActionFailed)
         self.net_guard = _NetGuard()
-        self.pending = None
+        self.awaiting_result = False
 
     def run(self, params):
         try:
             completed = self._shop(params)
-            if self.pending is not None or self.context.tasker.stopping:
+            if self.awaiting_result or self.context.tasker.stopping:
                 return False
             home = self._back_to_home()
             if not home and not self.context.tasker.stopping:
@@ -157,11 +155,8 @@ class _DailyShopRun:
         except (_ControllerActionFailed, _NeedReenterHome, _NetRecoveryFailed) as exc:
             print(f"[DailyShop] 动作或网络恢复失败：{exc}")
             return False
-        finally:
-            if self.pending is not None:
-                print(self.pending.log())
     def _recover(self, frame):
-        if self.pending is None and not self.context.tasker.stopping:
+        if not self.awaiting_result and not self.context.tasker.stopping:
             return self.screen.recover(frame.frame, self.net_guard.check_or_raise)
     def _shop(self, params):
         for label, section, tab_label, tab, currency, items in SHOP_SECTIONS:
@@ -330,18 +325,19 @@ class _DailyShopRun:
             else:
                 print(f"[DailyShop] {item}未能复核商品入口")
                 return None
-        result = self._confirm_purchase(currency, name, remaining, quantity, unit_price, balance,
+        result = self._confirm_purchase(currency, name, remaining, quantity, unit_price,
                                         retry_entry=reverify)
         if result is None:
             print(f"[DailyShop] {item}购买确认失败")
             return None
         cost = quantity * unit_price
-        outcome, expected = (remaining - quantity, balance - cost) if result else (remaining, None)
-        fresh = self._wait_paid_result(tab, currency, expected, row, limit, outcome)
+        expected = balance - cost if result else None
+        fresh = self._wait_paid_result(tab, currency, expected)
         if fresh is None:
-            print(f"[DailyShop] {item}未能核对购买后的余额与限购次数")
+            print(f"[DailyShop] {item}未能确认购买结果")
         elif result:
-            self.pending = None
+            self.awaiting_result = False
+            outcome = remaining - quantity
             suffix = f"，剩余 {outcome} 份因点数不足跳过" if outcome else ""
             print(f"[DailyShop] {item}购买 {quantity} 份，花费 {cost} 点{suffix}")
         else:
@@ -379,15 +375,13 @@ class _DailyShopRun:
         if outcome is ActionOutcome.DEFERRED:
             return None
         # 免费按钮可能直接发放奖励，仍需核对限购与奖励。
-        self.pending = PendingOperation("日常商店领取", DAILY_FREE, quantity=1,
-                                        before={"剩余次数": 1}, phase="等待免费商品反馈")
+        self.awaiting_result = True
         result = self._wait_free_result(tab, row, limit)
         if result is None:
             print(f"[DailyShop] {DAILY_FREE}未能核对领取结果")
             return None
-        message = "领取成功" if self.pending.status is OperationStatus.CONFIRMED else "已售罄或达限"
-        print(f"[DailyShop] {DAILY_FREE}{message}")
-        self.pending = None
+        print(f"[DailyShop] {DAILY_FREE}已确认售罄或达限")
+        self.awaiting_result = False
         fresh, result_pages = result
         return self._rewind(fresh, tab, pages + result_pages) if rewind else fresh
     def _confirm_button(self, frame, name, remaining):
@@ -406,11 +400,9 @@ class _DailyShopRun:
             return confirm
 
     def _close_reward(self, frame):
-        evidence = self.pending.evidence if self.pending is not None else {}
-        if evidence.get("奖励弹窗") or not frame.visible("OCR_DailyShopRewardTitle"):
+        if not frame.visible("OCR_DailyShopRewardTitle"):
             return False
-        if frame.click(frame.box("OCR_DailyShopRewardClose")):
-            evidence["奖励弹窗"] = True
+        frame.click(frame.box("OCR_DailyShopRewardClose"))
         return True
     def _close_notice(self, frame, *, sold_out_only=False):
         words = frame.words("Notice")
@@ -466,29 +458,20 @@ class _DailyShopRun:
             return None
         return confirm if selected == quantity else None
 
-    def _confirm_purchase(self, currency, name, remaining, quantity, unit_price, balance, *, retry_entry=None):
+    def _confirm_purchase(self, currency, name, remaining, quantity, unit_price, *, retry_entry=None):
         adjusted = False
         missing_since = None
-        stalled_since = None
         last_net_check = float("-inf")
         retry_after = time.monotonic() + 2.5
         for frame in _frames(self.screen, 8):
             now = frame.frame.captured_at
             if not frame.purchase_dialog:
-                stalled_since = None
                 if self._close_notice(frame):
                     return False
                 if retry_entry is not None and now >= retry_after:
                     box = retry_entry(frame.frame)
                     if box is not None:
-                        self.screen.dispatch_box(
-                            frame.frame,
-                            box,
-                            reverify=lambda fresh: (
-                                None if _ShopFrame(self.screen, fresh).purchase_dialog else retry_entry(fresh)
-                            ),
-                            refresh=True,
-                        )
+                        self.screen.dispatch_box(frame.frame, box, reverify=retry_entry)
                         retry_entry = None
                         continue
                 if missing_since is None:
@@ -503,159 +486,65 @@ class _DailyShopRun:
                 continue
             retry_entry = None
             missing_since = None
-            if (confirm := self._confirm_button(frame, name, remaining)) is None:
-                if stalled_since is None:
-                    stalled_since = now
-                elif now - stalled_since >= 1.5 and now - last_net_check >= 1.5:
-                    last_net_check = now
-                    if frame.network_popup:
-                        self._recover(frame)
-                        return None
-                continue
-            selection = self._paid_selection(frame, confirm, currency, remaining, unit_price, quantity)
-            if selection is None:
-                continue
-            selected, total = selection
-            def reverify(raw, adjust=None):
-                return self._recheck_purchase(raw, name, remaining, currency=currency,
+            def button(check, adjust):
+                return self._recheck_purchase(check, name, remaining, currency=currency,
                                               unit_price=unit_price, quantity=quantity, adjust=adjust)
 
-            if selected != quantity:
-                if not adjusted and selected == 1:
-                    control = "最多" if quantity == total else "+1"
-                    box = frame.word_box("QuantityControls", control)
-                    if box is not None:
-                        outcome = self.screen.dispatch_box(
-                            frame.frame, box, reverify=lambda raw: reverify(raw, control),
-                        )
-                        if outcome is ActionOutcome.DEFERRED:
-                            return None
-                        adjusted = True
-                        stalled_since = None
+            controls = (None,) if adjusted or quantity == 1 else (None, "最多", "+1")
+            for adjust in controls:
+                box = button(frame.frame, adjust)
+                if box is not None:
+                    break
+            else:
                 continue
-            outcome = self.screen.dispatch_box(frame.frame, confirm, reverify=reverify)
+            outcome = self.screen.dispatch_box(
+                frame.frame, box, reverify=lambda raw: button(raw, adjust),
+            )
             if outcome is ActionOutcome.DEFERRED:
                 return None
-            self.pending = PendingOperation(
-                "日常商店购买", name, currency, quantity, quantity * unit_price,
-                before={"余额": balance, "剩余次数": remaining}, phase="等待余额与限购核对",
-            )
+            if adjust:
+                adjusted = True
+                continue
+            self.awaiting_result = True
             return True
-    def _check_quota_outcome(self, frame, tab, row, limit, outcome, deadline):
-        name = self.pending.target
-        if outcome == 0:
-            frame, card, pages = self._find_card(frame, tab, name, row, limit, deadline=deadline)
-        else:
-            card, pages = _card(frame, name, row, limit), 0
-        if card is None:
-            return frame, False, pages
-        self.pending.evidence["最新剩余次数"] = card[0]
-        return frame, card[0] == outcome, pages
-
     def _wait_free_result(self, tab, row, limit):
-        pending = self.pending
-        missing_card = False
-        missing_since = None
-        stalled_since = None
-        last_net_check = float("-inf")
+        confirmed = False
         deadline = time.monotonic() + 8.0
         for frame in _frames(self.screen, 8.0):
-            now = frame.frame.captured_at
-            feedback_seen = pending.status is not OperationStatus.UNCERTAIN or pending.evidence.get("奖励弹窗")
             if frame.purchase_dialog:
-                missing_card = False
-                missing_since = None
-                if not feedback_seen and pending.phase == "等待免费商品反馈":
-                    # 已看到购买窗，入口仅打开弹窗，尚无未决领取。
-                    self.pending = None
-                    confirm = self._confirm_button(frame, DAILY_FREE, 1)
+                if not confirmed:
+                    confirm = self._recheck_purchase(frame.frame, DAILY_FREE, 1)
                     if confirm is not None:
                         outcome = self.screen.dispatch_box(
                             frame.frame, confirm,
                             reverify=lambda raw: self._recheck_purchase(raw, DAILY_FREE, 1),
                         )
-                        if outcome is not ActionOutcome.DEFERRED:
-                            self.pending = pending
-                            pending.phase = "等待免费商品限购核对"
-                            stalled_since = None
-                        else:
+                        if outcome is ActionOutcome.DEFERRED:
                             return None
-                        continue
-                if stalled_since is None:
-                    stalled_since = now
-                elif now - stalled_since >= 1.5 and now - last_net_check >= 1.5:
-                    last_net_check = now
-                    if frame.network_popup:
-                        return None
+                        confirmed = True
             elif self._close_reward(frame):
-                missing_card = False
-                missing_since = None
-                stalled_since = None
-                continue
+                confirmed = True
             elif frame.active(tab):
-                self.net_guard.mark_progress()
-                missing_since = None
                 card = _card(frame, DAILY_FREE, row, limit)
-                pages = 0
-                if card is None and missing_card:
-                    frame, card, pages = self._find_card(frame, tab, DAILY_FREE, row, limit, deadline=deadline)
-                    if frame is None:
-                        missing_card = False
-                        continue
-                missing_card = card is None
-                if card is not None:
-                    pending.evidence["最新剩余次数"] = card[0]
-                    if card[0] == 0 and self.pending is not None:
-                        if pending.status is OperationStatus.UNCERTAIN:
-                            pending.status = OperationStatus.CONFIRMED
-                        return frame, pages
-                if stalled_since is None:
-                    stalled_since = now
-                elif now - stalled_since >= 2.0 and now - last_net_check >= 1.5:
-                    last_net_check = now
-                    if frame.network_popup:
-                        return None
-            elif not feedback_seen and self._close_notice(frame, sold_out_only=True):
-                missing_since = None
-                stalled_since = None
-                pending.status = OperationStatus.NOT_EXECUTED
-            else:
-                stalled_since = None
-                if missing_since is None:
-                    missing_since = now
-                elif now - missing_since >= 1.0 and now - last_net_check >= 1.5:
-                    last_net_check = now
-                    if frame.network_popup:
-                        return None
-    def _wait_paid_result(self, tab, currency, expected, row, limit, outcome):
-        deadline = time.monotonic() + 8.0
-        missing_since = None
-        last_net_check = float("-inf")
+                fresh, pages = frame, 0
+                if card is None:
+                    fresh, card, pages = self._find_card(frame, tab, DAILY_FREE, row, limit, deadline=deadline)
+                if card is not None and card[0] == 0:
+                    return fresh, pages
+            elif self._close_notice(frame, sold_out_only=True):
+                confirmed = True
+            elif frame.network_popup:
+                return None
+
+    def _wait_paid_result(self, tab, currency, expected):
         for frame in _frames(self.screen, 8.0):
-            now = frame.frame.captured_at
-            if frame.purchase_dialog or not frame.active(tab):
-                if not frame.purchase_dialog and self._close_reward(frame):
-                    missing_since = None
-                    continue
-                if missing_since is None:
-                    missing_since = now
-                elif now - missing_since >= 1.0 and now - last_net_check >= 1.5:
-                    last_net_check = now
-                    if frame.network_popup:
-                        break
+            if frame.purchase_dialog or self._close_reward(frame):
                 continue
-            missing_since = None
-            if expected is None:
+            if frame.active(tab) and (expected is None or frame.balance(currency) == expected):
                 return frame
-            balance = frame.balance(currency)
-            if balance is not None:
-                self.pending.evidence["最新余额"] = balance
-            if balance == expected:
-                frame, matched, _ = self._check_quota_outcome(frame, tab, row, limit, outcome, deadline)
-                if frame is None or frame.balance(currency) != expected:
-                    break
-                if matched:
-                    return frame
+            if frame.network_popup:
+                return None
+
     def _back_to_home(self):
         back_clicks = 0
         last_back_at = float("-inf")

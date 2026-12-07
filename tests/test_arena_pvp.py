@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from arena_pvp_action import ArenaPvpOptions, ArenaPvpSession
 from battle_common import BattleError, BattleStopped
 from agent_common import KEY_BACK
-from weak_net import ActionOutcome, OperationStatus, PendingOperation, RecoveryStatus
+from weak_net import ActionOutcome, RecoveryStatus
 
 
 PLAYER_LIST = "ArenaPvpPlayerList"
@@ -208,11 +208,9 @@ class ArenaPvpSessionTests(unittest.TestCase):
 
     def test_return_home_leaves_unverified_operation_untouched(self):
         session = self.session([])
-        operation = PendingOperation("开战", target=START)
-        session.pending = operation
+        session.set_phase("launch")
 
         self.assertFalse(session.return_home())
-        self.assertIs(session.pending, operation)
         self.controller.post_screencap.assert_not_called()
         self.controller.post_click_key.assert_not_called()
         self.assert_clicks()
@@ -232,6 +230,7 @@ class ArenaPvpSessionTests(unittest.TestCase):
     def test_friendship_shortage_ocr_runs_only_after_launch_or_purchase(self):
         for phase in ("prepare", "equip", "field", "launch", "purchase"):
             with self.subTest(phase=phase):
+                self.controller.post_click.reset_mock()
                 session = self.session([(SHORTAGE, FLAG_CANCEL)])
                 session.set_phase(phase)
                 self.context.run_recognition.reset_mock()
@@ -239,9 +238,7 @@ class ArenaPvpSessionTests(unittest.TestCase):
                 if phase in ("launch", "purchase"):
                     with self.assertRaisesRegex(BattleStopped, "友情点不足"):
                         session.handle_popup(frame)
-                    checks = [entry.args[0] for entry in self.context.run_recognition.call_args_list]
-                    for node in (FLAG_LIMIT, FLAG_OFFER, EQUIP):
-                        self.assertLess(checks.index(node), checks.index(SHORTAGE))
+                    self.assert_clicks(FLAG_CANCEL)
                 else:
                     self.assertFalse(session.handle_popup(frame))
                     checks = [entry.args[0] for entry in self.context.run_recognition.call_args_list]
@@ -290,7 +287,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
             session.play()
         self.assert_clicks(OPPONENT, CHALLENGE, START, AUTO_OFF, CONFIRM)
         self.assertEqual(session.completed, 1)
-        self.assertIsNone(session.pending)
         self.assertNotIn(ARENA_TITLE, [entry.args[0] for entry in self.context.run_recognition.call_args_list])
         reset.assert_called_once_with()
         self.assertTrue(any(entry.kwargs["battle_ending"] and entry.args[0] is not None for entry in step.call_args_list))
@@ -348,7 +344,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assert_clicks(OPPONENT, CHALLENGE, START, CONFIRM, OPPONENT, CHALLENGE, START, CONFIRM, FREE)
         self.assertEqual((session.completed, session.refreshes, session.losses), (2, 1, 0))
         self.assertFalse(session.loss_refresh_pending)
-        self.assertIsNone(session.pending)
 
     def test_existing_cooldown_prevents_free_refresh(self):
         session = self.session([(PLAYER_LIST, FREE, COOLDOWN)], max_runs=2)
@@ -371,7 +366,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assert_clicks(OPPONENT, CHALLENGE, START, FLAG_BUY, EQUIP_CONTINUE, CONFIRM)
         self.assertTrue(session.purchase_sent)
         self.assertEqual(session.completed, 1)
-        self.assertIsNone(session.pending)
         check = next(entry for entry in self.context.run_recognition.call_args_list if entry.args[0] == FRIENDSHIP)
         self.assertEqual(check.args[2][FRIENDSHIP]["recognition"]["param"]["roi"], list(BOXES[FLAG_BUY]))
 
@@ -390,7 +384,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
                     session.play()
                 self.assert_clicks(OPPONENT, CHALLENGE, START, FLAG_CANCEL)
                 self.assertFalse(session.purchase_sent)
-                self.assertIsNone(session.pending)
                 self.assertTrue(session.can_return_home)
 
     def test_second_flag_offer_stops_after_one_successful_purchase(self):
@@ -403,7 +396,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
             session.play()
         self.assert_clicks(OPPONENT, CHALLENGE, START, FLAG_BUY, CONFIRM, OPPONENT, CHALLENGE, START, FLAG_CANCEL)
         self.assertEqual(session.completed, 1)
-        self.assertIsNone(session.pending)
 
     def test_recovery_home_reserves_unverified_launch_without_replay(self):
         self.recover.return_value = RecoveryStatus.RETURNED_HOME
@@ -414,7 +406,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.recover.assert_called_once()
         self.assertTrue(session.home_confirmed)
         self.assertEqual((session.completed, session.uncertain_runs), (0, 1))
-        self.assertIsNone(session.pending)
 
     def test_recovery_home_reenters_if_run_budget_remains(self):
         self.recover.return_value = RecoveryStatus.RETURNED_HOME
@@ -438,7 +429,7 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.recover.assert_called_once()
         self.assertTrue(session.home_confirmed)
         self.assertEqual(session.uncertain_runs, 1)
-        self.assertEqual((session.pending.kind, session.pending.status), ("购旗", OperationStatus.UNCERTAIN))
+        self.assertEqual(session.phase, "purchase")
         self.assertFalse(session.can_return_home)
         self.assertFalse(session.return_home())
 
@@ -453,25 +444,19 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assert_clicks(FREE)
         self.recover.assert_called_once()
         self.assertEqual((session.refreshes, session.losses), (1, 2))
-        self.assertEqual((session.pending.kind, session.pending.status), ("免费刷新", OperationStatus.UNCERTAIN))
-        self.assertFalse(session.can_return_home)
+        self.assertEqual(session.phase, "refresh")
+        self.assertFalse(session.return_home())
 
-    def test_continuously_slow_outcome_ocr_uses_lightweight_reverification(self):
+    def test_slow_outcome_ocr_confirms_on_the_recognized_frame(self):
         result = {OUTCOME: "VICTORY", CONFIRM: ""}
-        scenes = [*SELECT_OPPONENT, result, result, *SELECT_OPPONENT, result, result, (PLAYER_LIST,)]
-        session = self.session(scenes, max_runs=2)
+        session = self.session([result])
+        session.set_phase("field")
         self.slow_recognition(OUTCOME)
-        with self.assertRaisesRegex(BattleStopped, "已达场次上限"):
-            session.play()
-        self.assert_clicks(OPPONENT, CHALLENGE, START, CONFIRM, OPPONENT, CHALLENGE, START, CONFIRM)
-        self.assertEqual(session.completed, 2)
-        self.assertEqual(self.controller.post_screencap.call_count, len(scenes))
-        outcome_images = [entry.args[1] for entry in self.context.run_recognition.call_args_list
-                          if entry.args[0] == OUTCOME]
-        confirm_images = [entry.args[1] for entry in self.context.run_recognition.call_args_list
-                          if entry.args[0] == CONFIRM]
-        self.assertEqual(len(confirm_images), 4)
-        self.assertTrue(all(all(image is not old for old in outcome_images) for image in confirm_images[1::2]))
+        self.assertTrue(session.settle(session.frame()))
+        self.assert_clicks(CONFIRM)
+        self.assertEqual(session.completed, 1)
+        self.controller.post_screencap.assert_called_once()
+
 
     def test_fresh_transition_frame_cannot_bypass_settlement_cooldown(self):
         result = {OUTCOME: "VICTORY", CONFIRM: ""}
@@ -495,28 +480,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assertEqual(session.completed, 1)
         self.assertEqual(self.controller.post_screencap.call_count, 2)
 
-    def test_stale_settlement_defers_when_scene_changes_but_confirm_still_matches(self):
-        result = {OUTCOME: "VICTORY", CONFIRM: ""}
-        for anchor in (PLAYER_LIST, "OCR_SideStorySkip"):
-            with self.subTest(anchor=anchor):
-                session = self.session([result, (anchor, CONFIRM)])
-                session.set_phase("field")
-                self.slow_recognition(OUTCOME)
-                self.assertTrue(session.settle(session.frame()))
-                self.assert_clicks()
-                self.assertEqual((session.phase, session.completed), ("field", 0))
-                self.assertFalse(session.result_exit_sent)
-                self.assertEqual(session.ui_clicks, {})
-
-    def test_stale_navigation_defers_when_arena_story_replaces_tab(self):
-        session = self.session([(ARENA_TITLE, PLAYER_SWITCH), (PLAYER_SWITCH, "OCR_SideStorySkip")])
-        self.slow_recognition(ARENA_TITLE)
-        session.navigate(session.frame())
-        self.assert_clicks()
-        self.assertIsNone(session.navigation_click)
-        self.assertEqual(session.ui_clicks, {})
-        self.assertEqual(self.controller.post_screencap.call_count, 2)
-
     def test_stale_free_refresh_defers_without_exhausting_budget(self):
         free_list = (PLAYER_LIST, FREE)
         for changed in ((PLAYER_LIST,), (*free_list, COOLDOWN), (*free_list, RANK)):
@@ -527,7 +490,6 @@ class ArenaPvpSessionTests(unittest.TestCase):
                 self.slow_recognition(FREE)
                 session.play_from_list(session.frame())
                 self.assert_clicks()
-                self.assertIsNone(session.pending)
                 self.assertTrue(session.loss_refresh_pending)
                 self.assertEqual((session.phase, session.refreshes, session.refresh_pending_until), ("list", 0, 0))
 
@@ -537,29 +499,17 @@ class ArenaPvpSessionTests(unittest.TestCase):
             with self.subTest(changed=changed):
                 session = self.session([offer, changed])
                 session.set_phase("launch")
-                launch = PendingOperation("开战", target=START)
-                session.pending = launch
                 self.slow_recognition(FRIENDSHIP)
                 self.assertTrue(session.handle_popup(session.frame()))
                 if changed == offer:
                     self.assert_clicks(FLAG_BUY)
-                    self.assertEqual((session.phase, session.pending.kind), ("purchase", "购旗"))
+                    self.assertEqual(session.phase, "purchase")
                     self.assertTrue(session.purchase_sent)
                 else:
                     self.assert_clicks()
-                    self.assertIs(session.pending, launch)
                     self.assertEqual(session.phase, "launch")
                     self.assertFalse(session.purchase_sent)
 
-    def test_stale_start_defers_when_flag_dialog_covers_the_button(self):
-        session = self.session([(START,), (START, FLAG_OFFER), "stop"])
-        session.set_phase("prepare")
-        self.slow_recognition(START)
-        with self.assertRaisesRegex(BattleError, "任务已停止"):
-            session.play()
-        self.assert_clicks()
-        self.assertEqual(session.phase, "prepare")
-        self.assertIsNone(session.pending)
 
     def test_dispatch_uses_original_box_at_age_limit_and_new_box_after_it(self):
         for age in (0.8, 0.81):
@@ -584,39 +534,20 @@ class ArenaPvpSessionTests(unittest.TestCase):
                     self.assertEqual(self.controller.post_screencap.call_count, 2)
                     self.controller.post_click.assert_called_once_with(130, 15)
 
-    def test_return_home_deferred_popup_close_does_not_press_back(self):
-        session = self.session([(RANK, RANK_CLOSE), (RANK,), ("HomeFlag",)])
+    def test_slow_rank_popup_close_uses_recognized_frame(self):
+        session = self.session([(RANK, RANK_CLOSE), ("HomeFlag",)])
         self.slow_recognition(RANK)
         self.assertTrue(session.return_home())
-        self.assert_clicks()
+        self.assert_clicks(RANK_CLOSE)
         self.controller.post_click_key.assert_not_called()
-        self.assertEqual(self.controller.post_screencap.call_count, 3)
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
 
-    def test_return_home_stale_key_checks_the_current_layer(self):
-        for updated in (("HomeFlag",), (START,), (START, RANK)):
-            with self.subTest(updated=updated):
-                self.controller.reset_mock()
-                session = self.session([(START,), updated, ("HomeFlag",)])
-                self.slow_recognition(START)
-                self.assertTrue(session.return_home())
-                expected = [call(KEY_BACK)] if updated == (START,) else []
-                self.assertEqual(self.controller.post_click_key.call_args_list, expected)
-                self.assertEqual(self.controller.post_screencap.call_count, 3)
-
-    def test_stale_auto_battle_does_not_consume_attempt_on_scene_change(self):
-        field = (FIELD, AUTO_OFF)
-        session = self.session([field, field, (PLAYER_LIST, AUTO_OFF), field, field, field])
-        session.set_phase("field")
-        session.step_auto_battle(session.frame(), battle_ready=True)
-        self.advance_clock(0.2)
-        self.slow_recognition(AUTO_OFF)
-        session.step_auto_battle(session.frame(), battle_ready=True)
-        self.assert_clicks()
-        self.assertEqual(session.auto_battle._attempts, 0)
-        session.step_auto_battle(session.frame(), battle_ready=True)
-        session.step_auto_battle(session.frame(), battle_ready=True)
-        self.assert_clicks(AUTO_OFF)
-        self.assertEqual(session.auto_battle._attempts, 1)
+    def test_slow_back_uses_one_input_before_home(self):
+        session = self.session([(START,), ("HomeFlag",)])
+        self.slow_recognition(START)
+        self.assertTrue(session.return_home())
+        self.controller.post_click_key.assert_called_once_with(KEY_BACK)
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
 
     def test_navigate_enters_normal_arena_when_entry_selection_has_arena_title(self):
         session = self.session(
@@ -638,13 +569,12 @@ class ArenaPvpSessionTests(unittest.TestCase):
         self.assertEqual(checked_nodes.count(PLAYER_SWITCH), 1)
         self.assertNotIn(NORMAL_ENTRY, checked_nodes)
 
-    def test_stale_normal_entry_defers_when_player_switch_appears(self):
-        session = self.session([(ARENA_TITLE, NORMAL_ENTRY), (ARENA_TITLE, PLAYER_SWITCH, NORMAL_ENTRY)])
+    def test_slow_normal_entry_uses_recognized_frame(self):
+        session = self.session([(ARENA_TITLE, NORMAL_ENTRY)])
         self.slow_recognition(ARENA_TITLE)
         session.navigate(session.frame())
-        self.assert_clicks()
-        self.assertIsNone(session.navigation_click)
-        self.assertEqual(self.controller.post_screencap.call_count, 2)
+        self.assert_clicks(NORMAL_ENTRY)
+        self.controller.post_screencap.assert_called_once()
 
     def test_settlement_recovers_player_list_from_non_player_arena_tab(self):
         result = {OUTCOME: "Victory", CONFIRM: ""}

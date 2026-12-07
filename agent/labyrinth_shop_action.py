@@ -9,7 +9,7 @@ from maa.custom_action import CustomAction
 from auto_battle import AutoBattleGuard
 from agent_common import _ControllerActionFailed, _parse_param
 from network_recovery import NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetGuard, _NetRecoveryFailed
-from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
+from weak_net import ActionOutcome, FrameSession
 
 
 class Frame:
@@ -125,7 +125,7 @@ class LabyrinthShop(CustomAction):
         self.auto_battle = AutoBattleGuard(
             cooldown=0.8, stability_box=(1656, 18, 70, 62), confirm_on_motion=True,
         )
-        self.pending = None
+        self.awaiting_purchase = False
         self.teleport_landed = False
         self.pre_teleport_crop = None
         self.last_net_check = 0.0
@@ -141,8 +141,7 @@ class LabyrinthShop(CustomAction):
         except (_ControllerActionFailed, _NetRecoveryFailed) as error:
             self.fail(str(error))
         finally:
-            if self.pending is not None:
-                print(self.pending.log())
+            if self.awaiting_purchase:
                 home = False
             else:
                 try:
@@ -168,7 +167,7 @@ class LabyrinthShop(CustomAction):
 
     def _handle_network_popup(self, f):
         """零正常热路径开销的网络弹窗兜底：仅在主态失配且距上次探测 >= 1.5s 时调用；超限即明确失败停止。"""
-        if self.pending is not None:
+        if self.awaiting_purchase:
             return None
         now = time.monotonic()
         if now - self.last_net_check < 1.5:
@@ -658,11 +657,6 @@ class LabyrinthShop(CustomAction):
         if amounts == {price} and not frame.box('OCR_LabPurchaseWarning'):
             return confirm
 
-    @staticmethod
-    def _purchase_cancel(frame):
-        if frame.buy_title() and not frame.box('OCR_LabPurchaseWarning'):
-            return frame.dialog_cancel()
-
     def purchase(self, frame, button, name, price, balance):
         active_button = button
 
@@ -673,7 +667,7 @@ class LabyrinthShop(CustomAction):
                 active_button = box
             return box
 
-        if self.pending is not None or frame.box('OCR_LabPurchaseWarning'):
+        if self.awaiting_purchase or frame.box('OCR_LabPurchaseWarning'):
             self.fail('存在未决购买或异常弹窗')
             return None
         outcome = frame.dispatch_box(button, recheck_row)
@@ -681,7 +675,6 @@ class LabyrinthShop(CustomAction):
             self.fail(f'当前画面无法复核商品 {name}')
             return None
         clicked_at = time.monotonic()
-        confirmed = False
         retried_click = outcome is ActionOutcome.UNCERTAIN
         for f in frames(self, 6.0):
             if f.buy_title():
@@ -690,20 +683,16 @@ class LabyrinthShop(CustomAction):
                     continue
                 confirm = self._purchase_confirm(f, name, price)
                 if not confirm:
-                    cancel = self._purchase_cancel(f)
-                    if cancel:
-                        f.dispatch_box(cancel, self._purchase_cancel)
+                    cancel = f.dialog_cancel()
+                    if cancel and not f.box('OCR_LabPurchaseWarning'):
+                        f.screen.dispatch_box(f.frame, cancel, max_age=None)
                     self.fail(f'购买弹窗内容与目标不符或无法核实（期望={name}/{price}）')
                     return None
                 outcome = f.dispatch_box(confirm, lambda fresh: self._purchase_confirm(fresh, name, price))
                 if outcome is ActionOutcome.DEFERRED:
                     self.fail(f'当前画面无法复核购买确认 {name}')
                     return None
-                self.pending = PendingOperation('迷宫商店购买', name, '金币', 1, price, balance,
-                                                phase='等待扣款与售罄核对')
-                if outcome is ActionOutcome.UNCERTAIN:
-                    self.pending.evidence['发送失败'] = '购买确认发送结果未知'
-                confirmed = True
+                self.awaiting_purchase = True
                 break
             # 弱网兜底：1.8s 后仍未弹确认框时先查网络弹窗；严禁复用旧坐标补点，须在新帧重新完整匹配同一商品行。
             if not retried_click and f.captured_at - clicked_at >= 1.8:
@@ -719,7 +708,7 @@ class LabyrinthShop(CustomAction):
                         continue
                     clicked_at = time.monotonic()
                     retried_click = True
-        if not confirmed:
+        else:
             self.fail('购买确认弹窗未出现')
             return None
         # 游戏内重试可能重放购买请求，待对账时保留当前弹窗与交易证据。
@@ -728,13 +717,9 @@ class LabyrinthShop(CustomAction):
         for f in frames(self, 9.0):
             if f.shop_title() and not f.buy_title():
                 after = f.balance()
-                self.pending.evidence['最新余额'] = after
                 if after is not None and balance - after == price:
-                    sold = self._row_sold(f, active_button)
-                    self.pending.evidence['售罄'] = sold
-                    if sold:
-                        self.pending.status = OperationStatus.CONFIRMED
-                        self.pending = None
+                    if self._row_sold(f, active_button):
+                        self.awaiting_purchase = False
                         f.screen.net.mark_progress()
                         self.count += 1
                         print(f'[LabyrinthShop] 已购买 {name}，单价 {price}，金币 {balance} → {after}')
@@ -761,7 +746,6 @@ class LabyrinthShop(CustomAction):
             warning = result and result.hit
         if not warning:
             return False
-        self.pending.evidence['界面'] = '提示断线或余额不足'
         self.fail('购买后出现异常提示，保留未决交易')
         return True
 

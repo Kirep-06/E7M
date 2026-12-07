@@ -6,11 +6,11 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent_common import (
-    KEY_BACK, _ControllerActionFailed, _dispatch_point, _parse_param, _recognition_box, _sent, safe_return_home,
+    KEY_BACK, _ControllerActionFailed, _parse_param, _recognition_box, _sent, safe_return_home,
 )
 from auto_battle import AutoBattleGuard
 from network_recovery import _NeedReenterHome, _NetRecoveryFailed, _observe_network_popup
-from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation
+from weak_net import ActionOutcome, FrameSession
 
 
 # NPC 列表页固定选位（ROI [459,265,461,141] 的中心），不识别直接点
@@ -59,7 +59,7 @@ class ArenaCore(CustomAction):
         self._net_guard = self.screen.net
         self._next_popup_probe = float("-inf")
         self._bought = False
-        self.pending = None
+        self.awaiting = None
         done = 0
         succeeded = controller_failed = False
         try:
@@ -85,11 +85,11 @@ class ArenaCore(CustomAction):
                     elif result != "ready":
                         return False
                 except _NeedReenterHome:
-                    if self.pending is not None or self._net_guard.budget.exhausted:
+                    if self.awaiting is not None or self._net_guard.budget.exhausted:
                         return False
                     if not self._reenter_npc_arena():
                         return False
-            if self.pending is not None or context.tasker.stopping:
+            if self.awaiting is not None or context.tasker.stopping:
                 return False
             print(f"[Arena] 完成，共进行 {done} 场")
             succeeded = self._back_to_home()
@@ -99,8 +99,6 @@ class ArenaCore(CustomAction):
             print(f"[Arena] 动作或网络恢复失败：{exc}")
             return False
         finally:
-            if self.pending is not None:
-                print(self.pending.log())
             if not succeeded and not controller_failed and not context.tasker.stopping:
                 safe_return_home(context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"))
 
@@ -129,7 +127,7 @@ class ArenaCore(CustomAction):
         )
 
     def _recover(self, frame, evidence=None, **kwargs):
-        if self.pending is not None:
+        if self.awaiting is not None:
             raise _NetRecoveryFailed("未决消耗动作只能观察与核对")
         if evidence is not None and evidence.frame is not frame:
             evidence = None
@@ -144,7 +142,7 @@ class ArenaCore(CustomAction):
 
     def _pending_network(self, frame, *, check_title=False):
         if self._probe_popup(frame):
-            self.pending.evidence["断线"] = True
+            self.disconnected = True
             return True
         if self._visible(frame, "HomeFlag") or (check_title and any(
             self._visible(frame, node) for node in (
@@ -176,7 +174,7 @@ class ArenaCore(CustomAction):
                 result = failed
             finally:
                 self.screen.deadline = None
-            if (not expired or result != failed or self.pending is not None or attempt or self._unknown_since is None
+            if (not expired or result != failed or self.awaiting is not None or attempt or self._unknown_since is None
                     or self.screen.clock() - self._unknown_since < 4.0):
                 return result
             if not self._recover(self.screen.capture(), force=True):
@@ -201,35 +199,17 @@ class ArenaCore(CustomAction):
                     return int(match[1] or match[2])
         return None
 
-    def _send(self, frame, kind, node, box, *, before=None):
-        if self.pending is not None:
-            raise _ControllerActionFailed("前一项消耗动作仍未决")
+    def _send(self, frame, kind, box):
+        if self.awaiting is not None:
+            return False
         if kind == "购旗":
-            reverify = self._recheck_flag_offer
-        elif kind == "发起挑战":
-            def reverify(check):
-                if self._visible(check, "Find_NpcSwitch"):
-                    return _recognition_box(self.screen.recognize(check, node))
+            outcome = self.screen.dispatch_box(frame, box, reverify=self._recheck_flag_offer)
         else:
-            def reverify(check):
-                latest, target = self._prepare_button(check)
-                if latest == node and not any(self._visible(check, blocker) for blocker in (
-                    "HomeFlag", "Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag",
-                )):
-                    return target
-
-        outcome = self.screen.dispatch_box(frame, box, reverify=reverify)
+            outcome = self.screen.dispatch_box(frame, box, max_age=None)
         if outcome is ActionOutcome.DEFERRED:
             return False
-        self.pending = PendingOperation(kind, target=node, currency="友情点数" if kind == "购旗" else "旗帜",
-                                        quantity=5 if kind == "购旗" else 1,
-                                        price=100 if kind == "购旗" else 0,
-                                        before=before, phase="发送确认")
-        if outcome is ActionOutcome.UNCERTAIN:
-            self.pending.evidence["发送失败"] = "控制器发送结果未知"
-            if kind != "购旗":
-                raise _ControllerActionFailed("控制器发送结果未知")
-        self.pending.phase = "等待画面核对"
+        self.awaiting = kind
+        self.disconnected = False
         return True
 
     def _recheck_flag_offer(self, frame):
@@ -241,12 +221,6 @@ class ArenaCore(CustomAction):
             return None
         return _recognition_box(self.screen.recognize(frame, "Find_BuyFlagBtn"))
 
-    def _resolve(self, status, evidence):
-        if self.pending is not None:
-            self.pending.status = status
-            self.pending.evidence["结果"] = evidence
-            self.pending = None
-
     def _reenter_npc_arena(self):
         for frame in self._frames(30, 0.25):
             if self._on_list_page(frame) or self._prepare_button(frame)[0]:
@@ -254,10 +228,7 @@ class ArenaCore(CustomAction):
             for node in ("Find_RankClose", "Find_NpcSwitch", "Find_NormalArenaEntry", "Find_ArenaIcon"):
                 if node == "Find_ArenaIcon" and not self._visible(frame, "HomeFlag"):
                     continue
-                if _sent(self.screen.dispatch_node(
-                    frame, node, allowed=(lambda check: self._visible(check, "HomeFlag"))
-                    if node == "Find_ArenaIcon" else None,
-                )):
+                if _sent(self.screen.dispatch_node(frame, node)):
                     break
             else:
                 self._recover(frame)
@@ -308,18 +279,15 @@ class ArenaCore(CustomAction):
             self.screen.deadline = None
 
     def _select_slot(self, frame):
-        point = ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y
-        sent = int(_sent(_dispatch_point(self.screen, frame, point, self._on_list_page)))
+        slot = ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, 0, 0
+        sent = int(_sent(self.screen.dispatch_box(frame, slot, max_age=None)))
         retry_at = time.monotonic() + 0.55 if sent else float("-inf")
         missing_since = None
         for frame in self._frames(2.7, 0.12):
             result = self.screen.recognize(frame, "Find_ArenaConfirmReady")
             if result and result.hit and result.box is not None:
                 if self._visible(frame, "Find_NpcSwitch"):
-                    before = self._flag_count(frame)
-                    if self.screen.context.tasker.stopping:
-                        return False
-                    if self._send(frame, "发起挑战", "Find_ArenaConfirmReady", result.box, before=before):
+                    if self._send(frame, "发起挑战", result.box):
                         return True
                     continue
             on_list = self._on_list_page(frame)
@@ -329,7 +297,7 @@ class ArenaCore(CustomAction):
                 if sent < 2 and frame.captured_at >= retry_at:
                     if self.screen.context.tasker.stopping:
                         return False
-                    if _sent(_dispatch_point(self.screen, frame, point, self._on_list_page)):
+                    if _sent(self.screen.dispatch_box(frame, slot, max_age=None)):
                         sent += 1
                         retry_at = time.monotonic() + 0.55
             else:
@@ -347,11 +315,11 @@ class ArenaCore(CustomAction):
         if self._bought:
             _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
             return "stop"
-        result = self.screen.recognize(frame, "Find_BuyFlagBtn")
-        if not result or not result.hit or result.box is None:
+        box = self._recheck_flag_offer(frame)
+        if box is None:
             return "waiting"
         # 由挑战/出战触发的缺旗弹窗已经表明这次出战被拒绝。
-        return "sent" if self._send(frame, "购旗", "Find_BuyFlagBtn", result.box, before=0) else "deferred"
+        return "sent" if self._send(frame, "购旗", box) else "deferred"
 
     def _one_fight(self):
         return self._business_window(self._poll_fight, "failed")
@@ -376,7 +344,7 @@ class ArenaCore(CustomAction):
         for frame in self._frames(90):
             now = frame.captured_at
 
-            kind = self.pending.kind if self.pending is not None else None
+            kind = self.awaiting
             limited = self._visible(frame, "Find_BuyLimitFlag")
             buy_popup = limited or self._visible(frame, "Find_BuyFlagPopup")
             if buy_popup:
@@ -391,11 +359,11 @@ class ArenaCore(CustomAction):
                         observe_pending(frame)
                     continue
                 stalled_since = None
-                if self.pending is not None and self.pending.evidence.get("断线"):
+                if kind and self.disconnected:
                     return "failed"
                 if kind not in ("发起挑战", "出战") and awaiting != "buy":
                     return "failed"
-                self._resolve(OperationStatus.NOT_EXECUTED, "缺旗弹窗")
+                self.awaiting = None
                 awaiting = "buy"
                 if limited:
                     _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
@@ -414,38 +382,30 @@ class ArenaCore(CustomAction):
                 if self._visible(frame, "Find_SweepResult"):
                     if kind not in ("出战", "购旗"):
                         return "failed"
-                    return self._complete_battle(kind, "扫荡结算", self._settle_battle)
+                    return self._complete_battle(kind, self._settle_battle)
                 if self._visible(frame, "Find_AutoDoneConfirm"):
                     if kind not in ("出战", "购旗"):
                         return "failed"
-                    return self._complete_battle(kind, "自动战斗完成", self._settle_battle)
+                    return self._complete_battle(kind, self._settle_battle)
                 if self._visible(frame, "Find_InBattleIcon"):
                     if kind not in ("出战", "购旗"):
                         return "failed"
-                    return self._complete_battle(kind, "局内图标", self._fight_real)
+                    return self._complete_battle(kind, self._fight_real)
                 if (kind in (None, "出战") and self._visible(frame, "Find_EquipTipConfirm")
                         and not self._network_popup(frame)
-                        and _sent(self.screen.dispatch_node(frame, "Find_EquipTipConfirm",
-                                                            allowed=lambda check: not self._network_popup(check)))):
+                        and _sent(self.screen.dispatch_node(frame, "Find_EquipTipConfirm"))):
                     purchase_ready = 0
                     self._unknown_since = None
                     stalled_since = None
                     continue
 
             node, box = self._prepare_button(frame)
-            if kind in ("发起挑战", "出战") and self.pending.evidence.get("断线"):
-                if (node or self._on_list_page(frame)) and "恢复后旗帜" not in self.pending.evidence:
-                    flags = self._flag_count(frame)
-                    if flags is not None:
-                        self.pending.evidence["恢复后旗帜"] = flags
             if kind == "购旗":
                 on_list = self._on_list_page(frame)
                 if node or on_list:
                     self._unknown_since = None
                     flags = self._flag_count(frame)
-                    if flags is not None:
-                        self.pending.evidence["核对旗帜"] = flags
-                    purchase_ready = purchase_ready + 1 if flags == self.pending.quantity else 0
+                    purchase_ready = purchase_ready + 1 if flags == 5 else 0
                     if purchase_ready < 3:
                         if stalled_since is None:
                             stalled_since = now
@@ -454,7 +414,7 @@ class ArenaCore(CustomAction):
                             observe_pending(frame)
                         continue
                     self._bought = True
-                    self._resolve(OperationStatus.CONFIRMED, f"旗帜恢复为 {flags}")
+                    self.awaiting = None
                     stalled_since = None
                     if not node:
                         return "ready"
@@ -462,15 +422,13 @@ class ArenaCore(CustomAction):
                 else:
                     purchase_ready = 0
 
-            if node and (kind == "发起挑战" or (self.pending is None and awaiting == "prepare")):
+            if node and (kind == "发起挑战" or (self.awaiting is None and awaiting == "prepare")):
                 self._net_guard.mark_progress()
                 self._unknown_since = None
                 stalled_since = None
-                cached_before = self.pending.before if kind == "发起挑战" and self.pending is not None else None
-                self._resolve(OperationStatus.CONFIRMED, "已进入准备页")
-                before = cached_before if cached_before is not None else self._flag_count(frame)
+                self.awaiting = None
                 awaiting = "prepare"
-                if self._send(frame, "出战", node, box, before=before):
+                if self._send(frame, "出战", box):
                     self.screen.deadline = self.screen.clock() + (25.0 if node == "Find_BattleStartBtn" else 20.0)
                 continue
 
@@ -480,7 +438,7 @@ class ArenaCore(CustomAction):
                     stalled_since = now
                 elif now - stalled_since >= 2.0 and now - last_net_check >= 1.5:
                     last_net_check = now
-                    if self.pending is not None:
+                    if self.awaiting is not None:
                         if observe_pending(frame):
                             purchase_ready = 0
                     else:
@@ -492,17 +450,17 @@ class ArenaCore(CustomAction):
                 self._unknown_since = now
             elif now - self._unknown_since >= 1.0 and now - last_net_check >= 1.5:
                 last_net_check = now
-                if self.pending is not None:
+                if self.awaiting is not None:
                     if observe_pending(frame):
                         purchase_ready = 0
                 else:
                     self._probe_business_popup(frame)
         return "failed"
 
-    def _complete_battle(self, kind, evidence, settle):
+    def _complete_battle(self, kind, settle):
         if kind == "购旗":
             self._bought = True
-        self._resolve(OperationStatus.CONFIRMED, evidence)
+        self.awaiting = None
         self.screen.deadline = None
         try:
             return "ok" if settle() else "failed"
@@ -539,7 +497,7 @@ class ArenaCore(CustomAction):
             guard.step(
                 frame.image, battle_ready=field, battle_ending=battle_ending,
                 find_off_box=lambda _: off_box(frame),
-                click_box=lambda box: self.screen.dispatch_box(frame, box, reverify=off_box),
+                click_box=lambda box: self.screen.dispatch_box(frame, box, max_age=None),
                 is_stopping=lambda: self.screen.context.tasker.stopping,
                 captured_at=frame.captured_at, clock=self.screen.clock,
             )
@@ -643,17 +601,9 @@ class ArenaCore(CustomAction):
                     continue
 
             if close_box is not None:
-                node = "Find_RankClose" if page == "rank" else "Find_BuyCancelBtn"
-                outcome = self.screen.dispatch_box(
-                    frame, close_box, reverify=lambda check: _recognition_box(self.screen.recognize(check, node))
-                    if page == "rank" or self._exit_page(check) == page else None,
-                )
+                outcome = self.screen.dispatch_box(frame, close_box, max_age=None)
             elif can_back:
-                outcome = self.screen.dispatch_key(
-                    frame, "post_press_key", KEY_BACK,
-                    reverify=lambda check: not self._visible(check, "HomeFlag")
-                    and not self._network_popup(check) and self._exit_page(check) == page,
-                )
+                outcome = self.screen.dispatch_key(frame, "post_press_key", KEY_BACK)
             else:
                 continue
             if not _sent(outcome):

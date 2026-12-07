@@ -14,7 +14,7 @@ from agent_common import KEY_BACK, _ControllerActionFailed
 from daily_collect_action import DailyCollectCore
 from guild_action import GuildCore
 from sanctuary_action import SanctuaryCore
-from weak_net import FrameSession, OperationStatus
+from weak_net import FrameSession
 
 
 class BatchTwoSafetyTests(unittest.TestCase):
@@ -545,10 +545,9 @@ class BatchTwoSafetyTests(unittest.TestCase):
         daily = DailyCollectCore()
 
         self.assertTrue(self.run_daily(daily, "do_free_summon"))
-        self.assertIsNone(daily._summon_pending)
         self.assertEqual(self.controller.post_click.call_args_list, [call(1690, 510), call(160, 360)])
 
-    def test_failed_summon_click_remains_pending(self):
+    def test_failed_summon_click_is_not_repeated(self):
         covenant = {
             "OCR_DailyCovenantTitle": True, "OCR_DailyFreeQuota": True,
             "OCR_DailyFreeSingle": ((1200, 960, 80, 20), "免费"),
@@ -558,7 +557,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         daily = DailyCollectCore()
 
         self.assertFalse(self.run_daily(daily, "do_free_summon"))
-        self.assertIs(daily._summon_pending.status, OperationStatus.UNCERTAIN)
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(1690, 510), call(160, 360), call(1240, 970),
         ])
@@ -574,7 +572,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         daily = DailyCollectCore()
 
         self.assertFalse(self.run_daily(daily, "do_free_summon"))
-        self.assertIs(daily._summon_pending.status, OperationStatus.UNCERTAIN)
         self.assertIs(self.screen, cost)
         self.assertEqual(self.controller.post_click.call_count, 3)
         self.controller.post_click_key.assert_not_called()
@@ -597,10 +594,8 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.context.run_recognition.side_effect = recognize
         daily = DailyCollectCore()
         daily._frames = FrameSession(self.context, _ControllerActionFailed)
-        daily._summon_pending = None
         daily._net_guard = network_recovery._NetGuard()
         self.assertIn("无法复核免费确认", daily._free_summon(self.context)[0])
-        self.assertIsNone(daily._summon_pending)
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(1690, 510), call(160, 360), call(1240, 970),
         ])

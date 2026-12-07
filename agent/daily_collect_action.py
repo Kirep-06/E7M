@@ -11,15 +11,13 @@ from agent_common import (
     KEY_BACK,
     _ControllerActionFailed,
     _dismiss_daily_reward,
-    _dispatch_node,
-    _dispatch_point,
     _parse_param,
     _recognition_box,
     _sent,
     safe_return_home,
 )
 from network_recovery import _NeedReenterHome, _NetRecoveryFailed
-from weak_net import ActionOutcome, PendingOperation
+from weak_net import ActionOutcome
 
 
 @AgentServer.custom_action("daily_collect_core")
@@ -40,7 +38,7 @@ class DailyCollectCore(CustomAction):
 
         self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = self._frames.net
-        self._summon_pending = None
+        self._awaiting_summon = False
         self._summon_dispatch_uncertain = False
         self._summon_cost_prompt = False
         self._summon_exit_ready_at = 0.0
@@ -61,8 +59,7 @@ class DailyCollectCore(CustomAction):
                     try:
                         msg, left_home = collect(context)
                         print(f"[DailyCollect] {name}：{msg}")
-                        if self._summon_pending is not None:
-                            print(self._summon_pending.log())
+                        if self._awaiting_summon:
                             return False
                         if not self._back_to_home(
                             context, back_first=left_home, check_summon_back=check_summon_back,
@@ -71,8 +68,7 @@ class DailyCollectCore(CustomAction):
                             return False
                         break
                     except _NeedReenterHome:
-                        if self._summon_pending is not None:
-                            print(self._summon_pending.log())
+                        if self._awaiting_summon:
                             return False
                         self._net_guard.require_budget()
                         print(f"[DailyCollect] 断线重连已回大厅，重新检查{name}")
@@ -80,12 +76,10 @@ class DailyCollectCore(CustomAction):
             return succeeded
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
             controller_failed = isinstance(exc, _ControllerActionFailed)
-            if self._summon_pending is not None:
-                print(self._summon_pending.log())
             print(f"[DailyCollect] 页面恢复或操作失败：{exc}")
             return False
         finally:
-            unverified_dispatch = self._summon_pending is not None and self._summon_dispatch_uncertain
+            unverified_dispatch = self._awaiting_summon and self._summon_dispatch_uncertain
             if not succeeded and not (controller_failed or unverified_dispatch) and not context.tasker.stopping:
                 if self._summon_cost_prompt:
                     safe_return_home(context, max_steps=0)
@@ -119,10 +113,7 @@ class DailyCollectCore(CustomAction):
 
     def _free_summon(self, context: Context) -> tuple[str, bool]:
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
-        if frame is None or _dispatch_node(
-            self._frames, frame, "OCR_DailySummonEntry",
-            lambda fresh: self._frames.visible(fresh, "Find_DailyHome") and not self._summon_blocked(fresh),
-        ) is ActionOutcome.DEFERRED:
+        if frame is None or self._frames.dispatch_node(frame, "OCR_DailySummonEntry") is ActionOutcome.DEFERRED:
             return "未找到召唤入口", False
 
         before = self._select_covenant_tab(context)
@@ -157,15 +148,12 @@ class DailyCollectCore(CustomAction):
                         if settled and not (free_label or quota):
                             return "检测到付费单抽，跳过", True
                     elif free_label or quota:
-                        box = self._free_summon_box(frame, free, quota)
+                        box = self._recheck_free_summon(frame)
                         if box is not None:
                             outcome = self._frames.dispatch_box(frame, box, reverify=self._recheck_free_summon)
                             if outcome is ActionOutcome.DEFERRED:
                                 return "当前画面无法复核免费单抽，跳过", True
-                            self._summon_pending = PendingOperation(
-                                kind="免费召唤", target=tuple(box), before="已识别免费单抽",
-                                phase="等待召唤结果",
-                            )
+                            self._awaiting_summon = True
                             self._summon_dispatch_uncertain = outcome is ActionOutcome.UNCERTAIN
                             return self._finish_summon(context), True
             else:
@@ -227,9 +215,7 @@ class DailyCollectCore(CustomAction):
                 before = self._summon_panel(frame)
                 if context.tasker.stopping:
                     break
-                if _sent(self._frames.dispatch_box(
-                    frame, result.box, reverify=lambda check: _recognition_box(self._frames.recognize(check, tab)),
-                )):
+                if _sent(self._frames.dispatch_box(frame, result.box, max_age=None)):
                     return before
                 continue
             if self._recover_after_miss(frame, miss_since, expected_node=tab):
@@ -252,7 +238,6 @@ class DailyCollectCore(CustomAction):
 
     def _finish_summon(self, context: Context) -> str:
         miss_since = time.monotonic()
-        operation = self._summon_pending
         deadline = miss_since + 20
         confirmed = False
         in_anim = False
@@ -263,7 +248,8 @@ class DailyCollectCore(CustomAction):
                 self._summon_cost_prompt = True
                 return "出现消耗提示，停止召唤"
             if awaiting_free and self._frames.visible(frame, "OCR_DailyFreeSummonPrompt"):
-                self._summon_pending = None
+                if not self._free_summon_confirm_allowed(frame):
+                    return "无法核实免费确认，停止召唤"
                 box = _recognition_box(self._frames.recognize(frame, "OCR_DailyDialogConfirm"))
                 if box is not None:
                     def reverify(fresh):
@@ -275,7 +261,6 @@ class DailyCollectCore(CustomAction):
                         return "当前画面无法复核免费确认，停止召唤"
                     self._summon_dispatch_uncertain = outcome is ActionOutcome.UNCERTAIN
                     confirmed = True
-                    self._summon_pending = operation
                     miss_since = time.monotonic()
                     continue
             elif (_sent(self._frames.dispatch_node(frame, "OCR_DailySummonSkip"))
@@ -287,7 +272,7 @@ class DailyCollectCore(CustomAction):
                 if (_sent(self._frames.dispatch_node(frame, "OCR_DailySummonResultConfirm"))
                         or _sent(self._frames.dispatch_node(frame, "OCR_DailyDialogConfirm"))):
                     self._summon_exit_ready_at = time.monotonic() + 0.45
-                self._summon_pending = None
+                self._awaiting_summon = False
                 return "已确认召唤结果"
             else:
                 back = self._frames.recognize(frame, "OCR_DailySummonBack")
@@ -295,15 +280,9 @@ class DailyCollectCore(CustomAction):
                         and not self._frames.visible(frame, "OCR_DailyCovenantTab")
                         and not self._frames.visible(frame, "OCR_DailyDialogConfirm")
                         and not self._frames.visible(frame, "OCR_DailySummonResultConfirm")):
-                    def recheck(check):
-                        if not any(self._frames.visible(check, node) for node in (
-                            "OCR_DailyCovenantTab", "OCR_DailyDialogConfirm", "OCR_DailySummonResultConfirm",
-                        )):
-                            return _recognition_box(self._frames.recognize(check, "OCR_DailySummonBack"))
-
-                    if _sent(self._frames.dispatch_box(frame, back.box, reverify=recheck)):
+                    if _sent(self._frames.dispatch_box(frame, back.box, max_age=None)):
                         self._summon_exit_ready_at = time.monotonic() + 0.45
-                        self._summon_pending = None
+                        self._awaiting_summon = False
                         return "已确认召唤结果"
                     continue
 
@@ -311,7 +290,7 @@ class DailyCollectCore(CustomAction):
                         and self._frames.visible(frame, "OCR_DailyCovenantTab")
                         and not self._frames.visible(frame, "OCR_DailyFreeSingle")
                         and not self._frames.visible(frame, "OCR_DailyFreeQuota")):
-                    self._summon_pending = None
+                    self._awaiting_summon = False
                     return "免费单抽已用完"
                 if self._frames.visible(frame, "Find_DailyHome"):
                     return "已回大厅，未检测到召唤结果"
@@ -328,10 +307,7 @@ class DailyCollectCore(CustomAction):
             return "未确认大厅", False
         entry = self._frames.recognize(frame, "OCR_DailyReputationEntry")
         if not entry or not entry.hit:
-            if not _sent(_dispatch_point(self._frames, frame, self.QUICK_MENU, lambda check: (
-                self._frames.visible(check, "Find_DailyHome")
-                and not self._frames.visible(check, "OCR_DailyReputationEntry")
-            ))):
+            if not _sent(self._frames.dispatch_box(frame, (*self.QUICK_MENU, 0, 0), max_age=None)):
                 return "未能复核快捷菜单入口", True
             frame = self._wait_for(context, "OCR_DailyReputationEntry", 3)
             if frame is None:
@@ -339,10 +315,7 @@ class DailyCollectCore(CustomAction):
             entry = self._frames.recognize(frame, "OCR_DailyReputationEntry")
         if not entry or not entry.hit or entry.box is None:
             return "未找到声望/成就入口", True
-        if not _sent(self._frames.dispatch_box(
-            frame, entry.box, dy=-45, min_y=20,
-            reverify=lambda check: _recognition_box(self._frames.recognize(check, "OCR_DailyReputationEntry")),
-        )):
+        if not _sent(self._frames.dispatch_box(frame, entry.box, max_age=None, dy=-45, min_y=20)):
             return "未能复核声望/成就入口", True
 
         page = "OCR_DailyReputationPage"
@@ -356,9 +329,7 @@ class DailyCollectCore(CustomAction):
             if tab is None or context.tasker.stopping:
                 break
             before = self._reputation_panel(frame)
-            if not _sent(_dispatch_point(self._frames, frame, tab, lambda check: (
-                self._frames.visible(check, page) and not self._frames.visible(check, "OCR_DailyRewardPopup")
-            ))):
+            if not _sent(self._frames.dispatch_box(frame, (*tab, 0, 0), max_age=None)):
                 return "未能复核成就页签", True
             frame = self._wait_reputation_tab(context, before, page)
             if frame is None:
@@ -403,13 +374,8 @@ class DailyCollectCore(CustomAction):
             claim = self._frames.recognize(frame, single)
             if not claim or not claim.hit or claim.box is None:
                 break
-            if attempt or not _sent(self._frames.dispatch_node(frame, bulk, allowed=lambda check: (
-                self._frames.visible(check, page) and self._frames.visible(check, single)
-            ))):
-                if not _sent(self._frames.dispatch_box(
-                    frame, claim.box, reverify=lambda check: _recognition_box(self._frames.recognize(check, single))
-                    if self._frames.visible(check, page) else None,
-                )):
+            if attempt or not _sent(self._frames.dispatch_node(frame, bulk)):
+                if not _sent(self._frames.dispatch_box(frame, claim.box, max_age=None)):
                     break
             frame = self._finish_rewards(context, page, single)
             if frame is None:
@@ -421,9 +387,7 @@ class DailyCollectCore(CustomAction):
         frame = self._wait_for(context, "Find_DailyHome", 3.5)
         if frame is None:
             return "未确认大厅", False
-        if not _sent(_dispatch_point(
-            self._frames, frame, self.MAIL_ICON, lambda check: self._frames.visible(check, "Find_DailyHome"),
-        )):
+        if not _sent(self._frames.dispatch_box(frame, (*self.MAIL_ICON, 0, 0), max_age=None)):
             return "未能复核邮箱入口", True
         frame = self._wait_for(context, "OCR_DailyMailReady", 4.5)
         if frame is None:
@@ -509,9 +473,7 @@ class DailyCollectCore(CustomAction):
         if frame is None:
             return "未确认大厅", False
         menu = "OCR_PetDailyMenuEntry"
-        if not _sent(_dispatch_point(self._frames, frame, self.QUICK_MENU, lambda check: (
-            self._frames.visible(check, "Find_DailyHome") and not self._frames.visible(check, menu)
-        ))):
+        if not _sent(self._frames.dispatch_box(frame, (*self.QUICK_MENU, 0, 0), max_age=None)):
             return "未能复核快捷菜单入口", True
         frame = self._wait_for(context, menu, 1.8)
         if frame is None:
@@ -592,15 +554,9 @@ class DailyCollectCore(CustomAction):
                 summon_back = "OCR_DailySummonBack"
                 box = _recognition_box(self._frames.recognize(frame, summon_back)) if check_summon_back else None
                 if box is not None:
-                    outcome = self._frames.dispatch_box(
-                        frame, box, reverify=lambda check: _recognition_box(self._frames.recognize(check, summon_back)),
-                    )
+                    outcome = self._frames.dispatch_box(frame, box, max_age=None)
                 else:
-                    outcome = self._frames.dispatch_key(
-                        frame, "post_click_key", KEY_BACK,
-                        reverify=lambda check: not at_home(check) and not self._frames.visible(check, "OCR_DailyRewardPopup")
-                        and not (check_summon_back and self._frames.visible(check, summon_back)),
-                    )
+                    outcome = self._frames.dispatch_key(frame, "post_click_key", KEY_BACK)
                 if _sent(outcome):
                     presses += 1
                     next_back = self._frames.clock() + 1.1
