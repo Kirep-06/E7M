@@ -52,32 +52,16 @@
     //   1) 优先匹配大厅专属双图标（圣域城堡 + 秘密商店问号），命中即短路返回
     //   2) 未命中时回退至右侧 "Episode" + 入口文字 OCR，兼容特殊大厅背景
     // ============================================================
+    "OCR_HomeEpisode": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 200, 290, 150], "expected": ["Episode"]}},
+        "action": "DoNothing"
+    },
+    "OCR_HomeMenuEntry": {
+        "recognition": {"type": "OCR", "param": {"roi": [1620, 420, 290, 460], "expected": ["竞技场", "召唤", "商店"]}},
+        "action": "DoNothing"
+    },
     "HomeFlag_OCR": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [1620, 200, 290, 150],
-                                "expected": ["Episode"]
-                            }
-                        }
-                    },
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [1620, 420, 290, 460],
-                                "expected": ["竞技场", "召唤", "商店"]
-                            }
-                        }
-                    }
-                ]
-            }
-        },
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_HomeEpisode", "OCR_HomeMenuEntry"]}},
         "action": "DoNothing"
     },
     "HomeFlag": {

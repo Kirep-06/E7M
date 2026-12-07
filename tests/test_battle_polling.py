@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import jsonc
+import numpy as np
 
 from test_weak_net_batch3a import BattleWeakNetworkTests as _Fixture
 
@@ -39,8 +40,17 @@ class BattlePollingTests(unittest.TestCase):
             for node, config in data.items():
                 with self.subTest(resource=resource, node=node):
                     inspect(config)
+        startup = jsonc.loads((PIPELINE / "startup.json").read_text(encoding="utf-8"))
+        inspect(startup["HomeFlag_OCR"])
 
     def test_ocr_budget_across_round(self):
+        self.check_round_budget(stable_only=False)
+
+    def test_stable_battle_ocr_per_second(self):
+        self.check_round_budget(stable_only=True)
+
+    def check_round_budget(self, *, stable_only):
+        duration = 100 if stable_only else 32
         nodes = {}
         for name in (*BATTLE_RESOURCES, "startup", "common_network"):
             nodes.update(jsonc.loads((PIPELINE / f"{name}.json").read_text(encoding="utf-8")))
@@ -63,9 +73,9 @@ class BattlePollingTests(unittest.TestCase):
 
                 def capture():
                     elapsed = self.now - started
-                    if elapsed >= 32:
+                    if elapsed >= duration:
                         return {"OCR_BattleGoLobby": True, "OCR_BattleResultTitle": True}
-                    if any(t <= elapsed < t + 5 for t in (4, 13, 22)):
+                    if not stable_only and any(t <= elapsed < t + 5 for t in (4, 13, 22)):
                         return {"Find_BattleFieldIcon": True} if elapsed % 9 < 7 else {}
                     return {"Find_BattlePauseIcon": True}
 
@@ -92,9 +102,77 @@ class BattlePollingTests(unittest.TestCase):
                 self.context.run_recognition.side_effect = lookup
                 count, _ = runner(session, options)._wait_round(start, returned)
                 self.assertEqual(count, 1)
-                self.assertLessEqual(self.now - started - 32, 1.2)
-                self.assertLess(ocr_calls, baseline * 0.30)
+                self.assertLessEqual(self.now - started - duration, 1.2)
+                if stable_only:
+                    print(f"{session_type.__name__}: {ocr_calls} OCR / {duration}s")
+                    self.assertLessEqual(ocr_calls / duration, 0.7)
+                else:
+                    self.assertLess(ocr_calls, baseline * 0.30)
                 self.probe.assert_not_called()
+
+    def test_pause_loss_checks_result_and_blockers_on_same_frame(self):
+        for session_type, runner in ((BattleSession, RepeatedBattle), (RiftSession, RiftRepeatedBattle)):
+            for blocker in (None, "OCR_BattleStaminaPopup", "OCR_BattleBagFull", "OCR_BattleNetworkPopup"):
+                with self.subTest(session=session_type.__name__, blocker=blocker):
+                    session = session_type(self.context)
+                    battle = runner(session, BattleOptions(1, "none", True))
+                    pause = {"Find_BattlePauseIcon": True}
+                    result = {"Find_BattleFieldIcon": True, "OCR_BattleGoLobby": True,
+                              "OCR_BattleResultTitle": "失败"}
+                    if blocker:
+                        result[blocker] = True
+                    self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter(
+                        (pause, pause, result)
+                    )
+                    self.probe.return_value = RecoveryStatus.FAILED
+                    with patch.object(battle, "_close_round_popup", return_value=True) as close:
+                        if blocker == "OCR_BattleNetworkPopup":
+                            with self.assertRaisesRegex(BattleError, "网络恢复失败"):
+                                battle._wait_round("Start", "Returned")
+                        elif blocker:
+                            with self.assertRaises(BattleStopped):
+                                battle._wait_round("Start", "Returned")
+                            self.assertIs(close.call_args.args[0].image, result)
+                        else:
+                            count, frame = battle._wait_round("Start", "Returned")
+                            self.assertEqual(count, 1)
+                            self.assertIs(frame.image, result)
+
+    def test_rift_stamina_abort_returns_home_after_black_transition(self):
+        session = RiftSession(self.context)
+        battle = RiftRepeatedBattle(session, BattleOptions(1, "none", True))
+        self.image = {"OCR_BattleStaminaPopup": True, "OCR_BattlePopupCancel": True}
+        black = np.zeros((64, 64, 3), dtype=np.uint8)
+        self.context.run_recognition.side_effect = (
+            lambda node, image, override=None: None if image is black else self.recognize(node, image, override)
+        )
+        self.transitions[(5, 5)] = (black, True)
+        with self.assertRaisesRegex(BattleStopped, "光谱核心不足"):
+            battle._wait_round("Start", "Returned")
+        started = self.now
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: black if self.now - started < 12 else self.image
+        )
+        self.image = {"OCR_RiftLobby": True}
+
+        def back(key):
+            self.assertGreaterEqual(self.now - started, 12)
+            self.image = {"HomeFlag": True}
+            return self.controller.post_click.return_value
+
+        self.controller.post_click_key.side_effect = back
+        self.assertTrue(session.return_home())
+        self.controller.post_click_key.assert_called_once()
+        self.probe.assert_not_called()
+
+    def test_rift_waits_for_home_after_last_back(self):
+        session = RiftSession(self.context)
+        started = self.now
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: {"HomeFlag": True} if self.now - started >= 15 else {"OCR_RiftLobby": True}
+        )
+        self.assertTrue(session.return_home())
+        self.assertEqual(self.controller.post_click_key.call_count, 7)
 
     def test_blockers_and_disconnect_over_visible_field(self):
         for session_type, runner in ((BattleSession, RepeatedBattle), (RiftSession, RiftRepeatedBattle)):
