@@ -1,4 +1,5 @@
 <!-- markdownlint-disable MD033 MD041 -->
+
 <p align="center">
   <img alt="E7M Logo" src="./assets/logo.png" width="160" height="160" />
 </p>
@@ -27,7 +28,7 @@
 | --- | --- |
 | **手机端** | Android 10 及以上（64 位 `arm64-v8a` 真机），通过 Shizuku 在 `1920×1080` 后台虚拟屏运行，不打断前台日常使用 |
 | **电脑端** | Windows 10 / 11（64 位）+ 支持 ADB 的安卓模拟器（推荐 MuMu，16:9 横屏 `1920×1080`） |
-| **区服支持** | **亚服（简体中文）** 为主；**国服（简体中文）**、**国服 B站（简体中文）** 初步可用 |
+| **区服支持** | **亚服（简体中文）** ；**国服（简体中文）**、**B站（简体中文）** |
 
 ---
 
@@ -62,7 +63,7 @@ Android 端基于 MaaFwApp 构建，借助 Shizuku 在后台虚拟屏运行游�
 
 ### 1. 下载安装
 
-前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载最新版 **`E7M-android-<版本号>.apk`** 并安装；若 GitHub 下载较慢，可通过 [Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)（付费第三方加速服务；新购 CDK 首次在 E7M 中下载或检查更新时，部分订阅收益用于支持本项目维护）。
+前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载最新版 **`E7M-android-<版本号>.apk`** 并安装；若 GitHub 下载较慢，可通过 [Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)（付费第三方加速服务）。
 
 ### 2. 启动 Shizuku
 
@@ -72,7 +73,7 @@ Android 端基于 MaaFwApp 构建，借助 Shizuku 在后台虚拟屏运行游�
 - **Android 10**：开启 USB 调试并连接电脑，按 Shizuku 页面提示执行启动命令。
 
 > [!NOTE]
-> 非 Root 方式启动的 Shizuku 在**每次重启手机后**需重新配对启动一次。
+> 在**每次重启手机后**需重新配对启动一次。
 
 ### 3. 授权并运行
 
@@ -101,11 +102,24 @@ Android 端基于 MaaFwApp 构建，借助 Shizuku 在后台虚拟屏运行游�
 
 ### 2. 下载并启动
 
-1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载最新版 **`E7M-Portable-Windows_x64-*.zip`**（内置 Python，开箱即用），解压到**纯英文路径**。
+1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载最新版 **`E7M-Portable-Windows_x64-*.zip`**。
    - 也可通过 [Mirror酱高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)，或在软件内「版本更新」中选择 Mirror酱 / GitHub 直接更新资源。
 2. 启动模拟器，双击 **`MFAAvalonia.exe`** 运行软件。
 3. 在控制器设置中选择你的模拟器 ADB 设备，在资源包中选择对应区服。
 4. 勾选任务并按需调整参数，点击开始即可运行。
+
+---
+
+## TODO
+
+以下功能正在进行稳定性打磨或后续适配，将在后续版本逐步开放：
+
+- [ ] **日常杂项领奖**：免费单抽、邮箱、成就、宠物日常、体力兑换与迷宫胡奇商店
+- [ ] **圣域一键收菜**：精灵之森自动收获
+- [ ] **骑士团日常**：签到、资源支援、每周任务与世界首领
+- [ ] **竞技场玩家对战**：普通竞技场 PVP 自动挑战
+- [ ] **副本连刷**：讨伐、精灵祭坛、异界之隙（龟裂）、冒险与支线
+- [ ] **多区服完善**：国服、B站服进一步适配及其他区服支持
 
 ---
 
