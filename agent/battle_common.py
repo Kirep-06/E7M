@@ -8,7 +8,9 @@ from maa.context import Context
 from agent_common import KEY_BACK
 from auto_battle import AutoBattleGuard
 from network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _recover_network
-from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
+from weak_net import (
+    NAVIGATION_MAX_AGE, ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus,
+)
 
 
 class BattleError(RuntimeError):
@@ -183,6 +185,11 @@ class BattleSession:
             raise BattleError("控制器点击或按键结果不明")
         return outcome is ActionOutcome.DISPATCHED
 
+    navigation_buttons = {
+        "OCR_BattleGoLobby", "OCR_BattleResultConfirm", "Find_BattleRewardConfirm",
+        "OCR_BattleClearBanner", "OCR_AccountRankUp", "OCR_RiftRewardTap",
+    }
+
     def dispatch_click(self, node, image, *, allowed=None, refresh=False, dy=0):
         def find_button(check):
             return self.recognize(node, check)
@@ -190,9 +197,10 @@ class BattleSession:
         return self.dispatch_result(
             image, None if refresh else find_button(image), find_button,
             allowed=allowed, refresh=refresh, dy=dy,
+            max_age=NAVIGATION_MAX_AGE if node in self.navigation_buttons else 0.8,
         )
 
-    def dispatch_result(self, image, result, find_button, *, allowed=None, refresh=False, dy=0):
+    def dispatch_result(self, image, result, find_button, *, allowed=None, refresh=False, dy=0, max_age=0.8):
         def reverify(check):
             if allowed is None or allowed(check):
                 match = find_button(check)
@@ -201,7 +209,7 @@ class BattleSession:
         box = result.box if result else None
         if box is None and not refresh:
             return ActionOutcome.DEFERRED
-        return self.screen.dispatch_box(image, box, reverify=reverify, refresh=refresh, dy=dy)
+        return self.screen.dispatch_box(image, box, reverify=reverify, refresh=refresh, dy=dy, max_age=max_age)
 
     def battle_icon(self, image):
         return self.recognize("Find_BattlePauseIcon", image) or self.recognize("Find_BattleFieldIcon", image)
@@ -297,6 +305,14 @@ class BattleSession:
         except BattleReturnedHome:
             return True
 
+    exit_back_nodes = ()
+
+    def _at_home(self, frame):
+        return self.recognize("HomeFlag", frame) and not self.recognize("OCR_ExitGamePrompt", frame)
+
+    def _back_page(self, frame):
+        return not self.exit_back_nodes or any(self.recognize(node, frame) for node in self.exit_back_nodes)
+
     def _return_home(self):
         actions = 0
         last_action = float("-inf")
@@ -311,21 +327,25 @@ class BattleSession:
                 if image is None:
                     self.sleep(0.25)
                     continue
-                if self.recognize("HomeFlag", image):
+                if self._at_home(image):
                     return True
                 if actions < 7 and image.captured_at - last_action >= 1.2:
                     outcome = self._dismiss_on_exit(image)
                     if outcome is None:
+                        if not self._back_page(image):
+                            recover_after = min(recover_after, self.clock() + 1.2)
+                            self.sleep(0.25)
+                            continue
                         saw_home = False
 
                         def allow_back(check):
                             nonlocal saw_home
                             if self._black_transition(check):
                                 return False
-                            if self.recognize("HomeFlag", check):
+                            if self._at_home(check):
                                 saw_home = True
                                 return False
-                            return self._exit_dialog(check) is None
+                            return self._exit_dialog(check) is None and self._back_page(check)
 
                         outcome = self.screen.dispatch_key(
                             image, "post_click_key", KEY_BACK, reverify=allow_back,
@@ -340,7 +360,7 @@ class BattleSession:
             self.sleep(0.25)
         if not self.context.tasker.stopping:
             final = self._capture_frame()
-            if final is not None and self.recognize("HomeFlag", final):
+            if final is not None and self._at_home(final):
                 return True
         return False
 
@@ -353,6 +373,7 @@ class BattleSession:
         return colors.max() <= 8
 
     EXIT_DIALOGS = (
+        ("OCR_ExitGamePrompt", "Find_ExitGameCancel"),
         ("OCR_BattleStaminaPopup", "OCR_BattlePopupCancel"),
         ("OCR_BattleBagFull", "OCR_BattleBagDismiss"),
         ("OCR_AccountRankUp", "OCR_AccountRankUp"),
@@ -603,6 +624,7 @@ class RepeatedBattle:
         next_rank_check = 0.0
         last_blocker_check = float("-inf")
         had_pause = False
+        confirm_pause_loss = False
         auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
@@ -640,7 +662,7 @@ class RepeatedBattle:
                     or frame.generation != self.ui.screen.generation):
                 previous_sample, similar_frames = None, 0
                 return 0.35
-            if in_battle and not settlement_seen:
+            if in_battle and not settlement_seen and not confirm_pause_loss:
                 previous_sample, similar_frames = None, 0
                 return 1.0
             pixels = frame.image
@@ -657,6 +679,10 @@ class RepeatedBattle:
             return 0.7 if similar_frames >= 3 else 0.35
 
         def current_expected():
+            if settlement_seen:
+                return ("OCR_BattleSettlement", returned_node, "OCR_BattleClearBanner", "OCR_AccountRankUp")
+            if in_battle and had_pause and self.ui.pending is None:
+                return ("Find_BattlePauseIcon", "Find_BattleFieldIcon")
             if in_battle and not settlement_seen and self.ui.pending is None:
                 nodes = ("Find_BattlePauseIcon", "Find_BattleFieldIcon", "OCR_BattleGoLobby",
                          "OCR_BattleBagFull", "OCR_BattleStaminaPopup", "OCR_BattleSettlement", "OCR_BattleClearBanner")
@@ -685,17 +711,21 @@ class RepeatedBattle:
                 break
             poll_frame, frame_phase = image, poll_phase()
             pause_visible = self.ui.recognize("Find_BattlePauseIcon", image)
-            pause_lost = had_pause and not pause_visible
+            pause_lost = confirm_pause_loss and not pause_visible
+            confirm_pause_loss = (in_battle and not settlement_seen and self.ui.pending is None
+                                  and had_pause and not pause_visible)
             had_pause = bool(pause_visible)
+            if confirm_pause_loss:
+                continue
             icon = pause_visible or self.ui.recognize("Find_BattleFieldIcon", image)
             stable_battle = in_battle and icon and self.ui.pending is None and not settlement_seen
             if not in_battle and now >= launch_deadline:
                 self._check_launch_debit(image)
                 raise BattleError("开战后未看到新战斗或结算")
-            if not stable_battle and self.ui.recognize("HomeFlag", image):
+            if not settlement_seen and not stable_battle and self.ui.recognize("HomeFlag", image):
                 raise BattleError("战斗中已返回主页，场次无法核对")
 
-            # 暂停图标消失立即检查当前帧；图标透过遮罩时由低频巡检兜底。
+            # 暂停图标连续两帧消失时检查遮罩；图标持续可见时由低频巡检兜底。
             patrol_interval = self.blocker_check_seconds if pause_visible else self.field_check_seconds
             check_blockers = (pause_lost or not icon or (not in_battle and not pause_visible)
                               or settlement_seen or self.ui.pending is not None
@@ -704,7 +734,7 @@ class RepeatedBattle:
                 last_blocker_check = now
             if in_battle and (icon or pause_lost) and check_blockers and self.ui.recover_masked_disconnect(image):
                 continue
-            if check_blockers and self.ui.recognize("OCR_BattleBagFull", image):
+            if not settlement_seen and check_blockers and self.ui.recognize("OCR_BattleBagFull", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
                 self._launch_blocked(image, "背包已满")
@@ -718,7 +748,7 @@ class RepeatedBattle:
                 round_deadline = min(hard_deadline, max(round_deadline, time.monotonic() + self.refill_extend_seconds))
                 continue
 
-            if check_blockers and self.ui.recognize("OCR_BattleStaminaPopup", image):
+            if not settlement_seen and check_blockers and self.ui.recognize("OCR_BattleStaminaPopup", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
                 before_stamina = self._launch_blocked(image, "资源不足")
@@ -772,14 +802,13 @@ class RepeatedBattle:
                     if not settlement_seen:
                         # 看到结算后才将回流页加入后续帧的弱网判定。
                         settlement_seen = True
-                        expected.append(returned_node)
                     round_deadline = min(hard_deadline, max(round_deadline, now + self.settlement_extend_seconds))
                     scene = "OCR_BattleResultTitle" if prompt == "OCR_BattleResultConfirm" else None
                     self._click_round_prompt(image, prompt, prompt_clicks, scene=scene)
                     continue
 
             if stable_battle:
-                if check_blockers and self.ui.recognize("OCR_AccountRankUp", image):
+                if not settlement_seen and check_blockers and self.ui.recognize("OCR_AccountRankUp", image):
                     auto_battle.interrupt()
                     self._click_rank_up(image, prompt_clicks)
                     continue
@@ -788,10 +817,10 @@ class RepeatedBattle:
 
             settled = self.ui.recognize("OCR_BattleSettlement", image)
             if (in_battle and settlement_seen and not settled
-                    and not self.ui.battle_visible(image) and self.ui.recognize(returned_node, image)):
+                    and not icon and self.ui.recognize(returned_node, image)):
                 self._round_returned = True
                 return 1, image
-            field = (not settled and not (self.ui.pending and self.ui.recognize(launch_node, image))
+            field = (not settlement_seen and not settled and not (self.ui.pending and self.ui.recognize(launch_node, image))
                      and (self.ui.battle_icon(image) if in_battle and self.ui.pending is None
                           else self.ui.battle_visible(image)))
             if field:
@@ -982,7 +1011,6 @@ class RepeatedBattle:
             "OCR_BattleSettlement", returned_node, "HomeFlag", "OCR_AccountRankUp",
         )):
             self.ui.check_stopping()
-            scene = None
             if self.ui.recognize("OCR_BattleGoLobby", image):
                 button = "OCR_BattleGoLobby"
             elif self.ui.recognize("Find_BattleRewardConfirm", image):
@@ -995,7 +1023,6 @@ class RepeatedBattle:
                 continue
             clicks, last_click_at = sent.get(button, (0, float("-inf")))
             if clicks < 3 and image.captured_at - last_click_at >= 2.5:
-                allowed = (lambda check: self.ui.recognize(scene, check)) if scene else None
-                if self.ui.sent(self.ui.dispatch_click(button, image, allowed=allowed)):
+                if self.ui.sent(self.ui.dispatch_click(button, image)):
                     sent[button] = clicks + 1, self.ui.clock()
         raise BattleError("结算后未回到可识别页面")

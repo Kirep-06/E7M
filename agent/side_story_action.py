@@ -3,7 +3,7 @@ import re
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
-from weak_net import ActionOutcome
+from weak_net import NAVIGATION_MAX_AGE, ActionOutcome
 
 from agent_common import parse_strict_param
 from battle_common import (
@@ -87,6 +87,7 @@ class SideStorySession(BattleSession):
         self.transition_hits = 0
         self.same_transition_hits = 0
         self.transition_button_name = None
+        self.next_story_probe = 0.0
         self.prepare_confirm_sent = False
         self.launch_deadline = 0.0
 
@@ -189,7 +190,10 @@ class SideStorySession(BattleSession):
                 "OCR_SideStorySkipPrompt",
                 "OCR_SideStorySkip",
             )
-        elif handling_story:
+        elif handling_story and (self.transition_button_name or
+                                 (self.recovery_gate.misses and self.clock() >= self.next_story_probe)):
+            # 真正失配的过场才检查剧情按钮，暂停图标消失首帧只走模板。
+            self.next_story_probe = self.clock() + 2.0
             expected += ("OCR_SideStorySkipPrompt", "OCR_SideStorySkip")
         image = super().frame(*expected)
         if image is None:
@@ -363,7 +367,8 @@ class SideStoryPreparation:
                 except BattleError:
                     return None
 
-        return self.ui.sent(self.ui.dispatch_result(image, self._map_stage_button(image, epilogue_map), reverify))
+        return self.ui.sent(self.ui.dispatch_result(image, self._map_stage_button(image, epilogue_map), reverify,
+                                                    max_age=NAVIGATION_MAX_AGE))
 
     def prepare(self):
         self.ui.reset_transition()

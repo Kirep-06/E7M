@@ -14,6 +14,7 @@ from battle_common import (
     bool_param,
     merge_config_attach,
 )
+from weak_net import NAVIGATION_MAX_AGE
 
 
 ALTAR_CONFIG_NODES = (
@@ -70,6 +71,8 @@ def matched_text(result):
 
 
 class AltarSession(BattleSession):
+    exit_back_nodes = ("Find_CommonBackArrow", "OCR_AltarHeader", "OCR_AltarPrepTitle", "OCR_AltarBattleMenu", "Find_BattlePauseIcon")
+
     def recognize(self, node, image, override=None):
         result = super().recognize(node, image, override)
         if result is None and node == "HomeFlag" and override is None:
@@ -181,10 +184,10 @@ class AltarPreparation:
                 return name, box
         return None
 
-    def _difficulty_row(self, image, selected):
+    def _difficulty_row(self, image, selected, *, check_owner=True):
         expected = rf"^{selected}(?:精灵)?祭坛\s*{self.difficulty}$"
         row = self._ocr("OCR_AltarDifficultyRow", image, expected=expected)
-        if row is not None:
+        if row is not None or not check_owner:
             return row
         owner = matched_text(self.ui.recognize("OCR_AltarPanelOwner", image))
         element = ELEMENT_RE.search(owner)
@@ -207,8 +210,7 @@ class AltarPreparation:
 
         return self.ui.sent(self.ui.dispatch_result(
             image, row, available_row,
-            allowed=lambda check: self.ui.recognize("OCR_AltarHeader", check)
-            and not self.ui.recognize("OCR_AltarClosedPopup", check),
+            max_age=NAVIGATION_MAX_AGE,
         ))
 
     def on_target_preparation(self, image):
@@ -318,7 +320,7 @@ class AltarPreparation:
             candidate = self._find_candidate(image, attempts)
             if candidate is not None:
                 name, box = candidate
-                row = self._difficulty_row(image, name)
+                row = self._difficulty_row(image, name, check_owner=False)
                 if row is not None and row.box is not None and not self._difficulty_locked(image, row):
                     if self._open_difficulty(image, row, name):
                         selected = name
@@ -334,7 +336,7 @@ class AltarPreparation:
                         if latest and latest[0] == name:
                             return latest[1]
 
-                if self.ui.sent(self.ui.screen.dispatch_box(image, box, reverify=reverify)):
+                if self.ui.sent(self.ui.screen.dispatch_box(image, box, reverify=reverify, max_age=NAVIGATION_MAX_AGE)):
                     selected = name
                     attempts[name] = attempts.get(name, 0) + 1
                     difficulty_clicked = False

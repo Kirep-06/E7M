@@ -8,6 +8,9 @@ import time
 _monotonic = lambda: time.monotonic()
 
 
+NAVIGATION_MAX_AGE = 2.0
+
+
 class ActionOutcome(Enum):
     DISPATCHED = "dispatched"
     DEFERRED = "deferred"
