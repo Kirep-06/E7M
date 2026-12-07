@@ -486,6 +486,22 @@ class Batch3BTests(unittest.TestCase):
         self.assertLess(routes.index("ArenaWeeklyRewardDismiss"), routes.index("ClickNpcSwitch"))
         self.assertLess(routes.index("[JumpBack]ClickRankClose"), routes.index("ClickNpcSwitch"))
 
+    def test_arena_entry_nodes_have_freeze_guard_retry_and_novice_template(self):
+        path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/arena.json"
+        nodes = jsonc.loads(path.read_text(encoding="utf-8"))
+        expected_tpls = ["arena/normal_arena_entry.png", "arena/novice_arena_entry.png"]
+        for name in ("ClickNormalArena", "RetryClickNormalArena", "Find_NormalArenaEntry"):
+            self.assertEqual(nodes[name]["recognition"]["param"]["template"], expected_tpls)
+        click_normal = nodes["ClickNormalArena"]
+        retry_normal = nodes["RetryClickNormalArena"]
+        self.assertGreaterEqual(click_normal["pre_wait_freezes"]["time"], 150)
+        self.assertLessEqual(click_normal["timeout"], 4000)
+        self.assertEqual(click_normal["on_error"], ["RetryClickNormalArena", "ArenaNavError"])
+        self.assertEqual(retry_normal["next"], click_normal["next"])
+        self.assertEqual(retry_normal["on_error"], ["ArenaNavError"])
+        self.assertEqual(nodes["ClickArenaIcon"]["on_error"], ["RetryClickArenaIcon", "ArenaNavError"])
+        self.assertEqual(nodes["RetryClickArenaIcon"]["on_error"], ["ArenaNavError"])
+
     def test_pet_adopt_switch_to_paid_preserves_scene(self):
         box = (0, 0, 10, 10)
         page = {pet.ADOPT_PAGE: ("", box), pet.FREE_ADOPT_BUBBLE: ("可免费领养 1", box)}
