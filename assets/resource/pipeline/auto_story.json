@@ -130,6 +130,16 @@
         },
         "action": "DoNothing"
     },
+    "OCR_AutoStoryCenterOk": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [830, 720, 260, 105],
+                "expected": "^(?:OK|确认|确定)$"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_AutoStoryFriendTitle": {
         "recognition": {
             "type": "OCR",

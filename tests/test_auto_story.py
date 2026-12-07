@@ -50,6 +50,10 @@ class FakeController:
         self.events.append(("touch_down", x, y))
         return FakeJob(True)
 
+    def post_touch_move(self, x, y):
+        self.events.append(("touch_move", x, y))
+        return FakeJob(True)
+
     def post_touch_up(self):
         self.events.append(("touch_up",))
         return FakeJob(True)
@@ -264,6 +268,95 @@ class AutoStoryRunnerTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn(("touch_down", mod.LONG_PRESS_X, mod.LONG_PRESS_Y), ctx.controller.events)
         self.assertIn(("touch_up",), ctx.controller.events)
+
+    def test_dimmed_rank_up_and_clear_handled_even_when_pause_icon_hits(self):
+        frames = [
+            "target_battle",
+            "team_prepare",
+            "dimmed_rank_up",
+            "reward_confirm",
+            "back_to_chapter",
+        ]
+
+        def recognize(node, frame):
+            if frame == "target_battle":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="准备战斗")
+            elif frame == "team_prepare":
+                if node == "OCR_AutoStoryStartMission":
+                    return hit(box=(1659, 972, 129, 45), text="进行任务")
+            elif frame == "dimmed_rank_up":
+                if node == "Find_BattlePauseIcon":
+                    return hit()
+                if node == "OCR_AccountRankUp":
+                    return hit(box=(680, 900, 560, 80), text="账号Rank提升")
+            elif frame == "reward_confirm":
+                if node == "Find_BattleRewardConfirm":
+                    return hit(box=(1650, 960, 120, 40), text="确认")
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok"):
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
+        self.assertIn((960, 940), clicks)
+
+    def test_post_settlement_center_ok_and_leave_arrow(self):
+        frames = [
+            "target_battle",
+            "team_prepare",
+            "reward_confirm",
+            "unlock_ok_with_dimmed_pause",
+            "leave_arrow_page",
+            "back_to_chapter",
+        ]
+
+        def recognize(node, frame):
+            if frame == "target_battle":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="准备战斗")
+            elif frame == "team_prepare":
+                if node == "OCR_AutoStoryStartMission":
+                    return hit(box=(1659, 972, 129, 45), text="进行任务")
+            elif frame == "reward_confirm":
+                if node == "Find_BattleRewardConfirm":
+                    return hit(box=(1650, 960, 120, 40), text="确认")
+            elif frame == "unlock_ok_with_dimmed_pause":
+                if node == "Find_BattlePauseIcon":
+                    return hit()
+                if node == "OCR_AutoStoryCenterOk":
+                    return hit(box=(934, 752, 49, 42), text="OK")
+            elif frame == "leave_arrow_page":
+                if node == "Find_BattlePauseIcon":
+                    return hit()
+                if node == "Find_BattleLeaveArrow":
+                    return hit(box=(40, 960, 60, 60))
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok"):
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
+        self.assertIn((958, 773), clicks)  # 解锁缘分 OK
+        self.assertIn((70, 990), clicks)   # 左下角离开箭头
 
 
 if __name__ == "__main__":
