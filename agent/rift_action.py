@@ -121,6 +121,13 @@ class RiftSession(BattleSession):
             return "OCR_BattlePowerWarning", "OCR_BattlePopupCancel"
         if self.has_refill_dialog(image) or self.recognize("OCR_BattleBagFull", image):
             return super()._exit_dialog(image)
+        # 导航页只检查可能覆盖菜单的弹窗，无需遍历战斗结算按钮。
+        if self.recognize("Find_CommonBackArrow", image) and self.recognize("OCR_RiftExitMenuTitle", image):
+            for dialog, button in (("OCR_AccountRankUp", "OCR_AccountRankUp"),
+                                   ("OCR_BattleExitPopup", "OCR_BattleExitConfirm")):
+                if self.recognize(dialog, image):
+                    return dialog, button
+            return None
         if self.recognize("OCR_RiftResume", image):
             return None
         return super()._exit_dialog(image)

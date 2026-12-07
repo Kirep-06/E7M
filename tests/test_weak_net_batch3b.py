@@ -238,6 +238,51 @@ class Batch3BTests(unittest.TestCase):
             self.assertTrue(run._back_to_home())
         self.assertEqual(clicks_at, [100, 102])
 
+    def test_adopt_result_without_close_text_waits_for_house_before_care(self):
+        run = pet._PetDailyRun(self.context)
+        box = (860, 120, 197, 63)
+        self.image = {(pet.ADOPT_RESULT, "override"): ("领养结果", box)}
+        self.controller.post_click_key.side_effect = lambda key: Mock(
+            wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+        closed_at = None
+
+        def capture():
+            nonlocal closed_at
+            if not self.controller.post_click_key.called:
+                return self.image
+            if closed_at is None:
+                closed_at = self.now
+            return {} if self.now - closed_at < 1 else {pet.HOUSE: ("宠物小屋", box)}
+
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+        def adopt(context):
+            run.pending = PendingOperation("领养")
+            return run._finish_adopt(context)
+
+        def care(context):
+            self.assertGreaterEqual(self.now - closed_at, 1)
+            self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: {
+                pet.HOME: ("主页", box)}
+            return True, "完成"
+
+        with patch.object(run, "_enter_house", return_value=True), patch.object(run, "_do_free_adopt", adopt), \
+                patch.object(run, "_do_free_care", side_effect=care) as interact:
+            self.assertTrue(run.run({"claim_lobby_gift": False}))
+        interact.assert_called_once()
+        self.controller.post_click_key.assert_called_once_with(KEY_BACK)
+        self.assertIsNone(run.pending)
+
+    def test_adopt_blank_after_confirmed_result_cannot_complete(self):
+        run = pet._PetDailyRun(self.context)
+        run.pending = PendingOperation("领养")
+        self.image = {(pet.ADOPT_RESULT, "override"): ("领养结果", (860, 120, 197, 63))}
+        def back(key):
+            self.image = {}
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+        self.controller.post_click_key.side_effect = back
+        self.assertFalse(run._finish_adopt(self.context)[0])
+        self.controller.post_click_key.assert_called_once_with(KEY_BACK)
+
     def test_stale_pet_free_care_never_uses_old_box_after_cost_prompt(self):
         runner = pet._PetDailyRun(self.context)
         box = (5, 0, 10, 10)
@@ -342,6 +387,33 @@ class Batch3BTests(unittest.TestCase):
         self.assertEqual(find.call_args.args[:3], (arena, "Arena", shop.ENERGY))
         rewind.assert_not_called()
         home.assert_called_once()
+
+    def test_shop_sold_out_free_then_energy_entry_recovers_from_deferred_check(self):
+        run = shop._DailyShopRun(self.context)
+        current = Mock()
+        current.balance.return_value = 200
+        card = (1, 100, (584, 517, 60, 39))
+        fresh = shop._ShopFrame(run.screen, run.screen.capture())
+        store, home = Mock(), Mock()
+        store.frame.captured_at = self.now
+        store.visible.side_effect = lambda node: node == "DailyShopRun"
+        home.visible.side_effect = lambda node: node in ("Find_DailyHome", "DailyShopRun")
+        with patch.object(run, "_switch_section", return_value=current), \
+                patch.object(run, "_find_card", side_effect=[
+                    (current, (0, None, None), 0), (current, card, 0)]), \
+                patch.object(shop, "_frames", side_effect=[[fresh], [store, home]]), \
+                patch.object(shop._ShopFrame, "active", return_value=True), \
+                patch.object(shop, "_card", return_value=card), \
+                patch.object(run, "_card_entry", return_value=card[2]) as recheck, \
+                patch.object(run.screen, "dispatch_box", side_effect=[
+                    shop.ActionOutcome.DEFERRED, shop.ActionOutcome.DISPATCHED]), \
+                patch.object(run, "_confirm_purchase", return_value=True) as confirm, \
+                patch.object(run, "_wait_paid_result", return_value=fresh):
+            self.assertTrue(run.run({"buy_conquest_energy": False, "buy_friendship_flag": False}))
+        recheck.assert_called_once()
+        confirm.assert_called_once()
+        store.click.assert_called_once_with(store.back)
+        home.click.assert_not_called()
 
     def test_shop_free_claim_last_item_accepts_verified_zero_quota_without_rewind(self):
         run = shop._DailyShopRun(self.context)

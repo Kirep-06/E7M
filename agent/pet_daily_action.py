@@ -513,54 +513,49 @@ class _PetDailyRun:
     def _finish_adopt(self, context: Context) -> tuple[bool, str]:
         deadline = time.monotonic() + 18.0
         result_seen = False
-        result_box = None
-        result_patch = None
-        close_clicks = 0
-        last_close = float("-inf")
+        close_attempts = 0
+        next_close = float("-inf")
+        landing = None
 
         def can_close(check):
-            return not self.screen.visible(check, COST) and self._text_result(check, ADOPT_RESULT, _ADOPT_RESULT_RE)
+            return (not self.screen.visible(check, COST) and not self._pending_disconnect(check)
+                    and not self.screen.visible(check, FULL)
+                    and self._text_result(check, ADOPT_RESULT, _ADOPT_RESULT_RE))
 
         while time.monotonic() < deadline and not context.tasker.stopping:
-            if not result_seen:
-                frame = self._capture()
+            frame = self._capture()
+            if frame is not None:
                 if self._pending_disconnect(frame) or self.screen.visible(frame, FULL):
                     break
-                if self.screen.visible(frame, ADOPT_PAGE) and self.screen.visible(frame, ADOPT_USED):
-                    self._confirm()
-                    return True, "免费领养完成"
                 result = self._text_result(frame, ADOPT_RESULT, _ADOPT_RESULT_RE)
                 if result:
-                    self._confirm()
-                    result_seen = True
-                    deadline = time.monotonic() + 3.0
-                    if result.box is not None:
-                        x, y, w, h = result.box
-                        result_patch = frame.image[y:y + h, x:x + w].copy()
-                        result_box = result.box
-                    if _sent(self.screen.dispatch_node(frame, CLOSE, allowed=can_close)):
-                        close_clicks = 1
-                        last_close = self.screen.clock()
-                        continue
-            else:
-                frame = self.screen.capture()
-                if self.screen.is_current(frame):
-                    if (result_patch is not None and result_patch.size
-                            and _find_patch(frame.image, result_box, result_patch, margin=24) is None):
-                        return True, "免费领养完成"
-                    if frame.captured_at - last_close >= _CLOSE_COOLDOWN:
-                        if self.screen.visible(frame, COST):
-                            raise _PaidOption("检测到付费提示，保留现场")
-                        if self._pending_disconnect(frame) or self.screen.visible(frame, FULL):
-                            break
-                        if not self._text_result(frame, ADOPT_RESULT, _ADOPT_RESULT_RE):
-                            return True, "免费领养完成"
-                        if close_clicks >= _CLICK_LIMIT:
-                            break
-                        if _sent(self.screen.dispatch_node(frame, CLOSE, allowed=can_close)):
-                            close_clicks += 1
-                            last_close = self.screen.clock()
+                    landing = None
+                    if not result_seen:
+                        self._confirm()
+                        result_seen = True
+                        deadline = time.monotonic() + 12.0
+                    if close_attempts < _CLICK_LIMIT and frame.captured_at >= next_close:
+                        # 首次优先使用关闭按钮，文字缺失或弹窗仍在时使用系统返回。
+                        if close_attempts == 0 and self.screen.visible(frame, CLOSE):
+                            outcome = self.screen.dispatch_node(frame, CLOSE, allowed=can_close)
+                        else:
+                            outcome = self.screen.dispatch_key(frame, "post_click_key", KEY_BACK, reverify=can_close)
+                        if _sent(outcome):
+                            close_attempts += 1
+                            next_close = self.screen.clock() + _CLOSE_COOLDOWN
                             continue
+                elif result_seen:
+                    page = next((node for node in (ADOPT_PAGE, HOUSE, HOME) if self.screen.visible(frame, node)), None)
+                    if page == HOME and self.screen.visible(frame, "OCR_DailyHomeOverlay"):
+                        page = None
+                    if page is not None and page == landing:
+                        return True, "免费领养完成"
+                    landing = page
+                elif self.screen.visible(frame, ADOPT_PAGE) and self.screen.visible(frame, ADOPT_USED):
+                    self._confirm()
+                    return True, "免费领养完成"
+            else:
+                landing = None
             time.sleep(_POLL_INTERVAL)
         if result_seen:
             return False, "免费领养已确认，未能关闭结果弹窗"

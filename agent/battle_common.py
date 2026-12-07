@@ -381,10 +381,15 @@ class BattleSession:
                         if actions == 3:
                             recover_after = next_action
             self.sleep(0.25)
-        if not self.context.tasker.stopping:
+        # 导航预算耗尽后只读确认，给最后一次返回留下淡出、淡入的时间。
+        settle_until = self.clock() + (5.0 if actions else 0.0)
+        while not self.context.tasker.stopping:
             final = self._capture_frame()
             if final is not None and not self._black_transition(final) and self._at_home(final):
                 return True
+            if self.clock() >= settle_until:
+                break
+            self.sleep(0.25)
         return False
 
     @staticmethod
@@ -393,7 +398,8 @@ class BattleSession:
         if not isinstance(pixels, np.ndarray) or pixels.ndim not in (2, 3) or not pixels.size:
             return False
         colors = pixels[..., :3] if pixels.ndim == 3 else pixels
-        return colors.max() <= 8
+        sample = colors[::4, ::4]
+        return (sample > 16).mean() < 0.005
 
     EXIT_DIALOGS = (
         ("OCR_ExitGamePrompt", "Find_ExitGameCancel"),
