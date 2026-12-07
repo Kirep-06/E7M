@@ -48,6 +48,7 @@
 - **下载地址**：[GitHub Releases](https://github.com/Kirep-06/E7M/releases) ｜ [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载 / 软件内热更新）
 - **手机端（Android）**：下载 `E7M-android-*.apk`，配合 Shizuku 后台虚拟屏运行 → [查看手机版图文教程](./docs/tutorial-android.md)
 - **电脑端（Windows）**：下载 `E7M-Portable-Windows_x64-*.zip` 解压运行 `MFAAvalonia.exe` → [查看电脑版图文教程](./docs/tutorial-windows.md)
+- **隐私与统计说明**：程序启动时每日至多上报一次匿名统计（随机生成的本地 UUID、平台类型与版本号，不采集游戏账号、硬件信息或 IP），用于统计活跃人数与版本分布；设置环境变量 `E7M_NO_TELEMETRY=1` 即可关闭。
 
 ---
 

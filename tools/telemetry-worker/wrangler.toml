@@ -1,0 +1,12 @@
+name = "e7m-stats"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+routes = [
+  { pattern = "e7m.kirep.top", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "e7m-stats"
+database_id = "6cc000f0-c8a8-4fa5-a288-41d154ec1af8"

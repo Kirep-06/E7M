@@ -100,10 +100,12 @@ import daily_shop_action
 import labyrinth_shop_action
 import world_boss_action
 import arena_pvp_action
+import telemetry
 
 
 def main():
     Toolkit.init_option("./")
+    telemetry.report_daily_active()
 
     if len(sys.argv) < 2:
         print("Usage: python main.py <socket_id>")
