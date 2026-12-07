@@ -18,7 +18,7 @@
   <a href="./docs/tutorial-android.md">手机版教程</a> ·
   <a href="./docs/tutorial-windows.md">电脑版教程</a> ·
   <a href="#反馈与交流">反馈与交流</a> ·
-  <a href="#开发与许可">开发与许可</a>
+  <a href="#致谢与开源许可">致谢与开源许可</a>
 </p>
 
 ---
@@ -69,14 +69,7 @@
 
 ---
 
-## 开发与许可
-
-源码运行、二次开发与 Android 构建维护说明：
-
-- [开发者指南](./docs/development.md)（源码环境、项目结构、内置模块与发布维护）
-- [Android 构建与发布指南](./docs/android_guide.md)（本地构建、Actions 发布与 APK 签名）
-
-### 致谢与开源许可
+## 致谢与开源许可
 
 - 核心驱动：[MaaFramework](https://github.com/MaaXYZ/MaaFramework)
 - 电脑端界面：[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)
