@@ -11,6 +11,9 @@ app:
   label: E7M
   icon: icon.png
 
+update:
+  mirrorchyanRid: E7M
+
 display:
   foreground: false
   presets:
