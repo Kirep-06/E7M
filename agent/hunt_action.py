@@ -15,7 +15,6 @@ from battle_common import (
     int_param,
     merge_config_attach,
 )
-from weak_net import NAVIGATION_MAX_AGE
 
 
 HUNT_CONFIG_NODES = (
@@ -120,24 +119,13 @@ class HuntPreparation:
                     if self.ui.recognize("OCR_HuntQuickBattleButton", image):
                         if toggle_clicks < 2 and now - toggle_click_at >= 2.0:
                             point = (1855, 975, 0, 0)
-                            def reverify(check):
-                                if (self.on_target_preparation(check)
-                                        and self.ui.recognize("OCR_HuntQuickBattleButton", check)
-                                        and not self.ui.recognize("OCR_HuntStartButton", check)):
-                                    return point
-
-                            if self.ui.sent(self.ui.screen.dispatch_box(image, point, reverify=reverify)):
+                            if self.ui.sent(self.ui.screen.dispatch_box(image, point, max_age=None)):
                                 toggle_clicks += 1
                                 toggle_click_at = self.ui.clock()
                                 self.ui.sleep(0.8)
                         continue
                 # 停留在非目标讨伐或难度的准备页，退回讨伐主界面重选。
-                if self.ui.sent(self.ui.screen.dispatch_key(
-                    image, "post_click_key", KEY_BACK,
-                    reverify=lambda check: self.ui.recognize("OCR_HuntPrepTitle", check)
-                    and not (self._match("OCR_HuntPrepType", check)
-                             and self._match("OCR_HuntPrepDifficulty", check)),
-                )):
+                if self.ui.sent(self.ui.screen.dispatch_key(image, "post_click_key", KEY_BACK)):
                     select_type = not type_matches
                     self.ui.sleep(1.0)
                 continue
@@ -152,10 +140,7 @@ class HuntPreparation:
                     break
                 diff_row = self._match("OCR_HuntDifficultyRow", image)
                 if diff_row is not None and diff_row.box is not None:
-                    if self.ui.sent(self.ui.dispatch_result(
-                        image, diff_row, lambda check: self._match("OCR_HuntDifficultyRow", check),
-                        max_age=NAVIGATION_MAX_AGE,
-                    )):
+                    if self.ui.sent(self.ui.screen.dispatch_box(image, diff_row.box, max_age=None)):
                         diff_clicks += 1
                         diff_click_at = self.ui.clock()
                     continue
@@ -168,10 +153,7 @@ class HuntPreparation:
                 continue
             match = self._match("OCR_HuntTypeEntry", image)
             if match is not None and match.box is not None:
-                if self.ui.sent(self.ui.dispatch_result(
-                    image, match, lambda check: self._match("OCR_HuntTypeEntry", check),
-                    max_age=NAVIGATION_MAX_AGE,
-                )):
+                if self.ui.sent(self.ui.screen.dispatch_box(image, match.box, max_age=None)):
                     type_clicks += 1
                     type_click_at = self.ui.clock()
                     select_type = False

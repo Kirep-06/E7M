@@ -9,7 +9,7 @@ from maa.define import RecognitionDetail
 from battle_common import BattleError, recover_battle_network
 from network_recovery import _NetGuard, _NetRecoveryFailed
 from agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home
-from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus
+from weak_net import ActionOutcome, FrameSession, RecoveryGate, RecoveryStatus
 
 _POLL_INTERVAL = 0.18
 _SETUP_CLICK_LIMIT = 3
@@ -38,6 +38,7 @@ _CORE_PHASES = (
     ("OCR_WorldBossSkip", "battle"),
 )
 _PHASE_NODES = {
+    "launching": ("OCR_WorldBossSkip",),
     "init": ("OCR_WorldBossBattleGradeReward", "OCR_WorldBossSupportTitle", "OCR_WorldBossAutoConfigure",
              "OCR_WorldBossStart", "OCR_WorldBossLobbyTitle", "OCR_WorldBossSkip", "OCR_WorldBossResult",
              "OCR_WorldBossSkipConfirm", "OCR_WorldBossRewardPopup", "OCR_WorldBossReturnConfirm"),
@@ -102,7 +103,7 @@ class _Frame:
             return str(getattr(result.best_result, "text", "")).strip()
         return ""
 
-    def click(self, node: str, retry_after: float = 0.65, *, click_key: str | None = None, allowed=None) -> bool:
+    def click(self, node: str, retry_after: float = 0.65, *, click_key: str | None = None) -> bool:
         key = click_key or node
         last_click = self.click_times.get(key)
         if last_click is not None and self.captured_at - last_click < retry_after:
@@ -110,20 +111,11 @@ class _Frame:
         result = self.recognize(node)
         if not (result and result.hit and result.box is not None):
             return False
-        def reverify(fresh):
-            check = _Frame(self.screen, fresh, self.click_times)
-            if allowed is None or allowed(check):
-                match = check.recognize(node)
-                if match and match.hit:
-                    return match.box
-
-        outcome = self.screen.dispatch_box(self.frame, result.box, reverify=reverify)
+        outcome = self.screen.dispatch_box(self.frame, result.box, max_age=None)
         if outcome is ActionOutcome.DEFERRED:
             return False
         self.click_times[key] = self.screen.clock()
-        if outcome is ActionOutcome.UNCERTAIN:
-            raise _ControllerActionFailed("世界首领点击结果不明")
-        return True
+        return outcome is ActionOutcome.DISPATCHED
 
 
 def _parse_remaining_count(frame: _Frame) -> int | None:
@@ -178,8 +170,6 @@ class WorldBossCore(CustomAction):
         phase = "init"
         started = 0
         previous_remaining = None
-        pending_start = None
-        count_before_start = None
         count_unverified = False
         recheck_count = False
         resumed_battle = False
@@ -202,8 +192,6 @@ class WorldBossCore(CustomAction):
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:
-                if pending_start is not None:
-                    print(pending_start.log())
                 return False
             delay = next_poll - time.monotonic()
             if delay > 0:
@@ -219,15 +207,13 @@ class WorldBossCore(CustomAction):
             net_state = RecoveryStatus.OK
             if frame.blocked:
                 net_state = current.recover(gate, False, _PHASE_NODES[phase][0])
-            elif pending_start is None:
+            elif phase != "launching":
                 matched = any(current.visible(node) for node in _PHASE_NODES[phase])
                 if not matched and phase == "start" and _AUTO_CONFIGURE in setup_clicks and setup_due(current, _AUTO_CONFIGURE):
                     matched = current.visible(_AUTO_CONFIGURE)
                 net_state = current.recover(gate, matched, _PHASE_NODES[phase][0])
             if net_state in (RecoveryStatus.FAILED, RecoveryStatus.RETURNED_HOME, RecoveryStatus.STOPPED):
                 print(f"[世界首领] 网络状态 {net_state.value}，当前流程无法核实")
-                if pending_start is not None:
-                    print(pending_start.log())
                 return False
             if net_state == RecoveryStatus.RECOVERED_IN_PLACE:
                 if not recheck_count:
@@ -235,7 +221,7 @@ class WorldBossCore(CustomAction):
                 recheck_count = True
                 continue
 
-            check_lobby = phase in ("init", "lobby", "open_support", "result") or pending_start is not None or recheck_count
+            check_lobby = phase in ("init", "lobby", "open_support", "result", "launching") or recheck_count
             on_team_page = (phase in ("init", "lobby", "open_support")
                             or (check_lobby and current.visible("OCR_WorldBossLobbyTitle"))) and any(
                 current.visible(node) for node in (
@@ -247,16 +233,12 @@ class WorldBossCore(CustomAction):
                 and not current.visible("OCR_WorldBossBattleGradeReward") and not current.visible("OCR_WorldBossResult")
             )
             remaining = None
-            if lobby_title and (phase != "result" or pending_start is not None or recheck_count):
+            if lobby_title and (phase != "result" or recheck_count):
                 remaining = _parse_remaining_count(current)
-                if pending_start is not None or (recheck_count and count_unverified):
-                    if count_before_start is None or remaining != count_before_start - 1:
-                        if pending_start is not None:
-                            pending_start.evidence["剩余次数"] = remaining
+                if phase == "launching" or (recheck_count and count_unverified):
+                    if previous_remaining is None or remaining != previous_remaining - 1:
                         continue
-                    if pending_start is not None:
-                        pending_start.status = OperationStatus.CONFIRMED
-                        pending_start = None
+                    if phase == "launching":
                         started += 1
                     count_unverified = False
                     recheck_count = False
@@ -287,20 +269,14 @@ class WorldBossCore(CustomAction):
                     resumed_battle = True
                 deadline = time.monotonic() + _phase_timeout(phase)
 
-            if pending_start is not None:
+            if phase == "launching":
                 if not (current.visible("OCR_WorldBossSkip") or self._find_result(context, current)
                         or current.visible("OCR_WorldBossSkipConfirm")):
                     if current.visible("OCR_WorldBossStaminaBlocked"):
-                        if recheck_count or pending_start.evidence.get("发送失败"):
-                            pending_start.evidence["界面"] = "体力不足或出现购买弹窗"
-                            print(pending_start.log())
-                            return False
                         print("[世界首领] 体力不足或出现购买弹窗")
-                        return True
+                        return not recheck_count
                     continue
-                pending_start.status = OperationStatus.CONFIRMED
                 started += 1
-                pending_start = None
                 phase = "battle"
                 deadline = time.monotonic() + 120.0
 
@@ -420,16 +396,15 @@ class WorldBossCore(CustomAction):
                     if _AUTO_CONFIGURE in setup_clicks:
                         click_setup(current, _AUTO_CONFIGURE)
                     continue
-                count_before_start = previous_remaining
-                operation = PendingOperation("世界首领开战", before=count_before_start, phase="等待挑战结果")
-                try:
-                    if not current.click("OCR_WorldBossStart", allowed=lambda check: (
-                        check.visible("OCR_WorldBossTeamsReady") and not check.visible("OCR_WorldBossStaminaBlocked")
-                    )):
-                        continue
-                except _ControllerActionFailed as error:
-                    operation.evidence["发送失败"] = str(error)
-                pending_start = operation
+                outcome = screen.dispatch_node(
+                    frame, "OCR_WorldBossStart", allowed=lambda fresh: (
+                        screen.visible(fresh, "OCR_WorldBossTeamsReady")
+                        and not screen.visible(fresh, "OCR_WorldBossStaminaBlocked")
+                    ),
+                )
+                if outcome is ActionOutcome.DEFERRED:
+                    continue
+                phase = "launching"
                 count_unverified = True
                 deadline = time.monotonic() + 20.0
 
@@ -444,10 +419,8 @@ class WorldBossCore(CustomAction):
                         deadline = time.monotonic() + 35.0
 
         print(f"[世界首领] 等待{_PHASE_LABELS[phase]}超时")
-        if pending_start is not None:
-            print(pending_start.log())
-        elif recheck_count:
-            print(f"[世界首领] 重连后未能核对剩余次数，开战前次数={count_before_start}")
+        if recheck_count:
+            print(f"[世界首领] 重连后未能核对剩余次数，开战前次数={previous_remaining}")
         return False
 
     @staticmethod
@@ -480,17 +453,16 @@ class WorldBossCore(CustomAction):
         if result == "OCR_WorldBossBattleGradeReward":
             button = "OCR_WorldBossBattleGradeAction"
             label = frame.text(button)
-            same_reward = lambda check: check.visible(result) and check.text(button) == label
             if label == "全部开启":
-                frame.click(button, retry_after=float("inf"), click_key=label, allowed=same_reward)
+                frame.click(button, retry_after=float("inf"), click_key=label)
             elif label == "确认":
-                frame.click(button, retry_after=2.5, click_key="确认战斗级别奖励", allowed=same_reward)
+                frame.click(button, retry_after=2.5, click_key="确认战斗级别奖励")
         elif result == "OCR_WorldBossRewardPopup":
-            frame.click("OCR_WorldBossRewardClose", allowed=lambda check: check.visible(result))
+            frame.click("OCR_WorldBossRewardClose")
         elif result == "OCR_WorldBossReturnConfirm":
             frame.click(result)
         else:
-            frame.click("OCR_WorldBossResultReturn", retry_after=2.5, allowed=lambda check: check.visible(result))
+            frame.click("OCR_WorldBossResultReturn", retry_after=2.5)
 
     @staticmethod
     def _returnable_scene(context: Context, frame: _Frame) -> str | None:
@@ -555,8 +527,7 @@ class WorldBossCore(CustomAction):
                 continue
 
             if exit_popup:
-                if frame.click("OCR_WorldBossExitGameCancel",
-                               allowed=lambda check: check.visible("OCR_WorldBossExitGamePopup")):
+                if frame.click("OCR_WorldBossExitGameCancel"):
                     earliest_back = time.monotonic() + 2.0
                 continue
 
@@ -572,8 +543,7 @@ class WorldBossCore(CustomAction):
                 continue
 
             if blocked:
-                if not frame.click("OCR_WorldBossPurchaseCancel", retry_after=2.2,
-                                   allowed=lambda check: check.visible("OCR_WorldBossStaminaBlocked")):
+                if not frame.click("OCR_WorldBossPurchaseCancel", retry_after=2.2):
                     continue
                 cooldown = 2.2
             elif rank_up:
@@ -581,21 +551,13 @@ class WorldBossCore(CustomAction):
                     continue
                 cooldown = 0.8
             else:
-                def same_scene(fresh):
-                    check = _Frame(screen, fresh, click_times)
-                    return not any(check.visible(node) for node in (
-                        "HomeFlag", "OCR_WorldBossExitGamePopup", "OCR_WorldBossStaminaBlocked", "OCR_AccountRankUp",
-                    )) and check.visible(scene)
-
                 if scene in ("OCR_WorldBossLobbyTitle", "OCR_GuildHeader"):
                     point = (55, 50, 0, 0)
-                    outcome = screen.dispatch_box(captured, point, reverify=lambda fresh: point if same_scene(fresh) else None)
+                    outcome = screen.dispatch_box(captured, point, max_age=None)
                 else:
-                    outcome = screen.dispatch_key(captured, "post_click_key", KEY_BACK, reverify=same_scene)
+                    outcome = screen.dispatch_key(captured, "post_click_key", KEY_BACK)
                 if outcome is ActionOutcome.DEFERRED:
                     continue
-                if outcome is ActionOutcome.UNCERTAIN:
-                    raise _ControllerActionFailed("世界首领返回操作结果不明")
                 cooldown = 2.5
             last_scene = scene
             sent_at = screen.clock()
@@ -617,6 +579,7 @@ def _phase_timeout(phase: str) -> float:
 
 
 _PHASE_LABELS = {
+    "launching": "进入战斗",
     "init": "世界首领界面",
     "lobby": "世界首领页面及剩余次数",
     "open_support": "支援入口",

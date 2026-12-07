@@ -204,7 +204,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
                 with self.subTest(stale=stale, change=change):
                     guild, _, page = self.prepare_guild_aid()
                     guild._frames = FrameSession(self.context, _ControllerActionFailed)
-                    guild._aid_pending = None
                     box = page["OCR_GuildAidSupport"][0]
                     page["OCR_GuildAidPage"] = [((0, 0, 10, 10), "今日支援上限 0/200")]
                     changed = dict(page)
@@ -226,14 +225,11 @@ class BatchTwoSafetyTests(unittest.TestCase):
                         self.sleep(1)
                     self.controller.post_click.reset_mock()
                     self.transitions[(1530, 310)] = lambda: (changed, False)
+                    self.assertEqual(guild._send_aid(self.context, frame, box, "捐赠", None,
+                                                     quota=(0, 200)), ("deferred", None))
                     if change == "unknown":
-                        with self.assertRaises(network_recovery._NetRecoveryFailed):
-                            guild._send_aid(self.context, frame, box, "捐赠", None, quota=(0, 200))
                         self.controller.post_click.assert_called_once_with(1530, 310)
-                        self.assertIs(guild._aid_pending.status, OperationStatus.UNCERTAIN)
                     else:
-                        self.assertEqual(guild._send_aid(self.context, frame, box, "捐赠", None,
-                                                         quota=(0, 200)), ("deferred", None))
                         self.controller.post_click.assert_not_called()
 
     def test_guild_daily_requests_aid_by_default(self):
@@ -280,15 +276,14 @@ class BatchTwoSafetyTests(unittest.TestCase):
 
                 self.assertTrue(guild.run(self.context, args))
                 self.assertTrue(guild._request_attempted)
-                self.assertIsNone(guild._aid_pending)
                 self.assertIs(self.screen, self.home)
                 expected = [call(83, 506), call(1560, 140), call(460, 440), call(1460, 900)]
                 if quota == 0:
                     expected.extend((call(1678, 491), call(970, 635)))
                 self.assertEqual(self.controller.post_click.call_args_list, expected)
 
-    def test_guild_request_blocks_overlay_on_fresh_selected_frame(self):
-        for overlay in ("OCR_NetInGameDisconnect", "付费"):
+    def test_guild_request_checks_selection_and_overlays_before_submit(self):
+        for overlay in ("OCR_NetInGameDisconnect", "付费", None):
             with self.subTest(overlay=overlay):
                 guild = GuildCore()
                 guild._frames = FrameSession(self.context, _ControllerActionFailed)
@@ -297,7 +292,17 @@ class BatchTwoSafetyTests(unittest.TestCase):
                 self.screen = {"OCR_GuildRequestEntry": True, "OCR_GuildAidPage": True}
                 request = {"OCR_GuildRequestTitle": True, "Find_GuildInitialPenguin": ((20, 0, 10, 10), "")}
                 selected = {**request, "OCR_GuildSelectedPenguin": True,
-                            "OCR_GuildRequestSubmit": ((40, 0, 10, 10), ""), overlay: True}
+                            "OCR_GuildRequestSubmit": ((40, 0, 10, 10), "")}
+                if overlay:
+                    selected[overlay] = True
+
+                def recognize(node, image, override=None):
+                    if overlay is None and node == "OCR_GuildRequestSubmit" and image is selected:
+                        self.sleep(1)
+                        self.screen = {**request, node: selected[node]}
+                    return self.recognize(node, image, override)
+
+                self.context.run_recognition.side_effect = recognize
                 self.transitions[(5, 5)] = lambda: (request, True)
                 self.transitions[(25, 5)] = lambda: (selected, True)
                 self.controller.post_click.reset_mock()
@@ -311,17 +316,13 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(1530, 310)] = lambda: ({"OCR_GuildAidPage": True}, True)
 
         self.assertTrue(guild.run(self.context, args))
-        self.assertIsNone(guild._aid_pending)
         self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506), call(1530, 310)])
 
-    def test_guild_donation_timeout_stays_pending_without_retry(self):
+    def test_guild_donation_timeout_skips_without_retry(self):
         guild, args, aid_page = self.prepare_guild_aid()
         self.transitions[(1530, 310)] = lambda: (aid_page, True)
 
-        self.assertFalse(guild.run(self.context, args))
-        self.assertIs(guild._aid_pending.status, OperationStatus.UNCERTAIN)
-        self.assertEqual(guild._aid_pending.before["按钮"], "捐赠")
-        self.assertEqual(guild._aid_pending.evidence["按钮"], "捐赠")
+        self.assertTrue(guild.run(self.context, args))
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506), call(1530, 310)])
         self.controller.post_click_key.assert_called_once_with(KEY_BACK)
@@ -342,7 +343,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(980, 735)] = lambda: ({"OCR_GuildAidPage": True}, True)
 
         self.assertTrue(guild.run(self.context, args))
-        self.assertIsNone(guild._aid_pending)
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(83, 506), call(1530, 310), call(970, 635), call(980, 735),
         ])
@@ -365,7 +365,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(guild._send_aid(self.context, guild._frames.capture(), box, "捐赠", None),
                          ("deferred", None))
         self.controller.post_click.assert_called_once_with(1530, 310)
-        self.assertIs(guild._aid_pending.status, OperationStatus.UNCERTAIN)
 
     def test_stale_guild_donation_confirm_defers_on_paid_overlay(self):
         guild, _, page = self.prepare_guild_aid()
@@ -390,7 +389,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(guild._send_aid(self.context, guild._frames.capture(), box, "捐赠", None),
                          ("deferred", None))
         self.controller.post_click.assert_called_once_with(1530, 310)
-        self.assertIsNotNone(guild._aid_pending)
 
     def test_guild_closes_rewards_and_reuses_same_button_until_quota_is_full(self):
         guild, args, aid_page = self.prepare_guild_aid()
@@ -414,7 +412,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
 
         def close_reward():
             nonlocal ready_at
-            self.assertIsNone(guild._aid_pending)
             if ready_at is None:
                 ready_at = self.now + 5.5
                 return returning, True
@@ -448,7 +445,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         aid_page["OCR_GuildAidSupport"] = ((1616, 470, 124, 42), "支援2个")
 
         self.assertTrue(guild.run(self.context, args))
-        self.assertIsNone(guild._aid_pending)
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506)])
 
@@ -467,7 +463,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(1678, 491)] = lambda: (aid_page, True)
 
         self.assertTrue(guild.run(self.context, args))
-        self.assertIsNone(guild._aid_pending)
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [call(83, 506), call(1678, 491)])
 
@@ -486,7 +481,6 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(959, 789)] = lambda: (aid_page, True)
 
         self.assertTrue(guild.run(self.context, args))
-        self.assertIsNone(guild._aid_pending)
         self.assertIs(self.screen, self.home)
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(83, 506), call(1530, 310), call(959, 789),
@@ -625,28 +619,17 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertTrue(sanctuary._return_to(self.context, "HomeFlag"))
         self.controller.post_press_key.assert_not_called()
 
-    def test_sanctuary_stale_initial_page_cannot_send_back_from_home(self):
-        sanctuary = self.prepare_sanctuary()
-        page = "OCR_SanctuaryForestPage"
-        self.screen = {page: True}
-        initial = sanctuary._frames.capture()
-        self.sleep(0.81)
-        self.screen = self.home = {"HomeFlag": True}
-
-        self.assertTrue(sanctuary._return_to(self.context, "HomeFlag", initial, page))
-        self.controller.post_press_key.assert_not_called()
-
-    def test_sanctuary_stale_building_entry_uses_current_box(self):
+    def test_sanctuary_building_entry_uses_captured_box(self):
         sanctuary = self.prepare_sanctuary()
         main, entry, page = "OCR_SanctuaryMain", "OCR_SanctuaryForestEntry", "OCR_SanctuaryForestPage"
         self.screen = {main: True, entry: ((0, 0, 10, 10), "精灵之森")}
         initial = sanctuary._frames.capture()
         self.sleep(0.81)
         self.screen = {main: True, entry: ((20, 0, 10, 10), "精灵之森")}
-        self.transitions[(25, 5)] = lambda: ({page: True}, True)
+        self.transitions[(5, 5)] = lambda: ({page: True}, True)
 
         self.assertIsNotNone(sanctuary._open_building(self.context, entry, page, initial))
-        self.controller.post_click.assert_called_once_with(25, 5)
+        self.controller.post_click.assert_called_once_with(5, 5)
 
     def test_sanctuary_return_backs_again_immediately_after_page_changes(self):
         sanctuary = self.prepare_sanctuary()

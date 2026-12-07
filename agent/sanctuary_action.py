@@ -83,7 +83,7 @@ class SanctuaryCore(CustomAction):
                 now = frame.captured_at
                 if now - last_click >= 2.5 and self._on_home(frame):
                     missing_since = None
-                    if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryLobbyEntry", allowed=self._on_home)):
+                    if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryLobbyEntry")):
                         last_click = time.monotonic()
                         time.sleep(0.35)
                         continue
@@ -98,7 +98,7 @@ class SanctuaryCore(CustomAction):
             elif self._on_home(frame):
                 self._net_guard.mark_progress()
                 missing_since = None
-                if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryLobbyEntry", allowed=self._on_home)):
+                if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryLobbyEntry")):
                     clicked_entry = True
                     last_click = time.monotonic()
                     time.sleep(0.35)
@@ -122,16 +122,13 @@ class SanctuaryCore(CustomAction):
         last_click = 0.0
         missing_since = None
         reuse_frame = initial_frame if self._frames.is_current(initial_frame) else None
-        def on_main(check):
-            return self._frames.visible(check, "OCR_SanctuaryMain") and not self._frames.visible(check, page)
-
         while time.monotonic() < deadline:
             if context.tasker.stopping:
                 return None
             if reuse_frame is not None:
                 frame = reuse_frame
                 reuse_frame = None
-                if _sent(self._frames.dispatch_node(frame, entry, allowed=on_main)):
+                if _sent(self._frames.dispatch_node(frame, entry)):
                     clicked_entry = True
                     last_click = time.monotonic()
                     time.sleep(0.3)
@@ -148,7 +145,7 @@ class SanctuaryCore(CustomAction):
             now = frame.captured_at
             if (not clicked_entry or now - last_click >= 2.0) and self._frames.visible(frame, "OCR_SanctuaryMain"):
                 missing_since = None
-                if _sent(self._frames.dispatch_node(frame, entry, allowed=on_main)):
+                if _sent(self._frames.dispatch_node(frame, entry)):
                     clicked_entry = True
                     last_click = time.monotonic()
                     time.sleep(0.3)
@@ -230,11 +227,7 @@ class SanctuaryCore(CustomAction):
                 return None
             box = harvest_box(frame)
             if box is not None:
-                outcome = self._frames.dispatch_box(
-                    frame, box, reverify=lambda check: harvest_box(check)
-                    if self._frames.visible(check, page) else None,
-                )
-                if _sent(outcome):
+                if _sent(self._frames.dispatch_box(frame, box, max_age=None)):
                     harvested = True
                     idle_frames = 0
                     idle_since = None
@@ -259,17 +252,13 @@ class SanctuaryCore(CustomAction):
         back_count = 0
         missing_since = None
 
-        def back(frame, page):
-            return _sent(self._frames.dispatch_key(
-                frame, "post_press_key", KEY_BACK,
-                reverify=lambda check: self._frames.visible(check, page)
-                and not self._on_home(check) and not self._frames.visible(check, "OCR_SanctuaryRewardPopup"),
-            ))
+        def back(frame):
+            return _sent(self._frames.dispatch_key(frame, "post_press_key", KEY_BACK))
 
         if initial_page is not None and self._frames.is_current(initial_frame):
             if initial_page == target and self._frames.is_fresh(initial_frame):
                 return True
-            if initial_page in exit_pages and initial_page != target and back(initial_frame, initial_page):
+            if initial_page in exit_pages and initial_page != target and back(initial_frame):
                 back_count = 1
                 last_back_page = initial_page
                 next_back = time.monotonic() + 2.5
@@ -297,7 +286,7 @@ class SanctuaryCore(CustomAction):
                 if page != last_back_page or now >= next_back:
                     if back_count >= 4:
                         break
-                    if back(frame, page):
+                    if back(frame):
                         back_count += 1
                         last_back_page = page
                         next_back = time.monotonic() + 2.5

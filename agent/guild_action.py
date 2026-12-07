@@ -7,11 +7,11 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent_common import (
-    KEY_BACK, _ControllerActionFailed, _dispatch_node, _dispatch_point, _parse_param, _recognition_box, _sent,
+    KEY_BACK, _ControllerActionFailed, _parse_param, _recognition_box, _sent,
     safe_return_home,
 )
 from network_recovery import _NeedReenterHome, _NetRecoveryFailed
-from weak_net import ActionOutcome, PendingOperation
+from weak_net import ActionOutcome
 
 
 @AgentServer.custom_action("guild_core")
@@ -29,7 +29,6 @@ class GuildCore(CustomAction):
         self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = self._frames.net
         self._request_attempted = False
-        self._aid_pending = None
         succeeded = controller_failed = False
 
         try:
@@ -84,18 +83,12 @@ class GuildCore(CustomAction):
                         succeeded = self._back_until(context, "OCR_GuildMain", 3)
                     return succeeded
                 except _NeedReenterHome:
-                    if self._aid_pending is not None:
-                        print(self._aid_pending.log())
-                        return False
                     self._net_guard.require_budget()
                     print("[Guild] 断线重连已回大厅，重新进入骑士团，检查签到、支援和奖励")
                     continue
         except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
             controller_failed = controller_failed or isinstance(exc, _ControllerActionFailed)
-            if self._aid_pending is not None:
-                print(self._aid_pending.log())
-            else:
-                print(f"[Guild] 页面恢复或操作失败：{exc}")
+            print(f"[Guild] 页面恢复或操作失败：{exc}")
             return False
         finally:
             if not succeeded and not controller_failed and not context.tasker.stopping:
@@ -155,13 +148,8 @@ class GuildCore(CustomAction):
             if entry_clicked_at is None or (on_home and entry_attempts < 2 and now - entry_clicked_at >= 2.5):
                 result = self._frames.recognize(frame, "OCR_GuildLobbyEntry")
                 box = _recognition_box(result)
-
-                def entry_box(check):
-                    if (entry_clicked_at is None or self._frames.visible(check, "HomeFlag")) and not self._main_blocked(check):
-                        return _recognition_box(self._frames.recognize(check, "OCR_GuildLobbyEntry"))
-
                 if box is not None and self._frames.dispatch_box(
-                    frame, box, reverify=entry_box, dy=-45, min_y=120,
+                    frame, box, max_age=None, dy=-45, min_y=120,
                 ) is not ActionOutcome.DEFERRED:
                     entry_attempts += 1
                     entry_clicked_at = time.monotonic()
@@ -169,11 +157,7 @@ class GuildCore(CustomAction):
                     continue
             if entry_clicked_at is None and on_home and (not menu_opened or now - last_menu_click >= 2.0):
                 # 大厅总菜单只有图标，确认 HomeFlag 后才使用固定坐标；未展开时允许重试。
-                if _sent(_dispatch_point(self._frames, frame, (1860, 52), lambda check: (
-                    self._frames.visible(check, "HomeFlag")
-                    and not self._main_blocked(check)
-                    and not self._frames.visible(check, "OCR_GuildLobbyEntry")
-                ))):
+                if _sent(self._frames.dispatch_box(frame, (1860, 52, 0, 0), max_age=None)):
                     menu_opened = True
                     last_menu_click = time.monotonic()
                     continue
@@ -257,7 +241,6 @@ class GuildCore(CustomAction):
             return frame
         if _sent(self._frames.dispatch_node(
             frame, "OCR_GuildActivityEntry", dy=-35, min_y=120,
-            allowed=lambda check: not self._frames.visible(check, "OCR_GuildActivityModal"),
         )):
             return self._wait_visible(
                 context, "OCR_GuildActivityModal", 5,
@@ -266,8 +249,6 @@ class GuildCore(CustomAction):
         return None
 
     def _aid(self, context: Context, do_request: bool = False, frame=None):
-        if self._aid_pending is not None:
-            raise _NetRecoveryFailed("上次支援结果未确认")
         if frame is None:
             frame = self._frames.capture()
         if self._frames.visible(frame, "OCR_GuildAidPage"):
@@ -286,8 +267,7 @@ class GuildCore(CustomAction):
                 if context.tasker.stopping:
                     return
                 if frame is None:
-                    raise _NetRecoveryFailed("请求后未确认返回资源支援页面")
-                self._aid_pending = None
+                    return
         settled = []
         for _ in range(24):
             if context.tasker.stopping:
@@ -308,8 +288,6 @@ class GuildCore(CustomAction):
             box, label, chroma = next_row
             outcome, dismissed_at = self._send_aid(context, frame, box, label, chroma, quota=quota)
             if outcome == "deferred":
-                if self._aid_pending is not None:
-                    raise _NetRecoveryFailed("支援确认未通过复核")
                 return
             if outcome == "quota_exceeded":
                 print("[Guild] 当前团员反馈当日无法支援，结束资源支援")
@@ -326,7 +304,7 @@ class GuildCore(CustomAction):
                 dismissed_at=dismissed_at,
             )
             if frame is None:
-                raise _NetRecoveryFailed("支援后未确认返回资源支援页面")
+                return
             if outcome == "limit":
                 break
 
@@ -366,11 +344,7 @@ class GuildCore(CustomAction):
                 missing_since = None
                 if (close.box is not None and dismiss_retries < max_dismiss_retries
                         and frame.captured_at - last_dismiss_at >= 0.6
-                        and _sent(self._frames.dispatch_box(
-                            frame, close.box, reverify=lambda check: _recognition_box(
-                                self._frames.recognize(check, "OCR_GuildAidRewardClose")
-                            ),
-                        ))):
+                        and _sent(self._frames.dispatch_box(frame, close.box, max_age=None))):
                     last_dismiss_at = time.monotonic()
                     dismiss_retries += 1
                 time.sleep(self.AID_POLL_INTERVAL)
@@ -401,14 +375,12 @@ class GuildCore(CustomAction):
                                 r"(?:确认|确定|好的|(?:点击\s*(?:任意处|空白处|画面)?\s*)?关闭)",
                                 getattr(dismiss.best_result, "text", ""),
                             )
-                        ) and self._close_guild_popup(frame, dismiss, ("OCR_GuildAidSuccess", "OCR_GuildLimit")):
+                        ) and _sent(self._frames.dispatch_box(frame, dismiss.box, max_age=None)):
                             last_dismiss_at = time.monotonic()
                             dismiss_retries += 1
                 else:
                     if retry_entry and entry_retries < 2 and frame.captured_at - last_entry_at >= 1.2:
-                        if not self._aid_entry_blocked(frame) and _sent(self._frames.dispatch_node(
-                            frame, retry_entry, allowed=lambda check: not self._aid_entry_blocked(check),
-                        )):
+                        if not self._aid_entry_blocked(frame) and _sent(self._frames.dispatch_node(frame, retry_entry)):
                             last_entry_at = time.monotonic()
                             entry_retries += 1
                             missing_since = None
@@ -509,17 +481,6 @@ class GuildCore(CustomAction):
         )
         return any(self._frames.visible(frame, node) for node in nodes)
 
-    def _close_guild_popup(self, frame, button, pages):
-        label = getattr(button.best_result, "text", "")
-
-        def reverify(check):
-            if any(self._frames.visible(check, node) for node in pages):
-                result = self._frames.recognize(check, "OCR_GuildPopupConfirm")
-                if result and result.hit and getattr(result.best_result, "text", "") == label:
-                    return result.box
-
-        return _sent(self._frames.dispatch_box(frame, button.box, reverify=reverify))
-
     def _guild_spend_prompt(self, frame):
         node = "OCR_GuildAidConfirm"
         result = self._frames.recognize(frame, node, {node: {"recognition": {"param": {
@@ -614,19 +575,11 @@ class GuildCore(CustomAction):
         outcome = self._frames.dispatch_box(frame, box, refresh=True, reverify=reverify)
         if outcome is ActionOutcome.DEFERRED:
             return "deferred", None
-        operation = PendingOperation(
-            kind="骑士团捐赠/支援", target=box, before={"按钮": label, "色度": chroma},
-            phase="等待支援结果",
-        )
-        self._aid_pending = operation
-
         deadline = time.monotonic() + 6
         last_change = None
         confirmed_dialog = False
-        missing_since = None
         unchanged_since = None
         unchanged_frames = 0
-        last_probe = float("-inf")
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
             close = self._frames.recognize(frame, "OCR_GuildAidRewardClose")
@@ -635,11 +588,7 @@ class GuildCore(CustomAction):
                 reward_quota = self._aid_quota(dialog) or self._aid_quota(
                     self._frames.recognize(frame, "OCR_GuildAidSuccess")
                 )
-                self._aid_pending = None
-                sent = _sent(self._frames.dispatch_box(
-                    frame, close.box,
-                    reverify=lambda check: _recognition_box(self._frames.recognize(check, "OCR_GuildAidRewardClose")),
-                ))
+                sent = _sent(self._frames.dispatch_box(frame, close.box, max_age=None))
                 outcome = "limit" if reward_quota and reward_quota[0] >= reward_quota[1] else "confirmed"
                 return outcome, self._frames.clock() if sent else None
 
@@ -648,17 +597,15 @@ class GuildCore(CustomAction):
             reward_hit = self._aid_center_visible(frame, "OCR_GuildAidSuccess")
             limit = self._aid_center_visible(frame, "OCR_GuildLimit")
             if limit and not confirm:
-                self._aid_pending = None
                 dismissed_at = None
                 dismiss = self._frames.recognize(frame, "OCR_GuildPopupConfirm")
                 if dismiss and dismiss.hit and dismiss.box is not None and re.fullmatch(
                     r"确认|确定|好的|关闭", getattr(dismiss.best_result, "text", ""),
-                ) and self._close_guild_popup(frame, dismiss, ("OCR_GuildLimit",)):
+                ) and _sent(self._frames.dispatch_box(frame, dismiss.box, max_age=None)):
                     dismissed_at = self._frames.clock()
                 return "limit", dismissed_at
             if confirm or limit or reward_hit:
                 last_change = None
-                missing_since = None
                 unchanged_since = None
                 unchanged_frames = 0
                 if confirm and not (limit or reward_hit) and not confirmed_dialog:
@@ -672,35 +619,20 @@ class GuildCore(CustomAction):
                         if outcome is ActionOutcome.DEFERRED:
                             return "deferred", None
                         confirmed_dialog = True
-                        self._aid_pending = operation
                         continue
                     return "deferred", None
                 time.sleep(self.AID_POLL_INTERVAL)
                 continue
-            if self._aid_pending is None:
-                return "deferred", None
             page_res = self._frames.recognize(frame, "OCR_GuildAidPage")
             if not (page_res and page_res.hit):
                 last_change = None
                 unchanged_since = None
                 unchanged_frames = 0
-                if missing_since is None:
-                    missing_since = frame.captured_at
-                if (frame.image is not None and frame.captured_at - missing_since >= 1.2
-                        and frame.captured_at - last_probe >= 2.5):
-                    last_probe = frame.captured_at
-                    # 支援结果待确认，保留现场，避免网络弹窗重放支援请求。
-                    if any(self._frames.visible(frame, node) for node in (
-                        "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect", "OCR_NetTitleScreen",
-                    )):
-                        self._aid_pending.evidence["界面"] = "出现断线或登录提示"
                 time.sleep(self.AID_POLL_INTERVAL)
                 continue
 
-            missing_since = None
             current_quota = self._aid_quota(page_res) or quota
             if current_quota and current_quota[0] >= current_quota[1]:
-                self._aid_pending = None
                 print(f"[Guild] 今日支援已达上限({current_quota[0]}/{current_quota[1]})，结束支援")
                 return "limit", None
             rows = self._aid_buttons(frame)
@@ -713,16 +645,12 @@ class GuildCore(CustomAction):
             count_before = re.search(r"\d+", label)
             count_after = re.search(r"\d+", current[1]) if current else None
             decremented = count_before and count_after and int(count_after[0]) < int(count_before[0])
-            self._aid_pending.evidence = {
-                "按钮": current[1] if current else None, "色度": current_chroma,
-            }
             change = None
             if current is None or decremented:
                 change = "changed"
             elif dimmed:
                 change = "dimmed"
             if change is not None and change == last_change:
-                self._aid_pending = None
                 return change, None
             last_change = change
             if (
@@ -736,7 +664,6 @@ class GuildCore(CustomAction):
                 if unchanged_since is None:
                     unchanged_since = frame.captured_at
                 elif unchanged_frames >= 2 and frame.captured_at - unchanged_since >= 2.5:
-                    self._aid_pending = None
                     print(
                         f"[Guild] 今日剩余支援上限({current_quota[0]}/{current_quota[1]})"
                         f"不足以支援该项，跳过"
@@ -746,9 +673,7 @@ class GuildCore(CustomAction):
                 unchanged_since = None
                 unchanged_frames = 0
             time.sleep(self.AID_POLL_INTERVAL)
-        if self._aid_pending is None:
-            return "deferred", None
-        raise _NetRecoveryFailed("支援点击后未能确认结果")
+        return "deferred", None
 
     def _request_aid(self, context: Context, frame):
         if self._request_attempted or context.tasker.stopping:
@@ -785,33 +710,29 @@ class GuildCore(CustomAction):
             if entry_chroma is not None and entry_chroma < 18:
                 print("[Guild] 请求支援按钮已置灰，跳过请求")
                 return frame
-        if _dispatch_node(self._frames, frame, entry, entry_allowed) is ActionOutcome.DEFERRED:
+        if not entry_allowed(frame) or self._frames.dispatch_node(frame, entry) is ActionOutcome.DEFERRED:
             return frame if self._frames.is_current(frame) else None
         frame = self._wait_visible(
             context, title, 2.5, retry_entry=entry, retry_interval=1.0,
-            retry_if=lambda frame: request_retry_allowed(frame, page), retry_guard=entry_allowed,
+            retry_if=entry_allowed,
         )
         if frame is None:
             print("[Guild] 请求支援入口不可用或未打开，跳过")
-        elif _dispatch_node(self._frames, frame, penguin, select_allowed) is ActionOutcome.DEFERRED:
+        elif not select_allowed(frame) or self._frames.dispatch_node(frame, penguin) is ActionOutcome.DEFERRED:
             print("[Guild] 未找到初始企鹅，跳过请求")
         else:
             frame = self._wait_visible(
                 context, "OCR_GuildSelectedPenguin", 2.5, retry_entry=penguin,
-                retry_interval=1.0, retry_if=lambda frame: request_retry_allowed(frame, title),
-                retry_guard=select_allowed,
+                retry_interval=1.0, retry_if=select_allowed,
             )
 
             def submit_allowed(fresh):
                 return select_allowed(fresh) and self._frames.visible(fresh, "OCR_GuildSelectedPenguin")
 
             if frame is not None and submit_allowed(frame):
-                outcome = _dispatch_node(self._frames, frame, "OCR_GuildRequestSubmit", submit_allowed)
+                outcome = self._frames.dispatch_node(frame, "OCR_GuildRequestSubmit", allowed=submit_allowed)
                 if outcome is not ActionOutcome.DEFERRED:
                     self._request_attempted = True
-                    self._aid_pending = PendingOperation(
-                        "骑士团请求支援", "初始企鹅", phase="等待返回资源支援页面",
-                    )
                     print("[Guild] 已点击请求支援，等待返回资源支援页面")
                     return
             print("[Guild] 未确认所选资源为初始企鹅，跳过请求")
@@ -865,8 +786,10 @@ class GuildCore(CustomAction):
                 cx, cy = x + w // 2, y + h // 2
                 if any(abs(cx - px) < 30 and abs(cy - py) < 24 for px, py in attempted):
                     continue
+                outcome = self._frames.dispatch_box(frame, match.box, max_age=None)
+                if outcome is ActionOutcome.DEFERRED:
+                    return
                 attempted.append((cx, cy))
-                self._frames.click_at(frame, cx, cy)
                 break
             else:
                 return
@@ -911,7 +834,6 @@ class GuildCore(CustomAction):
         self, context: Context, node: str, timeout: float, *,
         retry_entry: str | None = None, retry_dy: int = 0, retry_min_y: int = 0,
         retry_interval: float = 1.2, max_retries: int = 2, retry_if=None,
-        retry_guard=None,
         hidden_node: str | None = None,
     ):
         deadline = time.monotonic() + timeout
@@ -931,17 +853,10 @@ class GuildCore(CustomAction):
                 continue
             if (retry_entry and retries < max_retries and frame.captured_at - last_entry_at >= retry_interval
                     and (retry_if is None or retry_if(frame))):
-                def allowed(check):
-                    return ((retry_guard is None or retry_guard(check))
-                            and (retry_if is None or retry_if(check))
-                            and (not self._frames.visible(check, node)
-                                 or (hidden_node is not None and self._frames.visible(check, hidden_node))))
-
                 outcome = self._frames.dispatch_node(
-                    frame, retry_entry, allowed=allowed, dy=retry_dy, min_y=retry_min_y,
+                    frame, retry_entry, dy=retry_dy, min_y=retry_min_y,
                 )
-                sent = outcome is not ActionOutcome.DEFERRED if retry_guard else _sent(outcome)
-                if sent:
+                if outcome is not ActionOutcome.DEFERRED:
                     last_entry_at = time.monotonic()
                     retries += 1
                     continue
@@ -984,23 +899,11 @@ class GuildCore(CustomAction):
                 continue
             close_box = _recognition_box(self._frames.recognize(frame, close))
             if activity_open or close_box is not None:
-                outcome = self._frames.dispatch_box(
-                    frame, close_box, reverify=lambda check: _recognition_box(self._frames.recognize(check, close)),
-                ) if close_box is not None else ActionOutcome.DEFERRED
+                outcome = self._frames.dispatch_box(frame, close_box, max_age=None)
             elif target == "HomeFlag" and self._frames.visible(frame, "OCR_GuildHeader"):
-                outcome = _dispatch_point(self._frames, frame, (55, 50), lambda check: (
-                    self._frames.visible(check, "OCR_GuildHeader")
-                    and not self._frames.visible(check, target) and not self._frames.visible(check, modal)
-                    and not (entry_cleanup and self._frames.visible(check, self.ENTRY_SUPPORT_CLOSE))
-                ))
+                outcome = self._frames.dispatch_box(frame, (55, 50, 0, 0), max_age=None)
             else:
-                outcome = self._frames.dispatch_key(
-                    frame, "post_click_key", KEY_BACK,
-                    reverify=lambda check: not (
-                        entry_cleanup and (self._loading_frame(check)
-                                           or self._frames.visible(check, self.ENTRY_SUPPORT_CLOSE))
-                    ) and not any(self._visible(check, node) for node in (target, modal, "HomeFlag")),
-                )
+                outcome = self._frames.dispatch_key(frame, "post_click_key", KEY_BACK)
             if not _sent(outcome):
                 time.sleep(0.25)
                 continue

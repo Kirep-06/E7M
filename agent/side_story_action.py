@@ -3,7 +3,7 @@ import re
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
-from weak_net import NAVIGATION_MAX_AGE, ActionOutcome
+from weak_net import ActionOutcome
 
 from agent_common import parse_strict_param
 from battle_common import (
@@ -314,26 +314,25 @@ class SideStoryPreparation:
         self._preparation_target(image)
         return self.ui.recognize(START_NODE, image)
 
-    def _click(self, node, image, dy=0, *, scene=None):
-        allowed = (lambda check: self.ui.recognize(scene, check)) if scene else None
-        return self.ui.sent(self.ui.dispatch_click(node, image, dy=dy, allowed=allowed))
+    def _click(self, node, image, dy=0):
+        return self.ui.sent(self.ui.dispatch_click(node, image, dy=dy))
 
     def _navigate(self, image, home):
         if home:
             return (
-                self._click("OCR_SideStoryHomeAdventure", image, scene="HomeFlag")
-                or self._click("OCR_SideStoryShortcut", image, scene="HomeFlag")
-                or self._click("OCR_SideStoryHomeBattle", image, scene="HomeFlag")
+                self._click("OCR_SideStoryHomeAdventure", image)
+                or self._click("OCR_SideStoryShortcut", image)
+                or self._click("OCR_SideStoryHomeBattle", image)
             )
         if self.ui.recognize("OCR_SideStoryHeader", image):
-            return self._click("OCR_SideStoryEpilogueEntry", image, scene="OCR_SideStoryHeader")
+            return self._click("OCR_SideStoryEpilogueEntry", image)
         if self.ui.recognize("OCR_SideStoryBattleMenu", image):
-            return self._click("OCR_SideStoryBattleMenuEntry", image, dy=80, scene="OCR_SideStoryBattleMenu")
+            return self._click("OCR_SideStoryBattleMenuEntry", image, dy=80)
         if self.ui.recognize("OCR_SideStoryAdventureHeader", image):
             return (
-                self._click("OCR_SideStoryPrepareButton", image, scene="OCR_SideStoryAdventureHeader")
-                or self._click("OCR_SideStoryShortcut", image, scene="OCR_SideStoryAdventureHeader")
-                or self._click("OCR_SideStoryEpilogueEntry", image, scene="OCR_SideStoryAdventureHeader")
+                self._click("OCR_SideStoryPrepareButton", image)
+                or self._click("OCR_SideStoryShortcut", image)
+                or self._click("OCR_SideStoryEpilogueEntry", image)
             )
         return False
 
@@ -360,15 +359,8 @@ class SideStoryPreparation:
         return prepare
 
     def _open_map_stage(self, image, epilogue_map):
-        def reverify(check):
-            if not self.ui.recognize("HomeFlag", check):
-                try:
-                    return self._map_stage_button(check, self.ui.recognize("OCR_SideStoryEpilogueTitle", check))
-                except BattleError:
-                    return None
-
-        return self.ui.sent(self.ui.dispatch_result(image, self._map_stage_button(image, epilogue_map), reverify,
-                                                    max_age=NAVIGATION_MAX_AGE))
+        stage = self._map_stage_button(image, epilogue_map)
+        return bool(stage and self.ui.sent(self.ui.screen.dispatch_box(image, stage.box, max_age=None)))
 
     def prepare(self):
         self.ui.reset_transition()
@@ -413,7 +405,7 @@ class SideStoryPreparation:
                 if bag_clicks >= 3 and now - bag_clicked_at >= 0.6:
                     raise BattleStopped("准备阶段背包弹窗未能关闭")
                 if bag_clicks < 3 and (not bag_clicks or now - bag_clicked_at >= 0.6):
-                    if self._click("OCR_BattleBagDismiss", image, scene="OCR_BattleBagFull"):
+                    if self._click("OCR_BattleBagDismiss", image):
                         bag_clicks += 1
                         bag_clicked_at = last_click = self.ui.clock()
                     elif self.ui.screen.is_current(image) and (not bag_clicks or now - bag_clicked_at >= 3.5):
@@ -435,7 +427,7 @@ class SideStoryPreparation:
                 select_team = None if start_hit else self.ui.recognize("OCR_SideStorySelectTeam", image)
                 if select_team:
                     if (team_clicks < 3 and (not team_clicks or now - team_clicked_at >= 1.0)
-                            and self._click("OCR_SideStorySelectTeam", image, scene="OCR_SideStoryPrepTitle")):
+                            and self._click("OCR_SideStorySelectTeam", image)):
                         navigated = True
                         team_clicks += 1
                         team_clicked_at = last_click = self.ui.clock()
@@ -469,13 +461,9 @@ class SideStoryPreparation:
                     if now >= current_transition_until:
                         raise BattleError("点击准备战斗后未能确认已进入准备战斗页")
                     continue
-                def on_map(check):
-                    return not self.ui.recognize("HomeFlag", check) and any(
-                        self.ui.recognize(node, check) for node in MAP_NODES
-                    )
-
-                if self.ui.recognize("OCR_SideStoryPrepareButton", image) and on_map(image):
-                    if self.ui.sent(self.ui.dispatch_click("OCR_SideStoryPrepareButton", image, allowed=on_map)):
+                if (self.ui.recognize("OCR_SideStoryPrepareButton", image) and not home
+                        and any(self.ui.recognize(node, image) for node in MAP_NODES)):
+                    if self._click("OCR_SideStoryPrepareButton", image):
                         opening_stage = navigated = True
                         last_click = self.ui.clock()
                         current_transition_until = last_click + 6.0
@@ -502,7 +490,7 @@ class SideStoryPreparation:
                 clicked = self._open_map_stage(image, epilogue_map)
                 opening_stage = clicked or opening_stage
                 if not opening_stage and epilogue_map:
-                    clicked = self._click("OCR_SideStoryFirstStage", image, scene="OCR_SideStoryEpilogueTitle")
+                    clicked = self._click("OCR_SideStoryFirstStage", image)
             else:
                 clicked = self._navigate(image, home)
 

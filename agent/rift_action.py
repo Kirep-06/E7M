@@ -15,7 +15,7 @@ from battle_common import (
     bool_param,
     merge_config_attach,
 )
-from weak_net import NAVIGATION_MAX_AGE, ActionOutcome, OperationStatus
+from weak_net import ActionOutcome, OperationStatus
 
 
 RIFT_CONFIG_NODES = (
@@ -139,16 +139,11 @@ class RiftPreparation:
         self.difficulty = difficulty
 
     def _click_difficulty(self, image):
-        def difficulty(check):
-            return self.ui.recognize(
-                "OCR_RiftDifficulty", check,
-                {"OCR_RiftDifficulty": {"recognition": {"type": "OCR", "param": {"expected": f"^{self.difficulty}$"}}}},
-            )
-
-        return self.ui.sent(self.ui.dispatch_result(
-            image, difficulty(image), difficulty,
-            max_age=NAVIGATION_MAX_AGE,
-        ))
+        result = self.ui.recognize(
+            "OCR_RiftDifficulty", image,
+            {"OCR_RiftDifficulty": {"recognition": {"type": "OCR", "param": {"expected": f"^{self.difficulty}$"}}}},
+        )
+        return bool(result and self.ui.sent(self.ui.screen.dispatch_box(image, result.box, max_age=None)))
 
     def prepare(self):
         opened_at = None

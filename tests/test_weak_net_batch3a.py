@@ -253,11 +253,10 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_click.assert_called_once_with(5, 5)
         self.assertEqual(self.controller.post_screencap.call_count, 3)
 
-    def test_world_boss_cooldown_uses_capture_time_and_stale_recheck(self):
+    def test_world_boss_cooldown_and_click_use_captured_frame(self):
         node = "OCR_WorldBossSkip"
         self.image = {node: True}
         self.transitions[(5, 5)] = (self.image, True)
-        self.transitions[(25, 5)] = ({"HomeFlag": True}, True)
         screen = FrameSession(self.context, BattleError)
         clicks = {}
         self.assertTrue(world_boss_action._Frame(screen, screen.capture(), clicks).click(node))
@@ -270,7 +269,8 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.advance(0.81)
         self.image = {node: (20, 0, 10, 10)}
         self.assertTrue(stale.click(node))
-        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5)] * 2)
+        self.assertEqual(self.controller.post_screencap.call_count, 3)
         self.assertEqual(clicks[node], self.now)
 
     def test_world_boss_home_stops_scene_recognition_after_popup_checks(self):
@@ -290,18 +290,11 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertLess(nodes.index("OCR_WorldBossStaminaBlocked"), nodes.index("OCR_WorldBossSupportEntry"))
         self.controller.post_click.assert_not_called()
 
-    def test_world_boss_return_defers_popup_close_without_sending_back(self):
+    def test_world_boss_return_closes_purchase_popup_without_sending_back(self):
         self.image = {"OCR_WorldBossStaminaBlocked": True, "OCR_WorldBossPurchaseCancel": True}
-
-        def recognize(node, image, override=None):
-            if node == "OCR_WorldBossPurchaseCancel":
-                self.advance(0.81)
-                self.image = {"HomeFlag": True}
-            return self.recognize(node, image, override)
-
-        self.context.run_recognition.side_effect = recognize
+        self.transitions[(5, 5)] = ({"HomeFlag": True}, True)
         self.assertTrue(world_boss_action.WorldBossCore()._back_to_home(self.context))
-        self.controller.post_click.assert_not_called()
+        self.controller.post_click.assert_called_once_with(5, 5)
         self.controller.post_click_key.assert_not_called()
 
     def test_return_home_recovers_when_back_does_not_reach_home(self):
@@ -1353,7 +1346,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         for text in ("05:30", "5：30"):
             self.assertIsNotNone(pvp_cd.search(text), text)
 
-    def test_world_boss_rechecks_count_without_retrying_pending_start(self):
+    def test_world_boss_rechecks_count_without_repeating_start(self):
         lobby = {"OCR_WorldBossLobby": True, "OCR_WorldBossLobbyTitle": True}
         team = {"OCR_WorldBossStart": (20, 0, 10, 10), "OCR_WorldBossTeamsReady": True}
         for remaining, succeeds in (("剩余次数 1", True), ("剩余次数 2", False), ("剩余次数 0", False), ("", False)):
