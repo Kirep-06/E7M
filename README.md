@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="./docs/tutorial.md">图文教程</a> ·
   <a href="#功能一览">功能一览</a> ·
   <a href="#手机端使用">手机端使用</a> ·
   <a href="#电脑端使用">电脑端使用</a> ·
@@ -52,6 +53,8 @@
 
 ## 手机端使用
 
+> 详细图文步骤见 [手机版图文教程](./docs/tutorial.md#一手机版android)。
+
 Android 端基于 MaaFwApp 构建，借助 Shizuku 在后台虚拟屏运行游戏，无需 Root。
 
 ### 1. 下载安装
@@ -86,6 +89,8 @@ Android 端基于 MaaFwApp 构建，借助 Shizuku 在后台虚拟屏运行游�
 ---
 
 ## 电脑端使用
+
+> 详细图文步骤与每小时定时脚本见 [电脑版图文教程](./docs/tutorial.md#二电脑版windows)。
 
 ### 1. 准备模拟器
 
