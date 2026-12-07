@@ -154,18 +154,16 @@ def _recognition_box(result):
 
 
 def _sent(outcome):
-    if outcome is ActionOutcome.UNCERTAIN:
-        raise _ControllerActionFailed("控制器点击或按键结果不明")
     return outcome is ActionOutcome.DISPATCHED
 
 
 def _dispatch_node(screen, frame, node, allowed):
-    return screen.dispatch_node(frame, node, allowed=allowed)
+    return screen.dispatch_node(frame, node)
 
 
 def _dispatch_point(screen, frame, point, allowed):
     box = (*point, 0, 0)
-    return screen.dispatch_box(frame, box, reverify=lambda fresh: box if allowed(fresh) else None)
+    return screen.dispatch_box(frame, box, max_age=None)
 
 
 def _dismiss_daily_reward(screen, frame) -> bool | None:
@@ -173,11 +171,7 @@ def _dismiss_daily_reward(screen, frame) -> bool | None:
     node = "OCR_DailyRewardTap"
     box = _recognition_box(screen.recognize(frame, node))
     if box is not None:
-        return _sent(screen.dispatch_box(
-            frame, box, reverify=lambda check: _recognition_box(screen.recognize(check, node)),
-        ))
+        return _sent(screen.dispatch_box(frame, box, max_age=None))
     if screen.visible(frame, "OCR_DailyRewardPopup"):
-        return _sent(screen.dispatch_node(
-            frame, "OCR_DailyDialogConfirm", allowed=lambda check: screen.visible(check, "OCR_DailyRewardPopup"),
-        ))
+        return _sent(screen.dispatch_node(frame, "OCR_DailyDialogConfirm"))
     return None

@@ -61,6 +61,7 @@ class NetBudget:
     last_blocked: bool = False
     verify_by: float | None = None
     relogin_seq: int = 0
+    uncertain_actions: int = 0
 
     @property
     def recoveries(self):
@@ -92,6 +93,7 @@ class NetBudget:
 
     def mark_progress(self):
         if not self.last_blocked:
+            self.uncertain_actions = 0
             self.failures = self.unproductive = 0
             self.verify_by = None
 
@@ -228,7 +230,10 @@ class Session:
     def _post(self, method, *args):
         try:
             result = getattr(self.context.tasker.controller, method)(*args).wait()
-            return bool(result.succeeded) and not self.context.tasker.stopping
+            if result.succeeded:
+                self.net.budget.uncertain_actions = 0
+                return not self.context.tasker.stopping
+            return False
         finally:
             self.invalidate()
 
@@ -237,6 +242,9 @@ class Session:
 
     def swipe(self, frame, x1, y1, x2, y2, duration):
         return self._act(frame, "post_swipe", x1, y1, x2, y2, duration)
+
+
+_DEFAULT_AGE = object()
 
 
 class FrameSession(Session):
@@ -329,7 +337,7 @@ class FrameSession(Session):
         return self.clock() - frame.captured_at
 
     def is_fresh(self, frame, max_age=0.8):
-        return self.is_current(frame) and self.frame_age(frame) <= max_age
+        return self.is_current(frame) and (max_age is None or self.frame_age(frame) <= max_age)
 
     def _dispatch_frame(self, frame, target, max_age, reverify, refresh=False):
         if frame is not None and frame.blocked:
@@ -356,34 +364,49 @@ class FrameSession(Session):
             pass
         return ActionOutcome.UNCERTAIN
 
+    def _send_action(self, frame, method, *args, max_age):
+        outcome = self._dispatch(frame, method, *args)
+        if max_age is None and outcome is ActionOutcome.UNCERTAIN:
+            if self.context.tasker.stopping:
+                return ActionOutcome.DEFERRED
+            self.net.budget.uncertain_actions += 1
+            if self.net.budget.uncertain_actions >= 3:
+                raise self._action_error(f"连续三次控制器动作结果不明：{method}")
+        return outcome
+
     def dispatch_box(self, frame, box, *, max_age=0.8, reverify=None, refresh=False, dy=0, min_y=0):
         """refresh 用于跨帧保留的操作意图，复核结果提供新的点击框。"""
         frame, box = self._dispatch_frame(frame, box, max_age, reverify, refresh)
         if box is None or box is False:
             return ActionOutcome.DEFERRED
-        return self._dispatch(frame, "post_click", *self._box_center(box, dy, min_y))
+        return self._send_action(frame, "post_click", *self._box_center(box, dy, min_y), max_age=max_age)
 
-    def dispatch_node(self, frame, node, *, allowed=None, dy=0, min_y=0):
+    def dispatch_node(self, frame, node, *, allowed=None, max_age=_DEFAULT_AGE, reverify=None, dy=0, min_y=0):
         if frame.blocked:
             return ActionOutcome.DEFERRED
         def find_box(check):
             result = self.recognize(check, node)
             return result.box if result and result.hit else None
 
-        def reverify(check):
+        if max_age is _DEFAULT_AGE:
+            max_age = 0.8 if allowed or reverify else None
+
+        def check_node(check):
             if allowed is None or allowed(check):
                 return find_box(check)
 
         box = find_box(frame)
         if box is None:
             return ActionOutcome.DEFERRED
-        return self.dispatch_box(frame, box, reverify=reverify, dy=dy, min_y=min_y)
+        return self.dispatch_box(frame, box, max_age=max_age, reverify=reverify or check_node, dy=dy, min_y=min_y)
 
-    def dispatch_key(self, frame, method, key, *, max_age=0.8, reverify=None):
+    def dispatch_key(self, frame, method, key, *, max_age=_DEFAULT_AGE, reverify=None):
+        if max_age is _DEFAULT_AGE:
+            max_age = 0.8 if reverify else None
         frame, confirmed = self._dispatch_frame(frame, True, max_age, reverify)
         if not confirmed:
             return ActionOutcome.DEFERRED
-        return self._dispatch(frame, method, key)
+        return self._send_action(frame, method, key, max_age=max_age)
 
     def clear(self):
         self._frame = None
@@ -631,7 +654,9 @@ class RecoveryGate:
         if context.tasker.stopping:
             return RecoveryStatus.STOPPED
         if matched and not self.budget.last_blocked:
-            self.mark_progress()
+            # 连续命中同一页面不能证明上一次控制器输入已生效。
+            if not self.budget.uncertain_actions or self.misses or self.budget.verify_by is not None:
+                self.mark_progress()
             self.misses = 0
             self.first_miss = None
             return RecoveryStatus.OK

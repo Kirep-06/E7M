@@ -256,8 +256,8 @@ class ArenaChallengeTests(unittest.TestCase):
         self.assertTrue(self.challenge(too_early, outside_list, retry, still_unselected, selected))
         point = (ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, 0, 0)
         self.assertEqual(self.arena.screen.dispatch_box.call_args_list, [
-            call(self.initial, point, reverify=ANY),
-            call(retry, point, reverify=ANY),
+            call(self.initial, point, max_age=None),
+            call(retry, point, max_age=None),
         ])
         self.arena._send.assert_called_once_with(
             selected, "发起挑战", "Find_ArenaConfirmReady", self.box, before=5,
@@ -267,7 +267,7 @@ class ArenaChallengeTests(unittest.TestCase):
         selected = Frame("selected", 0.55, 1)
         self.assertTrue(self.challenge(selected))
         self.arena.screen.dispatch_box.assert_called_once_with(
-            self.initial, (ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, 0, 0), reverify=ANY,
+            self.initial, (ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, 0, 0), max_age=None,
         )
         self.arena._send.assert_called_once()
 

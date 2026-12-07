@@ -9,7 +9,7 @@ from agent_common import KEY_BACK
 from auto_battle import AutoBattleGuard
 from network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetRecoveryFailed
 from weak_net import (
-    NAVIGATION_MAX_AGE, ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus,
+    ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus,
 )
 
 
@@ -95,6 +95,14 @@ class BattleOptions:
             refill_mode,
             bool_param(param.get("stop_on_full_bag", True), "stop_on_full_bag"),
         )
+
+
+@dataclass
+class LaunchState:
+    target: str
+    before: tuple | None
+    evidence: dict
+    kind = "开战"
 
 
 class BattleSession:
@@ -184,14 +192,7 @@ class BattleSession:
 
     @staticmethod
     def sent(outcome):
-        if outcome is ActionOutcome.UNCERTAIN:
-            raise BattleError("控制器点击或按键结果不明")
         return outcome is ActionOutcome.DISPATCHED
-
-    navigation_buttons = {
-        "OCR_BattleGoLobby", "OCR_BattleResultConfirm", "Find_BattleRewardConfirm",
-        "OCR_BattleClearBanner", "OCR_AccountRankUp", "OCR_RiftRewardTap",
-    }
 
     def dispatch_click(self, node, image, *, allowed=None, refresh=False, dy=0):
         def find_button(check):
@@ -200,7 +201,7 @@ class BattleSession:
         return self.dispatch_result(
             image, None if refresh else find_button(image), find_button,
             allowed=allowed, refresh=refresh, dy=dy,
-            max_age=NAVIGATION_MAX_AGE if node in self.navigation_buttons else 0.8,
+            max_age=0.8 if allowed or node == "OCR_BattleRetry" else None,
         )
 
     def dispatch_result(self, image, result, find_button, *, allowed=None, refresh=False, dy=0, max_age=0.8):
@@ -212,6 +213,8 @@ class BattleSession:
         box = result.box if result else None
         if box is None and not refresh:
             return ActionOutcome.DEFERRED
+        if max_age is None and not refresh:
+            return self.screen.dispatch_box(image, box, max_age=None, dy=dy)
         return self.screen.dispatch_box(image, box, reverify=reverify, refresh=refresh, dy=dy, max_age=max_age)
 
     def battle_icon(self, image):
@@ -435,8 +438,8 @@ class BattleSession:
     def _dismiss_on_exit(self, image):
         popup = self._exit_dialog(image)
         if popup is not None:
-            dialog, button = popup
-            return self.dispatch_click(button, image, allowed=lambda check: self.recognize(dialog, check))
+            _, button = popup
+            return self.dispatch_click(button, image)
         return None
 
 
@@ -473,7 +476,7 @@ class RepeatedBattle:
                 raise BattleError("仍有未决操作，无法确认战斗已停止") from stopped
             raise
         finally:
-            if self.ui.pending is not None:
+            if isinstance(self.ui.pending, PendingOperation):
                 print(self.ui.pending.log())
 
     def _run(self, prepare, start_node, returned_node, retry_prepare_nodes=()):
@@ -537,24 +540,19 @@ class RepeatedBattle:
             raise BattleError("上一次开战结果未核实")
         refresh = node == "OCR_BattleRetry" and not self.ui.screen.is_current(image)
         stamina = self._read_stamina(image) if not refresh and node != "OCR_RiftResume" else None
-        operation = PendingOperation("开战", target=node, before=stamina, phase="等待战斗")
         allowed = self._reverify_start if node == self._start_node else None
         outcome = self.ui.dispatch_click(node, image, refresh=refresh, allowed=allowed)
         if outcome is ActionOutcome.DEFERRED:
             return outcome
-        self.ui.pending = operation
+        self.ui.pending = LaunchState(node, stamina, {"发送成功": outcome is ActionOutcome.DISPATCHED})
         self._next_debit_check = self.ui.clock()
-        if outcome is ActionOutcome.DISPATCHED:
-            operation.evidence["发送成功"] = True
-        else:
-            operation.evidence["发送失败"] = "开战发送结果未知"
         return outcome
 
     def _resolve_pending(self, status, evidence):
-        if self.ui.pending is not None:
+        if isinstance(self.ui.pending, PendingOperation):
             self.ui.pending.status = status
             self.ui.pending.evidence["界面"] = evidence
-            self.ui.pending = None
+        self.ui.pending = None
 
     def _launch_blocked(self, image, blocker):
         operation = self.ui.pending
@@ -639,7 +637,7 @@ class RepeatedBattle:
 
     def _close_round_popup(self, image, popup_node, button):
         clicks = {}
-        self._click_round_prompt(image, button, clicks, scene=popup_node)
+        self._click_round_prompt(image, button, clicks)
         clear_frames = 0
         for check in self.ui.frames(3.5, interval=0.5, expected=(popup_node,)):
             self.ui.check_stopping()
@@ -649,7 +647,7 @@ class RepeatedBattle:
                     return True
             else:
                 clear_frames = 0
-                self._click_round_prompt(check, button, clicks, scene=popup_node)
+                self._click_round_prompt(check, button, clicks)
         return False
 
     def _clear_banner(self, image):
@@ -857,8 +855,7 @@ class RepeatedBattle:
                         # 看到结算后才将回流页加入后续帧的弱网判定。
                         settlement_seen = True
                     round_deadline = min(hard_deadline, max(round_deadline, now + self.settlement_extend_seconds))
-                    scene = "OCR_BattleResultTitle" if prompt == "OCR_BattleResultConfirm" else None
-                    self._click_round_prompt(image, prompt, prompt_clicks, scene=scene)
+                    self._click_round_prompt(image, prompt, prompt_clicks)
                     continue
 
             if stable_battle:

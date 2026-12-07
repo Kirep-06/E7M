@@ -130,49 +130,52 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_click_key.assert_not_called()
         self.probe.assert_not_called()
 
-    def test_return_home_never_backs_when_stale_popup_close_is_deferred(self):
+    def test_return_home_closes_popup_without_extra_capture(self):
         self.image = {"OCR_BattleStaminaPopup": True, "OCR_BattlePopupCancel": True}
 
         def recognize(node, image, override=None):
             if node == "OCR_BattlePopupCancel":
                 self.advance(0.81)
-                self.image = {"HomeFlag": True}
             return self.recognize(node, image, override)
 
         self.context.run_recognition.side_effect = recognize
+        self.transitions[(5, 5)] = ({"HomeFlag": True}, True)
         self.assertTrue(self.ui.return_home())
-        self.assertEqual(self.controller.post_screencap.call_count, 3)
-        self.controller.post_click.assert_not_called()
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
+        self.controller.post_click.assert_called_once_with(5, 5)
         self.controller.post_click_key.assert_not_called()
 
-    def test_button_dispatch_fast_path_and_stale_recheck(self):
-        for age, same_page in ((0.8, True), (0.81, True), (0.81, False)):
-            with self.subTest(age=age, same_page=same_page):
-                self.now = 0
-                self.controller.reset_mock()
-                self.context.run_recognition.reset_mock()
-                self.context.run_recognition.side_effect = self.recognize
-                self.image = {"Button": (0, 0, 10, 10)}
-                original = self.ui.frame("Button")
-                self.image = {"Button": (20, 0, 10, 10)} if same_page else {"HomeFlag": True}
-                self.advance(age)
-                self.transitions.update({(5, 5): ({}, True), (25, 5): ({}, True)})
+    def test_button_dispatch_uses_current_frame_after_delay(self):
+        self.image = {"Button": (0, 0, 10, 10)}
+        frame = self.ui.frame("Button")
+        self.advance(0.81)
+        self.transitions[(5, 5)] = ({}, True)
+        self.assertTrue(self.ui.click("Button", frame))
+        self.controller.post_screencap.assert_called_once()
+        self.controller.post_click.assert_called_once_with(5, 5)
 
-                def recognize(node, image, override=None):
-                    # 复核本身较慢时，仍使用本次重截的命中结果。
-                    if image is not original.image:
-                        self.advance(1.0)
-                    return self.recognize(node, image, override)
+    def test_uncertain_clicks_trip_after_three_and_reset_on_progress_or_success(self):
+        screen = self.ui.screen
+        self.image = {"Button": True}
 
-                self.context.run_recognition.side_effect = recognize
-                self.assertEqual(self.ui.click("Button", original), same_page)
-                expected_calls = 1 if age <= 0.8 else 2
-                self.assertEqual(self.controller.post_screencap.call_count, expected_calls)
-                self.assertEqual(self.context.run_recognition.call_count, expected_calls)
-                if same_page:
-                    self.controller.post_click.assert_called_once_with(5 if age <= 0.8 else 25, 5)
-                else:
-                    self.controller.post_click.assert_not_called()
+        def send(succeeded):
+            self.transitions[(5, 5)] = (self.image, succeeded)
+            return self.ui.click("Button", self.ui.frame("Button"))
+
+        self.assertFalse(send(False))
+        self.assertFalse(send(False))
+        screen.net.mark_progress()
+        self.assertFalse(send(False))
+        self.assertFalse(send(False))
+        self.assertTrue(send(True))
+        self.assertFalse(send(False))
+        self.assertFalse(send(False))
+        with self.assertRaisesRegex(BattleError, "连续三次"):
+            send(False)
+        self.context.tasker.stopping = True
+        with self.assertRaisesRegex(BattleError, "任务已停止"):
+            send(False)
+        self.assertEqual(self.controller.post_click.call_count, 8)
 
     def test_retry_intent_rechecks_aged_settlement_on_next_round(self):
         start = "Start"
@@ -452,7 +455,6 @@ class BattleWeakNetworkTests(unittest.TestCase):
         battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True))
         with self.assertRaisesRegex(BattleError, "未看到新战斗"):
             battle.run(lambda: self.ui.frame(start), start, "Returned")
-        self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
         self.assertEqual(self.ui.pending.evidence["扣体后"], (40, 150))
         with self.assertRaisesRegex(BattleError, "上一次开战结果未核实"):
             battle._launch(start, self.ui.frame(start))
@@ -501,10 +503,9 @@ class BattleWeakNetworkTests(unittest.TestCase):
         resolve = battle._resolve_pending
 
         def check_resolution(status, evidence):
-            pending = self.ui.pending
             resolve(status, evidence)
             if status == OperationStatus.NOT_EXECUTED:
-                self.assertEqual(pending.status, OperationStatus.NOT_EXECUTED)
+                self.assertIsNone(self.ui.pending)
                 self.assertEqual(evidence, "重新进行返回准备页")
                 self.assertEqual(retry_frames, 4)
                 self.assertEqual(battle.completed, 1)
@@ -524,7 +525,6 @@ class BattleWeakNetworkTests(unittest.TestCase):
         battle, prepare, start = self.setup_hunt_retry(2, ready)
         with self.assertRaisesRegex(BattleError, "重新进行返回准备页，开战结果无法核实"):
             battle.run(prepare, start, "Returned")
-        self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
         self.assertEqual(self.ui.pending.evidence["扣体后"], (40, 150))
         self.assertFalse(self.ui.can_return_home)
         prepare.assert_called_once()
@@ -535,8 +535,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         battle, prepare, start = self.setup_hunt_retry(2, ready, succeeds=False)
         with self.assertRaisesRegex(BattleError, "重新进行返回准备页，开战结果无法核实"):
             battle.run(prepare, start, "Returned")
-        self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
-        self.assertIn("发送失败", self.ui.pending.evidence)
+        self.assertFalse(self.ui.pending.evidence["发送成功"])
         prepare.assert_called_once()
 
     def test_hunt_stops_after_three_retry_returns_to_prepare(self):
@@ -574,7 +573,6 @@ class BattleWeakNetworkTests(unittest.TestCase):
         battle, prepare, start = self.setup_hunt_retry(2, quick_ready)
         with self.assertRaisesRegex(BattleError, "重新进行返回准备页，开战结果无法核实"):
             battle.run(prepare, start, "Returned", retry_prepare_nodes=("OCR_HuntQuickBattleButton",))
-        self.assertEqual(self.ui.pending.status, OperationStatus.UNCERTAIN)
         self.assertEqual(self.ui.pending.evidence["扣体后"], (40, 150))
         self.assertFalse(self.ui.can_return_home)
         prepare.assert_called_once()
@@ -995,7 +993,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         battle._launch(retry, ui.frame(retry))
         with self.assertRaisesRegex(BattleError, "未看到新战斗"):
             battle._wait_round(retry, "OCR_RiftReady")
-        self.assertEqual(ui.pending.status, OperationStatus.UNCERTAIN)
+        self.assertFalse(ui.pending.evidence['发送成功'])
         self.controller.post_click.assert_called_once_with(5, 5)
 
     def test_rift_acknowledged_retry_can_open_verified_ready_page(self):
