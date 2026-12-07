@@ -407,10 +407,23 @@ class BatchTwoSafetyTests(unittest.TestCase):
 
         self.transitions[(1530, 310)] = show_reward
 
+        returning = {"OCR_GuildAidConfirm": True}
+        ready_at = None
+
         def close_reward():
+            nonlocal ready_at
             self.assertIsNone(guild._aid_pending)
+            if ready_at is None:
+                ready_at = self.now + 5.5
+                return returning, True
             return aid_page, True
 
+        def capture():
+            if self.screen is returning and self.now >= ready_at:
+                self.screen = aid_page
+            return self.screen
+
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
         self.transitions[(960, 794)] = close_reward
 
         self.assertTrue(guild.run(self.context, args))

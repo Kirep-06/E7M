@@ -300,9 +300,10 @@ class _DailyShopRun:
             return self._card_entry(_ShopFrame(self.screen, fresh), tab, name, row, limit,
                                     price_limit, remaining, unit_price, currency, balance)
 
-        if self.screen.dispatch_box(current.frame, box, reverify=reverify) is ActionOutcome.DEFERRED:
+        if self.screen.dispatch_box(current.frame, box, refresh=True, reverify=reverify) is ActionOutcome.DEFERRED:
             return None
-        result = self._confirm_purchase(currency, name, remaining, quantity, unit_price, balance)
+        result = self._confirm_purchase(currency, name, remaining, quantity, unit_price, balance,
+                                        retry_entry=reverify)
         if result is None:
             print(f"[DailyShop] {item}购买确认失败")
             return None
@@ -436,17 +437,24 @@ class _DailyShopRun:
             return None
         return confirm if selected == quantity else None
 
-    def _confirm_purchase(self, currency, name, remaining, quantity, unit_price, balance):
+    def _confirm_purchase(self, currency, name, remaining, quantity, unit_price, balance, *, retry_entry=None):
         adjusted = False
         missing_since = None
         stalled_since = None
         last_net_check = float("-inf")
-        for frame in _frames(self.screen, 3.5):
+        retry_after = time.monotonic() + 2.5
+        for frame in _frames(self.screen, 8):
             now = frame.frame.captured_at
             if not frame.purchase_dialog:
                 stalled_since = None
                 if self._close_notice(frame):
                     return False
+                if retry_entry is not None and now >= retry_after:
+                    box = retry_entry(frame.frame)
+                    if box is not None:
+                        self.screen.dispatch_box(frame.frame, box, reverify=retry_entry)
+                        retry_entry = None
+                        continue
                 if missing_since is None:
                     missing_since = now
                 elif now - missing_since >= 1.0 and now - last_net_check >= 1.5:
@@ -457,6 +465,7 @@ class _DailyShopRun:
                     if self._recover(frame):
                         break
                 continue
+            retry_entry = None
             missing_since = None
             if (confirm := self._confirm_button(frame, name, remaining)) is None:
                 if stalled_since is None:

@@ -152,6 +152,61 @@ class Batch3BTests(unittest.TestCase):
                     self.assertIsNone(run.pending)
                     self.controller.post_click.assert_not_called()
 
+    def test_daily_shop_energy_retries_price_button_before_confirming_once(self):
+        price_box = (584, 517, 60, 39)
+        buy_box = (1040, 800, 10, 10)
+        for change in ("delayed_dialog", "no_dialog", "price", "quota", "balance"):
+            with self.subTest(change=change):
+                run = shop._DailyShopRun(self.context)
+                self.controller.post_click.reset_mock()
+                started = self.now
+                def dialog():
+                    return (change == "delayed_dialog" and self.now - started >= 5.5
+                            and self.controller.post_click.call_count >= 2)
+
+                def words(frame, name, roi=None):
+                    changed = self.controller.post_click.call_count > 0
+                    if dialog():
+                        return {
+                            "DialogTitle": [("购买商品", buy_box)],
+                            "DialogItem": [(shop.ENERGY, buy_box), ("剩余可购买次数1次", buy_box)],
+                            "Buttons": [("取消", (850, 800, 10, 10)), ("购买", buy_box)],
+                            "Price": [("100", buy_box)],
+                        }.get(name, [])
+                    if name == "Item" and roi[1] == 236:
+                        return [(shop.ENERGY, (539, 246, 123, 27))]
+                    return {
+                        "Quota": [("0/1" if changed and change == "quota" else "1/1", price_box)],
+                        "CardFooter": [("每日购买", (558, 476, 86, 29)),
+                                       ("101" if changed and change == "price" else "100", price_box)],
+                        "DialogTitle": [("天空石", buy_box)],
+                        "Buttons": [("买", price_box)],
+                    }.get(name, [])
+
+                self.controller.post_click.side_effect = lambda x, y: Mock(
+                    wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+                with patch.object(shop._ShopFrame, "words", words), \
+                        patch.object(shop._ShopFrame, "active", return_value=True), \
+                        patch.object(shop._ShopFrame, "box", side_effect=lambda node, roi=None:
+                                     (950, 800, 10, 10) if node == "Find_DailyShopFriendshipCurrency" else None), \
+                        patch.object(shop._ShopFrame, "balance", side_effect=lambda currency:
+                                     668 if change == "balance" and self.controller.post_click.called else 768), \
+                        patch.object(run, "_recover", return_value=False), \
+                        patch.object(run, "_wait_paid_result") as settled:
+                    result = run._buy_item(shop._ShopFrame(run.screen, run.screen.capture()),
+                                           "友情点", "General", "Friendship", shop.ENERGY, 626, 1, 100)
+                expected = [call(614, 536)]
+                if change in ("delayed_dialog", "no_dialog"):
+                    expected.append(call(614, 536))
+                if change == "delayed_dialog":
+                    expected.append(call(1045, 805))
+                    settled.assert_called_once_with("General", "Friendship", 668, 626, 1, 0)
+                    self.assertIs(result, settled.return_value)
+                else:
+                    self.assertIsNone(result)
+                    settled.assert_not_called()
+                self.assertEqual(self.controller.post_click.call_args_list, expected)
+
     def test_daily_shop_back_retry_uses_capture_time_and_post_click_clock(self):
         run = shop._DailyShopRun(self.context)
         clicks_at = []
