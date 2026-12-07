@@ -67,6 +67,17 @@ class DynamicRoiTests(unittest.TestCase):
                 self.screen.recognize(self.screen.capture(), "N", override)
                 self.assertEqual(self.run_reco.call_args.args[1].shape, (20, 10, 3))
 
+    def test_native_zero_roi_offset_keeps_fixed_template_crop(self):
+        self.context.get_node_data = Mock(return_value={"recognition": {
+            "type": "TemplateMatch", "param": {"roi": [950, 600, 340, 180], "roi_offset": [0, 0, 0, 0]},
+        }})
+        self.assertEqual(self.screen.find_box(self.frame, "N"), (952, 603, 7, 9))
+        _, image, local = self.run_reco.call_args.args
+        self.assertEqual(image.shape, (180, 340, 3))
+        self.assertEqual(local, {"N": {"recognition": {"param": {"roi": [0, 0, 340, 180]}}}})
+        self.assertTrue(self.screen.visible(self.frame, "N"))
+        self.run_reco.assert_called_once()
+
     def test_unsafe_overrides_keep_original_image_and_arguments(self):
         base = {"recognition": {"type": "OCR", "param": {"roi": [1, 2, 3, 4]}}}
 
@@ -81,7 +92,7 @@ class DynamicRoiTests(unittest.TestCase):
         )]
         cases.extend([
             (base, change(roi_offset=[0, 0, 0, 0])),
-            ({"recognition": {"type": "OCR", "param": {"roi_offset": [0, 0, 0, 0]}}},
+            ({"recognition": {"type": "OCR", "param": {"roi_offset": [1, 0, 0, 0]}}},
              change(roi=[1, 2, 3, 4])),
             ({**base, "inverse": True}, expected),
             (base, {**expected, "Other": {}}),

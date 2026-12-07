@@ -278,7 +278,10 @@ class FrameSession(Session):
             return None
         param = base.get("param", {})
         changed = update.get("param", {})
-        if any(not isinstance(p, dict) or "roi_offset" in p for p in (param, changed)):
+        # MaaFramework 会为固定 ROI 序列化默认的零偏移。
+        if (not isinstance(param, dict) or not isinstance(changed, dict)
+                or param.get("roi_offset", [0, 0, 0, 0]) != [0, 0, 0, 0]
+                or "roi_offset" in changed):
             return None
         roi = changed.get("roi", param.get("roi"))
         if not (isinstance(roi, (list, tuple)) and len(roi) == 4
@@ -341,6 +344,12 @@ class FrameSession(Session):
     def visible(self, frame, node):
         result = self.recognize(frame, node)
         return result is not None and result.hit
+
+    def find_box(self, frame, node):
+        result = self.recognize(frame, node)
+        if result and result.hit and result.box is not None:
+            return tuple(result.box)
+        return None
 
     def click_at(self, frame, x, y):
         if not self.click(frame, x, y):
