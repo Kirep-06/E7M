@@ -1,0 +1,27 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt b/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
+index 3c5010a..67fd31b 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
+@@ -291,7 +291,6 @@ class PermissionManager(
+             skipCheck -> ShizukuReadinessStage.Ready
+             remoteState.configuredBackend != RemoteBackend.SHIZUKU -> ShizukuReadinessStage.Ready
+             remoteState.shizukuGranted -> ShizukuReadinessStage.Ready
+-            remoteState.shizukuAvailable -> ShizukuReadinessStage.NeedAuth
+             else -> when (
+                 withContext(MaaDispatchers.IO) {
+                     ShizukuInstallHelper.checkStatus(appContext, launchPackage)
+diff --git a/app/src/main/java/com/aliothmoon/maafw/privileged/ShizukuInstallHelper.kt b/app/src/main/java/com/aliothmoon/maafw/privileged/ShizukuInstallHelper.kt
+index 0fee3d5..50f11f6 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/privileged/ShizukuInstallHelper.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/privileged/ShizukuInstallHelper.kt
+@@ -33,8 +33,8 @@ object ShizukuInstallHelper {
+     fun checkStatus(context: Context, launchPackage: String = SHIZUKU_PACKAGE): Status {
+         val sui = runCatching { Sui.init(context.packageName) }.getOrDefault(false)
+         if (sui) return Status.SuiAvailable
+-        if (ShizukuManager.isShizukuAvailable()) return Status.Ready
+-        return if (isInstalled(context, launchPackage)) Status.NotRunning else Status.NotInstalled
++        if (!isInstalled(context, launchPackage)) return Status.NotInstalled
++        return if (ShizukuManager.isShizukuAvailable()) Status.Ready else Status.NotRunning
+     }
+ 
+     /**

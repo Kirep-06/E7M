@@ -166,7 +166,8 @@ jobs:
             git -C MaaFwApp apply "$GITHUB_WORKSPACE/android/maafwapp-build.patch" \
               "$GITHUB_WORKSPACE/android/maafwapp-agent.patch" \
               "$GITHUB_WORKSPACE/android/maafwapp-resolution.patch" \
-              "$GITHUB_WORKSPACE/android/maafwapp-hide-accessibility.patch"
+              "$GITHUB_WORKSPACE/android/maafwapp-hide-accessibility.patch" \
+              "$GITHUB_WORKSPACE/android/maafwapp-shizuku-readiness.patch"
             echo 'build.releaseAbi=arm64-v8a' >> MaaFwApp/local.properties
           else
             python tools/check_android_contract.py
