@@ -158,7 +158,7 @@
     },
     "RiftRunFailed": {
         "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
-        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">龟裂任务未完成，请查看任务日志。</span>"}
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">龟裂任务未完成或未能确认主页，请查看任务日志。</span>"}
     },
     "RiftPowerInsufficientFailed": {
         "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},

@@ -99,6 +99,7 @@ class BattleSession:
     """集中处理截图、识别、点击和网络弹窗。"""
 
     recovery_miss_seconds = 1.2
+    launch_scan_seconds = 1.5
     allow_pending_recovery = False
 
     def __init__(self, context: Context, *, clock=None):
@@ -290,11 +291,17 @@ class BattleSession:
             self.check_stopping()
             current_expected = expected() if callable(expected) else expected
             image = self.frame(*current_expected)
+            launch = self.pending
             if image is not None and (allow_overrun or self.clock() < deadline):
                 yield image
             remaining = deadline - self.clock()
             if remaining > 0:
                 step = interval() if callable(interval) else interval
+                # 子流程可能自行处理剧情或续打。只有同一次开战仍未决且画面未操作才放慢读条轮询。
+                if (launch is not None and launch.kind == "开战" and self.pending is launch
+                        and self.screen.is_current(image) and "Find_BattlePauseIcon" in current_expected
+                        and "OCR_BattleStaminaPopup" in current_expected and not self.battle_icon(image)):
+                    step = max(step, self.launch_scan_seconds)
                 self.sleep(min(step, remaining))
 
     def return_home(self):
@@ -315,25 +322,38 @@ class BattleSession:
 
     def _return_home(self):
         actions = 0
-        last_action = float("-inf")
         recover_after = float("inf")
+        next_action = float("-inf")
+        waiting_unknown = False
         deadline = self.clock() + 30
         while not self.context.tasker.stopping and self.clock() < deadline:
             # 正常返回的前三次操作只轮询主页，仍未到达时启用弱网恢复。
             image = self._capture_frame()
-            if image is not None and not self._black_transition(image):
+            if image is None or self._black_transition(image):
+                waiting_unknown = False
+            else:
+                if self._at_home(image):
+                    return True
+                if self.clock() >= deadline:
+                    break
                 if self.clock() >= recover_after:
                     image = self._check_frame(image, ("HomeFlag",))
                 if image is None:
+                    waiting_unknown = False
                     self.sleep(0.25)
                     continue
-                if self._at_home(image):
-                    return True
-                if actions < 7 and image.captured_at - last_action >= 1.2:
-                    outcome = self._dismiss_on_exit(image)
+                if actions < 7 and image.captured_at >= next_action:
+                    if self.recognize("OCR_ExitGamePrompt", image):
+                        outcome = self.dispatch_click(
+                            "Find_ExitGameCancel", image, allowed=lambda check: self.recognize("OCR_ExitGamePrompt", check),
+                        )
+                    else:
+                        outcome = self._dismiss_on_exit(image)
                     if outcome is None:
-                        if not self._back_page(image):
-                            recover_after = min(recover_after, self.clock() + 1.2)
+                        if not waiting_unknown and not self._back_page(image):
+                            # 给未知菜单一次切页宽限；黑帧会取消这次返回资格。
+                            waiting_unknown = True
+                            next_action = image.captured_at + 1.2
                             self.sleep(0.25)
                             continue
                         saw_home = False
@@ -345,7 +365,9 @@ class BattleSession:
                             if self._at_home(check):
                                 saw_home = True
                                 return False
-                            return self._exit_dialog(check) is None and self._back_page(check)
+                            if self.recognize("OCR_ExitGamePrompt", check):
+                                return False
+                            return self._exit_dialog(check) is None and (waiting_unknown or self._back_page(check))
 
                         outcome = self.screen.dispatch_key(
                             image, "post_click_key", KEY_BACK, reverify=allow_back,
@@ -353,14 +375,15 @@ class BattleSession:
                         if saw_home:
                             return True
                     if self.sent(outcome):
+                        waiting_unknown = False
                         actions += 1
-                        last_action = self.clock()
+                        next_action = self.clock() + 1.2
                         if actions == 3:
-                            recover_after = last_action + 1.2
+                            recover_after = next_action
             self.sleep(0.25)
         if not self.context.tasker.stopping:
             final = self._capture_frame()
-            if final is not None and self._at_home(final):
+            if final is not None and not self._black_transition(final) and self._at_home(final):
                 return True
         return False
 
@@ -623,8 +646,8 @@ class RepeatedBattle:
         settlement_seen = False
         next_rank_check = 0.0
         last_blocker_check = float("-inf")
-        had_pause = False
-        confirm_pause_loss = False
+        pause_misses = None
+        next_launch_scan = float("-inf")
         auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
@@ -662,7 +685,7 @@ class RepeatedBattle:
                     or frame.generation != self.ui.screen.generation):
                 previous_sample, similar_frames = None, 0
                 return 0.35
-            if in_battle and not settlement_seen and not confirm_pause_loss:
+            if in_battle and not settlement_seen and pause_misses not in (1, 2):
                 previous_sample, similar_frames = None, 0
                 return 1.0
             pixels = frame.image
@@ -681,7 +704,7 @@ class RepeatedBattle:
         def current_expected():
             if settlement_seen:
                 return ("OCR_BattleSettlement", returned_node, "OCR_BattleClearBanner", "OCR_AccountRankUp")
-            if in_battle and had_pause and self.ui.pending is None:
+            if in_battle and pause_misses is not None and self.ui.pending is None:
                 return ("Find_BattlePauseIcon", "Find_BattleFieldIcon")
             if in_battle and not settlement_seen and self.ui.pending is None:
                 nodes = ("Find_BattlePauseIcon", "Find_BattleFieldIcon", "OCR_BattleGoLobby",
@@ -691,6 +714,8 @@ class RepeatedBattle:
                 return nodes
             if resume_launch:
                 return (launch_node, *expected)
+            if not in_battle and self.ui.clock() < next_launch_scan:
+                return ("Find_BattlePauseIcon", "Find_BattleFieldIcon")
             if not in_battle and launch_node != "OCR_BattleRetry":
                 return (
                     "Find_BattlePauseIcon", "Find_BattleInProgress",
@@ -711,21 +736,32 @@ class RepeatedBattle:
                 break
             poll_frame, frame_phase = image, poll_phase()
             pause_visible = self.ui.recognize("Find_BattlePauseIcon", image)
-            pause_lost = confirm_pause_loss and not pause_visible
-            confirm_pause_loss = (in_battle and not settlement_seen and self.ui.pending is None
-                                  and had_pause and not pause_visible)
-            had_pause = bool(pause_visible)
-            if confirm_pause_loss:
-                continue
+            pause_lost = False
+            if pause_visible:
+                pause_misses = 0
+            elif in_battle and not settlement_seen and self.ui.pending is None and pause_misses is not None:
+                pause_misses += 1
+                if pause_misses == 1:
+                    continue
+                if pause_misses == 2 and not (self.ui.recognize("OCR_BattleGoLobby", image)
+                                               or self.ui.recognize("OCR_BattleRetry", image)):
+                    continue
+                pause_lost = True
+                pause_misses = None
             icon = pause_visible or self.ui.recognize("Find_BattleFieldIcon", image)
             stable_battle = in_battle and icon and self.ui.pending is None and not settlement_seen
             if not in_battle and now >= launch_deadline:
                 self._check_launch_debit(image)
                 raise BattleError("开战后未看到新战斗或结算")
+            if not in_battle and not icon and not resume_launch:
+                # 读条期间每帧找 HUD，低频检查资源弹窗和无 HUD 的开战证据。
+                if now < next_launch_scan:
+                    continue
+                next_launch_scan = now + self.ui.launch_scan_seconds
             if not settlement_seen and not stable_battle and self.ui.recognize("HomeFlag", image):
                 raise BattleError("战斗中已返回主页，场次无法核对")
 
-            # 暂停图标连续两帧消失时检查遮罩；图标持续可见时由低频巡检兜底。
+            # 暂停图标短暂消失只查结算入口，持续消失或命中入口后再排除遮罩。
             patrol_interval = self.blocker_check_seconds if pause_visible else self.field_check_seconds
             check_blockers = (pause_lost or not icon or (not in_battle and not pause_visible)
                               or settlement_seen or self.ui.pending is not None
