@@ -22,6 +22,8 @@ class SanctuaryCore(CustomAction):
 class _SanctuaryRun:
     """收取精灵之森已完成的资源。"""
 
+    _FOREST_SLOT_RE = re.compile(r"(?:企[鹅鵝]|精[灵靈]之泉|魔[罗羅]戈拉|\d{1,3}:\d{2}:\d{2})")
+
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
         from agent.core.weak_net import FrameSession
@@ -179,20 +181,31 @@ class _SanctuaryRun:
         page = "OCR_SanctuaryForestPage"
         deadline = time.monotonic() + 20
         harvested = False
+        saw_slots = False
+        occluded_since = None
+        last_dismiss = 0.0
+        dismiss_count = 0
         idle_frames = 0
         idle_since = None
         missing_since = None
         reuse_frame = initial_frame if self._frames.is_current(initial_frame) else None
 
-        def harvest_box(check):
+        def scan_harvest(check):
             result = self._frames.recognize(check, "OCR_SanctuaryForestHarvest")
+            slots_visible = bool(
+                result and any(
+                    item and item.text and self._FOREST_SLOT_RE.search(item.text)
+                    for item in (result.all_results or ())
+                )
+            )
             if result and result.hit:
                 match = min(
                     (item for item in (result.filtered_results or (result.best_result,)) if item and item.box),
                     key=lambda item: re.match(r"^(?:[一1]?[键鍵]|全部)", item.text) is None,
                     default=None,
                 )
-                return match.box if match else None
+                return (match.box if match else None), slots_visible
+            return None, slots_visible
 
         while time.monotonic() < deadline:
             if context.tasker.stopping:
@@ -206,8 +219,10 @@ class _SanctuaryRun:
                 if harvested and self._frames.visible(frame, "OCR_SanctuaryRewardPopup"):
                     idle_frames = 0
                     idle_since = None
+                    occluded_since = None
                     missing_since = None
                     if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryRewardClose")):
+                        last_dismiss = time.monotonic()
                         time.sleep(0.3)
                     else:
                         time.sleep(0.15)
@@ -217,10 +232,12 @@ class _SanctuaryRun:
             if not on_page:
                 idle_frames = 0
                 idle_since = None
+                occluded_since = None
                 if not harvested and self._frames.visible(frame, "OCR_SanctuaryRewardPopup"):
                     missing_since = None
                     if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryRewardClose")):
                         harvested = True
+                        last_dismiss = time.monotonic()
                         time.sleep(0.3)
                     else:
                         time.sleep(0.15)
@@ -240,19 +257,48 @@ class _SanctuaryRun:
             missing_since = None
             if context.tasker.stopping:
                 return None
-            box = harvest_box(frame)
+            box, slots_visible = scan_harvest(frame)
+            if slots_visible:
+                saw_slots = True
+                occluded_since = None
+                dismiss_count = 0
             if box is not None:
                 if _sent(self._frames.dispatch_box(frame, box, max_age=None)):
                     harvested = True
+                    last_dismiss = time.monotonic()
                     idle_frames = 0
                     idle_since = None
                 time.sleep(0.3)
                 continue
             now = frame.captured_at
+            if harvested and saw_slots and not slots_visible:
+                # 领奖弹窗或动画遮挡右侧栏位时，先收起弹窗并等待栏位重新露出，避免漏领后续栏位。
+                idle_frames = 0
+                idle_since = None
+                if occluded_since is None:
+                    occluded_since = now
+                if now - occluded_since < 4.5 and dismiss_count < 4:
+                    if _sent(self._frames.dispatch_node(frame, "OCR_SanctuaryRewardClose")):
+                        dismiss_count += 1
+                        last_dismiss = time.monotonic()
+                        time.sleep(0.3)
+                        continue
+                    if now - last_dismiss >= 0.7:
+                        if _sent(self._frames.dispatch_key(frame, "post_press_key", KEY_BACK)):
+                            dismiss_count += 1
+                            last_dismiss = time.monotonic()
+                            time.sleep(0.3)
+                            continue
+                    time.sleep(0.15)
+                    continue
             idle_frames += 1
             if idle_since is None:
                 idle_since = now
-            if (not harvested and idle_frames >= 2) or (harvested and idle_frames >= 2 and now - idle_since >= 0.8):
+            if (
+                (not harvested and idle_frames >= 2)
+                or (harvested and saw_slots and slots_visible and idle_frames >= 2)
+                or (harvested and idle_frames >= 2 and now - idle_since >= 0.8)
+            ):
                 return frame
             time.sleep(0.15)
         return None
