@@ -75,7 +75,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [300, 930, 1320, 150],
+                "roi": [680, 995, 560, 75],
                 "expected": [
                     "(?i)Smilegate|All Rights Reserved"
                 ]
@@ -87,7 +87,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [480, 680, 960, 280],
+                "roi": [700, 830, 520, 110],
                 "expected": [
                     "^(?:(?:轻触|点击|触碰)(?:画面|屏幕)(?:开始(?:游戏)?)?|画面开始|(?i:TAP TO START))[！!。.]?$"
                 ]
