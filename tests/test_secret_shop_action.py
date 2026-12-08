@@ -72,6 +72,46 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual(self.state.purchases, {"covenant": 1, "mystic": 0})
         self.assertFalse(self.state.pending)
 
+    def test_gold_icon_roi_includes_template_padding_and_clips_to_image(self):
+        for image, price_box, expected in (
+            (object(), (967, 500, 80, 26), [877, 476, 106, 74]),
+            (SimpleNamespace(shape=(540, 975, 3)), (967, 500, 80, 26), [877, 476, 98, 64]),
+            (self.clear.image, (20, 10, 80, 26), [0, 0, 36, 60]),
+        ):
+            with self.subTest(price_box=price_box, expected=expected):
+                self.context.run_recognition.reset_mock()
+                self.context.run_recognition.side_effect = [None, hit()]
+                self.assertTrue(self.core._has_gold_icon(self.context, image, price_box))
+                self.assertEqual(self.context.run_recognition.call_args_list, [
+                    call(node, image, {node: {"recognition": {"param": {"roi": expected}}}})
+                    for node in ("Find_ShopGoldIcon", "Find_LabRowGold")
+                ])
+        self.context.run_recognition.reset_mock()
+        self.assertFalse(self.core._has_gold_icon(self.context, self.clear.image, (2050, 500, 80, 26)))
+        self.context.run_recognition.assert_not_called()
+
+    def test_scan_retries_one_deferred_purchase_confirmation(self):
+        for repeated in (False, True):
+            with self.subTest(repeated=repeated):
+                state = shop._Run(("covenant",), gold=1_000_000)
+                self.context.run_recognition.side_effect = self.purchase_recognition
+                sent = ActionOutcome.DISPATCHED
+                self.screen.dispatch_box.reset_mock()
+                self.screen.dispatch_box.side_effect = [
+                    sent, ActionOutcome.DEFERRED, sent, ActionOutcome.DEFERRED if repeated else sent,
+                ]
+                self.core._ready = Mock(return_value=self.clear)
+                self.core._frames = Mock(side_effect=(iter([self.confirm]), iter([self.confirm]), iter([self.sold])))
+                if repeated:
+                    with self.assertRaisesRegex(shop._ShopStop, "购买确认弹窗连续复核失败，已停止购买"):
+                        self.core._scan(self.screen, state, self.clear, self.times)
+                else:
+                    self.assertIs(self.core._scan(self.screen, state, self.clear, self.times), self.sold)
+                self.assertEqual(self.screen.dispatch_box.call_count, 4)
+                self.core._ready.assert_called_once_with(self.screen, state, enter=False, cancel_residual=True, timeout=3.0)
+                self.assertIsNone(state.pending)
+                self.assertEqual(state.purchases["covenant"], 0 if repeated else 1)
+
     def test_targets_filters_left_shifted_toast_icon(self):
         def recognize(node, image, *args):
             if node == "Find_ShopCovenant":

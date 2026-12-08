@@ -61,6 +61,7 @@ class _Run:
     button_patch: np.ndarray | None = None
     refresh_detail_nodes: tuple[str, ...] = (_REFRESH_DETAILS,)
     last_target_ys: tuple[int, ...] = ()
+    deferred_buy_confirms: int = 0
 
 
 @contextmanager
@@ -419,9 +420,14 @@ class SecretShopCore(CustomAction):
     def _has_gold_icon(context, image, price_box):
         x, y, _, h = price_box
         left, top = max(0, x - 90), max(0, y - 24)
-        roi = [left, top, x - left, h + 48]
-        if not roi[2]:
+        # 金币模板右侧的留白可能跨过价格文字的起点。
+        right, bottom = x + 16, y + h + 24
+        shape = getattr(image, "shape", None)
+        if isinstance(shape, (tuple, list)) and len(shape) >= 2:
+            right, bottom = min(right, shape[1]), min(bottom, shape[0])
+        if right <= left or bottom <= top:
             return False
+        roi = [left, top, right - left, bottom - top]
         for node in ("Find_ShopGoldIcon", "Find_LabRowGold"):
             result = context.run_recognition(node, image, {node: {"recognition": {"param": {"roi": roi}}}})
             if result and result.hit:
@@ -677,10 +683,14 @@ class SecretShopCore(CustomAction):
             return self._ready(screen, state, cancel_residual=True)
         outcome = self._send_confirm(screen, state, confirmation, box, name, kind)
         if outcome is ActionOutcome.DEFERRED:
+            state.deferred_buy_confirms += 1
+            if state.deferred_buy_confirms >= 2:
+                raise _ShopStop("购买确认弹窗连续复核失败，已停止购买")
             home = screen.take_home()
             ready = self._ready(screen, state, enter=home, cancel_residual=True, timeout=16.0 if home else 3.0)
             return self._scroll(screen, state, ready, to_bottom=True) if home and bottom else ready
 
+        state.deferred_buy_confirms = 0
         last = None
         recovered = None
         reason = None
@@ -731,6 +741,7 @@ class SecretShopCore(CustomAction):
 
     def _scan(self, screen, state, frame, times, *, bottom=False):
         context = screen.context
+        state.deferred_buy_confirms = 0
         for _ in range(12):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
