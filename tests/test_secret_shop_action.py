@@ -90,7 +90,7 @@ class SecretShopTests(unittest.TestCase):
         self.assertFalse(self.core._has_gold_icon(self.context, self.clear.image, (2050, 500, 80, 26)))
         self.context.run_recognition.assert_not_called()
 
-    def test_scan_retries_one_deferred_purchase_confirmation(self):
+    def test_scan_retries_two_deferred_purchase_confirmations(self):
         for repeated in (False, True):
             with self.subTest(repeated=repeated):
                 state = shop._Run(("covenant",), gold=1_000_000)
@@ -98,17 +98,22 @@ class SecretShopTests(unittest.TestCase):
                 sent = ActionOutcome.DISPATCHED
                 self.screen.dispatch_box.reset_mock()
                 self.screen.dispatch_box.side_effect = [
-                    sent, ActionOutcome.DEFERRED, sent, ActionOutcome.DEFERRED if repeated else sent,
+                    sent, ActionOutcome.DEFERRED,
+                    sent, ActionOutcome.DEFERRED,
+                    sent, ActionOutcome.DEFERRED if repeated else sent,
                 ]
                 self.core._ready = Mock(return_value=self.clear)
-                self.core._frames = Mock(side_effect=(iter([self.confirm]), iter([self.confirm]), iter([self.sold])))
+                self.core._frames = Mock(side_effect=(
+                    iter([self.confirm]), iter([self.confirm]), iter([self.confirm]), iter([self.sold]),
+                ))
                 if repeated:
                     with self.assertRaisesRegex(shop._ShopStop, "购买确认弹窗连续复核失败，已停止购买"):
                         self.core._scan(self.screen, state, self.clear, self.times)
                 else:
                     self.assertIs(self.core._scan(self.screen, state, self.clear, self.times), self.sold)
-                self.assertEqual(self.screen.dispatch_box.call_count, 4)
-                self.core._ready.assert_called_once_with(self.screen, state, enter=False, cancel_residual=True, timeout=3.0)
+                self.assertEqual(self.screen.dispatch_box.call_count, 6)
+                self.assertEqual(self.core._ready.call_count, 2)
+                self.core._ready.assert_called_with(self.screen, state, enter=False, cancel_residual=True, timeout=3.0)
                 self.assertIsNone(state.pending)
                 self.assertEqual(state.purchases["covenant"], 0 if repeated else 1)
 

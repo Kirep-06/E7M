@@ -684,7 +684,7 @@ class SecretShopCore(CustomAction):
         outcome = self._send_confirm(screen, state, confirmation, box, name, kind)
         if outcome is ActionOutcome.DEFERRED:
             state.deferred_buy_confirms += 1
-            if state.deferred_buy_confirms >= 2:
+            if state.deferred_buy_confirms >= 3:
                 raise _ShopStop("购买确认弹窗连续复核失败，已停止购买")
             home = screen.take_home()
             ready = self._ready(screen, state, enter=home, cancel_residual=True, timeout=16.0 if home else 3.0)
