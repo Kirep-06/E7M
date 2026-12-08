@@ -9,6 +9,10 @@ from .shelf import _digits
 
 
 _PRICE = re.compile(r"(?<![0-9])[0-9]{1,3}(?:[,，.\s]?[0-9]{3}){1,3}(?![0-9])")
+_BUY_RECEIPT_TIMEOUT = 8.0
+_BUY_FAST_WINDOW = 2.5
+_BUY_CLEAR_OBSERVE = 6.0
+_MAX_UNEXECUTED_BUYS = 2
 
 
 def _notify(context, message, color="#16803c"):
@@ -302,25 +306,45 @@ class _ShopTransactions:
         state.deferred_buy_confirms = 0
         last = None
         recovered = None
+        reentered = False
         reason = None
-        for last in self._frames_with_final_check(screen):
+        fast_until = screen.clock() + _BUY_FAST_WINDOW
+        clear_since = None
+        clear_elapsed = 0.0
+        for last in self._frames_with_final_check(
+            screen,
+            timeout=_BUY_RECEIPT_TIMEOUT,
+            interval=lambda: 0.03 if screen.clock() < fast_until else 0.25,
+        ):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             if screen.visible(last, _BUY_CONFIRM) or not self._shop_button(screen, state, last):
+                clear_since = None
                 continue
             if screen.visible(last, _DISPATCH):
                 break
             if state.net.recovery_seq != seq:
                 recovered = last
                 break
+            effective = last.captured_at - screen.paused
+            if clear_since is None:
+                clear_since = effective
+            clear_elapsed = effective - clear_since
             if self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
                 reason = "购买回执显示原商品行已售罄或消失"
+                break
+            if clear_elapsed >= _BUY_CLEAR_OBSERVE:
                 break
 
         before = state.pending.baseline["gold"]
         if reason is None:
             if recovered is None:
                 recovered, reentered = self._recover(screen, state, last)
+            if (recovered is None and last is not None and not last.blocked
+                    and clear_elapsed >= _BUY_CLEAR_OBSERVE
+                    and not screen.visible(last, _BUY_CONFIRM)
+                    and self._shop_button(screen, state, last)):
+                recovered, reentered = last, False
             if recovered is None:
                 self._resolve(state, OperationStatus.UNCERTAIN, f"{name}购买结果无法确认")
             self._sync_gold(screen, state, recovered, force=state.gold_seq == seq)
@@ -336,12 +360,16 @@ class _ShopTransactions:
                 reason = f"金币由 {before} 扣至 {state.gold}"
             elif sold is False and before is not None and state.gold == before:
                 self._resolve(state, OperationStatus.NOT_EXECUTED, "商品未售罄且金币未变")
+                state.unexecuted_buys += 1
+                if state.unexecuted_buys >= _MAX_UNEXECUTED_BUYS:
+                    raise _ShopStop("购买确认后连续未成交，已停止购买")
                 return last
             else:
                 self._resolve(state, OperationStatus.UNCERTAIN,
                               f"无法核对{name}购买，匹配行数 {len(rows)}，当前金币 {state.gold}")
         elif before is not None:
             state.gold = before - price
+        state.unexecuted_buys = 0
         self._resolve(state, OperationStatus.CONFIRMED, reason)
         state.purchases[kind] += 1
         state.net.mark_progress()

@@ -56,9 +56,9 @@ class _ShopShelf:
             slow_capture=slow_capture,
         )
 
-    def _frames_with_final_check(self, screen):
+    def _frames_with_final_check(self, screen, timeout=2.5, interval=0.03):
         last = None
-        for last in self._frames(screen):
+        for last in self._frames(screen, timeout=timeout, interval=interval):
             yield last
         # 行状态或余额 OCR 可能耗尽轮询窗口，再给最新画面一次核验机会。
         if last is not None and not screen.is_fresh(last):
