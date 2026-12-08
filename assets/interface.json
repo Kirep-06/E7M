@@ -65,6 +65,38 @@
             ]
         },
         {
+            "name": "免费召唤",
+            "entry": "DailyFreeSummon"
+        },
+        {
+            "name": "成就领取",
+            "entry": "DailyReputation"
+        },
+        {
+            "name": "邮箱领取",
+            "entry": "DailyMail"
+        },
+        {
+            "name": "宠物领养",
+            "entry": "DailyPetAdopt"
+        },
+        {
+            "name": "每日商店",
+            "entry": "DailyShopEnergy"
+        },
+        {
+            "name": "迷宫商店",
+            "entry": "LabyrinthShop"
+        },
+        {
+            "name": "圣域",
+            "entry": "SanctuaryDaily"
+        },
+        {
+            "name": "骑士团日常",
+            "entry": "GuildDaily"
+        },
+        {
             "name": "竞技场 NPC 对战",
             "entry": "ArenaDaily",
             "option": [
