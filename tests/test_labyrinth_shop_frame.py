@@ -207,3 +207,37 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         shop.context.run_recognition.assert_called_once_with('OCR_LabPurchaseWarning', last.image)
         self.assertIn('购买后出现异常提示', shop.blocked)
         last.dispatch_box.assert_not_called()
+
+    def test_explore_exits_early_when_bag_full_after_battle_start_click(self):
+        shop = LabyrinthShopRun()
+        shop.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False, controller=Mock()))
+        shop.entered = shop.teleport_armed = shop.teleported = shop.done = shop.limit = False
+        shop.blocked = None
+        shop.auto_battle = Mock()
+        start_box = (1600, 950, 140, 50)
+        dismiss_box = (560, 720, 160, 60)
+
+        def make_frame(*nodes):
+            f = Mock()
+            f.dispatch_box.return_value = ActionOutcome.DISPATCHED
+            f.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
+            f.box.side_effect = lambda node: {
+                'OCR_LabBattleStart': start_box,
+                'OCR_BattleBagFull': (500, 300, 300, 80),
+                'OCR_BattleBagDismiss': dismiss_box,
+            }.get(node) if node in nodes else None
+            f.shop_title.return_value = None
+            return f
+
+        first = make_frame('OCR_LabBattleStart')
+        early = make_frame('OCR_LabBattleStart', 'OCR_BattleBagFull', 'OCR_BattleBagDismiss')
+        blocked = make_frame('OCR_LabBattleStart', 'OCR_BattleBagFull', 'OCR_BattleBagDismiss')
+        with (
+            patch.object(navigation.time, 'monotonic', side_effect=[100.0, 100.0, 100.4, 101.0]),
+            patch.object(navigation, 'frames', return_value=iter([first, early, blocked])),
+        ):
+            navigation.explore(shop)
+        self.assertEqual(shop.blocked, '装备或英雄背包已满')
+        first.dispatch_box.assert_called_once()
+        self.assertNotIn(call('OCR_BattleBagFull'), early.box.call_args_list)
+        blocked.screen.dispatch_box.assert_called_once_with(blocked.frame, dismiss_box, max_age=None)
