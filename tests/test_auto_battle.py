@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.domains.battle import BattleOptions, RepeatedBattle
-from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
+from agent.domains.labyrinth_shop.navigation import _step_auto_battle
 from agent.actions.arena_npc_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
 from agent.core.weak_net import ActionOutcome, Frame
 
@@ -150,15 +150,14 @@ class AutoBattleGuardTests(unittest.TestCase):
         self.click_box.assert_called_once()
 
     def test_labyrinth_uses_its_off_template_on_existing_frames(self):
-        shop = _LabyrinthShopRun()
-        shop.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
-        shop.auto_battle = AutoBattleGuard(cooldown=0.8, stability_box=(1656, 18, 70, 62))
+        context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
+        guard = AutoBattleGuard(cooldown=0.8, stability_box=(1656, 18, 70, 62))
         click = Mock(return_value=ActionOutcome.DISPATCHED)
         frame = SimpleNamespace(image=self.white, box=self.find_off_box,
-                                screen=SimpleNamespace(clock=lambda: 1.0, context=shop.context), dispatch_box=click)
+                                screen=SimpleNamespace(clock=lambda: 1.0, context=context), dispatch_box=click)
         for timestamp, sent in ((0, False), (0.08, False), (0.16, True)):
             frame.captured_at = timestamp
-            self.assertEqual(shop._step_auto_battle(frame), sent)
+            self.assertEqual(_step_auto_battle(guard, frame), sent)
         self.assertEqual(self.find_off_box.call_args_list, [call("Find_LabAutoBattleOff")] * 3)
         click.assert_called_once_with(self.box, ANY)
 
