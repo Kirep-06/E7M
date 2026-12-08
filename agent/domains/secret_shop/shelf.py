@@ -324,14 +324,27 @@ class _ShopShelf:
 
     @classmethod
     def _red(cls, context, image, exclude_ys=()):
+        height = image.shape[0]
         for cy in cls._red_candidates(image, exclude_ys=exclude_ys):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            price = _ocr_text(context, "OCR_ShopEquipRedPrice", image[max(0, cy - 85):min(1080, cy + 85), 1420:1890])
-            if _digits(price) == 1_400_000:
-                status = context.run_recognition(
-                    "OCR_ShopRowStatus", image[max(0, cy - 45):min(1080, cy + 95), 1450:1870]
-                )
-                if not (status and status.hit):
-                    return True
+            top = max(0, cy - 85)
+            result = context.run_recognition("OCR_ShopEquipRedPrice", image[top:min(height, cy + 85), 1420:1890])
+            best = result.best_result if result and result.hit else None
+            if best is None or _digits(getattr(best, "text", "")) != 1_400_000:
+                continue
+            box = getattr(best, "box", None)
+            if box is not None:
+                price_y = top + box[1]
+                # 价格靠近底边时购买/售罄按钮被屏幕截断，留给下屏完整露出后再判定。
+                if price_y + 125 > height:
+                    continue
+                status_crop = image[price_y + 50:min(height, price_y + 145), 1450:1870]
+            else:
+                if cy >= height - 150:
+                    continue
+                status_crop = image[max(0, cy - 45):min(height, cy + 95), 1450:1870]
+            status = context.run_recognition("OCR_ShopRowStatus", status_crop)
+            if not (status and status.hit):
+                return True
         return False

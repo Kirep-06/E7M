@@ -417,6 +417,17 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
                          ["OCR_ShopEquipRedPrice", "OCR_ShopRowStatus"])
 
+    def test_red_equipment_skips_bottom_clipped_row(self):
+        image = self.clear.image.copy()
+        # 模拟上屏最底部半露红装：价格可见但下方 0/1 购买按钮超出屏幕底边。
+        cv2.rectangle(image, (835, 975), (960, 1035), (10, 10, 240), thickness=6)
+        self.context.run_recognition.side_effect = (
+            lambda node, crop: hit(None, SimpleNamespace(text="1,400,000", box=(279, 45, 148, 38)))
+        )
+        self.assertFalse(self.core._red(self.context, image))
+        self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
+                         ["OCR_ShopEquipRedPrice"])
+
     def test_red_equipment_detects_broken_frame_and_red_label(self):
         broken = self.clear.image.copy()
         # 模拟左上角被等级数字、右下角被套装图标截断的碎红边（单段宽/高均 < 65）。
