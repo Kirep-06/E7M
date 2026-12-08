@@ -468,6 +468,8 @@ _NET_NODE_ROIS = {
     "OCR_NetSystemErrorPopup": (360, 260, 1200, 480),
     "OCR_NetPopupActionBtn": (640, 580, 640, 220),
     "OCR_NetInGameDisconnect": (520, 340, 880, 280),
+    "OCR_NetTitleTapToStart": (700, 830, 520, 110),
+    "OCR_NetTitleCopyright": (680, 995, 560, 75),
 }
 
 
