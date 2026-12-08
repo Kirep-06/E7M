@@ -12,9 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent.core import network_recovery
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed
 from agent.actions.daily_collect_action import _DailyCollectRun
-from agent.actions.guild_action import _GuildRun
 from agent.actions.sanctuary_action import _SanctuaryRun
 from agent.core.weak_net import FrameSession
+from agent.domains.guild.runner import _GuildRun
 
 
 class BatchTwoSafetyTests(unittest.TestCase):

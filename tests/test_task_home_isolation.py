@@ -11,10 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent.core.agent_common import _ControllerActionFailed
 from agent.actions.arena_npc_action import ArenaCore
 from agent.actions.daily_collect_action import _DailyCollectRun
-from agent.actions.guild_action import _GuildRun
 from agent.actions.pet_daily_action import _PetDailyRun
 from agent.actions.sanctuary_action import _SanctuaryRun
 from agent.actions.world_boss_action import _WorldBossRun
+from agent.domains.guild.runner import _GuildRun
 
 
 class NavigationHomeIsolationTests(unittest.TestCase):
@@ -134,7 +134,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         with (
             patch.object(guild, "_enter_guild", return_value=False),
             patch.object(guild, "_cleanup_failed_entry", return_value=False),
-            patch("agent.actions.guild_action.safe_return_home", return_value=True) as recover,
+            patch("agent.domains.guild.runner.safe_return_home", return_value=True) as recover,
         ):
             self.assertFalse(guild.run(self.context, self.argv))
         recover.assert_called_once_with(self.context)
@@ -146,7 +146,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
             patch.object(guild, "_enter_guild", return_value=True),
             patch.object(guild, "_check_in"),
             patch.object(guild, "_back_until", return_value=True) as back_until,
-            patch("agent.actions.guild_action.safe_return_home") as recover,
+            patch("agent.domains.guild.runner.safe_return_home") as recover,
         ):
             self.assertTrue(guild.run(self.context, self.argv))
         back_until.assert_called_once_with(self.context, "OCR_GuildMain", 3)
