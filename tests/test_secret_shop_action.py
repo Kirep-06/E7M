@@ -664,6 +664,44 @@ class SecretShopTests(unittest.TestCase):
         self.assertTrue(completed)
         self.core._stones.assert_called_once()
 
+    def test_refresh_receipt_grants_grace_window_for_dim_loading_mask(self):
+        dim = self.frame(12)
+        fresh = self.frame(54)
+        self.core._frames = Mock(side_effect=(iter([dim, dim]), iter([dim, fresh, fresh])))
+        self.core._shop_clear = Mock(side_effect=(False, False, False, False, True, True))
+        self.core._recover = Mock(return_value=(None, False))
+        self.screen.visible.return_value = False
+        self.screen.find_box = Mock(return_value=(110, 900, 100, 50))
+        self.core._stones = Mock()
+
+        frame, completed = self.core._refresh_receipt(
+            self.screen, self.state, _shelf(self.frame(48).image), _shelf(self.frame(38).image), 100
+        )
+        self.assertIs(frame, fresh)
+        self.assertTrue(completed)
+        self.assertEqual(self.core._frames.call_count, 2)
+        self.assertEqual(self.core._frames.call_args_list[1].kwargs["timeout"], 15.0)
+        self.core._recover.assert_called_once_with(self.screen, self.state, dim)
+        self.core._stones.assert_not_called()
+
+    def test_refresh_receipt_skips_grace_window_when_not_loading_mask(self):
+        from agent.core.weak_net import PendingOperation
+
+        other = self.frame(12)
+        self.state.pending = PendingOperation("秘密商店刷新", "刷新", "天空石", 1, 3, 100)
+        self.core._frames = Mock(return_value=iter([other]))
+        self.core._shop_clear = Mock(return_value=False)
+        self.core._recover = Mock(return_value=(None, False))
+        self.screen.visible.return_value = False
+        self.screen.find_box = Mock(return_value=None)
+
+        with self.assertRaises(_ShopStop):
+            self.core._refresh_receipt(
+                self.screen, self.state, _shelf(self.clear.image), _shelf(self.sold.image), 100
+            )
+        self.assertEqual(self.core._frames.call_count, 1)
+        self.core._recover.assert_called_once_with(self.screen, self.state, other)
+
     def test_disconnect_reconciles_paid_refresh_before_any_retry(self):
         for value, balance in ((2, 97), (30, 97)):
             with self.subTest(value=value, balance=balance):

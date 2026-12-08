@@ -1,7 +1,10 @@
 from agent.core.weak_net import ActionOutcome, OperationStatus
 
-from .config import _DISPATCH, _REFRESH_CONFIRM, _STONE_COST, _ShopStop
+from .config import _DISPATCH, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _ShopStop
 from .shelf import _delta, _shelf
+
+
+_LOADING_MASK_GRACE_TIMEOUT = 15.0
 
 
 class _RefreshShelf:
@@ -29,14 +32,24 @@ class _RefreshShelf:
 class _ShopRefresh:
     """刷新命令、货架回执与扣钻裁决。"""
 
-    def _refresh_receipt(self, screen, state, old_top, old_bottom, before):
+    def _is_loading_mask(self, screen, state, frame):
+        if frame is None or frame.blocked:
+            return False
+        if self._shop_clear(screen, state, frame):
+            return False
+        if screen.visible(frame, _REFRESH_CONFIRM) or screen.visible(frame, _DISPATCH):
+            return False
+        return screen.find_box(frame, _REFRESH) is not None
+
+    def _observe_refresh_window(
+        self, screen, state, shelf, old_top, old_bottom, before, *, timeout, interval, seq, seen_mask=False
+    ):
         clear_since = None
         last = None
-        shelf = _RefreshShelf(old_top, old_bottom)
-        seq = state.net.recovery_seq
-        fast_until = screen.clock() + 4.0
-        for last in self._frames(screen, timeout=10.0,
-                                 interval=lambda: 0.03 if screen.clock() < fast_until else 0.15):
+        if seen_mask:
+            shelf.previous = None
+            shelf.transition = True
+        for last in self._frames(screen, timeout=timeout, interval=interval):
             if screen.context.tasker.stopping:
                 raise _ShopStop("手动停止")
             clear = self._shop_clear(screen, state, last)
@@ -44,11 +57,14 @@ class _ShopRefresh:
                 if not clear and screen.visible(last, _DISPATCH):
                     break
                 clear_since = None
-                shelf.reset()
+                if seen_mask and not clear:
+                    shelf.previous = None
+                else:
+                    shelf.reset()
                 continue
             if state.net.recovery_seq != seq:
                 self._sync_gold(screen, state, last)
-                return self._reconcile_refresh(screen, state, last, old_top, old_bottom, before)
+                return self._reconcile_refresh(screen, state, last, old_top, old_bottom, before), last
             now = screen.clock()
             if clear_since is None:
                 clear_since = now
@@ -56,10 +72,35 @@ class _ShopRefresh:
             if not stable:
                 continue
             if jumped:
-                return self._refresh_paid(state, last, "货架刷新跳变后已停稳")
+                return self._refresh_paid(state, last, "货架刷新跳变后已停稳"), last
             if now - clear_since >= 1.5 and self._stones(screen.context, last.image) == before - _STONE_COST:
-                return self._refresh_paid(state, last, "天空石已扣 3")
+                return self._refresh_paid(state, last, "天空石已扣 3"), last
+        return None, last
+
+    def _refresh_receipt(self, screen, state, old_top, old_bottom, before):
+        shelf = _RefreshShelf(old_top, old_bottom)
+        seq = state.net.recovery_seq
+        fast_until = screen.clock() + 4.0
+        result, last = self._observe_refresh_window(
+            screen, state, shelf, old_top, old_bottom, before,
+            timeout=10.0,
+            interval=lambda: 0.03 if screen.clock() < fast_until else 0.15,
+            seq=seq,
+        )
+        if result is not None:
+            return result
         recovered, reentered = self._recover(screen, state, last)
+        if recovered is None and self._is_loading_mask(screen, state, last):
+            result, last = self._observe_refresh_window(
+                screen, state, shelf, old_top, old_bottom, before,
+                timeout=_LOADING_MASK_GRACE_TIMEOUT,
+                interval=0.25,
+                seq=state.net.recovery_seq,
+                seen_mask=True,
+            )
+            if result is not None:
+                return result
+            recovered, reentered = self._recover(screen, state, last)
         if recovered is None:
             self._resolve(state, OperationStatus.UNCERTAIN, "刷新结果无法确认")
         self._sync_gold(screen, state, recovered)
