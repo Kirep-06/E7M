@@ -4,6 +4,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.config import bool_param, int_param, merge_config_attach
 from agent.core.agent_common import KEY_BACK, parse_strict_param
 from agent.domains.battle_common import (
     BattleError,
@@ -11,9 +12,6 @@ from agent.domains.battle_common import (
     BattleSession,
     BattleStopped,
     RepeatedBattle,
-    bool_param,
-    int_param,
-    merge_config_attach,
 )
 
 

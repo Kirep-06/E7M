@@ -77,12 +77,12 @@ class NavigationHomeIsolationTests(unittest.TestCase):
         ctx = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
         ui = BattleSession(ctx, clock=clock)
         ui.sleep = sleep
-        f1 = SimpleNamespace(image=object(), captured_at=0.0, generation=0)
-        f2 = SimpleNamespace(image=object(), captured_at=1.0, generation=0)
+        f1 = SimpleNamespace(image=object(), captured_at=0.0, generation=0, blocked=False)
+        f2 = SimpleNamespace(image=object(), captured_at=1.0, generation=0, blocked=False)
         ui._capture_frame = Mock(side_effect=[f1])
         ui._dismiss_on_exit = Mock(return_value=None)
         ui._exit_dialog = Mock(return_value=None)
-        ui.recognize = Mock(side_effect=lambda node, frame: frame is f2 and node == "HomeFlag")
+        ui.screen.visible = Mock(side_effect=lambda frame, node: frame is f2 and node == "HomeFlag")
 
         def fake_dispatch_key(image, method, key, *, reverify=None):
             self.assertFalse(reverify(f2))
@@ -96,7 +96,7 @@ class NavigationHomeIsolationTests(unittest.TestCase):
         ui2 = BattleSession(ctx, clock=clock)
         ui2.sleep = sleep
         ui2._capture_frame = Mock(side_effect=lambda: (now.__setitem__(0, now[0] + 35.0), f2)[1])
-        ui2.recognize = Mock(side_effect=lambda node, frame: node == "HomeFlag" and now[0] > 35.0)
+        ui2.screen.visible = Mock(side_effect=lambda frame, node: node == "HomeFlag" and now[0] > 35.0)
         self.assertTrue(ui2._return_home())
 
 

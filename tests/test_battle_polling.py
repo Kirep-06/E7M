@@ -5,7 +5,7 @@ from unittest.mock import patch
 import jsonc
 import numpy as np
 
-from test_weak_net_batch3a import BattleWeakNetworkTests as _Fixture
+from tests.test_weak_net_batch3a import BattleWeakNetworkTests as _Fixture
 
 from agent.actions.altar_action import AltarSession
 from agent.domains.battle_common import BattleError, BattleOptions, BattleSession, BattleStopped, RepeatedBattle

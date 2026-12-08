@@ -1,6 +1,5 @@
 import re
 import time
-from functools import cached_property
 from itertools import chain
 
 import cv2
@@ -10,7 +9,7 @@ from maa.custom_action import CustomAction
 
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
 from agent.core.network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
-from agent.core.weak_net import ActionOutcome, FrameSession
+from agent.core.weak_net import ActionOutcome, FrameSession, FrameView, MotionSettler, crop_thumb
 
 POLL_INTERVAL = 0.12
 ENERGY = "40点行动力"
@@ -31,38 +30,21 @@ def _digits(word):
 def _has_positive_price(words):
     return any(value.isdecimal() and int(value) > 0 for value in map(_digits, (word for word, _ in words)))
 
-class _ShopFrame:
-    def __init__(self, screen, frame):
-        self.screen = screen
-        self.frame = frame
-        self._results = {}
-
-    def _recognize(self, node, roi=None):
-        key = (node, roi)
-        if key not in self._results:
-            override = {} if roi is None else {node: {"recognition": {"type": "OCR", "param": {"roi": roi}}}}
-            self._results[key] = self.screen.recognize(self.frame, node, override)
-        return self._results[key]
-    def visible(self, node):
-        return bool((result := self._recognize(node)) and result.hit)
+class _ShopFrame(FrameView):
     def box(self, node, roi=None):
-        if roi is None:
-            result = self._recognize(node)
-        else:
-            override = {node: {"recognition": {"param": {"roi": roi}}}}
-            result = self.screen.recognize(self.frame, node, override)
+        result = self.result(node, roi, kind=None)
         return result.box if result and result.hit else None
 
     def words(self, name, roi=None):
-        result = self._recognize(f"OCR_DailyShop{name}", roi)
-        matches = result.filtered_results if result and result.hit else ()
-        return [(re.sub(r"\s+", "", match.text).replace("／", "/"), match.box) for match in matches]
+        return [(word.replace("／", "/"), box)
+                for word, box in self.words_with_boxes(f"OCR_DailyShop{name}", roi)]
+
     def word_box(self, name, *texts, roi=None):
         boxes = [box for word, box in self.words(name, roi) if word in texts]
         return boxes[0] if len(boxes) == 1 else None
     def number(self, name, roi, *, max_x=float("inf")):
         words = [word for word, box in self.words(name, roi) if box[0] <= max_x]
-        return int(_digits(words[0])) if len(words) == 1 else None
+        return self.parse_int(words)
     def balance(self, currency):
         # 顶栏位置随余额位数与已解锁币种变化。
         icon = self.box(f"Find_DailyShop{currency}BalanceIcon")
@@ -70,7 +52,7 @@ class _ShopFrame:
             x = icon[0] + icon[2]
             return self.number("Balance", (x - 3, 24, 115, 51), max_x=x + 25)
 
-    @cached_property
+    @property
     def back(self):
         box = self.box("Find_DailyShopBack")
         # 购买窗背后也能匹配箭头形状，只接受未被遮罩的白色箭头。
@@ -81,20 +63,20 @@ class _ShopFrame:
     def active(self, tab):
         return self.back is not None and self.visible(f"Find_DailyShop{tab}Active")
 
-    @cached_property
+    @property
     def cancel(self):
         return self.word_box("Buttons", "取消")
-    @cached_property
+    @property
     def purchase_dialog(self):
         return self.word_box("DialogTitle", "购买商品") is not None
-    @cached_property
+    @property
     def network_popup(self):
         return self.visible("OCR_NetSystemErrorPopup") or self.visible("OCR_NetInGameDisconnect")
     def click(self, box):
         return box is not None and self.screen.dispatch_box(
             self.frame, box, max_age=None) is not ActionOutcome.DEFERRED
     def list_image(self):
-        return cv2.resize(self.frame.image[220:970, 460:1900], (144, 75), interpolation=cv2.INTER_AREA)
+        return crop_thumb(self.image, (460, 220, 1440, 750), (144, 75))
 
 def _frames(screen, timeout):
     for frame in screen.poll_frames(timeout, POLL_INTERVAL, check_stop_after_capture=True):
@@ -139,7 +121,7 @@ class DailyShopCore(CustomAction):
 class _DailyShopRun:
     def __init__(self, context):
         self.context = context
-        self.screen = FrameSession(context, _ControllerActionFailed)
+        self.screen = FrameSession(context, _ControllerActionFailed, cache_misses=True)
         self.net_guard = _NetGuard()
         self.awaiting_result = False
 
@@ -240,19 +222,17 @@ class _DailyShopRun:
         start, end = (540, 1730) if reverse else (1730, 540)
         if not self.screen.swipe(frame.frame, start, 684, end, 684, 450):
             raise _ControllerActionFailed("商店滑动未确认发送成功")
-        stable = None
+        settler = MotionSettler(1.0, 0.36)
         for current in _frames(self.screen, timeout):
             if not current.active(tab):
-                stable = None
+                settler.reset()
                 if self._recover(current):
                     return None
                 continue
             sample = current.list_image()
             if cv2.absdiff(before, sample).mean() < 4.0:
-                stable = None
-            elif stable is None or cv2.absdiff(stable, sample).mean() > 1.0:
-                stable, stable_since = sample, current.frame.captured_at
-            elif current.frame.captured_at - stable_since >= 0.36:
+                settler.reset()
+            elif settler.observe(sample, current.captured_at):
                 return current
     def _rewind(self, frame, tab, pages):
         for _ in range(pages):

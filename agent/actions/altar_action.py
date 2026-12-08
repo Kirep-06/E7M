@@ -4,6 +4,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.config import bool_param, merge_config_attach, validate_keys
 from agent.core.agent_common import KEY_BACK, parse_strict_param
 from agent.domains.battle_common import (
     BattleError,
@@ -11,8 +12,6 @@ from agent.domains.battle_common import (
     BattleSession,
     BattleStopped,
     RepeatedBattle,
-    bool_param,
-    merge_config_attach,
 )
 
 
@@ -337,9 +336,7 @@ class AltarCore(CustomAction):
             param = merge_config_attach(
                 context, parse_strict_param(argv.custom_action_param), ALTAR_CONFIG_NODES
             )
-            unknown = param.keys() - PARAM_NAMES
-            if unknown:
-                raise ValueError(f"不支持的精灵祭坛参数：{', '.join(sorted(map(str, unknown)))}")
+            validate_keys(param, PARAM_NAMES, "精灵祭坛")
 
             altar_type = param.get("altar_type", "fire")
             if isinstance(altar_type, str):

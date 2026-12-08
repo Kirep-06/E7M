@@ -6,59 +6,23 @@ import cv2
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
-from agent.actions.auto_battle import AutoBattleGuard
+from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
+from agent.core.navigation import is_at_home
 from agent.core.network_recovery import NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetGuard, _NetRecoveryFailed
-from agent.core.weak_net import ActionOutcome, FrameSession
+from agent.core.config import int_param
+from agent.core.click_budget import ClickBudget
+from agent.core.weak_net import ActionOutcome, FrameSession, FrameView
 
 
-class Frame:
-    def __init__(self, screen, frame):
-        self.screen, self.frame = screen, frame
-        self.image = frame.image
-        self.captured_at = frame.captured_at
-
+class Frame(FrameView):
     def dispatch_box(self, box, reverify):
         return self.screen.dispatch_box(
             self.frame, box, reverify=lambda fresh: reverify(Frame(self.screen, fresh)),
         )
 
-    def result(self, node, roi=None, kind='OCR'):
-        override = {node: {'recognition': {'type': kind, 'param': {'roi': list(roi)}}}} if roi else None
-        return self.screen.recognize(self.frame, node, override)
-
-    def visible(self, node, roi=None, kind='OCR'):
-        r = self.result(node, roi, kind)
-        return bool(r and r.hit)
-
-    def boxes(self, node, roi=None, kind='OCR'):
-        r = self.result(node, roi, kind)
-        if not r or not r.hit:
-            return []
-        return [m.box for m in r.filtered_results if hasattr(m, 'box') and m.box is not None]
-
-    def box(self, node, roi=None, kind='OCR'):
-        r = self.result(node, roi, kind)
-        if not r or not r.hit:
-            return None
-        if getattr(r, 'box', None) is not None:
-            return r.box
-        boxes = self.boxes(node, roi, kind)
-        return boxes[0] if boxes else None
-
-    def words_with_boxes(self, node, roi):
-        r = self.result(node, roi)
-        return [(re.sub(r'\s+', '', m.text), m.box) for m in r.filtered_results] if r and r.hit else []
-
-    def words(self, node, roi):
-        return [text for text, _ in self.words_with_boxes(node, roi)]
-
     def number(self, roi):
-        words = self.words('OCR_LabNumber', roi)
-        if len(words) != 1:
-            return None
-        text = words[0].replace(',', '').replace('，', '')
-        return int(text) if text.isdecimal() else None
+        return self.parse_int(self.words('OCR_LabNumber', roi))
 
     def balance(self):
         icon = self.box('Find_LabGold')
@@ -85,8 +49,12 @@ class Frame:
     def giveup_button(self):
         return self.box('Find_LabGiveupButton') or self.box('OCR_LabGiveupButton')
 
-    def giveup_finish(self):
-        return self.box('Find_LabGiveupDialogFinish') or self.box('OCR_LabGiveupFinish')
+    def giveup_finish(self, awaiting):
+        finish = self.box('Find_LabGiveupDialogFinish')
+        if not finish and awaiting:
+            finish = self.box('OCR_LabGiveupFinish')
+        if finish and not self.box('Find_LabBuyDialogTitle') and not self.box('Find_LabTeleportTitle'):
+            return finish
 
     def teleport_title(self):
         return self.box('Find_LabTeleportTitle') or self.box('OCR_LabTeleportTitle')
@@ -107,12 +75,10 @@ def frames(shop, seconds, interval=0.08):
         yield Frame(screen, frame)
 
 
-def click(context, box):
-    if box is None or context.tasker.stopping:
+def click(view, box):
+    if box is None:
         return False
-    cx = int(box[0] + box[2] // 2)
-    cy = int(box[1] + box[3] // 2)
-    return bool(context.tasker.controller.post_click(cx, cy).wait().succeeded)
+    return view.screen.dispatch_box(view.frame, box, max_age=None) is ActionOutcome.DISPATCHED
 
 
 @AgentServer.custom_action('labyrinth_shop_core')
@@ -132,8 +98,9 @@ class LabyrinthShop(CustomAction):
         self.last_net_body_check = time.monotonic()
         self.count = self.scrolls = self.drags = self.walks = 0
         self.net_guard = _NetGuard()
-        self.max_purchases = self.params.get('max_purchases', 0)
-        if not isinstance(self.max_purchases, int) or isinstance(self.max_purchases, bool) or self.max_purchases < 0:
+        try:
+            self.max_purchases = int_param(self.params.get('max_purchases', 0), 'max_purchases', 0, allow_string=False)
+        except ValueError:
             self.blocked = 'max_purchases 参数无效'
         try:
             if not self.blocked and self.select_region():
@@ -146,7 +113,7 @@ class LabyrinthShop(CustomAction):
             else:
                 try:
                     home = self.exit_home()
-                except _NetRecoveryFailed as error:
+                except (_ControllerActionFailed, _NetRecoveryFailed) as error:
                     self.fail(str(error))
                     home = False
             self.pre_teleport_crop = None
@@ -196,8 +163,7 @@ class LabyrinthShop(CustomAction):
         return 'limit'
 
     def select_region(self):
-        region_clicks = 0
-        last_click = float('-inf')
+        region = ClickBudget(3, 1.1)
         last_seen = time.monotonic()
         for f in frames(self, 8):
             if self.context.tasker.stopping:
@@ -211,11 +177,10 @@ class LabyrinthShop(CustomAction):
             if label and selected:
                 dy = selected[1] + selected[3] / 2 - label[1] - label[3] / 2
                 if 20 <= dy <= 130:
-                    return click(self.context, f.box('OCR_LabyrinthDetail'))
-            if label and region_clicks < 3 and now - last_click >= 1.1:
-                click(self.context, label)
-                region_clicks += 1
-                last_click = time.monotonic()
+                    return click(f, f.box('OCR_LabyrinthDetail'))
+            if label and region.ready(f):
+                if f.screen.dispatch_box(f.frame, label, max_age=None) is not ActionOutcome.DEFERRED:
+                    region.record_sent(f.screen.clock)
                 continue
             if now - last_seen >= 1.2:
                 net = self._handle_network_popup(f)
@@ -230,13 +195,19 @@ class LabyrinthShop(CustomAction):
         def off_box(check):
             return check.box('Find_LabAutoBattleOff')
 
-        return self.auto_battle.step(
-            frame.image, battle_ready=True, battle_ending=False,
-            find_off_box=lambda _: off_box(frame),
+        return self.auto_battle.step_frame(
+            frame.screen, frame, battle_ready=True, battle_ending=False,
+            find_off_box=off_box,
             click_box=lambda box: frame.dispatch_box(box, off_box),
-            is_stopping=lambda: self.context.tasker.stopping,
-            captured_at=frame.captured_at, clock=frame.screen.clock,
         )
+
+    @staticmethod
+    def _inside_labyrinth(f):
+        return f.box('Find_LabMoraleSmiley') or f.box('OCR_LabMapClose') or f.box('OCR_LabSkip') or f.shop_title()
+
+    def _start_button(self, f):
+        if not self._inside_labyrinth(f):
+            return f.box('OCR_LabBattleStart')
 
     def explore(self):
         acted = None
@@ -250,7 +221,7 @@ class LabyrinthShop(CustomAction):
             now = time.monotonic()
             # 阶段 1：尚未确认进入迷宫前，持续检查准备战斗页；命中局内/过场标志后再置 entered。
             if not self.entered:
-                if f.box('Find_LabMoraleSmiley') or f.box('OCR_LabMapClose') or f.box('OCR_LabSkip') or f.shop_title():
+                if self._inside_labyrinth(f):
                     f.screen.net.mark_progress()
                     self.entered = True
                 else:
@@ -258,8 +229,11 @@ class LabyrinthShop(CustomAction):
                     if start:
                         f.screen.net.mark_progress()
                         last_matched = now
-                        if not start_clicked or now - last_action > 1.5:
-                            if not click(self.context, start):
+                        if not start_clicked:
+                            outcome = f.dispatch_box(start, self._start_button)
+                            if outcome is ActionOutcome.DEFERRED:
+                                continue
+                            if outcome is ActionOutcome.UNCERTAIN:
                                 self.fail('点击迷宫战斗开始失败')
                                 break
                             start_clicked = True
@@ -268,7 +242,7 @@ class LabyrinthShop(CustomAction):
                     if not start_clicked and now - last_action > 1.2 and f.box('OCR_LabyrinthDetail'):
                         f.screen.net.mark_progress()
                         last_matched = now
-                        click(self.context, f.box('OCR_LabyrinthDetail'))
+                        click(f, f.box('OCR_LabyrinthDetail'))
                         acted, last_action = 'detail_retry', now
                         continue
                     if now - last_matched >= 1.2:
@@ -313,7 +287,7 @@ class LabyrinthShop(CustomAction):
                     merchant_seen = True
                     # 刚进商人房首击可能被进房动画吞掉，0.45s 幂等快补点，商店一开即切走。
                     if acted != 'merchant' or now - last_action > 0.45:
-                        click(self.context, body)
+                        click(f, body)
                         acted, last_action = 'merchant', now
                     continue
                 if merchant_seen:
@@ -324,7 +298,7 @@ class LabyrinthShop(CustomAction):
                         if tag:
                             f.screen.net.mark_progress()
                             last_matched = now
-                            self.context.tasker.controller.post_click(int(tag[0] + tag[2] / 2), int(tag[1] + tag[3] + 120)).wait()
+                            f.screen.click_at(f.frame, int(tag[0] + tag[2] / 2), int(tag[1] + tag[3] + 120))
                             acted, last_action = 'merchant', now
                             continue
                     if now - last_matched >= 1.5:
@@ -362,7 +336,7 @@ class LabyrinthShop(CustomAction):
                             if self.walks >= 10:
                                 self.fail('向西行走后未到商人房')
                                 break
-                            click(self.context, w_marker)
+                            click(f, w_marker)
                             self.walks += 1
                             w_seen_at = 0.0
                             acted, last_action = 'walk_w', now
@@ -377,7 +351,8 @@ class LabyrinthShop(CustomAction):
                             break
                         cx = int(left_arrow[0] + left_arrow[2] / 2)
                         cy = int(left_arrow[1] + left_arrow[3] / 2)
-                        self.context.tasker.controller.post_swipe(cx, cy, cx, cy, 1000).wait()
+                        if not f.screen.swipe(f.frame, cx, cy, cx, cy, 1000):
+                            raise _ControllerActionFailed("迷宫滑动未确认发送成功")
                         self.walks += 1
                         acted, last_action = 'walk_left', time.monotonic()
                     continue
@@ -397,7 +372,7 @@ class LabyrinthShop(CustomAction):
                     last_matched = now
                     confirm = f.box('Find_LabTeleportConfirmButton') or f.box('OCR_LabDialogConfirm')
                     if confirm:
-                        if not click(self.context, confirm):
+                        if not click(f, confirm):
                             self.fail('点击传送确认失败')
                             break
                         self.teleported = True
@@ -408,14 +383,14 @@ class LabyrinthShop(CustomAction):
                 cancel = f.dialog_cancel()
                 confirm = f.box('Find_LabTeleportConfirmButton') or f.box('OCR_LabDialogConfirm')
                 if cancel and confirm:
-                    click(self.context, cancel)
+                    click(f, cancel)
                     self.teleport_armed = False
                     self.fail('出现未知双按钮弹窗')
                     break
 
             # 通用分支：弹窗安全兜底 -> 战斗 -> 地图 -> 房间开图 -> 跳过剧情。
             if f.buy_title():
-                click(self.context, f.dialog_cancel())
+                click(f, f.dialog_cancel())
                 self.fail('出现未授权购买弹窗')
                 break
             if f.teleport_title():
@@ -423,7 +398,7 @@ class LabyrinthShop(CustomAction):
                 last_matched = now
                 cancel = f.dialog_cancel()
                 if cancel:
-                    click(self.context, cancel)
+                    click(f, cancel)
                 acted, last_action = 'teleport_cancel', now
                 continue
             if f.pause_title():
@@ -443,7 +418,7 @@ class LabyrinthShop(CustomAction):
                 if pin:
                     x, y = int(pin[0] + pin[2] / 2 + 171), int(pin[1] + pin[3] / 2 - 159)
                     if 20 <= x < 1130 and 35 <= y < 1030:
-                        self.context.tasker.controller.post_click(x, y).wait()
+                        f.screen.click_at(f.frame, x, y)
                         self.teleport_armed = True
                         acted, last_action = 'pin', now
                         continue
@@ -452,18 +427,20 @@ class LabyrinthShop(CustomAction):
                         dx = 260 if x < 20 else (-260 if x >= 1130 else 0)
                         dy = 280 if y < 35 else (-240 if y >= 1030 else 0)
                         sx, sy = 450, 420
-                        self.context.tasker.controller.post_swipe(sx, sy, sx + dx, sy + dy, 350).wait()
+                        if not f.screen.swipe(f.frame, sx, sy, sx + dx, sy + dy, 350):
+                            raise _ControllerActionFailed("迷宫滑动未确认发送成功")
                         self.drags += 1
                         acted, last_action = 'drag', now
                         continue
                     self.fail(f'出口传送点超出地图范围（target=({x},{y})）')
                     break
                 elif self.drags < 3 and (acted != 'drag' or now - last_action > 0.5):
-                    self.context.tasker.controller.post_swipe(220, 400, 780, 920, 400).wait()
+                    if not f.screen.swipe(f.frame, 220, 400, 780, 920, 400):
+                        raise _ControllerActionFailed("迷宫滑动未确认发送成功")
                     self.drags += 1
                     acted, last_action = 'drag', now
                 elif self.drags >= 3 and now - last_action > 0.5:
-                    click(self.context, f.box('OCR_LabMapClose'))
+                    click(f, f.box('OCR_LabMapClose'))
                     self.fail('地图未找到商人标记')
                     break
                 continue
@@ -475,20 +452,20 @@ class LabyrinthShop(CustomAction):
                     self.pre_teleport_crop = f.image[260:860, 420:1500].copy()
                     button = f.box('Find_LabMapButton')
                     if button:
-                        click(self.context, button)
+                        click(f, button)
                         acted, last_action = 'map', now
                     else:
                         crop = f.image[0:188, 0:260]
                         hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
                         if ((hsv[:, :, 0] >= 95) & (hsv[:, :, 0] <= 135) & (hsv[:, :, 1] >= 60)).mean() >= 0.15:
-                            self.context.tasker.controller.post_click(100, 80).wait()
+                            f.screen.click_at(f.frame, 100, 80)
                             acted, last_action = 'map', now
                 continue
             skip = f.box('OCR_LabSkip')
             if skip and (acted != 'skip' or now - last_action > 2.0):
                 f.screen.net.mark_progress()
                 last_matched = now
-                click(self.context, skip)
+                click(f, skip)
                 acted, last_action = 'skip', now
                 continue
             if now - last_matched >= 2.5:
@@ -596,7 +573,7 @@ class LabyrinthShop(CustomAction):
             before = frame.image[100:1020, 990:1850].copy()
             before_ys = [b[1] for b in buttons]
             # 行程 520px（约 2.4 行）：5 行商店 1 次滑到底；若实测净位移显著小于滑动行程说明已触底，无需二次空滑。
-            if not self.context.tasker.controller.post_swipe(1400, 880, 1400, 360, 320).wait().succeeded:
+            if not frame.screen.swipe(frame.frame, 1400, 880, 1400, 360, 320):
                 self.fail('商店滚动失败')
                 return
             self.scrolls += 1
@@ -766,44 +743,46 @@ class LabyrinthShop(CustomAction):
         last_time = 0.0
         last_matched = time.monotonic()
         giveup_at = 0.0
+        awaiting_giveup = False
         for f in frames(self, 32):
             now = time.monotonic()
             # 仅在已离开迷宫局内时检查大厅，避免每帧浪费 HomeFlag/OCR_DailyHomeMenu。
-            if not self.entered:
-                if f.visible('HomeFlag') or f.visible('OCR_DailyHomeMenu'):
-                    if not f.visible('OCR_DailyHomeOverlay'):
-                        return True
+            if not self.entered and is_at_home(
+                f.screen, f.frame, exclude_nodes=('OCR_DailyHomeOverlay',), text_fallback=True,
+            ):
+                return True
             state = None
             action = None
             if self.entered:
-                finish = f.giveup_finish()
+                finish = f.giveup_finish(awaiting_giveup)
                 if finish:
-                    state, action = 'giveup_finish', lambda b=finish: click(self.context, b)
+                    state = 'giveup_finish'
+                    action = lambda: f.dispatch_box(finish, lambda fresh: fresh.giveup_finish(awaiting_giveup))
                 elif f.pause_title():
                     box = f.giveup_button()
                     if box:
-                        state, action = 'pause', lambda b=box: click(self.context, b)
+                        state, action = 'pause', lambda b=box: click(f, b)
                 elif f.buy_title() or f.teleport_title():
                     cancel = f.dialog_cancel()
                     if cancel:
-                        state, action = 'cancel', lambda b=cancel: click(self.context, b)
+                        state, action = 'cancel', lambda b=cancel: click(f, b)
                 elif f.shop_title():
-                    state, action = 'shop', lambda: self.context.tasker.controller.post_click_key(4).wait()
+                    state, action = 'shop', lambda: f.screen.dispatch_key(f.frame, "post_click_key", 4)
                 elif f.box('OCR_LabMapClose'):
                     box = f.box('OCR_LabMapClose')
-                    state, action = 'map_close', lambda b=box: click(self.context, b)
+                    state, action = 'map_close', lambda b=box: click(f, b)
                 elif f.box('OCR_LabyrinthDetail') or f.box('OCR_LabyrinthList') or f.box('OCR_AltarBattleMenu') or f.box('OCR_LabBattleStart'):
                     self.entered = False
-                    state, action = 'back_nav', lambda: self.context.tasker.controller.post_click_key(4).wait()
+                    state, action = 'back_nav', lambda: f.screen.dispatch_key(f.frame, "post_click_key", 4)
                 elif (now - giveup_at > 2.0) and (
                     f.box('Find_LabMoraleSmiley') or f.box('OCR_LabMerchant') or f.box('Find_LabBattleHourglass')
                 ):
                     box = f.box('Find_LabPauseIcon')
                     if box:
-                        state, action = 'pause_icon', lambda b=box: click(self.context, b)
+                        state, action = 'pause_icon', lambda b=box: click(f, b)
             else:
                 if f.box('OCR_LabyrinthDetail') or f.box('OCR_LabyrinthList') or f.box('OCR_AltarBattleMenu') or f.box('OCR_LabBattleStart'):
-                    state, action = 'back_nav', lambda: self.context.tasker.controller.post_click_key(4).wait()
+                    state, action = 'back_nav', lambda: f.screen.dispatch_key(f.frame, "post_click_key", 4)
             if state is None:
                 if now - last_matched >= 1.5:
                     net = self._handle_network_popup(f)
@@ -816,7 +795,10 @@ class LabyrinthShop(CustomAction):
             last_matched = now
             if state == last_state and now - last_time < 0.65:
                 continue
-            action()
+            outcome = action()
+            if outcome is False or outcome is ActionOutcome.DEFERRED:
+                continue
+            awaiting_giveup = state == 'pause'
             if state == 'giveup_finish':
                 giveup_at = now
             last_state, last_time = state, now

@@ -4,12 +4,12 @@ import time
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
-from maa.define import RecognitionDetail
 
 from agent.domains.battle_common import BattleError, recover_battle_network
 from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
+from agent.core.config import int_param
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home
-from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryGate, RecoveryStatus
+from agent.core.weak_net import ActionOutcome, FrameSession, FrameView, RecoveryGate, RecoveryStatus
 
 _POLL_INTERVAL = 0.18
 _SETUP_CLICK_LIMIT = 3
@@ -61,22 +61,12 @@ _PHASE_NODES = {
 }
 
 
-class _Frame:
+class _Frame(FrameView):
     """在单张截图内复用识别命中、失败结果和点击位置。"""
 
     def __init__(self, screen: FrameSession, frame, click_times: dict[str, float]):
-        self.screen = screen
-        self.frame = frame
-        self.captured_at = frame.captured_at
+        super().__init__(screen, frame)
         self.click_times = click_times
-        self.results: dict[str, RecognitionDetail | None] = {}
-
-    def recognize(self, node: str) -> RecognitionDetail | None:
-        if not self.screen.is_current(self.frame) or self.screen.context.tasker.stopping:
-            return None
-        if node not in self.results:
-            self.results[node] = self.screen.recognize(self.frame, node)
-        return self.results[node]
 
     def recover(self, gate, matched, expected_node=None):
         def probe():
@@ -93,22 +83,12 @@ class _Frame:
             return probe()
         return gate.check(self.screen.context, matched, probe)
 
-    def visible(self, node: str) -> bool:
-        result = self.recognize(node)
-        return bool(result and result.hit)
-
-    def text(self, node: str) -> str:
-        result = self.recognize(node)
-        if result and result.hit:
-            return str(getattr(result.best_result, "text", "")).strip()
-        return ""
-
     def click(self, node: str, retry_after: float = 0.65, *, click_key: str | None = None) -> bool:
         key = click_key or node
         last_click = self.click_times.get(key)
         if last_click is not None and self.captured_at - last_click < retry_after:
             return False
-        result = self.recognize(node)
+        result = self.result(node)
         if not (result and result.hit and result.box is not None):
             return False
         outcome = self.screen.dispatch_box(self.frame, result.box, max_age=None)
@@ -150,8 +130,10 @@ class WorldBossCore(CustomAction):
         succeeded = controller_failed = False
         try:
             options = _parse_param(argv.custom_action_param)
-            max_battles = options.get("max_battles", 2)
-            if type(max_battles) is not int or not 1 <= max_battles <= 2:
+            try:
+                max_battles = int_param(options.get("max_battles", 2), "max_battles", 1,
+                                        maximum=2, allow_string=False)
+            except ValueError:
                 print("[世界首领] 挑战上限必须为 1 或 2")
                 return False
             net = _NetGuard()
@@ -176,7 +158,7 @@ class WorldBossCore(CustomAction):
         click_times: dict[str, float] = {}
         setup_clicks: dict[str, int] = {}
         deadline = time.monotonic() + 15.0
-        screen = FrameSession(context, _ControllerActionFailed, net=net)
+        screen = FrameSession(context, _ControllerActionFailed, net=net, cache_misses=True)
         gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2, net=screen.net)
         next_poll = time.monotonic()
 
@@ -488,7 +470,7 @@ class WorldBossCore(CustomAction):
         retry_back = next_poll
         last_scene = None
         click_times: dict[str, float] = {}
-        screen = FrameSession(context, _ControllerActionFailed, net=net)
+        screen = FrameSession(context, _ControllerActionFailed, net=net, cache_misses=True)
         gate = RecoveryGate(clock=time.monotonic, miss_seconds=1.2, net=screen.net)
 
         while time.monotonic() < deadline:

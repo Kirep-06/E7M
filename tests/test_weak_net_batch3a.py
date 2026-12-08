@@ -9,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from agent.core import ClickBudget
 from agent.domains import battle_common
 from agent.actions import world_boss_action
 from agent.domains.battle_common import (
@@ -221,12 +222,15 @@ class BattleWeakNetworkTests(unittest.TestCase):
         battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True))
         self.image = {scene: True, button: True}
         frame = self.ui.frame(scene)
-        clicks = {button: (2, self.now - 1)}
+        budget = ClickBudget(3, 0.6)
+        for _ in range(2):
+            budget.record_sent(lambda: self.now - 1)
+        clicks = {button: budget}
         self.advance(0.81)
         self.image = {button: (20, 0, 10, 10)}
 
         self.assertFalse(battle._click_round_prompt(frame, button, clicks, scene=scene))
-        self.assertEqual(clicks[button], (2, frame.captured_at - 1))
+        self.assertEqual((budget.count, budget.last_sent), (2, frame.captured_at - 1))
         self.controller.post_click.assert_not_called()
 
     def test_hunt_selection_cooldown_uses_capture_time(self):

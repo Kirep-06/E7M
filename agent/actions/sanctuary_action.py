@@ -6,6 +6,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.navigation import is_at_home
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, _sent, safe_return_home
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
 
@@ -303,8 +304,6 @@ class SanctuaryCore(CustomAction):
 
     def _on_home(self, frame) -> bool:
         # 大厅背景变化会影响 HomeFlag，补查左右两侧的固定菜单文字。
-        return self._frames.visible(frame, "HomeFlag") or (
-            self._frames.visible(frame, "OCR_SanctuaryLobbyEntry")
-            and self._frames.visible(frame, "OCR_SanctuaryLobbyEpisode")
-            and self._frames.visible(frame, "OCR_SanctuaryLobbyArena")
-        )
+        return is_at_home(self._frames, frame, text_fallback=(
+            "OCR_SanctuaryLobbyEntry", "OCR_SanctuaryLobbyEpisode", "OCR_SanctuaryLobbyArena",
+        ))

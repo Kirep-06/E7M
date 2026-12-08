@@ -2,6 +2,7 @@ import copy
 from dataclasses import dataclass, field
 from enum import Enum
 import json
+import re
 import time
 
 import cv2
@@ -244,17 +245,125 @@ class Session:
         return self._act(frame, "post_swipe", x1, y1, x2, y2, duration)
 
 
+def crop_thumb(image, roi, size):
+    """按 (x, y, w, h) 裁剪，缩放到给定的 (宽, 高)。"""
+    x, y, width, height = roi
+    return cv2.resize(image[y:y + height, x:x + width], size, interpolation=cv2.INTER_AREA)
+
+
+class MotionSettler:
+    """以静止区间首帧为基准，按采集时间判定是否落稳。"""
+
+    def __init__(self, threshold, seconds):
+        self.threshold = threshold
+        self.seconds = seconds
+        self.reset()
+
+    def reset(self):
+        self.anchor = None
+        self.since = None
+
+    def observe(self, sample, captured_at):
+        if (self.anchor is None or self.anchor.shape != sample.shape
+                or cv2.absdiff(self.anchor, sample).mean() > self.threshold):
+            self.anchor = sample.copy()
+            self.since = captured_at
+            return False
+        return captured_at - self.since >= self.seconds
+
+
+class FrameView:
+    """单帧只读视图，所有识别结果由会话缓存和失效。"""
+
+    __slots__ = ("screen", "frame")
+
+    def __init__(self, screen, frame):
+        self.screen = screen
+        self.frame = frame
+
+    @property
+    def captured_at(self):
+        return self.frame.captured_at
+
+    @property
+    def image(self):
+        return self.frame.image
+
+    @staticmethod
+    def ocr_override(node, roi, kind="OCR"):
+        if roi is None:
+            return None
+        recognition = {"param": {"roi": list(roi)}}
+        if kind is not None:
+            recognition["type"] = kind
+        return {node: {"recognition": recognition}}
+
+    def result(self, node, roi=None, kind="OCR"):
+        return self.screen.recognize(self.frame, node, self.ocr_override(node, roi, kind))
+
+    def visible(self, node, roi=None, kind="OCR"):
+        result = self.result(node, roi, kind)
+        return bool(result and result.hit)
+
+    def boxes(self, node, roi=None, kind="OCR"):
+        result = self.result(node, roi, kind)
+        if not result or not result.hit:
+            return []
+        return [m.box for m in result.filtered_results if getattr(m, "box", None) is not None]
+
+    def box(self, node, roi=None, kind="OCR"):
+        result = self.result(node, roi, kind)
+        if result and result.hit:
+            if getattr(result, "box", None) is not None:
+                return result.box
+            for match in getattr(result, "filtered_results", ()):
+                if getattr(match, "box", None) is not None:
+                    return match.box
+        return None
+
+    def text(self, node):
+        result = self.result(node)
+        return str(getattr(result.best_result, "text", "")).strip() if result and result.hit else ""
+
+    def words_with_boxes(self, node, roi=None):
+        result = self.result(node, roi)
+        if not result or not result.hit:
+            return []
+        return [(re.sub(r"\s+", "", m.text), m.box) for m in result.filtered_results]
+
+    def words(self, node, roi=None):
+        return [word for word, _ in self.words_with_boxes(node, roi)]
+
+    @staticmethod
+    def parse_int(words, *, strict=True):
+        if isinstance(words, str):
+            text = words
+        elif len(words) == 1:
+            text = words[0]
+        else:
+            return None
+        text = text.replace(",", "").replace("，", "")
+        if strict:
+            return int(text) if text.isdecimal() else None
+        match = re.search(r"\d+", text)
+        return int(match.group()) if match else None
+
+
 _DEFAULT_AGE = object()
 
 
 class FrameSession(Session):
-    def __init__(self, context, action_error, *, clock=None, on_capture=None, net=None):
+    def view(self, frame):
+        return FrameView(self, frame)
+
+    def __init__(self, context, action_error, *, clock=None, on_capture=None, net=None, cache_misses=False):
         super().__init__(context, clock=clock, net=net)
         self._frame = None
         self._results = {}
         self._roi_cache = {}
         self._action_error = action_error
         self._on_capture = on_capture
+        self._cache_misses = cache_misses
 
     def invalidate(self):
         self._results.clear()
@@ -535,7 +644,9 @@ class FrameSession(Session):
                 image, local_override, crop_offset = cropped
                 args = (local_override,)
             result = self.context.run_recognition(node, image, *args)
-            if result is None or self.context.tasker.stopping or not self.is_current(frame):
+            if self.context.tasker.stopping or not self.is_current(frame):
+                return None
+            if result is None and not self._cache_misses:
                 return None
             if crop_offset is not None:
                 result = self._shift_recognition(result, *crop_offset)

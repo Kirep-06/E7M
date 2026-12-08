@@ -7,9 +7,11 @@ import numpy as np
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
+from agent.core.config import bool_param, merge_config_attach
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed, _check_visible, _find_box, _ocr_text, _parse_param
 from agent.core.network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
-from agent.core.weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, observe_after
+from agent.core.click_budget import ClickBudget
+from agent.core.weak_net import ActionOutcome, FrameSession, crop_thumb, OperationStatus, PendingOperation, observe_after
 
 
 _KINDS = {
@@ -82,7 +84,7 @@ def _digits(text):
 
 
 def _shelf(image):
-    crop = cv2.resize(image[80:1040, 810:1320], (64, 64), interpolation=cv2.INTER_AREA)
+    crop = crop_thumb(image, (810, 80, 510, 960), (64, 64))
     return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
 
 
@@ -118,29 +120,18 @@ def _button_light(image, box):
 
 
 def _button_patch(image, box):
-    x, y, w, h = box
-    crop = cv2.resize(image[y:y + h, x:x + w], (16, 8), interpolation=cv2.INTER_AREA)
+    crop = crop_thumb(image, box, (16, 8))
     return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
 
 
 def _option(context, param, node, key, default):
     if key in param:
         return param[key]
-    data = context.get_node_data(node)
-    attach = data.get("attach") if isinstance(data, dict) else None
-    return attach.get(key, default) if isinstance(attach, dict) else default
+    return merge_config_attach(context, param, (node,)).get(key, default)
 
 
 def _bool(value, default=True):
-    if isinstance(value, (bool, int, float)):
-        return bool(value)
-    if isinstance(value, str):
-        value = value.strip().lower()
-        if value in ("true", "1", "yes", "y", "on"):
-            return True
-        if value in ("false", "0", "no", "n", "off"):
-            return False
-    return default
+    return bool_param(value, "", strict=False, default=default)
 
 
 def _refresh_detail_nodes(context):
@@ -230,8 +221,7 @@ class SecretShopCore(CustomAction):
         context = screen.context
         last_entry = float("-inf")
         cancelled_confirm = None
-        cancel_clicks = 0
-        last_cancel = float("-inf")
+        cancel_budget = ClickBudget(3, 0.6)
         for frame in self._frames(screen, timeout):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
@@ -247,11 +237,10 @@ class SecretShopCore(CustomAction):
             if cancelled_confirm is not None and confirm != cancelled_confirm:
                 cancel_residual = False
             if confirm is not None:
-                if cancel_residual and cancel_clicks < 3 and frame.captured_at - last_cancel >= 0.6:
+                if cancel_residual and cancel_budget.ready(frame):
                     screen.key(frame, "post_press_key", KEY_BACK)
                     cancelled_confirm = confirm
-                    cancel_clicks += 1
-                    last_cancel = screen.clock()
+                    cancel_budget.record_sent(screen.clock)
                 continue
             if self._shop_button(screen, state, frame):
                 self._sync_gold(screen, state, frame)

@@ -5,8 +5,11 @@ from dataclasses import dataclass
 import numpy as np
 from maa.context import Context
 
+from agent.core.navigation import cancel_exit_prompt, is_at_home
+from agent.core.click_budget import ClickBudget
+from agent.core.config import bool_param, int_param, merge_config_attach, validate_keys
 from agent.core.agent_common import KEY_BACK
-from agent.actions.auto_battle import AutoBattleGuard
+from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetRecoveryFailed
 from agent.core.weak_net import (
     ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus,
@@ -42,39 +45,6 @@ class BattleStopped(RuntimeError):
     def __init__(self, message: str, completed: int = 0):
         super().__init__(message)
         self.completed = completed
-
-
-def merge_config_attach(context, param: dict, config_nodes: tuple[str, ...]) -> dict:
-    """将各独立配置节点的 attach 字段作为默认值合并进 param（显式 param 优先）。"""
-    merged = {}
-    if context is not None and hasattr(context, "get_node_data"):
-        for node in config_nodes:
-            data = context.get_node_data(node)
-            attach = data.get("attach") if isinstance(data, dict) else None
-            if isinstance(attach, dict):
-                merged.update(attach)
-    merged.update(param)
-    return merged
-
-
-def int_param(value, name: str, minimum: int) -> int:
-    if type(value) is int:
-        number = value
-    elif isinstance(value, str) and re.fullmatch(r"[0-9]{1,9}", value.strip()):
-        number = int(value)
-    else:
-        raise ValueError(f"{name} 必须为整数")
-    if number < minimum:
-        raise ValueError(f"{name} 不能小于 {minimum}")
-    return number
-
-
-def bool_param(value, name: str) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
-        return value.strip().lower() == "true"
-    raise ValueError(f"{name} 必须为 true 或 false")
 
 
 @dataclass(frozen=True)
@@ -116,7 +86,9 @@ class BattleSession:
         self.context = context
         self._matches = {}
         session_clock = (lambda: time.monotonic()) if clock is None else clock
-        self.screen = FrameSession(context, BattleError, clock=session_clock, on_capture=self._matches.clear)
+        self.screen = FrameSession(
+            context, BattleError, clock=session_clock, on_capture=self._matches.clear, cache_misses=True,
+        )
         self.clock = self.screen.clock
         self.recovery_gate = RecoveryGate(clock=self.clock, miss_seconds=self.recovery_miss_seconds, net=self.screen.net)
         self.recovery_status = RecoveryStatus.OK
@@ -330,7 +302,7 @@ class BattleSession:
     exit_back_nodes = ()
 
     def _at_home(self, frame):
-        return self.recognize("HomeFlag", frame) and not self.recognize("OCR_ExitGamePrompt", frame)
+        return is_at_home(self.screen, frame, exclude_nodes=("OCR_ExitGamePrompt",))
 
     def _back_page(self, frame):
         return not self.exit_back_nodes or any(self.recognize(node, frame) for node in self.exit_back_nodes)
@@ -358,11 +330,8 @@ class BattleSession:
                     self.sleep(0.25)
                     continue
                 if actions < 7 and image.captured_at >= next_action:
-                    if self.recognize("OCR_ExitGamePrompt", image):
-                        outcome = self.dispatch_click(
-                            "Find_ExitGameCancel", image, allowed=lambda check: self.recognize("OCR_ExitGamePrompt", check),
-                        )
-                    else:
+                    outcome = cancel_exit_prompt(self.screen, image)
+                    if outcome is None:
                         outcome = self._dismiss_on_exit(image)
                     if outcome is None:
                         if not waiting_unknown and not self._back_page(image):
@@ -618,22 +587,29 @@ class RepeatedBattle:
         return getattr(result.best_result, "text", "").strip() if result else ""
 
     def _click_round_prompt(self, image, button, clicks, *, scene=None):
-        count, last_click = clicks.get(button, (0, float("-inf")))
-        cooldown = 1.5 if button in ("OCR_BattleClearBanner", "OCR_BattleResultConfirm", "OCR_RiftRewardTap") else 0.6
-        if count >= 3 or image.captured_at - last_click < cooldown:
+        budget = clicks.get(button)
+        if budget is None:
+            cooldown = 1.5 if button in ("OCR_BattleClearBanner", "OCR_BattleResultConfirm", "OCR_RiftRewardTap") else 0.6
+            budget = clicks[button] = ClickBudget(3, cooldown)
+        if not budget.ready(image):
             return False
         allowed = (lambda check: self.ui.recognize(scene, check)) if scene else None
-        if self.ui.sent(self.ui.dispatch_click(button, image, allowed=allowed)):
-            clicks[button] = count + 1, self.ui.clock()
-            return True
-        return False
+        outcome = self.ui.dispatch_click(button, image, allowed=allowed)
+        if outcome is not ActionOutcome.DEFERRED:
+            budget.record_sent(self.ui.clock)
+        return self.ui.sent(outcome)
 
     def _click_rank_up(self, image, clicks):
-        count, last_click = clicks.get("OCR_AccountRankUp", (0, float("-inf")))
-        if count < 10 and image.captured_at - last_click >= 0.8 and self.ui.click("OCR_AccountRankUp", image):
-            clicks["OCR_AccountRankUp"] = count + 1, self.ui.clock()
-            return True
-        return False
+        node = "OCR_AccountRankUp"
+        if node not in clicks:
+            clicks[node] = ClickBudget(10, 0.8)
+        budget = clicks[node]
+        if not budget.ready(image):
+            return False
+        outcome = self.ui.dispatch_click(node, image)
+        if outcome is not ActionOutcome.DEFERRED:
+            budget.record_sent(self.ui.clock)
+        return self.ui.sent(outcome)
 
     def _close_round_popup(self, image, popup_node, button):
         clicks = {}
@@ -930,12 +906,10 @@ class RepeatedBattle:
             result = self.ui.recognize("Find_BattleAutoOff", check)
             return result.box if result is not None else None
 
-        guard.step(
-            frame.image, battle_ready=battle_ready, battle_ending=battle_ending,
-            find_off_box=lambda _: off_box(frame),
+        guard.step_frame(
+            self.ui.screen, frame, battle_ready=battle_ready, battle_ending=battle_ending,
+            find_off_box=off_box,
             click_box=lambda box: self.ui.screen.dispatch_box(frame, box, reverify=off_box),
-            is_stopping=lambda: self.ui.context.tasker.stopping,
-            captured_at=frame.captured_at, clock=self.ui.clock,
         )
 
     def _refill(self, image, launch_node, before_stamina=None):

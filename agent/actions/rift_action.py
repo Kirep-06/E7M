@@ -4,7 +4,8 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from agent.actions.auto_battle import AutoBattleGuard
+from agent.core.config import bool_param, merge_config_attach, validate_keys
+from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.agent_common import parse_strict_param
 from agent.domains.battle_common import (
     BattleError,
@@ -12,8 +13,6 @@ from agent.domains.battle_common import (
     BattleSession,
     BattleStopped,
     RepeatedBattle,
-    bool_param,
-    merge_config_attach,
 )
 from agent.core.weak_net import ActionOutcome, OperationStatus
 
@@ -421,10 +420,7 @@ class RiftCore(CustomAction):
             param = merge_config_attach(
                 context, parse_strict_param(argv.custom_action_param), RIFT_CONFIG_NODES
             )
-            unknown = param.keys() - RIFT_PARAMS
-            if unknown:
-                names = ", ".join(sorted(map(str, unknown)))
-                raise ValueError(f"不支持的龟裂参数：{names}")
+            validate_keys(param, RIFT_PARAMS, "龟裂")
             return_only = bool_param(param.get("return_only", False), "return_only")
             if "refill_mode" in param and not isinstance(param["refill_mode"], str):
                 raise ValueError("refill_mode 必须为 none、leif 或 skystone")

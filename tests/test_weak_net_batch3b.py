@@ -15,7 +15,7 @@ from agent.actions import pet_daily_action as pet
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed
 from agent.actions.arena_npc_action import ArenaCore, _ArenaScreen
 from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
-from agent.core.weak_net import FrameSession
+from agent.core.weak_net import ActionOutcome, FrameSession
 
 
 class Batch3BTests(unittest.TestCase):
@@ -310,12 +310,15 @@ class Batch3BTests(unittest.TestCase):
     def test_shop_reads_shifted_balance_once_per_frame(self):
         for currency, icon_x, balance in (("Friendship", 850, 7), ("Conquest", 1130, 42)):
             with self.subTest(currency=currency):
-                screen = Mock()
-                frame = shop._ShopFrame(screen, object())
+                context = Mock()
+                context.tasker.stopping = False
+                context.tasker.controller.post_screencap.return_value.wait.return_value.get.return_value = "frame"
+                screen = shop.FrameSession(context, RuntimeError)
+                frame = shop._ShopFrame(screen, screen.capture())
                 node = "OCR_DailyShopBalance"
                 icon_node = f"Find_DailyShop{currency}BalanceIcon"
                 x = icon_x + 37
-                screen.recognize.side_effect = [
+                context.run_recognition.side_effect = [
                     SimpleNamespace(hit=True, box=(icon_x, 30, 37, 37)),
                     SimpleNamespace(hit=True, filtered_results=[
                         SimpleNamespace(text="98,765", box=(x + 48, 35, 60, 24)),
@@ -325,10 +328,10 @@ class Batch3BTests(unittest.TestCase):
 
                 self.assertEqual(frame.balance(currency), balance)
                 self.assertEqual(frame.balance(currency), balance)
-                self.assertEqual(screen.recognize.call_args_list, [
-                    call(frame.frame, icon_node, {}),
-                    call(frame.frame, node, {node: {"recognition": {
-                        "type": "OCR", "param": {"roi": (x - 3, 24, 115, 51)},
+                self.assertEqual(context.run_recognition.call_args_list, [
+                    call(icon_node, frame.image),
+                    call(node, frame.image, {node: {"recognition": {
+                        "type": "OCR", "param": {"roi": [x - 3, 24, 115, 51]},
                     }}}),
                 ])
 
@@ -972,6 +975,30 @@ class Batch3BTests(unittest.TestCase):
         self.assertGreaterEqual(relocate.call_args.args[0].captured_at, 102.2)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
 
+    def test_labyrinth_lingering_start_and_stale_transition_cannot_relaunch(self):
+        from agent.actions.labyrinth_shop_action import LabyrinthShop
+
+        shop = LabyrinthShop()
+        shop.context = self.context
+        shop.entered = shop.done = shop.limit = False
+        shop.blocked = None
+        self.image = {"OCR_LabBattleStart": ("战斗开始", (10, 10, 20, 20))}
+        self.transitions[(20, 20)] = (self.image, True)
+
+        def sequence(*_):
+            yield self.labyrinth_frame()
+            self.advance(2.0)
+            yield self.labyrinth_frame()
+
+        with patch("agent.actions.labyrinth_shop_action.frames", sequence):
+            shop.explore()
+        self.controller.post_click.assert_called_once_with(20, 20)
+        stale = self.labyrinth_frame()
+        self.advance(1)
+        self.image = dict(self.image, Find_LabMoraleSmiley=("", (0, 0, 8, 8)))
+        self.assertIs(stale.dispatch_box((10, 10, 20, 20), shop._start_button), ActionOutcome.DEFERRED)
+        self.controller.post_click.assert_called_once_with(20, 20)
+
     def test_labyrinth_failed_start_click_does_not_mark_entered(self):
         from agent.actions.labyrinth_shop_action import LabyrinthShop
 
@@ -979,9 +1006,8 @@ class Batch3BTests(unittest.TestCase):
         shop.context = self.context
         shop.blocked = None
         shop.entered = shop.done = shop.limit = shop.teleported = shop.teleport_armed = False
-        frame = Mock()
-        frame.shop_title.return_value = None
-        frame.box.side_effect = lambda node: (10, 10, 20, 20) if node == "OCR_LabBattleStart" else None
+        self.image = {"OCR_LabBattleStart": ("战斗开始", (10, 10, 20, 20))}
+        frame = self.labyrinth_frame()
         self.transitions[(20, 20)] = ({}, False)
         with patch("agent.actions.labyrinth_shop_action.frames", return_value=iter([frame])):
             shop.explore()

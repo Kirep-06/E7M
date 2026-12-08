@@ -4,11 +4,11 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.config import bool_param, int_param, merge_config_attach, validate_keys
 from agent.core.agent_common import KEY_BACK, parse_strict_param
-from agent.actions.auto_battle import AutoBattleGuard
+from agent.domains.auto_battle import AutoBattleGuard
 from agent.domains.battle_common import (
     BattleError, BattleReturnedHome, BattleSession, BattleStopped,
-    bool_param, int_param, merge_config_attach,
 )
 from agent.core.weak_net import ActionOutcome, RecoveryStatus
 
@@ -29,9 +29,7 @@ class ArenaPvpOptions:
     @classmethod
     def from_param(cls, raw_param):
         param = parse_strict_param(raw_param)
-        unknown = param.keys() - cls.__dataclass_fields__.keys()
-        if unknown:
-            raise ValueError(f"不支持的玩家对战参数：{', '.join(sorted(unknown))}")
+        validate_keys(param, cls.__dataclass_fields__.keys(), "玩家对战")
         return cls(
             int_param(param.get("max_runs", 1), "max_runs", 0),
             bool_param(param.get("buy_flag_with_friendship", True), "buy_flag_with_friendship"),
@@ -393,14 +391,11 @@ class ArenaPvpSession(BattleSession):
             raise BattleStopped("已达连败上限或没有可挑战对手，可用免费刷新已用尽")
 
     def step_auto_battle(self, frame=None, *, battle_ready=False, battle_ending=False):
-        self.auto_battle.step(
-            frame.image if frame is not None else None,
+        self.auto_battle.step_frame(
+            self.screen, frame,
             battle_ready=battle_ready, battle_ending=battle_ending,
-            find_off_box=lambda _: self.button_box("Find_BattleAutoOff", frame),
+            find_off_box=lambda check: self.button_box("Find_BattleAutoOff", check),
             click_box=lambda box: self.click_box(frame, box),
-            is_stopping=lambda: self.context.tasker.stopping,
-            captured_at=frame.captured_at if frame is not None else None,
-            clock=self.clock,
         )
 
     def probe_field(self, frame):

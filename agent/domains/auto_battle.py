@@ -51,6 +51,15 @@ class AutoBattleGuard:
         glow = cv2.inRange(hsv, (35, 80, 0), (105, 255, 255))
         return cv2.countNonZero(glow) / glow.size >= 0.12
 
+    def step_frame(self, screen, frame, *, battle_ready, battle_ending, find_off_box, click_box):
+        return self.step(
+            frame.image if frame is not None else None,
+            battle_ready=battle_ready, battle_ending=battle_ending,
+            find_off_box=lambda _: find_off_box(frame), click_box=click_box,
+            is_stopping=lambda: screen.context.tasker.stopping,
+            captured_at=frame.captured_at if frame is not None else None, clock=screen.clock,
+        )
+
     def step(self, image, *, battle_ready, battle_ending, find_off_box, click_box,
              is_stopping=None, now=None, captured_at=None, clock=None):
         if battle_ending or (is_stopping is not None and is_stopping()):

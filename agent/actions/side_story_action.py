@@ -3,6 +3,7 @@ import re
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
+from agent.core.config import bool_param, merge_config_attach, validate_keys
 from agent.core.weak_net import ActionOutcome
 
 from agent.core.agent_common import parse_strict_param
@@ -12,8 +13,6 @@ from agent.domains.battle_common import (
     BattleSession,
     BattleStopped,
     RepeatedBattle,
-    bool_param,
-    merge_config_attach,
 )
 
 
@@ -41,9 +40,7 @@ STAGE_PUNCTUATION = str.maketrans("．，、：–－", ".,,:--")
 
 def parse_options(raw_param):
     param = parse_strict_param(raw_param)
-    unknown = param.keys() - PARAMETERS
-    if unknown:
-        raise ValueError(f"不支持的支线参数：{', '.join(sorted(map(str, unknown)))}")
+    validate_keys(param, PARAMETERS, "支线")
 
     mode = param.get("mode", "epilogue")
     if not isinstance(mode, str) or mode not in ("epilogue", "current"):

@@ -8,7 +8,7 @@ from maa.custom_action import CustomAction
 from agent.core.agent_common import (
     KEY_BACK, _ControllerActionFailed, _parse_param, _recognition_box, _sent, safe_return_home,
 )
-from agent.actions.auto_battle import AutoBattleGuard
+from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed, _observe_network_popup
 from agent.core.weak_net import ActionOutcome, FrameSession
 
@@ -494,12 +494,10 @@ class ArenaCore(CustomAction):
                     continue
             if on_list:
                 return True
-            guard.step(
-                frame.image, battle_ready=field, battle_ending=battle_ending,
-                find_off_box=lambda _: off_box(frame),
+            guard.step_frame(
+                self.screen, frame, battle_ready=field, battle_ending=battle_ending,
+                find_off_box=off_box,
                 click_box=lambda box: self.screen.dispatch_box(frame, box, max_age=None),
-                is_stopping=lambda: self.screen.context.tasker.stopping,
-                captured_at=frame.captured_at, clock=self.screen.clock,
             )
             if battle_ending:
                 break

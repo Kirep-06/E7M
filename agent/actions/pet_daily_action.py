@@ -15,6 +15,7 @@ from agent.core.agent_common import (
     safe_return_home,
 )
 from agent.core.network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
+from agent.core.navigation import cancel_exit_prompt
 from agent.core.weak_net import ActionOutcome, FrameSession
 
 
@@ -635,8 +636,8 @@ class _PetDailyRun:
 
             if self.screen.visible(image, EXIT_PROMPT):
                 saw_exit_prompt = True
-                if image.captured_at >= next_cancel and _sent(self.screen.dispatch_node(
-                    image, CANCEL,
+                if image.captured_at >= next_cancel and _sent(cancel_exit_prompt(
+                    self.screen, image, prompt=EXIT_PROMPT, cancel=CANCEL,
                 )):
                     now = self.screen.clock()
                     next_cancel = now + 1.0

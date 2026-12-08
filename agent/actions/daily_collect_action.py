@@ -17,7 +17,7 @@ from agent.core.agent_common import (
     safe_return_home,
 )
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
-from agent.core.weak_net import ActionOutcome
+from agent.core.weak_net import ActionOutcome, crop_thumb
 
 
 @AgentServer.custom_action("daily_collect_core")
@@ -199,7 +199,7 @@ class DailyCollectCore(CustomAction):
 
     @staticmethod
     def _summon_panel(frame):
-        return cv2.resize(frame.image[120:940, 540:1900], (136, 82), interpolation=cv2.INTER_AREA)
+        return crop_thumb(frame.image, (540, 120, 1360, 820), (136, 82))
 
     def _select_covenant_tab(self, context: Context):
         tab = "OCR_DailyCovenantTab"
@@ -338,7 +338,7 @@ class DailyCollectCore(CustomAction):
 
     @staticmethod
     def _reputation_panel(frame):
-        return cv2.resize(frame.image[115:865, 215:1810], (160, 75), interpolation=cv2.INTER_AREA)
+        return crop_thumb(frame.image, (215, 115, 1595, 750), (160, 75))
 
     def _wait_reputation_tab(self, context, before, page):
         miss_since = time.monotonic()

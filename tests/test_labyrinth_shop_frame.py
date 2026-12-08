@@ -60,6 +60,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
 
         def frame(value, *nodes):
             f = Mock(image=np.full((1080, 1920, 3), value, dtype=np.uint8))
+            f.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
             f.box.side_effect = lambda node: box if node in nodes else None
             f.shop_title.return_value = None
             return f
@@ -73,23 +74,35 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         landed = frame(50, *room)
         merchant = frame(50)
         merchant.shop_title.return_value = box
-        controller = shop.context.tasker.controller
-
         def sequence(*args):
             for f in (dialog, transit, origin, overlay, map_open, landed):
-                controller.post_swipe.assert_not_called()
                 yield f
-            controller.post_swipe.assert_called_once_with(110, 125, 110, 125, 1000)
+                if f is not landed:
+                    f.screen.swipe.assert_not_called()
+            landed.screen.swipe.assert_called_once_with(landed.frame, 110, 125, 110, 125, 1000)
             yield merchant
 
         with patch('agent.actions.labyrinth_shop_action.frames', side_effect=sequence), patch.object(shop, 'shop') as visit:
             shop.explore()
-        controller.post_click.assert_called_once_with(110, 125)
+        dialog.screen.dispatch_box.assert_called_once_with(dialog.frame, box, max_age=None)
         for f in (transit, origin, overlay, map_open, landed):
             f.teleport_title.assert_not_called()
         self.assertNotIn(call('Find_LabMoraleSmiley'), transit.box.call_args_list)
         self.assertEqual(landed.box.call_args_list.count(call('Find_LabMoraleSmiley')), 1)
         visit.assert_called_once_with(merchant)
+
+    def test_giveup_confirmation_requires_intent_for_generic_buttons_and_excludes_other_dialogs(self):
+        box = (10, 10, 20, 20)
+        nodes = {'OCR_LabGiveupFinish'}
+        screen = Mock()
+        screen.recognize.side_effect = lambda frame, node, override: SimpleNamespace(hit=node in nodes, box=box)
+        view = Frame(screen, Mock())
+        self.assertIsNone(view.giveup_finish(False))
+        self.assertEqual(view.giveup_finish(True), box)
+        for blocker in ('Find_LabBuyDialogTitle', 'Find_LabTeleportTitle'):
+            nodes.add(blocker)
+            self.assertIsNone(view.giveup_finish(True))
+            nodes.remove(blocker)
 
     def test_purchase_confirm_requires_gold_and_exact_footer_price_without_unrelated_popups(self):
         shop = LabyrinthShop()

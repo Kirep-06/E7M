@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agent.actions.auto_battle import AutoBattleGuard
+from agent.domains.auto_battle import AutoBattleGuard
 from agent.domains.battle_common import BattleOptions, RepeatedBattle
 from agent.actions.labyrinth_shop_action import LabyrinthShop
 from agent.actions.arena_npc_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
@@ -155,7 +155,7 @@ class AutoBattleGuardTests(unittest.TestCase):
         shop.auto_battle = AutoBattleGuard(cooldown=0.8, stability_box=(1656, 18, 70, 62))
         click = Mock(return_value=ActionOutcome.DISPATCHED)
         frame = SimpleNamespace(image=self.white, box=self.find_off_box,
-                                screen=SimpleNamespace(clock=lambda: 1.0), dispatch_box=click)
+                                screen=SimpleNamespace(clock=lambda: 1.0, context=shop.context), dispatch_box=click)
         for timestamp, sent in ((0, False), (0.08, False), (0.16, True)):
             frame.captured_at = timestamp
             self.assertEqual(shop._step_auto_battle(frame), sent)
