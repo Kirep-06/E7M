@@ -6,12 +6,12 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from agent_common import (
+from agent.core.agent_common import (
     KEY_BACK, _ControllerActionFailed, _parse_param, _recognition_box, _sent,
     safe_return_home,
 )
-from network_recovery import _NeedReenterHome, _NetRecoveryFailed
-from weak_net import ActionOutcome
+from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.weak_net import ActionOutcome
 
 
 @AgentServer.custom_action("guild_core")
@@ -24,7 +24,7 @@ class GuildCore(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         param = _parse_param(argv.custom_action_param)
-        from weak_net import FrameSession
+        from agent.core.weak_net import FrameSession
 
         self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = self._frames.net

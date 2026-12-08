@@ -6,13 +6,13 @@ from unittest.mock import ANY, Mock, call, patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auto_battle import AutoBattleGuard
-from battle_common import BattleOptions, RepeatedBattle
-from labyrinth_shop_action import LabyrinthShop
-from arena_npc_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
-from weak_net import ActionOutcome, Frame
+from agent.actions.auto_battle import AutoBattleGuard
+from agent.domains.battle_common import BattleOptions, RepeatedBattle
+from agent.actions.labyrinth_shop_action import LabyrinthShop
+from agent.actions.arena_npc_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
+from agent.core.weak_net import ActionOutcome, Frame
 
 
 class AutoBattleGuardTests(unittest.TestCase):
@@ -243,7 +243,7 @@ class ArenaChallengeTests(unittest.TestCase):
 
     def challenge(self, *frames):
         self.arena._frames = Mock(return_value=iter(frames))
-        with patch("arena_npc_action.time.monotonic", return_value=0):
+        with patch("agent.actions.arena_npc_action.time.monotonic", return_value=0):
             return self.arena._challenge(self.initial)
 
     def test_retries_slot_once_on_list_then_submits_selected_button(self):

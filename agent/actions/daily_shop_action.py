@@ -8,9 +8,9 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from agent_common import _ControllerActionFailed, _parse_param
-from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
-from weak_net import ActionOutcome, FrameSession
+from agent.core.agent_common import _ControllerActionFailed, _parse_param
+from agent.core.network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
+from agent.core.weak_net import ActionOutcome, FrameSession
 
 POLL_INTERVAL = 0.12
 ENERGY = "40点行动力"

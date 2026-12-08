@@ -6,7 +6,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from weak_net import ActionOutcome, Frame, Session
+from agent.core.weak_net import ActionOutcome, Frame, Session
 
 
 KEY_BACK = 4  # Android 返回键 keyevent

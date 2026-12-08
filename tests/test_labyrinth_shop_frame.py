@@ -6,10 +6,10 @@ from unittest.mock import Mock, call, patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
-from labyrinth_shop_action import Frame, LabyrinthShop
-from network_recovery import NET_OK
-from weak_net import ActionOutcome, FrameSession
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from agent.actions.labyrinth_shop_action import Frame, LabyrinthShop
+from agent.core.network_recovery import NET_OK
+from agent.core.weak_net import ActionOutcome, FrameSession
 
 
 class LabyrinthShopFrameTests(unittest.TestCase):
@@ -82,7 +82,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
             controller.post_swipe.assert_called_once_with(110, 125, 110, 125, 1000)
             yield merchant
 
-        with patch('labyrinth_shop_action.frames', side_effect=sequence), patch.object(shop, 'shop') as visit:
+        with patch('agent.actions.labyrinth_shop_action.frames', side_effect=sequence), patch.object(shop, 'shop') as visit:
             shop.explore()
         controller.post_click.assert_called_once_with(110, 125)
         for f in (transit, origin, overlay, map_open, landed):
@@ -127,7 +127,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         shop.net_guard = Mock()
         shop.last_net_check = shop.last_net_body_check = 100.0
         f = Mock()
-        with patch('labyrinth_shop_action.time.monotonic', side_effect=[102, 103, 110, 118, 120]), patch.object(
+        with patch('agent.actions.labyrinth_shop_action.time.monotonic', side_effect=[102, 103, 110, 118, 120]), patch.object(
             shop.net_guard, 'check', return_value=NET_OK
         ) as recover:
             for _ in range(5):
@@ -162,8 +162,8 @@ class LabyrinthShopFrameTests(unittest.TestCase):
                 for f in waiting:
                     f.shop_title.return_value = f.visible.return_value = None
                 results = [waiting[0], result] if success else [*waiting, result]
-                with patch('labyrinth_shop_action.time.monotonic', return_value=100), patch(
-                    'labyrinth_shop_action.frames', side_effect=([dialog], results)
+                with patch('agent.actions.labyrinth_shop_action.time.monotonic', return_value=100), patch(
+                    'agent.actions.labyrinth_shop_action.frames', side_effect=([dialog], results)
                 ), patch.object(
                     shop, '_purchase_confirm', return_value=button
                 ), patch.object(shop, '_handle_network_popup') as recover:

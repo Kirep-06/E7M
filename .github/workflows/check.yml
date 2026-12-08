@@ -83,7 +83,7 @@ jobs:
 
       - name: Check Python Syntax
         run: |
-          python -m py_compile agent/*.py android/*.py tools/*.py check_resource.py
+          python -m py_compile agent/*.py agent/*/*.py android/*.py tools/*.py check_resource.py
 
       - name: Check Android Contract
         run: |

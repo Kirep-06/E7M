@@ -4,10 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
-import network_recovery
-from agent_common import _ControllerActionFailed, _find_and_click
-from weak_net import Frame, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus, Session
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from agent.core import network_recovery
+from agent.core.agent_common import _ControllerActionFailed, _find_and_click
+from agent.core.weak_net import Frame, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus, Session
 
 
 class WeakNetTests(unittest.TestCase):

@@ -8,13 +8,13 @@ from unittest.mock import Mock, patch, call
 import jsonc
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agent'))
-import network_recovery
-from agent_common import KEY_BACK, _ControllerActionFailed
-from daily_collect_action import DailyCollectCore
-from guild_action import GuildCore
-from sanctuary_action import SanctuaryCore
-from weak_net import FrameSession
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from agent.core import network_recovery
+from agent.core.agent_common import KEY_BACK, _ControllerActionFailed
+from agent.actions.daily_collect_action import DailyCollectCore
+from agent.actions.guild_action import GuildCore
+from agent.actions.sanctuary_action import SanctuaryCore
+from agent.core.weak_net import FrameSession
 
 
 class BatchTwoSafetyTests(unittest.TestCase):

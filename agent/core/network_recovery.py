@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import time
 
-from weak_net import BannerDetector, NetBudget, RecoveryResult, RecoveryStatus
+from agent.core.weak_net import BannerDetector, NetBudget, RecoveryResult, RecoveryStatus
 
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
@@ -10,7 +10,7 @@ from maa.tasker import TaskerEventSink
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
 
-from agent_common import _ControllerActionFailed, _check_visible, _checked_click, _find_and_click, _parse_param, _screencap
+from agent.core.agent_common import _ControllerActionFailed, _check_visible, _checked_click, _find_and_click, _parse_param, _screencap
 
 
 NET_OK = "ok"

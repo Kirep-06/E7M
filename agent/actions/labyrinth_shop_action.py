@@ -6,10 +6,10 @@ import cv2
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
-from auto_battle import AutoBattleGuard
-from agent_common import _ControllerActionFailed, _parse_param
-from network_recovery import NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetGuard, _NetRecoveryFailed
-from weak_net import ActionOutcome, FrameSession
+from agent.actions.auto_battle import AutoBattleGuard
+from agent.core.agent_common import _ControllerActionFailed, _parse_param
+from agent.core.network_recovery import NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetGuard, _NetRecoveryFailed
+from agent.core.weak_net import ActionOutcome, FrameSession
 
 
 class Frame:

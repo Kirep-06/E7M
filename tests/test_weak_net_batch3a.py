@@ -7,11 +7,11 @@ from unittest.mock import Mock, call, patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import battle_common
-import world_boss_action
-from battle_common import (
+from agent.domains import battle_common
+from agent.actions import world_boss_action
+from agent.domains.battle_common import (
     KEY_BACK,
     BattleError,
     BattleOptions,
@@ -20,10 +20,10 @@ from battle_common import (
     BattleStopped,
     RepeatedBattle,
 )
-from hunt_action import HuntCore, HuntPreparation
-from rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
-from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
-from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryStatus
+from agent.actions.hunt_action import HuntCore, HuntPreparation
+from agent.actions.rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
+from agent.actions.side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
+from agent.core.weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryStatus
 
 
 class BattleWeakNetworkTests(unittest.TestCase):
@@ -937,7 +937,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
     def test_hunt_failed_launch_never_runs_cleanup(self):
         self.image = {"OCR_HuntStartButton": True}
         self.transitions[(5, 5)] = (self.image, False)
-        with patch("hunt_action.HuntPreparation.prepare", autospec=True,
+        with patch("agent.actions.hunt_action.HuntPreparation.prepare", autospec=True,
                    side_effect=lambda preparation: preparation.ui.frame("OCR_HuntStartButton")):
             self.assertFalse(HuntCore().run(self.context, SimpleNamespace(custom_action_param={"max_runs": 1})))
         self.controller.post_click.assert_called_once_with(5, 5)
@@ -1282,7 +1282,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         }
         self.transitions[(10, 5)] = (warning_screen, True)
         self.transitions[(25, 5)] = ({"HomeFlag": True}, True)
-        with patch("rift_action.RiftPreparation.prepare", autospec=True,
+        with patch("agent.actions.rift_action.RiftPreparation.prepare", autospec=True,
                    side_effect=lambda preparation: preparation.ui.frame("OCR_RiftReady")):
             ok = RiftCore().run(self.context, SimpleNamespace(custom_action_param={"max_runs": 1}))
         self.assertFalse(ok)

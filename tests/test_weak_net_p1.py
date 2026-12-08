@@ -10,12 +10,12 @@ import jsonc
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "agent"))
+sys.path.insert(0, str(ROOT))
 
-import network_recovery as net
-import secret_shop_action as shop
-from agent_common import _ControllerActionFailed
-from weak_net import (ActionOutcome, FrameBlocked, FrameSession, NetBudget, RecoveryResult,
+from agent.core import network_recovery as net
+from agent.actions import secret_shop_action as shop
+from agent.core.agent_common import _ControllerActionFailed
+from agent.core.weak_net import (ActionOutcome, FrameBlocked, FrameSession, NetBudget, RecoveryResult,
                       RecoveryStatus as Status, Session)
 
 

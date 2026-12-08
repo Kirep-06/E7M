@@ -6,10 +6,10 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 from maa.define import RecognitionDetail
 
-from battle_common import BattleError, recover_battle_network
-from network_recovery import _NetGuard, _NetRecoveryFailed
-from agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home
-from weak_net import ActionOutcome, FrameSession, RecoveryGate, RecoveryStatus
+from agent.domains.battle_common import BattleError, recover_battle_network
+from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
+from agent.core.agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home
+from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryGate, RecoveryStatus
 
 _POLL_INTERVAL = 0.18
 _SETUP_CLICK_LIMIT = 3

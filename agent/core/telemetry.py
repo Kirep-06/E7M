@@ -42,7 +42,7 @@ def detect_platform() -> str:
 
 
 def detect_version(base_dir: Path | None = None) -> str:
-    root = base_dir if base_dir is not None else Path(__file__).resolve().parent.parent
+    root = base_dir if base_dir is not None else Path(__file__).resolve().parents[2]
     candidates = (
         root / "interface.json",
         root / "assets" / "interface.json",

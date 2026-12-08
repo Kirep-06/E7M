@@ -4,8 +4,8 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from agent_common import KEY_BACK, parse_strict_param
-from battle_common import (
+from agent.core.agent_common import KEY_BACK, parse_strict_param
+from agent.domains.battle_common import (
     BattleError,
     BattleOptions,
     BattleSession,

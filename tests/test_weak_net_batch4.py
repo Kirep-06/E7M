@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import jsonc
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "agent"))
+sys.path.insert(0, str(ROOT))
 
 
 PIPELINE = ROOT / "assets/resource/pipeline"
@@ -170,7 +170,7 @@ class Batch4PipelineTests(unittest.TestCase):
 
     def test_net_popup_guard_short_circuits_and_maps_cropped_box(self):
         import numpy as np
-        from network_recovery import NetPopupGuard
+        from agent.core.network_recovery import NetPopupGuard
 
         guard = NetPopupGuard()
         img = np.zeros((1080, 1920, 3), dtype=np.uint8)

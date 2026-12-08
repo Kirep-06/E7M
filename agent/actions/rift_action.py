@@ -4,9 +4,9 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from auto_battle import AutoBattleGuard
-from agent_common import parse_strict_param
-from battle_common import (
+from agent.actions.auto_battle import AutoBattleGuard
+from agent.core.agent_common import parse_strict_param
+from agent.domains.battle_common import (
     BattleError,
     BattleOptions,
     BattleSession,
@@ -15,7 +15,7 @@ from battle_common import (
     bool_param,
     merge_config_attach,
 )
-from weak_net import ActionOutcome, OperationStatus
+from agent.core.weak_net import ActionOutcome, OperationStatus
 
 
 RIFT_CONFIG_NODES = (

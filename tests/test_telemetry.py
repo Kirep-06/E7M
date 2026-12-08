@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import telemetry
+from agent.core import telemetry
 
 
 class TelemetryTests(unittest.TestCase):

@@ -8,9 +8,9 @@ from unittest.mock import ANY, Mock, call, patch
 import cv2
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
-import secret_shop_action as shop
-from weak_net import ActionOutcome, Frame, FrameSession, RecoveryResult, RecoveryStatus
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from agent.actions import secret_shop_action as shop
+from agent.core.weak_net import ActionOutcome, Frame, FrameSession, RecoveryResult, RecoveryStatus
 
 
 def hit(box=None, *matches):

@@ -6,7 +6,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from agent_common import (
+from agent.core.agent_common import (
     KEY_BACK,
     _ControllerActionFailed,
     _dismiss_daily_reward,
@@ -14,8 +14,8 @@ from agent_common import (
     _sent,
     safe_return_home,
 )
-from network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
-from weak_net import ActionOutcome, FrameSession
+from agent.core.network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
+from agent.core.weak_net import ActionOutcome, FrameSession
 
 
 HOME = "PetDailyHome"

@@ -196,7 +196,7 @@ class Session:
         self.context = context
         self.clock = _monotonic if clock is None else clock
         if net is None:
-            from network_recovery import _NetGuard
+            from agent.core.network_recovery import _NetGuard
             net = _NetGuard(clock=self.clock)
         self.net = net
         self.expected_node = None

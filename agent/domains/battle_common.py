@@ -5,10 +5,10 @@ from dataclasses import dataclass
 import numpy as np
 from maa.context import Context
 
-from agent_common import KEY_BACK
-from auto_battle import AutoBattleGuard
-from network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetRecoveryFailed
-from weak_net import (
+from agent.core.agent_common import KEY_BACK
+from agent.actions.auto_battle import AutoBattleGuard
+from agent.core.network_recovery import NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetRecoveryFailed
+from agent.core.weak_net import (
     ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus,
 )
 

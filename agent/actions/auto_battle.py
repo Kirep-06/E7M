@@ -3,7 +3,7 @@ import time
 import cv2
 import numpy as np
 
-from weak_net import ActionOutcome
+from agent.core.weak_net import ActionOutcome
 
 
 class AutoBattleGuard:

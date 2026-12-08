@@ -6,15 +6,15 @@ from unittest.mock import Mock, patch
 
 import jsonc
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agent_common import _ControllerActionFailed
-from arena_npc_action import ArenaCore
-from daily_collect_action import DailyCollectCore
-from guild_action import GuildCore
-from pet_daily_action import _PetDailyRun
-from sanctuary_action import SanctuaryCore
-from world_boss_action import WorldBossCore
+from agent.core.agent_common import _ControllerActionFailed
+from agent.actions.arena_npc_action import ArenaCore
+from agent.actions.daily_collect_action import DailyCollectCore
+from agent.actions.guild_action import GuildCore
+from agent.actions.pet_daily_action import _PetDailyRun
+from agent.actions.sanctuary_action import SanctuaryCore
+from agent.actions.world_boss_action import WorldBossCore
 
 
 class NavigationHomeIsolationTests(unittest.TestCase):
@@ -63,8 +63,8 @@ class NavigationHomeIsolationTests(unittest.TestCase):
                 self.assertIs(action["param"]["custom_action_param"]["fail_after_return"], True)
 
     def test_battle_return_home_consumes_reverify_home_and_final_check(self):
-        from battle_common import BattleSession
-        from weak_net import ActionOutcome
+        from agent.domains.battle_common import BattleSession
+        from agent.core.weak_net import ActionOutcome
 
         now = [0.0]
 
@@ -108,7 +108,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
     def test_arena_recovery_avoids_battle_and_purchase_dialogs(self):
         arena = ArenaCore()
         with patch.object(arena, "_wait_list_ready", return_value=(None, None)), patch(
-            "arena_npc_action.safe_return_home",
+            "agent.actions.arena_npc_action.safe_return_home",
         ) as recover:
             self.assertFalse(arena._run(self.context, 1))
         recover.assert_called_once_with(
@@ -122,7 +122,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
                 self.context.tasker.stopping = stopping
                 with (
                     patch.object(arena, "_wait_list_ready", side_effect=error) as wait,
-                    patch("arena_npc_action.safe_return_home") as recover,
+                    patch("agent.actions.arena_npc_action.safe_return_home") as recover,
                     patch("builtins.print"),
                 ):
                     self.assertFalse(arena._run(self.context, 1))
@@ -134,7 +134,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         with (
             patch.object(guild, "_enter_guild", return_value=False),
             patch.object(guild, "_cleanup_failed_entry", return_value=False),
-            patch("guild_action.safe_return_home", return_value=True) as recover,
+            patch("agent.actions.guild_action.safe_return_home", return_value=True) as recover,
         ):
             self.assertFalse(guild.run(self.context, self.argv))
         recover.assert_called_once_with(self.context)
@@ -146,7 +146,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
             patch.object(guild, "_enter_guild", return_value=True),
             patch.object(guild, "_check_in"),
             patch.object(guild, "_back_until", return_value=True) as back_until,
-            patch("guild_action.safe_return_home") as recover,
+            patch("agent.actions.guild_action.safe_return_home") as recover,
         ):
             self.assertTrue(guild.run(self.context, self.argv))
         back_until.assert_called_once_with(self.context, "OCR_GuildMain", 3)
@@ -156,7 +156,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         boss = WorldBossCore()
         with (
             patch.object(boss, "_run_daily", side_effect=RuntimeError("结算失败")),
-            patch("world_boss_action.safe_return_home", return_value=True) as recover,
+            patch("agent.actions.world_boss_action.safe_return_home", return_value=True) as recover,
             patch("builtins.print"),
         ):
             self.assertFalse(boss.run(self.context, self.argv))
@@ -166,7 +166,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         sanctuary = SanctuaryCore()
         with (
             patch.object(sanctuary, "_enter_sanctuary", return_value=None),
-            patch("sanctuary_action.safe_return_home", return_value=True) as recover,
+            patch("agent.actions.sanctuary_action.safe_return_home", return_value=True) as recover,
             patch("builtins.print"),
         ):
             self.assertFalse(sanctuary.run(self.context, self.argv))
@@ -177,7 +177,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         error = ValueError("收取数据无效")
         with (
             patch.object(collect, "_free_summon", side_effect=error),
-            patch("daily_collect_action.safe_return_home", return_value=False) as recover,
+            patch("agent.actions.daily_collect_action.safe_return_home", return_value=False) as recover,
         ):
             with self.assertRaises(ValueError) as raised:
                 collect.run(self.context, self.argv)
@@ -188,7 +188,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         pet = _PetDailyRun(self.context)
         with (
             patch.object(pet, "_run_daily", return_value=False),
-            patch("pet_daily_action.safe_return_home", return_value=True) as recover,
+            patch("agent.actions.pet_daily_action.safe_return_home", return_value=True) as recover,
         ):
             self.assertFalse(pet.run({}))
         recover.assert_called_once_with(self.context)
