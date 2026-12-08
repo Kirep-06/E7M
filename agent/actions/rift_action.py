@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 from agent.core.config import bool_param, merge_config_attach, validate_keys
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.agent_common import parse_strict_param
-from agent.domains.battle_common import (
+from agent.domains.battle import (
     BattleError,
     BattleOptions,
     BattleSession,

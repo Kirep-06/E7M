@@ -10,10 +10,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.core import ClickBudget
-from agent.domains import battle_common
+from agent.core.agent_common import KEY_BACK
 from agent.actions import world_boss_action
-from agent.domains.battle_common import (
-    KEY_BACK,
+from agent.domains.battle import session as battle_session
+from agent.domains.battle import (
     BattleError,
     BattleOptions,
     BattleReturnedHome,
@@ -40,11 +40,11 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: self.image
         self.controller.post_click.side_effect = self.click
         for name, callback in (("monotonic", lambda: self.now), ("sleep", self.advance)):
-            patcher = patch.object(battle_common.time, name, side_effect=callback)
+            patcher = patch.object(battle_session.time, name, side_effect=callback)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.probe = Mock(return_value=RecoveryStatus.OK)
-        patcher = patch.object(battle_common, "recover_battle_network", self.probe)
+        patcher = patch.object(battle_session, "recover_battle_network", self.probe)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.ui = BattleSession(self.context)

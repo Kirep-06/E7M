@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.actions.arena_pvp_action import ArenaPvpOptions, ArenaPvpSession
-from agent.domains.battle_common import BattleError, BattleStopped
+from agent.domains.battle import BattleError, BattleStopped
 from agent.core.agent_common import KEY_BACK
 from agent.core.weak_net import ActionOutcome, RecoveryStatus
 
@@ -66,7 +66,7 @@ class ArenaPvpOptionsTests(unittest.TestCase):
 class ArenaPvpSessionTests(unittest.TestCase):
     def setUp(self):
         self.now = 0
-        recovery = patch("agent.domains.battle_common.recover_battle_network", return_value=RecoveryStatus.OK)
+        recovery = patch("agent.domains.battle.session.recover_battle_network", return_value=RecoveryStatus.OK)
         self.recover = recovery.start()
         self.addCleanup(recovery.stop)
         self.controller = Mock()

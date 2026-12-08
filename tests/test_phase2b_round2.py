@@ -10,7 +10,7 @@ from agent.core.action_lifecycle import run_session_action
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
 from agent.core.polling import abort_from_home, confirmed_after_close, recover_after_miss, reenter_from_home
 from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryStatus
-from agent.domains.battle_common import BattleError, BattleStopped, run_battle_action
+from agent.domains.battle import BattleError, BattleStopped, run_battle_action
 from agent.domains.lobby_common import GIFT_BUBBLE, MENU_ENTRY, claim_lobby_pet_gift, open_quick_menu
 
 

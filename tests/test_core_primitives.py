@@ -9,7 +9,7 @@ from agent.core import (
     crop_thumb, int_param, is_at_home, merge_config_attach, validate_keys,
 )
 from agent.core.weak_net import ActionOutcome, FrameSession
-from agent.domains import battle_common
+from agent.domains import battle
 
 
 class ConfigTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class ConfigTests(unittest.TestCase):
                          {"a": 3, "b": False})
         self.assertEqual(config["one"]["attach"]["b"], 2)
         for helper in (merge_config_attach, int_param, bool_param, validate_keys):
-            self.assertIs(getattr(battle_common, helper.__name__), helper)
+            self.assertIs(getattr(battle, helper.__name__), helper)
 
     def test_validation_modes(self):
         self.assertEqual(int_param(" 02 ", "n", 2), 2)

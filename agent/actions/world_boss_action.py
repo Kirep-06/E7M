@@ -6,7 +6,7 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent.core.action_lifecycle import run_session_action
-from agent.domains.battle_common import BattleError, recover_battle_network
+from agent.domains.battle import BattleError, recover_battle_network
 from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
 from agent.core.config import int_param
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home

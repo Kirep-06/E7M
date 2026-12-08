@@ -7,7 +7,7 @@ from agent.core.config import bool_param, merge_config_attach, validate_keys
 from agent.core.weak_net import ActionOutcome
 
 from agent.core.agent_common import parse_strict_param
-from agent.domains.battle_common import (
+from agent.domains.battle import (
     BattleError,
     BattleOptions,
     BattleSession,

@@ -63,7 +63,7 @@ class NavigationHomeIsolationTests(unittest.TestCase):
                 self.assertIs(action["param"]["custom_action_param"]["fail_after_return"], True)
 
     def test_battle_return_home_consumes_reverify_home_and_final_check(self):
-        from agent.domains.battle_common import BattleSession
+        from agent.domains.battle import BattleSession
         from agent.core.weak_net import ActionOutcome
 
         now = [0.0]

@@ -8,7 +8,7 @@ import numpy as np
 from tests.test_weak_net_batch3a import BattleWeakNetworkTests as _Fixture
 
 from agent.actions.altar_action import AltarSession
-from agent.domains.battle_common import BattleError, BattleOptions, BattleSession, BattleStopped, RepeatedBattle
+from agent.domains.battle import BattleError, BattleOptions, BattleSession, BattleStopped, RepeatedBattle
 from agent.core.weak_net import PendingOperation, RecoveryStatus
 from agent.actions.rift_action import RiftRepeatedBattle, RiftSession
 from agent.actions.side_story_action import SideStorySession
@@ -346,7 +346,7 @@ class BattlePollingTests(unittest.TestCase):
                 def stop(seconds):
                     self.context.tasker.stopping = True
                     self.advance(seconds)
-                with patch("agent.domains.battle_common.time.sleep", side_effect=stop):
+                with patch("agent.domains.battle.session.time.sleep", side_effect=stop):
                     with self.assertRaisesRegex(BattleError, "任务已停止"):
                         runner(session_type(self.context), BattleOptions(1, "none", True))._wait_round("Start", "Returned")
                 self.controller.post_click.assert_not_called()

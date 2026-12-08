@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.domains.auto_battle import AutoBattleGuard
-from agent.domains.battle_common import BattleOptions, RepeatedBattle
+from agent.domains.battle import BattleOptions, RepeatedBattle
 from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
 from agent.actions.arena_npc_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
 from agent.core.weak_net import ActionOutcome, Frame

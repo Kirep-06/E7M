@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from agent.actions.altar_action import ALTAR_CONFIG_NODES, ALTAR_NAMES, PARAM_NAMES as ALTAR_PARAMS, resolve_difficulty as resolve_altar_difficulty
 from agent.actions.arena_pvp_action import ARENA_PVP_CONFIG_NODES, ArenaPvpOptions
 from agent.core.agent_common import parse_strict_param
-from agent.domains.battle_common import BattleOptions, merge_config_attach
+from agent.domains.battle import BattleOptions, merge_config_attach
 from agent.actions.hunt_action import HUNT_CONFIG_NODES, HUNT_NAMES, resolve_difficulty as resolve_hunt_difficulty
 from agent.actions.rift_action import RIFT_CONFIG_NODES, RIFT_DIFFICULTIES, RIFT_PARAMS
 from agent.actions.side_story_action import SIDE_STORY_CONFIG_NODES, parse_options as parse_side_story_options

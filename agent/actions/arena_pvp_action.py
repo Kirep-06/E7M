@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 from agent.core.config import bool_param, int_param, merge_config_attach, validate_keys
 from agent.core.agent_common import KEY_BACK, parse_strict_param
 from agent.domains.auto_battle import AutoBattleGuard
-from agent.domains.battle_common import (
+from agent.domains.battle import (
     BattleError, BattleReturnedHome, BattleSession, BattleStopped, run_battle_action,
 )
 from agent.core.weak_net import ActionOutcome, RecoveryStatus
