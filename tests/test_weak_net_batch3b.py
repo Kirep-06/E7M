@@ -16,6 +16,9 @@ from agent.core.agent_common import KEY_BACK, _ControllerActionFailed
 from agent.actions.arena_npc_action import ArenaCore, _ArenaScreen
 from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
 from agent.core.weak_net import ActionOutcome, FrameSession
+from agent.domains.labyrinth_shop import navigation as lab_navigation, purchase as lab_purchase
+from agent.domains.labyrinth_shop.frame import Frame
+from agent.domains.labyrinth_shop.runner import LabyrinthShopRun
 
 
 class Batch3BTests(unittest.TestCase):
@@ -39,8 +42,6 @@ class Batch3BTests(unittest.TestCase):
         self.now += seconds
 
     def labyrinth_frame(self):
-        from agent.actions.labyrinth_shop_action import Frame
-
         screen = FrameSession(self.context, _ControllerActionFailed)
         return Frame(screen, screen.capture())
 
@@ -572,9 +573,7 @@ class Batch3BTests(unittest.TestCase):
         home.assert_not_called()
 
     def test_labyrinth_unconfirmed_purchase_keeps_pending_and_skips_cleanup(self):
-        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
-
-        shop = _LabyrinthShopRun()
+        shop = LabyrinthShopRun()
         dialog = Mock()
         dialog.buy_title.return_value = (800, 255, 100, 30)
         dialog.dialog_cancel.return_value = (570, 732, 300, 76)
@@ -589,13 +588,17 @@ class Batch3BTests(unittest.TestCase):
         dialog.dispatch_box.side_effect = lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
         self.transitions[(5, 5)] = ({}, True)
         self.transitions[(1127, 770)] = ({}, False)
-        with patch.object(shop, "select_region", return_value=True), patch.object(
-            shop, "explore",
-            side_effect=lambda: shop.purchase(
-                self.labyrinth_frame(), (0, 0, 10, 10), "下级装备强化石", 19_800, 30_000,
+        with (
+            patch.object(lab_navigation, "select_region", return_value=True),
+            patch.object(
+                lab_navigation, "explore",
+                side_effect=lambda run: lab_purchase.purchase(
+                    run, self.labyrinth_frame(), (0, 0, 10, 10), "下级装备强化石", 19_800, 30_000,
+                ),
             ),
-        ), patch("agent.actions.labyrinth_shop_action.frames", side_effect=(iter([dialog]), iter([]))), \
-                patch.object(shop, "exit_home") as home:
+            patch.object(lab_purchase, "frames", side_effect=(iter([dialog]), iter([]))),
+            patch.object(shop, "exit_home") as home,
+        ):
             self.assertFalse(shop.run(self.context, SimpleNamespace(custom_action_param={})))
         dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(1127, 770)])
@@ -913,12 +916,10 @@ class Batch3BTests(unittest.TestCase):
                 self.assertEqual(self.controller.post_press_key.call_args_list, [call(KEY_BACK)] * expected_presses)
 
     def test_labyrinth_purchase_rejects_wrong_item_or_substring_price(self):
-        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
-
         for words in (["其他商品", "100"], ["目标商品", "10000"], ["目标商品"]):
             with self.subTest(words=words):
                 self.controller.post_click.reset_mock()
-                shop = _LabyrinthShopRun()
+                shop = LabyrinthShopRun()
                 shop.context = self.context
                 shop.blocked = None
                 shop.awaiting_purchase = False
@@ -932,16 +933,14 @@ class Batch3BTests(unittest.TestCase):
                 dialog.screen, dialog.frame = current.screen, current.frame
                 self.transitions[(5, 5)] = ({}, True)
                 self.transitions[(15, 5)] = ({}, True)
-                with patch("agent.actions.labyrinth_shop_action.frames", return_value=iter([dialog])):
-                    self.assertIsNone(shop.purchase(self.labyrinth_frame(), (0, 0, 10, 10), "目标商品", 100, 200))
+                with patch.object(lab_purchase, "frames", return_value=iter([dialog])):
+                    self.assertIsNone(lab_purchase.purchase(shop, self.labyrinth_frame(), (0, 0, 10, 10), "目标商品", 100, 200))
                 dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
                 self.assertIn("购买弹窗内容与目标不符", shop.blocked)
                 self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
 
     def test_labyrinth_retry_waits_for_frame_captured_after_cooldown(self):
-        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
-
-        run = _LabyrinthShopRun()
+        run = LabyrinthShopRun()
         run.context = self.context
         run.awaiting_purchase = False
         run.blocked = None
@@ -966,19 +965,19 @@ class Batch3BTests(unittest.TestCase):
             yield ready
 
         initial = self.labyrinth_frame()
-        with patch("agent.actions.labyrinth_shop_action.frames", side_effect=confirmation_frames), \
-                patch.object(run, "_handle_network_popup", return_value=None) as network, \
-                patch.object(run, "_purchase_row", return_value=retry) as relocate:
-            self.assertIsNone(run.purchase(initial, first, "目标商品", 100, 200))
+        with (
+            patch.object(lab_purchase, "frames", side_effect=confirmation_frames),
+            patch.object(run, "_handle_network_popup", return_value=None) as network,
+            patch.object(lab_purchase, "_purchase_row", return_value=retry) as relocate,
+        ):
+            self.assertIsNone(lab_purchase.purchase(run, initial, first, "目标商品", 100, 200))
         network.assert_called_once()
         relocate.assert_called_once()
-        self.assertGreaterEqual(relocate.call_args.args[0].captured_at, 102.2)
+        self.assertGreaterEqual(relocate.call_args.args[1].captured_at, 102.2)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
 
     def test_labyrinth_lingering_start_and_stale_transition_cannot_relaunch(self):
-        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
-
-        shop = _LabyrinthShopRun()
+        shop = LabyrinthShopRun()
         shop.context = self.context
         shop.entered = shop.done = shop.limit = False
         shop.blocked = None
@@ -990,27 +989,25 @@ class Batch3BTests(unittest.TestCase):
             self.advance(2.0)
             yield self.labyrinth_frame()
 
-        with patch("agent.actions.labyrinth_shop_action.frames", sequence):
-            shop.explore()
+        with patch.object(lab_navigation, "frames", sequence):
+            lab_navigation.explore(shop)
         self.controller.post_click.assert_called_once_with(20, 20)
         stale = self.labyrinth_frame()
         self.advance(1)
         self.image = dict(self.image, Find_LabMoraleSmiley=("", (0, 0, 8, 8)))
-        self.assertIs(stale.dispatch_box((10, 10, 20, 20), shop._start_button), ActionOutcome.DEFERRED)
+        self.assertIs(stale.dispatch_box((10, 10, 20, 20), lab_navigation._start_button), ActionOutcome.DEFERRED)
         self.controller.post_click.assert_called_once_with(20, 20)
 
     def test_labyrinth_failed_start_click_does_not_mark_entered(self):
-        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
-
-        shop = _LabyrinthShopRun()
+        shop = LabyrinthShopRun()
         shop.context = self.context
         shop.blocked = None
         shop.entered = shop.done = shop.limit = shop.teleported = shop.teleport_armed = False
         self.image = {"OCR_LabBattleStart": ("战斗开始", (10, 10, 20, 20))}
         frame = self.labyrinth_frame()
         self.transitions[(20, 20)] = ({}, False)
-        with patch("agent.actions.labyrinth_shop_action.frames", return_value=iter([frame])):
-            shop.explore()
+        with patch.object(lab_navigation, "frames", return_value=iter([frame])):
+            lab_navigation.explore(shop)
         self.assertFalse(shop.entered)
         self.assertEqual(shop.blocked, "点击迷宫战斗开始失败")
 

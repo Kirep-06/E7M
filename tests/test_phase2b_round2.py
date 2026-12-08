@@ -4,13 +4,15 @@ from unittest.mock import Mock, call, patch
 
 from agent.actions.daily_collect_action import DailyCollectCore, _DailyCollectRun
 from agent.actions.daily_shop_action import _DailyShopRun
-from agent.actions.labyrinth_shop_action import _LabyrinthShopRun, frames
 from agent.actions.pet_daily_action import _PetDailyRun
 from agent.core.action_lifecycle import run_session_action
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
 from agent.core.polling import abort_from_home, confirmed_after_close, recover_after_miss, reenter_from_home
 from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryStatus
 from agent.domains.battle import BattleError, BattleStopped, run_battle_action
+from agent.domains.labyrinth_shop import navigation, runner
+from agent.domains.labyrinth_shop.frame import frames
+from agent.domains.labyrinth_shop.runner import LabyrinthShopRun
 from agent.domains.lobby_common import GIFT_BUBBLE, MENU_ENTRY, claim_lobby_pet_gift, open_quick_menu
 
 
@@ -132,9 +134,9 @@ class Round2Tests(unittest.TestCase):
                 self.assertIs(run.net_guard, run.screen.net)
 
     def test_labyrinth_polls_same_session_and_leaves_pending_purchase_in_place(self):
-        run = _LabyrinthShopRun()
+        run = LabyrinthShopRun()
 
-        def pending():
+        def pending(run):
             frame = object()
             run.screen.poll_frames.return_value = iter((frame,))
             run.screen.take_home.return_value = False
@@ -146,9 +148,9 @@ class Round2Tests(unittest.TestCase):
             return True
 
         with (
-            patch("agent.actions.labyrinth_shop_action.FrameSession", return_value=self.screen) as factory,
-            patch.object(run, "select_region", side_effect=pending),
-            patch.object(run, "explore"),
+            patch.object(runner, "FrameSession", return_value=self.screen) as factory,
+            patch.object(navigation, "select_region", side_effect=pending),
+            patch.object(navigation, "explore"),
             patch.object(run, "exit_home") as home,
             patch("builtins.print"),
         ):
