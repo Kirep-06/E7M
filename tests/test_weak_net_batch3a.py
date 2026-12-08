@@ -279,7 +279,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
     def test_world_boss_home_stops_scene_recognition_after_popup_checks(self):
         self.image = {"HomeFlag": True}
-        self.assertTrue(world_boss_action.WorldBossCore()._back_to_home(self.context))
+        self.assertTrue(world_boss_action._WorldBossRun()._back_to_home(self.context))
         self.assertEqual([entry.args[0] for entry in self.context.run_recognition.call_args_list], [
             "OCR_WorldBossExitGamePopup", "OCR_WorldBossStaminaBlocked", "OCR_AccountRankUp", "HomeFlag",
         ])
@@ -289,7 +289,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
     def test_world_boss_checks_stamina_before_support_entry_in_lobby(self):
         self.image = {"OCR_WorldBossLobbyTitle": True, "OCR_WorldBossRemainingRatio": "1/2",
                       "OCR_WorldBossStaminaBlocked": True}
-        self.assertTrue(world_boss_action.WorldBossCore()._run_daily(self.context, max_battles=1))
+        self.assertTrue(world_boss_action._WorldBossRun()._run_daily(self.context, max_battles=1))
         nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
         self.assertLess(nodes.index("OCR_WorldBossStaminaBlocked"), nodes.index("OCR_WorldBossSupportEntry"))
         self.controller.post_click.assert_not_called()
@@ -297,7 +297,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
     def test_world_boss_return_closes_purchase_popup_without_sending_back(self):
         self.image = {"OCR_WorldBossStaminaBlocked": True, "OCR_WorldBossPurchaseCancel": True}
         self.transitions[(5, 5)] = ({"HomeFlag": True}, True)
-        self.assertTrue(world_boss_action.WorldBossCore()._back_to_home(self.context))
+        self.assertTrue(world_boss_action._WorldBossRun()._back_to_home(self.context))
         self.controller.post_click.assert_called_once_with(5, 5)
         self.controller.post_click_key.assert_not_called()
 
@@ -1427,7 +1427,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
         self.controller.post_click.side_effect = click
         with patch.object(world_boss_action, "recover_battle_network") as probe:
-            self.assertTrue(world_boss_action.WorldBossCore()._run_daily(self.context, max_battles=2))
+            self.assertTrue(world_boss_action._WorldBossRun()._run_daily(self.context, max_battles=2))
         probe.assert_not_called()
         self.assertEqual(len(challenge_times), 3)
         self.assertGreaterEqual(challenge_times[2] - challenge_times[1], 1.0)

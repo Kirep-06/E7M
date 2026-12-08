@@ -395,11 +395,12 @@ class FrameSession(Session):
         return event == RecoveryStatus.RETURNED_HOME
 
     def poll_frames(self, timeout, interval, *, accept=None, stop_error=None,
-                    check_stop_after_capture=False, clip_interval=False, slow_capture=False):
+                    check_stop_after_capture=False, clip_interval=False, slow_capture=False, can_recover=None):
         """在截止时间前开始截屏，交帧后在迭代继续时等待下一轮。
 
         check_stop_after_capture 同时在交帧前和休眠前检查停止状态。
         slow_capture 允许慢截图延长轮询，但不交付达到六秒上限的帧。
+        can_recover 在检测到重连遮挡时决定是否熔断本轮轮询。
         """
         if accept is None:
             accept = self.is_current
@@ -415,6 +416,8 @@ class FrameSession(Session):
             before = self.clock()
             frame = self.capture()
             if frame.blocked:
+                if can_recover is not None and (self.context.tasker.stopping or not can_recover()):
+                    return
                 status = self.recover_blocked(frame, self.expected_node)
                 if status == RecoveryStatus.RETURNED_HOME:
                     self.net_event = status

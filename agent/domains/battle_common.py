@@ -47,6 +47,38 @@ class BattleStopped(RuntimeError):
         self.completed = completed
 
 
+def run_battle_action(session, tag, execute, *, on_error=None, before_home=None,
+                      fallback_home_policy=None, log_when_stopping=False, errors=(BattleError, ValueError),
+                      return_home=None):
+    """Treat a controlled battle stop as completion and verify the return home."""
+    succeeded = returned = False
+    try:
+        execute()
+        succeeded = True
+    except BattleStopped as error:
+        print(f"[{tag}] {error}")
+        succeeded = True
+    except errors as error:
+        print(f"[{tag}] {error}")
+        if on_error is not None:
+            on_error(error)
+    finally:
+        if before_home is not None:
+            before_home()
+        if fallback_home_policy is None:
+            allowed = session.can_return_home
+        else:
+            allowed = fallback_home_policy()
+        if allowed:
+            try:
+                returned = (return_home or session.return_home)()
+            except BattleError as error:
+                print(f"[{tag}] 返回主页失败：{error}")
+            if not returned and (log_when_stopping or not session.context.tasker.stopping):
+                print(f"[{tag}] 收尾时未能确认主页")
+    return succeeded and returned and not session.context.tasker.stopping
+
+
 @dataclass(frozen=True)
 class BattleOptions:
     max_runs: int
@@ -100,6 +132,9 @@ class BattleSession:
         return self.pending is None and not self.context.tasker.stopping and self.recovery_status not in (
             RecoveryStatus.FAILED, RecoveryStatus.RETURNED_HOME, RecoveryStatus.STOPPED,
         )
+
+    def _switch_to_normal_battle(self, image):
+        return self.sent(self.screen.dispatch_box(image, (1855, 975, 0, 0), max_age=None))
 
     def check_stopping(self):
         if self.context.tasker.stopping:
@@ -611,6 +646,21 @@ class RepeatedBattle:
             budget.record_sent(self.ui.clock)
         return self.ui.sent(outcome)
 
+    def _handle_full_bag(self, image, bag_dismissed):
+        self._launch_blocked(image, "背包已满")
+        dismissed = not bag_dismissed and self._close_round_popup(
+            image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
+        )
+        if self.options.stop_on_full_bag or not dismissed:
+            raise BattleStopped("装备或英雄背包已满")
+
+    def _handle_stamina_popup(self, image, launch_node, in_battle, refilled):
+        before_stamina = self._launch_blocked(image, "资源不足")
+        if in_battle or refilled or self.options.refill_mode == "none":
+            self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
+            raise BattleStopped("行动力或光谱核心不足，停止连刷")
+        return self._refill(image, launch_node, before_stamina)
+
     def _close_round_popup(self, image, popup_node, button):
         clicks = {}
         self._click_round_prompt(image, button, clicks)
@@ -765,12 +815,7 @@ class RepeatedBattle:
             if not settlement_seen and check_blockers and self.ui.recognize("OCR_BattleBagFull", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
-                self._launch_blocked(image, "背包已满")
-                dismissed = not bag_dismissed and self._close_round_popup(
-                    image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
-                )
-                if self.options.stop_on_full_bag or not dismissed:
-                    raise BattleStopped("装备或英雄背包已满")
+                self._handle_full_bag(image, bag_dismissed)
                 bag_dismissed = True
                 resume_launch = not in_battle
                 round_deadline = min(hard_deadline, max(round_deadline, time.monotonic() + self.refill_extend_seconds))
@@ -779,11 +824,7 @@ class RepeatedBattle:
             if not settlement_seen and check_blockers and self.ui.recognize("OCR_BattleStaminaPopup", image):
                 retry_prepare_frames = 0
                 auto_battle.interrupt()
-                before_stamina = self._launch_blocked(image, "资源不足")
-                if in_battle or refilled or self.options.refill_mode == "none":
-                    self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
-                    raise BattleStopped("行动力或光谱核心不足，停止连刷")
-                entered_battle = self._refill(image, launch_node, before_stamina)
+                entered_battle = self._handle_stamina_popup(image, launch_node, in_battle, refilled)
                 if entered_battle is None:
                     continue
                 refilled = True

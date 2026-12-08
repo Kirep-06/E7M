@@ -6,16 +6,23 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.action_lifecycle import run_session_action
 from agent.core.agent_common import (
     KEY_BACK, _ControllerActionFailed, _parse_param, _recognition_box, _sent,
     safe_return_home,
 )
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.polling import recover_after_miss, reenter_from_home
 from agent.core.weak_net import ActionOutcome
 
 
 @AgentServer.custom_action("guild_core")
 class GuildCore(CustomAction):
+    def run(self, context, argv):
+        return _GuildRun().run(context, argv)
+
+
+class _GuildRun:
     """骑士团签到、援助和每周任务。"""
 
     ENTRY_LOAD_TIMEOUT = 12
@@ -29,9 +36,9 @@ class GuildCore(CustomAction):
         self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = self._frames.net
         self._request_attempted = False
-        succeeded = controller_failed = False
+        self._entry_cleanup_failed = False
 
-        try:
+        def execute():
             while True:
                 if context.tasker.stopping:
                     return False
@@ -39,10 +46,10 @@ class GuildCore(CustomAction):
                     try:
                         entered = self._enter_guild(context)
                     except _NetRecoveryFailed:
-                        controller_failed = self._cleanup_failed_entry(context)
+                        self._entry_cleanup_failed = self._cleanup_failed_entry(context)
                         raise
                     if not entered:
-                        controller_failed = self._cleanup_failed_entry(context)
+                        self._entry_cleanup_failed = self._cleanup_failed_entry(context)
                         return False
 
                     main_frame = self._check_in(context)
@@ -86,18 +93,23 @@ class GuildCore(CustomAction):
                     self._net_guard.require_budget()
                     print("[Guild] 断线重连已回大厅，重新进入骑士团，检查签到、支援和奖励")
                     continue
-        except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
-            controller_failed = controller_failed or isinstance(exc, _ControllerActionFailed)
-            print(f"[Guild] 页面恢复或操作失败：{exc}")
-            return False
-        finally:
-            if not succeeded and not controller_failed and not context.tasker.stopping:
-                safe_return_home(context)
-            if getattr(self, "_frames", None) is not None:
-                self._frames.clear()
-            self._frames = None
-            self._net_guard = None
+
+        def fallback_home(succeeded, error):
+            if not succeeded and not isinstance(error, _ControllerActionFailed) and not context.tasker.stopping:
+                if not self._entry_cleanup_failed:
+                    safe_return_home(context)
+            return True
+
+        def cleanup():
+            self._frames.clear()
+            self._frames = self._net_guard = None
             gc.collect()
+
+        return run_session_action(
+            execute, errors=(_NetRecoveryFailed, _ControllerActionFailed),
+            on_error=lambda exc: print(f"[Guild] 页面恢复或操作失败：{exc}"),
+            fallback_home_policy=fallback_home, cleanup=cleanup,
+        )
 
     def _main_blocked(self, frame):
         return self._loading_frame(frame) or any(self._frames.visible(frame, node) for node in (
@@ -388,8 +400,9 @@ class GuildCore(CustomAction):
                             continue
                     if missing_since is None:
                         missing_since = frame.captured_at
-                    elif frame.captured_at - missing_since >= 1.2 and self._frames.recover(
-                        frame, self._net_guard.check_or_raise, expected_node=page,
+                    elif recover_after_miss(
+                        self._frames, frame, elapsed=frame.captured_at - missing_since, miss_threshold=1.2,
+                        can_recover=lambda: True, on_returned_home=reenter_from_home, expected_node=page,
                     ):
                         missing_since = None
                         continue

@@ -7,6 +7,10 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.action_lifecycle import run_session_action
+from agent.core.polling import confirmed_after_close, recover_after_miss, reenter_from_home
+from agent.domains.lobby_common import GIFT_BUBBLE, MENU_ENTRY, claim_lobby_pet_gift, open_quick_menu
+
 from agent.core.agent_common import (
     KEY_BACK,
     _ControllerActionFailed,
@@ -22,6 +26,11 @@ from agent.core.weak_net import ActionOutcome, crop_thumb
 
 @AgentServer.custom_action("daily_collect_core")
 class DailyCollectCore(CustomAction):
+    def run(self, context, argv):
+        return _DailyCollectRun().run(context, argv)
+
+
+class _DailyCollectRun:
     QUICK_MENU = (1860, 49)
     MAIL_ICON = (1688, 48)
     REPUTATION_ICON_TABS = (
@@ -48,9 +57,8 @@ class DailyCollectCore(CustomAction):
             ("do_mail", "邮箱领奖", self._mail, False),
             ("do_pet_gift", "宠物礼物", self._pet_gift, False),
         )
-        succeeded = controller_failed = False
 
-        try:
+        def execute():
             for option, name, collect, check_summon_back in steps:
                 if param.get(option, True) is False:
                     continue
@@ -74,22 +82,25 @@ class DailyCollectCore(CustomAction):
                         print(f"[DailyCollect] 断线重连已回大厅，重新检查{name}")
             succeeded = not context.tasker.stopping
             return succeeded
-        except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
-            controller_failed = isinstance(exc, _ControllerActionFailed)
-            print(f"[DailyCollect] 页面恢复或操作失败：{exc}")
-            return False
-        finally:
-            unverified_dispatch = self._awaiting_summon and self._summon_dispatch_uncertain
-            if not succeeded and not (controller_failed or unverified_dispatch) and not context.tasker.stopping:
-                if self._summon_cost_prompt:
+
+        def fallback_home(succeeded, error):
+            if not succeeded and not isinstance(error, _ControllerActionFailed) and not context.tasker.stopping:
+                if self._summon_cost_prompt and not self._summon_dispatch_uncertain:
                     safe_return_home(context, max_steps=0)
-                else:
+                elif not self._awaiting_summon:
                     safe_return_home(context)
-            if getattr(self, "_frames", None) is not None:
-                self._frames.clear()
-            self._frames = None
-            self._net_guard = None
+            return True
+
+        def cleanup():
+            self._frames.clear()
+            self._frames = self._net_guard = None
             gc.collect()
+
+        return run_session_action(
+            execute, errors=(_NetRecoveryFailed, _ControllerActionFailed),
+            on_error=lambda exc: print(f"[DailyCollect] 页面恢复或操作失败：{exc}"),
+            fallback_home_policy=fallback_home, cleanup=cleanup,
+        )
 
     def _wait_for(self, context: Context, node: str, timeout: float, *, click=False):
         recognize = lambda frame, node: _sent(self._frames.dispatch_node(frame, node)) if click else self._frames.visible(frame, node)
@@ -107,8 +118,10 @@ class DailyCollectCore(CustomAction):
         return None
 
     def _recover_after_miss(self, frame, since, *, expected_node=None):
-        return time.monotonic() - since >= 1.2 and self._frames.recover(
-            frame, self._net_guard.check_or_raise, expected_node=expected_node,
+        return recover_after_miss(
+            self._frames, frame, elapsed=time.monotonic() - since, miss_threshold=1.2,
+            can_recover=lambda: not self._awaiting_summon, on_returned_home=reenter_from_home,
+            expected_node=expected_node,
         )
 
     def _free_summon(self, context: Context) -> tuple[str, bool]:
@@ -469,30 +482,38 @@ class DailyCollectCore(CustomAction):
         raise _NetRecoveryFailed("邮件领取结果未确认")
 
     def _pet_gift(self, context: Context) -> tuple[str, bool]:
-        frame = self._wait_for(context, "Find_DailyHome", 3.5)
+        home = "Find_DailyHome"
+        frame = self._wait_for(context, home, 3.5)
         if frame is None:
             return "未确认大厅", False
-        menu = "OCR_PetDailyMenuEntry"
-        if not _sent(self._frames.dispatch_box(frame, (*self.QUICK_MENU, 0, 0), max_age=None)):
+
+        def tap_home_icon(home_frame, _):
+            if _sent(self._frames.dispatch_box(home_frame, (*self.QUICK_MENU, 0, 0), max_age=None)):
+                return True
+
+        menu = open_quick_menu(
+            self._frames, home_frame=frame, capture=self._frames.capture, home_node=home,
+            early_exit_check=lambda frame: False, verify_icon_patch=tap_home_icon,
+            recover_miss=lambda frame, since: self._recover_after_miss(frame, since, expected_node=MENU_ENTRY),
+            timeout=1.8, interval=0.15, retry_limit=1, cooldown=0,
+        )
+        if not menu.tapped:
             return "未能复核快捷菜单入口", True
-        frame = self._wait_for(context, menu, 1.8)
-        if frame is None:
+        if menu.menu_frame is None:
             return "未确认打开宠物礼物所在的快捷菜单", True
-        bubble = "Find_PetDailyMenuGiftBubble"
-        if not _sent(self._frames.dispatch_node(frame, bubble)):
-            # 等待菜单展开后的第二帧，兼容礼物气泡晚于菜单文字出现。
-            time.sleep(0.15)
-            frame = self._frames.capture()
-            if not self._frames.visible(frame, menu) or not _sent(self._frames.dispatch_node(frame, bubble)):
-                return "暂无可领取的大厅宠物礼物", True
-        settled = self._finish_rewards(context, menu, bubble, pet=True)
+        clicked, settled = claim_lobby_pet_gift(
+            self._frames, menu.menu_frame, capture=self._frames.capture, interval=0.15,
+            finish=lambda: self._finish_rewards(context, MENU_ENTRY, GIFT_BUBBLE, pet=True),
+        )
+        if not clicked:
+            return "暂无可领取的大厅宠物礼物", True
         return ("已确认礼物领取" if settled is not None else "礼物领取未确认"), True
 
     def _finish_rewards(self, context: Context, page: str, button: str, *, pet=False):
         miss_since = time.monotonic()
         deadline = miss_since + 4.5
         handled = False
-        page_seen = False
+        previous_page = None
         pet_clicked = False
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
@@ -500,21 +521,21 @@ class DailyCollectCore(CustomAction):
                 if not pet_clicked and _sent(self._frames.dispatch_node(frame, "OCR_DailyPetClaim")):
                     pet_clicked = handled = True
                     miss_since = time.monotonic()
-                page_seen = False
+                previous_page = None
                 time.sleep(0.15)
                 continue
             popup = _dismiss_daily_reward(self._frames, frame)
             if popup is not None:
-                page_seen = False
+                previous_page = None
                 if popup:
                     handled = True
                     miss_since = time.monotonic()
             elif self._frames.visible(frame, page) and (handled or not self._frames.visible(frame, button)):
-                if page_seen:
+                if confirmed_after_close(previous_page, page):
                     return frame
-                page_seen = True
+                previous_page = page
             else:
-                page_seen = False
+                previous_page = None
                 if self._frames.visible(frame, "Find_DailyHome"):
                     if pet:
                         return frame if handled else None

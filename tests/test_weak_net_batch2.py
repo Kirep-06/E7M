@@ -11,9 +11,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent.core import network_recovery
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed
-from agent.actions.daily_collect_action import DailyCollectCore
-from agent.actions.guild_action import GuildCore
-from agent.actions.sanctuary_action import SanctuaryCore
+from agent.actions.daily_collect_action import _DailyCollectRun
+from agent.actions.guild_action import _GuildRun
+from agent.actions.sanctuary_action import _SanctuaryRun
 from agent.core.weak_net import FrameSession
 
 
@@ -100,7 +100,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.controller.post_click.assert_called_once_with(10, 20)
 
     def prepare_guild_aid(self):
-        guild = GuildCore()
+        guild = _GuildRun()
         self.home = {"HomeFlag": True}
         activity_entry = ((22, 522, 122, 39), "骑士团活动")
         self.screen = {
@@ -123,7 +123,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assert_guild_entry_loading(seconds=12.6, success=False)
 
     def assert_guild_entry_loading(self, *, seconds, success, lobby_delay=0):
-        guild = GuildCore()
+        guild = _GuildRun()
         self.home = {"HomeFlag": True}
         self.screen = {"OCR_GuildLobbyEntry": ((1600, 570, 40, 20), "骑士团")}
         loading = np.zeros((1080, 1920, 3), dtype=np.uint8)
@@ -156,7 +156,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
             self.assertIs(self.screen, self.home)
 
     def test_guild_main_evidence_and_scan_counts(self):
-        guild = GuildCore()
+        guild = _GuildRun()
         guild._frames = FrameSession(self.context, _ControllerActionFailed)
         for other, expected in (
             ({"OCR_GuildActivityEntry": True}, True),
@@ -169,7 +169,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
                 self.assertEqual(guild._visible(guild._frames.capture(), "OCR_GuildMain"), expected)
 
     def test_guild_entry_retries_once_after_cooldown(self):
-        guild = GuildCore()
+        guild = _GuildRun()
         guild._frames = FrameSession(self.context, _ControllerActionFailed)
         guild._net_guard = network_recovery._NetGuard()
         self.screen = {"HomeFlag": True, "OCR_GuildLobbyEntry": ((600, 110, 40, 20), "骑士团")}
@@ -185,7 +185,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertGreaterEqual(clicks[1] - clicks[0], 2.5)
 
     def test_guild_menu_entry_opens_without_legacy_fallback(self):
-        guild = GuildCore()
+        guild = _GuildRun()
         guild._frames = FrameSession(self.context, _ControllerActionFailed)
         guild._net_guard = network_recovery._NetGuard()
         self.screen = {"HomeFlag": True}
@@ -285,7 +285,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
     def test_guild_request_checks_selection_and_overlays_before_submit(self):
         for overlay in ("OCR_NetInGameDisconnect", "付费", None):
             with self.subTest(overlay=overlay):
-                guild = GuildCore()
+                guild = _GuildRun()
                 guild._frames = FrameSession(self.context, _ControllerActionFailed)
                 guild._net_guard = network_recovery._NetGuard()
                 guild._request_attempted = False
@@ -527,7 +527,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         for page in (tab, covenant):
             page.setdefault("OCR_DailyCovenantTab", tab["OCR_DailyCovenantTab"])
         self.transitions[(160, 360)] = lambda: (covenant, True)
-        panel = patch.object(DailyCollectCore, "_summon_panel", return_value=np.zeros((2, 2), dtype=np.uint8))
+        panel = patch.object(_DailyCollectRun, "_summon_panel", return_value=np.zeros((2, 2), dtype=np.uint8))
         panel.start()
         self.addCleanup(panel.stop)
 
@@ -542,7 +542,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         next_frame = iter([quota_only, button_only] * 20)
         capture = self.controller.post_screencap.return_value.wait.return_value.get
         capture.side_effect = lambda: next(next_frame) if self.screen is quota_only else self.screen
-        daily = DailyCollectCore()
+        daily = _DailyCollectRun()
 
         self.assertTrue(self.run_daily(daily, "do_free_summon"))
         self.assertEqual(self.controller.post_click.call_args_list, [call(1690, 510), call(160, 360)])
@@ -554,7 +554,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         }
         self.prepare_summon(covenant)
         self.transitions[(1240, 970)] = lambda: (covenant, False)
-        daily = DailyCollectCore()
+        daily = _DailyCollectRun()
 
         self.assertFalse(self.run_daily(daily, "do_free_summon"))
         self.assertEqual(self.controller.post_click.call_args_list, [
@@ -569,7 +569,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         })
         cost = {"OCR_DailySummonCost": True, "OCR_DailyFreeSummonPrompt": True, "OCR_DailyDialogConfirm": True}
         self.transitions[(1240, 970)] = lambda: (cost, True)
-        daily = DailyCollectCore()
+        daily = _DailyCollectRun()
 
         self.assertFalse(self.run_daily(daily, "do_free_summon"))
         self.assertIs(self.screen, cost)
@@ -592,7 +592,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
             return self.recognize(node, image)
 
         self.context.run_recognition.side_effect = recognize
-        daily = DailyCollectCore()
+        daily = _DailyCollectRun()
         daily._frames = FrameSession(self.context, _ControllerActionFailed)
         daily._net_guard = network_recovery._NetGuard()
         self.assertIn("无法复核免费确认", daily._free_summon(self.context)[0])
@@ -601,7 +601,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         ])
 
     def prepare_sanctuary(self):
-        sanctuary = SanctuaryCore()
+        sanctuary = _SanctuaryRun()
         sanctuary._frames = FrameSession(self.context, _ControllerActionFailed)
         sanctuary._net_guard = network_recovery._NetGuard(min_interval=2.5)
         return sanctuary
@@ -690,7 +690,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(630, 810)] = lambda: ({"disconnect": True}, True)
         self.transitions[(930, 810)] = lambda: ({"OCR_SanctuaryForestPage": True}, True)
 
-        self.assertTrue(SanctuaryCore().run(self.context, SimpleNamespace(custom_action_param={})))
+        self.assertTrue(_SanctuaryRun().run(self.context, SimpleNamespace(custom_action_param={})))
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(130, 510), call(330, 410), call(630, 810),
             call(130, 510), call(330, 410), call(930, 810),
@@ -709,7 +709,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(130, 510)] = lambda: (main, True)
         self.transitions[(330, 410)] = lambda: (forest, True)
 
-        self.assertTrue(SanctuaryCore().run(self.context, SimpleNamespace(custom_action_param={})))
+        self.assertTrue(_SanctuaryRun().run(self.context, SimpleNamespace(custom_action_param={})))
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(130, 510), call(330, 410),
         ])
@@ -722,7 +722,7 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.transitions[(130, 510)] = lambda: (main, True)
         self.transitions[(330, 410)] = lambda: (forest, True)
 
-        self.assertTrue(SanctuaryCore().run(self.context, SimpleNamespace(custom_action_param={})))
+        self.assertTrue(_SanctuaryRun().run(self.context, SimpleNamespace(custom_action_param={})))
         called_nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
         self.assertNotIn("OCR_SanctuaryRewardPopup", called_nodes)
         self.assertNotIn("OCR_NetSystemErrorPopup", called_nodes)
@@ -732,12 +732,12 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.home = {"Find_DailyHome": True}
         self.screen = self.home
         inbox = {"OCR_DailyMailReady": True, "OCR_DailyMailClaimAll": ((1500, 900, 80, 20), "全部领取")}
-        self.transitions[DailyCollectCore.MAIL_ICON] = lambda: (inbox, True)
+        self.transitions[_DailyCollectRun.MAIL_ICON] = lambda: (inbox, True)
         self.transitions[(1540, 910)] = lambda: ({"disconnect": True}, True)
 
-        self.assertTrue(self.run_daily(DailyCollectCore(), "do_mail"))
+        self.assertTrue(self.run_daily(_DailyCollectRun(), "do_mail"))
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(*DailyCollectCore.MAIL_ICON), call(1540, 910),
+            call(*_DailyCollectRun.MAIL_ICON), call(1540, 910),
         ])
 
     def test_reputation_reentry_rechecks_tabs_after_disconnect(self):
@@ -748,26 +748,26 @@ class BatchTwoSafetyTests(unittest.TestCase):
         first = {**empty, "OCR_DailyReputationClaim": ((1300, 350, 60, 20), "领取")}
         second = {**empty, "tab": 1, "OCR_DailyReputationClaim": ((1300, 450, 60, 20), "领取")}
         entries = iter([first, empty])
-        self.transitions[DailyCollectCore.QUICK_MENU] = lambda: (menu, True)
+        self.transitions[_DailyCollectRun.QUICK_MENU] = lambda: (menu, True)
         self.transitions[(1530, 415)] = lambda: (next(entries), True)
         self.transitions[(1330, 360)] = lambda: ({"disconnect": True}, True)
-        self.transitions[DailyCollectCore.REPUTATION_ICON_TABS[1]] = lambda: (second, True)
+        self.transitions[_DailyCollectRun.REPUTATION_ICON_TABS[1]] = lambda: (second, True)
         self.transitions[(1330, 460)] = lambda: ({**empty, "tab": 1}, True)
-        for index, tab in enumerate(DailyCollectCore.REPUTATION_ICON_TABS[2:], start=2):
+        for index, tab in enumerate(_DailyCollectRun.REPUTATION_ICON_TABS[2:], start=2):
             self.transitions[tab] = lambda index=index: ({**empty, "tab": index}, True)
 
-        with patch.object(DailyCollectCore, "_reputation_panel", side_effect=lambda frame: np.full(
+        with patch.object(_DailyCollectRun, "_reputation_panel", side_effect=lambda frame: np.full(
             (2, 2), 10 * frame.image.get("tab", 0), dtype=np.uint8,
         )):
-            self.assertTrue(self.run_daily(DailyCollectCore(), "do_reputation"))
+            self.assertTrue(self.run_daily(_DailyCollectRun(), "do_reputation"))
         self.assertEqual(self.controller.post_click.call_args_list, [
-            call(*DailyCollectCore.QUICK_MENU), call(1530, 415), call(1330, 360),
-            call(*DailyCollectCore.QUICK_MENU), call(1530, 415), call(85, 285),
+            call(*_DailyCollectRun.QUICK_MENU), call(1530, 415), call(1330, 360),
+            call(*_DailyCollectRun.QUICK_MENU), call(1530, 415), call(85, 285),
             call(1330, 460), call(85, 405), call(85, 520), call(85, 640),
         ])
 
     def test_guild_aid_center_reuses_same_roi_ocr_results(self):
-        guild = GuildCore()
+        guild = _GuildRun()
         guild._frames = FrameSession(self.context, _ControllerActionFailed)
         item_limit = SimpleNamespace(box=(700, 300, 320, 40), text="今日已达到次数上限！")
         item_other = SimpleNamespace(box=(700, 360, 200, 40), text="团员列表")

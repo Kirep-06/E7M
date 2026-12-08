@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.domains.battle_common import BattleOptions, RepeatedBattle
-from agent.actions.labyrinth_shop_action import LabyrinthShop
+from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
 from agent.actions.arena_npc_action import ARENA_NPC_SLOT_X, ARENA_NPC_SLOT_Y, ArenaCore
 from agent.core.weak_net import ActionOutcome, Frame
 
@@ -150,7 +150,7 @@ class AutoBattleGuardTests(unittest.TestCase):
         self.click_box.assert_called_once()
 
     def test_labyrinth_uses_its_off_template_on_existing_frames(self):
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         shop.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
         shop.auto_battle = AutoBattleGuard(cooldown=0.8, stability_box=(1656, 18, 70, 62))
         click = Mock(return_value=ActionOutcome.DISPATCHED)

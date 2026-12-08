@@ -12,6 +12,7 @@ from agent.domains.battle_common import (
     BattleOptions,
     BattleSession,
     BattleStopped,
+    run_battle_action,
     RepeatedBattle,
 )
 
@@ -507,9 +508,8 @@ class SideStoryPreparation:
 class SideStoryCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         session = SideStorySession(context)
-        succeeded = False
-        returned = False
-        try:
+
+        def execute():
             session.check_stopping()
             param = merge_config_attach(
                 context, parse_strict_param(argv.custom_action_param), SIDE_STORY_CONFIG_NODES
@@ -524,19 +524,5 @@ class SideStoryCore(CustomAction):
                     "OCR_SideStoryReturned",
                     retry_prepare_nodes=("OCR_SideStoryQuickBattle",),
                 )
-            succeeded = True
-        except BattleStopped as error:
-            print(f"[SideStory] {error}")
-            succeeded = True
-        except (BattleError, ValueError) as error:
-            print(f"[SideStory] {error}")
-        finally:
-            session.reset_transition()
-            if session.can_return_home:
-                try:
-                    returned = session.return_home()
-                except BattleError as error:
-                    print(f"[SideStory] 返回主页失败：{error}")
-                if not returned:
-                    print("[SideStory] 收尾时未能确认主页")
-        return succeeded and returned and not context.tasker.stopping
+
+        return run_battle_action(session, "SideStory", execute, before_home=session.reset_transition, log_when_stopping=True)

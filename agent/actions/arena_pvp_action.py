@@ -8,7 +8,7 @@ from agent.core.config import bool_param, int_param, merge_config_attach, valida
 from agent.core.agent_common import KEY_BACK, parse_strict_param
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.domains.battle_common import (
-    BattleError, BattleReturnedHome, BattleSession, BattleStopped,
+    BattleError, BattleReturnedHome, BattleSession, BattleStopped, run_battle_action,
 )
 from agent.core.weak_net import ActionOutcome, RecoveryStatus
 
@@ -521,22 +521,8 @@ class ArenaPvpCore(CustomAction):
             return False
 
         session = ArenaPvpSession(context, options)
-        succeeded = False
-        returned = False
-        try:
-            session.play()
-            succeeded = True
-        except BattleStopped as error:
-            print(f"[ArenaPvp] {error}")
-            succeeded = True
-        except BattleError as error:
-            print(f"[ArenaPvp] {error}")
-        finally:
-            if not context.tasker.stopping:
-                try:
-                    returned = session.home_confirmed or session.return_home()
-                except BattleError as error:
-                    print(f"[ArenaPvp] 返回主页失败：{error}")
-                if not returned:
-                    print("[ArenaPvp] 收尾时未能确认主页")
-        return succeeded and returned and not context.tasker.stopping
+        return run_battle_action(
+            session, "ArenaPvp", session.play, errors=(BattleError,),
+            fallback_home_policy=lambda: not context.tasker.stopping, log_when_stopping=True,
+            return_home=lambda: session.home_confirmed or session.return_home(),
+        )

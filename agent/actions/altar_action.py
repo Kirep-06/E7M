@@ -10,8 +10,8 @@ from agent.domains.battle_common import (
     BattleError,
     BattleOptions,
     BattleSession,
-    BattleStopped,
     RepeatedBattle,
+    run_battle_action,
 )
 
 
@@ -250,8 +250,7 @@ class AltarPreparation:
                     if self.ui.recognize("OCR_AltarQuickBattle", image) and now >= next_toggle:
                         if toggles >= 2:
                             raise BattleError("未能从快速战斗切换到普通战斗")
-                        point = (1855, 975, 0, 0)
-                        if self.ui.sent(self.ui.screen.dispatch_box(image, point, max_age=None)):
+                        if self.ui._switch_to_normal_battle(image):
                             toggles += 1
                             next_toggle = self.ui.clock() + 2
                     continue
@@ -329,9 +328,8 @@ class AltarPreparation:
 class AltarCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         session = AltarSession(context)
-        succeeded = False
-        returned = False
-        try:
+
+        def execute():
             session.check_stopping()
             param = merge_config_attach(
                 context, parse_strict_param(argv.custom_action_param), ALTAR_CONFIG_NODES
@@ -357,18 +355,5 @@ class AltarCore(CustomAction):
                     retry_prepare_nodes=("OCR_AltarQuickBattle",),
                     reverify_start=preparation.on_target_preparation,
                 )
-            succeeded = True
-        except BattleStopped as error:
-            print(f"[Altar] {error}")
-            succeeded = True
-        except (BattleError, ValueError) as error:
-            print(f"[Altar] {error}")
-        finally:
-            if session.can_return_home:
-                try:
-                    returned = session.return_home()
-                except BattleError as error:
-                    print(f"[Altar] 返回主页失败：{error}")
-                if not returned and not context.tasker.stopping:
-                    print("[Altar] 收尾时未能确认主页")
-        return succeeded and returned and not context.tasker.stopping
+
+        return run_battle_action(session, "Altar", execute)

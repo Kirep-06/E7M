@@ -7,8 +7,10 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.action_lifecycle import run_session_action
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
-from agent.core.network_recovery import _NeedReenterHome, _NetGuard, _NetRecoveryFailed
+from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.polling import abort_from_home, recover_after_miss
 from agent.core.weak_net import ActionOutcome, FrameSession, FrameView, MotionSettler, crop_thumb
 
 POLL_INTERVAL = 0.12
@@ -78,9 +80,11 @@ class _ShopFrame(FrameView):
     def list_image(self):
         return crop_thumb(self.image, (460, 220, 1440, 750), (144, 75))
 
-def _frames(screen, timeout):
-    for frame in screen.poll_frames(timeout, POLL_INTERVAL, check_stop_after_capture=True):
+def _frames(screen, timeout, *, can_recover=None):
+    for frame in screen.poll_frames(timeout, POLL_INTERVAL, check_stop_after_capture=True, can_recover=can_recover):
         yield _ShopFrame(screen, frame)
+    if screen.take_home():
+        raise _NeedReenterHome()
 
 def _card(frame, name, row, limit, price_limit=None):
     # 售罄商品移到列表末尾，可能换行。
@@ -122,11 +126,11 @@ class _DailyShopRun:
     def __init__(self, context):
         self.context = context
         self.screen = FrameSession(context, _ControllerActionFailed, cache_misses=True)
-        self.net_guard = _NetGuard()
+        self.net_guard = self.screen.net
         self.awaiting_result = False
 
     def run(self, params):
-        try:
+        def execute():
             completed = self._shop(params)
             if self.awaiting_result or self.context.tasker.stopping:
                 return False
@@ -134,12 +138,21 @@ class _DailyShopRun:
             if not home and not self.context.tasker.stopping:
                 print("[DailyShop] 未能确认已返回大厅")
             return completed and home and not self.context.tasker.stopping
-        except (_ControllerActionFailed, _NeedReenterHome, _NetRecoveryFailed) as exc:
-            print(f"[DailyShop] 动作或网络恢复失败：{exc}")
-            return False
+
+        return run_session_action(
+            execute, errors=(_ControllerActionFailed, _NeedReenterHome, _NetRecoveryFailed),
+            on_error=lambda exc: print(f"[DailyShop] 动作或网络恢复失败：{exc}"),
+        )
+
+    def _poll(self, timeout):
+        return _frames(self.screen, timeout, can_recover=lambda: not self.awaiting_result)
+
     def _recover(self, frame):
-        if not self.awaiting_result and not self.context.tasker.stopping:
-            return self.screen.recover(frame.frame, self.net_guard.check_or_raise)
+        return recover_after_miss(
+            self.screen, frame.frame, elapsed=0, miss_threshold=0,
+            can_recover=lambda: not self.awaiting_result, on_returned_home=abort_from_home,
+        )
+
     def _shop(self, params):
         for label, section, tab_label, tab, currency, items in SHOP_SECTIONS:
             if self.context.tasker.stopping:
@@ -165,7 +178,7 @@ class _DailyShopRun:
         targets = (("Section", section), ("Tab", tab_label))
         clicks = [0, 0]
         last_click_at = float("-inf")
-        for frame in _frames(self.screen, 4.0):
+        for frame in self._poll(4.0):
             if frame.active(tab):
                 self.net_guard.mark_progress()
                 return frame
@@ -196,7 +209,7 @@ class _DailyShopRun:
     def _find_card(self, frame, tab, name, row, limit, price_limit=None, *, deadline=float("inf")):
         # 先等当前页稳定，再向右翻页查找售罄商品。
         first = (frame,) if self.screen.is_current(frame.frame) else ()
-        for frame in chain(first, _frames(self.screen, min(0.65, deadline - time.monotonic()))):
+        for frame in chain(first, self._poll(min(0.65, deadline - time.monotonic()))):
             if self.context.tasker.stopping or not frame.active(tab):
                 self._recover(frame)
                 return None, None, 0
@@ -223,7 +236,7 @@ class _DailyShopRun:
         if not self.screen.swipe(frame.frame, start, 684, end, 684, 450):
             raise _ControllerActionFailed("商店滑动未确认发送成功")
         settler = MotionSettler(1.0, 0.36)
-        for current in _frames(self.screen, timeout):
+        for current in self._poll(timeout):
             if not current.active(tab):
                 settler.reset()
                 if self._recover(current):
@@ -241,7 +254,7 @@ class _DailyShopRun:
             frame = self._scroll(frame, tab, reverse=True)
             if frame is None:
                 # 列表已到左端时反向滑动没有位移，重新确认当前标签再查下一件。
-                return next((fresh for fresh in _frames(self.screen, 1.2)
+                return next((fresh for fresh in self._poll(1.2)
                              if fresh.active(tab) and not fresh.purchase_dialog
                              and fresh.cancel is None and not fresh.network_popup
                              and not fresh.visible("OCR_DailyShopRewardTitle")), None)
@@ -261,7 +274,7 @@ class _DailyShopRun:
             return self._claim_free(current, box, tab, row, limit, pages, rewind)
         balance = current.balance(currency)
         if balance is None:
-            for fresh in _frames(self.screen, 1.2):
+            for fresh in self._poll(1.2):
                 if not fresh.active(tab):
                     if self._recover(fresh):
                         return None
@@ -288,7 +301,7 @@ class _DailyShopRun:
         entry = self.screen.dispatch_box(current.frame, box, refresh=True, reverify=reverify)
         if entry is ActionOutcome.DEFERRED:
             # 尚未发出输入。换帧核对滚动后的卡片，允许商品在此期间变为售罄。
-            for fresh in _frames(self.screen, 3.0):
+            for fresh in self._poll(3.0):
                 if not fresh.active(tab) or fresh.purchase_dialog or fresh.cancel is not None or fresh.network_popup:
                     continue
                 if fresh.visible("OCR_DailyShopRewardTitle"):
@@ -443,7 +456,7 @@ class _DailyShopRun:
         missing_since = None
         last_net_check = float("-inf")
         retry_after = time.monotonic() + 2.5
-        for frame in _frames(self.screen, 8):
+        for frame in self._poll(8):
             now = frame.frame.captured_at
             if not frame.purchase_dialog:
                 if self._close_notice(frame):
@@ -490,7 +503,7 @@ class _DailyShopRun:
     def _wait_free_result(self, tab, row, limit):
         confirmed = False
         deadline = time.monotonic() + 8.0
-        for frame in _frames(self.screen, 8.0):
+        for frame in self._poll(8.0):
             if frame.purchase_dialog:
                 if not confirmed:
                     confirm = self._recheck_purchase(frame.frame, DAILY_FREE, 1)
@@ -517,7 +530,7 @@ class _DailyShopRun:
                 return None
 
     def _wait_paid_result(self, tab, currency, expected):
-        for frame in _frames(self.screen, 8.0):
+        for frame in self._poll(8.0):
             if frame.purchase_dialog or self._close_reward(frame):
                 continue
             if frame.active(tab) and (expected is None or frame.balance(currency) == expected):
@@ -528,7 +541,7 @@ class _DailyShopRun:
     def _back_to_home(self):
         back_clicks = 0
         last_back_at = float("-inf")
-        for frame in _frames(self.screen, 8.0):
+        for frame in self._poll(8.0):
             if back_clicks and frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
                 return True
             if frame.back is not None and frame.visible("DailyShopRun"):

@@ -5,6 +5,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.action_lifecycle import run_session_action
 from agent.domains.battle_common import BattleError, recover_battle_network
 from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
 from agent.core.config import int_param
@@ -122,13 +123,18 @@ def _parse_remaining_count(frame: _Frame) -> int | None:
 
 @AgentServer.custom_action("world_boss_core")
 class WorldBossCore(CustomAction):
+    def run(self, context, argv):
+        return _WorldBossRun().run(context, argv)
+
+
+class _WorldBossRun:
     """按游戏内剩余次数挑战世界首领，处理奖励后返回主页。"""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         if context.tasker.stopping:
             return False
-        succeeded = controller_failed = False
-        try:
+
+        def execute():
             options = _parse_param(argv.custom_action_param)
             try:
                 max_battles = int_param(options.get("max_battles", 2), "max_battles", 1,
@@ -137,16 +143,19 @@ class WorldBossCore(CustomAction):
                 print("[世界首领] 挑战上限必须为 1 或 2")
                 return False
             net = _NetGuard()
-            succeeded = (self._run_daily(context, max_battles, net=net)
-                         and self._back_to_home(context, net=net) and not context.tasker.stopping)
-            return succeeded
-        except (RuntimeError, _NetRecoveryFailed) as error:
-            controller_failed = isinstance(error, (_ControllerActionFailed, _NetRecoveryFailed, BattleError))
-            print(f"[世界首领] {error}")
-            return False
-        finally:
-            if not succeeded and not controller_failed and not context.tasker.stopping:
+            return (self._run_daily(context, max_battles, net=net)
+                    and self._back_to_home(context, net=net) and not context.tasker.stopping)
+
+        def fallback_home(succeeded, error):
+            if (not succeeded and not context.tasker.stopping
+                    and not isinstance(error, (_ControllerActionFailed, _NetRecoveryFailed, BattleError))):
                 safe_return_home(context, blocked_nodes=("NetWaitBanner",))
+            return True
+
+        return run_session_action(
+            execute, errors=(RuntimeError, _NetRecoveryFailed), on_error=lambda exc: print(f"[世界首领] {exc}"),
+            fallback_home_policy=fallback_home,
+        )
 
     def _run_daily(self, context: Context, max_battles: int, *, net=None) -> bool:
         phase = "init"

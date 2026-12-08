@@ -10,11 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.core.agent_common import _ControllerActionFailed
 from agent.actions.arena_npc_action import ArenaCore
-from agent.actions.daily_collect_action import DailyCollectCore
-from agent.actions.guild_action import GuildCore
+from agent.actions.daily_collect_action import _DailyCollectRun
+from agent.actions.guild_action import _GuildRun
 from agent.actions.pet_daily_action import _PetDailyRun
-from agent.actions.sanctuary_action import SanctuaryCore
-from agent.actions.world_boss_action import WorldBossCore
+from agent.actions.sanctuary_action import _SanctuaryRun
+from agent.actions.world_boss_action import _WorldBossRun
 
 
 class NavigationHomeIsolationTests(unittest.TestCase):
@@ -130,7 +130,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
                 self.assertEqual(wait.call_count, int(not stopping))
 
     def test_guild_entry_failure_keeps_false_after_recovery(self):
-        guild = GuildCore()
+        guild = _GuildRun()
         with (
             patch.object(guild, "_enter_guild", return_value=False),
             patch.object(guild, "_cleanup_failed_entry", return_value=False),
@@ -141,7 +141,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
 
     def test_successful_guild_handoff_keeps_the_guild_open(self):
         self.argv.custom_action_param = {"do_aid": False, "do_weekly_task": False, "back_to_home": False}
-        guild = GuildCore()
+        guild = _GuildRun()
         with (
             patch.object(guild, "_enter_guild", return_value=True),
             patch.object(guild, "_check_in"),
@@ -153,7 +153,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         recover.assert_not_called()
 
     def test_world_boss_runtime_error_keeps_false_after_recovery(self):
-        boss = WorldBossCore()
+        boss = _WorldBossRun()
         with (
             patch.object(boss, "_run_daily", side_effect=RuntimeError("结算失败")),
             patch("agent.actions.world_boss_action.safe_return_home", return_value=True) as recover,
@@ -163,7 +163,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         recover.assert_called_once_with(self.context, blocked_nodes=("NetWaitBanner",))
 
     def test_sanctuary_navigation_failure_attempts_recovery(self):
-        sanctuary = SanctuaryCore()
+        sanctuary = _SanctuaryRun()
         with (
             patch.object(sanctuary, "_enter_sanctuary", return_value=None),
             patch("agent.actions.sanctuary_action.safe_return_home", return_value=True) as recover,
@@ -173,7 +173,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
         recover.assert_called_once_with(self.context)
 
     def test_daily_collect_keeps_original_exception_after_recovery(self):
-        collect = DailyCollectCore()
+        collect = _DailyCollectRun()
         error = ValueError("收取数据无效")
         with (
             patch.object(collect, "_free_summon", side_effect=error),

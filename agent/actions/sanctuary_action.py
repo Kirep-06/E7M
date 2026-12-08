@@ -6,13 +6,20 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from agent.core.action_lifecycle import run_session_action
 from agent.core.navigation import is_at_home
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, _sent, safe_return_home
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.polling import recover_after_miss, reenter_from_home
 
 
 @AgentServer.custom_action("sanctuary_core")
 class SanctuaryCore(CustomAction):
+    def run(self, context, argv):
+        return _SanctuaryRun().run(context, argv)
+
+
+class _SanctuaryRun:
     """收取精灵之森已完成的资源。"""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
@@ -21,9 +28,8 @@ class SanctuaryCore(CustomAction):
 
         self._frames = FrameSession(context, _ControllerActionFailed)
         self._net_guard = self._frames.net
-        succeeded = controller_failed = False
 
-        try:
+        def execute():
             while True:
                 if context.tasker.stopping:
                     return False
@@ -56,18 +62,22 @@ class SanctuaryCore(CustomAction):
                     self._net_guard.require_budget()
                     print("[Sanctuary] 断线重连已回大厅，重新进入圣域，检查可收取资源")
                     continue
-        except (_NetRecoveryFailed, _ControllerActionFailed) as exc:
-            controller_failed = isinstance(exc, _ControllerActionFailed)
-            print(f"[Sanctuary] 页面恢复或操作失败：{exc}")
-            return False
-        finally:
-            if not succeeded and not controller_failed and not context.tasker.stopping:
+
+        def fallback_home(succeeded, error):
+            if not succeeded and not isinstance(error, _ControllerActionFailed) and not context.tasker.stopping:
                 safe_return_home(context)
-            if getattr(self, "_frames", None) is not None:
-                self._frames.clear()
-            self._frames = None
-            self._net_guard = None
+            return True
+
+        def cleanup():
+            self._frames.clear()
+            self._frames = self._net_guard = None
             gc.collect()
+
+        return run_session_action(
+            execute, errors=(_NetRecoveryFailed, _ControllerActionFailed),
+            on_error=lambda exc: print(f"[Sanctuary] 页面恢复或操作失败：{exc}"),
+            fallback_home_policy=fallback_home, cleanup=cleanup,
+        )
 
     def _enter_sanctuary(self, context: Context):
         deadline = time.monotonic() + 15
@@ -91,8 +101,9 @@ class SanctuaryCore(CustomAction):
                 else:
                     if missing_since is None:
                         missing_since = frame.captured_at
-                    elif frame.captured_at - missing_since >= 3.0 and self._frames.recover(
-                        frame, self._net_guard.check_or_raise, expected_node="OCR_SanctuaryMain"
+                    elif recover_after_miss(
+                        self._frames, frame, elapsed=frame.captured_at - missing_since, miss_threshold=3.0,
+                        can_recover=lambda: True, on_returned_home=reenter_from_home, expected_node="OCR_SanctuaryMain",
                     ):
                         missing_since = None
                         continue
@@ -109,8 +120,9 @@ class SanctuaryCore(CustomAction):
             else:
                 if missing_since is None:
                     missing_since = frame.captured_at
-                elif frame.captured_at - missing_since >= 1.5 and self._frames.recover(
-                    frame, self._net_guard.check_or_raise, expected_node="OCR_SanctuaryMain"
+                elif recover_after_miss(
+                    self._frames, frame, elapsed=frame.captured_at - missing_since, miss_threshold=1.5,
+                    can_recover=lambda: True, on_returned_home=reenter_from_home, expected_node="OCR_SanctuaryMain",
                 ):
                     missing_since = None
                     continue
@@ -154,8 +166,9 @@ class SanctuaryCore(CustomAction):
             else:
                 if missing_since is None:
                     missing_since = frame.captured_at
-                elif frame.captured_at - missing_since >= 1.5 and self._frames.recover(
-                    frame, self._net_guard.check_or_raise, expected_node=page
+                elif recover_after_miss(
+                    self._frames, frame, elapsed=frame.captured_at - missing_since, miss_threshold=1.5,
+                    can_recover=lambda: True, on_returned_home=reenter_from_home, expected_node=page,
                 ):
                     missing_since = None
                     continue
@@ -214,8 +227,9 @@ class SanctuaryCore(CustomAction):
                     continue
                 if missing_since is None:
                     missing_since = frame.captured_at
-                elif frame.captured_at - missing_since >= 1.2 and self._frames.recover(
-                    frame, self._net_guard.check_or_raise, expected_node=page
+                elif recover_after_miss(
+                    self._frames, frame, elapsed=frame.captured_at - missing_since, miss_threshold=1.2,
+                    can_recover=lambda: True, on_returned_home=reenter_from_home, expected_node=page,
                 ):
                     missing_since = None
                     continue
@@ -294,8 +308,9 @@ class SanctuaryCore(CustomAction):
             else:
                 if missing_since is None:
                     missing_since = frame.captured_at
-                elif frame.captured_at - missing_since >= 2.0 and self._frames.recover(
-                    frame, self._net_guard.check_or_raise, expected_node=target
+                elif recover_after_miss(
+                    self._frames, frame, elapsed=frame.captured_at - missing_since, miss_threshold=2.0,
+                    can_recover=lambda: True, on_returned_home=reenter_from_home, expected_node=target,
                 ):
                     missing_since = None
                     continue

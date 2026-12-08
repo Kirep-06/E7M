@@ -7,7 +7,7 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agent.actions.labyrinth_shop_action import Frame, LabyrinthShop
+from agent.actions.labyrinth_shop_action import Frame, _LabyrinthShopRun
 from agent.core.network_recovery import NET_OK
 from agent.core.weak_net import ActionOutcome, FrameSession
 
@@ -48,7 +48,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         self.assertEqual(recognize.call_count, 6)
 
     def test_teleport_waits_for_room_change_then_uses_first_landing_arrow(self):
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         shop.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False, controller=Mock()))
         shop.entered = shop.teleport_armed = True
         shop.blocked = None
@@ -105,7 +105,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
             nodes.remove(blocker)
 
     def test_purchase_confirm_requires_gold_and_exact_footer_price_without_unrelated_popups(self):
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         for gold, footer, warning, allowed in (
             (True, '1,200', False, True), (False, '1,200', False, False),
             (True, '12,000', False, False), (True, '1,200', True, False),
@@ -130,16 +130,17 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         f = Mock()
         f.buy_title.return_value = f.dialog_cancel.return_value = None
         f.balance.return_value = 999
-        self.assertIsNone(LabyrinthShop()._purchase_row(f, '目标商品', 200, 1000, (1740, 730, 80, 40)))
+        self.assertIsNone(_LabyrinthShopRun()._purchase_row(f, '目标商品', 200, 1000, (1740, 730, 80, 40)))
         f.box.assert_not_called()
 
     def test_network_body_checks_are_ten_seconds_apart(self):
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         shop.context = Mock()
         shop.awaiting_purchase = False
         shop.net_guard = Mock()
         shop.last_net_check = shop.last_net_body_check = 100.0
         f = Mock()
+        f.screen.context.tasker.stopping = False
         with patch('agent.actions.labyrinth_shop_action.time.monotonic', side_effect=[102, 103, 110, 118, 120]), patch.object(
             shop.net_guard, 'check', return_value=NET_OK
         ) as recover:
@@ -153,7 +154,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
             (800, False, False, False), (801, True, True, False),
         ):
             with self.subTest(after=after, sold=sold, warning=warning):
-                shop = LabyrinthShop()
+                shop = _LabyrinthShopRun()
                 shop.context = Mock()
                 shop.context.tasker.stopping = False
                 shop.blocked = None
@@ -192,7 +193,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
                     result.words.assert_not_called()
 
     def test_timeout_checks_last_image_after_failed_capture_invalidates_frame(self):
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         shop.context = Mock()
         shop.context.tasker.stopping = False
         shop.blocked = None

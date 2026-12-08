@@ -12,6 +12,7 @@ from agent.domains.battle_common import (
     BattleSession,
     BattleStopped,
     RepeatedBattle,
+    run_battle_action,
 )
 
 
@@ -116,8 +117,7 @@ class HuntPreparation:
                         return image
                     if self.ui.recognize("OCR_HuntQuickBattleButton", image):
                         if toggle_clicks < 2 and now - toggle_click_at >= 2.0:
-                            point = (1855, 975, 0, 0)
-                            if self.ui.sent(self.ui.screen.dispatch_box(image, point, max_age=None)):
+                            if self.ui._switch_to_normal_battle(image):
                                 toggle_clicks += 1
                                 toggle_click_at = self.ui.clock()
                                 self.ui.sleep(0.8)
@@ -169,15 +169,13 @@ class HuntPreparation:
 class HuntCore(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         session = BattleSession(context)
-        succeeded = False
-        returned = False
-        try:
+        def execute():
             session.check_stopping()
             param = merge_config_attach(
                 context, parse_strict_param(argv.custom_action_param), HUNT_CONFIG_NODES
             )
             if bool_param(param.get("return_only", False), "return_only"):
-                succeeded = True
+                return
             else:
                 hunt_type = str(param.get("hunt_type", "wyvern")).strip().lower()
                 if hunt_type not in HUNT_NAMES:
@@ -197,18 +195,5 @@ class HuntCore(CustomAction):
                     retry_prepare_nodes=("OCR_HuntQuickBattleButton",),
                     reverify_start=preparation.on_target_preparation,
                 )
-                succeeded = True
-        except BattleStopped as error:
-            print(f"[Hunt] {error}")
-            succeeded = True
-        except (BattleError, ValueError) as error:
-            print(f"[Hunt] {error}")
-        finally:
-            if session.can_return_home:
-                try:
-                    returned = session.return_home()
-                except BattleError as error:
-                    print(f"[Hunt] 返回主页失败：{error}")
-                if not returned:
-                    print("[Hunt] 收尾时未能确认主页")
-        return succeeded and returned and not context.tasker.stopping
+
+        return run_battle_action(session, "Hunt", execute, log_when_stopping=True)

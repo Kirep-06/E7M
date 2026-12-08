@@ -220,7 +220,7 @@ class Batch3BTests(unittest.TestCase):
                 self.advance(0.8)
             return None if frame.frame.image == "home" else box
 
-        def back_frames(*args):
+        def back_frames(*args, **kwargs):
             for timestamp, page in ((100, "shop"), (101.1, "early"), (102, "shop"), (103, "home")):
                 self.now = timestamp
                 self.image = page
@@ -572,9 +572,9 @@ class Batch3BTests(unittest.TestCase):
         home.assert_not_called()
 
     def test_labyrinth_unconfirmed_purchase_keeps_pending_and_skips_cleanup(self):
-        from agent.actions.labyrinth_shop_action import LabyrinthShop
+        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
 
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         dialog = Mock()
         dialog.buy_title.return_value = (800, 255, 100, 30)
         dialog.dialog_cancel.return_value = (570, 732, 300, 76)
@@ -913,12 +913,12 @@ class Batch3BTests(unittest.TestCase):
                 self.assertEqual(self.controller.post_press_key.call_args_list, [call(KEY_BACK)] * expected_presses)
 
     def test_labyrinth_purchase_rejects_wrong_item_or_substring_price(self):
-        from agent.actions.labyrinth_shop_action import LabyrinthShop
+        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
 
         for words in (["其他商品", "100"], ["目标商品", "10000"], ["目标商品"]):
             with self.subTest(words=words):
                 self.controller.post_click.reset_mock()
-                shop = LabyrinthShop()
+                shop = _LabyrinthShopRun()
                 shop.context = self.context
                 shop.blocked = None
                 shop.awaiting_purchase = False
@@ -939,9 +939,9 @@ class Batch3BTests(unittest.TestCase):
                 self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
 
     def test_labyrinth_retry_waits_for_frame_captured_after_cooldown(self):
-        from agent.actions.labyrinth_shop_action import LabyrinthShop
+        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
 
-        run = LabyrinthShop()
+        run = _LabyrinthShopRun()
         run.context = self.context
         run.awaiting_purchase = False
         run.blocked = None
@@ -976,9 +976,9 @@ class Batch3BTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
 
     def test_labyrinth_lingering_start_and_stale_transition_cannot_relaunch(self):
-        from agent.actions.labyrinth_shop_action import LabyrinthShop
+        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
 
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         shop.context = self.context
         shop.entered = shop.done = shop.limit = False
         shop.blocked = None
@@ -1000,9 +1000,9 @@ class Batch3BTests(unittest.TestCase):
         self.controller.post_click.assert_called_once_with(20, 20)
 
     def test_labyrinth_failed_start_click_does_not_mark_entered(self):
-        from agent.actions.labyrinth_shop_action import LabyrinthShop
+        from agent.actions.labyrinth_shop_action import _LabyrinthShopRun
 
-        shop = LabyrinthShop()
+        shop = _LabyrinthShopRun()
         shop.context = self.context
         shop.blocked = None
         shop.entered = shop.done = shop.limit = shop.teleported = shop.teleport_armed = False

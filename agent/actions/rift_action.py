@@ -13,6 +13,7 @@ from agent.domains.battle_common import (
     BattleSession,
     BattleStopped,
     RepeatedBattle,
+    run_battle_action,
 )
 from agent.core.weak_net import ActionOutcome, OperationStatus
 
@@ -262,12 +263,7 @@ class RiftRepeatedBattle(RepeatedBattle):
                 raise RiftPowerWarningError("敌方战斗力过高（触发战斗指南警告），终止异界之隙任务")
 
             if not settlement_seen and self.ui.recognize("OCR_BattleBagFull", image):
-                self._launch_blocked(image, "背包已满")
-                dismissed = not bag_dismissed and self._close_round_popup(
-                    image, "OCR_BattleBagFull", "OCR_BattleBagDismiss",
-                )
-                if self.options.stop_on_full_bag or not dismissed:
-                    raise BattleStopped("装备或英雄背包已满")
+                self._handle_full_bag(image, bag_dismissed)
                 bag_dismissed = True
                 pending_launch = not in_battle
                 launch_candidate = None
@@ -275,11 +271,7 @@ class RiftRepeatedBattle(RepeatedBattle):
                 continue
 
             if not settlement_seen and self.ui.recognize("OCR_BattleStaminaPopup", image):
-                before_stamina = self._launch_blocked(image, "资源不足")
-                if in_battle or refilled or self.options.refill_mode == "none":
-                    self._close_round_popup(image, "OCR_BattleStaminaPopup", "OCR_BattlePopupCancel")
-                    raise BattleStopped("行动力或光谱核心不足，停止连刷")
-                entered_battle = self._refill(image, launch_node, before_stamina)
+                entered_battle = self._handle_stamina_popup(image, launch_node, in_battle, refilled)
                 if entered_battle is None:
                     continue
                 refilled = True
@@ -433,32 +425,16 @@ class RiftCore(CustomAction):
             print(f"[Rift] {error}")
             return False
 
-        succeeded = False
-        returned = False
-        try:
+        def execute():
             if not return_only:
                 preparation = RiftPreparation(session, difficulty)
                 print(f"[Rift] 开始异界之隙连刷（{difficulty}），最多 {options.max_runs} 场")
                 RiftRepeatedBattle(session, options).run(
                     preparation.prepare, "OCR_RiftTeamStart", "OCR_RiftReturned"
                 )
-            succeeded = True
-        except BattleStopped as error:
-            print(f"[Rift] {error}")
-            succeeded = True
-        except RiftPowerWarningError as error:
-            print(f"[Rift] {error}")
-            if hasattr(context, "override_pipeline"):
-                context.override_pipeline({"RiftRun": {"on_error": ["RiftPowerInsufficientFailed"]}})
-        except BattleError as error:
-            print(f"[Rift] {error}")
-        finally:
-            if session.can_return_home:
-                try:
-                    returned = session.return_home()
-                except BattleError as error:
-                    print(f"[Rift] 返回主页失败：{error}")
-                if not returned and not context.tasker.stopping:
-                    print("[Rift] 收尾时未能确认主页")
 
-        return succeeded and returned and not context.tasker.stopping
+        def on_error(error):
+            if isinstance(error, RiftPowerWarningError) and hasattr(context, "override_pipeline"):
+                context.override_pipeline({"RiftRun": {"on_error": ["RiftPowerInsufficientFailed"]}})
+
+        return run_battle_action(session, "Rift", execute, on_error=on_error, errors=(BattleError,))

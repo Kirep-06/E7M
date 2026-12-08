@@ -7,9 +7,11 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
 from agent.domains.auto_battle import AutoBattleGuard
+from agent.core.action_lifecycle import run_session_action
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
 from agent.core.navigation import is_at_home
-from agent.core.network_recovery import NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetGuard, _NetRecoveryFailed
+from agent.core.network_recovery import NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NeedReenterHome, _NetRecoveryFailed
+from agent.core.polling import abort_from_home, recover_after_miss
 from agent.core.config import int_param
 from agent.core.click_budget import ClickBudget
 from agent.core.weak_net import ActionOutcome, FrameSession, FrameView
@@ -70,9 +72,12 @@ class Frame(FrameView):
 
 
 def frames(shop, seconds, interval=0.08):
-    screen = FrameSession(shop.context, _ControllerActionFailed, net=shop.net_guard)
-    for frame in screen.poll_frames(seconds, interval):
+    screen = shop.screen
+    for frame in screen.poll_frames(seconds, interval, can_recover=lambda: not shop.awaiting_purchase):
         yield Frame(screen, frame)
+    if screen.take_home():
+        shop.entered = False
+        raise _NetRecoveryFailed("网络恢复后已回到大厅，迷宫流程中断")
 
 
 def click(view, box):
@@ -83,6 +88,11 @@ def click(view, box):
 
 @AgentServer.custom_action('labyrinth_shop_core')
 class LabyrinthShop(CustomAction):
+    def run(self, context, argv):
+        return _LabyrinthShopRun().run(context, argv)
+
+
+class _LabyrinthShopRun:
     def run(self, context, argv):
         self.context = context
         self.params = _parse_param(argv.custom_action_param)
@@ -97,36 +107,43 @@ class LabyrinthShop(CustomAction):
         self.last_net_check = 0.0
         self.last_net_body_check = time.monotonic()
         self.count = self.scrolls = self.drags = self.walks = 0
-        self.net_guard = _NetGuard()
+        self.screen = FrameSession(context, _ControllerActionFailed)
+        self.net_guard = self.screen.net
         try:
             self.max_purchases = int_param(self.params.get('max_purchases', 0), 'max_purchases', 0, allow_string=False)
         except ValueError:
             self.blocked = 'max_purchases 参数无效'
-        try:
+
+        def execute():
             if not self.blocked and self.select_region():
                 self.explore()
-        except (_ControllerActionFailed, _NetRecoveryFailed) as error:
-            self.fail(str(error))
-        finally:
+            return not self.blocked and (self.done or self.limit)
+
+        def fallback_home(succeeded, error):
             if self.awaiting_purchase:
-                home = False
-            else:
-                try:
-                    home = self.exit_home()
-                except (_ControllerActionFailed, _NetRecoveryFailed) as error:
-                    self.fail(str(error))
-                    home = False
-            self.pre_teleport_crop = None
-            self.auto_battle = None
-            self.context = None
+                return False
+            try:
+                return self.exit_home()
+            except (_ControllerActionFailed, _NetRecoveryFailed) as exc:
+                self.fail(str(exc))
+                return False
+
+        def cleanup():
+            self.screen.clear()
+            self.pre_teleport_crop = self.auto_battle = self.context = self.screen = self.net_guard = None
             gc.collect()
+
+        completed = run_session_action(
+            execute, errors=(_ControllerActionFailed, _NetRecoveryFailed),
+            on_error=lambda exc: self.fail(str(exc)), fallback_home_policy=fallback_home, cleanup=cleanup,
+        )
         if self.blocked:
             print('[LabyrinthShop] ' + self.blocked)
         elif self.limit:
             print(f'[LabyrinthShop] 已达本次购买上限（{self.count} 件），安全退出')
         else:
             print(f'[LabyrinthShop] 迷宫商店巡检完成，共购买 {self.count} 件')
-        return bool(home and not context.tasker.stopping and not self.blocked and (self.done or self.limit))
+        return bool(completed and not context.tasker.stopping and not self.blocked)
 
     def fail(self, message):
         if not self.blocked:
@@ -134,11 +151,25 @@ class LabyrinthShop(CustomAction):
 
     def _handle_network_popup(self, f):
         """零正常热路径开销的网络弹窗兜底：仅在主态失配且距上次探测 >= 1.5s 时调用；超限即明确失败停止。"""
-        if self.awaiting_purchase:
-            return None
         now = time.monotonic()
-        if now - self.last_net_check < 1.5:
-            return None
+
+        def on_returned_home(error):
+            self.entered = False
+            return abort_from_home(error)
+
+        try:
+            if recover_after_miss(
+                f.screen, f, elapsed=now - self.last_net_check, miss_threshold=1.5,
+                can_recover=lambda: not self.awaiting_purchase, on_returned_home=on_returned_home,
+                probe=lambda frame: self._probe_network_popup(frame, now),
+            ):
+                return 'handled'
+        except _NetRecoveryFailed as error:
+            self.fail(str(error))
+            return 'limit'
+        return None
+
+    def _probe_network_popup(self, f, now):
         self.last_net_check = now
         try:
             full_body = now - self.last_net_body_check >= 10.0
@@ -147,20 +178,16 @@ class LabyrinthShop(CustomAction):
             status = self.net_guard.check(self.context, f.image, force=True, blocked=False,
                                           full_body=full_body, check_title=True)
         except (RuntimeError, _NetRecoveryFailed) as error:
-            self.fail(f'网络恢复动作失败：{error}')
-            return 'limit'
+            raise _NetRecoveryFailed(f'网络恢复动作失败：{error}') from error
         if status == NET_OK:
-            return None
+            return False
         f.screen.invalidate()
         self.auto_battle.interrupt()
         if status == NET_RECOVERED_INPLACE:
-            return 'handled'
+            return True
         if status == NET_RECOVERED_HOME:
-            self.entered = False
-            self.fail('网络恢复后已回到大厅，迷宫流程中断')
-        else:
-            self.fail('网络恢复失败')
-        return 'limit'
+            raise _NeedReenterHome('网络恢复后已回到大厅，迷宫流程中断')
+        raise _NetRecoveryFailed('网络恢复失败')
 
     def select_region(self):
         region = ClickBudget(3, 1.1)
