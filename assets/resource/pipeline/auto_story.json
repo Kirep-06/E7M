@@ -226,8 +226,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [600, 300, 720, 420],
-                "expected": "^(?:D\\s*E\\s*F\\s*E\\s*A\\s*T|失败)$"
+                "roi": [1020, 185, 430, 100],
+                "expected": "^(?:F\\s*A\\s*I\\s*L\\s*E\\s*D|D\\s*E\\s*F\\s*E\\s*A\\s*T|失败)$"
             }
         },
         "action": "DoNothing"
