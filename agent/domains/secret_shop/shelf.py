@@ -329,5 +329,9 @@ class _ShopShelf:
                 raise _ShopStop("手动停止")
             price = _ocr_text(context, "OCR_ShopEquipRedPrice", image[max(0, cy - 85):min(1080, cy + 85), 1420:1890])
             if _digits(price) == 1_400_000:
-                return True
+                status = context.run_recognition(
+                    "OCR_ShopRowStatus", image[max(0, cy - 45):min(1080, cy + 95), 1450:1870]
+                )
+                if not (status and status.hit):
+                    return True
         return False

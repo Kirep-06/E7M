@@ -391,16 +391,31 @@ class SecretShopTests(unittest.TestCase):
     def test_red_equipment_prefilter_checks_price_only(self):
         image = self.clear.image.copy()
         cv2.rectangle(image, (824, 220), (948, 346), (10, 10, 240), thickness=7)
-        for price, expected in (("1,400,000", True), ("940,000", False), ("29,000", False)):
+        for price, expected, nodes in (
+            ("1,400,000", True, ["OCR_ShopEquipRedPrice", "OCR_ShopRowStatus"]),
+            ("940,000", False, ["OCR_ShopEquipRedPrice"]),
+            ("29,000", False, ["OCR_ShopEquipRedPrice"]),
+        ):
             with self.subTest(price=price):
                 self.context.run_recognition.reset_mock()
-                self.context.run_recognition.side_effect = lambda node, crop, p=price: hit(None, text(p))
+                self.context.run_recognition.side_effect = (
+                    lambda node, crop, p=price: hit(None, text(p)) if node == "OCR_ShopEquipRedPrice" else SimpleNamespace(hit=False)
+                )
                 self.assertEqual(self.core._red(self.context, image), expected)
-                self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
-                                 ["OCR_ShopEquipRedPrice"])
+                self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list], nodes)
         self.context.run_recognition.reset_mock()
         self.assertFalse(self.core._red(self.context, self.clear.image))
         self.context.run_recognition.assert_not_called()
+
+    def test_red_equipment_skips_sold_out_row(self):
+        image = self.clear.image.copy()
+        cv2.rectangle(image, (824, 680), (948, 806), (10, 10, 240), thickness=7)
+        self.context.run_recognition.side_effect = (
+            lambda node, crop: hit(None, text("1,400,000")) if node == "OCR_ShopEquipRedPrice" else hit(None, text("0/1"))
+        )
+        self.assertFalse(self.core._red(self.context, image))
+        self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
+                         ["OCR_ShopEquipRedPrice", "OCR_ShopRowStatus"])
 
     def test_red_equipment_detects_broken_frame_and_red_label(self):
         broken = self.clear.image.copy()
@@ -413,10 +428,12 @@ class SecretShopTests(unittest.TestCase):
         for name, image in (("broken_frame", broken), ("red_label", label_only)):
             with self.subTest(case=name):
                 self.context.run_recognition.reset_mock()
-                self.context.run_recognition.side_effect = lambda node, crop: hit(None, text("1,400,000"))
+                self.context.run_recognition.side_effect = (
+                    lambda node, crop: hit(None, text("1,400,000")) if node == "OCR_ShopEquipRedPrice" else SimpleNamespace(hit=False)
+                )
                 self.assertTrue(self.core._red(self.context, image))
                 self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
-                                 ["OCR_ShopEquipRedPrice"])
+                                 ["OCR_ShopEquipRedPrice", "OCR_ShopRowStatus"])
 
     def test_red_equipment_excludes_mystic_row_without_affecting_adjacent_row(self):
         image = self.clear.image.copy()
@@ -428,9 +445,11 @@ class SecretShopTests(unittest.TestCase):
 
         cv2.rectangle(image, (835, 430), (965, 556), (10, 10, 240), thickness=6)
         self.context.run_recognition.reset_mock()
-        self.context.run_recognition.side_effect = lambda node, crop: hit(None, text("1,400,000"))
+        self.context.run_recognition.side_effect = (
+            lambda node, crop: hit(None, text("1,400,000")) if node == "OCR_ShopEquipRedPrice" else SimpleNamespace(hit=False)
+        )
         self.assertTrue(self.core._red(self.context, image, exclude_ys=(283,)))
-        self.assertEqual(self.context.run_recognition.call_count, 1)
+        self.assertEqual(self.context.run_recognition.call_count, 2)
 
     def test_bottom_retries_swallowed_swipe_and_uses_fresh_frame(self):
         still, moving, bottom = self.frame(0), self.frame(10), self.frame(35)
