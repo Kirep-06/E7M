@@ -14,10 +14,11 @@
 
 <p align="center">
   <a href="#功能一览">功能一览</a> ·
-  <a href="#手机端使用">手机端使用</a> ·
-  <a href="#电脑端使用">电脑端使用</a> ·
+  <a href="#下载与使用">下载与使用</a> ·
+  <a href="./docs/tutorial-android.md">手机版教程</a> ·
+  <a href="./docs/tutorial-windows.md">电脑版教程</a> ·
   <a href="#反馈与交流">反馈与交流</a> ·
-  <a href="#开发与许可">开发与许可</a>
+  <a href="#致谢与开源许可">致谢与开源许可</a>
 </p>
 
 ---
@@ -26,8 +27,8 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| **手机端** | Android 10 及以上，配合 Shizuku 后台虚拟屏挂机，不影响前台正常使用 |
-| **电脑端** | Windows 10 / 11（64 位）+ 支持 ADB 的安卓模拟器（推荐 MuMu，16:9 横屏 `1920×1080`） |
+| **手机端** | Android 10 及以上，配合 Shizuku 后台虚拟屏挂机，不影响前台使用 |
+| **电脑端** | Windows 10 / 11（64 位）+ 支持 ADB 的安卓模拟器（推荐 MuMu `1920×1080`） |
 | **区服支持** | 亚服、国服、B服（简体中文） |
 
 ---
@@ -37,69 +38,17 @@
 | 任务 | 说明 |
 | --- | --- |
 | **开启游戏** | 自动启动游戏并关闭弹窗，直至进入大厅 |
-| **秘密商店** | 自动刷取并购买圣约书签、神秘奖牌（约 4 秒/刷），支持 85 级红装停刷、金币保留额、只买神秘、0 刷仅扫当前货架 |
-| **竞技场 NPC 对战** | 自动清理普通竞技场 NPC 对战，支持周一结算奖励自动二选一（天空石 / 神秘奖牌） |
-
-<details>
-<summary>进阶用法：手机端每小时定时白嫖检查商店</summary>
-
-1. 新建配置，依次启用 **「开启游戏」** 和 **「秘密商店」**，将 **`刷新次数`** 设为 **`0`**（不消耗天空石，仅扫描当前货架并按设置购买）。
-2. 在定时规则中绑定该配置，设为 **固定间隔 1 小时**，关闭 **「强制启动」** 即可。
-
-</details>
+| **秘密商店** | 自动刷取圣约书签、神秘奖牌（约 4 秒/刷），支持 85 红装停刷、金币保留、只买神秘、0 刷仅扫当前货架 |
+| **竞技场 NPC 对战** | 自动清理普通竞技场 NPC 对战，支持周一结算奖励自动二选一 |
 
 ---
 
-## 手机端使用
+## 下载与使用
 
-Android 端基于 MaaFwApp 构建，借助 Shizuku 在后台虚拟屏运行游戏，无需 Root。
-
-### 1. 下载安装
-
-前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载最新版 **`E7M-android-<版本号>.apk`** 并安装；若 GitHub 下载较慢，也可通过 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M) 高速下载（付费第三方加速服务）。
-
-### 2. 启动 Shizuku
-
-安装并启动 Shizuku（官方图文见 [Shizuku 指南](https://shizuku.rikka.app/zh_Hans/guide/setup/)）：
-
-- **Android 11 及以上（无线调试）**：在「开发者选项」中开启 **USB 调试** 与 **无线调试** → 打开 Shizuku 点击 **「配对」** 并输入 6 位配对码（配对时需连接 Wi-Fi，完成后可切回流量）→ 返回点击 **「启动」**，确认显示「正在运行」。
-- **Android 10**：开启 USB 调试并连接电脑，按 Shizuku 页面提示执行启动命令。
-
-> [!NOTE]
-> 在**每次重启手机后**需重新配对启动一次。
-
-### 3. 授权并运行
-
-1. 打开 **E7M**，授予通知权限，提权方式选择 **Shizuku** 并允许授权，等待服务连接与资源解包完成。
-2. 选择对应区服的资源包。
-3. 将 **「开启游戏」** 排在任务队列第一位，后面按需添加其他任务并启动；游戏会在后台虚拟屏运行，切回桌面即可正常使用手机。
-
-<details>
-<summary>后台保活与常见机型设置（小米 / OPPO / 一加等）</summary>
-
-- **防止后台被杀**：在系统电池设置中将 **E7M** 和 **Shizuku** 设为后台无限制，按需开启自启动，并保留通知栏常驻通知。
-- **小米 / Redmi / POCO**：若 Shizuku 已连接但无法截图或点击，请在开发者选项中开启 **「USB 调试（安全设置）」**。
-- **OPPO / 一加**：若提示 ADB 权限受限，请在开发者选项中关闭 **「权限监控」**。
-
-</details>
-
----
-
-## 电脑端使用
-
-### 1. 准备模拟器
-
-- 推荐使用 **MuMu 模拟器**（其他支持 ADB 的模拟器均可）。
-- 分辨率设为 **16:9 横屏 `1920×1080`**（DPI 保持默认）。
-- 在 **设备设置 → 开发者设置** 中将 **ADB 调试** 设为 **开启本地连接**。
-
-### 2. 下载并启动
-
-1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载最新版 **`E7M-Portable-Windows_x64-*.zip`**。
-   - 也可通过 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M) 高速下载，或在软件内「版本更新」中选择 Mirror酱 / GitHub 直接更新资源。
-2. 启动模拟器，双击 **`MFAAvalonia.exe`** 运行软件。
-3. 在控制器设置中选择你的模拟器 ADB 设备，在资源包中选择对应区服。
-4. 勾选任务并按需调整参数，点击开始即可运行。
+- **下载地址**：[GitHub Releases](https://github.com/Kirep-06/E7M/releases) ｜ [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载 / 软件内热更新）
+- **手机端（Android）**：下载 `E7M-android-*.apk`，配合 Shizuku 后台虚拟屏运行 → [查看手机版图文教程](./docs/tutorial-android.md)
+- **电脑端（Windows）**：下载 `E7M-Portable-Windows_x64-*.zip` 解压运行 `MFAAvalonia.exe` → [查看电脑版图文教程](./docs/tutorial-windows.md)
+- **隐私与统计说明**：程序启动时每日至多上报一次匿名统计（随机生成的本地 UUID、平台类型与版本号，不采集游戏账号、硬件信息或 IP），用于统计活跃人数与版本分布；设置环境变量 `E7M_NO_TELEMETRY=1` 即可关闭。
 
 ---
 
@@ -121,14 +70,7 @@ Android 端基于 MaaFwApp 构建，借助 Shizuku 在后台虚拟屏运行游�
 
 ---
 
-## 开发与许可
-
-源码运行、二次开发与 Android 构建维护说明：
-
-- [开发者指南](./docs/development.md)（源码环境、项目结构、内置模块与发布维护）
-- [Android 构建与发布指南](./docs/android_guide.md)（本地构建、Actions 发布与 APK 签名）
-
-### 致谢与开源许可
+## 致谢与开源许可
 
 - 核心驱动：[MaaFramework](https://github.com/MaaXYZ/MaaFramework)
 - 电脑端界面：[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)

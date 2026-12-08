@@ -7,12 +7,13 @@ from unittest.mock import Mock, call, patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import battle_common
-import world_boss_action
-from battle_common import (
-    KEY_BACK,
+from agent.core import ClickBudget
+from agent.core.agent_common import KEY_BACK
+from agent.actions import world_boss_action
+from agent.domains.battle import session as battle_session
+from agent.domains.battle import (
     BattleError,
     BattleOptions,
     BattleReturnedHome,
@@ -20,10 +21,10 @@ from battle_common import (
     BattleStopped,
     RepeatedBattle,
 )
-from hunt_action import HuntCore, HuntPreparation
-from rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
-from side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
-from weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryStatus
+from agent.actions.hunt_action import HuntCore, HuntPreparation
+from agent.actions.rift_action import RiftCore, RiftPowerWarningError, RiftRepeatedBattle, RiftSession
+from agent.actions.side_story_action import SideStoryCore, SideStoryPreparation, SideStorySession
+from agent.core.weak_net import ActionOutcome, FrameSession, OperationStatus, PendingOperation, RecoveryStatus
 
 
 class BattleWeakNetworkTests(unittest.TestCase):
@@ -39,11 +40,11 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: self.image
         self.controller.post_click.side_effect = self.click
         for name, callback in (("monotonic", lambda: self.now), ("sleep", self.advance)):
-            patcher = patch.object(battle_common.time, name, side_effect=callback)
+            patcher = patch.object(battle_session.time, name, side_effect=callback)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.probe = Mock(return_value=RecoveryStatus.OK)
-        patcher = patch.object(battle_common, "recover_battle_network", self.probe)
+        patcher = patch.object(battle_session, "recover_battle_network", self.probe)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.ui = BattleSession(self.context)
@@ -221,12 +222,15 @@ class BattleWeakNetworkTests(unittest.TestCase):
         battle = RepeatedBattle(self.ui, BattleOptions(2, "none", True))
         self.image = {scene: True, button: True}
         frame = self.ui.frame(scene)
-        clicks = {button: (2, self.now - 1)}
+        budget = ClickBudget(3, 0.6)
+        for _ in range(2):
+            budget.record_sent(lambda: self.now - 1)
+        clicks = {button: budget}
         self.advance(0.81)
         self.image = {button: (20, 0, 10, 10)}
 
         self.assertFalse(battle._click_round_prompt(frame, button, clicks, scene=scene))
-        self.assertEqual(clicks[button], (2, frame.captured_at - 1))
+        self.assertEqual((budget.count, budget.last_sent), (2, frame.captured_at - 1))
         self.controller.post_click.assert_not_called()
 
     def test_hunt_selection_cooldown_uses_capture_time(self):
@@ -275,7 +279,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
     def test_world_boss_home_stops_scene_recognition_after_popup_checks(self):
         self.image = {"HomeFlag": True}
-        self.assertTrue(world_boss_action.WorldBossCore()._back_to_home(self.context))
+        self.assertTrue(world_boss_action._WorldBossRun()._back_to_home(self.context))
         self.assertEqual([entry.args[0] for entry in self.context.run_recognition.call_args_list], [
             "OCR_WorldBossExitGamePopup", "OCR_WorldBossStaminaBlocked", "OCR_AccountRankUp", "HomeFlag",
         ])
@@ -285,7 +289,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
     def test_world_boss_checks_stamina_before_support_entry_in_lobby(self):
         self.image = {"OCR_WorldBossLobbyTitle": True, "OCR_WorldBossRemainingRatio": "1/2",
                       "OCR_WorldBossStaminaBlocked": True}
-        self.assertTrue(world_boss_action.WorldBossCore()._run_daily(self.context, max_battles=1))
+        self.assertTrue(world_boss_action._WorldBossRun()._run_daily(self.context, max_battles=1))
         nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
         self.assertLess(nodes.index("OCR_WorldBossStaminaBlocked"), nodes.index("OCR_WorldBossSupportEntry"))
         self.controller.post_click.assert_not_called()
@@ -293,7 +297,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
     def test_world_boss_return_closes_purchase_popup_without_sending_back(self):
         self.image = {"OCR_WorldBossStaminaBlocked": True, "OCR_WorldBossPurchaseCancel": True}
         self.transitions[(5, 5)] = ({"HomeFlag": True}, True)
-        self.assertTrue(world_boss_action.WorldBossCore()._back_to_home(self.context))
+        self.assertTrue(world_boss_action._WorldBossRun()._back_to_home(self.context))
         self.controller.post_click.assert_called_once_with(5, 5)
         self.controller.post_click_key.assert_not_called()
 
@@ -937,7 +941,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
     def test_hunt_failed_launch_never_runs_cleanup(self):
         self.image = {"OCR_HuntStartButton": True}
         self.transitions[(5, 5)] = (self.image, False)
-        with patch("hunt_action.HuntPreparation.prepare", autospec=True,
+        with patch("agent.actions.hunt_action.HuntPreparation.prepare", autospec=True,
                    side_effect=lambda preparation: preparation.ui.frame("OCR_HuntStartButton")):
             self.assertFalse(HuntCore().run(self.context, SimpleNamespace(custom_action_param={"max_runs": 1})))
         self.controller.post_click.assert_called_once_with(5, 5)
@@ -1282,7 +1286,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         }
         self.transitions[(10, 5)] = (warning_screen, True)
         self.transitions[(25, 5)] = ({"HomeFlag": True}, True)
-        with patch("rift_action.RiftPreparation.prepare", autospec=True,
+        with patch("agent.actions.rift_action.RiftPreparation.prepare", autospec=True,
                    side_effect=lambda preparation: preparation.ui.frame("OCR_RiftReady")):
             ok = RiftCore().run(self.context, SimpleNamespace(custom_action_param={"max_runs": 1}))
         self.assertFalse(ok)
@@ -1423,7 +1427,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
 
         self.controller.post_click.side_effect = click
         with patch.object(world_boss_action, "recover_battle_network") as probe:
-            self.assertTrue(world_boss_action.WorldBossCore()._run_daily(self.context, max_battles=2))
+            self.assertTrue(world_boss_action._WorldBossRun()._run_daily(self.context, max_battles=2))
         probe.assert_not_called()
         self.assertEqual(len(challenge_times), 3)
         self.assertGreaterEqual(challenge_times[2] - challenge_times[1], 1.0)

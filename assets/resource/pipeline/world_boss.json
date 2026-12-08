@@ -536,10 +536,31 @@
         },
         "action": "DoNothing"
     },
+    "Find_WorldBossSkipIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [1620, 5, 95, 86],
+                "template": ["world_boss/skip_icon.png"],
+                "threshold": 0.85
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_WorldBossSkip": {
         "recognition": {
-            "type": "OCR",
-            "param": {"roi": [1545, 5, 150, 86], "expected": "^(跳过(战斗|演出)?|跳过\\s*»)$"}
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "Find_WorldBossSkipIcon",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {"roi": [1555, 15, 140, 70], "expected": "^(跳过(战斗|演出)?|跳过\\s*»)$"}
+                        }
+                    }
+                ]
+            }
         },
         "action": "DoNothing"
     },
@@ -608,7 +629,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [440, 540, 1040, 540],
+                "roi": [640, 680, 640, 320],
                 "expected": "^(确认|确定|关闭|点击(任意处|空白处|画面)?关闭|点击(任意处|画面)?继续)$"
             }
         },

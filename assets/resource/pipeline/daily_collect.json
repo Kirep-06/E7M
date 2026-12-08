@@ -428,7 +428,7 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [20, 910, 440, 160],
+                "roi": [130, 940, 220, 95],
                 "expected": "^返回$"
             }
         },

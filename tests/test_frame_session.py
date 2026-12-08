@@ -4,9 +4,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from weak_net import FrameSession
+from agent.core.weak_net import FrameSession
 
 
 class FrameSessionPollTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class FrameSessionPollTests(unittest.TestCase):
         self.job.get.return_value = "hit"
         self.tasker = SimpleNamespace(controller=self.controller, stopping=False)
         self.screen = FrameSession(SimpleNamespace(tasker=self.tasker), RuntimeError, clock=lambda: self.now)
-        sleep = patch("weak_net.time.sleep", side_effect=self.advance)
+        sleep = patch("agent.core.weak_net.time.sleep", side_effect=self.advance)
         self.sleep = sleep.start()
         self.addCleanup(sleep.stop)
 

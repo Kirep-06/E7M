@@ -84,27 +84,32 @@ except ModuleNotFoundError as error:
     )
     sys.exit(1)
 
-import agent_common
-import network_recovery
-import arena_npc_action
-import sanctuary_action
-import guild_action
-import daily_collect_action
-import secret_shop_action
-import hunt_action
-import altar_action
-import rift_action
-import side_story_action
-import pet_daily_action
-import daily_shop_action
-import labyrinth_shop_action
-import world_boss_action
-import arena_pvp_action
-import auto_story_action
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from agent.core import agent_common
+from agent.core import network_recovery
+from agent.actions import arena_npc_action
+from agent.actions import sanctuary_action
+from agent.actions import guild_action
+from agent.actions import daily_collect_action
+from agent.actions import secret_shop_action
+from agent.actions import hunt_action
+from agent.actions import altar_action
+from agent.actions import rift_action
+from agent.actions import side_story_action
+from agent.actions import pet_daily_action
+from agent.actions import daily_shop_action
+from agent.actions import labyrinth_shop_action
+from agent.actions import world_boss_action
+from agent.actions import arena_pvp_action
+from agent.actions import auto_story_action
+from agent.core import telemetry
 
 
 def main():
     Toolkit.init_option("./")
+    telemetry.report_daily_active()
 
     if len(sys.argv) < 2:
         print("Usage: python main.py <socket_id>")

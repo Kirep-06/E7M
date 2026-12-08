@@ -6,11 +6,10 @@ from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
-AGENT_DIR = ROOT / "agent"
-if str(AGENT_DIR) not in sys.path:
-    sys.path.insert(0, str(AGENT_DIR))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-import auto_story_action as mod  # noqa: E402
+from agent.actions import auto_story_action as mod  # noqa: E402
 
 
 class FakeJob:

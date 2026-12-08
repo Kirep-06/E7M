@@ -5,8 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
-from agent_common import KEY_BACK, SafeReturnHome, _parse_param, parse_strict_param, safe_return_home
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from agent.core.agent_common import KEY_BACK, SafeReturnHome, _parse_param, parse_strict_param, safe_return_home
 
 
 class ParseParamTests(unittest.TestCase):
@@ -122,8 +122,8 @@ class SafeReturnHomeTests(unittest.TestCase):
             self.tasker.stopping = True
 
         with (
-            patch("agent_common.time.monotonic", return_value=100.0),
-            patch("agent_common.time.sleep", side_effect=stop) as sleep,
+            patch("agent.core.agent_common.time.monotonic", return_value=100.0),
+            patch("agent.core.agent_common.time.sleep", side_effect=stop) as sleep,
         ):
             self.assertFalse(safe_return_home(self.context))
         sleep.assert_called_once_with(0.05)

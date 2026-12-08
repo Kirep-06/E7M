@@ -9,7 +9,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | `assets/resource/pipeline/pet_daily.json` | 定义任务入口 `PetDaily`、`PetDailyHome`、`PetDailyCore`、网络弹窗 `[JumpBack]` 以及全部模板/OCR 纯识别节点。 |
-| `agent/pet_daily_action.py` | 注册自定义动作 `pet_daily_core`（`PetDailyCore`），编排大厅礼物领取、免费领养、每日 50 雌蕊圣叶照顾与安全回大厅。 |
+| `agent/actions/pet_daily_action.py` | 注册自定义动作 `pet_daily_core`（`PetDailyCore`），编排大厅礼物领取、免费领养、每日 50 雌蕊圣叶照顾与安全回大厅。 |
 | `agent/main.py` | 追加 `import pet_daily_action`，在 AgentServer 启动时自动注册自定义动作。 |
 | `assets/resource/image/pet_daily/menu_gift_bubble.png` | 快捷菜单内「宠物小屋」图标右上角的每日礼物气泡模板（`50×54`）。 |
 
@@ -73,7 +73,7 @@
 - **静态校验**：
   ```powershell
   .\.venv\Scripts\python.exe check_resource.py assets/resource
-  .\.venv\Scripts\python.exe -m py_compile agent/pet_daily_action.py agent/main.py
+  .\.venv\Scripts\python.exe -m py_compile agent/actions/pet_daily_action.py agent/main.py
   ```
 - **`assets/interface.json` 建议接入项**：
   ```json

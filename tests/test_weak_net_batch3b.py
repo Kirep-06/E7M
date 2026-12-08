@@ -8,14 +8,17 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 import jsonc
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import daily_shop_action as shop
-import pet_daily_action as pet
-from agent_common import KEY_BACK, _ControllerActionFailed
-from arena_npc_action import ArenaCore, _ArenaScreen
-from network_recovery import _NetGuard, _NetRecoveryFailed
-from weak_net import FrameSession
+from agent.actions import daily_shop_action as shop
+from agent.actions import pet_daily_action as pet
+from agent.core.agent_common import KEY_BACK, _ControllerActionFailed
+from agent.actions.arena_npc_action import ArenaCore, _ArenaScreen
+from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
+from agent.core.weak_net import ActionOutcome, FrameSession
+from agent.domains.labyrinth_shop import navigation as lab_navigation, purchase as lab_purchase
+from agent.domains.labyrinth_shop.frame import Frame
+from agent.domains.labyrinth_shop.runner import LabyrinthShopRun
 
 
 class Batch3BTests(unittest.TestCase):
@@ -39,8 +42,6 @@ class Batch3BTests(unittest.TestCase):
         self.now += seconds
 
     def labyrinth_frame(self):
-        from labyrinth_shop_action import Frame
-
         screen = FrameSession(self.context, _ControllerActionFailed)
         return Frame(screen, screen.capture())
 
@@ -220,7 +221,7 @@ class Batch3BTests(unittest.TestCase):
                 self.advance(0.8)
             return None if frame.frame.image == "home" else box
 
-        def back_frames(*args):
+        def back_frames(*args, **kwargs):
             for timestamp, page in ((100, "shop"), (101.1, "early"), (102, "shop"), (103, "home")):
                 self.now = timestamp
                 self.image = page
@@ -310,12 +311,15 @@ class Batch3BTests(unittest.TestCase):
     def test_shop_reads_shifted_balance_once_per_frame(self):
         for currency, icon_x, balance in (("Friendship", 850, 7), ("Conquest", 1130, 42)):
             with self.subTest(currency=currency):
-                screen = Mock()
-                frame = shop._ShopFrame(screen, object())
+                context = Mock()
+                context.tasker.stopping = False
+                context.tasker.controller.post_screencap.return_value.wait.return_value.get.return_value = "frame"
+                screen = shop.FrameSession(context, RuntimeError)
+                frame = shop._ShopFrame(screen, screen.capture())
                 node = "OCR_DailyShopBalance"
                 icon_node = f"Find_DailyShop{currency}BalanceIcon"
                 x = icon_x + 37
-                screen.recognize.side_effect = [
+                context.run_recognition.side_effect = [
                     SimpleNamespace(hit=True, box=(icon_x, 30, 37, 37)),
                     SimpleNamespace(hit=True, filtered_results=[
                         SimpleNamespace(text="98,765", box=(x + 48, 35, 60, 24)),
@@ -325,10 +329,10 @@ class Batch3BTests(unittest.TestCase):
 
                 self.assertEqual(frame.balance(currency), balance)
                 self.assertEqual(frame.balance(currency), balance)
-                self.assertEqual(screen.recognize.call_args_list, [
-                    call(frame.frame, icon_node, {}),
-                    call(frame.frame, node, {node: {"recognition": {
-                        "type": "OCR", "param": {"roi": (x - 3, 24, 115, 51)},
+                self.assertEqual(context.run_recognition.call_args_list, [
+                    call(icon_node, frame.image),
+                    call(node, frame.image, {node: {"recognition": {
+                        "type": "OCR", "param": {"roi": [x - 3, 24, 115, 51]},
                     }}}),
                 ])
 
@@ -486,6 +490,30 @@ class Batch3BTests(unittest.TestCase):
         self.assertLess(routes.index("ArenaWeeklyRewardDismiss"), routes.index("ClickNpcSwitch"))
         self.assertLess(routes.index("[JumpBack]ClickRankClose"), routes.index("ClickNpcSwitch"))
 
+    def test_arena_entry_nodes_have_freeze_guard_retry_and_novice_template(self):
+        path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/arena.json"
+        nodes = jsonc.loads(path.read_text(encoding="utf-8"))
+        expected_tpls = ["arena/normal_arena_entry.png", "arena/novice_arena_entry.png"]
+        for name in ("ClickNormalArena", "RetryClickNormalArena", "Find_NormalArenaEntry"):
+            self.assertEqual(nodes[name]["recognition"]["param"]["template"], expected_tpls)
+        click_normal = nodes["ClickNormalArena"]
+        retry_normal = nodes["RetryClickNormalArena"]
+        self.assertGreaterEqual(click_normal["pre_wait_freezes"]["time"], 150)
+        self.assertLessEqual(click_normal["timeout"], 4000)
+        self.assertEqual(click_normal["on_error"], ["RetryClickNormalArena", "WaitArenaInnerAfterClick"])
+        self.assertEqual(retry_normal["next"], click_normal["next"])
+        self.assertEqual(retry_normal["on_error"], ["ArenaNavError"])
+        wait_inner = nodes["WaitArenaInnerAfterClick"]
+        self.assertEqual(wait_inner["next"], click_normal["next"])
+        self.assertGreaterEqual(wait_inner["timeout"], 10000)
+        self.assertEqual(wait_inner["on_error"], ["ArenaNavError"])
+        self.assertEqual(nodes["ClickArenaIcon"]["on_error"], ["RetryClickArenaIcon", "WaitArenaEntryAfterClick"])
+        self.assertEqual(nodes["RetryClickArenaIcon"]["on_error"], ["ArenaNavError"])
+        wait_entry = nodes["WaitArenaEntryAfterClick"]
+        self.assertEqual(wait_entry["next"], nodes["ClickArenaIcon"]["next"])
+        self.assertGreaterEqual(wait_entry["timeout"], 10000)
+        self.assertEqual(wait_entry["on_error"], ["ArenaNavError"])
+
     def test_pet_adopt_switch_to_paid_preserves_scene(self):
         box = (0, 0, 10, 10)
         page = {pet.ADOPT_PAGE: ("", box), pet.FREE_ADOPT_BUBBLE: ("可免费领养 1", box)}
@@ -545,9 +573,7 @@ class Batch3BTests(unittest.TestCase):
         home.assert_not_called()
 
     def test_labyrinth_unconfirmed_purchase_keeps_pending_and_skips_cleanup(self):
-        from labyrinth_shop_action import LabyrinthShop
-
-        shop = LabyrinthShop()
+        shop = LabyrinthShopRun()
         dialog = Mock()
         dialog.buy_title.return_value = (800, 255, 100, 30)
         dialog.dialog_cancel.return_value = (570, 732, 300, 76)
@@ -562,13 +588,17 @@ class Batch3BTests(unittest.TestCase):
         dialog.dispatch_box.side_effect = lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
         self.transitions[(5, 5)] = ({}, True)
         self.transitions[(1127, 770)] = ({}, False)
-        with patch.object(shop, "select_region", return_value=True), patch.object(
-            shop, "explore",
-            side_effect=lambda: shop.purchase(
-                self.labyrinth_frame(), (0, 0, 10, 10), "下级装备强化石", 19_800, 30_000,
+        with (
+            patch.object(lab_navigation, "select_region", return_value=True),
+            patch.object(
+                lab_navigation, "explore",
+                side_effect=lambda run: lab_purchase.purchase(
+                    run, self.labyrinth_frame(), (0, 0, 10, 10), "下级装备强化石", 19_800, 30_000,
+                ),
             ),
-        ), patch("labyrinth_shop_action.frames", side_effect=(iter([dialog]), iter([]))), \
-                patch.object(shop, "exit_home") as home:
+            patch.object(lab_purchase, "frames", side_effect=(iter([dialog]), iter([]))),
+            patch.object(shop, "exit_home") as home,
+        ):
             self.assertFalse(shop.run(self.context, SimpleNamespace(custom_action_param={})))
         dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(1127, 770)])
@@ -886,12 +916,10 @@ class Batch3BTests(unittest.TestCase):
                 self.assertEqual(self.controller.post_press_key.call_args_list, [call(KEY_BACK)] * expected_presses)
 
     def test_labyrinth_purchase_rejects_wrong_item_or_substring_price(self):
-        from labyrinth_shop_action import LabyrinthShop
-
         for words in (["其他商品", "100"], ["目标商品", "10000"], ["目标商品"]):
             with self.subTest(words=words):
                 self.controller.post_click.reset_mock()
-                shop = LabyrinthShop()
+                shop = LabyrinthShopRun()
                 shop.context = self.context
                 shop.blocked = None
                 shop.awaiting_purchase = False
@@ -905,16 +933,14 @@ class Batch3BTests(unittest.TestCase):
                 dialog.screen, dialog.frame = current.screen, current.frame
                 self.transitions[(5, 5)] = ({}, True)
                 self.transitions[(15, 5)] = ({}, True)
-                with patch("labyrinth_shop_action.frames", return_value=iter([dialog])):
-                    self.assertIsNone(shop.purchase(self.labyrinth_frame(), (0, 0, 10, 10), "目标商品", 100, 200))
+                with patch.object(lab_purchase, "frames", return_value=iter([dialog])):
+                    self.assertIsNone(lab_purchase.purchase(shop, self.labyrinth_frame(), (0, 0, 10, 10), "目标商品", 100, 200))
                 dialog.words_with_boxes.assert_called_once_with("OCR_LabText", (560, 250, 810, 578))
                 self.assertIn("购买弹窗内容与目标不符", shop.blocked)
                 self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(15, 5)])
 
     def test_labyrinth_retry_waits_for_frame_captured_after_cooldown(self):
-        from labyrinth_shop_action import LabyrinthShop
-
-        run = LabyrinthShop()
+        run = LabyrinthShopRun()
         run.context = self.context
         run.awaiting_purchase = False
         run.blocked = None
@@ -939,28 +965,49 @@ class Batch3BTests(unittest.TestCase):
             yield ready
 
         initial = self.labyrinth_frame()
-        with patch("labyrinth_shop_action.frames", side_effect=confirmation_frames), \
-                patch.object(run, "_handle_network_popup", return_value=None) as network, \
-                patch.object(run, "_purchase_row", return_value=retry) as relocate:
-            self.assertIsNone(run.purchase(initial, first, "目标商品", 100, 200))
+        with (
+            patch.object(lab_purchase, "frames", side_effect=confirmation_frames),
+            patch.object(run, "_handle_network_popup", return_value=None) as network,
+            patch.object(lab_purchase, "_purchase_row", return_value=retry) as relocate,
+        ):
+            self.assertIsNone(lab_purchase.purchase(run, initial, first, "目标商品", 100, 200))
         network.assert_called_once()
         relocate.assert_called_once()
-        self.assertGreaterEqual(relocate.call_args.args[0].captured_at, 102.2)
+        self.assertGreaterEqual(relocate.call_args.args[1].captured_at, 102.2)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5)])
 
-    def test_labyrinth_failed_start_click_does_not_mark_entered(self):
-        from labyrinth_shop_action import LabyrinthShop
+    def test_labyrinth_lingering_start_and_stale_transition_cannot_relaunch(self):
+        shop = LabyrinthShopRun()
+        shop.context = self.context
+        shop.entered = shop.done = shop.limit = False
+        shop.blocked = None
+        self.image = {"OCR_LabBattleStart": ("战斗开始", (10, 10, 20, 20))}
+        self.transitions[(20, 20)] = (self.image, True)
 
-        shop = LabyrinthShop()
+        def sequence(*_):
+            yield self.labyrinth_frame()
+            self.advance(2.0)
+            yield self.labyrinth_frame()
+
+        with patch.object(lab_navigation, "frames", sequence):
+            lab_navigation.explore(shop)
+        self.controller.post_click.assert_called_once_with(20, 20)
+        stale = self.labyrinth_frame()
+        self.advance(1)
+        self.image = dict(self.image, Find_LabMoraleSmiley=("", (0, 0, 8, 8)))
+        self.assertIs(stale.dispatch_box((10, 10, 20, 20), lab_navigation._start_button), ActionOutcome.DEFERRED)
+        self.controller.post_click.assert_called_once_with(20, 20)
+
+    def test_labyrinth_failed_start_click_does_not_mark_entered(self):
+        shop = LabyrinthShopRun()
         shop.context = self.context
         shop.blocked = None
         shop.entered = shop.done = shop.limit = shop.teleported = shop.teleport_armed = False
-        frame = Mock()
-        frame.shop_title.return_value = None
-        frame.box.side_effect = lambda node: (10, 10, 20, 20) if node == "OCR_LabBattleStart" else None
+        self.image = {"OCR_LabBattleStart": ("战斗开始", (10, 10, 20, 20))}
+        frame = self.labyrinth_frame()
         self.transitions[(20, 20)] = ({}, False)
-        with patch("labyrinth_shop_action.frames", return_value=iter([frame])):
-            shop.explore()
+        with patch.object(lab_navigation, "frames", return_value=iter([frame])):
+            lab_navigation.explore(shop)
         self.assertFalse(shop.entered)
         self.assertEqual(shop.blocked, "点击迷宫战斗开始失败")
 

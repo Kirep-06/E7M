@@ -10,13 +10,14 @@ import jsonc
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "agent"))
+sys.path.insert(0, str(ROOT))
 
-import network_recovery as net
-import secret_shop_action as shop
-from agent_common import _ControllerActionFailed
-from weak_net import (ActionOutcome, FrameBlocked, FrameSession, NetBudget, RecoveryResult,
+from agent.core import network_recovery as net
+from agent.core.agent_common import _ControllerActionFailed
+from agent.core.weak_net import (ActionOutcome, FrameBlocked, FrameSession, NetBudget, RecoveryResult,
                       RecoveryStatus as Status, Session)
+from agent.domains.secret_shop.config import _BUY_CONFIRM, _REFRESH, _Run
+from agent.domains.secret_shop.runner import SecretShopRunner
 
 
 class BannerRecoveryTests(unittest.TestCase):
@@ -39,7 +40,7 @@ class BannerRecoveryTests(unittest.TestCase):
         self.controller = self.context.tasker.controller
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: self.image
         self.screen = FrameSession(self.context, RuntimeError, clock=lambda: self.now)
-        self.screen.expected_node = shop._REFRESH
+        self.screen.expected_node = _REFRESH
         self.banner_text = True
         pause = patch.object(net.time, "sleep", side_effect=self.advance)
         pause.start()
@@ -50,12 +51,12 @@ class BannerRecoveryTests(unittest.TestCase):
 
     def recognize(self, node, image, *args):
         matched = (node == "OCR_NetReconnectBanner" and self.banner_text
-                   or node == shop._REFRESH and image is self.clean)
+                   or node == _REFRESH and image is self.clean)
         return SimpleNamespace(hit=matched, box=(10, 20, 12, 10) if matched else None)
 
     def episode(self, image, **kwargs):
         return net.recover_episode(self.context, image, detector=self.screen.net.detector,
-                                   expected_node=shop._REFRESH, clock=self.screen.clock, **kwargs)
+                                   expected_node=_REFRESH, clock=self.screen.clock, **kwargs)
 
     def test_navigation_recovers_seventh_banner_and_eleventh_popup(self):
         task = SimpleNamespace(task_id=17, node_id_list=[])
@@ -254,14 +255,14 @@ class BannerRecoveryTests(unittest.TestCase):
             self.assertEqual(recover.call_count, 4)
 
     def test_late_dialog_uses_new_frame_after_probe_without_second_entry(self):
-        core = shop.SecretShopCore()
-        state = shop._Run(("covenant",), net=self.screen.net)
+        core = SecretShopRunner()
+        state = _Run(("covenant",), net=self.screen.net)
         original = self.screen.capture()
         capture = self.controller.post_screencap.return_value.wait.return_value.get
         inspected = []
         probed = []
         def find(frame, node):
-            if node == shop._BUY_CONFIRM:
+            if node == _BUY_CONFIRM:
                 inspected.append(frame.seq)
                 if self.now >= 8.4:
                     return (100, 100, 20, 20)
@@ -284,8 +285,8 @@ class BannerRecoveryTests(unittest.TestCase):
         self.assertGreater(capture.call_count, len(inspected))
 
     def test_refresh_receipt_after_banner_charges_once(self):
-        state = shop._Run((), net=self.screen.net, stones=100)
-        core = shop.SecretShopCore()
+        state = _Run((), net=self.screen.net, stones=100)
+        core = SecretShopRunner()
         shelf_frame = self.screen.capture()
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
             lambda: self.blue if self.now < 12 else self.clean)

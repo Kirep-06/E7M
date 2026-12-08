@@ -68,6 +68,26 @@
         },
         "rate_limit": 150,
         "post_delay": 300,
+        "timeout": 3500,
+        "next": [
+            "ClickNormalArena",
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "NetRecoverArenaTitle"
+        ],
+        "on_error": [
+            "RetryClickArenaIcon",
+            "WaitArenaEntryAfterClick"
+        ]
+    },
+
+    // 大厅点击已生效但切页加载超过短观察窗口时，继续等待竞技场入口与弱网恢复
+    "WaitArenaEntryAfterClick": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": "DoNothing",
+        "rate_limit": 150,
         "timeout": 10000,
         "next": [
             "ClickNormalArena",
@@ -80,13 +100,56 @@
         ]
     },
 
-    // 点击普通竞技场入口
+    // 大厅点竞技场入口被动画吞掉时短观察超时补点
+    "RetryClickArenaIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": [
+                    "arena/arena_icon.png"
+                ],
+                "roi": [1680, 500, 240, 170]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true,
+                "target_offset": [
+                    26,
+                    10,
+                    -53,
+                    -21
+                ]
+            }
+        },
+        "pre_wait_freezes": {
+            "time": 200,
+            "target": true,
+            "rate_limit": 100
+        },
+        "rate_limit": 150,
+        "post_delay": 300,
+        "timeout": 10000,
+        "next": [
+            "ClickNormalArena",
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "NetRecoverArenaTitle"
+        ],
+        "on_error": [
+            "ArenaNavError"
+        ]
+    },
+
+    // 点击普通/新手竞技场入口（pre_wait_freezes 等卡片滑入落稳，短观察超时后补点防吞击）
     "ClickNormalArena": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
                 "template": [
-                    "arena/normal_arena_entry.png"
+                    "arena/normal_arena_entry.png",
+                    "arena/novice_arena_entry.png"
                 ],
                 "roi": [440, 890, 530, 190]
             }
@@ -103,15 +166,87 @@
                 ]
             }
         },
+        "pre_wait_freezes": {
+            "time": 200,
+            "target": true,
+            "rate_limit": 100
+        },
         "rate_limit": 150,
         "post_delay": 300,
-        "timeout": 12000,
+        "timeout": 3500,
         "next": [
             // 周一每周排名二选一弹窗 → 按配置选择并领取后继续进入 NPC 对战
             "ArenaWeeklyRewardSelect",
             // 段位弹窗在 → 点关闭后 JumpBack 回来继续轮询
             "[JumpBack]ClickRankClose",
             // 无弹窗(或已关) → 切换 NPC 对战
+            "ClickNpcSwitch",
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "NetRecoverArenaTitle"
+        ],
+        "on_error": [
+            "RetryClickNormalArena",
+            "WaitArenaInnerAfterClick"
+        ]
+    },
+
+    // 入口点击已生效但黑屏/弱网加载超过短观察窗口时，继续等待内页与网络恢复
+    "WaitArenaInnerAfterClick": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": "DoNothing",
+        "rate_limit": 150,
+        "timeout": 10000,
+        "next": [
+            "ArenaWeeklyRewardSelect",
+            "[JumpBack]ClickRankClose",
+            "ClickNpcSwitch",
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "NetRecoverArenaTitle"
+        ],
+        "on_error": [
+            "ArenaNavError"
+        ]
+    },
+
+    // 首击被进场动画吞掉时，确认仍在入口页后补点一次并留足弱网加载超时
+    "RetryClickNormalArena": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": [
+                    "arena/normal_arena_entry.png",
+                    "arena/novice_arena_entry.png"
+                ],
+                "roi": [440, 890, 530, 190]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true,
+                "target_offset": [
+                    97,
+                    22,
+                    -195,
+                    -44
+                ]
+            }
+        },
+        "pre_wait_freezes": {
+            "time": 200,
+            "target": true,
+            "rate_limit": 100
+        },
+        "rate_limit": 150,
+        "post_delay": 300,
+        "timeout": 10000,
+        "next": [
+            "ArenaWeeklyRewardSelect",
+            "[JumpBack]ClickRankClose",
             "ClickNpcSwitch",
             "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
@@ -298,6 +433,11 @@
                 ]
             }
         },
+        "pre_wait_freezes": {
+            "time": 150,
+            "target": true,
+            "rate_limit": 100
+        },
         "rate_limit": 150,
         "post_delay": 250,
         "timeout": 5000,
@@ -355,7 +495,10 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/normal_arena_entry.png"],
+                "template": [
+                    "arena/normal_arena_entry.png",
+                    "arena/novice_arena_entry.png"
+                ],
                 "roi": [440, 890, 530, 190]
             }
         },

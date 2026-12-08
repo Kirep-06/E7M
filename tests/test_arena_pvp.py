@@ -6,12 +6,12 @@ from unittest.mock import Mock, call, patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from arena_pvp_action import ArenaPvpOptions, ArenaPvpSession
-from battle_common import BattleError, BattleStopped
-from agent_common import KEY_BACK
-from weak_net import ActionOutcome, RecoveryStatus
+from agent.actions.arena_pvp_action import ArenaPvpOptions, ArenaPvpSession
+from agent.domains.battle import BattleError, BattleStopped
+from agent.core.agent_common import KEY_BACK
+from agent.core.weak_net import ActionOutcome, RecoveryStatus
 
 
 PLAYER_LIST = "ArenaPvpPlayerList"
@@ -66,7 +66,7 @@ class ArenaPvpOptionsTests(unittest.TestCase):
 class ArenaPvpSessionTests(unittest.TestCase):
     def setUp(self):
         self.now = 0
-        recovery = patch("battle_common.recover_battle_network", return_value=RecoveryStatus.OK)
+        recovery = patch("agent.domains.battle.session.recover_battle_network", return_value=RecoveryStatus.OK)
         self.recover = recovery.start()
         self.addCleanup(recovery.stop)
         self.controller = Mock()

@@ -1,0 +1,561 @@
+import re
+import time
+from itertools import chain
+
+import cv2
+from maa.agent.agent_server import AgentServer
+from maa.context import Context
+from maa.custom_action import CustomAction
+
+from agent.core.action_lifecycle import run_session_action
+from agent.core.agent_common import _ControllerActionFailed, _parse_param
+from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.polling import abort_from_home, recover_after_miss
+from agent.core.weak_net import ActionOutcome, FrameSession, FrameView, MotionSettler, crop_thumb
+
+POLL_INTERVAL = 0.12
+ENERGY = "40点行动力"
+FLAG = "5面旗帜"
+DAILY_FREE = "普琳每日免费商品"
+SHOP_SECTIONS = (
+    ("友情点", "商店", "一般", "General", "Friendship", (
+        ("buy_daily_free", DAILY_FREE, 260, 1, 0),
+        ("buy_friendship_energy", ENERGY, 626, 1, 100),
+        ("buy_friendship_flag", FLAG, 626, 1, 100),
+    )),
+    ("征服点数", "交易所", "竞技场", "Arena", "Conquest", (("buy_conquest_energy", ENERGY, 260, 3, 30),)),
+)
+
+def _digits(word):
+    return word.replace(",", "").replace("，", "")
+
+def _has_positive_price(words):
+    return any(value.isdecimal() and int(value) > 0 for value in map(_digits, (word for word, _ in words)))
+
+class _ShopFrame(FrameView):
+    def box(self, node, roi=None):
+        result = self.result(node, roi, kind=None)
+        return result.box if result and result.hit else None
+
+    def words(self, name, roi=None):
+        return [(word.replace("／", "/"), box)
+                for word, box in self.words_with_boxes(f"OCR_DailyShop{name}", roi)]
+
+    def word_box(self, name, *texts, roi=None):
+        boxes = [box for word, box in self.words(name, roi) if word in texts]
+        return boxes[0] if len(boxes) == 1 else None
+    def number(self, name, roi, *, max_x=float("inf")):
+        words = [word for word, box in self.words(name, roi) if box[0] <= max_x]
+        return self.parse_int(words)
+    def balance(self, currency):
+        # 顶栏位置随余额位数与已解锁币种变化。
+        icon = self.box(f"Find_DailyShop{currency}BalanceIcon")
+        if icon:
+            x = icon[0] + icon[2]
+            return self.number("Balance", (x - 3, 24, 115, 51), max_x=x + 25)
+
+    @property
+    def back(self):
+        box = self.box("Find_DailyShopBack")
+        # 购买窗背后也能匹配箭头形状，只接受未被遮罩的白色箭头。
+        if box is not None:
+            x, y, w, h = box
+            if (self.frame.image[y:y + h, x:x + w].min(axis=2) >= 215).mean() >= 0.15:
+                return box
+    def active(self, tab):
+        return self.back is not None and self.visible(f"Find_DailyShop{tab}Active")
+
+    @property
+    def cancel(self):
+        return self.word_box("Buttons", "取消")
+    @property
+    def purchase_dialog(self):
+        return self.word_box("DialogTitle", "购买商品") is not None
+    @property
+    def network_popup(self):
+        return self.visible("OCR_NetSystemErrorPopup") or self.visible("OCR_NetInGameDisconnect")
+    def click(self, box):
+        return box is not None and self.screen.dispatch_box(
+            self.frame, box, max_age=None) is not ActionOutcome.DEFERRED
+    def list_image(self):
+        return crop_thumb(self.image, (460, 220, 1440, 750), (144, 75))
+
+def _frames(screen, timeout, *, can_recover=None):
+    for frame in screen.poll_frames(timeout, POLL_INTERVAL, check_stop_after_capture=True, can_recover=can_recover):
+        yield _ShopFrame(screen, frame)
+    if screen.take_home():
+        raise _NeedReenterHome()
+
+def _card(frame, name, row, limit, price_limit=None):
+    # 售罄商品移到列表末尾，可能换行。
+    title = frame.word_box("Item", name, roi=(462, row - 24, 1458, 48))
+    if title is None:
+        row = 626 if row == 260 else 260
+        title = frame.word_box("Item", name, roi=(462, row - 24, 1458, 48))
+    if title is None:
+        return None
+    x = title[0] + title[2] // 2
+    if x - 83 < 455 or x + 104 > 1920:
+        return None
+    quota = frame.words("Quota", (x + 44, row + 24, min(87, 1920 - x - 44), 44))
+    remaining = None
+    if len(quota) == 1:
+        count, total = map(int, quota[0][0].split("/"))
+        remaining = count if count <= total == limit else None
+    if remaining is not None and (remaining == 0 or price_limit is None):
+        return remaining, None, None
+    footer = frame.words("CardFooter", (x - 83, row + 210, min(222, 1920 - x + 83), 95))
+    unavailable = r"售[罄磬]|后可购买|^已购买$" if price_limit is None else r"不足|售|后可购买|上限|^已购买$"
+    if any(re.search(unavailable, word) for word, _ in footer):
+        return 0, None, None
+    if remaining is None or not any(word == "每日购买" for word, _ in footer):
+        return None
+    buttons = [(word, box) for word, box in footer if box[1] > row + 252]
+    if price_limit == 0:
+        free = [box for word, box in buttons if word == "免费"]
+        return (1, 0, free[0]) if remaining == limit == 1 and len(free) == 1 and not _has_positive_price(footer) else None
+    prices = [(int(word), box) for word, box in buttons if word.isdecimal()]
+    return (remaining, *prices[0]) if len(prices) == 1 else None
+
+@AgentServer.custom_action("daily_shop_core")
+class DailyShopCore(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        return _DailyShopRun(context).run(_parse_param(argv.custom_action_param))
+
+class _DailyShopRun:
+    def __init__(self, context):
+        self.context = context
+        self.screen = FrameSession(context, _ControllerActionFailed, cache_misses=True)
+        self.net_guard = self.screen.net
+        self.awaiting_result = False
+
+    def run(self, params):
+        def execute():
+            completed = self._shop(params)
+            if self.awaiting_result or self.context.tasker.stopping:
+                return False
+            home = self._back_to_home()
+            if not home and not self.context.tasker.stopping:
+                print("[DailyShop] 未能确认已返回大厅")
+            return completed and home and not self.context.tasker.stopping
+
+        return run_session_action(
+            execute, errors=(_ControllerActionFailed, _NeedReenterHome, _NetRecoveryFailed),
+            on_error=lambda exc: print(f"[DailyShop] 动作或网络恢复失败：{exc}"),
+        )
+
+    def _poll(self, timeout):
+        return _frames(self.screen, timeout, can_recover=lambda: not self.awaiting_result)
+
+    def _recover(self, frame):
+        return recover_after_miss(
+            self.screen, frame.frame, elapsed=0, miss_threshold=0,
+            can_recover=lambda: not self.awaiting_result, on_returned_home=abort_from_home,
+        )
+
+    def _shop(self, params):
+        for label, section, tab_label, tab, currency, items in SHOP_SECTIONS:
+            if self.context.tasker.stopping:
+                return False
+            selected = [item[1:] for item in items if params.get(item[0], True) is True]
+            if not selected:
+                continue
+            frame = self._switch_section(section, tab_label, tab)
+            if frame is None:
+                print(f"[DailyShop] 未能进入{section}／{tab_label}")
+                return False
+            print(f"[DailyShop] {label} → {section}／{tab_label}")
+            for index, (name, row, limit, price_limit) in enumerate(selected):
+                if self.context.tasker.stopping:
+                    return False
+                frame = self._buy_item(frame, label, tab, currency, name, row, limit, price_limit,
+                                       rewind=index + 1 < len(selected))
+                if frame is None or self.context.tasker.stopping:
+                    return False
+        return True
+    def _switch_section(self, section, tab_label, tab):
+        step = 0
+        targets = (("Section", section), ("Tab", tab_label))
+        clicks = [0, 0]
+        last_click_at = float("-inf")
+        for frame in self._poll(4.0):
+            if frame.active(tab):
+                self.net_guard.mark_progress()
+                return frame
+            if frame.back is None:
+                if self._recover(frame):
+                    step = 0
+                    clicks = [0, 0]
+                    last_click_at = float("-inf")
+                continue
+            now = frame.frame.captured_at
+            if step < len(targets):
+                box = frame.word_box(*targets[step])
+                if box is not None and clicks[step] < 3 and (not clicks[step] or now - last_click_at >= 1.0):
+                    if frame.click(box):
+                        clicks[step] += 1
+                        last_click_at = self.screen.clock()
+                        step += 1
+                elif step == 1 and box is None and clicks[0] < 3 and now - last_click_at >= 1.0:
+                    sec_box = frame.word_box(*targets[0])
+                    if sec_box is not None and frame.click(sec_box):
+                        clicks[0] += 1
+                        last_click_at = self.screen.clock()
+            elif clicks[1] < 3 and now - last_click_at >= 1.0:
+                tab_box = frame.word_box(*targets[1])
+                if tab_box is not None and frame.click(tab_box):
+                    clicks[1] += 1
+                    last_click_at = self.screen.clock()
+    def _find_card(self, frame, tab, name, row, limit, price_limit=None, *, deadline=float("inf")):
+        # 先等当前页稳定，再向右翻页查找售罄商品。
+        first = (frame,) if self.screen.is_current(frame.frame) else ()
+        for frame in chain(first, self._poll(min(0.65, deadline - time.monotonic()))):
+            if self.context.tasker.stopping or not frame.active(tab):
+                self._recover(frame)
+                return None, None, 0
+            self.net_guard.mark_progress()
+            if (card := _card(frame, name, row, limit, price_limit)) is not None:
+                return frame, card, 0
+        for page in range(1, 4):
+            timeout = min(3.0, deadline - time.monotonic())
+            if self.context.tasker.stopping or timeout <= 0 or not self.screen.is_current(frame.frame):
+                break
+            frame = self._scroll(frame, tab, timeout=timeout)
+            if frame is None:
+                break
+            self.net_guard.mark_progress()
+            if (card := _card(frame, name, row, limit, price_limit)) is not None:
+                return frame, card, page
+        return None, None, 0
+
+    def _scroll(self, frame, tab, *, timeout=3.0, reverse=False):
+        if self.context.tasker.stopping:
+            return None
+        before = frame.list_image()
+        start, end = (540, 1730) if reverse else (1730, 540)
+        if not self.screen.swipe(frame.frame, start, 684, end, 684, 450):
+            raise _ControllerActionFailed("商店滑动未确认发送成功")
+        settler = MotionSettler(1.0, 0.36)
+        for current in self._poll(timeout):
+            if not current.active(tab):
+                settler.reset()
+                if self._recover(current):
+                    return None
+                continue
+            sample = current.list_image()
+            if cv2.absdiff(before, sample).mean() < 4.0:
+                settler.reset()
+            elif settler.observe(sample, current.captured_at):
+                return current
+    def _rewind(self, frame, tab, pages):
+        for _ in range(pages):
+            if self.context.tasker.stopping:
+                return None
+            frame = self._scroll(frame, tab, reverse=True)
+            if frame is None:
+                # 列表已到左端时反向滑动没有位移，重新确认当前标签再查下一件。
+                return next((fresh for fresh in self._poll(1.2)
+                             if fresh.active(tab) and not fresh.purchase_dialog
+                             and fresh.cancel is None and not fresh.network_popup
+                             and not fresh.visible("OCR_DailyShopRewardTitle")), None)
+        return frame
+
+    def _buy_item(self, frame, label, tab, currency, name, row, limit, price_limit, *, rewind=True):
+        current, card, pages = self._find_card(frame, tab, name, row, limit, price_limit)
+        item = f"{label}·{name}"
+        if card is None:
+            print(f"[DailyShop] {item}无法核对商品与每日次数")
+            return None
+        remaining, unit_price, box = card
+        if remaining == 0:
+            print(f"[DailyShop] {item}已售罄、达限或暂不可购")
+            return self._rewind(current, tab, pages) if rewind and price_limit == 0 else current
+        if price_limit == 0:
+            return self._claim_free(current, box, tab, row, limit, pages, rewind)
+        balance = current.balance(currency)
+        if balance is None:
+            for fresh in self._poll(1.2):
+                if not fresh.active(tab):
+                    if self._recover(fresh):
+                        return None
+                    continue
+                current = fresh
+                if (balance := fresh.balance(currency)) is None:
+                    continue
+                card = _card(current, name, row, limit, price_limit)
+                if card is None or card[0] == 0:
+                    return current if card is not None else None
+                remaining, unit_price, box = card
+                break
+        if balance is None or unit_price is None or not 0 < unit_price <= price_limit:
+            print(f"[DailyShop] {item}无法核对余额或单价（余额={balance}，单价={unit_price}）")
+            return None
+        quantity = min(remaining, balance // unit_price)
+        if not quantity:
+            print(f"[DailyShop] {item}点数不足（余额 {balance}，单价 {unit_price}）")
+            return current
+        def reverify(fresh):
+            return self._card_entry(_ShopFrame(self.screen, fresh), tab, name, row, limit,
+                                    price_limit, remaining, unit_price, currency, balance)
+
+        entry = self.screen.dispatch_box(current.frame, box, refresh=True, reverify=reverify)
+        if entry is ActionOutcome.DEFERRED:
+            # 尚未发出输入。换帧核对滚动后的卡片，允许商品在此期间变为售罄。
+            for fresh in self._poll(3.0):
+                if not fresh.active(tab) or fresh.purchase_dialog or fresh.cancel is not None or fresh.network_popup:
+                    continue
+                if fresh.visible("OCR_DailyShopRewardTitle"):
+                    continue
+                latest = _card(fresh, name, row, limit, price_limit)
+                if latest is not None and latest[0] == 0:
+                    return fresh
+                box = self._card_entry(fresh, tab, name, row, limit, price_limit, remaining,
+                                       unit_price, currency, balance)
+                if box is not None:
+                    entry = self.screen.dispatch_box(fresh.frame, box, reverify=reverify)
+                    if entry is not ActionOutcome.DEFERRED:
+                        break
+            else:
+                print(f"[DailyShop] {item}未能复核商品入口")
+                return None
+        result = self._confirm_purchase(currency, name, remaining, quantity, unit_price,
+                                        retry_entry=reverify)
+        if result is None:
+            print(f"[DailyShop] {item}购买确认失败")
+            return None
+        cost = quantity * unit_price
+        expected = balance - cost if result else None
+        fresh = self._wait_paid_result(tab, currency, expected)
+        if fresh is None:
+            print(f"[DailyShop] {item}未能确认购买结果")
+        elif result:
+            self.awaiting_result = False
+            outcome = remaining - quantity
+            suffix = f"，剩余 {outcome} 份因点数不足跳过" if outcome else ""
+            print(f"[DailyShop] {item}购买 {quantity} 份，花费 {cost} 点{suffix}")
+        else:
+            print(f"[DailyShop] {item}已达上限或点数不足")
+        return fresh
+    @staticmethod
+    def _card_entry(frame, tab, name, row, limit, price_limit, remaining, price,
+                    currency=None, balance=None):
+        if (not frame.active(tab) or frame.purchase_dialog or frame.cancel is not None
+                or frame.network_popup or frame.visible("OCR_DailyShopRewardTitle")):
+            return None
+        card = _card(frame, name, row, limit, price_limit)
+        if card is None or card[:2] != (remaining, price) or card[2] is None:
+            return None
+        box = card[2]
+        if currency is not None:
+            x, y, _, h = box
+            left, top = max(0, x - 100), max(0, y - 16)
+            roi = (left, top, x - left, h + 32)
+            other = "Conquest" if currency == "Friendship" else "Friendship"
+            def currency_icon(kind):
+                return (frame.box(f"Find_DailyShop{kind}Currency", roi)
+                        or frame.box(f"Find_DailyShop{kind}BalanceIcon", roi))
+
+            if not currency_icon(currency) or currency_icon(other) or frame.balance(currency) != balance:
+                return None
+        return box
+
+    def _claim_free(self, frame, box, tab, row, limit, pages, rewind):
+        outcome = self.screen.dispatch_box(
+            frame.frame, box,
+            reverify=lambda fresh: self._card_entry(
+                _ShopFrame(self.screen, fresh), tab, DAILY_FREE, row, limit, 0, 1, 0),
+        )
+        if outcome is ActionOutcome.DEFERRED:
+            return None
+        # 免费按钮可能直接发放奖励，仍需核对限购与奖励。
+        self.awaiting_result = True
+        result = self._wait_free_result(tab, row, limit)
+        if result is None:
+            print(f"[DailyShop] {DAILY_FREE}未能核对领取结果")
+            return None
+        print(f"[DailyShop] {DAILY_FREE}已确认售罄或达限")
+        self.awaiting_result = False
+        fresh, result_pages = result
+        return self._rewind(fresh, tab, pages + result_pages) if rewind else fresh
+    def _confirm_button(self, frame, name, remaining):
+        free = name == DAILY_FREE
+        texts = ("免费", "购买") if free else ("购买",)
+        confirm, cancel = frame.word_box("Buttons", *texts), frame.cancel
+        if confirm is None or cancel is None or abs(confirm[1] - cancel[1]) > 12:
+            return None
+        words = [word for word, _ in frame.words("DialogItem")]
+        if words.count(name) != 1 or not any(re.fullmatch(rf"剩余可购买次数[:：]?{remaining}次", w) for w in words):
+            return None
+        if not free:
+            return confirm
+        x, y = cancel[0] + cancel[2], confirm[1] + confirm[3] // 2
+        if x < confirm[0] and not _has_positive_price(frame.words("Price", (x, y - 24, 1311 - x, 49))):
+            return confirm
+
+    def _close_reward(self, frame):
+        if not frame.visible("OCR_DailyShopRewardTitle"):
+            return False
+        frame.click(frame.box("OCR_DailyShopRewardClose"))
+        return True
+    def _close_notice(self, frame, *, sold_out_only=False):
+        words = frame.words("Notice")
+        if sold_out_only:
+            words = [match for match in words if re.search(r"已达(到)?购买上限|已售[罄磬]", match[0])]
+        return bool(words) and frame.click(frame.cancel or frame.box("OCR_DailyShopNoticeClose"))
+
+    def _paid_selection(self, frame, confirm, currency, remaining, unit_price, quantity):
+        y = confirm[1] + confirm[3] // 2
+        price = frame.number("Price", (980, y - 24, 118, 49))
+        icon = frame.box(f"Find_DailyShop{currency}Currency")
+        if icon is None or abs(icon[1] + icon[3] // 2 - y) > 12:
+            return None
+        if remaining > 1 and y > 818:
+            quantities = frame.words("Quantity")
+            if len(quantities) == 1:
+                selected, total = map(int, quantities[0][0].split("/"))
+                if total in (remaining, quantity) and price == selected * unit_price:
+                    return selected, total
+        elif quantity == 1 and y <= 818 and price == unit_price:
+            return 1, 1
+        return None
+
+    def _recheck_purchase(self, raw, name, remaining, *, currency=None, unit_price=0, quantity=1,
+                          adjust=None):
+        frame = _ShopFrame(self.screen, raw)
+        if (not frame.purchase_dialog or frame.network_popup
+                or frame.visible("OCR_DailyShopRewardTitle") or frame.words("Notice")):
+            return None
+        confirm = self._confirm_button(frame, name, remaining)
+        if confirm is None:
+            return None
+        if currency is None:
+            node = "OCR_DailyShopNotice"
+            cost = self.screen.recognize(raw, node, {node: {"recognition": {"param": {
+                "roi": [650, 350, 681, 570],
+                "expected": r"天空石|生命之叶|友情点数|征服点数|金币|(?:消耗|支付)\s*[1-9１-９]",
+            }}}})
+            if (cost and cost.hit) or any(frame.box(f"Find_DailyShop{other}Currency") is not None
+                                         for other in ("Friendship", "Conquest")):
+                return None
+            return confirm
+        other = "Conquest" if currency == "Friendship" else "Friendship"
+        if frame.box(f"Find_DailyShop{other}Currency") is not None:
+            return None
+        selection = self._paid_selection(frame, confirm, currency, remaining, unit_price, quantity)
+        if selection is None:
+            return None
+        selected, total = selection
+        if adjust is not None:
+            if selected == 1 and selected != quantity and adjust == ("最多" if quantity == total else "+1"):
+                return frame.word_box("QuantityControls", adjust)
+            return None
+        return confirm if selected == quantity else None
+
+    def _confirm_purchase(self, currency, name, remaining, quantity, unit_price, *, retry_entry=None):
+        adjusted = False
+        missing_since = None
+        last_net_check = float("-inf")
+        retry_after = time.monotonic() + 2.5
+        for frame in self._poll(8):
+            now = frame.frame.captured_at
+            if not frame.purchase_dialog:
+                if self._close_notice(frame):
+                    return False
+                if retry_entry is not None and now >= retry_after:
+                    box = retry_entry(frame.frame)
+                    if box is not None:
+                        self.screen.dispatch_box(frame.frame, box, reverify=retry_entry)
+                        retry_entry = None
+                        continue
+                if missing_since is None:
+                    missing_since = now
+                elif now - missing_since >= 1.0 and now - last_net_check >= 1.5:
+                    last_net_check = now
+                    if frame.network_popup:
+                        self._recover(frame)
+                        return None
+                    if self._recover(frame):
+                        break
+                continue
+            retry_entry = None
+            missing_since = None
+            def button(check, adjust):
+                return self._recheck_purchase(check, name, remaining, currency=currency,
+                                              unit_price=unit_price, quantity=quantity, adjust=adjust)
+
+            controls = (None,) if adjusted or quantity == 1 else (None, "最多", "+1")
+            for adjust in controls:
+                box = button(frame.frame, adjust)
+                if box is not None:
+                    break
+            else:
+                continue
+            outcome = self.screen.dispatch_box(
+                frame.frame, box, reverify=lambda raw: button(raw, adjust),
+            )
+            if outcome is ActionOutcome.DEFERRED:
+                return None
+            if adjust:
+                adjusted = True
+                continue
+            self.awaiting_result = True
+            return True
+    def _wait_free_result(self, tab, row, limit):
+        confirmed = False
+        deadline = time.monotonic() + 8.0
+        for frame in self._poll(8.0):
+            if frame.purchase_dialog:
+                if not confirmed:
+                    confirm = self._recheck_purchase(frame.frame, DAILY_FREE, 1)
+                    if confirm is not None:
+                        outcome = self.screen.dispatch_box(
+                            frame.frame, confirm,
+                            reverify=lambda raw: self._recheck_purchase(raw, DAILY_FREE, 1),
+                        )
+                        if outcome is ActionOutcome.DEFERRED:
+                            return None
+                        confirmed = True
+            elif self._close_reward(frame):
+                confirmed = True
+            elif frame.active(tab):
+                card = _card(frame, DAILY_FREE, row, limit)
+                fresh, pages = frame, 0
+                if card is None:
+                    fresh, card, pages = self._find_card(frame, tab, DAILY_FREE, row, limit, deadline=deadline)
+                if card is not None and card[0] == 0:
+                    return fresh, pages
+            elif self._close_notice(frame, sold_out_only=True):
+                confirmed = True
+            elif frame.network_popup:
+                return None
+
+    def _wait_paid_result(self, tab, currency, expected):
+        for frame in self._poll(8.0):
+            if frame.purchase_dialog or self._close_reward(frame):
+                continue
+            if frame.active(tab) and (expected is None or frame.balance(currency) == expected):
+                return frame
+            if frame.network_popup:
+                return None
+
+    def _back_to_home(self):
+        back_clicks = 0
+        last_back_at = float("-inf")
+        for frame in self._poll(8.0):
+            if back_clicks and frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
+                return True
+            if frame.back is not None and frame.visible("DailyShopRun"):
+                now = frame.frame.captured_at
+                if back_clicks < 3 and (not back_clicks or now - last_back_at >= 1.0):
+                    if frame.click(frame.back):
+                        back_clicks += 1
+                        last_back_at = self.screen.clock()
+            elif not back_clicks and frame.visible("Find_DailyHome") and not frame.visible("OCR_DailyHomeOverlay"):
+                return True
+            elif back_clicks and frame.frame.captured_at - last_back_at < 1.0:
+                continue
+            elif not (frame.click(frame.cancel) or self._close_reward(frame) or self._close_notice(frame)):
+                if self._recover(frame):
+                    back_clicks = 0
+                    last_back_at = float("-inf")
+        return False

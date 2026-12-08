@@ -7,8 +7,8 @@ from unittest.mock import Mock
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
-from weak_net import FrameSession
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from agent.core.weak_net import FrameSession
 
 
 class DynamicRoiTests(unittest.TestCase):
