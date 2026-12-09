@@ -143,11 +143,10 @@ class ArenaPvpSessionTests(unittest.TestCase):
     def test_return_home_advances_when_the_layer_changes(self):
         title = "OCR_ArenaPvpArenaTitle"
         entry = "ArenaPvpNormalEntry"
-        menu = "OCR_ArenaPvpBattleMenu"
         popup = (RANK, RANK_CLOSE, PLAYER_LIST, title)
         session = self.session([
             (START,), (START,), popup, popup, (PLAYER_LIST, title), (title,),
-            (entry,), (menu,), ("HomeFlag",),
+            (entry,), ("HomeFlag",),
         ])
         session.sleep = self.advance_clock
         keys = []
@@ -156,9 +155,9 @@ class ArenaPvpSessionTests(unittest.TestCase):
 
         self.assertTrue(session.return_home())
         self.assert_clicks(RANK_CLOSE)
-        self.assertEqual(keys, [(START,), (PLAYER_LIST, title), (title,), (entry,), (menu,)])
-        self.assertEqual(self.controller.post_click_key.call_args_list, [call(KEY_BACK)] * 5)
-        self.assertAlmostEqual(self.now, 8 * 0.15)
+        self.assertEqual(keys, [(START,), (PLAYER_LIST, title), (title,), (entry,)])
+        self.assertEqual(self.controller.post_click_key.call_args_list, [call(KEY_BACK)] * 4)
+        self.assertAlmostEqual(self.now, 7 * 0.15)
         self.recover.assert_not_called()
 
     def test_return_home_retries_cancel_only_if_flag_popup_is_still_visible(self):
