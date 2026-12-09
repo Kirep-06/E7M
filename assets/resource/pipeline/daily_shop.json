@@ -102,7 +102,7 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [548, 128, 103, 80],
-                "template": "daily_shop/general_active.png",
+                "template": ["daily_shop/general_active.png", "daily_shop/general_active_cn.png"],
                 "threshold": 0.9
             }
         },
@@ -113,7 +113,7 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [539, 128, 126, 80],
-                "template": "daily_shop/arena_active.png",
+                "template": ["daily_shop/arena_active.png", "daily_shop/arena_active_cn.png"],
                 "threshold": 0.9
             }
         },
