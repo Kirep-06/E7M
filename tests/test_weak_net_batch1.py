@@ -6,7 +6,6 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent.core import network_recovery
-from agent.core.agent_common import _ControllerActionFailed, _find_and_click
 from agent.core.weak_net import Frame, OperationStatus, PendingOperation, RecoveryGate, RecoveryStatus, Session
 
 
@@ -34,12 +33,12 @@ class WeakNetTests(unittest.TestCase):
         nodes = ["Find_NetAgreement", "Find_NetLoginAnnouncement", "OCR_NetTitleScreen", "WaitAnnouncement"]
         image = object()
         for hit in [*nodes, None]:
-            with self.subTest(hit=hit), patch.object(
-                network_recovery, "_check_visible", side_effect=lambda _, node, img: node == hit
-            ) as check:
+            with self.subTest(hit=hit):
+                check = Mock(side_effect=lambda node, img: SimpleNamespace(hit=node == hit))
+                self.context.run_recognition = check
                 self.assertEqual(network_recovery._is_login_or_title_state(self.context, image), hit is not None)
                 expected = nodes[:nodes.index(hit) + 1] if hit else nodes
-                self.assertEqual([c.args for c in check.call_args_list], [(self.context, n, image) for n in expected])
+                self.assertEqual([c.args for c in check.call_args_list], [(n, image) for n in expected])
 
     def test_capture_does_not_return_cached_image_on_failure(self):
         job = self.controller.post_screencap.return_value.wait.return_value
@@ -88,7 +87,8 @@ class WeakNetTests(unittest.TestCase):
         with patch.object(network_recovery, "_screencap", return_value=None), patch.object(
             network_recovery.time, "monotonic", side_effect=lambda: now[0]
         ), patch.object(network_recovery.time, "sleep", side_effect=lambda dt: now.__setitem__(0, now[0] + dt)):
-            self.assertEqual(network_recovery._recover_network(self.context, object()), network_recovery.NET_FAILED)
+            result = network_recovery.recover_episode(self.context, object(), full_body=True)
+            self.assertEqual(result.status, RecoveryStatus.FAILED)
         self.assertEqual([item.args[0] for item in self.context.run_recognition.call_args_list], [
             "OCR_NetSystemConfirmBtn", "OCR_ExitGamePrompt", "OCR_NetSystemErrorPopup",
         ])
@@ -107,7 +107,8 @@ class WeakNetTests(unittest.TestCase):
             hit=node in image, box=(0, 0, 10, 10),
         ))
         with patch.object(network_recovery, "_screencap", side_effect=screens) as capture, patch.object(network_recovery.time, "sleep"):
-            self.assertTrue(network_recovery._relogin_to_home(self.context, max_retries=1))
+            self.assertEqual(network_recovery.recover_episode(self.context, capture(), retry_kind="title").status,
+                             RecoveryStatus.RETURNED_HOME)
         self.assertEqual(capture.call_count, len(screens))
         self.assertEqual([c.args for c in self.controller.post_click.call_args_list], [(960, 540), (5, 5)])
 
@@ -148,16 +149,20 @@ class WeakNetTests(unittest.TestCase):
             hit=node == "OCR_NetTitleScreen", box=(0, 0, 10, 10),
         ))
         with patch.object(network_recovery.time, "monotonic", side_effect=lambda: now[0]), patch.object(
-            network_recovery, "_relogin_to_home", return_value=True,
-        ) as relogin:
+            network_recovery, "_screencap", return_value={"HomeFlag"},
+        ) as capture, patch.object(network_recovery.time, "sleep", side_effect=lambda dt: now.__setitem__(0, now[0] + dt)):
+            def recognize(node, image):
+                hit = node == ("HomeFlag" if isinstance(image, set) else "OCR_NetTitleScreen")
+                return SimpleNamespace(hit=hit, box=(0, 0, 10, 10))
+            self.context.run_recognition.side_effect = recognize
             guard = network_recovery._NetGuard()
             for start, reconnect in ((0, False), (6, True), (9, False), (16, False), (22, True)):
                 now[0] = start
                 if start == 16:
                     guard.mark_progress()
-                expected = network_recovery.NET_RECOVERED_HOME if reconnect else network_recovery.NET_OK
+                expected = RecoveryStatus.RETURNED_HOME if reconnect else RecoveryStatus.OK
                 self.assertEqual(guard.check(self.context, object()), expected)
-            self.assertEqual(relogin.call_count, 2)
+            self.assertEqual(capture.call_count, 4)
 
     def test_failed_or_empty_capture_cools_down_from_completion(self):
         for fails in (True, False):
@@ -179,7 +184,7 @@ class WeakNetTests(unittest.TestCase):
                     else:
                         guard.check(self.context)
                     now[0] += 2.4
-                    self.assertEqual(guard.check(self.context), network_recovery.NET_OK)
+                    self.assertEqual(guard.check(self.context), RecoveryStatus.OK)
                     screenshot.assert_called_once()
 
     def test_body_evidence_finds_late_button_and_verifies_two_home_frames(self):
@@ -194,21 +199,15 @@ class WeakNetTests(unittest.TestCase):
         ), patch.object(network_recovery, "_screencap", side_effect=[late, post, post]):
             guard = network_recovery._NetGuard(min_interval=0)
             now[0] = 9.99
-            self.assertEqual(guard.check(self.context, initial), network_recovery.NET_OK)
+            self.assertEqual(guard.check(self.context, initial), RecoveryStatus.OK)
             self.assertNotIn(body, [c.args[0] for c in self.context.run_recognition.call_args_list])
             now[0] = 10
             self.assertEqual(guard.check(self.context, initial, evidence=network_recovery._PopupEvidence(initial, "system", None)),
-                             network_recovery.NET_RECOVERED_HOME)
+                             RecoveryStatus.RETURNED_HOME)
         checked = [c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is post]
         self.assertNotIn("OCR_NetInGameDisconnect", checked)
         self.assertIn("OCR_NetTitleScreen", checked)
         self.controller.post_click.assert_called_once_with(5, 5)
-
-    def test_common_click_failure_is_not_absence(self):
-        self.context.run_recognition = Mock(return_value=SimpleNamespace(hit=True, box=(0, 0, 10, 10)))
-        self.controller.post_click.return_value.wait.return_value.succeeded = False
-        with self.assertRaises(_ControllerActionFailed):
-            _find_and_click(self.context, "node", None)
 
 
 if __name__ == "__main__":

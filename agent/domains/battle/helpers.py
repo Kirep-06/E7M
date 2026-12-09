@@ -1,7 +1,4 @@
-from agent.core.network_recovery import (
-    NET_FAILED, NET_OK, NET_RECOVERED_HOME, NET_RECOVERED_INPLACE, _NetRecoveryFailed,
-)
-from agent.core.weak_net import RecoveryStatus
+from agent.core.network_recovery import _NetRecoveryFailed
 
 
 class BattleError(RuntimeError):
@@ -14,17 +11,11 @@ class BattleReturnedHome(BattleError):
 
 def recover_battle_network(context, image, guard, *, blocked=False, expected_node=None):
     try:
-        status = guard.check(context, image, blocked=blocked, force=blocked, expected_node=expected_node)
+        return guard.check(context, image, blocked=blocked, force=blocked, expected_node=expected_node)
     except _NetRecoveryFailed as error:
         raise BattleError(str(error)) from error
     except RuntimeError as error:
         raise BattleError("网络恢复动作失败") from error
-    return {
-        NET_OK: RecoveryStatus.OK,
-        NET_RECOVERED_INPLACE: RecoveryStatus.RECOVERED_IN_PLACE,
-        NET_RECOVERED_HOME: RecoveryStatus.RETURNED_HOME,
-        NET_FAILED: RecoveryStatus.FAILED,
-    }[status]
 
 
 class BattleStopped(RuntimeError):

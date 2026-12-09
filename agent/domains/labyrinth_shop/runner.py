@@ -5,15 +5,9 @@ from agent.core.action_lifecycle import run_session_action
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
 from agent.core.config import int_param
 from agent.core.navigation import is_at_home
-from agent.core.network_recovery import (
-    NET_OK,
-    NET_RECOVERED_HOME,
-    NET_RECOVERED_INPLACE,
-    _NeedReenterHome,
-    _NetRecoveryFailed,
-)
+from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
 from agent.core.polling import abort_from_home, recover_after_miss
-from agent.core.weak_net import ActionOutcome, FrameSession
+from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryStatus
 from agent.domains.auto_battle import AutoBattleGuard
 
 from . import navigation
@@ -107,13 +101,13 @@ class LabyrinthShopRun:
                                           full_body=full_body, check_title=True)
         except (RuntimeError, _NetRecoveryFailed) as error:
             raise _NetRecoveryFailed(f'网络恢复动作失败：{error}') from error
-        if status == NET_OK:
+        if status is RecoveryStatus.OK:
             return False
         f.screen.invalidate()
         self.auto_battle.interrupt()
-        if status == NET_RECOVERED_INPLACE:
+        if status is RecoveryStatus.RECOVERED_IN_PLACE:
             return True
-        if status == NET_RECOVERED_HOME:
+        if status is RecoveryStatus.RETURNED_HOME:
             raise _NeedReenterHome('网络恢复后已回到大厅，迷宫流程中断')
         raise _NetRecoveryFailed('网络恢复失败')
 

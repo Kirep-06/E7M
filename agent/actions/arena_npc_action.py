@@ -103,14 +103,14 @@ class ArenaCore(CustomAction):
             print(f"[Arena] 动作或网络恢复失败：{exc}")
             return False
         finally:
-            if not succeeded and not controller_failed and not context.tasker.stopping:
+            if not succeeded and not controller_failed and self.awaiting is None and not context.tasker.stopping:
                 safe_return_home(context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"))
 
     def _frames(self, timeout, interval=0.15):
         if isinstance(interval, (int, float)) and self.screen.deadline is not None:
             delay = interval
             interval = lambda: max(0.0, min(delay, self.screen.deadline - self.screen.clock()))
-        yield from self.screen.poll_frames(timeout, interval)
+        yield from self.screen.poll_frames(timeout, interval, can_recover=lambda: self.awaiting is None)
 
     def _visible(self, frame, node):
         return self.screen.visible(frame, node)

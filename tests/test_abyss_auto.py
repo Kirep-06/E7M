@@ -138,7 +138,7 @@ class AbyssAutoRunnerTests(unittest.TestCase):
             return orig_step(img)
 
         runner._step_battle = step_with_tick
-        with mock.patch.object(mod, "_recover_network", return_value="ok"), mock.patch.object(
+        with mock.patch.object(
             mod, "safe_return_home", return_value=True
         ) as mock_home:
             ok = runner.run()
@@ -168,7 +168,7 @@ class AbyssAutoRunnerTests(unittest.TestCase):
                 clock = FakeClock()
                 ctx = FakeContext(frames, recognize)
                 runner = mod.AbyssAutoRunner(ctx, max_floors=0, back_to_home=True, clock=clock, sleep=clock.sleep)
-                with mock.patch.object(mod, "_recover_network", return_value="ok"), mock.patch.object(
+                with mock.patch.object(
                     mod, "safe_return_home"
                 ) as mock_home:
                     self.assertFalse(runner.run())
@@ -197,8 +197,7 @@ class AbyssAutoRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AbyssAutoRunner(ctx, max_floors=0, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         self.assertEqual(runner.completed_floors, 1)
