@@ -49,7 +49,6 @@ class NavigationHomeIsolationTests(unittest.TestCase):
             ("startup", "StartupHomeFailed"),
             ("startup", "LaunchGameFailed"),
             ("daily_collect", "DailyCollectHomeError"),
-            ("daily_collect", "DailyCollectLabyrinthError"),
             ("rift", "RiftRunFailed"),
             ("rift", "RiftPowerInsufficientFailed"),
         ):

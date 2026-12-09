@@ -1,5 +1,5 @@
 {
-    // 日常领奖：大厅 → 免费圣约单抽 → 声望 → 邮箱 → 宠物礼物 → 免费宠物领养 → 商店体力 → 迷宫商店。
+    // 日常领奖（独立入口）：免费圣约单抽、成就领取、邮箱领取、宠物领养、商店体力。
     // 前提：简体中文大厅，16:9 横屏，按 1920×1080 坐标识别。
     // 优先复用 HomeFlag。大厅模板未命中时，校验右栏的竞技场、召唤和商店。
     // 各子项结束后由 daily_collect_core 确认回到大厅。
@@ -9,17 +9,6 @@
     //   daily_collect/quick_menu_icon.png：大厅右上角四格菜单，避开红点和背景。
     //   daily_collect/free_single.png：圣约页免费单抽按钮，保留免费字样，避开活动剩余次数。
 
-    "DailyCollect": {
-        "action": "DoNothing",
-        "next": [
-            "[JumpBack]NetWaitBanner",
-            "[JumpBack]NetHandlePopup",
-            "DailyCollectCore",
-            "NetRecoverDailyTitle"
-        ],
-        "timeout": 10000,
-        "on_error": ["DailyCollectHomeError"]
-    },
     "DailyFreeSummon": {
         "action": "DoNothing",
         "next": [
@@ -157,104 +146,6 @@
             }
         },
         "on_error": ["DailyShopActionError"]
-    },
-    "DailyCollectPetAdopt": {
-        "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "pet_daily_core",
-                "custom_action_param": {"claim_lobby_gift": true, "free_adopt": true, "pet_interact": false}
-            }
-        },
-        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyCollectShopEntry"],
-        "timeout": 8000,
-        "on_error": ["PetDailyFailed"]
-    },
-    "DailyCollectShopEntry": {
-        "recognition": {"type": "And", "param": {"all_of": ["OCR_DailyHomeShop", "HomeFlag"], "box_index": 0}},
-        "action": {"type": "Click", "param": {"target": true}},
-        "post_delay": 0,
-        "rate_limit": 150,
-        "timeout": 6000,
-        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyCollectShopEnergy"],
-        "on_error": ["DailyShopNavError"]
-    },
-    "DailyCollectShopEnergy": {
-        "recognition": {"type": "OCR", "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}},
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "daily_shop_core",
-                "custom_action_param": {
-                    "buy_daily_free": true,
-                    "buy_friendship_energy": true,
-                    "buy_friendship_flag": false,
-                    "buy_conquest_energy": true
-                }
-            }
-        },
-        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyCollectLabyrinthShop"],
-        "on_error": ["DailyShopActionError"]
-    },
-    "DailyCollectLabyrinthShop": {
-        "recognition": {"type": "Or", "param": {"any_of": ["HomeFlag", "OCR_DailyHomeMenu"]}},
-        "action": "DoNothing",
-        "next": ["LabyrinthShop"],
-        "timeout": 8000,
-        "on_error": ["DailyCollectLabyrinthError"]
-    },
-    "DailyCollectLabyrinthError": {
-        "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
-        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">迷宫商店未能确认返回大厅</span>"}
-    },
-    "NetRecoverDailyTitle": {
-        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    "OCR_NetTitleScreen",
-                    "Find_NetLoginAnnouncement",
-                    "Find_NetAgreement"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "net_relogin_to_home"
-            }
-        },
-        "next": [
-            "DailyCollect"
-        ],
-        "on_error": [
-            "DailyCollectHomeError"
-        ],
-        "max_hit": 3
-    },
-    "DailyCollectCore": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": ["Find_DailyHome"]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "daily_collect_core",
-                "custom_action_param": {
-                    "do_free_summon": true,
-                    "do_reputation": true,
-                    "do_mail": true,
-                    "do_pet_gift": false
-                }
-            }
-        },
-        "next": ["DailyCollectPetAdopt"],
-        "timeout": 8000,
-        "on_error": ["DailyCollectHomeError"]
     },
     "DailyCollectHomeError": {
         "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},

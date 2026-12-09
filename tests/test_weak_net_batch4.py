@@ -24,9 +24,11 @@ POPUP_CLOSERS = NETWORK_HANDLERS | {
     "WorldBossDismissGuildPopup",
 }
 CONSUMPTION_NODES = {
-    "DailyCollectCore",
-    "DailyCollectPetAdopt",
-    "DailyCollectShopEnergy",
+    "DailyFreeSummonCore",
+    "DailyReputationCore",
+    "DailyMailCore",
+    "DailyPetAdoptCore",
+    "DailyShopEnergyRun",
     "DailyShopRun",
     "GuildDaily",
     "SecretShopRun",
