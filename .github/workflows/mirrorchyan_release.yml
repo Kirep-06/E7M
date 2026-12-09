@@ -8,6 +8,11 @@ on:
         default: ""
         required: false
         type: string
+      channel:
+        description: "MirrorChyan channel override (leave empty to auto-detect stable/beta/alpha from tag)"
+        default: ""
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -33,6 +38,7 @@ jobs:
           filename: ${{ matrix.filename }}
           mirrorchyan_rid: E7M
           tag: ${{ inputs.tag }}
+          channel: ${{ inputs.channel }}
           os: ${{ matrix.os }}
           arch: ${{ matrix.arch }}
           owner: Kirep-06
