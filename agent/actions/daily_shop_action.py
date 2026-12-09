@@ -72,9 +72,12 @@ class _ShopFrame(FrameView):
     def purchase_dialog(self):
         return self.word_box("DialogTitle", "购买商品") is not None
     @property
+    def exit_prompt(self):
+        return self.visible("OCR_ExitGamePrompt")
+    @property
     def network_popup(self):
-        return any(self.visible(node) for node in (
-            "OCR_ExitGamePrompt", "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
+        return self.exit_prompt or any(self.visible(node) for node in (
+            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
         ))
     def click(self, box):
         return box is not None and self.screen.dispatch_box(
@@ -85,7 +88,7 @@ class _ShopFrame(FrameView):
 def _frames(screen, timeout, *, can_recover=None):
     for frame in screen.poll_frames(timeout, POLL_INTERVAL, check_stop_after_capture=True, can_recover=can_recover):
         shop = _ShopFrame(screen, frame)
-        if shop.back is None and shop.visible("OCR_ExitGamePrompt"):
+        if shop.back is None and shop.exit_prompt:
             screen.dispatch_node(frame, "Find_ExitGameCancel", max_age=0.8)
             continue
         yield shop
@@ -262,7 +265,7 @@ class _DailyShopRun:
                 # 列表已到左端时反向滑动没有位移，重新确认当前标签再查下一件。
                 return next((fresh for fresh in self._poll(1.2)
                              if fresh.active(tab) and not fresh.purchase_dialog
-                             and fresh.cancel is None and not fresh.network_popup
+                             and fresh.cancel is None and not fresh.exit_prompt
                              and not fresh.visible("OCR_DailyShopRewardTitle")), None)
         return frame
 
@@ -308,7 +311,7 @@ class _DailyShopRun:
         if entry is ActionOutcome.DEFERRED:
             # 尚未发出输入。换帧核对滚动后的卡片，允许商品在此期间变为售罄。
             for fresh in self._poll(3.0):
-                if not fresh.active(tab) or fresh.purchase_dialog or fresh.cancel is not None or fresh.network_popup:
+                if not fresh.active(tab) or fresh.purchase_dialog or fresh.cancel is not None or fresh.exit_prompt:
                     continue
                 if fresh.visible("OCR_DailyShopRewardTitle"):
                     continue
@@ -346,7 +349,7 @@ class _DailyShopRun:
     def _card_entry(frame, tab, name, row, limit, price_limit, remaining, price,
                     currency=None, balance=None):
         if (not frame.active(tab) or frame.purchase_dialog or frame.cancel is not None
-                or frame.network_popup or frame.visible("OCR_DailyShopRewardTitle")):
+                or frame.exit_prompt or frame.visible("OCR_DailyShopRewardTitle")):
             return None
         card = _card(frame, name, row, limit, price_limit)
         if card is None or card[:2] != (remaining, price) or card[2] is None:
@@ -430,7 +433,7 @@ class _DailyShopRun:
     def _recheck_purchase(self, raw, name, remaining, *, currency=None, unit_price=0, quantity=1,
                           adjust=None):
         frame = _ShopFrame(self.screen, raw)
-        if (not frame.purchase_dialog or frame.network_popup
+        if (not frame.purchase_dialog or frame.exit_prompt
                 or frame.visible("OCR_DailyShopRewardTitle") or frame.words("Notice")):
             return None
         confirm = self._confirm_button(frame, name, remaining)
@@ -541,9 +544,10 @@ class _DailyShopRun:
         for frame in self._poll(8.0):
             if frame.purchase_dialog or self._close_reward(frame):
                 continue
-            if frame.active(tab) and (expected is None or frame.balance(currency) == expected):
-                return frame
-            if frame.network_popup:
+            if frame.active(tab):
+                if expected is None or frame.balance(currency) == expected:
+                    return frame
+            elif frame.network_popup:
                 return None
 
     def _back_to_home(self):

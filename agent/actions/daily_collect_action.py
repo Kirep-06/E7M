@@ -179,11 +179,6 @@ class _DailyCollectRun:
             time.sleep(0.15)
         return "无法核实单抽费用，跳过", True
 
-    def _summon_blocked(self, frame):
-        return any(self._frames.visible(frame, node) for node in (
-            "OCR_DailySummonCost", "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
-        ))
-
     def _free_summon_box(self, frame, free, quota):
         free_label = free is not None and free.hit
         if not (free_label or quota):
@@ -194,8 +189,8 @@ class _DailyCollectRun:
 
     def _recheck_free_summon(self, frame):
         if (not self._frames.visible(frame, "OCR_DailyCovenantTab")
-                or self._summon_blocked(frame) or any(self._frames.visible(frame, node) for node in (
-                    "OCR_DailySingleSummonPrice", "OCR_DailyFreeSummonPrompt",
+                or any(self._frames.visible(frame, node) for node in (
+                    "OCR_DailySummonCost", "OCR_DailySingleSummonPrice", "OCR_DailyFreeSummonPrompt",
                     "OCR_DailyDialogConfirm", "OCR_DailySummonResult",
                 ))):
             return None
@@ -206,7 +201,7 @@ class _DailyCollectRun:
 
     def _free_summon_confirm_allowed(self, frame):
         return (self._frames.visible(frame, "OCR_DailyFreeSummonPrompt")
-                and not self._summon_blocked(frame)
+                and not self._frames.visible(frame, "OCR_DailySummonCost")
                 and not self._frames.visible(frame, "OCR_DailySingleSummonPrice")
                 and not self._frames.visible(frame, "OCR_DailySummonResult"))
 

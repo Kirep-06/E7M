@@ -560,6 +560,9 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(1690, 510), call(160, 360), call(1240, 970),
         ])
+        checked = {c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is covenant}
+        self.assertIn("OCR_DailySummonCost", checked)
+        self.assertTrue(checked.isdisjoint({"OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"}))
         self.controller.post_click_key.assert_not_called()
 
     def test_summon_cost_prompt_preserves_scene(self):
@@ -599,6 +602,9 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(1690, 510), call(160, 360), call(1240, 970),
         ])
+        checked = {c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is prompt}
+        self.assertIn("OCR_DailySummonCost", checked)
+        self.assertTrue(checked.isdisjoint({"OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"}))
 
     def prepare_sanctuary(self):
         sanctuary = _SanctuaryRun()

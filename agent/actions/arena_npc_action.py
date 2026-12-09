@@ -16,6 +16,7 @@ from agent.core.weak_net import ActionOutcome, FrameSession
 # NPC 列表页固定选位（ROI [459,265,461,141] 的中心），不识别直接点
 ARENA_NPC_SLOT_X = 690
 ARENA_NPC_SLOT_Y = 336
+_CHALLENGE_TIMEOUT = 4.5
 
 
 class _WindowExpired(Exception):
@@ -221,7 +222,6 @@ class ArenaCore(CustomAction):
     def _challenge_page(self, frame):
         return self._visible(frame, "Find_NpcSwitch") and not any(self._visible(frame, node) for node in (
             "Find_BuyLimitFlag", "Find_BuyFlagPopup", "Find_RankClose",
-            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
         ))
 
     def _recheck_challenge(self, frame):
@@ -233,7 +233,6 @@ class ArenaCore(CustomAction):
         # 商品模板包含友情点 100 和 5 面旗帜。
         if not self._visible(frame, "Find_BuyFlagPopup") or any(self._visible(frame, node) for node in (
             "Find_BuyLimitFlag", "OCR_ArenaPvpFriendshipShortage",
-            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
         )):
             return None
         return _recognition_box(self.screen.recognize(frame, "Find_BuyFlagBtn"))
@@ -288,7 +287,7 @@ class ArenaCore(CustomAction):
     def _challenge(self, frame):
         if self.screen.context.tasker.stopping:
             return False
-        self.screen.deadline = self.screen.clock() + 2.7
+        self.screen.deadline = self.screen.clock() + _CHALLENGE_TIMEOUT
         try:
             return self._select_slot(frame)
         except _WindowExpired:
@@ -301,7 +300,7 @@ class ArenaCore(CustomAction):
         sent = int(_sent(self.screen.dispatch_box(frame, slot, max_age=None)))
         retry_at = time.monotonic() + 0.55 if sent else float("-inf")
         missing_since = None
-        for frame in self._frames(2.7, 0.12):
+        for frame in self._frames(_CHALLENGE_TIMEOUT, 0.12):
             if self._visible(frame, "Find_BuyLimitFlag"):
                 return "limit"
             if self._visible(frame, "Find_BuyFlagPopup"):

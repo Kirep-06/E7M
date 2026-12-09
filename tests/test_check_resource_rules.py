@@ -118,6 +118,31 @@ class CheckResourceRulesTest(unittest.TestCase):
             errors = check_resource.check_pipeline_rules(root)
             self.assertTrue(any("混用 TemplateMatch 与 OCR" in e for e in errors), errors)
 
+    def test_composite_rejects_inverse_children_at_any_depth(self) -> None:
+        negative = {"recognition": {"type": "DirectHit"}, "inverse": True}
+        composite = {
+            "recognition": {"type": "And", "param": {"all_of": [
+                "Negative",
+                {"recognition": {"type": "Or", "param": {"any_of": ["Negative", negative, "Positive"]}}},
+            ]}},
+        }
+        with tempfile.TemporaryDirectory() as td:
+            root = self._make_bundle(Path(td))
+            (root / "pipeline" / "children.json").write_text(
+                json.dumps({"Negative": negative, "Positive": negative | {"inverse": False}}),
+                encoding="utf-8",
+            )
+            (root / "pipeline" / "parent.json").write_text(
+                json.dumps({"Composite": composite}), encoding="utf-8",
+            )
+            errors = check_resource.check_pipeline_rules(root)
+            self.assertEqual([error.split(": ")[0] for error in errors], [
+                "pipeline/parent.json::Composite.all_of[0]",
+                "pipeline/parent.json::Composite.all_of[1].any_of[0]",
+                "pipeline/parent.json::Composite.all_of[1].any_of[1]",
+            ])
+            self.assertTrue(all("inverse: true" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
