@@ -279,8 +279,8 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [455, 450, 1465, 500],
-                "template": "daily_shop/friendship_balance_icon.png",
-                "threshold": 0.68
+                "template": "daily_shop/friendship_card_icon.png",
+                "threshold": 0.85
             }
         },
         "action": "DoNothing"
@@ -290,8 +290,8 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [455, 450, 1465, 500],
-                "template": "daily_shop/conquest_balance_icon.png",
-                "threshold": 0.68
+                "template": "daily_shop/conquest_card_icon.png",
+                "threshold": 0.85
             }
         },
         "action": "DoNothing"
