@@ -52,6 +52,21 @@ class DualServerTemplateTests(unittest.TestCase):
             "Find_DailyShopArenaActive": "daily_shop/arena_active.png",
         })
 
+    def test_labyrinth_shop_templates_prefer_asia(self):
+        self.assert_template_pairs("labyrinth_shop", {
+            "Find_LabShopTitle": "labyrinth_shop/shop_title.png",
+            "Find_LabBuyButton": "labyrinth_shop/buy_button.png",
+            "Find_LabPauseTitle": "labyrinth_shop/pause_title.png",
+            "Find_LabGiveupButton": "labyrinth_shop/giveup_button.png",
+            "Find_LabGiveupDialogFinish": "labyrinth_shop/giveup_dialog_finish.png",
+            "Find_LabTeleportTitle": "labyrinth_shop/teleport_title.png",
+            "Find_LabTeleportConfirmButton": "labyrinth_shop/teleport_confirm_button.png",
+            "Find_LabTeleportCancelButton": "labyrinth_shop/teleport_cancel_button.png",
+            "Find_LabBuyDialogTitle": "labyrinth_shop/buy_dialog_title.png",
+            "Find_LabBuyDialogConfirm": "labyrinth_shop/buy_dialog_confirm.png",
+            "Find_LabBuyDialogCancel": "labyrinth_shop/buy_dialog_cancel.png",
+        })
+
     def test_arena_list_accepts_dim_button_but_challenge_requires_bright_green(self):
         # 全量发现会载入 AgentServer，原生识别需要独立的 Framework 进程。
         if Library.is_agent_server():
