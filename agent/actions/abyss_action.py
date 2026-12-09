@@ -80,6 +80,7 @@ class AbyssAutoRunner:
         self.phase_entered_at = clock()
         self.last_known_at = clock()
         self.last_battle_probe_at = float("-inf")
+        self.last_battle_overlay_probe_at = float("-inf")
         self.last_net_probe_at = float("-inf")
         self.net_recoveries = 0
         self.list_swipes = 0
@@ -94,6 +95,7 @@ class AbyssAutoRunner:
         self.phase_entered_at = now
         self.last_known_at = now
         self.last_battle_probe_at = float("-inf")
+        self.last_battle_overlay_probe_at = float("-inf")
         if new_phase == PHASE_BATTLE:
             self.battle_seen = False
             self.floor_counted = False
@@ -149,10 +151,10 @@ class AbyssAutoRunner:
             raise RuntimeError(f"断线恢复失败或已退回大厅（status={status}）")
         return False
 
-    def _handle_result_screen(self, image) -> bool | None:
+    def _handle_result_screen(self, image) -> tuple[bool, bool | None]:
         next_btn = _find_box(self.context, "OCR_AbyssNextFloorBtn", image)
         if next_btn is None:
-            return None
+            return False, None
 
         self.auto_battle.interrupt()
         if not self.floor_counted:
@@ -168,21 +170,16 @@ class AbyssAutoRunner:
                 self._mark_clicked("result_back")
                 _sleep_interruptible(self.context, 0.5, clock=self.clock, sleep=self.sleep)
             self._maybe_return_home()
-            return True
+            return True, True
 
         if self._can_click("next_floor", 1.5):
             _click_box_center(self.context, next_btn)
             self._mark_clicked("next_floor")
             print("[AbyssAuto] 点击「下一层」，等待下一层备战页")
             self._enter_phase(PHASE_NAV)
-        return None
+        return True, None
 
     def _step_nav(self, image) -> bool | None:
-        stop_reason = self._check_stop_popups(image)
-        if stop_reason:
-            print(f"[AbyssAuto] 检测到{stop_reason}，停止自动推深渊")
-            return False
-
         # 1. 深渊备战页优先 -> 下一层跳转过来直接 0 秒点「战斗开始」
         battle_start = _find_box(self.context, "Find_AbyssBattleStart", image)
         if battle_start is not None:
@@ -194,16 +191,20 @@ class AbyssAutoRunner:
             return None
 
         # 2. 已在结算页（支持中途接管或点击「下一层」后短暂残留帧）
-        result_done = self._handle_result_screen(image)
-        if result_done is not None:
+        matched_result, result_done = self._handle_result_screen(image)
+        if matched_result:
             return result_done
-        if _check_visible(self.context, "OCR_AbyssNextFloorBtn", image):
-            return None
 
         # 3. 已在战斗中 -> 直接接管
         if _check_visible(self.context, "Find_BattlePauseIcon", image):
             self._enter_phase(PHASE_BATTLE)
             return None
+
+        # 主状态未命中时再查大 ROI 体力/背包停止弹窗，避免切层热路径每帧空跑 OCR
+        stop_reason = self._check_stop_popups(image)
+        if stop_reason:
+            print(f"[AbyssAuto] 检测到{stop_reason}，停止自动推深渊")
+            return False
 
         # 4. 深渊楼层页 -> 点击「选择队伍」
         select_team = _find_box(self.context, "Find_AbyssSelectTeam", image)
@@ -273,26 +274,26 @@ class AbyssAutoRunner:
                 now=now,
                 clock=self.clock,
             )
-            if now - self.last_battle_probe_at >= 1.2:
+            if now - self.last_battle_probe_at >= 1.8:
                 self.last_battle_probe_at = now
-                result_done = self._handle_result_screen(image)
-                if result_done is not None:
+                matched_result, result_done = self._handle_result_screen(image)
+                if matched_result:
                     return result_done
-                if self.floor_counted:
-                    return None
                 if _check_visible(self.context, "OCR_AbyssDefeatBanner", image):
                     print("[AbyssAuto] 检测到深渊战斗失败，停止自动推深渊")
                     return False
-                rank_up = _find_box(self.context, "OCR_AccountRankUp", image)
-                if rank_up is not None:
-                    self.auto_battle.interrupt()
-                    self._click_if_ready("rank_up", rank_up, cooldown=0.8)
-                    return None
-                click_close = _find_box(self.context, "OCR_AutoStoryClickClose", image)
-                if click_close is not None:
-                    self.auto_battle.interrupt()
-                    self._click_if_ready("click_close", click_close, cooldown=0.6)
-                    return None
+                if now - self.last_battle_overlay_probe_at >= 3.6:
+                    self.last_battle_overlay_probe_at = now
+                    rank_up = _find_box(self.context, "OCR_AccountRankUp", image)
+                    if rank_up is not None:
+                        self.auto_battle.interrupt()
+                        self._click_if_ready("rank_up", rank_up, cooldown=0.8)
+                        return None
+                    click_close = _find_box(self.context, "OCR_AutoStoryClickClose", image)
+                    if click_close is not None:
+                        self.auto_battle.interrupt()
+                        self._click_if_ready("click_close", click_close, cooldown=0.6)
+                        return None
             return None
 
         # 非打怪帧：优先检测结算页、弹窗与战败
@@ -301,11 +302,9 @@ class AbyssAutoRunner:
             print(f"[AbyssAuto] 检测到{stop_reason}，停止自动推深渊")
             return False
 
-        result_done = self._handle_result_screen(image)
-        if result_done is not None:
+        matched_result, result_done = self._handle_result_screen(image)
+        if matched_result:
             return result_done
-        if self.floor_counted:
-            return None
 
         if _check_visible(self.context, "OCR_AbyssDefeatBanner", image):
             print("[AbyssAuto] 检测到深渊战斗失败，停止自动推深渊")

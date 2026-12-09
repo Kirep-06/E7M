@@ -129,12 +129,12 @@ class AbyssAutoRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AbyssAutoRunner(ctx, max_floors=2, back_to_home=True, clock=clock, sleep=clock.sleep)
-        # 确保第 1、2 次结算帧距上次抽检 >= 1.2s
+        # 确保第 1、2 次结算帧距上次抽检 >= 1.8s
         orig_step = runner._step_battle
 
         def step_with_tick(img):
             if img in ("clear_floor_1_with_dimmed_pause", "clear_floor_2_with_dimmed_pause"):
-                clock.now += 1.5
+                clock.now += 2.0
             return orig_step(img)
 
         runner._step_battle = step_with_tick

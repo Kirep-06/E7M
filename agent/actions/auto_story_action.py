@@ -202,21 +202,32 @@ class AutoStoryRunner:
         self.last_known_at = self.clock()
         return True
 
+    def _probe_top_right_skip(self, image):
+        """单次 OCR 同时覆盖「跳过教学」与普通「跳过」按钮，避免重叠 ROI 重复识别。"""
+        return _node_text_and_box(self.context, "OCR_AutoStorySkipBtn", image)
+
+    def _try_click_tutorial_skip(self, skip_text: str, skip_box) -> bool:
+        if skip_box is None or "教学" not in skip_text:
+            return False
+        if self._can_click("tutorial_skip", 0.8):
+            _click_box_center(self.context, skip_box)
+            self._mark_clicked("tutorial_skip")
+            self.last_known_at = self.clock()
+            print("[AutoStory] 检测到跳过教学按钮，点击跳过")
+        return True
+
     def _dismiss_common_overlays(
         self,
         image,
         *,
         check_skip_confirm: bool = True,
         check_friend: bool = True,
+        skip_hit=None,
     ) -> bool:
         """优先清理会遮挡底层页面的弹窗，避免穿透误点。"""
-        tutorial_skip = _find_box(self.context, "OCR_AutoStoryTutorialSkip", image)
-        if tutorial_skip is not None:
-            if self._can_click("tutorial_skip", 0.8):
-                _click_box_center(self.context, tutorial_skip)
-                self._mark_clicked("tutorial_skip")
-                self.last_known_at = self.clock()
-                print("[AutoStory] 检测到跳过教学按钮，点击跳过")
+        if skip_hit is None:
+            skip_hit = self._probe_top_right_skip(image)
+        if self._try_click_tutorial_skip(*skip_hit):
             return True
 
         if check_skip_confirm:
@@ -290,7 +301,8 @@ class AutoStoryRunner:
             print("[AutoStory] 未能确认返回大厅主页，已停止")
 
     def _step_stage_select(self, image) -> bool | None:
-        if self._dismiss_common_overlays(image, check_skip_confirm=False, check_friend=False):
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, check_skip_confirm=False, check_friend=False, skip_hit=skip_hit):
             return None
 
         if not _check_visible(self.context, "OCR_AutoStoryEpisodeHeader", image):
@@ -316,7 +328,7 @@ class AutoStoryRunner:
             if _find_box(self.context, "OCR_AutoStoryStartMission", image) is not None:
                 self._enter_phase(PHASE_PREPARE)
                 return None
-            if _find_box(self.context, "OCR_AutoStorySkipBtn", image) is not None:
+            if skip_hit[1] is not None:
                 self._enter_phase(PHASE_STORY)
                 return None
             if (
@@ -414,7 +426,8 @@ class AutoStoryRunner:
         return None
 
     def _step_prepare(self, image) -> bool | None:
-        if self._dismiss_common_overlays(image, check_skip_confirm=False, check_friend=False):
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, check_skip_confirm=False, check_friend=False, skip_hit=skip_hit):
             return None
 
         stop_reason = self._check_stop_popups(image)
@@ -441,7 +454,7 @@ class AutoStoryRunner:
             return None
 
         # 3. 部分关卡点击准备战斗后直接进剧情或战斗
-        skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
+        skip_btn = skip_hit[1]
         if skip_btn is not None:
             self.stage_enter_retries = 0
             self._click_if_ready("skip_btn", skip_btn, cooldown=0.5)
@@ -473,10 +486,11 @@ class AutoStoryRunner:
         return None
 
     def _step_story(self, image) -> bool | None:
-        if self._dismiss_common_overlays(image, check_friend=False):
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, check_friend=False, skip_hit=skip_hit):
             return None
 
-        skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
+        skip_btn = skip_hit[1]
         if skip_btn is not None:
             self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
             return None
@@ -518,18 +532,16 @@ class AutoStoryRunner:
             self.battle_seen = True
             self.last_known_at = now
             self._step_auto_battle(image)
-            # 暗化结算/升级/对话层下右上角暂停图标仍可能命中，每 1.5s 抽检一次
-            if now - self.last_battle_skip_probe_at >= 1.5:
+            # 暗化结算/升级/对话层下右上角暂停图标仍可能命中，每 2.0s 抽检一次
+            if now - self.last_battle_skip_probe_at >= 2.0:
                 self.last_battle_skip_probe_at = now
-                tutorial_skip = _find_box(self.context, "OCR_AutoStoryTutorialSkip", image)
-                if tutorial_skip is not None:
+                skip_text, skip_box = self._probe_top_right_skip(image)
+                if skip_box is not None:
                     self.auto_battle.interrupt()
-                    self._click_if_ready("tutorial_skip", tutorial_skip, cooldown=0.8)
-                    return None
-                skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
-                if skip_btn is not None:
-                    self.auto_battle.interrupt()
-                    self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
+                    if "教学" in skip_text:
+                        self._try_click_tutorial_skip(skip_text, skip_box)
+                    elif now >= self.skip_btn_block_until:
+                        self._click_if_ready("skip_btn", skip_box, cooldown=0.45)
                     return None
                 rank_up = _find_box(self.context, "OCR_AccountRankUp", image)
                 if rank_up is not None:
@@ -548,7 +560,8 @@ class AutoStoryRunner:
             return None
 
         # 非战斗打怪帧：优先清理遮罩弹窗（跳过教学 / 确认跳过 / 好友申请取消 / 点击关闭 / 升级）
-        if self._dismiss_common_overlays(image):
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, skip_hit=skip_hit):
             self.auto_battle.interrupt()
             return None
 
@@ -576,7 +589,7 @@ class AutoStoryRunner:
 
         # 战前 / 战中 / 战后穿插剧情（跳过确认后 1.8s 冷却期内不点右上角，防误触暂停图标）
         if now >= self.skip_btn_block_until:
-            skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
+            skip_btn = skip_hit[1]
             if skip_btn is not None:
                 self.auto_battle.interrupt()
                 self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)

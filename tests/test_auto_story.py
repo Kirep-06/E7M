@@ -419,7 +419,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
 
         def recognize(node, frame):
             if frame == "tutorial_overlay":
-                if node == "OCR_AutoStoryTutorialSkip":
+                if node == "OCR_AutoStorySkipBtn":
                     return hit(box=(1680, 26, 134, 46), text="跳过教学")
                 if node == "OCR_AutoStoryEpisodeHeader":
                     return hit(text="Episode 1")
