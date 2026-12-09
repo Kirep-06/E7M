@@ -65,6 +65,38 @@
             ]
         },
         {
+            "name": "免费召唤",
+            "entry": "DailyFreeSummon"
+        },
+        {
+            "name": "成就领取",
+            "entry": "DailyReputation"
+        },
+        {
+            "name": "邮箱领取",
+            "entry": "DailyMail"
+        },
+        {
+            "name": "宠物领养",
+            "entry": "DailyPetAdopt"
+        },
+        {
+            "name": "每日商店",
+            "entry": "DailyShopEnergy"
+        },
+        {
+            "name": "迷宫商店",
+            "entry": "LabyrinthShop"
+        },
+        {
+            "name": "圣域",
+            "entry": "SanctuaryDaily"
+        },
+        {
+            "name": "骑士团日常",
+            "entry": "GuildDaily"
+        },
+        {
             "name": "竞技场 NPC 对战",
             "entry": "ArenaDaily",
             "option": [
@@ -79,6 +111,20 @@
                 "刷本最大场次",
                 "刷本补体策略",
                 "刷本满包停机"
+            ]
+        },
+        {
+            "name": "自动推图",
+            "entry": "AutoStory",
+            "option": [
+                "推图关数上限"
+            ]
+        },
+        {
+            "name": "自动推深渊",
+            "entry": "AbyssAuto",
+            "option": [
+                "推深渊层数上限"
             ]
         }
     ],
@@ -359,6 +405,60 @@
                     }
                 }
             ]
+        },
+        "推图关数上限": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_stages",
+                    "label": "关数上限",
+                    "description": "最多自动推进多少关，填 0 不限关数（推到本章尽头或战败/缺体停止）",
+                    "default": "0",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                }
+            ],
+            "pipeline_override": {
+                "AutoStoryRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "auto_story_core",
+                            "custom_action_param": {
+                                "max_stages": "{max_stages}"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "推深渊层数上限": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_floors",
+                    "label": "层数上限",
+                    "description": "最多自动推进多少层，填 0 不限层数（推到战败/行动力不足/无下一层停止）",
+                    "default": "0",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                }
+            ],
+            "pipeline_override": {
+                "AbyssAutoRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "abyss_auto_core",
+                            "custom_action_param": {
+                                "max_floors": "{max_floors}"
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

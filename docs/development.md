@@ -62,7 +62,7 @@ E7M/
 | 模块名称 | 代码入口 | 已被包含于 | 说明 |
 | --- | --- | --- | --- |
 | **世界首领** | `WorldBossDaily` | 骑士团日常 (`GuildDaily`) | `GuildDaily` 在骑士团日常收尾后直接衔接世界首领流程；代码保留独立入口便于单独调试。 |
-| **迷宫胡奇商店** | `LabyrinthShop` | 日常领奖 (`DailyCollect`) | 已作为 `DailyCollect` 的收尾环节自动执行；代码保留独立入口。 |
+| **迷宫商店** | `LabyrinthShop` | 日常领奖 (`DailyCollect`) | 已作为 `DailyCollect` 的收尾环节自动执行；代码保留独立入口。 |
 | **每日商店** | `DailyShop` | 日常领奖 (`DailyCollect`) | 友情点体力与征服点体力购买已整合进 `DailyCollect`；代码保留独立入口（含友情点买旗帜选项）。 |
 | **宠物日常** | `PetDaily` | 日常领奖 (`DailyCollect`) | 宠物每日礼物与免费领养已整合进 `DailyCollect`；代码保留独立入口（含雌蕊圣叶照顾）。 |
 
