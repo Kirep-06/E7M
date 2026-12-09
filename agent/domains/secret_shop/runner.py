@@ -17,6 +17,17 @@ from .transaction import _ShopTransactions, _notify
 _STAGES = ("上屏扫描", "下滑稳态", "下屏扫描", "购买", "刷新")
 
 
+def _progress_interval(limit, configured):
+    base = max(1, int(configured))
+    if limit <= 10:
+        return 1
+    if limit >= 1000:
+        return max(base, 50)
+    if limit >= 200:
+        return max(base, 20)
+    return base
+
+
 @contextmanager
 def _measure(times, stage, clock):
     start, buying = clock(), times["购买"]
@@ -93,7 +104,7 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
     def run(self, context, argv):
         param = _parse_param(argv.custom_action_param)
         limit = max(0, int(param.get("max_refresh", 1)))
-        interval = 1 if limit <= 10 else max(1, int(param.get("progress_interval", 5)))
+        interval = _progress_interval(limit, param.get("progress_interval", 5))
         reserve = _option(context, param, "SecretShopGoldReserveConfig", "min_gold_reserve", 0)
         if not re.fullmatch(r"[0-9]{1,12}", str(reserve)):
             _notify(context, "金币保留额设置无效，秘密商店已停止", "crimson")

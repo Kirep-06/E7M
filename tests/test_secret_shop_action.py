@@ -998,3 +998,12 @@ class SecretShopTests(unittest.TestCase):
         self.assertIs(result, after_net)
         self.assertEqual(state.purchases["covenant"], 1)
         self.core._recover.assert_not_called()
+
+    def test_progress_interval_scales_for_long_runs(self):
+        from agent.domains.secret_shop.runner import _progress_interval
+
+        self.assertEqual(_progress_interval(5, 5), 1)
+        self.assertEqual(_progress_interval(100, 5), 5)
+        self.assertEqual(_progress_interval(200, 5), 20)
+        self.assertEqual(_progress_interval(5000, 5), 50)
+        self.assertEqual(_progress_interval(5000, 100), 100)
