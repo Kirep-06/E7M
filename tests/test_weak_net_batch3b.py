@@ -893,6 +893,40 @@ class Batch3BTests(unittest.TestCase):
         self.assertFalse(readings)
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
 
+    def test_arena_buy_flag_resumes_on_prepare_page_without_top_flag_ocr(self):
+        prepare = {"Find_BattleStartBtn": ("", (0, 0, 10, 10)), ("Find_NpcSwitch", "override"): ("剪", (762, 19, 120, 55))}
+        buy = {"Find_BuyFlagPopup": ("", (10, 0, 10, 10)), "Find_BuyFlagBtn": ("", (20, 0, 10, 10))}
+        refreshed = {"Find_BattleStartBtn": ("", (50, 0, 10, 10)), ("Find_NpcSwitch", "override"): ("蘭", (762, 19, 120, 55))}
+        self.image = prepare
+        self.transitions[(5, 5)] = (buy, True)
+        self.transitions[(25, 5)] = (refreshed, True)
+        self.transitions[(55, 5)] = ({"Find_InBattleIcon": ("", (70, 0, 10, 10))}, True)
+        arena = ArenaCore()
+        with patch.object(arena, "_fight_real", return_value=True), patch.object(arena, "_back_to_home", return_value=True):
+            self.assertTrue(arena._run(self.context, 1))
+        self.assertIsNone(arena.awaiting)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(25, 5), call(55, 5)])
+
+    def test_arena_buy_flag_allows_retry_when_unfilled_and_stops_at_cap(self):
+        prepare = {"Find_BattleStartBtn": ("", (0, 0, 10, 10))}
+        buy = {
+            "Find_BuyFlagPopup": ("", (10, 0, 10, 10)),
+            "Find_BuyFlagBtn": ("", (20, 0, 10, 10)),
+            "Find_BuyCancelBtn": ("", (60, 0, 10, 10)),
+        }
+        self.image = prepare
+        self.transitions[(5, 5)] = (buy, True)
+        self.transitions[(25, 5)] = (prepare, True)
+        self.transitions[(65, 5)] = (prepare, True)
+        arena = ArenaCore()
+        with patch.object(arena, "_back_to_home", return_value=True):
+            self.assertTrue(arena._run(self.context, 2))
+        self.assertIsNone(arena.awaiting)
+        self.assertEqual(
+            self.controller.post_click.call_args_list,
+            [call(5, 5), call(25, 5), call(5, 5), call(25, 5), call(5, 5), call(65, 5)],
+        )
+
     def test_arena_recovery_reuses_popup_body_and_button_from_observed_frame(self):
         arena = ArenaCore()
         arena.screen = FrameSession(self.context, _ControllerActionFailed)
