@@ -995,3 +995,20 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual(_progress_interval(200, 5), 20)
         self.assertEqual(_progress_interval(5000, 5), 50)
         self.assertEqual(_progress_interval(5000, 100), 100)
+
+    def test_buy_details_accepts_cn_aliases_and_rejects_cross_item(self):
+        from types import SimpleNamespace
+
+        def make_ctx(texts):
+            matches = [SimpleNamespace(text=t, box=(968, 746, 121, 37)) for t in texts]
+            res = SimpleNamespace(hit=True, filtered_results=matches, all_results=matches)
+            ctx = SimpleNamespace(
+                tasker=SimpleNamespace(stopping=False),
+                run_recognition=Mock(return_value=res),
+            )
+            return ctx
+
+        self.assertTrue(self.core._buy_details(make_ctx(["誓约书签", "184,000"]), None, "covenant"))
+        self.assertTrue(self.core._buy_details(make_ctx(["神秘书签", "280,000"]), None, "mystic"))
+        self.assertFalse(self.core._buy_details(make_ctx(["誓约书签", "神秘书签", "184,000"]), None, "covenant"))
+        self.assertFalse(self.core._buy_details(make_ctx(["神秘书签", "184,000"]), None, "covenant"))

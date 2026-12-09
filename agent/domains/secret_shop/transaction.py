@@ -5,7 +5,7 @@ from agent.core.network_recovery import _NeedReenterHome
 from agent.core.weak_net import ActionOutcome, OperationStatus, PendingOperation, observe_after
 
 from .config import (
-    _BUY_CONFIRM, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _STONE_COST, _ShopStop,
+    _BUY_CONFIRM, _KIND_ALIASES, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _STONE_COST, _ShopStop,
 )
 from .shelf import _digits
 
@@ -64,7 +64,7 @@ class _ShopTransactions:
                 raise _ShopStop("手动停止")
             result = screen.recognize(frame, node)
             if result and result.hit:
-                return not self._conflicting_text(result, r"金币|购买|圣约书签|神秘奖牌|网络|连接|重试")
+                return not self._conflicting_text(result, r"金币|购买|圣约书签|誓约书签|神秘奖牌|神秘书签|网络|连接|重试")
         return False
 
     @staticmethod
@@ -72,7 +72,7 @@ class _ShopTransactions:
         node = "OCR_ShopBuyDetails"
         if strict:
             result = context.run_recognition(node, image, {node: {"recognition": {"param": {
-                "expected": r"圣约书签|神秘奖牌|\d{1,3}(?:[,，.\s]?\d{3})+|金币|天空石|生命之叶|友情点|征服点",
+                "expected": r"圣约书签|誓约书签|神秘奖牌|神秘书签|\d{1,3}(?:[,，.\s]?\d{3})+|金币|天空石|生命之叶|友情点|征服点",
             }}}})
         else:
             result = context.run_recognition(node, image)
@@ -80,7 +80,7 @@ class _ShopTransactions:
             return False
         if _ShopTransactions._conflicting_text(result, r"天空石|生命之叶|友情点|征服点|刷新|更新|网络|连接|重试"):
             return False
-        _, name, price, _ = _KINDS[kind]
+        _, _, price, _ = _KINDS[kind]
         details = []
         for match in result.filtered_results:
             if context.tasker.stopping:
@@ -88,8 +88,12 @@ class _ShopTransactions:
             details.append(match.text)
         names = "\n".join(details)
         amounts = {_digits(value) for text in details for value in _PRICE.findall(text)}
-        if not (name in names and amounts == {price} and all(
-            other_name == name or other_name not in names for _, other_name, _, _ in _KINDS.values()
+        aliases = _KIND_ALIASES[kind]
+        if not (any(alias in names for alias in aliases) and amounts == {price} and all(
+            alias not in names
+            for other_kind, other_aliases in _KIND_ALIASES.items()
+            if other_kind != kind
+            for alias in other_aliases
         )):
             return False
         return not strict or "金币" in names or any(
@@ -224,11 +228,11 @@ class _ShopTransactions:
         node = "OCR_ShopRefreshDetailsWide"
         result = screen.recognize(frame, node, {node: {"recognition": {"param": {
             "roi": [640, 405, 660, 375],
-            "expected": r"天空石|金币|生命之叶|叶子|圣约书签|神秘奖牌|^\s*\d+\s*$",
+            "expected": r"天空石|金币|生命之叶|叶子|圣约书签|誓约书签|神秘奖牌|神秘书签|^\s*\d+\s*$",
         }}}})
         words = [match.text.strip() for match in result.filtered_results] if result and result.hit else []
         if (not any("天空石" in word for word in words)
-                or any(re.search(r"金币|生命之叶|叶子|圣约书签|神秘奖牌", word) for word in words)):
+                or any(re.search(r"金币|生命之叶|叶子|圣约书签|誓约书签|神秘奖牌|神秘书签", word) for word in words)):
             return None
         amounts = {int(amount) for word in words for amount in re.findall(r"\d+", word)}
         if amounts:

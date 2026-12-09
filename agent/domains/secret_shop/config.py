@@ -11,6 +11,10 @@ _KINDS = {
     "covenant": ("Find_ShopCovenant", "圣约书签", 184_000, 5),
     "mystic": ("Find_ShopMystic", "神秘奖牌", 280_000, 50),
 }
+_KIND_ALIASES = {
+    "covenant": ("圣约书签", "誓约书签"),
+    "mystic": ("神秘奖牌", "神秘书签"),
+}
 _REFRESH = "Find_ShopRefreshBtn"
 _REFRESH_CONFIRM = "Find_ShopRefreshConfirm"
 _REFRESH_DETAILS = "OCR_ShopRefreshDetails"
