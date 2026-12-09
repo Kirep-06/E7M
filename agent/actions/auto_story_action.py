@@ -23,7 +23,7 @@ STAGE_SWIPE_LOW_Y = 520
 STAGE_SWIPE_HIGH_Y = 375
 STAGE_SWIPE_DURATION_MS = 320
 
-LONG_PRESS_X = 960
+LONG_PRESS_X = 220
 LONG_PRESS_Y = 540
 LONG_PRESS_DURATION_SEC = 2.8
 
@@ -148,6 +148,7 @@ class AutoStoryRunner:
         self.last_long_press_at = float("-inf")
         self.last_battle_skip_probe_at = float("-inf")
         self.last_net_probe_at = float("-inf")
+        self.skip_btn_block_until = float("-inf")
         self.settlement_seen = False
         self.battle_seen = False
         self.net_recoveries = 0
@@ -221,7 +222,13 @@ class AutoStoryRunner:
         if check_skip_confirm:
             skip_confirm = _find_box(self.context, "Find_AutoStorySkipConfirm", image)
             if skip_confirm is not None:
-                self._click_if_ready("skip_confirm", skip_confirm, cooldown=0.5)
+                if self._can_click("skip_confirm", 0.5):
+                    _click_box_center(self.context, skip_confirm)
+                    self._mark_clicked("skip_confirm")
+                    now = self.clock()
+                    self.last_known_at = now
+                    # 确认跳过后剧情切回战斗有过渡帧，暂停右上角跳过点击 1.8s 避免误点战斗暂停图标
+                    self.skip_btn_block_until = now + 1.8
                 return True
 
         if check_friend:
@@ -540,17 +547,39 @@ class AutoStoryRunner:
                     return False
             return None
 
-        # 非战斗打怪帧：优先清理遮罩弹窗（确认跳过 / 好友申请取消 / 点击关闭 / 升级）
+        # 非战斗打怪帧：优先清理遮罩弹窗（跳过教学 / 确认跳过 / 好友申请取消 / 点击关闭 / 升级）
         if self._dismiss_common_overlays(image):
             self.auto_battle.interrupt()
             return None
 
-        # 战前 / 战中 / 战后穿插剧情
-        skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
-        if skip_btn is not None:
+        # 误触暂停菜单或放弃/重新开始战斗确认框 -> 立即点取消/返回恢复战斗
+        abort_cancel = _find_box(self.context, "Find_AutoStoryAbortCancel", image)
+        if abort_cancel is not None:
             self.auto_battle.interrupt()
-            self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
+            if self._can_click("abort_cancel", 0.6):
+                _click_box_center(self.context, abort_cancel)
+                self._mark_clicked("abort_cancel")
+                self.last_known_at = self.clock()
+                print("[AutoStory] 检测到退出/重开战斗确认弹窗，点击取消")
             return None
+
+        pause_resume = _find_box(self.context, "Find_AutoStoryPauseResume", image)
+        if pause_resume is not None:
+            self.auto_battle.interrupt()
+            if self._can_click("pause_resume", 0.6):
+                _click_box_center(self.context, pause_resume)
+                self._mark_clicked("pause_resume")
+                self.last_known_at = self.clock()
+                print("[AutoStory] 检测到战斗暂停菜单，点击返回恢复战斗")
+            return None
+
+        # 战前 / 战中 / 战后穿插剧情（跳过确认后 1.8s 冷却期内不点右上角，防误触暂停图标）
+        if now >= self.skip_btn_block_until:
+            skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
+            if skip_btn is not None:
+                self.auto_battle.interrupt()
+                self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
+                return None
 
         # 战斗失败 -> 立即停止
         if _check_visible(self.context, "OCR_AutoStoryDefeatBanner", image):
