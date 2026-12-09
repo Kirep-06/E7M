@@ -172,7 +172,7 @@
         },
         "rate_limit": 150,
         "post_delay": 300,
-        "timeout": 3500,
+        "timeout": 5000,
         "next": [
             // 周一每周排名二选一弹窗 → 按配置选择并领取后继续进入 NPC 对战
             "ArenaWeeklyRewardSelect",
@@ -676,6 +676,16 @@
                 "roi": [960, 740, 320, 160],
                 "threshold": 0.82,
                 "order_by": "Score"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_ArenaEquipTipPrompt": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [560, 250, 800, 360],
+                "expected": ["不再显示", "未配戴装备的英雄"]
             }
         },
         "action": "DoNothing"

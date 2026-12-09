@@ -414,7 +414,7 @@ class ArenaCore(CustomAction):
                         return "failed"
                     return self._complete_battle(kind, self._fight_real)
                 if (kind in (None, "出战") and self._visible(frame, "Find_EquipTipConfirm")
-                        and not self._network_popup(frame)
+                        and (self._visible(frame, "OCR_ArenaEquipTipPrompt") or not self._network_popup(frame))
                         and _sent(self.screen.dispatch_node(frame, "Find_EquipTipConfirm"))):
                     purchase_ready = 0
                     self._unknown_since = None

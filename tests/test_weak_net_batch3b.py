@@ -522,6 +522,61 @@ class Batch3BTests(unittest.TestCase):
         self.assertFalse(run._do_free_adopt(self.context)[0])
         self.controller.post_click.assert_not_called()
 
+    def test_pet_return_rechecks_home_after_back_fade(self):
+        box = (0, 0, 10, 10)
+        home = {pet.HOME: ("大厅", box)}
+        exit_prompt = {**home, pet.EXIT_PROMPT: ("确定要结束游戏吗", box), pet.CANCEL: ("取消", box)}
+        for show_exit in (False, True):
+            with self.subTest(show_exit=show_exit):
+                self.controller.post_click_key.reset_mock()
+                self.controller.post_click.reset_mock()
+                self.image = {pet.HOUSE: ("宠物小屋", box)}
+                self.transitions[(5, 5)] = (home, True)
+                back_at = None
+
+                def back(key):
+                    nonlocal back_at
+                    back_at = self.now
+                    return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+                def capture():
+                    if back_at is None:
+                        return self.image
+                    if show_exit and self.now - back_at >= 0.7 and not self.controller.post_click.called:
+                        return exit_prompt
+                    return home
+
+                self.controller.post_click_key.side_effect = back
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+                run = pet._PetDailyRun(self.context)
+                self.assertTrue(run._return_to(self.context))
+                self.assertGreaterEqual(self.now - back_at, 0.85)
+                self.controller.post_click_key.assert_called_once_with(KEY_BACK)
+                if show_exit:
+                    self.controller.post_click.assert_called_once_with(5, 5)
+                else:
+                    self.controller.post_click.assert_not_called()
+
+    def test_home_flag_requires_brightness_before_template_or_ocr(self):
+        path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/startup.json"
+        nodes = jsonc.loads(path.read_text(encoding="utf-8"))
+        home = nodes["HomeFlag"]["recognition"]
+        self.assertEqual(home["type"], "And")
+        brightness, fallback = home["param"]["all_of"]
+        self.assertEqual(brightness, "Find_HomeBright")
+        self.assertEqual(nodes[brightness]["recognition"], {
+            "type": "ColorMatch",
+            "param": {
+                "method": 4, "roi": [45, 200, 85, 85],
+                "lower": [150, 150, 150], "upper": [255, 255, 255], "count": 200,
+            },
+        })
+        self.assertEqual(fallback["recognition"]["type"], "Or")
+        templates, ocr = fallback["recognition"]["param"]["any_of"]
+        self.assertEqual(templates["recognition"]["param"]["all_of"],
+                         ["Find_HomeSanctuaryIcon", "Find_HomeSecretShopIcon"])
+        self.assertEqual(ocr, "HomeFlag_OCR")
+
     def test_arena_weekly_reward_claim_recognizes_arena_after_popups(self):
         path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/arena.json"
         nodes = jsonc.loads(path.read_text(encoding="utf-8"))
@@ -538,7 +593,7 @@ class Batch3BTests(unittest.TestCase):
         click_normal = nodes["ClickNormalArena"]
         retry_normal = nodes["RetryClickNormalArena"]
         self.assertGreaterEqual(click_normal["pre_wait_freezes"]["time"], 150)
-        self.assertLessEqual(click_normal["timeout"], 4000)
+        self.assertEqual(click_normal["timeout"], 5000)
         self.assertEqual(click_normal["on_error"], ["RetryClickNormalArena", "WaitArenaInnerAfterClick"])
         self.assertEqual(retry_normal["next"], click_normal["next"])
         self.assertEqual(retry_normal["on_error"], ["ArenaNavError"])
@@ -687,19 +742,27 @@ class Batch3BTests(unittest.TestCase):
         home.assert_not_called()
 
     def test_arena_equipment_tip_preserves_pending_start(self):
-        for blocked in (False, True):
-            with self.subTest(blocked=blocked):
+        for has_prompt, blocked in ((True, False), (False, False), (False, True)):
+            with self.subTest(has_prompt=has_prompt, blocked=blocked):
                 arena = ArenaCore()
                 arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
                 arena._net_guard = _NetGuard()
                 arena.awaiting = "出战"
                 self.image = {"Find_EquipTipConfirm": ("", (20, 0, 10, 10))}
+                if has_prompt:
+                    self.image["OCR_ArenaEquipTipPrompt"] = ("不再显示", (0, 0, 10, 10))
                 if blocked:
                     self.image["OCR_NetSystemErrorPopup"] = ("", (0, 0, 10, 10))
                 self.transitions[(25, 5)] = ({}, True)
                 self.controller.post_click.reset_mock()
-                with patch.object(arena, "_frames", return_value=[arena.screen.capture()]):
+                frame = arena.screen.capture()
+                with patch.object(arena, "_frames", return_value=[frame]), \
+                        patch.object(arena, "_network_popup", wraps=arena._network_popup) as network_popup:
                     self.assertEqual(arena._one_fight(), "failed")
+                if has_prompt:
+                    network_popup.assert_not_called()
+                else:
+                    self.assertIn(call(frame), network_popup.call_args_list)
                 self.assertEqual(arena.awaiting, "出战")
                 self.assertEqual(self.controller.post_click.call_args_list, [] if blocked else [call(25, 5)])
 

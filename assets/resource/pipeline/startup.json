@@ -49,8 +49,9 @@
 
     // ============================================================
     // 主页检测（纯图标快路径优先 + 右侧常驻入口 OCR 兜底）
-    //   1) 优先匹配大厅专属双图标（圣域城堡 + 秘密商店问号），命中即短路返回
-    //   2) 未命中时回退至右侧 "Episode" + 入口文字 OCR，兼容特殊大厅背景
+    //   1) 先检查圣域图标区域亮度，排除退出确认等半透明黑罩
+    //   2) 优先匹配大厅专属双图标（圣域城堡 + 秘密商店问号）
+    //   3) 模板未命中时回退至右侧 "Episode" + 入口文字 OCR
     // ============================================================
     "OCR_HomeEpisode": {
         "recognition": {"type": "OCR", "param": {"roi": [1620, 200, 290, 150], "expected": ["Episode"]}},
@@ -64,24 +65,45 @@
         "recognition": {"type": "And", "param": {"all_of": ["OCR_HomeEpisode", "OCR_HomeMenuEntry"]}},
         "action": "DoNothing"
     },
+    "Find_HomeBright": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "method": 4,
+                "roi": [45, 200, 85, 85],
+                "lower": [150, 150, 150],
+                "upper": [255, 255, 255],
+                "count": 200
+            }
+        },
+        "action": "DoNothing"
+    },
     "HomeFlag": {
         "recognition": {
-            "type": "Or",
+            "type": "And",
             "param": {
-                "any_of": [
+                "all_of": [
+                    "Find_HomeBright",
                     {
                         "recognition": {
-                            "type": "And",
+                            "type": "Or",
                             "param": {
-                                "all_of": [
-                                    "Find_HomeSanctuaryIcon",
-                                    "Find_HomeSecretShopIcon"
+                                "any_of": [
+                                    {
+                                        "recognition": {
+                                            "type": "And",
+                                            "param": {
+                                                "all_of": ["Find_HomeSanctuaryIcon", "Find_HomeSecretShopIcon"]
+                                            }
+                                        }
+                                    },
+                                    "HomeFlag_OCR"
                                 ]
                             }
                         }
-                    },
-                    "HomeFlag_OCR"
-                ]
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": "DoNothing"
