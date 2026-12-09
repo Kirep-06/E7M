@@ -5,6 +5,7 @@
         "next": [
             "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
+            "[JumpBack]CloseExitGameCancel",
             "ClickDailyShopEntry",
             "DailyShopRun"
         ],
@@ -16,7 +17,7 @@
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["OCR_DailyHomeShop", "HomeFlag"],
+                "all_of": ["OCR_DailyHomeShop", "HomeFlag", "Find_NotExitGamePrompt"],
                 "box_index": 0
             }
         },
@@ -30,15 +31,26 @@
         "next": [
             "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
+            "[JumpBack]CloseExitGameCancel",
             "DailyShopRun"
         ],
         "on_error": ["DailyShopNavError"]
     },
-    "DailyShopRun": {
+    "OCR_DailyShopTitle": {
         "recognition": {
             "type": "OCR",
             "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}
         },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopPage": {
+        "recognition": {"type": "And", "param": {
+            "all_of": ["Find_DailyShopBack", "OCR_DailyShopTitle", "Find_NotExitGamePrompt"]
+        }},
+        "action": "DoNothing"
+    },
+    "DailyShopRun": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyShopPage"]}},
         "pre_delay": 0,
         "post_delay": 0,
         "on_error": ["DailyShopActionError"],
@@ -67,7 +79,7 @@
             "type": "Custom",
             "param": {
                 "custom_action": "safe_return_home",
-                "custom_action_param": {"fail_after_return": true}
+                "custom_action_param": {"max_steps": 0, "fail_after_return": true}
             }
         }
     },

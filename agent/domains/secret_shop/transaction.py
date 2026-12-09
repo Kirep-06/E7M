@@ -5,7 +5,8 @@ from agent.core.network_recovery import _NeedReenterHome
 from agent.core.weak_net import ActionOutcome, OperationStatus, PendingOperation, observe_after
 
 from .config import (
-    _BUY_CONFIRM, _KIND_ALIASES, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _STONE_COST, _ShopStop,
+    _BUY_CONFIRM, _KIND_ALIASES, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _STONE_COST,
+    _GoldShortage, _ShopStop,
 )
 from .shelf import _digits
 
@@ -193,9 +194,12 @@ class _ShopTransactions:
         x, tap_y = cx + state.offset_x, y + state.offset_y
         if not (1450 <= x < 1870 and 90 <= tap_y < 1065) or self._sold(context, frame.image, y):
             return None
+        price = _KINDS[kind][2]
+        balance = state.gold
+        if balance is not None and balance < price:
+            raise _GoldShortage(balance, kind)
         if not verify_price:
             return x, tap_y
-        price = _KINDS[kind][2]
         top = max(0, y - 78)
         crop = frame.image[top:y + 65, 1420:1890]
         result = context.run_recognition("OCR_ShopRowPrice", crop)
@@ -205,10 +209,8 @@ class _ShopTransactions:
         px, py, w, h = match.box
         if not self._has_gold_icon(context, frame.image, (1420 + px, top + py, w, h)):
             return None
-        if state.reserve:
-            balance = state.gold
-            if balance is None or balance - price < state.reserve:
-                return None
+        if state.reserve and (balance is None or balance - price < state.reserve):
+            return None
         return x, tap_y
 
     def _recheck_confirm(self, screen, state, frame, kind):

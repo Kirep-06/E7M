@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 from agent.actions.daily_collect_action import DailyCollectCore, _DailyCollectRun
-from agent.actions.daily_shop_action import _DailyShopRun
+from agent.actions.daily_shop_action import _DailyShopRun, _frames as shop_frames
 from agent.actions.pet_daily_action import _PetDailyRun
 from agent.core.action_lifecycle import run_session_action
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
@@ -103,6 +103,48 @@ class Round2Tests(unittest.TestCase):
         self.assertEqual(factory.call_count, 2)
         first.run.assert_called_once_with(self.context, argv)
         second.run.assert_called_once_with(self.context, argv)
+
+    def test_daily_collect_mail_settles_with_six_unclaimable_messages(self):
+        run = _DailyCollectRun()
+        run._frames = self.screen
+        self.screen.capture.side_effect = [SimpleNamespace(captured_at=t) for t in (0.0, 0.4, 1.3)]
+        self.screen.visible.side_effect = lambda _, node: node in ("OCR_DailyMailPage", "OCR_DailyMailClaimAll")
+        self.screen.recognize.side_effect = lambda _, node: (
+            SimpleNamespace(hit=True, best_result=SimpleNamespace(text="限将无法接收新邮件 6/100"))
+            if node == "OCR_DailyMailCount" else None
+        )
+        with (
+            patch("agent.actions.daily_collect_action.time.sleep"),
+            patch.object(run, "_recover_after_miss", return_value=False),
+        ):
+            self.assertEqual(run._finish_mail_claim(self.context, 6), "暂无可批量领取邮件")
+        self.screen.dispatch_box.assert_not_called()
+        self.screen.dispatch_node.assert_not_called()
+
+    def test_daily_collect_mail_count_misses_do_not_prove_stability(self):
+        run = _DailyCollectRun()
+        run._frames = self.screen
+        self.screen.capture.side_effect = [SimpleNamespace(captured_at=t) for t in (0, 2)]
+        self.screen.visible.side_effect = lambda _, node: node == "OCR_DailyMailPage"
+        self.screen.recognize.return_value = None
+        with (
+            patch("agent.actions.daily_collect_action.time.sleep"),
+            patch("agent.actions.daily_collect_action.time.monotonic", side_effect=[0, 0, 2, 5]),
+            patch.object(run, "_recover_after_miss", return_value=False),
+        ):
+            with self.assertRaisesRegex(_NetRecoveryFailed, "邮件领取结果未确认"):
+                run._finish_mail_claim(self.context, None)
+
+    def test_daily_shop_poll_cancels_exit_before_yielding_business_frame(self):
+        exit_frame, next_frame = object(), object()
+        self.screen.poll_frames.return_value = iter((exit_frame, next_frame))
+        self.screen.take_home.return_value = False
+        self.screen.recognize.side_effect = lambda frame, node, *_: (
+            SimpleNamespace(hit=True) if frame is exit_frame and node == "OCR_ExitGamePrompt" else None
+        )
+        self.assertEqual([frame.frame for frame in shop_frames(self.screen, 1)], [next_frame])
+        self.screen.dispatch_node.assert_called_once_with(exit_frame, "Find_ExitGameCancel", max_age=0.8)
+        self.screen.dispatch_key.assert_not_called()
 
     def test_summon_fallback_verifies_home_only_on_cost_prompt(self):
         argv = SimpleNamespace(custom_action_param={})

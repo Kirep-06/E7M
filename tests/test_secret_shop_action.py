@@ -14,7 +14,7 @@ from agent.core.weak_net import ActionOutcome, Frame, FrameSession, RecoveryResu
 from agent.domains.secret_shop import runner
 from agent.domains.secret_shop.config import (
     _BUY_CONFIRM, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
-    _ReserveReached, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
+    _GoldShortage, _ReserveReached, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
 )
 from agent.domains.secret_shop.shelf import _shelf
 
@@ -165,6 +165,18 @@ class SecretShopTests(unittest.TestCase):
         with self.assertRaises(_ReserveReached):
             self.core._scan(self.screen, self.state, self.clear, self.times)
         self.core._gold.assert_not_called()
+        self.screen.dispatch_box.assert_not_called()
+
+    def test_insufficient_gold_stops_scan_and_row_recheck_even_without_reserve(self):
+        self.context.run_recognition.side_effect = self.purchase_recognition
+        self.state.gold = 108_549
+        for reserve in (0, 50_000):
+            self.state.reserve = reserve
+            with self.subTest(reserve=reserve):
+                with self.assertRaisesRegex(_GoldShortage, "金币不足.*108,549.*184,000"):
+                    self.core._scan(self.screen, self.state, self.clear, self.times)
+                with self.assertRaises(_GoldShortage):
+                    self.core._buy_row(self.screen, self.state, self.clear, "covenant", 307)
         self.screen.dispatch_box.assert_not_called()
 
     def test_next_confirm_frame_skips_gold_shortage_ocr(self):

@@ -89,7 +89,9 @@ class WeakNetTests(unittest.TestCase):
             network_recovery.time, "monotonic", side_effect=lambda: now[0]
         ), patch.object(network_recovery.time, "sleep", side_effect=lambda dt: now.__setitem__(0, now[0] + dt)):
             self.assertEqual(network_recovery._recover_network(self.context, object()), network_recovery.NET_FAILED)
-        self.assertEqual(self.context.run_recognition.call_count, 2)
+        self.assertEqual([item.args[0] for item in self.context.run_recognition.call_args_list], [
+            "OCR_NetSystemConfirmBtn", "OCR_ExitGamePrompt", "OCR_NetSystemErrorPopup",
+        ])
         self.controller.post_click.assert_not_called()
 
     def test_relogin_waits_for_title_prompt_and_two_uncovered_home_frames(self):

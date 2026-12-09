@@ -432,8 +432,8 @@ class _DailyCollectRun:
 
     def _mail_count(self, frame):
         count = self._frames.recognize(frame, "OCR_DailyMailCount")
-        if count and count.hit:
-            match = re.search(r"(\d+)\s*[/／]", count.best_result.text)
+        if count and count.hit and count.best_result:
+            match = re.search(r"(\d{1,3})\s*[/／]\s*\d{1,3}\s*$", count.best_result.text)
             if match:
                 return int(match[1])
         return None
@@ -443,19 +443,22 @@ class _DailyCollectRun:
         miss_since = time.monotonic()
         deadline = miss_since + 4.5
         confirmed = rewarded = False
-        quiet_since = None
+        unchanged_since = None
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            if self._frames.visible(frame, "OCR_DailyMailClaimPrompt"):
-                quiet_since = None
-                if not confirmed and _sent(self._frames.dispatch_node(frame, "OCR_DailyMailConfirm")):
+            prompt = "OCR_DailyMailClaimPrompt"
+            if self._frames.visible(frame, prompt):
+                unchanged_since = None
+                if not confirmed and _sent(self._frames.dispatch_node(
+                    frame, "OCR_DailyMailConfirm", allowed=lambda fresh: self._frames.visible(fresh, prompt),
+                )):
                     confirmed = True
                     miss_since = time.monotonic()
                     continue
             else:
                 popup = _dismiss_daily_reward(self._frames, frame)
                 if popup is not None:
-                    quiet_since = None
+                    unchanged_since = None
                     if popup:
                         rewarded = True
                         miss_since = time.monotonic()
@@ -469,22 +472,22 @@ class _DailyCollectRun:
                         return "已领取可领邮件"
                     if count is None and current is not None:
                         count = current
-                        quiet_since = None
-                    if current == count:
-                        if quiet_since is None:
-                            quiet_since = frame.captured_at
-                        elif frame.captured_at - quiet_since >= (1.5 if confirmed else 1.2):
+                    # 灰态的「全部领取」仍可能被 OCR 命中，以可读的剩余件数判定。
+                    if current is not None and current == count:
+                        if unchanged_since is None:
+                            unchanged_since = frame.captured_at
+                        elif frame.captured_at - unchanged_since >= (1.5 if confirmed else 1.2):
                             return "暂无可批量领取邮件"
                     else:
-                        quiet_since = None
+                        unchanged_since = None
                 else:
-                    quiet_since = None
+                    unchanged_since = None
                     if self._frames.visible(frame, "Find_DailyHome"):
                         self._net_guard.budget.unproductive += 1
                         raise _NeedReenterHome()
             if self._recover_after_miss(frame, miss_since, expected_node=page):
                 miss_since = time.monotonic()
-                quiet_since = None
+                unchanged_since = None
                 continue
             time.sleep(0.15)
         if context.tasker.stopping:

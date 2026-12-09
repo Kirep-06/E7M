@@ -115,6 +115,7 @@
         "next": [
             "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
+            "[JumpBack]CloseExitGameCancel",
             "DailyShopEnergyEntry",
             "DailyShopEnergyRun"
         ],
@@ -123,16 +124,18 @@
         "on_error": ["DailyShopNavError"]
     },
     "DailyShopEnergyEntry": {
-        "recognition": {"type": "And", "param": {"all_of": ["OCR_DailyHomeShop", "HomeFlag"], "box_index": 0}},
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_DailyHomeShop", "HomeFlag", "Find_NotExitGamePrompt"], "box_index": 0}},
         "action": {"type": "Click", "param": {"target": true}},
         "post_delay": 0,
         "rate_limit": 150,
         "timeout": 6000,
-        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "DailyShopEnergyRun"],
+        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "[JumpBack]CloseExitGameCancel", "DailyShopEnergyRun"],
         "on_error": ["DailyShopNavError"]
     },
     "DailyShopEnergyRun": {
-        "recognition": {"type": "OCR", "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}},
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyShopPage"]}},
+        "pre_delay": 0,
+        "post_delay": 0,
         "action": {
             "type": "Custom",
             "param": {
@@ -412,7 +415,7 @@
             "type": "OCR",
             "param": {
                 "roi": [1210, 950, 350, 100],
-                "expected": "^保存中的邮件\\s*\\d{1,3}\\s*[/／]\\s*\\d{1,3}$"
+                "expected": "(?:^保存中的邮件|新邮件)\\s*\\d{1,3}\\s*[/／]\\s*\\d{1,3}$"
             }
         },
         "action": "DoNothing"

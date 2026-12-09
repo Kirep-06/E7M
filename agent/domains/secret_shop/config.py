@@ -31,6 +31,12 @@ class _ReserveReached(_ShopStop):
     pass
 
 
+class _GoldShortage(_ShopStop):
+    def __init__(self, balance, kind):
+        _, name, price, _ = _KINDS[kind]
+        super().__init__(f"金币不足，当前 {balance:,}，购买{name}需 {price:,}，已停止刷商店")
+
+
 @dataclass
 class _Run:
     targets: tuple[str, ...]

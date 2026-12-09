@@ -364,6 +364,7 @@ class Batch3BTests(unittest.TestCase):
                 captures = iter(images)
                 get.side_effect = lambda: next(captures, images[-1])
                 with patch.object(shop._ShopFrame, "active", return_value=True), \
+                        patch.object(shop._ShopFrame, "back", (15, 9, 79, 79)), \
                         patch.object(shop._ShopFrame, "network_popup", False), \
                         patch.object(shop._ShopFrame, "list_image", lambda frame: frame.frame.image):
                     after = run._scroll(before, "General")

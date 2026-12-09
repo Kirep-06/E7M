@@ -25,7 +25,7 @@
         "on_error": ["LabyrinthShopNavError"]
     },
     "OCR_LabyrinthCard": {
-        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^迷宫$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^.{0,2}迷宫$"}},
         "action": "DoNothing"
     },
     "OCR_LabyrinthList": {

@@ -6,7 +6,7 @@ from agent.core.network_recovery import _NetRecoveryFailed
 from agent.core.weak_net import FrameSession
 
 from .config import (
-    _BUY_CONFIRM, _KINDS, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _ReserveReached, _Run, _ShopStop,
+    _BUY_CONFIRM, _KINDS, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _GoldShortage, _ReserveReached, _Run, _ShopStop,
     _bool, _option, _refresh_detail_nodes, _targets_from_options,
 )
 from .refresh import _ShopRefresh
@@ -60,12 +60,15 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
                     continue
                 if self._sold(context, frame.image, cy):
                     continue
+                price = _KINDS[kind][2]
+                if balance is not None and balance < price:
+                    raise _GoldShortage(balance, kind)
                 if state.reserve:
                     if balance is None:
                         raise _ShopStop("无法核验金币余额，已停止购买")
                     if balance < state.reserve + min(_KINDS[item][2] for item in state.targets):
                         raise _ReserveReached(f"当前金币 {balance:,}，继续购买将低于保留额 {state.reserve:,}")
-                    if balance - _KINDS[kind][2] < state.reserve:
+                    if balance - price < state.reserve:
                         continue
                 with _measure(times, "购买", screen.clock):
                     frame = self._buy(screen, state, frame, kind, cx, cy, bottom=bottom)
@@ -153,7 +156,7 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
                 if state.refreshes % interval == 0 or state.refreshes == limit:
                     _notify(context, f"进度 {state.refreshes}/{limit}，圣约 {state.purchases['covenant']} 次，"
                             f"神秘 {state.purchases['mystic']} 次")
-        except _ReserveReached as exc:
+        except (_ReserveReached, _GoldShortage) as exc:
             success, status = True, str(exc)
         except (_ShopStop, _ControllerActionFailed) as exc:
             success, status = False, str(exc)

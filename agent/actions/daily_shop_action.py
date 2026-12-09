@@ -73,7 +73,9 @@ class _ShopFrame(FrameView):
         return self.word_box("DialogTitle", "购买商品") is not None
     @property
     def network_popup(self):
-        return self.visible("OCR_NetSystemErrorPopup") or self.visible("OCR_NetInGameDisconnect")
+        return any(self.visible(node) for node in (
+            "OCR_ExitGamePrompt", "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
+        ))
     def click(self, box):
         return box is not None and self.screen.dispatch_box(
             self.frame, box, max_age=None) is not ActionOutcome.DEFERRED
@@ -82,7 +84,11 @@ class _ShopFrame(FrameView):
 
 def _frames(screen, timeout, *, can_recover=None):
     for frame in screen.poll_frames(timeout, POLL_INTERVAL, check_stop_after_capture=True, can_recover=can_recover):
-        yield _ShopFrame(screen, frame)
+        shop = _ShopFrame(screen, frame)
+        if shop.back is None and shop.visible("OCR_ExitGamePrompt"):
+            screen.dispatch_node(frame, "Find_ExitGameCancel", max_age=0.8)
+            continue
+        yield shop
     if screen.take_home():
         raise _NeedReenterHome()
 
