@@ -256,8 +256,8 @@ class SecretShopTests(unittest.TestCase):
 
                 def recognize(node, image, *args):
                     nonlocal now
-                    if node == _REFRESH_CONFIRM and scenario == "paid_overlay":
-                        return hit((1130, 740, 100, 35))
+                    if node == _REFRESH_DETAILS and scenario == "paid_overlay":
+                        return hit((750, 445, 420, 70))
                     if scenario == "gone":
                         return SimpleNamespace(hit=False)
                     if node == _BUY_CONFIRM:
