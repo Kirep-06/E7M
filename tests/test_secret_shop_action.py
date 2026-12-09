@@ -921,3 +921,80 @@ class SecretShopTests(unittest.TestCase):
             call(popup, 720, 760),
             call(clear, 60, 48),
         ])
+
+    def test_buy_reconciles_unexecuted_on_clear_shop_and_limits_retries(self):
+        early = Frame(self.clear.image, 0.5, 1)
+        settled = Frame(self.clear.image, 6.6, 2)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames = Mock(side_effect=(iter([early, settled]), iter([early, settled])))
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=False)
+        self.core._gold = Mock(return_value=1_000_000)
+
+        result = self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIs(result, settled)
+        self.assertIsNone(state.pending)
+        self.assertIn("裁决=NOT_EXECUTED", state.last_verdict)
+        self.assertEqual(state.purchases["covenant"], 0)
+        self.assertEqual(state.unexecuted_buys, 1)
+        self.assertEqual(self.core._frames.call_args.kwargs["timeout"], 8.0)
+
+        with self.assertRaisesRegex(_ShopStop, "连续未成交"):
+            self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIsNone(state.pending)
+        self.assertEqual(state.unexecuted_buys, 2)
+
+    def test_buy_reconciles_late_gold_debit_on_clear_shop(self):
+        early = Frame(self.clear.image, 0.5, 1)
+        settled = Frame(self.clear.image, 6.6, 2)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames = Mock(return_value=iter([early, settled]))
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=False)
+        self.core._gold = Mock(return_value=816_000)
+
+        result = self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIs(result, settled)
+        self.assertIsNone(state.pending)
+        self.assertIn("裁决=EXECUTED", state.last_verdict)
+        self.assertEqual(state.purchases["covenant"], 1)
+        self.assertEqual(state.gold, 816_000)
+        self.assertEqual(state.unexecuted_buys, 0)
+
+    def test_buy_stops_unresolved_when_clear_observation_too_short(self):
+        early = Frame(self.clear.image, 0.5, 1)
+        short = Frame(self.clear.image, 3.0, 2)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames = Mock(return_value=iter([early, short]))
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=False)
+        self.core._gold = Mock(return_value=1_000_000)
+
+        with self.assertRaisesRegex(_ShopStop, "购买结果无法确认"):
+            self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertEqual(state.pending.resolution, "UNRESOLVED")
+        self.core._gold.assert_not_called()
+
+    def test_buy_handles_mid_loop_network_recovery_without_unbound_reentered(self):
+        after_net = Frame(self.sold.image, 1.0, 1)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        def frames(*args, **kwargs):
+            state.net.budget.recovery_seq += 1
+            yield after_net
+        self.core._frames = Mock(side_effect=frames)
+        self.core._recover = Mock()
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=True)
+        self.core._gold = Mock(return_value=816_000)
+
+        result = self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIs(result, after_net)
+        self.assertEqual(state.purchases["covenant"], 1)
+        self.core._recover.assert_not_called()

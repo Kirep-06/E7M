@@ -49,6 +49,7 @@ class _Run:
     refresh_detail_nodes: tuple[str, ...] = (_REFRESH_DETAILS,)
     last_target_ys: tuple[int, ...] = ()
     deferred_buy_confirms: int = 0
+    unexecuted_buys: int = 0
 
 
 def _option(context, param, node, key, default):

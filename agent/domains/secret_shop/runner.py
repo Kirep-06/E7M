@@ -35,6 +35,7 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
     def _scan(self, screen, state, frame, times, *, bottom=False):
         context = screen.context
         state.deferred_buy_confirms = 0
+        state.unexecuted_buys = 0
         for _ in range(12):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
