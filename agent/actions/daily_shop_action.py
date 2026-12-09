@@ -347,9 +347,10 @@ class _DailyShopRun:
             return None
         box = card[2]
         if currency is not None:
-            x, y, _, h = box
+            x, y, w, h = box
             left, top = max(0, x - 100), max(0, y - 16)
-            roi = (left, top, x - left, h + 32)
+            # OCR 可能把价格左侧的货币图标一并框进数字 box，ROI 需覆盖 box 内部区域。
+            roi = (left, top, min(1920, x + w) - left, h + 32)
             other = "Conquest" if currency == "Friendship" else "Friendship"
             def currency_icon(kind):
                 return (frame.box(f"Find_DailyShop{kind}Currency", roi)

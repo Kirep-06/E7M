@@ -452,7 +452,7 @@ class Batch3BTests(unittest.TestCase):
                     self.assertEqual(find.call_count, 1)
 
     def test_shop_card_entry_accepts_card_icon_and_rejects_other_currency(self):
-        price_box = (584, 517, 60, 39)
+        price_box = (584, 517, 78, 41)
         for hit_node, expected in (
             ("Find_DailyShopFriendshipCardIcon", price_box),
             ("Find_DailyShopConquestCardIcon", None),
@@ -465,12 +465,17 @@ class Batch3BTests(unittest.TestCase):
                 frame.cancel = None
                 frame.visible.return_value = False
                 frame.balance.return_value = 723
-                frame.box.side_effect = lambda node, roi=None: (500, 520, 37, 37) if node == hit_node else None
+                rois = []
+                def fake_box(node, roi=None):
+                    rois.append(roi)
+                    return (588, 520, 40, 40) if node == hit_node else None
+                frame.box.side_effect = fake_box
                 with patch.object(shop, "_card", return_value=(1, 100, price_box)):
                     got = shop._DailyShopRun._card_entry(
                         frame, "General", shop.ENERGY, 626, 1, 100, 1, 100, "Friendship", 723
                     )
                 self.assertEqual(got, expected)
+                self.assertTrue(all(r[0] == 484 and r[0] + r[2] == 662 for r in rois))
 
     def test_shop_paid_item_rewinds_after_paging_before_next_item(self):
         run = shop._DailyShopRun(self.context)
