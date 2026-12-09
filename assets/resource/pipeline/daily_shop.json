@@ -274,6 +274,28 @@
         },
         "action": "DoNothing"
     },
+    "Find_DailyShopFriendshipCardIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [455, 450, 1465, 500],
+                "template": "daily_shop/friendship_balance_icon.png",
+                "threshold": 0.68
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopConquestCardIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [455, 450, 1465, 500],
+                "template": "daily_shop/conquest_balance_icon.png",
+                "threshold": 0.68
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_DailyShopRewardTitle": {
         "recognition": {
             "type": "OCR",

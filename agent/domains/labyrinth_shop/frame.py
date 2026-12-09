@@ -3,9 +3,9 @@ from agent.core.weak_net import ActionOutcome, FrameView
 
 
 class Frame(FrameView):
-    def dispatch_box(self, box, reverify):
+    def dispatch_box(self, box, reverify, *, max_age=0.8):
         return self.screen.dispatch_box(
-            self.frame, box, reverify=lambda fresh: reverify(Frame(self.screen, fresh)),
+            self.frame, box, max_age=max_age, reverify=lambda fresh: reverify(Frame(self.screen, fresh)),
         )
 
     def number(self, roi):
