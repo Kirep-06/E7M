@@ -107,25 +107,28 @@ class LabyrinthShopFrameTests(unittest.TestCase):
             nodes.remove(blocker)
 
     def test_purchase_confirm_requires_gold_and_exact_footer_price_without_unrelated_popups(self):
-        for gold, footer, warning, allowed in (
-            (True, '1,200', False, True), (False, '1,200', False, False),
-            (True, '12,000', False, False), (True, '1,200', True, False),
+        for gold, footer, blocked_text, allowed in (
+            (True, '1,200', None, True), (False, '1,200', None, False),
+            (True, '12,000', None, False), (True, '1,200', '网络连接错误', False),
         ):
-            with self.subTest(gold=gold, footer=footer, warning=warning):
+            with self.subTest(gold=gold, footer=footer, blocked_text=blocked_text):
                 f = Mock()
                 confirm = (950, 730, 200, 60)
                 f.dialog_confirm.return_value = confirm
                 f.box.side_effect = lambda node, *args: {
-                    'Find_LabRowGold': gold, 'OCR_LabPurchaseWarning': warning,
+                    'Find_LabRowGold': gold,
                 }[node]
-                f.words_with_boxes.return_value = [('目标商品', (780, 480, 192, 40)),
-                                                   ('1,200', (780, 540, 120, 40)),
-                                                   (footer, (990, 744, 130, 36))]
+                words = [('目标商品', (780, 480, 192, 40)),
+                         ('1,200', (780, 540, 120, 40)),
+                         (footer, (990, 744, 130, 36))]
+                if blocked_text:
+                    words.append((blocked_text, (780, 420, 200, 40)))
+                f.words_with_boxes.return_value = words
                 self.assertEqual(purchase._purchase_confirm(f, '目标商品', 1200), confirm if allowed else None)
                 f.teleport_title.assert_not_called()
                 f.pause_title.assert_not_called()
                 f.visible.assert_not_called()
-                self.assertEqual(call('OCR_LabPurchaseWarning') in f.box.call_args_list, gold and footer == '1,200')
+                self.assertNotIn(call('OCR_LabPurchaseWarning'), f.box.call_args_list)
 
     def test_row_balance_mismatch_skips_warning(self):
         f = Mock()

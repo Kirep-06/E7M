@@ -146,7 +146,7 @@ def _purchase_row(run, frame, name, price, balance, previous):
         row, _, error = _scan_buyable_row(run, frame, button, balance)
         if not error and row and row[1:3] == (name, price):
             matches.append(row[0])
-    if len(matches) == 1 and not frame.box('OCR_LabPurchaseWarning'):
+    if len(matches) == 1:
         return matches[0]
 
 
@@ -159,13 +159,13 @@ def _purchase_confirm(frame, name, price):
         return None
     items = frame.words_with_boxes('OCR_LabText', (560, 250, 810, 578))
     text = ''.join(word for word, _ in items)
-    if not name or name not in text or re.search(r'天空石|生命之叶|不足|传送|放弃', text):
+    if not name or name not in text or re.search(r'天空石|生命之叶|不足|传送|放弃|网络|连接|服务器|重试|出错|错误', text):
         return None
     footer = ' '.join(word for word, (x, y, w, h) in items
                       if x >= 880 and y >= 688 and x + w <= 1370 and y + h <= 828)
     amounts = {int(value.replace(',', '').replace('，', ''))
                for value in re.findall(r'\d[\d,，]*', footer)}
-    if amounts == {price} and not frame.box('OCR_LabPurchaseWarning'):
+    if amounts == {price}:
         return confirm
 
 
@@ -179,10 +179,10 @@ def purchase(run, frame, button, name, price, balance):
             active_button = box
         return box
 
-    if run.awaiting_purchase or frame.box('OCR_LabPurchaseWarning'):
+    if run.awaiting_purchase:
         run.fail('存在未决购买或异常弹窗')
         return None
-    outcome = frame.dispatch_box(button, recheck_row)
+    outcome = frame.dispatch_box(button, recheck_row, max_age=1.5)
     if outcome is ActionOutcome.DEFERRED:
         run.fail(f'当前画面无法复核商品 {name}')
         return None
@@ -200,7 +200,7 @@ def purchase(run, frame, button, name, price, balance):
                     f.screen.dispatch_box(f.frame, cancel, max_age=None)
                 run.fail(f'购买弹窗内容与目标不符或无法核实（期望={name}/{price}）')
                 return None
-            outcome = f.dispatch_box(confirm, lambda fresh: _purchase_confirm(fresh, name, price))
+            outcome = f.dispatch_box(confirm, lambda fresh: _purchase_confirm(fresh, name, price), max_age=1.5)
             if outcome is ActionOutcome.DEFERRED:
                 run.fail(f'当前画面无法复核购买确认 {name}')
                 return None

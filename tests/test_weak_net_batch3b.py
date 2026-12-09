@@ -451,6 +451,39 @@ class Batch3BTests(unittest.TestCase):
                 else:
                     self.assertEqual(find.call_count, 1)
 
+    def test_shop_card_entry_accepts_card_icon_and_rejects_other_currency(self):
+        price_box = (584, 517, 60, 39)
+        for hit_node, expected in (
+            ("Find_DailyShopFriendshipCardIcon", price_box),
+            ("Find_DailyShopConquestCardIcon", None),
+            (None, None),
+        ):
+            with self.subTest(hit_node=hit_node):
+                frame = Mock()
+                frame.active.return_value = True
+                frame.purchase_dialog = frame.network_popup = False
+                frame.cancel = None
+                frame.visible.return_value = False
+                frame.balance.return_value = 723
+                frame.box.side_effect = lambda node, roi=None: (500, 520, 37, 37) if node == hit_node else None
+                with patch.object(shop, "_card", return_value=(1, 100, price_box)):
+                    got = shop._DailyShopRun._card_entry(
+                        frame, "General", shop.ENERGY, 626, 1, 100, 1, 100, "Friendship", 723
+                    )
+                self.assertEqual(got, expected)
+
+    def test_shop_paid_item_rewinds_after_paging_before_next_item(self):
+        run = shop._DailyShopRun(self.context)
+        general, rewound = Mock(), Mock()
+        with patch.object(run, "_switch_section", return_value=general), \
+                patch.object(run, "_find_card", side_effect=[
+                    (general, (0, None, None), 2), (rewound, (0, None, None), 0),
+                ]) as find, \
+                patch.object(run, "_rewind", return_value=rewound) as rewind:
+            self.assertTrue(run._shop({"buy_daily_free": False, "buy_conquest_energy": False}))
+        rewind.assert_called_once_with(general, "General", 2)
+        self.assertEqual(find.call_args.args[:3], (rewound, "General", shop.FLAG))
+
     def test_pet_adopt_exhausted_continues_care_and_returns_home(self):
         box = (0, 0, 10, 10)
         for nodes in ({pet.ADOPT_USED: "可免费领养0", pet.FREE_ADOPT: "免费"},
@@ -585,7 +618,7 @@ class Batch3BTests(unittest.TestCase):
 
         dialog.box.side_effect = lambda node, *args: (920, 730, 30, 30) if node == 'Find_LabRowGold' else None
         dialog.words_with_boxes.return_value = [(label, box) for box, label in recognized_text]
-        dialog.dispatch_box.side_effect = lambda box, reverify: self.labyrinth_frame().dispatch_box(box, reverify)
+        dialog.dispatch_box.side_effect = lambda box, reverify, **kwargs: self.labyrinth_frame().dispatch_box(box, reverify, **kwargs)
         self.transitions[(5, 5)] = ({}, True)
         self.transitions[(1127, 770)] = ({}, False)
         with (

@@ -269,7 +269,7 @@ class _DailyShopRun:
         remaining, unit_price, box = card
         if remaining == 0:
             print(f"[DailyShop] {item}已售罄、达限或暂不可购")
-            return self._rewind(current, tab, pages) if rewind and price_limit == 0 else current
+            return self._rewind(current, tab, pages) if rewind and pages else current
         if price_limit == 0:
             return self._claim_free(current, box, tab, row, limit, pages, rewind)
         balance = current.balance(currency)
@@ -293,7 +293,7 @@ class _DailyShopRun:
         quantity = min(remaining, balance // unit_price)
         if not quantity:
             print(f"[DailyShop] {item}点数不足（余额 {balance}，单价 {unit_price}）")
-            return current
+            return self._rewind(current, tab, pages) if rewind and pages else current
         def reverify(fresh):
             return self._card_entry(_ShopFrame(self.screen, fresh), tab, name, row, limit,
                                     price_limit, remaining, unit_price, currency, balance)
@@ -335,7 +335,7 @@ class _DailyShopRun:
             print(f"[DailyShop] {item}购买 {quantity} 份，花费 {cost} 点{suffix}")
         else:
             print(f"[DailyShop] {item}已达上限或点数不足")
-        return fresh
+        return self._rewind(fresh, tab, pages) if fresh is not None and rewind and pages else fresh
     @staticmethod
     def _card_entry(frame, tab, name, row, limit, price_limit, remaining, price,
                     currency=None, balance=None):
@@ -353,6 +353,7 @@ class _DailyShopRun:
             other = "Conquest" if currency == "Friendship" else "Friendship"
             def currency_icon(kind):
                 return (frame.box(f"Find_DailyShop{kind}Currency", roi)
+                        or frame.box(f"Find_DailyShop{kind}CardIcon", roi)
                         or frame.box(f"Find_DailyShop{kind}BalanceIcon", roi))
 
             if not currency_icon(currency) or currency_icon(other) or frame.balance(currency) != balance:
