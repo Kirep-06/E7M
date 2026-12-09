@@ -4,7 +4,9 @@ from agent.core.agent_common import _check_visible
 from agent.core.network_recovery import _NeedReenterHome
 from agent.core.weak_net import ActionOutcome, OperationStatus, PendingOperation, observe_after
 
-from .config import _BUY_CONFIRM, _DISPATCH, _KINDS, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _ShopStop
+from .config import (
+    _BUY_CONFIRM, _DISPATCH, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _STONE_COST, _ShopStop,
+)
 from .shelf import _digits
 
 
@@ -103,7 +105,7 @@ class _ShopTransactions:
 
         def recheck_entry(fresh):
             nonlocal cy
-            if (screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_CONFIRM)
+            if (screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_DETAILS)
                     or screen.visible(fresh, _DISPATCH)
                     or screen.visible(fresh, "OCR_NetSystemErrorPopup")
                     or screen.visible(fresh, "OCR_NetInGameDisconnect")):
@@ -138,7 +140,7 @@ class _ShopTransactions:
                 box = screen.find_box(last, node)
                 if box is not None:
                     saw_confirm = True
-                    if screen.visible(last, _DISPATCH) or (kind and screen.visible(last, _REFRESH_CONFIRM)):
+                    if screen.visible(last, _DISPATCH) or (kind and screen.visible(last, _REFRESH_DETAILS)):
                         return None
                     valid = (self._buy_details(context, image, kind) if kind
                              else self._refresh_details(screen, state, last))
@@ -212,7 +214,7 @@ class _ShopTransactions:
         context, image = screen.context, frame.image
         if any(screen.visible(frame, node) for node in (
             _DISPATCH, "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
-            _REFRESH_CONFIRM if kind else _BUY_CONFIRM,
+            _REFRESH_DETAILS if kind else _BUY_CONFIRM,
         )):
             return None
         box = screen.find_box(frame, _BUY_CONFIRM if kind else _REFRESH_CONFIRM)

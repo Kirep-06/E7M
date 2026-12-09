@@ -408,6 +408,65 @@ class AutoStoryRunnerTests(unittest.TestCase):
         self.assertIn((1772, 278), clicks)  # 从大厅点击 Episode 入口
         mock_return_home.assert_called_once()
 
+    def test_tutorial_skip_button_clicked_before_stage_action(self):
+        frames = [
+            "tutorial_overlay",
+            "target_story",
+            "story_skip",
+            "story_confirm",
+            "back_to_chapter",
+        ]
+
+        def recognize(node, frame):
+            if frame == "tutorial_overlay":
+                if node == "OCR_AutoStoryTutorialSkip":
+                    return hit(box=(1680, 26, 134, 46), text="跳过教学")
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="准备战斗")
+            elif frame == "target_story":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="观看故事")
+            elif frame == "story_skip":
+                if node == "OCR_AutoStorySkipBtn":
+                    return hit(box=(1769, 26, 123, 60), text="跳过")
+            elif frame == "story_confirm":
+                if node == "Find_AutoStorySkipConfirm":
+                    return hit(box=(1088, 668, 67, 42), text="确认")
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok"):
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
+        self.assertEqual(clicks[0], (1747, 49))  # 优先点击跳过教学，而不是穿透点准备战斗
+
+    def test_network_recovery_probe_has_cooldown(self):
+        clock = FakeClock(start=0.0)
+        ctx = FakeContext(["unknown"], lambda node, frame: miss())
+        runner = mod.AutoStoryRunner(ctx, max_stages=0, back_to_home=False, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok") as mock_net:
+            clock.now = 2.0
+            runner._try_network_recovery("unknown")
+            clock.now = 3.0
+            runner._try_network_recovery("unknown")
+            clock.now = 5.4
+            runner._try_network_recovery("unknown")
+            clock.now = 5.6
+            runner._try_network_recovery("unknown")
+
+        self.assertEqual(mock_net.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

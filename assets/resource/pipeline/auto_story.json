@@ -89,6 +89,16 @@
         "action": "DoNothing"
     },
 
+    "OCR_AutoStoryTutorialSkip": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1640, 15, 275, 85],
+                "expected": "跳过教学"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_AutoStorySkipBtn": {
         "recognition": {
             "type": "OCR",
