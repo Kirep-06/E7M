@@ -60,6 +60,7 @@ class ArenaCore(CustomAction):
         self._net_guard = self.screen.net
         self._next_popup_probe = float("-inf")
         self._bought = False
+        self._buy_attempts = 0
         self.awaiting = None
         done = 0
         succeeded = controller_failed = False
@@ -332,14 +333,18 @@ class ArenaCore(CustomAction):
         return False
 
     def _handle_buy_popup(self, frame):
-        if self._bought:
+        attempts = getattr(self, "_buy_attempts", 0)
+        if self._bought or attempts >= 2:
             _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
             return "stop"
         box = self._recheck_flag_offer(frame)
         if box is None:
             return "waiting"
         # 由挑战/出战触发的缺旗弹窗已经表明这次出战被拒绝。
-        return "sent" if self._send(frame, "购旗", box) else "deferred"
+        if self._send(frame, "购旗", box):
+            self._buy_attempts = attempts + 1
+            return "sent"
+        return "deferred"
 
     def _one_fight(self):
         return self._business_window(self._poll_fight, "failed")
@@ -426,7 +431,12 @@ class ArenaCore(CustomAction):
                 if node or on_list:
                     self._unknown_since = None
                     flags = self._flag_count(frame)
-                    purchase_ready = purchase_ready + 1 if flags == 5 else 0
+                    # 备战页顶栏通常不显示旗帜数字，未断线且稳定回到备战页时放行继续出战；
+                    # 若确实未入账，再次出战弹出的仍是友情点买旗弹窗（受 _buy_attempts 上限约束）。
+                    if flags == 5 or (node and flags is None and not self.disconnected):
+                        purchase_ready += 1
+                    else:
+                        purchase_ready = 0
                     if purchase_ready < 3:
                         if stalled_since is None:
                             stalled_since = now
@@ -434,7 +444,8 @@ class ArenaCore(CustomAction):
                             last_net_check = now
                             observe_pending(frame)
                         continue
-                    self._bought = True
+                    if flags == 5:
+                        self._bought = True
                     self.awaiting = None
                     stalled_since = None
                     if not node:
