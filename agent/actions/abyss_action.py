@@ -170,11 +170,11 @@ class AbyssAutoRunner:
             self._maybe_return_home()
             return True
 
-        if self._can_click("next_floor", 1.2):
+        if self._can_click("next_floor", 1.5):
             _click_box_center(self.context, next_btn)
             self._mark_clicked("next_floor")
-            print("[AbyssAuto] 点击「下一层」继续挑战")
-            self._enter_phase(PHASE_BATTLE)
+            print("[AbyssAuto] 点击「下一层」，等待下一层备战页")
+            self._enter_phase(PHASE_NAV)
         return None
 
     def _step_nav(self, image) -> bool | None:
@@ -183,21 +183,21 @@ class AbyssAutoRunner:
             print(f"[AbyssAuto] 检测到{stop_reason}，停止自动推深渊")
             return False
 
-        # 1. 已在结算页（支持中途接管）
-        result_done = self._handle_result_screen(image)
-        if result_done is not None:
-            return result_done
-        if self.phase == PHASE_BATTLE:
-            return None
-
-        # 2. 已在深渊备战页 -> 点击「战斗开始」
+        # 1. 深渊备战页优先 -> 下一层跳转过来直接 0 秒点「战斗开始」
         battle_start = _find_box(self.context, "Find_AbyssBattleStart", image)
         if battle_start is not None:
-            if self._can_click("battle_start", 1.0):
+            if self._can_click("battle_start", 1.5):
                 _click_box_center(self.context, battle_start)
                 self._mark_clicked("battle_start")
                 print("[AbyssAuto] 点击「战斗开始」，进入深渊战斗")
                 self._enter_phase(PHASE_BATTLE)
+            return None
+
+        # 2. 已在结算页（支持中途接管或点击「下一层」后短暂残留帧）
+        result_done = self._handle_result_screen(image)
+        if result_done is not None:
+            return result_done
+        if _check_visible(self.context, "OCR_AbyssNextFloorBtn", image):
             return None
 
         # 3. 已在战斗中 -> 直接接管
@@ -208,21 +208,21 @@ class AbyssAutoRunner:
         # 4. 深渊楼层页 -> 点击「选择队伍」
         select_team = _find_box(self.context, "Find_AbyssSelectTeam", image)
         if select_team is not None:
-            self._click_if_ready("select_team", select_team, cooldown=1.0)
+            self._click_if_ready("select_team", select_team, cooldown=1.5)
             return None
 
         # 5. 深渊模式选择页 -> 点击右侧普通「深渊」卡片
         mode_entry = _find_box(self.context, "Find_AbyssModeEntry", image)
         if mode_entry is not None:
-            self._click_if_ready("mode_entry", mode_entry, cooldown=1.2)
+            self._click_if_ready("mode_entry", mode_entry, cooldown=1.6)
             return None
 
-        # 6. 战斗列表页 -> 找「深渊」卡片，找不到左滑
-        if _check_visible(self.context, "OCR_AbyssBattleHeader", image):
+        # 6. 战斗列表页（必须同时命中「战斗」标题与「一般」页签，避免深渊内部过渡帧误判横滑）
+        if _check_visible(self.context, "Find_AbyssBattleList", image):
             self.last_known_at = self.clock()
             abyss_card = _find_box(self.context, "OCR_AbyssBattleCard", image)
             if abyss_card is not None:
-                self._click_if_ready("abyss_card", abyss_card, cooldown=1.2, offset_y=160)
+                self._click_if_ready("abyss_card", abyss_card, cooldown=1.5, offset_y=160)
                 return None
             if self.list_swipes >= 4:
                 print("[AbyssAuto] 战斗列表多次滑动仍未找到「深渊」入口，停止任务")
@@ -245,7 +245,7 @@ class AbyssAutoRunner:
         # 7. 大厅主页 -> 点击右侧「战斗」
         home_battle = _find_box(self.context, "OCR_AbyssHomeBattle", image)
         if home_battle is not None:
-            self._click_if_ready("home_battle", home_battle, cooldown=1.5)
+            self._click_if_ready("home_battle", home_battle, cooldown=1.8)
             return None
 
         if self._try_network_recovery(image):

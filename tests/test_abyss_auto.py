@@ -86,10 +86,12 @@ class AbyssAutoRunnerTests(unittest.TestCase):
             "battle_list_page1",
             "battle_list_page2",
             "abyss_mode",
+            "abyss_mode_transition_header_only",
             "abyss_floor",
             "abyss_prepare",
             "in_battle_1",
             "clear_floor_1_with_dimmed_pause",
+            "abyss_prepare_2",
             "in_battle_2",
             "clear_floor_2_with_dimmed_pause",
         ]
@@ -97,18 +99,21 @@ class AbyssAutoRunnerTests(unittest.TestCase):
         def recognize(node, frame):
             if frame == "home" and node == "OCR_AbyssHomeBattle":
                 return hit(box=(1770, 460, 90, 50), text="战斗")
-            if frame == "battle_list_page1" and node == "OCR_AbyssBattleHeader":
+            if frame == "battle_list_page1" and node == "Find_AbyssBattleList":
                 return hit(box=(90, 30, 90, 45), text="战斗")
             if frame == "battle_list_page2":
-                if node == "OCR_AbyssBattleHeader":
+                if node == "Find_AbyssBattleList":
                     return hit(box=(90, 30, 90, 45), text="战斗")
                 if node == "OCR_AbyssBattleCard":
                     return hit(box=(620, 260, 80, 40), text="深渊")
             if frame == "abyss_mode" and node == "Find_AbyssModeEntry":
                 return hit(box=(1570, 380, 90, 40), text="深渊")
+            if frame == "abyss_mode_transition_header_only" and node == "OCR_AbyssBattleHeader":
+                # 仅有左上角「战斗」而无「一般」页签时，不得误判为战斗列表并横滑
+                return hit(box=(90, 30, 90, 45), text="战斗")
             if frame == "abyss_floor" and node == "Find_AbyssSelectTeam":
                 return hit(box=(1620, 960, 140, 45), text="选择队伍")
-            if frame == "abyss_prepare" and node == "Find_AbyssBattleStart":
+            if frame in ("abyss_prepare", "abyss_prepare_2") and node == "Find_AbyssBattleStart":
                 return hit(box=(1670, 960, 140, 45), text="战斗开始")
             if frame in ("in_battle_1", "in_battle_2") and node == "Find_BattlePauseIcon":
                 return hit()
@@ -141,9 +146,10 @@ class AbyssAutoRunnerTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(runner.completed_floors, 2)
         swipes = [e for e in ctx.controller.events if e[0] == "swipe"]
-        self.assertEqual(len(swipes), 1)
+        self.assertEqual(len(swipes), 1)  # 深渊过渡帧未误触发横滑
         clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
         self.assertIn((1775, 982), clicks)  # 第 1 层点下一层
+        self.assertEqual(clicks.count((1740, 982)), 2)  # 两层都立即点击战斗开始
         self.assertIn((245, 982), clicks)   # 第 2 层达标点返回
         mock_home.assert_called_once()
 
