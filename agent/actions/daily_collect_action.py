@@ -380,19 +380,29 @@ class _DailyCollectRun:
         single = "OCR_DailyReputationClaim"
         bulk = "OCR_DailyReputationClaimAll"
         claimed = False
-        for attempt in range(10):
+        allow_bulk = True
+        for _ in range(10):
             if context.tasker.stopping:
                 break
             # 单项「领取」提供可领奖励的正向证据，灰态「全部领取」仍会被 OCR 命中。
             claim = self._frames.recognize(frame, single)
             if not claim or not claim.hit or claim.box is None:
                 break
-            if attempt or not _sent(self._frames.dispatch_node(frame, bulk)):
+            used_bulk = False
+            if allow_bulk and _sent(self._frames.dispatch_node(frame, bulk)):
+                used_bulk = True
+            else:
+                allow_bulk = False
                 if not _sent(self._frames.dispatch_box(frame, claim.box, max_age=None)):
                     break
-            frame = self._finish_rewards(context, page, single)
-            if frame is None:
+            next_frame = self._finish_rewards(context, page, single)
+            if next_frame is None:
+                if used_bulk and not context.tasker.stopping:
+                    allow_bulk = False
+                    frame = self._frames.capture()
+                    continue
                 raise _NetRecoveryFailed("声望领取结果未确认")
+            frame = next_frame
             claimed = True
         return frame, claimed
 
