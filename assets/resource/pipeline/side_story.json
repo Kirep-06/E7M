@@ -144,7 +144,7 @@
         "recognition": {
             "type": "Or",
             "param": {"any_of": [
-                "OCR_SideStoryPrepTitle", "OCR_SideStoryStagePanel", "OCR_SideStoryEpilogueTitle",
+                "HomeFlag", "OCR_SideStoryPrepTitle", "OCR_SideStoryStagePanel", "OCR_SideStoryEpilogueTitle",
                 "OCR_SideStoryAdventureHeader", "OCR_SideStoryHeader"
             ]}
         },

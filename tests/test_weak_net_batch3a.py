@@ -277,6 +277,26 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertEqual(self.controller.post_screencap.call_count, 3)
         self.assertEqual(clicks[node], self.now)
 
+    def test_world_boss_locked_entry_skips_and_returns_home(self):
+        entry = {"Find_WorldBossGuildEntry": (10, 20, 68, 68)}
+        notice = {"OCR_WorldBossEntryBlocked": True, "OCR_GuildPopupConfirm": (10, 0, 10, 10)}
+        self.image = entry
+        self.transitions.update({(44, 54): (notice, True), (15, 5): ({"HomeFlag": True}, True)})
+        with patch.object(world_boss_action._WorldBossRun, "_run_daily") as challenge:
+            self.assertTrue(world_boss_action.WorldBossCore().run(
+                self.context, SimpleNamespace(custom_action_param={"from_guild": True}),
+            ))
+        challenge.assert_not_called()
+        self.assertEqual(self.controller.post_click.call_args_list, [call(44, 54), call(15, 5)])
+
+    def test_world_boss_level_one_retries_entry_before_skipping(self):
+        self.image = {
+            "Find_WorldBossGuildEntry": (10, 20, 68, 68), "OCR_WorldBossGuildLevelOne": "Lv.1",
+        }
+        run = world_boss_action._WorldBossRun()
+        self.assertEqual(run._enter_from_guild(self.context, world_boss_action._NetGuard()), "skip")
+        self.assertEqual(self.controller.post_click.call_args_list, [call(44, 54), call(44, 54)])
+
     def test_world_boss_home_stops_scene_recognition_after_popup_checks(self):
         self.image = {"HomeFlag": True}
         self.assertTrue(world_boss_action._WorldBossRun()._back_to_home(self.context))
@@ -739,6 +759,22 @@ class BattleWeakNetworkTests(unittest.TestCase):
         self.assertEqual(sum(image is map_page for image in checked_return), 2)
         self.assertNotIn(premature_return, checked_return)
         self.assertNotIn(field, checked_return)
+
+    def test_side_story_restarts_only_if_home_frame_was_transient(self):
+        home = {"HomeFlag": True}
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "冒险队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": True,
+        }
+        session = SideStorySession(self.context)
+        preparation = SideStoryPreparation(session, "current", BattleOptions(2, "none", True))
+        preparation.stage = "2-1. 测试关卡"
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        capture.side_effect = [home, ready, home, home]
+        self.assertIs(preparation.prepare(after_round=True).image, ready)
+        with self.assertRaisesRegex(BattleStopped, "结算后已返回大厅"):
+            preparation.prepare(after_round=True)
+        self.controller.post_click.assert_not_called()
 
     def test_side_story_quick_progress_preserves_current_screen(self):
         self.image = {

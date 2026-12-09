@@ -613,11 +613,11 @@
                             "type": "ColorMatch",
                             "param": {
                                 "roi": "Find_ArenaConfirmReadyShape",
-                                "roi_offset": [120, 80, -240, -83],
+                                "roi_offset": [64, 72, -128, -72],
                                 "method": 40,
                                 "lower": [35, 100, 118],
                                 "upper": [85, 255, 255],
-                                "count": 800
+                                "count": 1460
                             }
                         }
                     }
