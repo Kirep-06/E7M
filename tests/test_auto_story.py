@@ -57,6 +57,10 @@ class FakeController:
         self.events.append(("touch_up",))
         return FakeJob(True)
 
+    def post_click_key(self, key):
+        self.events.append(("key", key))
+        return FakeJob(True)
+
 
 class FakeContext:
     def __init__(self, frames, recognizer):
@@ -135,7 +139,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
 
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
-        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
         with mock.patch.object(mod, "_recover_network", return_value="ok"):
             ok = runner.run()
 
@@ -204,7 +208,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
 
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
-        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
         with mock.patch.object(mod, "_recover_network", return_value="ok"):
             ok = runner.run()
 
@@ -234,8 +238,11 @@ class AutoStoryRunnerTests(unittest.TestCase):
                 clock = FakeClock()
                 ctx = FakeContext(frames, recognize)
                 runner = mod.AutoStoryRunner(ctx, max_stages=0, clock=clock, sleep=clock.sleep)
-                with mock.patch.object(mod, "_recover_network", return_value="ok"):
+                with mock.patch.object(mod, "_recover_network", return_value="ok"), mock.patch.object(
+                    mod, "safe_return_home"
+                ) as mock_return_home:
                     self.assertFalse(runner.run())
+                    mock_return_home.assert_not_called()
 
     def test_story_cutscene_without_skip_triggers_long_press(self):
         frames = ["target_story"] + ["cutscene"] * 25 + ["back_to_chapter"]
@@ -256,6 +263,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
         runner = mod.AutoStoryRunner(
             ctx,
             max_stages=1,
+            back_to_home=False,
             story_long_press_after=1.0,
             long_press_cooldown=1.0,
             clock=clock,
@@ -301,7 +309,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
 
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
-        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
         with mock.patch.object(mod, "_recover_network", return_value="ok"):
             ok = runner.run()
 
@@ -348,7 +356,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
 
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
-        runner = mod.AutoStoryRunner(ctx, max_stages=1, clock=clock, sleep=clock.sleep)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
         with mock.patch.object(mod, "_recover_network", return_value="ok"):
             ok = runner.run()
 
@@ -356,6 +364,49 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
         self.assertIn((958, 773), clicks)  # 解锁缘分 OK
         self.assertIn((70, 990), clicks)   # 左下角离开箭头
+
+    def test_enters_episode_from_home_and_returns_home_when_done(self):
+        frames = [
+            "home_lobby",
+            "target_story",
+            "story_skip",
+            "story_confirm",
+            "back_to_chapter",
+        ]
+
+        def recognize(node, frame):
+            if frame == "home_lobby":
+                if node == "OCR_AutoStoryHomeEpisode":
+                    return hit(box=(1689, 248, 167, 61), text="Episode")
+            elif frame == "target_story":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="观看故事")
+            elif frame == "story_skip":
+                if node == "OCR_AutoStorySkipBtn":
+                    return hit(box=(1769, 26, 123, 60), text="跳过")
+            elif frame == "story_confirm":
+                if node == "Find_AutoStorySkipConfirm":
+                    return hit(box=(1088, 668, 67, 42), text="确认")
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=True, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok"), mock.patch.object(
+            mod, "safe_return_home", return_value=True
+        ) as mock_return_home:
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        self.assertEqual(runner.completed_stages, 1)
+        clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
+        self.assertIn((1772, 278), clicks)  # 从大厅点击 Episode 入口
+        mock_return_home.assert_called_once()
 
 
 if __name__ == "__main__":

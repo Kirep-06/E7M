@@ -12,6 +12,7 @@ from agent.core.agent_common import (
     _ocr_text,
     _parse_param,
     _screencap,
+    safe_return_home,
 )
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.network_recovery import NET_RECOVERED_INPLACE, _recover_network
@@ -115,13 +116,14 @@ def _node_text_and_box(context: Context, node_name: str, image):
 
 
 class AutoStoryRunner:
-    """主线自动推图状态机：从章节页启动，自动找未通关已解锁关卡并推进故事/战斗。"""
+    """主线自动推图状态机：支持从大厅自动进入章节页，寻找未通关已解锁关卡并推进故事/战斗，结束后返回主页。"""
 
     def __init__(
         self,
         context: Context,
         *,
         max_stages: int = 0,
+        back_to_home: bool = True,
         story_long_press_after: float = 3.5,
         battle_long_press_after: float = 5.0,
         long_press_cooldown: float = 4.0,
@@ -131,6 +133,7 @@ class AutoStoryRunner:
     ):
         self.context = context
         self.max_stages = max(0, int(max_stages))
+        self.back_to_home = bool(back_to_home)
         self.story_long_press_after = story_long_press_after
         self.battle_long_press_after = battle_long_press_after
         self.long_press_cooldown = long_press_cooldown
@@ -147,6 +150,7 @@ class AutoStoryRunner:
         self.settlement_seen = False
         self.battle_seen = False
         self.net_recoveries = 0
+        self.home_enter_clicks = 0
 
         self.swipe_count = 0
         self.last_swipe_dir = None
@@ -247,11 +251,34 @@ class AutoStoryRunner:
             raise RuntimeError(f"断线恢复失败或已退回大厅（status={status}）")
         return False
 
+    def _maybe_return_home(self) -> None:
+        if not self.back_to_home or self.context.tasker.stopping:
+            return
+        if safe_return_home(self.context, max_steps=6, step_wait=0.45):
+            print("[AutoStory] 已返回大厅主页")
+        else:
+            print("[AutoStory] 未能确认返回大厅主页，已停止")
+
     def _step_stage_select(self, image) -> bool | None:
         if self._dismiss_common_overlays(image):
             return None
 
         if not _check_visible(self.context, "OCR_AutoStoryEpisodeHeader", image):
+            # 优先支持从大厅主页自动点击 Episode/冒险 进入主线章节页
+            home_episode = _find_box(self.context, "OCR_AutoStoryHomeEpisode", image)
+            if home_episode is not None:
+                if self._can_click("home_episode", 1.5):
+                    if self.home_enter_clicks >= 3:
+                        print("[AutoStory] 多次点击大厅 Episode 入口仍未进入章节页，停止推图")
+                        return False
+                    _click_box_center(self.context, home_episode)
+                    self._mark_clicked("home_episode")
+                    self.home_enter_clicks += 1
+                    now = self.clock()
+                    self.last_known_at = now
+                    self.phase_entered_at = now
+                    print(f"[AutoStory] 从大厅点击 Episode 进入主线章节页（第 {self.home_enter_clicks}/3 次）")
+                return None
             # 兜底：若用户启动时已经停在助战页/备战页/剧情页，自动接管
             if _find_box(self.context, "Find_AutoStorySelectTeam", image) is not None:
                 self._enter_phase(PHASE_PREPARE)
@@ -272,14 +299,16 @@ class AutoStoryRunner:
             if self._try_network_recovery(image):
                 return None
             if self.clock() - self.phase_entered_at > 15.0:
-                print("[AutoStory] 未检测到主线 Episode 章节页，请先进入主线章节页后启动")
+                print("[AutoStory] 未检测到主线 Episode 章节页或大厅入口，停止自动推图")
                 return False
             return None
 
+        self.home_enter_clicks = 0
         self.last_known_at = self.clock()
 
         if self.max_stages > 0 and self.completed_stages >= self.max_stages:
             print(f"[AutoStory] 已完成 {self.completed_stages} 关，达到设定上限")
+            self._maybe_return_home()
             return True
 
         # 仅 2 个 65x65 小 ROI 模板匹配，零 OCR 判定三态
@@ -292,6 +321,7 @@ class AutoStoryRunner:
                 self.direction_flips += 1
                 if self.direction_flips >= 2:
                     print("[AutoStory] 相邻关卡间未找到未通关已解锁关卡，停止推图")
+                    self._maybe_return_home()
                     return False
 
             title = _ocr_text(self.context, "OCR_AutoStorySelectedTitle", image)
@@ -299,12 +329,14 @@ class AutoStoryRunner:
                 self.same_title_swipes += 1
                 if self.same_title_swipes >= 2:
                     print(f"[AutoStory] 已滑到本章尽头（{title}），未找到可推进关卡，停止推图")
+                    self._maybe_return_home()
                     return False
             else:
                 self.same_title_swipes = 0
 
             if self.swipe_count >= 25:
                 print("[AutoStory] 选关滑动次数达到上限，未找到可推进关卡，停止推图")
+                self._maybe_return_home()
                 return False
 
             self.last_swipe_dir = direction
@@ -606,5 +638,6 @@ class AutoStoryCore(CustomAction):
         runner = AutoStoryRunner(
             context,
             max_stages=param.get("max_stages", 0),
+            back_to_home=param.get("back_to_home", True),
         )
         return runner.run()

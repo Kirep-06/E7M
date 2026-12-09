@@ -1,4 +1,4 @@
-// 亚服简中 1920×1080。从主线章节页启动，自动寻找未通关已解锁关卡并推进战斗与故事。
+// 亚服简中 1920×1080。支持从大厅自动进入主线 Episode 章节页，寻找未通关已解锁关卡并推进战斗与故事，结束后返回主页。
 {
     "AutoStory": {
         "action": "DoNothing",
@@ -26,6 +26,16 @@
         }
     },
 
+    "OCR_AutoStoryHomeEpisode": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1620, 200, 290, 150],
+                "expected": "^(?:Episode|冒险)$"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_AutoStoryEpisodeHeader": {
         "recognition": {
             "type": "OCR",
