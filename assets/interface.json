@@ -102,6 +102,13 @@
             "option": [
                 "竞技场每周结算奖励"
             ]
+        },
+        {
+            "name": "自动推图",
+            "entry": "AutoStory",
+            "option": [
+                "推图关数上限"
+            ]
         }
     ],
 
@@ -259,6 +266,33 @@
                     }
                 }
             ]
+        },
+        "推图关数上限": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_stages",
+                    "label": "关数上限",
+                    "description": "最多自动推进多少关，填 0 不限关数（推到本章尽头或战败/缺体停止）",
+                    "default": "0",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                }
+            ],
+            "pipeline_override": {
+                "AutoStoryRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "auto_story_core",
+                            "custom_action_param": {
+                                "max_stages": "{max_stages}"
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
