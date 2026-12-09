@@ -642,6 +642,35 @@ class Batch3BTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(1127, 770)])
         home.assert_not_called()
 
+    def test_arena_purchase_limit_after_popup_transition_returns_home(self):
+        generic = {"Find_BuyFlagPopup": ("", (10, 0, 10, 10))}
+        limit = {
+            **generic, "Find_BuyLimitFlag": ("", (20, 0, 10, 10)),
+            "Find_BuyCancelBtn": ("", (30, 0, 10, 10)),
+        }
+        home = {"HomeFlag": ("", (0, 0, 10, 10))}
+        self.transitions[(35, 5)] = (home, True)
+        frames = iter([generic, limit, limit])
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        capture.side_effect = lambda: next(frames, self.image)
+        self.assertTrue(ArenaCore()._run(self.context, 2))
+        self.controller.post_click.assert_called_once_with(35, 5)
+
+    def test_arena_purchase_limit_rejects_pending_battle_start(self):
+        self.image = {"Find_BattleStartBtn": ("", (0, 0, 10, 10))}
+        limit = {
+            "Find_BuyLimitFlag": ("", (20, 0, 10, 10)),
+            "Find_BuyCancelBtn": ("", (30, 0, 10, 10)),
+        }
+        self.transitions.update({
+            (5, 5): (limit, True),
+            (35, 5): ({"HomeFlag": ("", (0, 0, 10, 10))}, True),
+        })
+        arena = ArenaCore()
+        self.assertTrue(arena._run(self.context, 2))
+        self.assertIsNone(arena.awaiting)
+        self.assertEqual(self.controller.post_click.call_args_list, [call(5, 5), call(35, 5)])
+
     def test_arena_pending_start_does_not_click_network_retry(self):
         prepare = {"Find_BattleStartBtn": ("", (0, 0, 10, 10))}
         lost = {"OCR_NetInGameDisconnect": ("", (10, 0, 10, 10)), "OCR_NetPopupActionBtn": ("", (20, 0, 10, 10))}
