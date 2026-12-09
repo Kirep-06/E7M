@@ -29,6 +29,11 @@ def _shelf(image):
     return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
 
 
+def _buy_panel(image):
+    crop = image[100:1040:8, 1590:1860:8]
+    return float(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).mean())
+
+
 def _delta(first, second):
     return float(cv2.absdiff(first, second).mean())
 

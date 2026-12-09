@@ -16,7 +16,7 @@ from agent.domains.secret_shop.config import (
     _BUY_CONFIRM, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
     _GoldShortage, _ReserveReached, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
 )
-from agent.domains.secret_shop.shelf import _shelf
+from agent.domains.secret_shop.shelf import _buy_panel, _shelf
 
 
 def hit(box=None, *matches):
@@ -611,20 +611,18 @@ class SecretShopTests(unittest.TestCase):
     def test_refresh_with_new_stable_shelf_reuses_button_and_deducts_cached_balance(self):
         core = runner.SecretShopRunner()
         self.state.stones = 100
-        fresh = self.frame(30)
-        self.sold.image[900:950, 100:220] = fresh.image[900:950, 100:220] = 150
+        top, bottom, fresh = self.frame(150), self.frame(150), self.frame(150)
+        fresh.image[80:1040, 810:1320] = 90
         self.context.run_recognition.return_value = hit((100, 900, 120, 50))
-        self.assertTrue(core._shop_clear(self.screen, self.state, self.sold))
+        self.assertTrue(core._shop_clear(self.screen, self.state, bottom))
         self.context.run_recognition.reset_mock()
         core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        blank = self.frame(15)
-        blank.image[900:950, 100:220] = 150
-        core._frames = Mock(return_value=iter([blank, fresh, fresh]))
+        core._frames = Mock(return_value=iter([bottom, fresh, fresh]))
         core._stones = Mock()
 
-        self.assertIs(core._refresh(self.screen, self.state, self.clear, self.sold), fresh)
+        self.assertIs(core._refresh(self.screen, self.state, top, bottom), fresh)
         self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
-        core._dialog.assert_called_once_with(self.screen, self.state, self.sold, (160, 925), None)
+        core._dialog.assert_called_once_with(self.screen, self.state, bottom, (160, 925), None)
         self.context.run_recognition.assert_not_called()
         self.screen.dispatch_box.assert_called_once()
         core._stones.assert_not_called()
@@ -671,17 +669,46 @@ class SecretShopTests(unittest.TestCase):
         self.core._stones.assert_not_called()
 
     def test_late_refresh_waits_for_goods_even_when_balance_has_dropped(self):
-        old = self.frame(48)
-        blank, fresh = self.frame(20), self.frame(54)
-        self.core._frames = Mock(return_value=iter([blank, blank, fresh, fresh]))
-        self.core._stones = Mock(return_value=97)
+        old, blank, masked, fresh = (self.frame(v) for v in (48, 20, 38, 54))
+        for frame in (blank, masked, fresh):
+            frame.image[900:950, 100:220] = 48
+        core = runner.SecretShopRunner()
+        self.context.run_recognition.return_value = hit((100, 900, 120, 50))
+        self.assertTrue(core._shop_clear(self.screen, self.state, old))
+        core._frames = Mock(return_value=iter([blank, blank, masked, masked, fresh, fresh]))
+        core._stones = Mock(return_value=97)
         shelf = _shelf(old.image)
-        with patch.object(self.screen, "clock", side_effect=(0.0, 0.1, 4.2, 6.0, 6.2)):
+        with patch.object(self.screen, "clock", side_effect=(0.0, 0.1, 2.0, 2.1, 4.2, 6.0, 6.2)):
             self.assertEqual(
-                self.core._refresh_receipt(self.screen, self.state, shelf, shelf, 100), (fresh, True)
+                core._refresh_receipt(self.screen, self.state, shelf, shelf, 100, panel_light=_buy_panel(old.image)),
+                (fresh, True),
             )
-        self.assertEqual(self.core._frames.call_args.kwargs["timeout"], 10.0)
-        self.core._stones.assert_not_called()
+        self.assertEqual(core._frames.call_args.kwargs["timeout"], 10.0)
+        core._stones.assert_not_called()
+
+    def test_refresh_first_frame_is_dark_new_shelf_and_balance_ocr_is_throttled(self):
+        old, fresh = self.frame(150), self.frame(150)
+        fresh.image[80:1040, 810:1320] = 90
+        observations = [Frame(fresh.image, t, 0) for t in (0.0, 1.4, 1.5, 1.6, 1.9, 2.0)]
+
+        def frames():
+            for frame in observations:
+                self.screen.clock.return_value = frame.captured_at
+                yield frame
+
+        self.state.stones = 100
+        self.core._dialog = Mock(return_value=(self.confirm, (1, 2, 3, 4), False))
+        self.core._frames = Mock(return_value=frames())
+        ocr_times = []
+
+        def stones(context, image):
+            ocr_times.append(self.screen.clock())
+            return 100 if len(ocr_times) == 1 else 97
+
+        self.core._stones = Mock(side_effect=stones)
+        self.assertIs(self.core._refresh(self.screen, self.state, old, old), observations[-1])
+        self.assertEqual(ocr_times, [1.5, 2.0])
+        self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
 
     def test_refresh_with_similar_shelves_uses_balance_after_clear_wait(self):
         self.core._frames = Mock(return_value=iter([self.sold, self.sold, self.sold]))
@@ -733,17 +760,20 @@ class SecretShopTests(unittest.TestCase):
         self.core._recover.assert_called_once_with(self.screen, self.state, other)
 
     def test_disconnect_reconciles_paid_refresh_before_any_retry(self):
-        for value, balance in ((2, 97), (30, 97)):
-            with self.subTest(value=value, balance=balance):
-                recovered = self.frame(value)
+        old = self.frame(150)
+        for value in (150, 90):
+            with self.subTest(value=value):
+                recovered, settled = self.frame(150), self.frame(150)
+                recovered.image[80:1040, 810:1320] = settled.image[80:1040, 810:1320] = value
                 self.state.stones, self.state.refreshes = 100, 0
                 self.screen.reset_mock()
                 self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-                self.core._frames = Mock(side_effect=(iter([]), iter([recovered])))
+                self.core._frames = Mock(side_effect=(iter([]), iter([settled])))
                 self.core._recover = Mock(return_value=(recovered, False))
-                self.core._stones = Mock(return_value=balance)
-                self.assertIs(self.core._refresh(self.screen, self.state, self.clear, self.sold), recovered)
+                self.core._stones = Mock(return_value=97)
+                self.assertIs(self.core._refresh(self.screen, self.state, old, old), settled)
                 self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
+                self.core._stones.assert_called_once()
                 self.screen.dispatch_box.assert_called_once()
 
     def test_refresh_retries_once_per_negative_verdict(self):
@@ -796,7 +826,7 @@ class SecretShopTests(unittest.TestCase):
                 state = _Run((), stones=100)
                 self.screen.reset_mock()
                 self.core._dialog = Mock(return_value=(self.confirm, (1, 2, 3, 4), False))
-                self.core._frames = Mock(side_effect=(iter([]), iter([recovered])))
+                self.core._frames = Mock(side_effect=(iter([]), iter([recovered]), iter([])))
                 self.core._recover = Mock(return_value=(recovered, False))
                 self.core._stones = Mock(return_value=stones)
                 with self.assertRaises(_ShopStop):
@@ -805,18 +835,27 @@ class SecretShopTests(unittest.TestCase):
                 self.screen.dispatch_box.assert_called_once()
 
     def test_recovered_refresh_transition_or_late_debit(self):
-        for debit in (False, True):
-            with self.subTest(debit=debit):
+        old, fresh = self.frame(150), self.frame(150)
+        fresh.image[80:1040, 810:1320] = 90
+        for final_balance in (None, 97, 100):
+            with self.subTest(final_balance=final_balance):
                 state = _Run((), stones=100)
                 self.screen.reset_mock()
                 self.core._dialog = Mock(return_value=(self.confirm, (1, 2, 3, 4), False))
-                self.core._recover = Mock(return_value=(self.sold, False))
-                frame = self.sold if debit else self.frame(40)
-                self.core._frames = Mock(side_effect=(iter([]), iter([frame, frame])))
-                self.core._stones = Mock(side_effect=[100, 97] if debit else [100, 100, 100])
-                self.assertIs(self.core._refresh(self.screen, state, self.clear, self.sold), frame)
-                self.assertEqual((state.stones, state.refreshes), (97, 1))
-                self.assertIn("裁决=EXECUTED", state.last_verdict)
+                self.core._recover = Mock(return_value=(old, False))
+                self.core._frames = Mock(side_effect=(iter([]), iter([fresh, fresh]), iter([fresh])))
+                balances = [100, 100, None] if final_balance is None else [100, 100, 100, final_balance]
+                self.core._stones = Mock(side_effect=balances)
+                if final_balance == 100:
+                    with self.assertRaisesRegex(_ShopStop, "余额未变且货架不一致"):
+                        self.core._refresh(self.screen, state, old, old)
+                    self.assertEqual((state.stones, state.refreshes), (100, 0))
+                    self.assertEqual(state.pending.resolution, "UNRESOLVED")
+                else:
+                    self.assertIs(self.core._refresh(self.screen, state, old, old), fresh)
+                    self.assertEqual((state.stones, state.refreshes), (97, 1))
+                    self.assertIn("裁决=EXECUTED", state.last_verdict)
+                self.assertEqual(self.core._stones.call_count, len(balances))
                 self.screen.dispatch_box.assert_called_once()
 
     def test_two_deferred_refreshes_stop_without_a_third_confirmation(self):
