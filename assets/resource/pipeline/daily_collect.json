@@ -509,6 +509,16 @@
         },
         "action": "DoNothing"
     },
+    "OCR_DailyMailNoBatch": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [660, 680, 600, 340],
+                "expected": "无法使用全部领取"
+            }
+        },
+        "action": "DoNothing"
+    },
     // 大厅模板可能在弹窗或快捷菜单背后命中。
     "OCR_DailyHomeOverlay": {
         "recognition": {

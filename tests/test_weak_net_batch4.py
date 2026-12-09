@@ -263,6 +263,7 @@ class Batch4PipelineTests(unittest.TestCase):
     def test_daily_collect_mail_count_and_labyrinth_card_cn_ocr(self):
         for node, labels in (
             ("OCR_DailyMailCount", ("限将无法接收新邮件 6/100", "保存中的邮件 6／100")),
+            ("OCR_DailyMailNoBatch", ("无法使用全部领取的邮件。",)),
             ("OCR_LabyrinthCard", ("迷宫", "醫迷宫")),
         ):
             expected = self.nodes[node]["recognition"]["param"]["expected"]
@@ -336,3 +337,48 @@ class Batch4PipelineTests(unittest.TestCase):
             for label in positive + negative:
                 with self.subTest(node=node, label=label):
                     self.assertEqual(any(re.search(pattern, label) for pattern in patterns), label in positive)
+
+
+class Batch4MailClaimTests(unittest.TestCase):
+    def setUp(self):
+        from agent.actions.daily_collect_action import _DailyCollectRun
+        from agent.core.weak_net import ActionOutcome
+
+        self.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
+        self.run = _DailyCollectRun()
+        self.screen = Mock()
+        self.run._frames = self.screen
+        self.screen.dispatch_node.return_value = ActionOutcome.DISPATCHED
+        self.screen.visible.side_effect = lambda frame, node: node in frame.visible_nodes
+        self.prompt = SimpleNamespace(captured_at=0, visible_nodes={"OCR_DailyMailClaimPrompt"})
+
+    def test_mail_no_batch_toast_finishes_immediately_after_confirmation(self):
+        toast = SimpleNamespace(captured_at=3.8, visible_nodes={"OCR_DailyMailNoBatch"})
+        self.screen.capture.side_effect = [self.prompt, toast]
+        self.screen.recognize.return_value = None
+        with (
+            patch("agent.actions.daily_collect_action.time.monotonic", side_effect=[0, 0, 2.5, 3.8]),
+            patch("agent.actions.daily_collect_action.time.sleep") as sleep,
+        ):
+            self.assertEqual(self.run._finish_mail_claim(self.context, 1), "暂无可批量领取邮件")
+        sleep.assert_not_called()
+        self.screen.dispatch_node.assert_called_once()
+        self.assertEqual(self.screen.dispatch_node.call_args.args, (self.prompt, "OCR_DailyMailConfirm"))
+
+    def test_mail_unchanged_count_can_settle_past_original_deadline(self):
+        self.screen.capture.side_effect = [self.prompt] + [
+            SimpleNamespace(captured_at=t, visible_nodes={"OCR_DailyMailPage"}) for t in (3.8, 4.4, 5.4)
+        ]
+        self.screen.recognize.side_effect = lambda _, node: (
+            SimpleNamespace(hit=True, best_result=SimpleNamespace(text="保存中的邮件 1/100"))
+            if node == "OCR_DailyMailCount" else None
+        )
+        with (
+            patch("agent.actions.daily_collect_action.time.monotonic", side_effect=[0, 0, 2.5, 3.8, 4.4, 5.4]),
+            patch("agent.actions.daily_collect_action.time.sleep"),
+            patch.object(self.run, "_recover_after_miss", return_value=False),
+        ):
+            self.assertEqual(self.run._finish_mail_claim(self.context, 1), "暂无可批量领取邮件")
+        self.assertEqual(self.screen.capture.call_count, 4)
+        self.screen.dispatch_node.assert_called_once()
+        self.assertEqual(self.screen.dispatch_node.call_args.args, (self.prompt, "OCR_DailyMailConfirm"))
