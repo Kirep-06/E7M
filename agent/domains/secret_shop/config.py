@@ -16,7 +16,6 @@ _REFRESH_CONFIRM = "Find_ShopRefreshConfirm"
 _REFRESH_DETAILS = "OCR_ShopRefreshDetails"
 _REFRESH_DETAIL_NODES = ("OCR_ShopRefreshDetailsNarrow", "OCR_ShopRefreshDetailsWide")
 _BUY_CONFIRM = "OCR_ShopBuyConfirm"
-_DISPATCH = "Find_ShopDispatchRestart"
 _STONE_COST = 3
 
 
@@ -32,7 +31,6 @@ class _ReserveReached(_ShopStop):
 class _Run:
     targets: tuple[str, ...]
     reserve: int = 0
-    dispatch: bool = True
     offset_x: int = 800
     offset_y: int = 30
     net: _NetGuard = field(default_factory=_NetGuard)

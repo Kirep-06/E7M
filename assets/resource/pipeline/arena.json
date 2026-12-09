@@ -148,7 +148,6 @@
             "type": "TemplateMatch",
             "param": {
                 "template": [
-                    "arena/normal_arena_entry.png",
                     "arena/novice_arena_entry.png"
                 ],
                 "roi": [440, 890, 530, 190]
@@ -218,7 +217,6 @@
             "type": "TemplateMatch",
             "param": {
                 "template": [
-                    "arena/normal_arena_entry.png",
                     "arena/novice_arena_entry.png"
                 ],
                 "roi": [440, 890, 530, 190]
@@ -496,7 +494,6 @@
             "type": "TemplateMatch",
             "param": {
                 "template": [
-                    "arena/normal_arena_entry.png",
                     "arena/novice_arena_entry.png"
                 ],
                 "roi": [440, 890, 530, 190]

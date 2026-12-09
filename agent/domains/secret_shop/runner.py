@@ -50,8 +50,6 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
         for _ in range(12):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if self._dispatch(screen, state, frame):
-                frame = self._ready(screen, state)
             targets = self._targets(context, frame.image, state.targets)
             self._sync_gold(screen, state, frame)
             balance = state.gold
@@ -110,7 +108,6 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
             _notify(context, "金币保留额设置无效，秘密商店已停止", "crimson")
             return False
         state = _Run(_targets_from_options(context, param), int(reserve),
-                     _bool(param.get("auto_restart_dispatch", True)),
                      int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)))
         red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True))
         state.refresh_detail_nodes = _refresh_detail_nodes(context)

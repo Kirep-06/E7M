@@ -493,7 +493,7 @@ class Batch3BTests(unittest.TestCase):
     def test_arena_entry_nodes_have_freeze_guard_retry_and_novice_template(self):
         path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/arena.json"
         nodes = jsonc.loads(path.read_text(encoding="utf-8"))
-        expected_tpls = ["arena/normal_arena_entry.png", "arena/novice_arena_entry.png"]
+        expected_tpls = ["arena/novice_arena_entry.png"]
         for name in ("ClickNormalArena", "RetryClickNormalArena", "Find_NormalArenaEntry"):
             self.assertEqual(nodes[name]["recognition"]["param"]["template"], expected_tpls)
         click_normal = nodes["ClickNormalArena"]
