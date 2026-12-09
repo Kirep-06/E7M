@@ -80,33 +80,6 @@ class AltarSession(BattleSession):
     def back(self, image):
         return self.sent(self.screen.dispatch_key(image, "post_click_key", KEY_BACK))
 
-    def dismiss_closed_popup(self, image):
-        if self.recognize("OCR_BattlePopupCancel", image):
-            sent = self.sent(self.dispatch_click("OCR_BattlePopupCancel", image))
-        else:
-            sent = self.back(image)
-        if not sent:
-            return False
-
-        clear_frames = 0
-        for image in self.frames(4, interval=0.35, expected=("OCR_AltarReturned", "OCR_AltarClosedPopup")):
-            self.check_stopping()
-            if self.recognize("OCR_AltarClosedPopup", image):
-                clear_frames = 0
-                continue
-            if self.recognize("OCR_AltarReturned", image) or self.recognize("HomeFlag", image):
-                clear_frames += 1
-                if clear_frames == 2:
-                    return True
-            else:
-                clear_frames = 0
-        raise BattleError("未能确认祭坛开启弹窗已关闭")
-
-    def _exit_dialog(self, image):
-        if self.recognize("OCR_AltarClosedPopup", image):
-            return "OCR_AltarClosedPopup", "OCR_BattlePopupCancel"
-        return super()._exit_dialog(image)
-
 
 class AltarPreparation:
     def __init__(self, session, altar_type, difficulty):
@@ -155,27 +128,10 @@ class AltarPreparation:
             self.ui.check_stopping()
             if name in self.closed or attempts.get(name, 0) >= MAX_SELECTION_ATTEMPTS:
                 continue
-            for index, (element, box) in enumerate(entries):
+            for element, box in entries:
                 self.ui.check_stopping()
                 if element != name:
                     continue
-                _, y, _, height = box
-                top = max(170, y - 28)
-                bottom = min(1070, y + height + 48)
-                if index:
-                    previous = entries[index - 1][1]
-                    top = max(top, (previous[1] + previous[3] + y) // 2)
-                if index + 1 < len(entries):
-                    bottom = min(bottom, (y + height + entries[index + 1][1][1]) // 2)
-                if bottom <= top:
-                    continue
-                roi = [1530, top, 380, bottom - top]
-                if self._ocr("OCR_AltarRowUnavailable", image, roi=roi):
-                    self.closed.add(name)
-                    print(f"[Altar] {name}祭坛今日未开放或处于锁定状态")
-                    break
-
-                # 未命中锁定/未开放提示即视为可进入祭坛（新版开放卡片无独立“今日开放”文案，仅位于可进入区域）。
                 return name, box
         return None
 
@@ -221,23 +177,10 @@ class AltarPreparation:
         scrolls = 0
 
         for image in self.ui.frames(55, interval=0.22, expected=(
-            "OCR_AltarPrepTitle", "OCR_AltarHeader", "OCR_AltarClosedPopup",
+            "OCR_AltarPrepTitle", "OCR_AltarHeader",
         )):
             self.ui.check_stopping()
             now = image.captured_at
-
-            if self.ui.recognize("OCR_AltarClosedPopup", image):
-                if not self.ui.dismiss_closed_popup(image):
-                    continue
-                if selected is not None:
-                    self.closed.add(selected)
-                    print(f"[Altar] {selected}祭坛弹出未开放、锁定或付费开启提示")
-                if selected is None:
-                    raise BattleError("已关闭祭坛锁定或开启弹窗，无法确认所属属性")
-                if len(self.candidates) == 1:
-                    self._unavailable()
-                selected = None
-                continue
 
             if self.ui.recognize("OCR_AltarPrepTitle", image):
                 ready = self._prepared_altar(image)

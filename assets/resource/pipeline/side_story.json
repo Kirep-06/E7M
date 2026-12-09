@@ -51,10 +51,6 @@
         }
     },
 
-    "OCR_SideStoryHomeBattle": {
-        "recognition": {"type": "OCR", "param": {"roi": [1620, 400, 290, 200], "expected": "^战斗$"}},
-        "action": "DoNothing"
-    },
     "OCR_SideStoryHomeAdventure": {
         "recognition": {"type": "OCR", "param": {"roi": [1560, 180, 350, 200], "expected": "^(?:Episode|冒险)$"}},
         "action": "DoNothing"
@@ -63,16 +59,8 @@
         "recognition": {"type": "OCR", "param": {"roi": [1080, 300, 320, 180], "expected": "^支线故事$"}},
         "action": "DoNothing"
     },
-    "OCR_SideStoryBattleMenu": {
-        "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
-        "action": "DoNothing"
-    },
     "OCR_SideStoryAdventureHeader": {
         "recognition": {"type": "OCR", "param": {"roi": [40, 0, 420, 120], "expected": "^(?:Episode(?:\\s*\\d+)?|冒险)$"}},
-        "action": "DoNothing"
-    },
-    "OCR_SideStoryBattleMenuEntry": {
-        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^支线故事$"}},
         "action": "DoNothing"
     },
     "OCR_SideStoryHeader": {

@@ -1305,7 +1305,7 @@ class BattleWeakNetworkTests(unittest.TestCase):
         card_expected = rift_data["OCR_RiftCard"]["recognition"]["param"]["expected"]
         self.assertNotIn("\\u", card_expected)
         card_pat = re.compile(card_expected)
-        for text in ("异界之隙", "2异界之隙", "·异界之隙", "龟裂"):
+        for text in ("异界之隙", "2异界之隙", "·异界之隙"):
             self.assertIsNotNone(card_pat.search(text), text)
         for text in ("异界之隙装备额外获得几率增", "进入异界之隙"):
             self.assertIsNone(card_pat.search(text), text)

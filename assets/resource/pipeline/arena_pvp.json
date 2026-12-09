@@ -21,22 +21,6 @@
         "recognition": {"type": "OCR", "param": {"roi": [1550, 275, 370, 600], "expected": "^竞技场$"}},
         "action": "DoNothing"
     },
-    "OCR_ArenaPvpHomeBattle": {
-        "recognition": {"type": "OCR", "param": {"roi": [1620, 390, 290, 270], "expected": "^战斗$"}},
-        "action": "DoNothing"
-    },
-    "OCR_ArenaPvpBattleMenu": {
-        "recognition": {"type": "OCR", "param": {"roi": [40, 10, 260, 100], "expected": "^战斗$"}},
-        "action": "DoNothing"
-    },
-    "OCR_ArenaPvpNormalTab": {
-        "recognition": {"type": "OCR", "param": {"roi": [30, 130, 320, 90], "expected": "^一般$"}},
-        "action": "DoNothing"
-    },
-    "OCR_ArenaPvpBattleCard": {
-        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 210], "expected": "^竞技场$"}},
-        "action": "DoNothing"
-    },
     "OCR_ArenaPvpNormalEntry": {
         "recognition": {"type": "OCR", "param": {"roi": [420, 760, 560, 300], "expected": "^(?:新手|普通)?竞技场$"}},
         "action": "DoNothing"

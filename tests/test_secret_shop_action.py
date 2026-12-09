@@ -13,7 +13,7 @@ from agent.core.agent_common import _ControllerActionFailed, _find_box
 from agent.core.weak_net import ActionOutcome, Frame, FrameSession, RecoveryResult, RecoveryStatus
 from agent.domains.secret_shop import runner
 from agent.domains.secret_shop.config import (
-    _BUY_CONFIRM, _DISPATCH, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
+    _BUY_CONFIRM, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
     _ReserveReached, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
 )
 from agent.domains.secret_shop.shelf import _shelf
@@ -146,7 +146,7 @@ class SecretShopTests(unittest.TestCase):
         self.core._scan(self.screen, self.state, self.clear, self.times, bottom=True)
         self.screen.dispatch_box.assert_not_called()
         self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
-                         [_DISPATCH, "Find_ShopCovenant", "Find_ShopMystic", "OCR_ShopRowStatus"])
+                         ["Find_ShopCovenant", "Find_ShopMystic", "OCR_ShopRowStatus"])
 
     def test_mystic_only_overrides_normal_purchase_switches(self):
         self.context.get_node_data.return_value = {"attach": {"mystic_only": True}}
@@ -511,17 +511,6 @@ class SecretShopTests(unittest.TestCase):
         self.core._buy(self.screen, self.state, self.clear, "mystic", 901, 551, bottom=True)
         self.core._sold.assert_called_once_with(self.context, after_buy.image, 649)
 
-    def test_dispatch_restarts_only_with_option_enabled(self):
-        box = (800, 630, 130, 60)
-        self.context.run_recognition.return_value = hit(box)
-        self.state.dispatch = False
-        with self.assertRaisesRegex(_ShopStop, "自动续派已关闭"):
-            self.core._dispatch(self.screen, self.state, self.clear)
-        self.screen.click_box.assert_not_called()
-        self.state.dispatch = True
-        self.assertTrue(self.core._dispatch(self.screen, self.state, self.clear))
-        self.screen.click_box.assert_called_once_with(self.clear, box)
-
     def test_scroll_poll_extends_for_slow_capture_within_hard_limit(self):
         now = [0.0]
         screen = FrameSession(self.context, _ControllerActionFailed, clock=lambda: now[0])
@@ -632,7 +621,7 @@ class SecretShopTests(unittest.TestCase):
         blank, fresh = self.frame(15), self.frame(30)
         self.core._frames = Mock(return_value=iter([self.confirm, fresh, blank, fresh, fresh]))
         self.core._shop_clear = Mock(side_effect=(False, True, True, True, True))
-        self.screen.visible.side_effect = (False, True, False, False, False)
+        self.screen.visible.side_effect = (True, False, False, False)
 
         frame, completed = self.core._refresh_receipt(
             self.screen, self.state, _shelf(self.clear.image), _shelf(self.sold.image), 100
@@ -640,7 +629,6 @@ class SecretShopTests(unittest.TestCase):
         self.assertIs(frame, fresh)
         self.assertTrue(completed)
         self.assertEqual(self.screen.visible.call_args_list, [
-            call(self.confirm, _DISPATCH),
             call(fresh, _REFRESH_CONFIRM),
             call(blank, _REFRESH_CONFIRM),
             call(fresh, _REFRESH_CONFIRM),

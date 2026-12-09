@@ -320,12 +320,9 @@ class SideStoryPreparation:
             return (
                 self._click("OCR_SideStoryHomeAdventure", image)
                 or self._click("OCR_SideStoryShortcut", image)
-                or self._click("OCR_SideStoryHomeBattle", image)
             )
         if self.ui.recognize("OCR_SideStoryHeader", image):
             return self._click("OCR_SideStoryEpilogueEntry", image)
-        if self.ui.recognize("OCR_SideStoryBattleMenu", image):
-            return self._click("OCR_SideStoryBattleMenuEntry", image, dy=80)
         if self.ui.recognize("OCR_SideStoryAdventureHeader", image):
             return (
                 self._click("OCR_SideStoryPrepareButton", image)
@@ -379,7 +376,7 @@ class SideStoryPreparation:
 
         for image in self.ui.frames(40, interval=0.18, expected=(
             "OCR_SideStoryPrepTitle", "HomeFlag", *MAP_NODES,
-            "OCR_SideStoryBattleMenu", QUICK_PROGRESS_NODE,
+            QUICK_PROGRESS_NODE,
             "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt", "OCR_SideStorySkip",
         )):
             self.ui.check_stopping()

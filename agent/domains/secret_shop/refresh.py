@@ -1,6 +1,6 @@
 from agent.core.weak_net import ActionOutcome, OperationStatus
 
-from .config import _DISPATCH, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _ShopStop
+from .config import _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _ShopStop
 from .shelf import _delta, _shelf
 
 
@@ -37,7 +37,7 @@ class _ShopRefresh:
             return False
         if self._shop_clear(screen, state, frame):
             return False
-        if screen.visible(frame, _REFRESH_CONFIRM) or screen.visible(frame, _DISPATCH):
+        if screen.visible(frame, _REFRESH_CONFIRM):
             return False
         return screen.find_box(frame, _REFRESH) is not None
 
@@ -54,8 +54,6 @@ class _ShopRefresh:
                 raise _ShopStop("手动停止")
             clear = self._shop_clear(screen, state, last)
             if not clear or screen.visible(last, _REFRESH_CONFIRM):
-                if not clear and screen.visible(last, _DISPATCH):
-                    break
                 clear_since = None
                 if seen_mask and not clear:
                     shelf.previous = None
@@ -118,8 +116,7 @@ class _ShopRefresh:
         for frame in self._frames(screen, timeout=10.0, interval=0.15):
             if screen.context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if (not self._shop_clear(screen, state, frame) or screen.visible(frame, _REFRESH_CONFIRM)
-                    or screen.visible(frame, _DISPATCH)):
+            if not self._shop_clear(screen, state, frame) or screen.visible(frame, _REFRESH_CONFIRM):
                 shelf.reset()
                 continue
             if shelf.observe(frame.image)[0]:
@@ -145,7 +142,7 @@ class _ShopRefresh:
             if screen.context.tasker.stopping:
                 raise _ShopStop("手动停止")
             if (last.blocked or not self._shop_clear(screen, state, last)
-                    or screen.visible(last, _REFRESH_CONFIRM) or screen.visible(last, _DISPATCH)):
+                    or screen.visible(last, _REFRESH_CONFIRM)):
                 self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对无遮挡货架")
             self._sync_gold(screen, state, last)
             stable, jumped = shelf.observe(last.image)
