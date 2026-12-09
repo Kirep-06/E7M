@@ -1,0 +1,212 @@
+// 亚服/国服简中 1920×1080。自动推深渊：大厅 -> 战斗 -> 深渊 -> 选择队伍 -> 战斗开始 -> 结算连点「下一层」，达标后返回主页。
+{
+    "AbyssAuto": {
+        "action": "DoNothing",
+        "timeout": 8000,
+        "next": [
+            "[JumpBack]NetWaitBanner",
+            "[JumpBack]NetHandlePopup",
+            "AbyssAutoRun"
+        ],
+        "on_error": ["AbyssAutoFailed"]
+    },
+    "AbyssAutoRun": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "abyss_auto_core"
+            }
+        },
+        "on_error": ["AbyssAutoFailed"]
+    },
+    "AbyssAutoFailed": {
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">自动推深渊已停止，请查看任务日志</span>"
+        }
+    },
+
+    "OCR_AbyssHomeBattle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1620, 400, 290, 200],
+                "expected": "^战斗$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssBattleHeader": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [40, 10, 260, 100],
+                "expected": "^战斗$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssBattleTabNormal": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [40, 130, 320, 80],
+                "expected": "^一般$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AbyssBattleList": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AbyssBattleHeader", "OCR_AbyssBattleTabNormal"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssBattleCard": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [40, 230, 1840, 120],
+                "expected": "^深渊$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AbyssModeStatusTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1520, 110, 360, 80],
+                "expected": "^进行状况$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssNormalModeCard": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1540, 340, 260, 140],
+                "expected": "^深渊$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AbyssModeEntry": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AbyssModeStatusTitle", "OCR_AbyssNormalModeCard"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AbyssLeftTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [30, 200, 200, 100],
+                "expected": "^深渊$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssSelectTeamBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1520, 930, 360, 120],
+                "expected": "^选择队伍$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AbyssSelectTeam": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AbyssLeftTitle", "OCR_AbyssSelectTeamBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AbyssPrepareHeader": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [50, 10, 280, 90],
+                "expected": "^准备战斗$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssBattleStartBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1580, 930, 310, 120],
+                "expected": "^(?:战斗开始|开始战斗)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AbyssBattleStart": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AbyssPrepareHeader", "OCR_AbyssBattleStartBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AbyssNextFloorBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1620, 930, 270, 120],
+                "expected": "^下一层$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssResultBackBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [50, 930, 380, 120],
+                "expected": "^返回$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssClearBanner": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [740, 370, 440, 110],
+                "expected": "^C\\s*L\\s*E\\s*A\\s*R$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AbyssDefeatBanner": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [600, 170, 860, 260],
+                "expected": "^(?:F\\s*A\\s*I\\s*L\\s*E\\s*D|D\\s*E\\s*F\\s*E\\s*A\\s*T|失败)$"
+            }
+        },
+        "action": "DoNothing"
+    }
+}

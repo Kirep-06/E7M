@@ -181,12 +181,6 @@ class _GuildAid(_GuildNavigation, _GuildDonation):
         def select_allowed(frame):
             return request_retry_allowed(frame, title, check_spend=True)
 
-        entry_res = self._frames.recognize(frame, entry)
-        if entry_res and entry_res.hit and entry_res.box is not None:
-            entry_chroma = self._aid_button_chroma(frame, entry_res.box)
-            if entry_chroma is not None and entry_chroma < 18:
-                print("[Guild] 请求支援按钮已置灰，跳过请求")
-                return frame
         if not entry_allowed(frame) or self._frames.dispatch_node(frame, entry) is ActionOutcome.DEFERRED:
             return frame if self._frames.is_current(frame) else None
         frame = self._wait_visible(

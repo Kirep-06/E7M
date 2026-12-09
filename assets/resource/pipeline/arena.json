@@ -148,7 +148,6 @@
             "type": "TemplateMatch",
             "param": {
                 "template": [
-                    "arena/normal_arena_entry.png",
                     "arena/novice_arena_entry.png"
                 ],
                 "roi": [440, 890, 530, 190]
@@ -173,7 +172,7 @@
         },
         "rate_limit": 150,
         "post_delay": 300,
-        "timeout": 3500,
+        "timeout": 5000,
         "next": [
             // 周一每周排名二选一弹窗 → 按配置选择并领取后继续进入 NPC 对战
             "ArenaWeeklyRewardSelect",
@@ -218,7 +217,6 @@
             "type": "TemplateMatch",
             "param": {
                 "template": [
-                    "arena/normal_arena_entry.png",
                     "arena/novice_arena_entry.png"
                 ],
                 "roi": [440, 890, 530, 190]
@@ -496,7 +494,6 @@
             "type": "TemplateMatch",
             "param": {
                 "template": [
-                    "arena/normal_arena_entry.png",
                     "arena/novice_arena_entry.png"
                 ],
                 "roi": [440, 890, 530, 190]
@@ -530,7 +527,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/battle_start_btn.png"],
+                "template": ["arena/battle_start_btn.png", "arena/battle_start_btn_cn.png"],
                 "roi": [1060, 880, 840, 200]
             }
         },
@@ -574,7 +571,7 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/buy_cancel_btn.png"],
+                "template": ["arena/buy_cancel_btn.png", "arena/buy_cancel_btn_cn.png"],
                 "roi": [640, 740, 320, 160],
                 "threshold": 0.80,
                 "order_by": "Score"
@@ -582,23 +579,50 @@
         },
         "action": "DoNothing"
     },
+    // 列表页标志，允许挑战键处于未选对手的暗态。
     "Find_ArenaConfirm": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/challenge_btn.png"],
+                "template": ["arena/challenge_btn.png", "arena/challenge_btn_cn.png"],
                 "roi": [700, 890, 520, 190]
             }
         },
         "action": "DoNothing"
     },
-    "Find_ArenaConfirmReady": {
+    "Find_ArenaConfirmReadyShape": {
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/challenge_btn.png"],
+                "template": ["arena/challenge_btn.png", "arena/challenge_btn_cn.png"],
                 "roi": [755, 925, 410, 135],
                 "threshold": 0.86
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 形状匹配也会命中暗态，发起挑战还需同帧确认按钮底部的绿色亮带。
+    "Find_ArenaConfirmReady": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_ArenaConfirmReadyShape",
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": "Find_ArenaConfirmReadyShape",
+                                "roi_offset": [64, 72, -128, -72],
+                                "method": 40,
+                                "lower": [35, 100, 118],
+                                "upper": [85, 255, 255],
+                                "count": 1460
+                            }
+                        }
+                    }
+                ],
+                "box_index": 0
             }
         },
         "action": "DoNothing"
@@ -648,10 +672,20 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["arena/buy_flag_btn.png"],
+                "template": ["arena/buy_flag_btn.png", "arena/buy_flag_btn_cn.png"],
                 "roi": [960, 740, 320, 160],
                 "threshold": 0.82,
                 "order_by": "Score"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_ArenaEquipTipPrompt": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [560, 250, 800, 360],
+                "expected": ["不再显示", "未配戴装备的英雄"]
             }
         },
         "action": "DoNothing"

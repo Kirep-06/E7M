@@ -1,4 +1,4 @@
-// 亚服简中 1920×1080。从主线章节页启动，自动寻找未通关已解锁关卡并推进战斗与故事。
+// 亚服简中 1920×1080。支持从大厅自动进入主线 Episode 章节页，寻找未通关已解锁关卡并推进战斗与故事，结束后返回主页。
 {
     "AutoStory": {
         "action": "DoNothing",
@@ -26,6 +26,16 @@
         }
     },
 
+    "OCR_AutoStoryHomeEpisode": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1620, 200, 290, 150],
+                "expected": "^(?:Episode|冒险)$"
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_AutoStoryEpisodeHeader": {
         "recognition": {
             "type": "OCR",
@@ -83,8 +93,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1740, 15, 175, 85],
-                "expected": "^跳过"
+                "roi": [1640, 15, 275, 85],
+                "expected": "(?:跳过教学|^跳过)"
             }
         },
         "action": "DoNothing"
@@ -228,6 +238,67 @@
             "param": {
                 "roi": [1020, 185, 430, 100],
                 "expected": "^(?:F\\s*A\\s*I\\s*L\\s*E\\s*D|D\\s*E\\s*F\\s*E\\s*A\\s*T|失败)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStoryPauseTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [860, 230, 200, 90],
+                "expected": "^暂停$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryPauseResumeBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [840, 710, 240, 85],
+                "expected": "^返回$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStoryPauseResume": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStoryPauseTitle", "OCR_AutoStoryPauseResumeBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryAbortConfirmText": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [470, 420, 980, 120],
+                "expected": "(?:放弃目前为止|放弃当前战斗|重新开始战斗)"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryAbortCancelBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [690, 645, 220, 85],
+                "expected": "^取消$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStoryAbortCancel": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStoryAbortConfirmText", "OCR_AutoStoryAbortCancelBtn"],
+                "box_index": 1
             }
         },
         "action": "DoNothing"

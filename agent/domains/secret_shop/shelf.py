@@ -8,7 +8,7 @@ from agent.core.click_budget import ClickBudget
 from agent.core.network_recovery import _NeedReenterHome
 from agent.core.weak_net import crop_thumb
 
-from .config import _BUY_CONFIRM, _DISPATCH, _KINDS, _REFRESH, _REFRESH_CONFIRM, _ShopStop
+from .config import _BUY_CONFIRM, _KINDS, _REFRESH, _REFRESH_CONFIRM, _ShopStop
 
 
 _ICON_Y, _ICON_X = 50, 810
@@ -56,9 +56,9 @@ class _ShopShelf:
             slow_capture=slow_capture,
         )
 
-    def _frames_with_final_check(self, screen):
+    def _frames_with_final_check(self, screen, timeout=2.5, interval=0.03):
         last = None
-        for last in self._frames(screen):
+        for last in self._frames(screen, timeout=timeout, interval=interval):
             yield last
         # 行状态或余额 OCR 可能耗尽轮询窗口，再给最新画面一次核验机会。
         if last is not None and not screen.is_fresh(last):
@@ -102,10 +102,6 @@ class _ShopShelf:
         for frame in self._frames(screen, timeout):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if self._dispatch(screen, state, frame):
-                if cancelled_confirm is not None:
-                    cancel_residual = False
-                continue
             confirm = None
             if screen.visible(frame, _REFRESH_CONFIRM):
                 confirm = _REFRESH_CONFIRM
@@ -131,17 +127,6 @@ class _ShopShelf:
             return self._ready(screen, state, enter=True, timeout=16.0)
         raise _ShopStop("未确认秘密商店货架已就绪")
 
-    @staticmethod
-    def _dispatch(screen, state, frame):
-        box = screen.find_box(frame, _DISPATCH)
-        if box is None:
-            return False
-        if not state.dispatch:
-            raise _ShopStop("派遣弹窗遮挡货架，自动续派已关闭")
-        screen.click_box(frame, box)
-        print("[SecretShop] 已处理派遣弹窗")
-        return True
-
     def _recover(self, screen, state, frame):
         seq = state.net.recovery_seq
         if screen.take_home():
@@ -152,8 +137,6 @@ class _ShopShelf:
             return self._ready(screen, state, enter=True, timeout=16.0), True
         if frame is None:
             return None, False
-        if not frame.blocked and self._dispatch(screen, state, frame):
-            return self._ready(screen, state), False
         if not frame.blocked and self._shop_button(screen, state, frame):
             return (frame if seq != state.net.recovery_seq else None), False
         try:
@@ -177,7 +160,6 @@ class _ShopShelf:
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
                 if not self._shop_clear(screen, state, last):
-                    self._dispatch(screen, state, last)
                     previous, anchor, stable = None, None, 0
                     continue
                 current = _shelf(last.image)

@@ -20,13 +20,14 @@ POPUP_CLOSERS = NETWORK_HANDLERS | {
     "CloseExitGameCancel",
     "CloseFriendPoints",
     "CloseLobbyClickClose",
-    "CloseShopDispatchPopup",
     "WorldBossDismissGuildPopup",
 }
 CONSUMPTION_NODES = {
-    "DailyCollectCore",
-    "DailyCollectPetAdopt",
-    "DailyCollectShopEnergy",
+    "DailyFreeSummonCore",
+    "DailyReputationCore",
+    "DailyMailCore",
+    "DailyPetAdoptCore",
+    "DailyShopEnergyRun",
     "DailyShopRun",
     "GuildDaily",
     "SecretShopRun",
@@ -137,8 +138,12 @@ class Batch4PipelineTests(unittest.TestCase):
     def test_network_popup_requires_button_and_distinct_body(self):
         handler = self.nodes["NetHandlePopup"]
         self.assertEqual(handler["recognition"], {"type": "And", "param": {
-            "all_of": ["OCR_NetNavigationButton", "Find_NetPairedButton"], "box_index": 1,
+            "all_of": ["OCR_NetNavigationButton", "Find_NetNavigationPopup"], "box_index": 1,
         }})
+        cancel, network = self.nodes["Find_NetNavigationPopup"]["recognition"]["param"]["any_of"]
+        self.assertEqual(cancel, "Find_ExitGameCancel")
+        self.assertEqual(network, "Find_NetPairedButton")
+        self.assertNotIn("Find_NotExitGamePrompt", self.nodes)
         for name in NETWORK_HANDLERS:
             self.assertNotIn("max_hit", self.nodes[name])
             self.assertEqual(self.nodes[name]["action"], {"type": "Custom", "param": {
@@ -208,11 +213,67 @@ class Batch4PipelineTests(unittest.TestCase):
             run_recognition=Mock(side_effect=[
                 SimpleNamespace(hit=True, box=(10, 20, 80, 40)),
                 SimpleNamespace(hit=True, box=(50, 60, 200, 40)),
+                SimpleNamespace(hit=False, box=None),
             ]),
         )
         res = guard.analyze(ctx_hit, argv)
         self.assertIsNotNone(res)
         self.assertEqual(tuple(res.box), (810, 560, 80, 40))
+
+    def test_network_prefers_exit_cancel_even_with_cached_system_evidence(self):
+        from agent.core.network_recovery import _PopupEvidence, _try_dismiss_network_popup
+
+        image = object()
+        confirm, cancel = (1150, 650, 80, 40), (740, 650, 80, 40)
+        results = {
+            "OCR_ExitGamePrompt": (800, 450, 320, 35),
+            "OCR_NetSystemErrorPopup": (800, 450, 320, 35),
+            "OCR_NetSystemConfirmBtn": confirm,
+            "OCR_ExitGameCancel": cancel,
+        }
+        context = Mock(tasker=SimpleNamespace(stopping=False))
+        context.run_recognition.side_effect = lambda node, _: (
+            SimpleNamespace(hit=True, box=results[node]) if node in results else None
+        )
+        for evidence in (None, _PopupEvidence(image, "system", confirm)):
+            with self.subTest(evidence=evidence), patch("agent.core.network_recovery._checked_click") as click:
+                self.assertEqual(_try_dismiss_network_popup(context, image, evidence=evidence), "exit_game")
+                click.assert_called_once_with(context, 780, 670)
+        results.pop("OCR_ExitGameCancel")
+        with patch("agent.core.network_recovery._checked_click") as click:
+            self.assertEqual(_try_dismiss_network_popup(context, image), "exit_game_no_btn")
+            click.assert_not_called()
+
+    def test_daily_shop_navigation_validates_pages_and_disables_back_fallback(self):
+        for root, entry, run in (("DailyShop", "ClickDailyShopEntry", "DailyShopRun"),
+                                 ("DailyShopEnergy", "DailyShopEnergyEntry", "DailyShopEnergyRun")):
+            for step in (root, entry):
+                edges = self.nodes[step]["next"]
+                self.assertLess(edges.index("[JumpBack]CloseExitGameCancel"),
+                                edges.index(entry if step == root else run))
+            self.assertEqual(self.nodes[entry]["recognition"]["param"], {
+                "all_of": ["HomeFlag", "OCR_DailyHomeShop"], "box_index": 1,
+            })
+            self.assertEqual(self.nodes[run]["recognition"]["param"]["all_of"], ["Find_DailyShopPage"])
+        self.assertEqual(self.nodes["Find_DailyShopPage"]["recognition"]["param"]["all_of"],
+                         ["Find_DailyShopBack", "OCR_DailyShopTitle"])
+        fallback = self.nodes["DailyShopNavReturnHome"]["action"]["param"]["custom_action_param"]
+        self.assertEqual(fallback["max_steps"], 0)
+
+    def test_secret_shop_cn_shortage_label(self):
+        patterns = self.nodes["OCR_ShopGoldShortage"]["recognition"]["param"]["expected"]
+        for text in ("购买金牌", "购买金牌。要前往商店吗？", "金币不足"):
+            self.assertTrue(any(re.search(pattern, text) for pattern in patterns))
+
+    def test_daily_collect_mail_count_and_labyrinth_card_cn_ocr(self):
+        for node, labels in (
+            ("OCR_DailyMailCount", ("限将无法接收新邮件 6/100", "保存中的邮件 6／100")),
+            ("OCR_DailyMailNoBatch", ("无法使用全部领取的邮件。",)),
+            ("OCR_LabyrinthCard", ("迷宫", "醫迷宫")),
+        ):
+            expected = self.nodes[node]["recognition"]["param"]["expected"]
+            for label in labels:
+                self.assertIsNotNone(re.search(expected, label))
 
     def test_startup_has_no_unbounded_cycle(self):
         # Any cycle must pass through a node with a finite per-task hit budget.
@@ -281,3 +342,48 @@ class Batch4PipelineTests(unittest.TestCase):
             for label in positive + negative:
                 with self.subTest(node=node, label=label):
                     self.assertEqual(any(re.search(pattern, label) for pattern in patterns), label in positive)
+
+
+class Batch4MailClaimTests(unittest.TestCase):
+    def setUp(self):
+        from agent.actions.daily_collect_action import _DailyCollectRun
+        from agent.core.weak_net import ActionOutcome
+
+        self.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
+        self.run = _DailyCollectRun()
+        self.screen = Mock()
+        self.run._frames = self.screen
+        self.screen.dispatch_node.return_value = ActionOutcome.DISPATCHED
+        self.screen.visible.side_effect = lambda frame, node: node in frame.visible_nodes
+        self.prompt = SimpleNamespace(captured_at=0, visible_nodes={"OCR_DailyMailClaimPrompt"})
+
+    def test_mail_no_batch_toast_finishes_immediately_after_confirmation(self):
+        toast = SimpleNamespace(captured_at=3.8, visible_nodes={"OCR_DailyMailNoBatch"})
+        self.screen.capture.side_effect = [self.prompt, toast]
+        self.screen.recognize.return_value = None
+        with (
+            patch("agent.actions.daily_collect_action.time.monotonic", side_effect=[0, 0, 2.5, 3.8]),
+            patch("agent.actions.daily_collect_action.time.sleep") as sleep,
+        ):
+            self.assertEqual(self.run._finish_mail_claim(self.context, 1), "暂无可批量领取邮件")
+        sleep.assert_not_called()
+        self.screen.dispatch_node.assert_called_once()
+        self.assertEqual(self.screen.dispatch_node.call_args.args, (self.prompt, "OCR_DailyMailConfirm"))
+
+    def test_mail_unchanged_count_can_settle_past_original_deadline(self):
+        self.screen.capture.side_effect = [self.prompt] + [
+            SimpleNamespace(captured_at=t, visible_nodes={"OCR_DailyMailPage"}) for t in (3.8, 4.4, 5.4)
+        ]
+        self.screen.recognize.side_effect = lambda _, node: (
+            SimpleNamespace(hit=True, best_result=SimpleNamespace(text="保存中的邮件 1/100"))
+            if node == "OCR_DailyMailCount" else None
+        )
+        with (
+            patch("agent.actions.daily_collect_action.time.monotonic", side_effect=[0, 0, 2.5, 3.8, 4.4, 5.4]),
+            patch("agent.actions.daily_collect_action.time.sleep"),
+            patch.object(self.run, "_recover_after_miss", return_value=False),
+        ):
+            self.assertEqual(self.run._finish_mail_claim(self.context, 1), "暂无可批量领取邮件")
+        self.assertEqual(self.screen.capture.call_count, 4)
+        self.screen.dispatch_node.assert_called_once()
+        self.assertEqual(self.screen.dispatch_node.call_args.args, (self.prompt, "OCR_DailyMailConfirm"))

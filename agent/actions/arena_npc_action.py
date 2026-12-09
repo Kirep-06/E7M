@@ -16,6 +16,7 @@ from agent.core.weak_net import ActionOutcome, FrameSession
 # NPC 列表页固定选位（ROI [459,265,461,141] 的中心），不识别直接点
 ARENA_NPC_SLOT_X = 690
 ARENA_NPC_SLOT_Y = 336
+_CHALLENGE_TIMEOUT = 4.5
 
 
 class _WindowExpired(Exception):
@@ -59,6 +60,7 @@ class ArenaCore(CustomAction):
         self._net_guard = self.screen.net
         self._next_popup_probe = float("-inf")
         self._bought = False
+        self._buy_attempts = 0
         self.awaiting = None
         done = 0
         succeeded = controller_failed = False
@@ -72,6 +74,8 @@ class ArenaCore(CustomAction):
                         return False
                     if page == "list":
                         challenged = self._challenge(frame)
+                        if challenged == "limit":
+                            break
                         if challenged is None:
                             # 选位途中已原地重连，重新确认列表或准备页。
                             continue
@@ -204,6 +208,10 @@ class ArenaCore(CustomAction):
             return False
         if kind == "购旗":
             outcome = self.screen.dispatch_box(frame, box, reverify=self._recheck_flag_offer)
+        elif kind == "发起挑战":
+            if not self._challenge_page(frame):
+                return False
+            outcome = self.screen.dispatch_box(frame, box, reverify=self._recheck_challenge)
         else:
             outcome = self.screen.dispatch_box(frame, box, max_age=None)
         if outcome is ActionOutcome.DEFERRED:
@@ -212,11 +220,20 @@ class ArenaCore(CustomAction):
         self.disconnected = False
         return True
 
+    def _challenge_page(self, frame):
+        return self._visible(frame, "Find_NpcSwitch") and not any(self._visible(frame, node) for node in (
+            "Find_BuyLimitFlag", "Find_BuyFlagPopup", "Find_RankClose",
+        ))
+
+    def _recheck_challenge(self, frame):
+        if self._challenge_page(frame):
+            return _recognition_box(self.screen.recognize(frame, "Find_ArenaConfirmReady"))
+        return None
+
     def _recheck_flag_offer(self, frame):
         # 商品模板包含友情点 100 和 5 面旗帜。
         if not self._visible(frame, "Find_BuyFlagPopup") or any(self._visible(frame, node) for node in (
             "Find_BuyLimitFlag", "OCR_ArenaPvpFriendshipShortage",
-            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
         )):
             return None
         return _recognition_box(self.screen.recognize(frame, "Find_BuyFlagBtn"))
@@ -241,10 +258,11 @@ class ArenaCore(CustomAction):
         ready = 0
         for frame in self._frames(90):
             if self._visible(frame, "Find_BuyLimitFlag"):
-                _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
                 return None, "limit"
             if self._visible(frame, "Find_BuyFlagPopup"):
-                return None, None
+                ready = 0
+                self._unknown_since = None
+                continue
             if self._visible(frame, "Find_SweepResult"):
                 _sent(self.screen.dispatch_node(frame, "Find_SweepConfirm"))
                 ready = 0
@@ -270,7 +288,7 @@ class ArenaCore(CustomAction):
     def _challenge(self, frame):
         if self.screen.context.tasker.stopping:
             return False
-        self.screen.deadline = self.screen.clock() + 2.7
+        self.screen.deadline = self.screen.clock() + _CHALLENGE_TIMEOUT
         try:
             return self._select_slot(frame)
         except _WindowExpired:
@@ -283,13 +301,16 @@ class ArenaCore(CustomAction):
         sent = int(_sent(self.screen.dispatch_box(frame, slot, max_age=None)))
         retry_at = time.monotonic() + 0.55 if sent else float("-inf")
         missing_since = None
-        for frame in self._frames(2.7, 0.12):
+        for frame in self._frames(_CHALLENGE_TIMEOUT, 0.12):
+            if self._visible(frame, "Find_BuyLimitFlag"):
+                return "limit"
+            if self._visible(frame, "Find_BuyFlagPopup"):
+                continue
             result = self.screen.recognize(frame, "Find_ArenaConfirmReady")
             if result and result.hit and result.box is not None:
-                if self._visible(frame, "Find_NpcSwitch"):
-                    if self._send(frame, "发起挑战", result.box):
-                        return True
-                    continue
+                if self._send(frame, "发起挑战", result.box):
+                    return True
+                continue
             on_list = self._on_list_page(frame)
             if on_list:
                 self._net_guard.mark_progress()
@@ -312,14 +333,18 @@ class ArenaCore(CustomAction):
         return False
 
     def _handle_buy_popup(self, frame):
-        if self._bought:
+        attempts = getattr(self, "_buy_attempts", 0)
+        if self._bought or attempts >= 2:
             _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
             return "stop"
         box = self._recheck_flag_offer(frame)
         if box is None:
             return "waiting"
         # 由挑战/出战触发的缺旗弹窗已经表明这次出战被拒绝。
-        return "sent" if self._send(frame, "购旗", box) else "deferred"
+        if self._send(frame, "购旗", box):
+            self._buy_attempts = attempts + 1
+            return "sent"
+        return "deferred"
 
     def _one_fight(self):
         return self._business_window(self._poll_fight, "failed")
@@ -361,13 +386,14 @@ class ArenaCore(CustomAction):
                 stalled_since = None
                 if kind and self.disconnected:
                     return "failed"
+                if limited:
+                    # 拒绝出战的上限提示可以结束本轮，已发出的购旗仍需独立核账。
+                    self.awaiting = None
+                    return "stop"
                 if kind not in ("发起挑战", "出战") and awaiting != "buy":
-                    return "failed"
+                    continue
                 self.awaiting = None
                 awaiting = "buy"
-                if limited:
-                    _sent(self.screen.dispatch_node(frame, "Find_BuyCancelBtn"))
-                    return "stop"
                 outcome = self._handle_buy_popup(frame)
                 if outcome == "stop":
                     return outcome
@@ -392,7 +418,7 @@ class ArenaCore(CustomAction):
                         return "failed"
                     return self._complete_battle(kind, self._fight_real)
                 if (kind in (None, "出战") and self._visible(frame, "Find_EquipTipConfirm")
-                        and not self._network_popup(frame)
+                        and (self._visible(frame, "OCR_ArenaEquipTipPrompt") or not self._network_popup(frame))
                         and _sent(self.screen.dispatch_node(frame, "Find_EquipTipConfirm"))):
                     purchase_ready = 0
                     self._unknown_since = None
@@ -405,7 +431,12 @@ class ArenaCore(CustomAction):
                 if node or on_list:
                     self._unknown_since = None
                     flags = self._flag_count(frame)
-                    purchase_ready = purchase_ready + 1 if flags == 5 else 0
+                    # 备战页顶栏通常不显示旗帜数字，未断线且稳定回到备战页时放行继续出战；
+                    # 若确实未入账，再次出战弹出的仍是友情点买旗弹窗（受 _buy_attempts 上限约束）。
+                    if flags == 5 or (node and flags is None and not self.disconnected):
+                        purchase_ready += 1
+                    else:
+                        purchase_ready = 0
                     if purchase_ready < 3:
                         if stalled_since is None:
                             stalled_since = now
@@ -413,7 +444,8 @@ class ArenaCore(CustomAction):
                             last_net_check = now
                             observe_pending(frame)
                         continue
-                    self._bought = True
+                    if flags == 5:
+                        self._bought = True
                     self.awaiting = None
                     stalled_since = None
                     if not node:
@@ -542,7 +574,9 @@ class ArenaCore(CustomAction):
     def _exit_page(self, frame, *, check_rank=True):
         if check_rank and self._visible(frame, "Find_RankClose"):
             return "rank"
-        if self._visible(frame, "Find_BuyFlagPopup") or self._visible(frame, "Find_BuyLimitFlag"):
+        if self._visible(frame, "Find_BuyLimitFlag"):
+            return "limit"
+        if self._visible(frame, "Find_BuyFlagPopup"):
             return "buy"
         if self._prepare_button(frame)[0]:
             return "prepare"
@@ -567,11 +601,11 @@ class ArenaCore(CustomAction):
                 page = "rank"
             else:
                 page = self._exit_page(frame, check_rank=False)
-                if page == "buy":
+                if page in ("buy", "limit"):
                     close = self.screen.recognize(frame, "Find_BuyCancelBtn")
 
             close_box = close.box if close and close.hit else None
-            can_back = presses < 6 and page in ("prepare", "list", "entry")
+            can_back = presses < 6 and page in ("prepare", "list", "entry", "limit")
             now = frame.captured_at
             if page is not None:
                 self._net_guard.mark_progress()

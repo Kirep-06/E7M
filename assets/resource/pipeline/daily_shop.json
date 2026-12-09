@@ -5,6 +5,7 @@
         "next": [
             "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
+            "[JumpBack]CloseExitGameCancel",
             "ClickDailyShopEntry",
             "DailyShopRun"
         ],
@@ -16,8 +17,8 @@
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["OCR_DailyHomeShop", "HomeFlag"],
-                "box_index": 0
+                "all_of": ["HomeFlag", "OCR_DailyHomeShop"],
+                "box_index": 1
             }
         },
         "action": {
@@ -30,15 +31,26 @@
         "next": [
             "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
+            "[JumpBack]CloseExitGameCancel",
             "DailyShopRun"
         ],
         "on_error": ["DailyShopNavError"]
     },
-    "DailyShopRun": {
+    "OCR_DailyShopTitle": {
         "recognition": {
             "type": "OCR",
             "param": {"roi": [93, 18, 100, 63], "expected": "^商店$"}
         },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopPage": {
+        "recognition": {"type": "And", "param": {
+            "all_of": ["Find_DailyShopBack", "OCR_DailyShopTitle"]
+        }},
+        "action": "DoNothing"
+    },
+    "DailyShopRun": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_DailyShopPage"]}},
         "pre_delay": 0,
         "post_delay": 0,
         "on_error": ["DailyShopActionError"],
@@ -67,7 +79,7 @@
             "type": "Custom",
             "param": {
                 "custom_action": "safe_return_home",
-                "custom_action_param": {"fail_after_return": true}
+                "custom_action_param": {"max_steps": 0, "fail_after_return": true}
             }
         }
     },
@@ -102,7 +114,7 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [548, 128, 103, 80],
-                "template": "daily_shop/general_active.png",
+                "template": ["daily_shop/general_active.png", "daily_shop/general_active_cn.png"],
                 "threshold": 0.9
             }
         },
@@ -113,7 +125,7 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [539, 128, 126, 80],
-                "template": "daily_shop/arena_active.png",
+                "template": ["daily_shop/arena_active.png", "daily_shop/arena_active_cn.png"],
                 "threshold": 0.9
             }
         },
@@ -270,6 +282,28 @@
                 "roi": [420, 14, 1030, 72],
                 "template": "daily_shop/conquest_balance_icon.png",
                 "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopFriendshipCardIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [455, 450, 1465, 500],
+                "template": "daily_shop/friendship_card_icon.png",
+                "threshold": 0.85
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_DailyShopConquestCardIcon": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [455, 450, 1465, 500],
+                "template": "daily_shop/conquest_card_icon.png",
+                "threshold": 0.85
             }
         },
         "action": "DoNothing"

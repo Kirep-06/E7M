@@ -18,6 +18,8 @@ _SETUP_COOLDOWN = 1.0
 _SUPPORT_CHOICE = "OCR_WorldBossSupportChoice"
 _SUPPORT_APPLY = "OCR_WorldBossSupportApply"
 _AUTO_CONFIGURE = "OCR_WorldBossAutoConfigure"
+_GUILD_ENTRY = "Find_WorldBossGuildEntry"
+_ENTRY_BLOCKED = "OCR_WorldBossEntryBlocked"
 _USED_COUNT_RE = re.compile(r"已(?:挑战|参战|完成|使用)")
 _REMAINING_LABEL_RE = re.compile(r"(?:剩余|可用|可挑战|可参战|可入场)")
 _RESULT_NODES = (
@@ -143,7 +145,11 @@ class _WorldBossRun:
                 print("[世界首领] 挑战上限必须为 1 或 2")
                 return False
             net = _NetGuard()
-            return (self._run_daily(context, max_battles, net=net)
+            entry = self._enter_from_guild(context, net) if options.get("from_guild") else "lobby"
+            if entry == "skip":
+                print("[世界首领] 入口未解锁或当前未开放，跳过挑战")
+                return self._back_to_home(context, net=net, entry_blocked=True)
+            return (entry == "lobby" and self._run_daily(context, max_battles, net=net)
                     and self._back_to_home(context, net=net) and not context.tasker.stopping)
 
         def fallback_home(succeeded, error):
@@ -156,6 +162,45 @@ class _WorldBossRun:
             execute, errors=(RuntimeError, _NetRecoveryFailed), on_error=lambda exc: print(f"[世界首领] {exc}"),
             fallback_home_policy=fallback_home,
         )
+
+    def _enter_from_guild(self, context: Context, net: _NetGuard) -> str | None:
+        screen = FrameSession(context, _ControllerActionFailed, net=net, cache_misses=True)
+        gate = RecoveryGate(clock=screen.clock, miss_seconds=1.2, net=net)
+        clicks = 0
+        popup_clicks: dict[str, float] = {}
+        last_click = float("-inf")
+        for captured in screen.poll_frames(9.0, _POLL_INTERVAL):
+            frame = _Frame(screen, captured, popup_clicks)
+            if frame.visible(_ENTRY_BLOCKED):
+                return "skip"
+            if clicks and frame.visible("OCR_WorldBossClosedNotice"):
+                return "skip"
+            if frame.visible("OCR_WorldBossLobbyTitle"):
+                return "lobby"
+            if frame.visible("WorldBossDismissGuildPopup"):
+                frame.click("WorldBossDismissGuildPopup")
+                continue
+            entry = frame.result(_GUILD_ENTRY)
+            matched = entry and entry.hit and entry.box is not None
+            status = frame.recover(gate, bool(matched), _GUILD_ENTRY)
+            if status == RecoveryStatus.RECOVERED_IN_PLACE:
+                continue
+            if status != RecoveryStatus.OK:
+                return None
+            if not matched:
+                continue
+            elapsed = frame.captured_at - last_click
+            if clicks == 2:
+                if elapsed >= 2.0 and frame.visible("OCR_WorldBossGuildLevelOne"):
+                    return "skip"
+                continue
+            if elapsed >= 1.2:
+                outcome = screen.dispatch_box(captured, entry.box, max_age=None)
+                if outcome is not ActionOutcome.DEFERRED:
+                    clicks += 1
+                    last_click = screen.clock()
+        print("[世界首领] 点击入口后未能确认世界首领页面")
+        return None
 
     def _run_daily(self, context: Context, max_battles: int, *, net=None) -> bool:
         phase = "init"
@@ -472,7 +517,7 @@ class _WorldBossRun:
                 return node
         return None
 
-    def _back_to_home(self, context: Context, *, net=None) -> bool:
+    def _back_to_home(self, context: Context, *, net=None, entry_blocked=False) -> bool:
         deadline = time.monotonic() + 30.0
         next_poll = time.monotonic()
         earliest_back = next_poll
@@ -503,9 +548,12 @@ class _WorldBossRun:
             blocked = frame.visible("OCR_WorldBossStaminaBlocked")
             rank_up = frame.visible("OCR_AccountRankUp")
             home = not (exit_popup or blocked or rank_up) and frame.visible("HomeFlag")
+            entry_notice = entry_blocked and not (home or exit_popup or blocked or rank_up) and (
+                frame.visible(_ENTRY_BLOCKED) or frame.visible("OCR_WorldBossClosedNotice")
+            )
             scene = None
             if not (exit_popup or home):
-                scene = "OCR_WorldBossStaminaBlocked" if blocked else (
+                scene = _ENTRY_BLOCKED if entry_notice else "OCR_WorldBossStaminaBlocked" if blocked else (
                     "OCR_AccountRankUp" if rank_up else self._returnable_scene(context, frame)
                 )
             net_state = frame.recover(gate, bool(exit_popup or home or scene))
@@ -541,6 +589,8 @@ class _WorldBossRun:
                 if not frame.click("OCR_AccountRankUp", retry_after=0.8):
                     continue
                 cooldown = 0.8
+            elif entry_notice and frame.click("OCR_GuildPopupConfirm", retry_after=2.5):
+                cooldown = 2.5
             else:
                 if scene in ("OCR_WorldBossLobbyTitle", "OCR_GuildHeader"):
                     point = (55, 50, 0, 0)

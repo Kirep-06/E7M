@@ -13,8 +13,8 @@ from agent.core.agent_common import _ControllerActionFailed, _find_box
 from agent.core.weak_net import ActionOutcome, Frame, FrameSession, RecoveryResult, RecoveryStatus
 from agent.domains.secret_shop import runner
 from agent.domains.secret_shop.config import (
-    _BUY_CONFIRM, _DISPATCH, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
-    _ReserveReached, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
+    _BUY_CONFIRM, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
+    _GoldShortage, _ReserveReached, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
 )
 from agent.domains.secret_shop.shelf import _shelf
 
@@ -146,7 +146,7 @@ class SecretShopTests(unittest.TestCase):
         self.core._scan(self.screen, self.state, self.clear, self.times, bottom=True)
         self.screen.dispatch_box.assert_not_called()
         self.assertEqual([call.args[0] for call in self.context.run_recognition.call_args_list],
-                         [_DISPATCH, "Find_ShopCovenant", "Find_ShopMystic", "OCR_ShopRowStatus"])
+                         ["Find_ShopCovenant", "Find_ShopMystic", "OCR_ShopRowStatus"])
 
     def test_mystic_only_overrides_normal_purchase_switches(self):
         self.context.get_node_data.return_value = {"attach": {"mystic_only": True}}
@@ -165,6 +165,18 @@ class SecretShopTests(unittest.TestCase):
         with self.assertRaises(_ReserveReached):
             self.core._scan(self.screen, self.state, self.clear, self.times)
         self.core._gold.assert_not_called()
+        self.screen.dispatch_box.assert_not_called()
+
+    def test_insufficient_gold_stops_scan_and_row_recheck_even_without_reserve(self):
+        self.context.run_recognition.side_effect = self.purchase_recognition
+        self.state.gold = 108_549
+        for reserve in (0, 50_000):
+            self.state.reserve = reserve
+            with self.subTest(reserve=reserve):
+                with self.assertRaisesRegex(_GoldShortage, "金币不足.*108,549.*184,000"):
+                    self.core._scan(self.screen, self.state, self.clear, self.times)
+                with self.assertRaises(_GoldShortage):
+                    self.core._buy_row(self.screen, self.state, self.clear, "covenant", 307)
         self.screen.dispatch_box.assert_not_called()
 
     def test_next_confirm_frame_skips_gold_shortage_ocr(self):
@@ -256,8 +268,8 @@ class SecretShopTests(unittest.TestCase):
 
                 def recognize(node, image, *args):
                     nonlocal now
-                    if node == _REFRESH_CONFIRM and scenario == "paid_overlay":
-                        return hit((1130, 740, 100, 35))
+                    if node == _REFRESH_DETAILS and scenario == "paid_overlay":
+                        return hit((750, 445, 420, 70))
                     if scenario == "gone":
                         return SimpleNamespace(hit=False)
                     if node == _BUY_CONFIRM:
@@ -511,17 +523,6 @@ class SecretShopTests(unittest.TestCase):
         self.core._buy(self.screen, self.state, self.clear, "mystic", 901, 551, bottom=True)
         self.core._sold.assert_called_once_with(self.context, after_buy.image, 649)
 
-    def test_dispatch_restarts_only_with_option_enabled(self):
-        box = (800, 630, 130, 60)
-        self.context.run_recognition.return_value = hit(box)
-        self.state.dispatch = False
-        with self.assertRaisesRegex(_ShopStop, "自动续派已关闭"):
-            self.core._dispatch(self.screen, self.state, self.clear)
-        self.screen.click_box.assert_not_called()
-        self.state.dispatch = True
-        self.assertTrue(self.core._dispatch(self.screen, self.state, self.clear))
-        self.screen.click_box.assert_called_once_with(self.clear, box)
-
     def test_scroll_poll_extends_for_slow_capture_within_hard_limit(self):
         now = [0.0]
         screen = FrameSession(self.context, _ControllerActionFailed, clock=lambda: now[0])
@@ -632,7 +633,7 @@ class SecretShopTests(unittest.TestCase):
         blank, fresh = self.frame(15), self.frame(30)
         self.core._frames = Mock(return_value=iter([self.confirm, fresh, blank, fresh, fresh]))
         self.core._shop_clear = Mock(side_effect=(False, True, True, True, True))
-        self.screen.visible.side_effect = (False, True, False, False, False)
+        self.screen.visible.side_effect = (True, False, False, False)
 
         frame, completed = self.core._refresh_receipt(
             self.screen, self.state, _shelf(self.clear.image), _shelf(self.sold.image), 100
@@ -640,7 +641,6 @@ class SecretShopTests(unittest.TestCase):
         self.assertIs(frame, fresh)
         self.assertTrue(completed)
         self.assertEqual(self.screen.visible.call_args_list, [
-            call(self.confirm, _DISPATCH),
             call(fresh, _REFRESH_CONFIRM),
             call(blank, _REFRESH_CONFIRM),
             call(fresh, _REFRESH_CONFIRM),
@@ -921,3 +921,106 @@ class SecretShopTests(unittest.TestCase):
             call(popup, 720, 760),
             call(clear, 60, 48),
         ])
+
+    def test_buy_reconciles_unexecuted_on_clear_shop_and_limits_retries(self):
+        early = Frame(self.clear.image, 0.5, 1)
+        settled = Frame(self.clear.image, 6.6, 2)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames = Mock(side_effect=(iter([early, settled]), iter([early, settled])))
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=False)
+        self.core._gold = Mock(return_value=1_000_000)
+
+        result = self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIs(result, settled)
+        self.assertIsNone(state.pending)
+        self.assertIn("裁决=NOT_EXECUTED", state.last_verdict)
+        self.assertEqual(state.purchases["covenant"], 0)
+        self.assertEqual(state.unexecuted_buys, 1)
+        self.assertEqual(self.core._frames.call_args.kwargs["timeout"], 8.0)
+
+        with self.assertRaisesRegex(_ShopStop, "连续未成交"):
+            self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIsNone(state.pending)
+        self.assertEqual(state.unexecuted_buys, 2)
+
+    def test_buy_reconciles_late_gold_debit_on_clear_shop(self):
+        early = Frame(self.clear.image, 0.5, 1)
+        settled = Frame(self.clear.image, 6.6, 2)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames = Mock(return_value=iter([early, settled]))
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=False)
+        self.core._gold = Mock(return_value=816_000)
+
+        result = self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIs(result, settled)
+        self.assertIsNone(state.pending)
+        self.assertIn("裁决=EXECUTED", state.last_verdict)
+        self.assertEqual(state.purchases["covenant"], 1)
+        self.assertEqual(state.gold, 816_000)
+        self.assertEqual(state.unexecuted_buys, 0)
+
+    def test_buy_stops_unresolved_when_clear_observation_too_short(self):
+        early = Frame(self.clear.image, 0.5, 1)
+        short = Frame(self.clear.image, 3.0, 2)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames = Mock(return_value=iter([early, short]))
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=False)
+        self.core._gold = Mock(return_value=1_000_000)
+
+        with self.assertRaisesRegex(_ShopStop, "购买结果无法确认"):
+            self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertEqual(state.pending.resolution, "UNRESOLVED")
+        self.core._gold.assert_not_called()
+
+    def test_buy_handles_mid_loop_network_recovery_without_unbound_reentered(self):
+        after_net = Frame(self.sold.image, 1.0, 1)
+        state = _Run(("covenant",), gold=1_000_000)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        def frames(*args, **kwargs):
+            state.net.budget.recovery_seq += 1
+            yield after_net
+        self.core._frames = Mock(side_effect=frames)
+        self.core._recover = Mock()
+        self.core._targets = Mock(return_value={("covenant", 973): 898})
+        self.core._sold = Mock(return_value=True)
+        self.core._gold = Mock(return_value=816_000)
+
+        result = self.core._buy(self.screen, state, self.clear, "covenant", 898, 973, bottom=True)
+        self.assertIs(result, after_net)
+        self.assertEqual(state.purchases["covenant"], 1)
+        self.core._recover.assert_not_called()
+
+    def test_progress_interval_scales_for_long_runs(self):
+        from agent.domains.secret_shop.runner import _progress_interval
+
+        self.assertEqual(_progress_interval(5, 5), 1)
+        self.assertEqual(_progress_interval(100, 5), 5)
+        self.assertEqual(_progress_interval(200, 5), 20)
+        self.assertEqual(_progress_interval(5000, 5), 50)
+        self.assertEqual(_progress_interval(5000, 100), 100)
+
+    def test_buy_details_accepts_cn_aliases_and_rejects_cross_item(self):
+        from types import SimpleNamespace
+
+        def make_ctx(texts):
+            matches = [SimpleNamespace(text=t, box=(968, 746, 121, 37)) for t in texts]
+            res = SimpleNamespace(hit=True, filtered_results=matches, all_results=matches)
+            ctx = SimpleNamespace(
+                tasker=SimpleNamespace(stopping=False),
+                run_recognition=Mock(return_value=res),
+            )
+            return ctx
+
+        self.assertTrue(self.core._buy_details(make_ctx(["誓约书签", "184,000"]), None, "covenant"))
+        self.assertTrue(self.core._buy_details(make_ctx(["神秘书签", "280,000"]), None, "mystic"))
+        self.assertFalse(self.core._buy_details(make_ctx(["誓约书签", "神秘书签", "184,000"]), None, "covenant"))
+        self.assertFalse(self.core._buy_details(make_ctx(["神秘书签", "184,000"]), None, "covenant"))

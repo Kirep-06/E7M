@@ -560,6 +560,9 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(1690, 510), call(160, 360), call(1240, 970),
         ])
+        checked = {c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is covenant}
+        self.assertIn("OCR_DailySummonCost", checked)
+        self.assertTrue(checked.isdisjoint({"OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"}))
         self.controller.post_click_key.assert_not_called()
 
     def test_summon_cost_prompt_preserves_scene(self):
@@ -599,6 +602,9 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertEqual(self.controller.post_click.call_args_list, [
             call(1690, 510), call(160, 360), call(1240, 970),
         ])
+        checked = {c.args[0] for c in self.context.run_recognition.call_args_list if c.args[1] is prompt}
+        self.assertIn("OCR_DailySummonCost", checked)
+        self.assertTrue(checked.isdisjoint({"OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"}))
 
     def prepare_sanctuary(self):
         sanctuary = _SanctuaryRun()
@@ -727,6 +733,57 @@ class BatchTwoSafetyTests(unittest.TestCase):
         self.assertNotIn("OCR_SanctuaryRewardPopup", called_nodes)
         self.assertNotIn("OCR_NetSystemErrorPopup", called_nodes)
         self.assertEqual(called_nodes.count("OCR_SanctuaryForestHarvest"), 2)
+
+    def test_sanctuary_dismisses_occluding_reward_and_collects_remaining_slot(self):
+        sanctuary = self.prepare_sanctuary()
+        state = {"stage": "first_ready"}
+
+        def make_res(hit, filtered=(), all_items=()):
+            best = filtered[0] if filtered else None
+            return SimpleNamespace(hit=hit, box=best.box if best else None, best_result=best, filtered_results=list(filtered), all_results=list(all_items))
+
+        def item(box, text):
+            return SimpleNamespace(box=box, text=text)
+
+        def recognize(node, image, override=None):
+            stage = image["stage"]
+            if node == "OCR_SanctuaryForestPage":
+                return make_res(True, [item((60, 20, 160, 50), "精灵之森")], [item((60, 20, 160, 50), "精灵之森")])
+            if node == "OCR_SanctuaryForestHarvest":
+                if stage == "first_ready":
+                    btn = item((1500, 380, 120, 30), "领取奖励+")
+                    return make_res(True, [btn], [item((1500, 340, 110, 30), "企鹅巢穴"), btn, item((1500, 510, 110, 30), "精灵之泉"), item((1460, 688, 188, 31), "魔罗戈拉种植地")])
+                if stage in ("occluded_1", "occluded_2"):
+                    return make_res(False, [], [item((0, 0, 380, 440), "福")])
+                if stage == "second_ready":
+                    btn = item((1500, 550, 130, 30), "领取奖励+")
+                    return make_res(True, [btn], [item((1500, 340, 110, 30), "企鹅巢穴"), item((1484, 372, 146, 36), "09:59:13"), item((1500, 510, 110, 30), "精灵之泉"), btn])
+                if stage == "all_done":
+                    return make_res(False, [], [item((1500, 340, 110, 30), "企鹅巢穴"), item((1484, 372, 146, 36), "09:59:13"), item((1500, 510, 110, 30), "精灵之泉"), item((1484, 552, 146, 36), "01:59:59")])
+            return make_res(False)
+
+        def click(x, y):
+            if (x, y) == (1560, 395):
+                state["stage"] = "occluded_1"
+            elif (x, y) == (1565, 565):
+                state["stage"] = "occluded_2"
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        def back(key):
+            if state["stage"] == "occluded_1":
+                state["stage"] = "second_ready"
+            elif state["stage"] == "occluded_2":
+                state["stage"] = "all_done"
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: {"stage": state["stage"]}
+        self.context.run_recognition.side_effect = recognize
+        self.controller.post_click.side_effect = click
+        self.controller.post_press_key.side_effect = back
+
+        self.assertIsNotNone(sanctuary._collect(self.context))
+        self.assertEqual(self.controller.post_click.call_args_list, [call(1560, 395), call(1565, 565)])
+        self.assertEqual(self.controller.post_press_key.call_args_list, [call(KEY_BACK), call(KEY_BACK)])
 
     def test_mail_does_not_reopen_inbox_when_claim_result_is_unknown_after_disconnect(self):
         self.home = {"Find_DailyHome": True}

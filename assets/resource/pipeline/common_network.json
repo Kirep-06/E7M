@@ -146,13 +146,16 @@
         "action": "DoNothing"
     },
     "OCR_ExitGamePrompt": {
-        "recognition": {"type": "OCR", "param": {"roi": [735, 420, 450, 120], "expected": "^确定要结束游戏吗[？?]?$"}}
+        "recognition": {"type": "OCR", "param": {"roi": [735, 420, 450, 120], "expected": "^确定\\s*要结束游戏吗\\s*[？?]?$"}}
+    },
+    "OCR_ExitGameCancel": {
+        "recognition": {"type": "OCR", "param": {"roi": [675, 615, 255, 150], "expected": "^取消$"}}
     },
     "Find_ExitGameCancel": {
         "recognition": {"type": "And", "param": {
             "all_of": [
                 "OCR_ExitGamePrompt",
-                {"recognition": {"type": "OCR", "param": {"roi": [675, 615, 255, 150], "expected": "^取消$"}}}
+                "OCR_ExitGameCancel"
             ],
             "box_index": 1
         }}
@@ -193,6 +196,12 @@
             }}}
         ]}}
     },
+    "Find_NetNavigationPopup": {
+        "recognition": {"type": "Or", "param": {"any_of": [
+            "Find_ExitGameCancel",
+            "Find_NetPairedButton"
+        ]}}
+    },
     "Find_NetBannerLeft": {
         "recognition": {"type": "ColorMatch", "param": {
             "roi": [0, 600, 300, 150], "method": 40,
@@ -217,7 +226,7 @@
     },
     "NetHandlePopup": {
         "recognition": {"type": "And", "param": {
-            "all_of": ["OCR_NetNavigationButton", "Find_NetPairedButton"], "box_index": 1
+            "all_of": ["OCR_NetNavigationButton", "Find_NetNavigationPopup"], "box_index": 1
         }},
         "action": {"type": "Custom", "param": {"custom_action": "net_wait_recover"}}
     }

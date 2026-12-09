@@ -1,5 +1,5 @@
 {
-    // 亚服简体中文，1920×1080 横屏，需已加入骑士团并解锁世界首领。
+    // 简体中文，1920×1080 横屏，未解锁或未开放时返回大厅。
     // 大厅 → 骑士团 → 战场或世界首领直达入口 → 支援、配置、战斗与结算 → 大厅。
     "WorldBossDaily": {
         "action": "DoNothing",
@@ -16,7 +16,8 @@
             "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
-            "WorldBossOpenBattlefield"
+            "WorldBossOpenBattlefield",
+            "WorldBossSkipUnavailable"
         ],
         "rate_limit": 200,
         "timeout": 6000,
@@ -31,7 +32,8 @@
             "WorldBossFromHome",
             "WorldBossEnterFromGuild",
             "WorldBossOpenBattlefield",
-            "WorldBossRunCore"
+            "WorldBossRunCore",
+            "WorldBossSkipUnavailable"
         ],
         "rate_limit": 250,
         "timeout": 12000,
@@ -85,7 +87,8 @@
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
             "WorldBossOpenBattlefield",
-            "WorldBossRunLobby"
+            "WorldBossRunLobby",
+            "WorldBossSkipUnavailable"
         ],
         "timeout": 15000,
         "on_error": ["WorldBossNavigationError"]
@@ -133,12 +136,33 @@
             "[JumpBack]NetHandlePopup",
             "[JumpBack]WorldBossDismissGuildPopup",
             "WorldBossEnterFromGuild",
-            "WorldBossRunLobby"
+            "WorldBossRunLobby",
+            "WorldBossSkipUnavailable"
         ],
         "timeout": 12000,
         "on_error": ["WorldBossNavigationError"]
     },
     "WorldBossEnterFromGuild": {
+        "recognition": {"type": "And", "param": {"all_of": ["Find_WorldBossGuildEntry"]}},
+        "action": {
+            "type": "Custom",
+            "param": {"custom_action": "world_boss_core", "custom_action_param": {"from_guild": true}}
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "on_error": ["WorldBossNavigationError"]
+    },
+    "WorldBossSkipUnavailable": {
+        "recognition": {"type": "And", "param": {"all_of": ["OCR_WorldBossEntryBlocked"]}},
+        "action": {
+            "type": "Custom",
+            "param": {"custom_action": "world_boss_core", "custom_action_param": {"from_guild": true}}
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "on_error": ["WorldBossNavigationError"]
+    },
+    "Find_WorldBossGuildEntry": {
         "recognition": {
             "type": "And",
             "param": {
@@ -154,18 +178,7 @@
                 "box_index": 1
             }
         },
-        "action": {"type": "Click", "param": {"target_offset": [0, -15, 0, 0]}},
-        "pre_delay": 0,
-        "post_delay": 150,
-        "rate_limit": 250,
-        "next": [
-            "[JumpBack]NetWaitBanner",
-            "[JumpBack]NetHandlePopup",
-            "[JumpBack]WorldBossDismissGuildPopup",
-            "WorldBossRunLobby"
-        ],
-        "timeout": 15000,
-        "on_error": ["WorldBossNavigationError"]
+        "action": "DoNothing"
     },
     "WorldBossRunLobby": {
         "recognition": {
@@ -268,7 +281,7 @@
                     {
                         "recognition": {
                             "type": "OCR",
-                            "param": {"roi": [280, 620, 320, 130], "expected": "^世界首领战?$"}
+                            "param": {"roi": [0, 430, 1540, 540], "expected": "^世界\\s*首领\\s*(?:战斗|战)?$"}
                         }
                     }
                 ]
@@ -307,7 +320,27 @@
     "OCR_WorldBossLobbyTitle": {
         "recognition": {
             "type": "OCR",
-            "param": {"roi": [60, 0, 290, 95], "expected": "^世界首领战?$"}
+            "param": {"roi": [60, 0, 395, 110], "expected": "^世界\\s*首领\\s*(?:战斗|战)?$"}
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WorldBossEntryBlocked": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [350, 210, 1220, 590],
+                "expected": [
+                    "世界\\s*首领.{0,16}(?:未开放|未开启|未解锁|尚未开放|无法进入)",
+                    "(?:骑士团|公会).{0,10}(?:等级不足|等级过低|等级.{0,6}(?:不足|未达到)|(?:等级|Lv\\.?)?.{0,4}(?:达到|升至|满)\\s*(?:Lv\\.?\\s*)?\\d+.{0,12}(?:开放|开启|解锁))"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WorldBossGuildLevelOne": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [0, 50, 730, 330], "expected": "^(?:Lv\\.?\\s*1(?!\\d)(?:\\s+.+)?|(?:骑士团等级\\s*[:：]?\\s*)?1\\s*级)$"}
         },
         "action": "DoNothing"
     },

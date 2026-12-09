@@ -86,7 +86,7 @@ class ArenaPvpSession(BattleSession):
 
     def expected_nodes(self):
         if self.phase == "navigate":
-            return ("HomeFlag", "ArenaPvpPlayerList", "ArenaPvpRankPopup", "OCR_ArenaPvpBattleMenu",
+            return ("HomeFlag", "ArenaPvpPlayerList", "ArenaPvpRankPopup",
                     "OCR_ArenaPvpArenaTitle", "ArenaPvpNormalEntry")
         if self.phase == "refresh":
             return ("OCR_ArenaPvpRefreshCooldown",)
@@ -154,7 +154,7 @@ class ArenaPvpSession(BattleSession):
             close_buttons[self.FRIENDSHIP_SHORTAGE] = "ArenaPvpFlagCancel"
         expected = (
             "HomeFlag", *close_buttons, "ArenaPvpStart", "ArenaPvpPlayerList",
-            "ArenaPvpNormalEntry", "OCR_ArenaPvpArenaTitle", "OCR_ArenaPvpBattleMenu",
+            "ArenaPvpNormalEntry", "OCR_ArenaPvpArenaTitle",
         )
         previous = None
         actions = 0
@@ -305,17 +305,9 @@ class ArenaPvpSession(BattleSession):
 
         if self.recognize("HomeFlag", frame):
             if self.navigation_click in (None, "home") and self.click_ui(
-                "home", frame, "OCR_ArenaPvpHomeEntry", "OCR_ArenaPvpHomeBattle",
+                "home", frame, "OCR_ArenaPvpHomeEntry",
             ) is ActionOutcome.DISPATCHED:
                 self.navigation_click = "home"
-        elif self.recognize("OCR_ArenaPvpBattleMenu", frame):
-            if self.navigation_click in ("tab", "card"):
-                if self.click_ui("card", frame, "OCR_ArenaPvpBattleCard") is ActionOutcome.DISPATCHED:
-                    self.navigation_click = "card"
-                elif self.navigation_click == "tab" and not self.recognize("OCR_ArenaPvpBattleCard", frame):
-                    self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab")
-            elif self.click_ui("tab", frame, "OCR_ArenaPvpNormalTab") is ActionOutcome.DISPATCHED:
-                self.navigation_click = "tab"
         elif can_switch(frame):
             if self.click_ui(
                 "switch", frame, "OCR_ArenaPvpPlayerSwitch",

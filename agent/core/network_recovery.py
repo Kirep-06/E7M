@@ -56,12 +56,34 @@ _POPUP_PAIRS = (
 
 
 def _observe_network_popup(image, recognize, *, full_body, frame=None):
+    def visible(node):
+        result = recognize(node)
+        return bool(result and result.hit)
+
+    def find_box(node):
+        result = recognize(node)
+        return result.box if result and result.hit else None
+
+    return _find_popup(image, find_box, visible, full_body=full_body, frame=frame)
+
+
+def _exit_game_popup(image, find_box, visible, frame=None):
+    if visible("OCR_ExitGamePrompt"):
+        return _PopupEvidence(image, "exit_game", find_box("OCR_ExitGameCancel"), frame)
+    return None
+
+
+def _find_popup(image, find_box, visible, *, full_body, frame=None):
+    exit_checked = False
     for kind, button, body in _POPUP_PAIRS:
-        result = recognize(button)
-        box = result.box if result and result.hit else None
+        box = find_box(button)
         if box is not None or full_body:
-            detail = recognize(body)
-            if detail and detail.hit:
+            if not exit_checked:
+                exit_checked = True
+                exit_game = _exit_game_popup(image, find_box, visible, frame)
+                if exit_game is not None:
+                    return exit_game
+            if visible(body):
                 return _PopupEvidence(image, kind, box, frame)
     return None
 
@@ -69,8 +91,7 @@ def _observe_network_popup(image, recognize, *, full_body, frame=None):
 def _try_dismiss_network_popup(context, image, *, full_body=True, evidence=None):
     if image is None or context.tasker.stopping:
         return None
-    if evidence is None or evidence.image is not image:
-        evidence = observe_network(context, image, full_body=full_body, blocked=False)
+    evidence = observe_network(context, image, full_body=full_body, blocked=False, evidence=evidence)
     if evidence is None:
         return None
     if evidence.box is None:
@@ -167,15 +188,21 @@ def observe_network(context, image, *, detector=None, clock=None, blocked=None,
         blocked = detector.blocked(context, image, clock or time.monotonic)
     if blocked:
         return _PopupEvidence(image, "banner", None)
+    def find_box(node):
+        if not context.tasker.stopping:
+            return _recognize_node_cropped(context, node, image)
+        return None
+
+    def visible(node):
+        return not context.tasker.stopping and _check_visible(context, node, image)
+
     if evidence is not None and evidence.image is image:
+        if evidence.kind in ("system", "ingame"):
+            return _exit_game_popup(image, find_box, visible, evidence.frame) or evidence
         return evidence
-    for kind, button, body in _POPUP_PAIRS:
-        if context.tasker.stopping:
-            return None
-        box = _recognize_node_cropped(context, button, image)
-        if (box is not None or full_body) and not context.tasker.stopping:
-            if _check_visible(context, body, image):
-                return _PopupEvidence(image, kind, box)
+    popup = _find_popup(image, find_box, visible, full_body=full_body)
+    if popup is not None:
+        return popup
     if check_title and not context.tasker.stopping and _is_login_or_title_state(context, image):
         return _PopupEvidence(image, "title", None)
     return None
@@ -468,6 +495,7 @@ _NET_NODE_ROIS = {
     "OCR_NetSystemErrorPopup": (360, 260, 1200, 480),
     "OCR_NetPopupActionBtn": (640, 580, 640, 220),
     "OCR_NetInGameDisconnect": (520, 340, 880, 280),
+    "OCR_ExitGameCancel": (675, 615, 255, 150),
     "OCR_NetTitleTapToStart": (700, 830, 520, 110),
     "OCR_NetTitleCopyright": (680, 995, 560, 75),
 }
@@ -515,7 +543,7 @@ class NetPopupGuard(CustomRecognition):
         if btn_box is None or context.tasker.stopping:
             return None
         body_box = _recognize_node_cropped(context, body, argv.image)
-        if body_box is None:
+        if body_box is None or _check_visible(context, "OCR_ExitGamePrompt", argv.image):
             return None
         return CustomRecognition.AnalyzeResult(box=btn_box, detail={"button": button, "body": body})
 
@@ -562,7 +590,8 @@ class NetWaitRecover(CustomAction):
             _navigation_runs[task.task_id] = guard, len(task.node_id_list)
             banner = argv.node_name == "NetWaitBanner"
             return guard.check(context, blocked=True if banner else None, force=True,
-                               check_title=True, retry_kind="banner" if banner else "popup") != NET_FAILED
+                               full_body=not banner, check_title=True,
+                               retry_kind="banner" if banner else "popup") != NET_FAILED
         except _NetRecoveryFailed as exc:
             print(f"[Network] {exc}")
             return False

@@ -301,11 +301,13 @@ class SideStoryPreparation:
         return identity, stage
 
     def validate_launch(self, image):
+        if self.ui.recognize("HomeFlag", image):
+            raise BattleError("开战前已返回大厅")
         if self.ui.resource_blocker(image):
             raise BattleError("开战前出现资源弹窗")
-        if self.ui.recognize("OCR_SideStoryPreparePrompt", image) or self.ui.recognize(
-            "OCR_SideStorySkipPrompt", image
-        ):
+        if any(self.ui.recognize(node, image) for node in (
+            "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt", "OCR_SideStorySkip",
+        )):
             raise BattleError("开战前仍有剧情或准备战斗弹窗")
         if not self.ui.recognize("OCR_SideStoryPrepTitle", image):
             raise BattleError("开战前已离开准备战斗页")
@@ -320,12 +322,9 @@ class SideStoryPreparation:
             return (
                 self._click("OCR_SideStoryHomeAdventure", image)
                 or self._click("OCR_SideStoryShortcut", image)
-                or self._click("OCR_SideStoryHomeBattle", image)
             )
         if self.ui.recognize("OCR_SideStoryHeader", image):
             return self._click("OCR_SideStoryEpilogueEntry", image)
-        if self.ui.recognize("OCR_SideStoryBattleMenu", image):
-            return self._click("OCR_SideStoryBattleMenuEntry", image, dy=80)
         if self.ui.recognize("OCR_SideStoryAdventureHeader", image):
             return (
                 self._click("OCR_SideStoryPrepareButton", image)
@@ -360,7 +359,7 @@ class SideStoryPreparation:
         stage = self._map_stage_button(image, epilogue_map)
         return bool(stage and self.ui.sent(self.ui.screen.dispatch_box(image, stage.box, max_age=None)))
 
-    def prepare(self):
+    def prepare(self, *, after_round=False):
         self.ui.reset_transition()
         last_click = 0.0
         actions = 0
@@ -376,10 +375,10 @@ class SideStoryPreparation:
         current_map = None
         navigated = False
         left_home = False
+        home_frames = 0
 
         for image in self.ui.frames(40, interval=0.18, expected=(
-            "OCR_SideStoryPrepTitle", "HomeFlag", *MAP_NODES,
-            "OCR_SideStoryBattleMenu", QUICK_PROGRESS_NODE,
+            "HomeFlag", "OCR_SideStoryPrepTitle", *MAP_NODES, QUICK_PROGRESS_NODE,
             "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt", "OCR_SideStorySkip",
         )):
             self.ui.check_stopping()
@@ -419,6 +418,12 @@ class SideStoryPreparation:
                 left_home = True
             if now - last_click < 0.40:
                 continue
+            if after_round and home:
+                home_frames += 1
+                if home_frames >= 2:
+                    raise BattleStopped("结算后已返回大厅，结束连刷")
+                continue
+            home_frames = 0
 
             if prep_title:
                 current_map = None
@@ -432,16 +437,19 @@ class SideStoryPreparation:
                         if opening_stage and team_clicks == 1:
                             current_transition_until = last_click + 6.0
                     continue
-                if not start_hit and (opening_stage or navigated):
+                if (opening_stage or navigated) and (
+                    not start_hit or self.ui.recognize("OCR_SideStoryPreparePrompt", image)
+                    or self.ui.recognize("OCR_SideStorySkipPrompt", image)
+                ):
                     button = self.ui.transition_button(
                         image, launched=False, allow_prepare=opening_stage
                     )
                     if button is not None:
                         self.ui.advance_transition(image, button)
                         continue
-                identity, stage = self._preparation_target(image)
                 if start_hit is None:
                     continue
+                identity, stage = self._preparation_target(image)
                 self.identity = identity
                 self.stage = stage
                 return image
@@ -518,8 +526,9 @@ class SideStoryCore(CustomAction):
             if not return_only:
                 preparation = SideStoryPreparation(session, mode, options)
                 session.preparation = preparation
-                RepeatedBattle(session, options).run(
-                    preparation.prepare,
+                battle = RepeatedBattle(session, options)
+                battle.run(
+                    lambda: preparation.prepare(after_round=battle.completed > 0),
                     START_NODE,
                     "OCR_SideStoryReturned",
                     retry_prepare_nodes=("OCR_SideStoryQuickBattle",),

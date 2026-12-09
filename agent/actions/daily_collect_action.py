@@ -179,11 +179,6 @@ class _DailyCollectRun:
             time.sleep(0.15)
         return "无法核实单抽费用，跳过", True
 
-    def _summon_blocked(self, frame):
-        return any(self._frames.visible(frame, node) for node in (
-            "OCR_DailySummonCost", "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
-        ))
-
     def _free_summon_box(self, frame, free, quota):
         free_label = free is not None and free.hit
         if not (free_label or quota):
@@ -194,8 +189,8 @@ class _DailyCollectRun:
 
     def _recheck_free_summon(self, frame):
         if (not self._frames.visible(frame, "OCR_DailyCovenantTab")
-                or self._summon_blocked(frame) or any(self._frames.visible(frame, node) for node in (
-                    "OCR_DailySingleSummonPrice", "OCR_DailyFreeSummonPrompt",
+                or any(self._frames.visible(frame, node) for node in (
+                    "OCR_DailySummonCost", "OCR_DailySingleSummonPrice", "OCR_DailyFreeSummonPrompt",
                     "OCR_DailyDialogConfirm", "OCR_DailySummonResult",
                 ))):
             return None
@@ -206,7 +201,7 @@ class _DailyCollectRun:
 
     def _free_summon_confirm_allowed(self, frame):
         return (self._frames.visible(frame, "OCR_DailyFreeSummonPrompt")
-                and not self._summon_blocked(frame)
+                and not self._frames.visible(frame, "OCR_DailySummonCost")
                 and not self._frames.visible(frame, "OCR_DailySingleSummonPrice")
                 and not self._frames.visible(frame, "OCR_DailySummonResult"))
 
@@ -380,19 +375,29 @@ class _DailyCollectRun:
         single = "OCR_DailyReputationClaim"
         bulk = "OCR_DailyReputationClaimAll"
         claimed = False
-        for attempt in range(10):
+        allow_bulk = True
+        for _ in range(10):
             if context.tasker.stopping:
                 break
             # 单项「领取」提供可领奖励的正向证据，灰态「全部领取」仍会被 OCR 命中。
             claim = self._frames.recognize(frame, single)
             if not claim or not claim.hit or claim.box is None:
                 break
-            if attempt or not _sent(self._frames.dispatch_node(frame, bulk)):
+            used_bulk = False
+            if allow_bulk and _sent(self._frames.dispatch_node(frame, bulk)):
+                used_bulk = True
+            else:
+                allow_bulk = False
                 if not _sent(self._frames.dispatch_box(frame, claim.box, max_age=None)):
                     break
-            frame = self._finish_rewards(context, page, single)
-            if frame is None:
+            next_frame = self._finish_rewards(context, page, single)
+            if next_frame is None:
+                if used_bulk and not context.tasker.stopping:
+                    allow_bulk = False
+                    frame = self._frames.capture()
+                    continue
                 raise _NetRecoveryFailed("声望领取结果未确认")
+            frame = next_frame
             claimed = True
         return frame, claimed
 
@@ -422,8 +427,8 @@ class _DailyCollectRun:
 
     def _mail_count(self, frame):
         count = self._frames.recognize(frame, "OCR_DailyMailCount")
-        if count and count.hit:
-            match = re.search(r"(\d+)\s*[/／]", count.best_result.text)
+        if count and count.hit and count.best_result:
+            match = re.search(r"(\d{1,3})\s*[/／]\s*\d{1,3}\s*$", count.best_result.text)
             if match:
                 return int(match[1])
         return None
@@ -433,23 +438,29 @@ class _DailyCollectRun:
         miss_since = time.monotonic()
         deadline = miss_since + 4.5
         confirmed = rewarded = False
-        quiet_since = None
+        unchanged_since = None
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._frames.capture()
-            if self._frames.visible(frame, "OCR_DailyMailClaimPrompt"):
-                quiet_since = None
-                if not confirmed and _sent(self._frames.dispatch_node(frame, "OCR_DailyMailConfirm")):
+            prompt = "OCR_DailyMailClaimPrompt"
+            if self._frames.visible(frame, prompt):
+                unchanged_since = None
+                if not confirmed and _sent(self._frames.dispatch_node(
+                    frame, "OCR_DailyMailConfirm", allowed=lambda fresh: self._frames.visible(fresh, prompt),
+                )):
                     confirmed = True
                     miss_since = time.monotonic()
+                    deadline = max(deadline, miss_since + 3.5)
                     continue
             else:
                 popup = _dismiss_daily_reward(self._frames, frame)
                 if popup is not None:
-                    quiet_since = None
+                    unchanged_since = None
                     if popup:
                         rewarded = True
                         miss_since = time.monotonic()
                         continue
+                elif confirmed and self._frames.visible(frame, "OCR_DailyMailNoBatch"):
+                    return "暂无可批量领取邮件"
                 elif self._frames.visible(frame, page):
                     if rewarded:
                         return "已领取可领邮件"
@@ -459,22 +470,22 @@ class _DailyCollectRun:
                         return "已领取可领邮件"
                     if count is None and current is not None:
                         count = current
-                        quiet_since = None
-                    if current == count:
-                        if quiet_since is None:
-                            quiet_since = frame.captured_at
-                        elif frame.captured_at - quiet_since >= (1.5 if confirmed else 1.2):
+                    # 灰态的「全部领取」仍可能被 OCR 命中，以可读的剩余件数判定。
+                    if current is not None and current == count:
+                        if unchanged_since is None:
+                            unchanged_since = frame.captured_at
+                        elif frame.captured_at - unchanged_since >= (1.5 if confirmed else 1.2):
                             return "暂无可批量领取邮件"
                     else:
-                        quiet_since = None
+                        unchanged_since = None
                 else:
-                    quiet_since = None
+                    unchanged_since = None
                     if self._frames.visible(frame, "Find_DailyHome"):
                         self._net_guard.budget.unproductive += 1
                         raise _NeedReenterHome()
             if self._recover_after_miss(frame, miss_since, expected_node=page):
                 miss_since = time.monotonic()
-                quiet_since = None
+                unchanged_since = None
                 continue
             time.sleep(0.15)
         if context.tasker.stopping:

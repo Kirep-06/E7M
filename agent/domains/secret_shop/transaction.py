@@ -4,11 +4,18 @@ from agent.core.agent_common import _check_visible
 from agent.core.network_recovery import _NeedReenterHome
 from agent.core.weak_net import ActionOutcome, OperationStatus, PendingOperation, observe_after
 
-from .config import _BUY_CONFIRM, _DISPATCH, _KINDS, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _ShopStop
+from .config import (
+    _BUY_CONFIRM, _KIND_ALIASES, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _STONE_COST,
+    _GoldShortage, _ShopStop,
+)
 from .shelf import _digits
 
 
 _PRICE = re.compile(r"(?<![0-9])[0-9]{1,3}(?:[,，.\s]?[0-9]{3}){1,3}(?![0-9])")
+_BUY_RECEIPT_TIMEOUT = 8.0
+_BUY_FAST_WINDOW = 2.5
+_BUY_CLEAR_OBSERVE = 6.0
+_MAX_UNEXECUTED_BUYS = 2
 
 
 def _notify(context, message, color="#16803c"):
@@ -58,7 +65,7 @@ class _ShopTransactions:
                 raise _ShopStop("手动停止")
             result = screen.recognize(frame, node)
             if result and result.hit:
-                return not self._conflicting_text(result, r"金币|购买|圣约书签|神秘奖牌|网络|连接|重试")
+                return not self._conflicting_text(result, r"金币|购买|圣约书签|誓约书签|神秘奖牌|神秘书签|网络|连接|重试")
         return False
 
     @staticmethod
@@ -66,7 +73,7 @@ class _ShopTransactions:
         node = "OCR_ShopBuyDetails"
         if strict:
             result = context.run_recognition(node, image, {node: {"recognition": {"param": {
-                "expected": r"圣约书签|神秘奖牌|\d{1,3}(?:[,，.\s]?\d{3})+|金币|天空石|生命之叶|友情点|征服点",
+                "expected": r"圣约书签|誓约书签|神秘奖牌|神秘书签|\d{1,3}(?:[,，.\s]?\d{3})+|金币|天空石|生命之叶|友情点|征服点",
             }}}})
         else:
             result = context.run_recognition(node, image)
@@ -74,7 +81,7 @@ class _ShopTransactions:
             return False
         if _ShopTransactions._conflicting_text(result, r"天空石|生命之叶|友情点|征服点|刷新|更新|网络|连接|重试"):
             return False
-        _, name, price, _ = _KINDS[kind]
+        _, _, price, _ = _KINDS[kind]
         details = []
         for match in result.filtered_results:
             if context.tasker.stopping:
@@ -82,8 +89,12 @@ class _ShopTransactions:
             details.append(match.text)
         names = "\n".join(details)
         amounts = {_digits(value) for text in details for value in _PRICE.findall(text)}
-        if not (name in names and amounts == {price} and all(
-            other_name == name or other_name not in names for _, other_name, _, _ in _KINDS.values()
+        aliases = _KIND_ALIASES[kind]
+        if not (any(alias in names for alias in aliases) and amounts == {price} and all(
+            alias not in names
+            for other_kind, other_aliases in _KIND_ALIASES.items()
+            if other_kind != kind
+            for alias in other_aliases
         )):
             return False
         return not strict or "金币" in names or any(
@@ -99,8 +110,7 @@ class _ShopTransactions:
 
         def recheck_entry(fresh):
             nonlocal cy
-            if (screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_CONFIRM)
-                    or screen.visible(fresh, _DISPATCH)
+            if (screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_DETAILS)
                     or screen.visible(fresh, "OCR_NetSystemErrorPopup")
                     or screen.visible(fresh, "OCR_NetInGameDisconnect")):
                 return None
@@ -134,14 +144,12 @@ class _ShopTransactions:
                 box = screen.find_box(last, node)
                 if box is not None:
                     saw_confirm = True
-                    if screen.visible(last, _DISPATCH) or (kind and screen.visible(last, _REFRESH_CONFIRM)):
+                    if kind and screen.visible(last, _REFRESH_DETAILS):
                         return None
                     valid = (self._buy_details(context, image, kind) if kind
                              else self._refresh_details(screen, state, last))
                     if valid:
                         return last, box, False
-                elif self._dispatch(screen, state, last):
-                    return self._ready(screen, state), None, False
 
             try:
                 result, last = observe_after(screen, inspect, window=10.0, net=state.net, frames=self._frames)
@@ -186,9 +194,12 @@ class _ShopTransactions:
         x, tap_y = cx + state.offset_x, y + state.offset_y
         if not (1450 <= x < 1870 and 90 <= tap_y < 1065) or self._sold(context, frame.image, y):
             return None
+        price = _KINDS[kind][2]
+        balance = state.gold
+        if balance is not None and balance < price:
+            raise _GoldShortage(balance, kind)
         if not verify_price:
             return x, tap_y
-        price = _KINDS[kind][2]
         top = max(0, y - 78)
         crop = frame.image[top:y + 65, 1420:1890]
         result = context.run_recognition("OCR_ShopRowPrice", crop)
@@ -198,17 +209,15 @@ class _ShopTransactions:
         px, py, w, h = match.box
         if not self._has_gold_icon(context, frame.image, (1420 + px, top + py, w, h)):
             return None
-        if state.reserve:
-            balance = state.gold
-            if balance is None or balance - price < state.reserve:
-                return None
+        if state.reserve and (balance is None or balance - price < state.reserve):
+            return None
         return x, tap_y
 
     def _recheck_confirm(self, screen, state, frame, kind):
         context, image = screen.context, frame.image
         if any(screen.visible(frame, node) for node in (
-            _DISPATCH, "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
-            _REFRESH_CONFIRM if kind else _BUY_CONFIRM,
+            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
+            _REFRESH_DETAILS if kind else _BUY_CONFIRM,
         )):
             return None
         box = screen.find_box(frame, _BUY_CONFIRM if kind else _REFRESH_CONFIRM)
@@ -221,11 +230,11 @@ class _ShopTransactions:
         node = "OCR_ShopRefreshDetailsWide"
         result = screen.recognize(frame, node, {node: {"recognition": {"param": {
             "roi": [640, 405, 660, 375],
-            "expected": r"天空石|金币|生命之叶|叶子|圣约书签|神秘奖牌|^\s*\d+\s*$",
+            "expected": r"天空石|金币|生命之叶|叶子|圣约书签|誓约书签|神秘奖牌|神秘书签|^\s*\d+\s*$",
         }}}})
         words = [match.text.strip() for match in result.filtered_results] if result and result.hit else []
         if (not any("天空石" in word for word in words)
-                or any(re.search(r"金币|生命之叶|叶子|圣约书签|神秘奖牌", word) for word in words)):
+                or any(re.search(r"金币|生命之叶|叶子|圣约书签|誓约书签|神秘奖牌|神秘书签", word) for word in words)):
             return None
         amounts = {int(amount) for word in words for amount in re.findall(r"\d+", word)}
         if amounts:
@@ -302,25 +311,43 @@ class _ShopTransactions:
         state.deferred_buy_confirms = 0
         last = None
         recovered = None
+        reentered = False
         reason = None
-        for last in self._frames_with_final_check(screen):
+        fast_until = screen.clock() + _BUY_FAST_WINDOW
+        clear_since = None
+        clear_elapsed = 0.0
+        for last in self._frames_with_final_check(
+            screen,
+            timeout=_BUY_RECEIPT_TIMEOUT,
+            interval=lambda: 0.03 if screen.clock() < fast_until else 0.25,
+        ):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             if screen.visible(last, _BUY_CONFIRM) or not self._shop_button(screen, state, last):
+                clear_since = None
                 continue
-            if screen.visible(last, _DISPATCH):
-                break
             if state.net.recovery_seq != seq:
                 recovered = last
                 break
+            effective = last.captured_at - screen.paused
+            if clear_since is None:
+                clear_since = effective
+            clear_elapsed = effective - clear_since
             if self._sold(context, last.image, cy) or not self._present(context, last, kind, cy):
                 reason = "购买回执显示原商品行已售罄或消失"
+                break
+            if clear_elapsed >= _BUY_CLEAR_OBSERVE:
                 break
 
         before = state.pending.baseline["gold"]
         if reason is None:
             if recovered is None:
                 recovered, reentered = self._recover(screen, state, last)
+            if (recovered is None and last is not None and not last.blocked
+                    and clear_elapsed >= _BUY_CLEAR_OBSERVE
+                    and not screen.visible(last, _BUY_CONFIRM)
+                    and self._shop_button(screen, state, last)):
+                recovered, reentered = last, False
             if recovered is None:
                 self._resolve(state, OperationStatus.UNCERTAIN, f"{name}购买结果无法确认")
             self._sync_gold(screen, state, recovered, force=state.gold_seq == seq)
@@ -336,12 +363,16 @@ class _ShopTransactions:
                 reason = f"金币由 {before} 扣至 {state.gold}"
             elif sold is False and before is not None and state.gold == before:
                 self._resolve(state, OperationStatus.NOT_EXECUTED, "商品未售罄且金币未变")
+                state.unexecuted_buys += 1
+                if state.unexecuted_buys >= _MAX_UNEXECUTED_BUYS:
+                    raise _ShopStop("购买确认后连续未成交，已停止购买")
                 return last
             else:
                 self._resolve(state, OperationStatus.UNCERTAIN,
                               f"无法核对{name}购买，匹配行数 {len(rows)}，当前金币 {state.gold}")
         elif before is not None:
             state.gold = before - price
+        state.unexecuted_buys = 0
         self._resolve(state, OperationStatus.CONFIRMED, reason)
         state.purchases[kind] += 1
         state.net.mark_progress()

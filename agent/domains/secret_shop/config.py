@@ -11,12 +11,15 @@ _KINDS = {
     "covenant": ("Find_ShopCovenant", "圣约书签", 184_000, 5),
     "mystic": ("Find_ShopMystic", "神秘奖牌", 280_000, 50),
 }
+_KIND_ALIASES = {
+    "covenant": ("圣约书签", "誓约书签"),
+    "mystic": ("神秘奖牌", "神秘书签"),
+}
 _REFRESH = "Find_ShopRefreshBtn"
 _REFRESH_CONFIRM = "Find_ShopRefreshConfirm"
 _REFRESH_DETAILS = "OCR_ShopRefreshDetails"
 _REFRESH_DETAIL_NODES = ("OCR_ShopRefreshDetailsNarrow", "OCR_ShopRefreshDetailsWide")
 _BUY_CONFIRM = "OCR_ShopBuyConfirm"
-_DISPATCH = "Find_ShopDispatchRestart"
 _STONE_COST = 3
 
 
@@ -28,11 +31,16 @@ class _ReserveReached(_ShopStop):
     pass
 
 
+class _GoldShortage(_ShopStop):
+    def __init__(self, balance, kind):
+        _, name, price, _ = _KINDS[kind]
+        super().__init__(f"金币不足，当前 {balance:,}，购买{name}需 {price:,}，已停止刷商店")
+
+
 @dataclass
 class _Run:
     targets: tuple[str, ...]
     reserve: int = 0
-    dispatch: bool = True
     offset_x: int = 800
     offset_y: int = 30
     net: _NetGuard = field(default_factory=_NetGuard)
@@ -49,6 +57,7 @@ class _Run:
     refresh_detail_nodes: tuple[str, ...] = (_REFRESH_DETAILS,)
     last_target_ys: tuple[int, ...] = ()
     deferred_buy_confirms: int = 0
+    unexecuted_buys: int = 0
 
 
 def _option(context, param, node, key, default):

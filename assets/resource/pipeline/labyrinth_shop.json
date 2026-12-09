@@ -25,7 +25,7 @@
         "on_error": ["LabyrinthShopNavError"]
     },
     "OCR_LabyrinthCard": {
-        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^迷宫$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [100, 220, 1750, 160], "expected": "^.{0,2}迷宫$"}},
         "action": "DoNothing"
     },
     "OCR_LabyrinthList": {
@@ -196,7 +196,7 @@
                     200,
                     95
                 ],
-                "template": "labyrinth_shop/shop_title.png",
+                "template": ["labyrinth_shop/shop_title.png", "labyrinth_shop/shop_title_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -212,7 +212,7 @@
                     220,
                     950
                 ],
-                "template": "labyrinth_shop/buy_button.png",
+                "template": ["labyrinth_shop/buy_button.png", "labyrinth_shop/buy_button_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -244,7 +244,7 @@
                     240,
                     130
                 ],
-                "template": "labyrinth_shop/pause_title.png",
+                "template": ["labyrinth_shop/pause_title.png", "labyrinth_shop/pause_title_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -260,7 +260,7 @@
                     500,
                     140
                 ],
-                "template": "labyrinth_shop/giveup_button.png",
+                "template": ["labyrinth_shop/giveup_button.png", "labyrinth_shop/giveup_button_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -276,7 +276,7 @@
                     360,
                     140
                 ],
-                "template": "labyrinth_shop/giveup_dialog_finish.png",
+                "template": ["labyrinth_shop/giveup_dialog_finish.png", "labyrinth_shop/giveup_dialog_finish_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -292,7 +292,7 @@
                     600,
                     200
                 ],
-                "template": "labyrinth_shop/teleport_title.png",
+                "template": ["labyrinth_shop/teleport_title.png", "labyrinth_shop/teleport_title_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -308,7 +308,7 @@
                     450,
                     190
                 ],
-                "template": "labyrinth_shop/teleport_confirm_button.png",
+                "template": ["labyrinth_shop/teleport_confirm_button.png", "labyrinth_shop/teleport_confirm_button_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -324,7 +324,7 @@
                     324,
                     104
                 ],
-                "template": "labyrinth_shop/teleport_cancel_button.png",
+                "template": ["labyrinth_shop/teleport_cancel_button.png", "labyrinth_shop/teleport_cancel_button_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -340,7 +340,7 @@
                     400,
                     150
                 ],
-                "template": "labyrinth_shop/buy_dialog_title.png",
+                "template": ["labyrinth_shop/buy_dialog_title.png", "labyrinth_shop/buy_dialog_title_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -356,7 +356,7 @@
                     490,
                     140
                 ],
-                "template": "labyrinth_shop/buy_dialog_confirm.png",
+                "template": ["labyrinth_shop/buy_dialog_confirm.png", "labyrinth_shop/buy_dialog_confirm_cn.png"],
                 "threshold": 0.8
             }
         },
@@ -372,7 +372,7 @@
                     400,
                     140
                 ],
-                "template": "labyrinth_shop/buy_dialog_cancel.png",
+                "template": ["labyrinth_shop/buy_dialog_cancel.png", "labyrinth_shop/buy_dialog_cancel_cn.png"],
                 "threshold": 0.8
             }
         },

@@ -1,12 +1,12 @@
-// 龟裂自动连刷（亚服简中 1920×1080）。
-// 从主页、战斗列表或已识别的龟裂界面开始。开战前需开放赛季并完成控能与核心选择。
+// 异界之隙自动连刷（亚服简中 1920×1080）。
+// 从主页、战斗列表或已识别的异界之隙界面开始。开战前需开放赛季并完成控能与核心选择。
 {
     "OCR_RiftLobbyGateEffect": {
         "recognition": {"type": "OCR", "param": {"roi": [740, 760, 360, 90], "expected": "^闸门内部效果$"}},
         "action": "DoNothing"
     },
     "OCR_RiftLobbyTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [20, 10, 310, 110], "expected": "^(?:龟裂|异界之隙)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [20, 10, 310, 110], "expected": "^异界之隙$"}},
         "action": "DoNothing"
     },
     "OCR_RiftTeamTab": {
@@ -18,11 +18,11 @@
         "action": "DoNothing"
     },
     "OCR_RiftTeamTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^龟裂\\s*准备战斗$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^异界之隙\\s*准备战斗$"}},
         "action": "DoNothing"
     },
     "OCR_RiftTeamModeTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [1280, 75, 610, 205], "expected": "^(?:龟裂|异界之隙)(?:\\s*[·：:]\\s*\\S+)?$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [1280, 75, 610, 205], "expected": "^异界之隙(?:\\s*[·：:]\\s*\\S+)?$"}},
         "action": "DoNothing"
     },
     "OCR_RiftSetupDialog": {
@@ -34,7 +34,7 @@
         "action": "DoNothing"
     },
     "OCR_RiftResumePrompt": {
-        "recognition": {"type": "OCR", "param": {"roi": [470, 220, 990, 405], "expected": "(?:龟裂|首领|目标|怪物).{0,10}(?:剩余生命值|剩余体力|保留.*生命值)|(?:保留|继承|维持).{0,12}(?:首领|怪物|龟裂).{0,8}(?:生命值|血量)|^继续挑战龟裂[？?]?$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [470, 220, 990, 405], "expected": "(?:异界之隙|首领|目标|怪物).{0,10}(?:剩余生命值|剩余体力|保留.*生命值)|(?:保留|继承|维持).{0,12}(?:首领|怪物|异界之隙).{0,8}(?:生命值|血量)|^继续挑战异界之隙[？?]?$"}},
         "action": "DoNothing"
     },
     "OCR_RiftResumeConfirm": {
@@ -153,7 +153,7 @@
     },
     "RiftNavFailed": {
         "action": "DoNothing",
-        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">未能进入龟裂，请检查赛季及入口状态。正在返回主页。</span>"},
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">未能进入异界之隙，请检查赛季及入口状态。正在返回主页。</span>"},
         "next": ["RiftNavReturnHome"]
     },
     "RiftNavReturnHome": {
@@ -162,7 +162,7 @@
     },
     "RiftRunFailed": {
         "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
-        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">龟裂任务未完成或未能确认主页，请查看任务日志。</span>"}
+        "focus": {"Node.Action.Starting": "<span style=\"color:crimson;\">异界之隙任务未完成或未能确认主页，请查看任务日志。</span>"}
     },
     "RiftPowerInsufficientFailed": {
         "action": {"type": "Custom", "param": {"custom_action": "safe_return_home", "custom_action_param": {"max_steps": 0, "fail_after_return": true}}},
@@ -173,7 +173,7 @@
         "action": "DoNothing"
     },
     "OCR_RiftExitMenuTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^(?:战斗|龟裂|异界之隙|(?:龟裂\\s*)?准备战斗)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^(?:战斗|异界之隙|(?:异界之隙\\s*)?准备战斗)$"}},
         "action": "DoNothing"
     },
     "OCR_RiftBattleMenu": {
@@ -181,7 +181,7 @@
         "action": "DoNothing"
     },
     "OCR_RiftCard": {
-        "recognition": {"type": "OCR", "param": {"roi": [100, 255, 1750, 85], "expected": "^(?:[\\x20-\\x7E]|·|•){0,3}(?:龟裂|异界之隙)$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [100, 255, 1750, 85], "expected": "^(?:[\\x20-\\x7E]|·|•){0,3}异界之隙$"}},
         "action": "DoNothing"
     },
     "OCR_RiftLobby": {
@@ -211,7 +211,7 @@
         "action": "DoNothing"
     },
     "OCR_RiftPrepTitle": {
-        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^(?:龟裂\\s*)?准备战斗$"}},
+        "recognition": {"type": "OCR", "param": {"roi": [55, 10, 320, 95], "expected": "^(?:异界之隙\\s*)?准备战斗$"}},
         "action": "DoNothing"
     },
     "OCR_RiftPrepMode": {
@@ -254,7 +254,7 @@
             "type": "OCR",
             "param": {
                 "roi": [460, 235, 1000, 485],
-                "expected": "龟裂.{0,10}(?:未开放|尚未开启|已关闭|无法进入)|赛季.{0,8}(?:未开放|尚未开放|尚未开始|已结束|未开启)"
+                "expected": "异界之隙.{0,10}(?:未开放|尚未开启|已关闭|无法进入)|赛季.{0,8}(?:未开放|尚未开放|尚未开始|已结束|未开启)"
             }
         },
         "action": "DoNothing"

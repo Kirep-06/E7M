@@ -12,6 +12,7 @@ from agent.core.agent_common import (
     _ocr_text,
     _parse_param,
     _screencap,
+    safe_return_home,
 )
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.network_recovery import NET_RECOVERED_INPLACE, _recover_network
@@ -22,7 +23,7 @@ STAGE_SWIPE_LOW_Y = 520
 STAGE_SWIPE_HIGH_Y = 375
 STAGE_SWIPE_DURATION_MS = 320
 
-LONG_PRESS_X = 960
+LONG_PRESS_X = 220
 LONG_PRESS_Y = 540
 LONG_PRESS_DURATION_SEC = 2.8
 
@@ -115,13 +116,14 @@ def _node_text_and_box(context: Context, node_name: str, image):
 
 
 class AutoStoryRunner:
-    """主线自动推图状态机：从章节页启动，自动找未通关已解锁关卡并推进故事/战斗。"""
+    """主线自动推图状态机：支持从大厅自动进入章节页，寻找未通关已解锁关卡并推进故事/战斗，结束后返回主页。"""
 
     def __init__(
         self,
         context: Context,
         *,
         max_stages: int = 0,
+        back_to_home: bool = True,
         story_long_press_after: float = 3.5,
         battle_long_press_after: float = 5.0,
         long_press_cooldown: float = 4.0,
@@ -131,6 +133,7 @@ class AutoStoryRunner:
     ):
         self.context = context
         self.max_stages = max(0, int(max_stages))
+        self.back_to_home = bool(back_to_home)
         self.story_long_press_after = story_long_press_after
         self.battle_long_press_after = battle_long_press_after
         self.long_press_cooldown = long_press_cooldown
@@ -144,9 +147,13 @@ class AutoStoryRunner:
         self.last_known_at = clock()
         self.last_long_press_at = float("-inf")
         self.last_battle_skip_probe_at = float("-inf")
+        self.last_net_probe_at = float("-inf")
+        self.skip_btn_block_until = float("-inf")
         self.settlement_seen = False
         self.battle_seen = False
         self.net_recoveries = 0
+        self.home_enter_clicks = 0
+        self.stage_enter_retries = 0
 
         self.swipe_count = 0
         self.last_swipe_dir = None
@@ -195,17 +202,51 @@ class AutoStoryRunner:
         self.last_known_at = self.clock()
         return True
 
-    def _dismiss_common_overlays(self, image) -> bool:
+    def _probe_top_right_skip(self, image):
+        """单次 OCR 同时覆盖「跳过教学」与普通「跳过」按钮，避免重叠 ROI 重复识别。"""
+        return _node_text_and_box(self.context, "OCR_AutoStorySkipBtn", image)
+
+    def _try_click_tutorial_skip(self, skip_text: str, skip_box) -> bool:
+        if skip_box is None or "教学" not in skip_text:
+            return False
+        if self._can_click("tutorial_skip", 0.8):
+            _click_box_center(self.context, skip_box)
+            self._mark_clicked("tutorial_skip")
+            self.last_known_at = self.clock()
+            print("[AutoStory] 检测到跳过教学按钮，点击跳过")
+        return True
+
+    def _dismiss_common_overlays(
+        self,
+        image,
+        *,
+        check_skip_confirm: bool = True,
+        check_friend: bool = True,
+        skip_hit=None,
+    ) -> bool:
         """优先清理会遮挡底层页面的弹窗，避免穿透误点。"""
-        skip_confirm = _find_box(self.context, "Find_AutoStorySkipConfirm", image)
-        if skip_confirm is not None:
-            self._click_if_ready("skip_confirm", skip_confirm, cooldown=0.5)
+        if skip_hit is None:
+            skip_hit = self._probe_top_right_skip(image)
+        if self._try_click_tutorial_skip(*skip_hit):
             return True
 
-        friend_cancel = _find_box(self.context, "Find_AutoStoryFriendCancel", image)
-        if friend_cancel is not None:
-            self._click_if_ready("friend_cancel", friend_cancel, cooldown=0.5)
-            return True
+        if check_skip_confirm:
+            skip_confirm = _find_box(self.context, "Find_AutoStorySkipConfirm", image)
+            if skip_confirm is not None:
+                if self._can_click("skip_confirm", 0.5):
+                    _click_box_center(self.context, skip_confirm)
+                    self._mark_clicked("skip_confirm")
+                    now = self.clock()
+                    self.last_known_at = now
+                    # 确认跳过后剧情切回战斗有过渡帧，暂停右上角跳过点击 1.8s 避免误点战斗暂停图标
+                    self.skip_btn_block_until = now + 1.8
+                return True
+
+        if check_friend:
+            friend_cancel = _find_box(self.context, "Find_AutoStoryFriendCancel", image)
+            if friend_cancel is not None:
+                self._click_if_ready("friend_cancel", friend_cancel, cooldown=0.5)
+                return True
 
         click_close = _find_box(self.context, "OCR_AutoStoryClickClose", image)
         if click_close is not None:
@@ -232,11 +273,15 @@ class AutoStoryRunner:
         return None
 
     def _try_network_recovery(self, image) -> bool:
-        """仅在主状态连续失配 >= 1.5s 后才探测网络弹窗，零热路径开销。"""
-        if self.clock() - self.last_known_at < 1.5:
+        """仅在主状态连续失配 >= 1.5s 且距上次探测 >= 3.5s 后才探测网络弹窗，避免热路径每帧空扫。"""
+        now = self.clock()
+        if now - self.last_known_at < 1.5:
+            return False
+        if now - self.last_net_probe_at < 3.5:
             return False
         if self.net_recoveries >= 3:
             return False
+        self.last_net_probe_at = now
         status = _recover_network(self.context, image, max_retries=1)
         if status == NET_RECOVERED_INPLACE:
             self.net_recoveries += 1
@@ -247,11 +292,35 @@ class AutoStoryRunner:
             raise RuntimeError(f"断线恢复失败或已退回大厅（status={status}）")
         return False
 
+    def _maybe_return_home(self) -> None:
+        if not self.back_to_home or self.context.tasker.stopping:
+            return
+        if safe_return_home(self.context, max_steps=6, step_wait=0.45):
+            print("[AutoStory] 已返回大厅主页")
+        else:
+            print("[AutoStory] 未能确认返回大厅主页，已停止")
+
     def _step_stage_select(self, image) -> bool | None:
-        if self._dismiss_common_overlays(image):
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, check_skip_confirm=False, check_friend=False, skip_hit=skip_hit):
             return None
 
         if not _check_visible(self.context, "OCR_AutoStoryEpisodeHeader", image):
+            # 优先支持从大厅主页自动点击 Episode/冒险 进入主线章节页
+            home_episode = _find_box(self.context, "OCR_AutoStoryHomeEpisode", image)
+            if home_episode is not None:
+                if self._can_click("home_episode", 1.5):
+                    if self.home_enter_clicks >= 3:
+                        print("[AutoStory] 多次点击大厅 Episode 入口仍未进入章节页，停止推图")
+                        return False
+                    _click_box_center(self.context, home_episode)
+                    self._mark_clicked("home_episode")
+                    self.home_enter_clicks += 1
+                    now = self.clock()
+                    self.last_known_at = now
+                    self.phase_entered_at = now
+                    print(f"[AutoStory] 从大厅点击 Episode 进入主线章节页（第 {self.home_enter_clicks}/3 次）")
+                return None
             # 兜底：若用户启动时已经停在助战页/备战页/剧情页，自动接管
             if _find_box(self.context, "Find_AutoStorySelectTeam", image) is not None:
                 self._enter_phase(PHASE_PREPARE)
@@ -259,7 +328,7 @@ class AutoStoryRunner:
             if _find_box(self.context, "OCR_AutoStoryStartMission", image) is not None:
                 self._enter_phase(PHASE_PREPARE)
                 return None
-            if _find_box(self.context, "OCR_AutoStorySkipBtn", image) is not None:
+            if skip_hit[1] is not None:
                 self._enter_phase(PHASE_STORY)
                 return None
             if (
@@ -272,14 +341,16 @@ class AutoStoryRunner:
             if self._try_network_recovery(image):
                 return None
             if self.clock() - self.phase_entered_at > 15.0:
-                print("[AutoStory] 未检测到主线 Episode 章节页，请先进入主线章节页后启动")
+                print("[AutoStory] 未检测到主线 Episode 章节页或大厅入口，停止自动推图")
                 return False
             return None
 
+        self.home_enter_clicks = 0
         self.last_known_at = self.clock()
 
         if self.max_stages > 0 and self.completed_stages >= self.max_stages:
             print(f"[AutoStory] 已完成 {self.completed_stages} 关，达到设定上限")
+            self._maybe_return_home()
             return True
 
         # 仅 2 个 65x65 小 ROI 模板匹配，零 OCR 判定三态
@@ -292,6 +363,7 @@ class AutoStoryRunner:
                 self.direction_flips += 1
                 if self.direction_flips >= 2:
                     print("[AutoStory] 相邻关卡间未找到未通关已解锁关卡，停止推图")
+                    self._maybe_return_home()
                     return False
 
             title = _ocr_text(self.context, "OCR_AutoStorySelectedTitle", image)
@@ -299,12 +371,14 @@ class AutoStoryRunner:
                 self.same_title_swipes += 1
                 if self.same_title_swipes >= 2:
                     print(f"[AutoStory] 已滑到本章尽头（{title}），未找到可推进关卡，停止推图")
+                    self._maybe_return_home()
                     return False
             else:
                 self.same_title_swipes = 0
 
             if self.swipe_count >= 25:
                 print("[AutoStory] 选关滑动次数达到上限，未找到可推进关卡，停止推图")
+                self._maybe_return_home()
                 return False
 
             self.last_swipe_dir = direction
@@ -352,7 +426,8 @@ class AutoStoryRunner:
         return None
 
     def _step_prepare(self, image) -> bool | None:
-        if self._dismiss_common_overlays(image):
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, check_skip_confirm=False, check_friend=False, skip_hit=skip_hit):
             return None
 
         stop_reason = self._check_stop_popups(image)
@@ -363,12 +438,14 @@ class AutoStoryRunner:
         # 1. 助战选择页 -> 直接点「选择队伍」
         select_team = _find_box(self.context, "Find_AutoStorySelectTeam", image)
         if select_team is not None:
+            self.stage_enter_retries = 0
             self._click_if_ready("select_team", select_team, cooldown=0.6)
             return None
 
         # 2. 队伍备战页 -> 直接点「进行任务」并切入战斗阶段
         start_mission = _find_box(self.context, "OCR_AutoStoryStartMission", image)
         if start_mission is not None:
+            self.stage_enter_retries = 0
             if self._can_click("start_mission", 0.7):
                 _click_box_center(self.context, start_mission)
                 self._mark_clicked("start_mission")
@@ -377,20 +454,26 @@ class AutoStoryRunner:
             return None
 
         # 3. 部分关卡点击准备战斗后直接进剧情或战斗
-        skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
+        skip_btn = skip_hit[1]
         if skip_btn is not None:
+            self.stage_enter_retries = 0
             self._click_if_ready("skip_btn", skip_btn, cooldown=0.5)
             self._enter_phase(PHASE_BATTLE)
             return None
 
         if _check_visible(self.context, "Find_BattlePauseIcon", image):
+            self.stage_enter_retries = 0
             self._enter_phase(PHASE_BATTLE)
             return None
 
-        # 4. 点击未生效仍停在章节页（超过 2.5s 才退回选关阶段）
+        # 4. 点击未生效仍停在章节页（超过 2.5s 才退回选关阶段，连续 5 次防无限空点）
         if self.clock() - self.phase_entered_at >= 2.5 and _check_visible(
             self.context, "OCR_AutoStoryEpisodeHeader", image
         ):
+            self.stage_enter_retries += 1
+            if self.stage_enter_retries >= 5:
+                print("[AutoStory] 多次点击准备战斗仍停留在章节页，可能被未知弹窗遮挡，停止自动推图")
+                return False
             self._enter_phase(PHASE_STAGE_SELECT)
             return None
 
@@ -403,10 +486,11 @@ class AutoStoryRunner:
         return None
 
     def _step_story(self, image) -> bool | None:
-        if self._dismiss_common_overlays(image):
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, check_friend=False, skip_hit=skip_hit):
             return None
 
-        skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
+        skip_btn = skip_hit[1]
         if skip_btn is not None:
             self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
             return None
@@ -448,13 +532,16 @@ class AutoStoryRunner:
             self.battle_seen = True
             self.last_known_at = now
             self._step_auto_battle(image)
-            # 暗化结算/升级/对话层下右上角暂停图标仍可能命中，每 1.5s 抽检一次
-            if now - self.last_battle_skip_probe_at >= 1.5:
+            # 暗化结算/升级/对话层下右上角暂停图标仍可能命中，每 2.0s 抽检一次
+            if now - self.last_battle_skip_probe_at >= 2.0:
                 self.last_battle_skip_probe_at = now
-                skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
-                if skip_btn is not None:
+                skip_text, skip_box = self._probe_top_right_skip(image)
+                if skip_box is not None:
                     self.auto_battle.interrupt()
-                    self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
+                    if "教学" in skip_text:
+                        self._try_click_tutorial_skip(skip_text, skip_box)
+                    elif now >= self.skip_btn_block_until:
+                        self._click_if_ready("skip_btn", skip_box, cooldown=0.45)
                     return None
                 rank_up = _find_box(self.context, "OCR_AccountRankUp", image)
                 if rank_up is not None:
@@ -472,17 +559,41 @@ class AutoStoryRunner:
                     return False
             return None
 
-        # 非战斗打怪帧：优先清理遮罩弹窗（确认跳过 / 好友申请取消 / 点击关闭 / 升级）
-        if self._dismiss_common_overlays(image):
+        # 非战斗打怪帧：优先清理遮罩弹窗（跳过教学 / 确认跳过 / 好友申请取消 / 点击关闭 / 升级）
+        skip_hit = self._probe_top_right_skip(image)
+        if self._dismiss_common_overlays(image, skip_hit=skip_hit):
             self.auto_battle.interrupt()
             return None
 
-        # 战前 / 战中 / 战后穿插剧情
-        skip_btn = _find_box(self.context, "OCR_AutoStorySkipBtn", image)
-        if skip_btn is not None:
-            self.auto_battle.interrupt()
-            self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
-            return None
+        # 误触暂停菜单或放弃/重新开始战斗确认框 -> 仅在连续失配 >= 1.0s 后抽查，降低正常过渡帧 OCR 开销
+        if now - self.last_known_at >= 1.0:
+            abort_cancel = _find_box(self.context, "Find_AutoStoryAbortCancel", image)
+            if abort_cancel is not None:
+                self.auto_battle.interrupt()
+                if self._can_click("abort_cancel", 0.6):
+                    _click_box_center(self.context, abort_cancel)
+                    self._mark_clicked("abort_cancel")
+                    self.last_known_at = self.clock()
+                    print("[AutoStory] 检测到退出/重开战斗确认弹窗，点击取消")
+                return None
+
+            pause_resume = _find_box(self.context, "Find_AutoStoryPauseResume", image)
+            if pause_resume is not None:
+                self.auto_battle.interrupt()
+                if self._can_click("pause_resume", 0.6):
+                    _click_box_center(self.context, pause_resume)
+                    self._mark_clicked("pause_resume")
+                    self.last_known_at = self.clock()
+                    print("[AutoStory] 检测到战斗暂停菜单，点击返回恢复战斗")
+                return None
+
+        # 战前 / 战中 / 战后穿插剧情（跳过确认后 1.8s 冷却期内不点右上角，防误触暂停图标）
+        if now >= self.skip_btn_block_until:
+            skip_btn = skip_hit[1]
+            if skip_btn is not None:
+                self.auto_battle.interrupt()
+                self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
+                return None
 
         # 战斗失败 -> 立即停止
         if _check_visible(self.context, "OCR_AutoStoryDefeatBanner", image):
@@ -606,5 +717,6 @@ class AutoStoryCore(CustomAction):
         runner = AutoStoryRunner(
             context,
             max_stages=param.get("max_stages", 0),
+            back_to_home=param.get("back_to_home", True),
         )
         return runner.run()
