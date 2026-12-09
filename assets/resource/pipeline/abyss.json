@@ -46,6 +46,25 @@
         },
         "action": "DoNothing"
     },
+    "OCR_AbyssBattleTabNormal": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [40, 130, 320, 80],
+                "expected": "^一般$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AbyssBattleList": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AbyssBattleHeader", "OCR_AbyssBattleTabNormal"]
+            }
+        },
+        "action": "DoNothing"
+    },
     "OCR_AbyssBattleCard": {
         "recognition": {
             "type": "OCR",
