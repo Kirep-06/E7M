@@ -51,6 +51,7 @@ QUICK_MENU_BOX = (1848, 40, 24, 24)
 _ENTRY_COOLDOWN = 0.8
 _CLOSE_COOLDOWN = 0.5
 _BACK_COOLDOWN = 0.65
+_RETURN_HOME_SETTLE = 0.85
 _POLL_INTERVAL = 0.12
 _NET_MISS_THRESHOLD = 1.2
 _CLICK_LIMIT = 3
@@ -588,6 +589,7 @@ class _PetDailyRun:
         presses = 0
         now = time.monotonic()
         next_press = now
+        home_ready_at = now
         miss_since = now
         next_cancel = 0.0
         deadline = now + 18.0
@@ -613,7 +615,7 @@ class _PetDailyRun:
                 time.sleep(_POLL_INTERVAL)
                 continue
             menu = self.screen.visible(image, MENU_ENTRY)
-            if not menu and self.screen.visible(image, HOME):
+            if not menu and image.captured_at >= home_ready_at and self.screen.visible(image, HOME):
                 return True
             if not menu and allow_house and self._in_house(image):
                 self._handover_frame = image
@@ -622,7 +624,9 @@ class _PetDailyRun:
                 if _sent(self.screen.dispatch_key(image, "post_click_key", KEY_BACK)):
                     presses += 1
                     now = self.screen.clock()
-                    next_press = now + _BACK_COOLDOWN
+                    # 返回键可能触发退出弹窗，等淡入完成后再认大厅或发下一次返回键。
+                    home_ready_at = now + _RETURN_HOME_SETTLE
+                    next_press = home_ready_at
                     miss_since = now
             elif self._check_network_on_miss(image, miss_since):
                 miss_since = time.monotonic()

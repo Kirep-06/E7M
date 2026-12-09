@@ -454,6 +454,7 @@ class _DailyCollectRun:
                 )):
                     confirmed = True
                     miss_since = time.monotonic()
+                    deadline = max(deadline, miss_since + 3.5)
                     continue
             else:
                 popup = _dismiss_daily_reward(self._frames, frame)
@@ -463,6 +464,8 @@ class _DailyCollectRun:
                         rewarded = True
                         miss_since = time.monotonic()
                         continue
+                elif confirmed and self._frames.visible(frame, "OCR_DailyMailNoBatch"):
+                    return "暂无可批量领取邮件"
                 elif self._frames.visible(frame, page):
                     if rewarded:
                         return "已领取可领邮件"
