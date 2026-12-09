@@ -77,8 +77,31 @@ def _iter_template_specs(node_name: str, reco: Any) -> List[Tuple[str, Any]]:
     return []
 
 
+def _check_composite_inverse(node: Dict[str, Any], path: str, all_nodes: Dict[str, Dict[str, Any]]) -> List[str]:
+    reco = node.get("recognition")
+    if isinstance(reco, dict):
+        rtype = reco.get("type")
+        param = reco.get("param") or {}
+    else:
+        rtype, param = reco, node
+    if rtype not in ("And", "Or"):
+        return []
+
+    errors = []
+    key = "all_of" if rtype == "And" else "any_of"
+    for index, child in enumerate(param.get(key) or []):
+        child_path = f"{path}.{key}[{index}]"
+        if isinstance(child, str) and all_nodes.get(child, {}).get("inverse") is True:
+            errors.append(f"{child_path}: 禁止引用设置 inverse: true 的节点 '{child}'")
+        elif isinstance(child, dict):
+            if child.get("inverse") is True:
+                errors.append(f"{child_path}: 禁止使用设置 inverse: true 的内联节点")
+            errors.extend(_check_composite_inverse(child, child_path, all_nodes))
+    return errors
+
+
 def check_pipeline_rules(resource_dir: Path) -> List[str]:
-    """静态检查多区服双模板顺序、配对与高频 Or(TemplateMatch, OCR) 禁令。"""
+    """静态检查多区服双模板约定与组合识别限制。"""
     errors: List[str] = []
     pipeline_dir = resource_dir / "pipeline"
     if not pipeline_dir.is_dir():
@@ -105,6 +128,8 @@ def check_pipeline_rules(resource_dir: Path) -> List[str]:
         for node_name, node in data.items():
             if not isinstance(node, dict):
                 continue
+            # 组合识别只运行子节点的识别器，子节点外层取反不会生效。
+            errors.extend(_check_composite_inverse(node, f"{rel_file}::{node_name}", all_nodes))
             reco = node.get("recognition")
             if not isinstance(reco, dict):
                 continue
@@ -175,15 +200,15 @@ def check(dirs: List[Path]) -> bool:
 
     for dir in dirs:
         print(f"Checking {dir}...")
-        status = resource.post_bundle(dir).wait().status
-        if not status.succeeded:
-            print(f"Failed to check {dir}.")
-            return False
         rule_errors = check_pipeline_rules(dir)
         if rule_errors:
             print(f"Pipeline rule check failed for {dir}:")
             for err in rule_errors:
                 print(f"  - {err}")
+            return False
+        status = resource.post_bundle(dir).wait().status
+        if not status.succeeded:
+            print(f"Failed to check {dir}.")
             return False
 
     print("All directories checked.")

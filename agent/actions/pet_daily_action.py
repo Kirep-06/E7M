@@ -117,8 +117,6 @@ class _PetDailyRun:
         )
 
     def _send_free(self, frame, box, reverify):
-        if self._pending_disconnect(frame):
-            raise _NetRecoveryFailed("免费确认前出现断线提示")
         outcome = self.screen.dispatch_box(frame, box, reverify=reverify)
         if outcome is ActionOutcome.DEFERRED:
             return False
@@ -148,8 +146,7 @@ class _PetDailyRun:
         return self._text_result(frame, CARE_CONFIRM, r"^(免费|免费\s*照顾|照顾\s*(?:（|\()?免费(?:）|\))?)$")
 
     def _recheck_free(self, frame, *, care):
-        if (self.screen.visible(frame, COST) or self._pending_disconnect(frame)
-                or self.screen.visible(frame, FULL)
+        if (self.screen.visible(frame, COST) or self.screen.visible(frame, FULL)
                 or self._text_result(frame, COST, r"天空石|领养券|宠物玩具|雌蕊圣叶|消耗|付费")):
             return None
         if care:
@@ -406,7 +403,7 @@ class _PetDailyRun:
                 self.net_guard.mark_progress()
                 reached_page = True
                 miss_since = time.monotonic()
-                if self.screen.visible(frame, CARE_MODAL) or self._pending_disconnect(frame):
+                if self.screen.visible(frame, CARE_MODAL):
                     return False, "领养页被其他弹窗遮挡"
                 if self.screen.visible(frame, ADOPT_USED):
                     return True, "今日免费领养次数已用尽，跳过"
@@ -419,8 +416,10 @@ class _PetDailyRun:
                         return self._finish_adopt(context)
                 else:
                     missed_free_frames += 1
-                if missed_free_frames >= 2 and not self.screen.visible(frame, FREE_ADOPT_BUBBLE):
-                    return True, "未识别到可用的免费领养按钮，跳过"
+                    if missed_free_frames >= 2 and not self.screen.visible(frame, FREE_ADOPT_BUBBLE):
+                        if self._pending_disconnect(frame):
+                            return False, "领养页被其他弹窗遮挡"
+                        return True, "未识别到可用的免费领养按钮，跳过"
             else:
                 missed_free_frames = 0
                 if (not reached_page and entry_clicks < _CLICK_LIMIT
@@ -438,7 +437,8 @@ class _PetDailyRun:
         return False, "未能确认免费领养选项" if reached_page else "未能进入宠物领养界面"
 
     def _finish_adopt(self, context: Context) -> tuple[bool, str]:
-        deadline = time.monotonic() + 18.0
+        last_progress = time.monotonic()
+        deadline = last_progress + 18.0
         result_seen = False
         close_attempts = 0
         next_close = float("-inf")
@@ -447,10 +447,11 @@ class _PetDailyRun:
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._capture()
             if frame is not None:
-                if self._pending_disconnect(frame) or self.screen.visible(frame, FULL):
+                if self.screen.visible(frame, FULL):
                     break
                 result = self._text_result(frame, ADOPT_RESULT, _ADOPT_RESULT_RE)
                 if result:
+                    last_progress = frame.captured_at
                     landing = None
                     if not result_seen:
                         self.awaiting_free_result = False
@@ -473,9 +474,14 @@ class _PetDailyRun:
                     if page is not None and page == landing:
                         return True, "免费领养完成"
                     landing = page
+                    if page is not None:
+                        last_progress = frame.captured_at
                 elif self.screen.visible(frame, ADOPT_PAGE) and self.screen.visible(frame, ADOPT_USED):
                     self.awaiting_free_result = False
                     return True, "免费领养完成"
+                if (frame.captured_at - last_progress >= _NET_MISS_THRESHOLD
+                        and self._pending_disconnect(frame)):
+                    break
             else:
                 landing = None
             time.sleep(_POLL_INTERVAL)
@@ -560,20 +566,21 @@ class _PetDailyRun:
         return False, "未能确认免费照顾按钮"
 
     def _finish_care(self, context):
-        deadline = time.monotonic() + 7.0
+        start = time.monotonic()
+        deadline = start + 7.0
         while time.monotonic() < deadline and not context.tasker.stopping:
             frame = self._capture(check_cost=True)
             if frame is None:
                 time.sleep(_POLL_INTERVAL)
                 continue
-            if self._pending_disconnect(frame):
-                break
             used = self.screen.visible(frame, CARE_MODAL) and self.screen.visible(frame, CARE_USED)
             if used or self._text_result(frame, ADOPT_RESULT, r"照顾成功|好感度(增加|提升)"):
                 self.awaiting_free_result = False
                 if used:
                     _sent(self.screen.dispatch_node(frame, CANCEL))
                 return True, "免费照顾完成"
+            if frame.captured_at - start >= _NET_MISS_THRESHOLD and self._pending_disconnect(frame):
+                break
             time.sleep(_POLL_INTERVAL)
         return False, "未能确认免费照顾结果"
 

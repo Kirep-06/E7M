@@ -142,9 +142,8 @@ class Batch4PipelineTests(unittest.TestCase):
         }})
         cancel, network = self.nodes["Find_NetNavigationPopup"]["recognition"]["param"]["any_of"]
         self.assertEqual(cancel, "Find_ExitGameCancel")
-        self.assertEqual(network["recognition"]["param"]["all_of"],
-                         ["Find_NotExitGamePrompt", "Find_NetPairedButton"])
-        self.assertTrue(self.nodes["Find_NotExitGamePrompt"]["inverse"])
+        self.assertEqual(network, "Find_NetPairedButton")
+        self.assertNotIn("Find_NotExitGamePrompt", self.nodes)
         for name in NETWORK_HANDLERS:
             self.assertNotIn("max_hit", self.nodes[name])
             self.assertEqual(self.nodes[name]["action"], {"type": "Custom", "param": {
@@ -249,9 +248,15 @@ class Batch4PipelineTests(unittest.TestCase):
         for root, entry, run in (("DailyShop", "ClickDailyShopEntry", "DailyShopRun"),
                                  ("DailyShopEnergy", "DailyShopEnergyEntry", "DailyShopEnergyRun")):
             for step in (root, entry):
-                self.assertIn("[JumpBack]CloseExitGameCancel", self.nodes[step]["next"])
-            self.assertIn("Find_NotExitGamePrompt", self.nodes[entry]["recognition"]["param"]["all_of"])
+                edges = self.nodes[step]["next"]
+                self.assertLess(edges.index("[JumpBack]CloseExitGameCancel"),
+                                edges.index(entry if step == root else run))
+            self.assertEqual(self.nodes[entry]["recognition"]["param"], {
+                "all_of": ["HomeFlag", "OCR_DailyHomeShop"], "box_index": 1,
+            })
             self.assertEqual(self.nodes[run]["recognition"]["param"]["all_of"], ["Find_DailyShopPage"])
+        self.assertEqual(self.nodes["Find_DailyShopPage"]["recognition"]["param"]["all_of"],
+                         ["Find_DailyShopBack", "OCR_DailyShopTitle"])
         fallback = self.nodes["DailyShopNavReturnHome"]["action"]["param"]["custom_action_param"]
         self.assertEqual(fallback["max_steps"], 0)
 

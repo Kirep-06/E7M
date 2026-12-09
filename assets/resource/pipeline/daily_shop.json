@@ -17,8 +17,8 @@
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["OCR_DailyHomeShop", "HomeFlag", "Find_NotExitGamePrompt"],
-                "box_index": 0
+                "all_of": ["HomeFlag", "OCR_DailyHomeShop"],
+                "box_index": 1
             }
         },
         "action": {
@@ -45,7 +45,7 @@
     },
     "Find_DailyShopPage": {
         "recognition": {"type": "And", "param": {
-            "all_of": ["Find_DailyShopBack", "OCR_DailyShopTitle", "Find_NotExitGamePrompt"]
+            "all_of": ["Find_DailyShopBack", "OCR_DailyShopTitle"]
         }},
         "action": "DoNothing"
     },

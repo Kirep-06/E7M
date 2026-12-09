@@ -151,10 +151,6 @@
     "OCR_ExitGameCancel": {
         "recognition": {"type": "OCR", "param": {"roi": [675, 615, 255, 150], "expected": "^取消$"}}
     },
-    "Find_NotExitGamePrompt": {
-        "recognition": {"type": "And", "param": {"all_of": ["OCR_ExitGamePrompt"]}},
-        "inverse": true
-    },
     "Find_ExitGameCancel": {
         "recognition": {"type": "And", "param": {
             "all_of": [
@@ -203,9 +199,7 @@
     "Find_NetNavigationPopup": {
         "recognition": {"type": "Or", "param": {"any_of": [
             "Find_ExitGameCancel",
-            {"recognition": {"type": "And", "param": {
-                "all_of": ["Find_NotExitGamePrompt", "Find_NetPairedButton"], "box_index": 1
-            }}}
+            "Find_NetPairedButton"
         ]}}
     },
     "Find_NetBannerLeft": {
