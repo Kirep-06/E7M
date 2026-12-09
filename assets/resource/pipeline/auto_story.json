@@ -251,5 +251,66 @@
             }
         },
         "action": "DoNothing"
+    },
+
+    "OCR_AutoStoryPauseTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [860, 230, 200, 90],
+                "expected": "^暂停$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryPauseResumeBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [840, 710, 240, 85],
+                "expected": "^返回$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStoryPauseResume": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStoryPauseTitle", "OCR_AutoStoryPauseResumeBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryAbortConfirmText": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [470, 420, 980, 120],
+                "expected": "(?:放弃目前为止|放弃当前战斗|重新开始战斗)"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_AutoStoryAbortCancelBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [690, 645, 220, 85],
+                "expected": "^取消$"
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_AutoStoryAbortCancel": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStoryAbortConfirmText", "OCR_AutoStoryAbortCancelBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
     }
 }

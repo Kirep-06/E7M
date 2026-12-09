@@ -467,6 +467,59 @@ class AutoStoryRunnerTests(unittest.TestCase):
 
         self.assertEqual(mock_net.call_count, 2)
 
+    def test_skip_confirm_blocks_skip_btn_and_recovers_from_pause_menu(self):
+        frames = [
+            "target_battle",
+            "team_prepare",
+            "mid_story_confirm",
+            "skip_btn_residual_right_after_confirm",
+            "abort_confirm_popup",
+            "pause_menu",
+            "reward_confirm",
+            "back_to_chapter",
+        ]
+
+        def recognize(node, frame):
+            if frame == "target_battle":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+                if node == "OCR_AutoStoryStageActionBtn":
+                    return hit(box=(1600, 960, 130, 40), text="准备战斗")
+            elif frame == "team_prepare":
+                if node == "OCR_AutoStoryStartMission":
+                    return hit(box=(1659, 972, 129, 45), text="进行任务")
+            elif frame == "mid_story_confirm":
+                if node == "Find_AutoStorySkipConfirm":
+                    return hit(box=(1088, 668, 67, 42), text="确认")
+            elif frame == "skip_btn_residual_right_after_confirm":
+                if node == "OCR_AutoStorySkipBtn":
+                    return hit(box=(1769, 26, 123, 60), text="跳过>")
+            elif frame == "abort_confirm_popup":
+                if node == "Find_AutoStoryAbortCancel":
+                    return hit(box=(763, 668, 72, 41), text="取消")
+            elif frame == "pause_menu":
+                if node == "Find_AutoStoryPauseResume":
+                    return hit(box=(921, 731, 72, 40), text="返回")
+            elif frame == "reward_confirm":
+                if node == "Find_BattleRewardConfirm":
+                    return hit(box=(1650, 960, 120, 40), text="确认")
+            elif frame == "back_to_chapter":
+                if node == "OCR_AutoStoryEpisodeHeader":
+                    return hit(text="Episode 1")
+            return miss()
+
+        clock = FakeClock()
+        ctx = FakeContext(frames, recognize)
+        runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
+        with mock.patch.object(mod, "_recover_network", return_value="ok"):
+            ok = runner.run()
+
+        self.assertTrue(ok)
+        clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
+        self.assertNotIn((1830, 56), clicks)  # 跳过确认后 1.8s 内不误点右上角
+        self.assertIn((799, 688), clicks)     # 退出/重开确认弹窗点取消
+        self.assertIn((957, 751), clicks)     # 暂停菜单点返回恢复战斗
+
 
 if __name__ == "__main__":
     unittest.main()
