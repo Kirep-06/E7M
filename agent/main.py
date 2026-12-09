@@ -104,6 +104,7 @@ from agent.actions import labyrinth_shop_action
 from agent.actions import world_boss_action
 from agent.actions import arena_pvp_action
 from agent.actions import auto_story_action
+from agent.actions import abyss_action
 from agent.core import telemetry
 
 

@@ -552,26 +552,27 @@ class AutoStoryRunner:
             self.auto_battle.interrupt()
             return None
 
-        # 误触暂停菜单或放弃/重新开始战斗确认框 -> 立即点取消/返回恢复战斗
-        abort_cancel = _find_box(self.context, "Find_AutoStoryAbortCancel", image)
-        if abort_cancel is not None:
-            self.auto_battle.interrupt()
-            if self._can_click("abort_cancel", 0.6):
-                _click_box_center(self.context, abort_cancel)
-                self._mark_clicked("abort_cancel")
-                self.last_known_at = self.clock()
-                print("[AutoStory] 检测到退出/重开战斗确认弹窗，点击取消")
-            return None
+        # 误触暂停菜单或放弃/重新开始战斗确认框 -> 仅在连续失配 >= 1.0s 后抽查，降低正常过渡帧 OCR 开销
+        if now - self.last_known_at >= 1.0:
+            abort_cancel = _find_box(self.context, "Find_AutoStoryAbortCancel", image)
+            if abort_cancel is not None:
+                self.auto_battle.interrupt()
+                if self._can_click("abort_cancel", 0.6):
+                    _click_box_center(self.context, abort_cancel)
+                    self._mark_clicked("abort_cancel")
+                    self.last_known_at = self.clock()
+                    print("[AutoStory] 检测到退出/重开战斗确认弹窗，点击取消")
+                return None
 
-        pause_resume = _find_box(self.context, "Find_AutoStoryPauseResume", image)
-        if pause_resume is not None:
-            self.auto_battle.interrupt()
-            if self._can_click("pause_resume", 0.6):
-                _click_box_center(self.context, pause_resume)
-                self._mark_clicked("pause_resume")
-                self.last_known_at = self.clock()
-                print("[AutoStory] 检测到战斗暂停菜单，点击返回恢复战斗")
-            return None
+            pause_resume = _find_box(self.context, "Find_AutoStoryPauseResume", image)
+            if pause_resume is not None:
+                self.auto_battle.interrupt()
+                if self._can_click("pause_resume", 0.6):
+                    _click_box_center(self.context, pause_resume)
+                    self._mark_clicked("pause_resume")
+                    self.last_known_at = self.clock()
+                    print("[AutoStory] 检测到战斗暂停菜单，点击返回恢复战斗")
+                return None
 
         # 战前 / 战中 / 战后穿插剧情（跳过确认后 1.8s 冷却期内不点右上角，防误触暂停图标）
         if now >= self.skip_btn_block_until:
