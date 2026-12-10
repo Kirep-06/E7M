@@ -120,6 +120,7 @@
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
+            "[JumpBack]CloseWebBannerPopup",
             "ConfirmHomeSettled",
             "WaitStartTitle",
             "WaitAgreement",
@@ -143,6 +144,7 @@
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
+            "[JumpBack]CloseWebBannerPopup",
             "ConfirmHomeSettled",
             "WaitStartTitle",
             "WaitAgreement"
@@ -221,6 +223,7 @@
             "CheckFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
+            "[JumpBack]CloseWebBannerPopup",
             "ConfirmHomeSettled",
             "WaitStartTitle",
             "WaitAgreement"
@@ -361,11 +364,55 @@
         "post_delay": 500,
         "max_hit": 5
     },
+
+    // 关闭登录后的全屏活动宣传 WebView 弹窗（无「最新消息」标题，右上角为圆形 ×、右下角带「1天内不再查看」）：
+    // 先以极窄 ROI 纯图标模板短路（正常大厅零 OCR 开销），命中后再用右下角极窄 OCR 复核防误触。
+    "Find_WebBannerClose": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [1780, 20, 140, 140],
+                "template": ["login/WebBannerClose.png"],
+                "threshold": 0.78
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_WebBannerNoShow": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1500, 940, 380, 120],
+                "expected": ["不再查看", "不再显示"]
+            }
+        },
+        "action": "DoNothing"
+    },
+    "CloseWebBannerPopup": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_WebBannerClose",
+                    "OCR_WebBannerNoShow"
+                ],
+                "box_index": 0
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "post_delay": 500,
+        "max_hit": 5
+    },
     "Find_StartupLobbyUncovered": {
         "recognition": {
             "type": "Or",
             "param": {
-                "any_of": ["OCR_ExitGamePrompt", "WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
+                "any_of": ["OCR_ExitGamePrompt", "WaitAnnouncement", "CheckFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose", "CloseWebBannerPopup",
                            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect"]
             }
         },
@@ -385,6 +432,7 @@
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
+            "[JumpBack]CloseWebBannerPopup",
             "ConfirmHomeSettled",
             "WaitHomeQuickTick",
             "WaitHomeAfterLogin"
@@ -421,6 +469,7 @@
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
+            "[JumpBack]CloseWebBannerPopup",
             "ConfirmHomeSettled",
             "RetryStartTitle",
             "RetryAgreement"
@@ -448,6 +497,7 @@
             "[JumpBack]CloseFriendPoints",
             "[JumpBack]CloseCheckinReward",
             "[JumpBack]CloseLobbyClickClose",
+            "[JumpBack]CloseWebBannerPopup",
             "HomeFlag"
         ],
         "on_error": ["StartupHomeFailed"]
