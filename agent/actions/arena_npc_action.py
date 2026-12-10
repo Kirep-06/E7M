@@ -341,7 +341,15 @@ class ArenaCore(CustomAction):
         return "deferred"
 
     def _one_fight(self):
-        return self._business_window(self._poll_fight, "failed")
+        result = self._business_window(self._poll_fight, "failed")
+        if result == "failed":
+            print(
+                f"[Arena] 单场等待失败 awaiting={getattr(self, 'awaiting', None)} "
+                f"disconnected={getattr(self, 'disconnected', False)} "
+                f"bought={getattr(self, '_bought', False)} "
+                f"buy_attempts={getattr(self, '_buy_attempts', 0)}"
+            )
+        return result
 
     def _poll_fight(self):
         # 每次真正进入战斗或新出现扫荡结算，才认领本场。列表回显不能作为扣旗凭证。

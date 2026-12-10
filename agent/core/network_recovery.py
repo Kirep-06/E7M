@@ -360,6 +360,11 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
             kind, delay = "banner", 0
         observation = None if passive or image is None else observe_network(
             context, image, blocked=False, full_body=body_frames > 0, check_title=True)
+    if not context.tasker.stopping:
+        print(
+            f"[Network] 恢复失败 kind={kind} passive={passive} "
+            f"passive_left={passive_left:.1f}s clicks={clicks} body_frames={body_frames}"
+        )
     return finish(RecoveryStatus.STOPPED if context.tasker.stopping else RecoveryStatus.FAILED)
 
 
