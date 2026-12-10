@@ -6,7 +6,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from agent.core.weak_net import ActionOutcome, Frame, Session
+from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryStatus
 
 
 KEY_BACK = 4  # Android 返回键 keyevent
@@ -43,18 +43,6 @@ def _screencap(context: Context):
     return job.get() if job.succeeded else None
 
 
-def _find_and_click(context: Context, node_name: str, image) -> bool:
-    """识别并点击匹配区域的中心。"""
-    result = context.run_recognition(node_name, image)
-    if result and result.hit and result.box is not None:
-        box = result.box
-        cx = box[0] + box[2] // 2
-        cy = box[1] + box[3] // 2
-        _checked_click(context, cx, cy)
-        return True
-    return False
-
-
 def _ocr_int(context: Context, node_name: str, image) -> int | None:
     """运行 OCR 节点，提取首个整数。"""
     result = context.run_recognition(node_name, image)
@@ -86,44 +74,50 @@ class _ControllerActionFailed(RuntimeError):
     """控制器未确认完成动作。"""
 
 
-def _checked_click(context: Context, x: int, y: int):
-    session = Session(context)
-    frame = Frame(None, time.monotonic(), session.generation)
-    if not session.click(frame, x, y):
-        raise _ControllerActionFailed("控制器点击失败或任务已停止")
-    return True
-
-
 def _check_visible(context: Context, node_name: str, image) -> bool:
     """检查识别节点是否命中。"""
     result = context.run_recognition(node_name, image)
     return result is not None and result.hit
 
 
-def safe_return_home(context: Context, *, max_steps=6, step_wait=0.45, blocked_nodes=()) -> bool:
-    """仅用返回键尝试回到主页，最多按键 max_steps 次。"""
+def safe_return_home(context: Context, *, max_steps=6, step_wait=0.45, blocked_nodes=(), net=None) -> bool:
+    """通过共享守卫处理遮挡，最多按返回键 max_steps 次。"""
+    from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+
     try:
-        for step in range(max_steps + 1):
-            if context.tasker.stopping:
+        screen = FrameSession(context, _ControllerActionFailed, net=net)
+        step = 0
+        while not context.tasker.stopping:
+            frame = screen.capture()
+            if frame.image is None or context.tasker.stopping:
                 return False
-            image = _screencap(context)
-            if image is None:
-                return False
-            if _check_visible(context, "HomeFlag", image):
+            if frame.blocked:
+                if step == max_steps:
+                    return False
+                status = screen.recover_blocked(frame)
+                if status is RecoveryStatus.RETURNED_HOME:
+                    return True
+                continue
+            if screen.visible(frame, "HomeFlag"):
                 return True
-            if any(_check_visible(context, node, image) for node in blocked_nodes):
+            if any(screen.visible(frame, node) for node in blocked_nodes):
                 return False
             if step == max_steps or context.tasker.stopping:
                 return False
-            cancel_box = _find_box(context, "Find_ExitGameCancel", image)
+            try:
+                if screen.recover(frame, screen.net.check_or_raise, blocked=False,
+                                  force=True, full_body=True, check_title=True):
+                    continue
+            except _NeedReenterHome:
+                return True
+            cancel_box = screen.find_box(frame, "Find_ExitGameCancel")
             if context.tasker.stopping:
                 return False
             if cancel_box is not None:
-                x, y, w, h = cancel_box
-                if not context.tasker.controller.post_click(x + w // 2, y + h // 2).wait().succeeded:
-                    return False
-            elif not context.tasker.controller.post_click_key(KEY_BACK).wait().succeeded:
-                return False
+                screen.click_box(frame, cancel_box)
+            else:
+                screen.key(frame, "post_click_key", KEY_BACK)
+            step += 1
             deadline = time.monotonic() + step_wait
             while True:
                 if context.tasker.stopping:
@@ -132,6 +126,9 @@ def safe_return_home(context: Context, *, max_steps=6, step_wait=0.45, blocked_n
                 if remaining <= 0:
                     break
                 time.sleep(min(0.05, remaining))
+    except _NetRecoveryFailed as error:
+        print(f"[Network] 返回大厅中断，{error}")
+        return False
     except Exception:
         return False
     return False

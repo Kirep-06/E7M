@@ -140,8 +140,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         self.assertEqual(runner.completed_stages, 1)
@@ -209,8 +208,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         self.assertEqual(runner.completed_stages, 1)
@@ -238,7 +236,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
                 clock = FakeClock()
                 ctx = FakeContext(frames, recognize)
                 runner = mod.AutoStoryRunner(ctx, max_stages=0, clock=clock, sleep=clock.sleep)
-                with mock.patch.object(mod, "_recover_network", return_value="ok"), mock.patch.object(
+                with mock.patch.object(
                     mod, "safe_return_home"
                 ) as mock_return_home:
                     self.assertFalse(runner.run())
@@ -269,8 +267,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
             clock=clock,
             sleep=clock.sleep,
         )
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         self.assertIn(("touch_down", mod.LONG_PRESS_X, mod.LONG_PRESS_Y), ctx.controller.events)
@@ -310,8 +307,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
@@ -357,8 +353,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
@@ -397,7 +392,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=True, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"), mock.patch.object(
+        with mock.patch.object(
             mod, "safe_return_home", return_value=True
         ) as mock_return_home:
             ok = runner.run()
@@ -444,28 +439,12 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]
         self.assertEqual(clicks[0], (1747, 49))  # 优先点击跳过教学，而不是穿透点准备战斗
 
-    def test_network_recovery_probe_has_cooldown(self):
-        clock = FakeClock(start=0.0)
-        ctx = FakeContext(["unknown"], lambda node, frame: miss())
-        runner = mod.AutoStoryRunner(ctx, max_stages=0, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok") as mock_net:
-            clock.now = 2.0
-            runner._try_network_recovery("unknown")
-            clock.now = 3.0
-            runner._try_network_recovery("unknown")
-            clock.now = 5.4
-            runner._try_network_recovery("unknown")
-            clock.now = 5.6
-            runner._try_network_recovery("unknown")
-
-        self.assertEqual(mock_net.call_count, 2)
 
     def test_skip_confirm_blocks_skip_btn_and_recovers_from_pause_menu(self):
         frames = [
@@ -513,8 +492,7 @@ class AutoStoryRunnerTests(unittest.TestCase):
         clock = FakeClock()
         ctx = FakeContext(frames, recognize)
         runner = mod.AutoStoryRunner(ctx, max_stages=1, back_to_home=False, clock=clock, sleep=clock.sleep)
-        with mock.patch.object(mod, "_recover_network", return_value="ok"):
-            ok = runner.run()
+        ok = runner.run()
 
         self.assertTrue(ok)
         clicks = [(e[1], e[2]) for e in ctx.controller.events if e[0] == "click"]

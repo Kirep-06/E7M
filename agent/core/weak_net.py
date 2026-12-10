@@ -190,6 +190,7 @@ class Frame:
     generation: int
     seq: int = 0
     blocked: bool = False
+    input_epoch: int = 0
 
 
 class Session:
@@ -197,8 +198,8 @@ class Session:
         self.context = context
         self.clock = _monotonic if clock is None else clock
         if net is None:
-            from agent.core.network_recovery import _NetGuard
-            net = _NetGuard(clock=self.clock)
+            from agent.core.network_recovery import task_recovery_guard
+            net = task_recovery_guard(context, clock=self.clock)
         self.net = net
         self.expected_node = None
         self.paused = 0.0
@@ -206,11 +207,11 @@ class Session:
         self.generation = 0
         self._seq = 0
 
-    def _new_frame(self, image):
+    def _new_frame(self, image, *, classify=True):
         self._seq += 1
         captured_at = self.clock()
-        blocked = self.net.classify(self.context, image)
-        return Frame(image, captured_at, self.generation, self._seq, blocked)
+        blocked = classify and self.net.classify(self.context, image)
+        return Frame(image, captured_at, self.generation, self._seq, blocked, self.net.input_epoch)
 
     def invalidate(self):
         self.generation += 1
@@ -224,7 +225,8 @@ class Session:
     def _act(self, frame, method, *args):
         if frame.blocked:
             raise FrameBlocked()
-        if self.context.tasker.stopping or frame.generation != self.generation:
+        if (self.context.tasker.stopping or frame.generation != self.generation
+                or not self.net.input_allowed(frame.input_epoch)):
             return False
         return self._post(method, *args)
 
@@ -369,6 +371,15 @@ class FrameSession(Session):
         self._results.clear()
         super().invalidate()
 
+    @property
+    def current_frame(self):
+        return self._frame
+
+    def adopt(self, image, *, classify=True):
+        self._results.clear()
+        self._frame = self._new_frame(image, classify=classify)
+        return self._frame
+
     def capture(self):
         self._results.clear()
         self._frame = None
@@ -385,6 +396,8 @@ class FrameSession(Session):
         return frame
 
     def recover_blocked(self, frame, expected_node=None):
+        if not self.is_current(frame):
+            raise _blocked_error(self._action_error)
         try:
             return self.net.resolve_blocked(self.context, frame.image, expected_node)
         finally:
@@ -443,7 +456,12 @@ class FrameSession(Session):
 
     def is_current(self, frame):
         return (frame is not None and frame is self._frame
-                and frame.generation == self.generation and frame.image is not None)
+                and frame.generation == self.generation and frame.image is not None
+                and frame.input_epoch == self.net.input_epoch)
+
+    def accepts_input(self, frame):
+        return (self.is_current(frame) and not frame.blocked and not self.context.tasker.stopping
+                and self.net.input_allowed(frame.input_epoch))
 
     def frame_age(self, frame):
         return self.clock() - frame.captured_at
@@ -467,7 +485,7 @@ class FrameSession(Session):
     def _dispatch(self, frame, method, *args):
         if frame.blocked:
             raise _blocked_error(self._action_error)
-        if not self.is_current(frame) or self.context.tasker.stopping:
+        if not self.accepts_input(frame):
             return ActionOutcome.DEFERRED
         try:
             if self._post(method, *args):

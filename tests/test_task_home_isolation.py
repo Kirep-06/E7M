@@ -159,7 +159,7 @@ class TaskHomeIsolationTests(unittest.TestCase):
             patch("builtins.print"),
         ):
             self.assertFalse(boss.run(self.context, self.argv))
-        recover.assert_called_once_with(self.context, blocked_nodes=("NetWaitBanner",))
+        recover.assert_called_once_with(self.context)
 
     def test_sanctuary_navigation_failure_attempts_recovery(self):
         sanctuary = _SanctuaryRun()

@@ -104,7 +104,7 @@ class ArenaCore(CustomAction):
         if isinstance(interval, (int, float)) and self.screen.deadline is not None:
             delay = interval
             interval = lambda: max(0.0, min(delay, self.screen.deadline - self.screen.clock()))
-        yield from self.screen.poll_frames(timeout, interval)
+        yield from self.screen.poll_frames(timeout, interval, can_recover=lambda: self.awaiting is None)
 
     def _visible(self, frame, node):
         return self.screen.visible(frame, node)

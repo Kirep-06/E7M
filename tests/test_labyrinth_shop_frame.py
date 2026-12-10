@@ -7,8 +7,7 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agent.core.network_recovery import NET_OK
-from agent.core.weak_net import ActionOutcome, FrameSession
+from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryStatus
 from agent.domains.labyrinth_shop import navigation, purchase, runner
 from agent.domains.labyrinth_shop.frame import Frame
 from agent.domains.labyrinth_shop.runner import LabyrinthShopRun
@@ -147,7 +146,7 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         f.screen.context.tasker.stopping = False
         with (
             patch.object(runner.time, 'monotonic', side_effect=[102, 103, 110, 118, 120]),
-            patch.object(shop.net_guard, 'check', return_value=NET_OK) as recover,
+            patch.object(shop.net_guard, 'check', return_value=RecoveryStatus.OK) as recover,
         ):
             for _ in range(5):
                 self.assertIsNone(shop._handle_network_popup(f))
