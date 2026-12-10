@@ -110,12 +110,19 @@ class _ShopRefresh:
                 return result
             recovered, reentered = self._recover(screen, state, last)
         if recovered is None:
-            if (last is not None and not last.blocked
-                    and self._shop_clear(screen, state, last)
-                    and not screen.visible(last, _REFRESH_CONFIRM)
-                    and shelf.still and shelf.last_light >= shelf.light * 0.65
-                    and self._stones(screen.context, last.image) == before - _STONE_COST):
-                return self._refresh_paid(state, last, "天空石已扣 3")
+            clear_last = last is not None and not last.blocked and self._shop_clear(screen, state, last)
+            confirm_last = last is not None and screen.visible(last, _REFRESH_CONFIRM)
+            stones_last = None
+            if (clear_last and not confirm_last
+                    and shelf.still and shelf.last_light >= shelf.light * 0.65):
+                stones_last = self._stones(screen.context, last.image)
+                if stones_last == before - _STONE_COST:
+                    return self._refresh_paid(state, last, "天空石已扣 3")
+            print(
+                f"[SecretShop] 刷新诊断 clear={clear_last} confirm={confirm_last} "
+                f"still={shelf.still} trans={shelf.transition} "
+                f"light={shelf.last_light:.1f}/{shelf.light:.1f} stones={stones_last}/{before}"
+            )
             self._resolve(state, OperationStatus.UNCERTAIN, "刷新结果无法确认")
         self._sync_gold(screen, state, recovered)
         return self._reconcile_refresh(

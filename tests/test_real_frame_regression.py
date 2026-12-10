@@ -1,0 +1,184 @@
+import io
+import json
+import re
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
+
+import cv2
+import jsonc
+import numpy as np
+
+from agent.actions import arena_npc_action
+from agent.core import network_recovery
+from agent.core.weak_net import Frame, RecoveryStatus
+from agent.domains.secret_shop.refresh import _RefreshShelf
+from agent.domains.secret_shop.shelf import _buy_panel, _shelf
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests" / "fixtures" / "real_frames"
+PIPELINE_DIR = ROOT / "assets" / "resource" / "pipeline"
+IMAGE_DIR = ROOT / "assets" / "resource" / "image"
+
+
+def _load_fixture(name):
+    path = FIXTURES / name
+    img = cv2.imread(str(path))
+    if img is None:
+        raise AssertionError(f"无法读取真机回归样本: {path}")
+    return img
+
+
+def _load_pipeline(name):
+    return jsonc.loads((PIPELINE_DIR / name).read_text(encoding="utf-8"))
+
+
+def _color_match_count(img, node_cfg):
+    param = node_cfg["recognition"]["param"]
+    x, y, w, h = param["roi"]
+    crop = img[y:y + h, x:x + w]
+    method = param.get("method", 4)
+    if method == 40:
+        converted = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    elif method == 4:
+        converted = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+    else:
+        raise AssertionError(f"暂未覆盖的 ColorMatch method={method}")
+    lower = np.array(param["lower"], dtype=np.uint8)
+    upper = np.array(param["upper"], dtype=np.uint8)
+    mask = cv2.inRange(converted, lower, upper)
+    return int(np.count_nonzero(mask)), int(param["count"])
+
+
+def _template_match_score(img, node_cfg):
+    param = node_cfg["recognition"]["param"]
+    x, y, w, h = param["roi"]
+    crop = img[y:y + h, x:x + w]
+    best = 0.0
+    for rel in param["template"]:
+        tpl = cv2.imread(str(IMAGE_DIR / rel))
+        if tpl is None:
+            raise AssertionError(f"模板缺失: {rel}")
+        res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
+        best = max(best, float(res.max()))
+    return best, float(param.get("threshold", 0.7))
+
+
+class RealFrameRegressionTests(unittest.TestCase):
+    def test_secret_shop_sparse_normal_shelf_passes_buy_panel_and_blocks_dim_masks(self):
+        real_shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        light = _buy_panel(real_shop)
+        self.assertGreaterEqual(light, 80.0)
+
+        # 模拟上一轮更亮/更满货架，真实短价格留黑新货架仍应通过 0.85 稳态门槛。
+        brighter_prev = np.clip(real_shop.astype(np.float32) * 1.08, 0, 255).astype(np.uint8)
+        old_shelf = _shelf(brighter_prev)
+        shelf = _RefreshShelf(old_shelf, old_shelf, panel_light=_buy_panel(brighter_prev))
+
+        # 经过空载暗帧后回到真实新货架，必须能判稳并完成跳变确认。
+        blank_mask = np.clip(real_shop.astype(np.float32) * 0.25, 0, 255).astype(np.uint8)
+        stable_blank, jumped_blank = shelf.observe(blank_mask)
+        self.assertFalse(stable_blank)
+        self.assertFalse(jumped_blank)
+
+        # 半透明加载遮罩（0.55x 压暗）必须被拦截，不得误判停稳。
+        dim_mask = np.clip(real_shop.astype(np.float32) * 0.55, 0, 255).astype(np.uint8)
+        shelf.observe(dim_mask)
+        stable_dim, _ = shelf.observe(dim_mask)
+        self.assertFalse(stable_dim)
+
+        # 切回真实无遮挡新货架（平移模拟不同商品）连读两帧即可判稳跳变。
+        shifted_fresh = np.roll(real_shop, 120, axis=0)
+        shelf.observe(shifted_fresh)
+        stable_fresh, jumped_fresh = shelf.observe(shifted_fresh)
+        self.assertTrue(stable_fresh)
+        self.assertTrue(jumped_fresh)
+
+    def test_net_banner_tint_matches_real_banner_and_rejects_normal_screens(self):
+        net_cfg = _load_pipeline("common_network.json")
+        banner = _load_fixture("net_banner_click_retry.jpg")
+        home = _load_fixture("arena_home_clean.jpg")
+        shop = _load_fixture("secret_shop_sparse_normal.jpg")
+
+        for node_name in ("Find_NetBannerLeft", "Find_NetBannerRight"):
+            cnt_banner, need = _color_match_count(banner, net_cfg[node_name])
+            self.assertGreaterEqual(cnt_banner, need, f"{node_name} 应在真实断网横幅图命中")
+
+            cnt_home, _ = _color_match_count(home, net_cfg[node_name])
+            self.assertLess(cnt_home, need, f"{node_name} 不应在大厅图误命中")
+
+            cnt_shop, _ = _color_match_count(shop, net_cfg[node_name])
+            self.assertLess(cnt_shop, need, f"{node_name} 不应在秘密商店图误命中")
+
+        # 横幅重试按钮正则严禁匹配通用「确认/确定/关闭/取消」，防止误点退出弹窗。
+        patterns = net_cfg["OCR_NetBannerRetryBtn"]["recognition"]["param"]["expected"]
+        self.assertTrue(any(re.search(p, "点击重试") for p in patterns))
+        self.assertTrue(any(re.search(p, "重新连接") for p in patterns))
+        for forbidden in ("确认", "确定", "关闭", "取消"):
+            self.assertFalse(any(re.search(p, forbidden) for p in patterns), f"禁止匹配 {forbidden}")
+
+    def test_home_bright_passes_clean_home_and_blocks_dim_overlay(self):
+        startup_cfg = _load_pipeline("startup.json")
+        home = _load_fixture("arena_home_clean.jpg")
+        banner = _load_fixture("net_banner_click_retry.jpg")
+
+        cnt_home, need = _color_match_count(home, startup_cfg["Find_HomeBright"])
+        self.assertGreaterEqual(cnt_home, need)
+
+        dim_home = np.clip(home.astype(np.float32) * 0.45, 0, 255).astype(np.uint8)
+        cnt_dim, _ = _color_match_count(dim_home, startup_cfg["Find_HomeBright"])
+        self.assertLess(cnt_dim, need)
+
+        cnt_banner, _ = _color_match_count(banner, startup_cfg["Find_HomeBright"])
+        self.assertLess(cnt_banner, need)
+
+    def test_key_templates_match_real_screens_without_cross_hit(self):
+        shop_cfg = _load_pipeline("secret_shop.json")
+        arena_cfg = _load_pipeline("arena.json")
+        shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        home = _load_fixture("arena_home_clean.jpg")
+        prep = _load_fixture("side_story_quick_battle_prep.jpg")
+
+        score_refresh, thr_refresh = _template_match_score(shop, shop_cfg["Find_ShopRefreshBtn"])
+        self.assertGreaterEqual(score_refresh, thr_refresh)
+        score_refresh_home, _ = _template_match_score(home, shop_cfg["Find_ShopRefreshBtn"])
+        self.assertLess(score_refresh_home, thr_refresh)
+
+        score_arena, thr_arena = _template_match_score(home, arena_cfg["Find_ArenaIcon"])
+        self.assertGreaterEqual(score_arena, thr_arena)
+        score_arena_prep, _ = _template_match_score(prep, arena_cfg["Find_ArenaIcon"])
+        self.assertLess(score_arena_prep, thr_arena)
+
+    def test_timeout_diagnostic_logs_emitted_on_failure(self):
+        # 1. 弱网恢复失败打印结构化诊断行
+        ctx = MagicMock()
+        ctx.tasker.stopping = False
+        clock_vals = iter([0.0, 0.0, 22.0, 22.0])
+        buf = io.StringIO()
+        with patch.object(network_recovery, "observe_network", return_value=None), \
+                patch.object(network_recovery, "_screencap", return_value=np.zeros((10, 10, 3), dtype=np.uint8)), \
+                redirect_stdout(buf):
+            res = network_recovery.recover_episode(
+                ctx, np.zeros((10, 10, 3), dtype=np.uint8),
+                clock=lambda: next(clock_vals, 22.0), blocked=True,
+            )
+        self.assertEqual(res.status, RecoveryStatus.FAILED)
+        self.assertIn("[Network] 恢复失败", buf.getvalue())
+
+        # 2. 竞技场单场等待失败打印结构化诊断行
+        core = arena_npc_action.ArenaCore()
+        core.awaiting = "出战"
+        core.disconnected = False
+        core._bought = False
+        core._buy_attempts = 0
+        core._business_window = Mock(return_value="failed")
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            self.assertEqual(core._one_fight(), "failed")
+        self.assertIn("[Arena] 单场等待失败 awaiting=出战", buf2.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
