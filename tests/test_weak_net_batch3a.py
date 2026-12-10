@@ -856,6 +856,21 @@ class BattleWeakNetworkTests(unittest.TestCase):
             preparation.prepare()
         self.assertEqual(self.controller.post_click.call_args_list, [call(15, 5)])
 
+    def test_side_story_reuses_validated_launch_frame_and_rechecks_new_stage(self):
+        session = SideStorySession(self.context)
+        preparation = SideStoryPreparation(session, "current", BattleOptions(1, "none", True))
+        self.image = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": True,
+        }
+        with patch.object(preparation, "_preparation_target", wraps=preparation._preparation_target) as target:
+            frame = preparation.prepare()
+            self.assertIsNotNone(preparation.validate_launch(frame))
+            target.assert_called_once_with(frame)
+        self.image = dict(self.image, OCR_SideStoryStageTitle="2-2. 另一个关卡")
+        with self.assertRaisesRegex(BattleError, "与已锁定关卡不一致"):
+            preparation.validate_launch(session.frame())
+
     def test_side_story_skips_mid_and_post_battle_story_without_hot_path_ocr(self):
         ready = {
             "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "Episode 1队",
@@ -922,6 +937,27 @@ class BattleWeakNetworkTests(unittest.TestCase):
             [(25, 5), (35, 5)],
         )
         self.controller.post_click_key.assert_not_called()
+
+    def test_side_story_battle_skip_confirm_blocks_right_corner_for_1_8_seconds(self):
+        session = SideStorySession(self.context)
+        prompt = {"OCR_SideStorySkipPrompt": True, "OCR_SideStorySkipConfirm": (30, 0, 10, 10)}
+        skip = {"OCR_SideStorySkip": (20, 0, 10, 10)}
+        self.image = prompt
+        self.transitions[(35, 5)] = (skip, True)
+        self.transitions[(25, 5)] = (skip, True)
+        session.advance_transition(session.frame(), "OCR_SideStorySkipConfirm")
+
+        self.advance(1.7)
+        frame = session.frame()
+        self.assertIsNone(session.transition_button(frame, launched=True, allow_prepare=True))
+        session.advance_transition(frame, "OCR_SideStorySkip")
+        self.controller.post_click.assert_called_once_with(35, 5)
+
+        self.advance(0.11)
+        frame = session.frame()
+        self.assertEqual(session.transition_button(frame, launched=True, allow_prepare=True), "OCR_SideStorySkip")
+        session.advance_transition(frame, "OCR_SideStorySkip")
+        self.assertEqual(self.controller.post_click.call_args_list, [call(35, 5), call(25, 5)])
 
     def test_side_story_skips_multiple_consecutive_story_segments(self):
         ready = {

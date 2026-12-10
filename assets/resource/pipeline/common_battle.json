@@ -59,6 +59,154 @@
         "action": "DoNothing"
     },
 
+    // 剧情识别及旧节点名兼容入口。
+    "OCR_StoryHomeAdventure": {
+        "recognition": {"type": "OCR", "param": {"roi": [1560, 180, 350, 200], "expected": "^(?:Episode|冒险)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStoryHomeAdventure": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_StoryHomeAdventure"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_StorySelectTeam": {
+        "recognition": {"type": "OCR", "param": {"roi": [1400, 915, 480, 145], "expected": "^选择队伍$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStorySelectTeam": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_StorySelectTeam"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStorySkipBtn": {
+        "recognition": {"type": "OCR", "param": {"roi": [1590, 0, 325, 155], "expected": "(?:跳过教学|^跳过|^(?i:SKIP)$)"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStorySkip": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_AutoStorySkipBtn"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_StorySkipPrompt": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [485, 265, 950, 350],
+                "expected": "(?:是否|确定|确认|要)\\s*(?:要)?跳过(?:当前|本段)?(?:剧情|故事|对话)"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStorySkipPrompt": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_StorySkipPrompt"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStorySkipConfirm": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [900, 550, 475, 245], "expected": "^(?:确定|确认|跳过(?:剧情|故事|对话)?)$"}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStoryResultBanner": {
+        "recognition": {"type": "OCR", "param": {"roi": [600, 550, 720, 160], "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|DEFEAT|胜利|失败)$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStoryStageMission": {
+        "recognition": {"type": "OCR", "param": {"roi": [260, 760, 1400, 160], "expected": "^关卡任务$"}},
+        "action": "DoNothing"
+    },
+
+    "OCR_SideStoryClearBanner": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "OCR_SideStoryResultBanner",
+                    "OCR_SideStoryStageMission"
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStoryHomeEpisode": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_StoryHomeAdventure"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStorySupporterTitle": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [320, 110, 330, 80],
+                "expected": "^选择辅助英雄$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStorySelectTeamBtn": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_StorySelectTeam"]}},
+        "action": "DoNothing"
+    },
+
+    "Find_AutoStorySelectTeam": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStorySupporterTitle", "OCR_AutoStorySelectTeamBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStorySkipConfirmTitle": {
+        "recognition": {"type": "Or", "param": {"any_of": ["OCR_StorySkipPrompt"]}},
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStorySkipConfirmBtn": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1020, 650, 210, 80],
+                "expected": "^确认$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "Find_AutoStorySkipConfirm": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["OCR_AutoStorySkipConfirmTitle", "OCR_AutoStorySkipConfirmBtn"],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_AutoStoryClearBanner": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [720, 610, 480, 120],
+                "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|胜利)$"
+            }
+        },
+        "action": "DoNothing"
+    },
+
     "OCR_BattleClearBanner": {
         "recognition": {"type": "OCR", "param": {"roi": [600, 300, 720, 260], "expected": "^(CLEAR|VICTORY|DEFEAT|胜利|失败)$"}},
         "action": "DoNothing"
@@ -141,6 +289,14 @@
 
     "Find_BattleRewardConfirm": {
         "recognition": {
+            "type": "TemplateMatch",
+            "param": {"roi": [1550, 920, 320, 130], "template": ["arena/auto_battle_done_confirm.png"], "threshold": 0.85}
+        },
+        "action": "DoNothing"
+    },
+
+    "OCR_BattleRewardConfirm": {
+        "recognition": {
             "type": "And",
             "param": {"all_of": ["OCR_BattleResultTitle", "OCR_BattleResultConfirm"], "box_index": 1}
         },
@@ -148,7 +304,7 @@
     },
 
     "OCR_BattleSettlement": {
-        "recognition": {"type": "Or", "param": {"any_of": ["OCR_BattleRetry", "OCR_BattleGoLobby", "Find_BattleRewardConfirm"]}},
+        "recognition": {"type": "Or", "param": {"any_of": ["Find_BattleRewardConfirm", "OCR_BattleRetry", "OCR_BattleGoLobby", "OCR_BattleRewardConfirm"]}},
         "action": "DoNothing"
     },
 

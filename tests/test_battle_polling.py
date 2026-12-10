@@ -15,7 +15,7 @@ from agent.actions.side_story_action import SideStorySession
 
 
 PIPELINE = Path(__file__).resolve().parents[1] / "assets/resource/pipeline"
-BATTLE_RESOURCES = ("common_battle", "hunt", "altar", "rift", "side_story")
+BATTLE_RESOURCES = ("common_battle", "hunt", "altar", "rift", "side_story", "auto_story")
 
 
 class BattlePollingTests(unittest.TestCase):
@@ -42,6 +42,17 @@ class BattlePollingTests(unittest.TestCase):
                     inspect(config)
         startup = jsonc.loads((PIPELINE / "startup.json").read_text(encoding="utf-8"))
         inspect(startup["HomeFlag_OCR"])
+
+    def test_battle_pipeline_keeps_shared_story_nodes_and_templates(self):
+        common = jsonc.loads((PIPELINE / "common_battle.json").read_text(encoding="utf-8"))
+        for name in ("side_story", "auto_story"):
+            story = jsonc.loads((PIPELINE / f"{name}.json").read_text(encoding="utf-8"))
+            self.assertFalse(story.keys() & common.keys())
+        for node in ("OCR_SideStorySelectTeam", "Find_AutoStorySelectTeam", "OCR_SideStorySkipPrompt",
+                     "Find_AutoStorySkipConfirm", "OCR_SideStoryClearBanner", "OCR_AutoStoryClearBanner"):
+            self.assertIn(node, common)
+        for node in ("Find_BattleRewardConfirm", "Find_BattleLeaveArrow"):
+            self.assertEqual(common[node]["recognition"]["type"], "TemplateMatch")
 
     def test_ocr_budget_across_round(self):
         self.check_round_budget(stable_only=False)
@@ -277,6 +288,67 @@ class BattlePollingTests(unittest.TestCase):
         self.assertFalse(any(c.args[1] is fade for c in checks))
         self.assertFalse(any(c.args[0] == "OCR_BattleResultTitle" for c in checks))
 
+    def test_side_story_battle_return_reverifies_only_home_page_and_exit_prompt(self):
+        session = SideStorySession(self.context)
+        page = {"Find_CommonBackArrow": True}
+        exit_popup = {
+            "HomeFlag": True, "OCR_ExitGamePrompt": True,
+            "Find_ExitGameCancel": (10, 0, 10, 10), "Find_ExitGameConfirm": (30, 0, 10, 10),
+        }
+        frames = iter((page, exit_popup, exit_popup, {"HomeFlag": True}))
+        self.transitions[(15, 5)] = ({"HomeFlag": True}, True)
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = lambda: next(frames)
+
+        def recognize(node, image, override=None):
+            if image is page and node == "OCR_ExitGamePrompt":
+                self.advance(0.9)
+            return self.recognize(node, image, override)
+
+        self.context.run_recognition.side_effect = recognize
+        with patch.object(session, "_exit_dialog", wraps=session._exit_dialog) as dialogs:
+            self.assertTrue(session.return_home())
+        dialogs.assert_not_called()
+        self.controller.post_click_key.assert_not_called()
+        self.controller.post_click.assert_called_once_with(15, 5)
+
+    def test_side_story_battle_return_scans_dialogs_after_back_stalls(self):
+        session = SideStorySession(self.context)
+        self.image = {"Find_CommonBackArrow": True, "OCR_BattleBagFull": True, "OCR_BattleBagDismiss": True}
+        self.transitions[(5, 5)] = ({"HomeFlag": True}, True)
+        self.controller.post_click_key.return_value = self.controller.post_click.return_value
+        with patch.object(session, "_exit_dialog", wraps=session._exit_dialog) as dialogs:
+            self.assertTrue(session.return_home())
+        dialogs.assert_called_once()
+        self.controller.post_click_key.assert_called_once()
+        self.controller.post_click.assert_called_once_with(5, 5)
+
+    def test_side_story_battle_launch_prioritizes_templates_and_throttles_ocr(self):
+        session = SideStorySession(self.context)
+        session.launch_pending = True
+        session.pending = PendingOperation("开战", target="OCR_SideStoryStart")
+        session.next_launch_probe = self.now + 0.6
+        session.launch_deadline = self.now + 45
+        self.image = {}
+        session.frame("OCR_BattleStaminaPopup")
+        nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertIn("Find_BattlePauseIcon", nodes)
+        self.assertIn("Find_BattleFieldIcon", nodes)
+        self.assertNotIn("OCR_SideStorySkipPrompt", nodes)
+        self.assertNotIn("OCR_SideStoryBattleControls", nodes)
+        self.advance(0.7)
+        session.frame()
+        nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertIn("OCR_SideStorySkipPrompt", nodes)
+        self.assertIn("OCR_SideStoryBattleControls", nodes)
+        self.context.run_recognition.reset_mock()
+        self.image = {"Find_BattleFieldIcon": True}
+        session.frame("OCR_BattleStaminaPopup")
+        self.assertFalse(session.launch_pending)
+        self.assertIsNotNone(session.pending)
+        nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertNotIn("OCR_SideStorySkipPrompt", nodes)
+        self.assertNotIn("OCR_SideStoryBattleControls", nodes)
+
     def test_blockers_and_disconnect_over_visible_field(self):
         for session_type, runner in ((BattleSession, RepeatedBattle), (RiftSession, RiftRepeatedBattle)):
             for blocker in ("OCR_BattleStaminaPopup", "OCR_BattleBagFull", "OCR_BattleNetworkPopup"):
@@ -321,13 +393,13 @@ class BattlePollingTests(unittest.TestCase):
         battle = RepeatedBattle(self.ui, BattleOptions(1, "none", True))
         button = "OCR_BattleResultConfirm"
         title = "OCR_BattleResultTitle"
-        self.image = {button: True, title: True}
+        self.image = {button: True, title: True, "Find_BattleRewardConfirm": True}
         self.transitions[(5, 5)] = self.image, True
         clicks = {}
         self.assertTrue(battle._click_round_prompt(self.ui.frame(title), button, clicks, scene=title))
-        for _ in range(3):
+        for probe in (button, "Find_BattleRewardConfirm", button):
             self.advance(0.4)
-            self.assertFalse(battle._click_round_prompt(self.ui.frame(title), button, clicks, scene=title))
+            self.assertFalse(battle._click_round_prompt(self.ui.frame(title), probe, clicks, scene=title))
         self.controller.post_click.assert_called_once_with(5, 5)
 
     def test_rift_raw_retry_does_not_confirm_settlement(self):
