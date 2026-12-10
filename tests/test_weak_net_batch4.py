@@ -20,6 +20,7 @@ POPUP_CLOSERS = NETWORK_HANDLERS | {
     "CloseExitGameCancel",
     "CloseFriendPoints",
     "CloseLobbyClickClose",
+    "CloseWebBannerPopup",
     "WorldBossDismissGuildPopup",
 }
 CONSUMPTION_NODES = {

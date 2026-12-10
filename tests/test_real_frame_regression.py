@@ -151,6 +151,26 @@ class RealFrameRegressionTests(unittest.TestCase):
         score_arena_prep, _ = _template_match_score(prep, arena_cfg["Find_ArenaIcon"])
         self.assertLess(score_arena_prep, thr_arena)
 
+    def test_startup_web_banner_popup_matches_close_and_rejects_normal_screens(self):
+        startup_cfg = _load_pipeline("startup.json")
+        popup = _load_fixture("startup_web_banner_popup.jpg")
+        home = _load_fixture("arena_home_clean.jpg")
+        shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        prep = _load_fixture("side_story_quick_battle_prep.jpg")
+
+        score_popup, thr_close = _template_match_score(popup, startup_cfg["Find_WebBannerClose"])
+        self.assertGreaterEqual(score_popup, thr_close)
+        for name, img in (("home", home), ("shop", shop), ("prep", prep)):
+            score_neg, _ = _template_match_score(img, startup_cfg["Find_WebBannerClose"])
+            self.assertLess(score_neg, thr_close, f"Find_WebBannerClose 不应在 {name} 误命中")
+
+        patterns = startup_cfg["OCR_WebBannerNoShow"]["recognition"]["param"]["expected"]
+        self.assertTrue(any(re.search(p, "1天内不再查看") for p in patterns))
+        self.assertTrue(any(re.search(p, "今日不再显示") for p in patterns))
+        for node_name in ("StartUp", "LaunchGame", "CheckAnnouncementGone", "WaitHomeQuick", "WaitHomeAfterLogin", "ConfirmHomeSettled"):
+            self.assertIn("[JumpBack]CloseWebBannerPopup", startup_cfg[node_name]["next"])
+        self.assertIn("CloseWebBannerPopup", startup_cfg["Find_StartupLobbyUncovered"]["recognition"]["param"]["any_of"])
+
     def test_timeout_diagnostic_logs_emitted_on_failure(self):
         # 1. 弱网恢复失败打印结构化诊断行
         ctx = MagicMock()
