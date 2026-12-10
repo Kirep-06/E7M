@@ -1,13 +1,5 @@
 // 亚服简中 1920×1080。支线身份、关卡和开战按钮在同一帧核对。
 {
-    "OCR_SideStoryResultBanner": {
-        "recognition": {"type": "OCR", "param": {"roi": [600, 550, 720, 160], "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|DEFEAT|胜利|失败)$"}},
-        "action": "DoNothing"
-    },
-    "OCR_SideStoryStageMission": {
-        "recognition": {"type": "OCR", "param": {"roi": [260, 760, 1400, 160], "expected": "^关卡任务$"}},
-        "action": "DoNothing"
-    },
 
     "SideStoryDaily": {
         "action": "DoNothing",
@@ -57,10 +49,6 @@
         }
     },
 
-    "OCR_SideStoryHomeAdventure": {
-        "recognition": {"type": "OCR", "param": {"roi": [1560, 180, 350, 200], "expected": "^(?:Episode|冒险)$"}},
-        "action": "DoNothing"
-    },
     "OCR_SideStoryShortcut": {
         "recognition": {"type": "OCR", "param": {"roi": [1080, 300, 320, 180], "expected": "^支线故事$"}},
         "action": "DoNothing"
@@ -83,10 +71,6 @@
     },
     "OCR_SideStoryTeamTab": {
         "recognition": {"type": "OCR", "param": {"roi": [0, 100, 260, 110], "expected": "^(?:Episode|支线故事|冒险|未记载的故事|后记)\\s*\\d*队$"}},
-        "action": "DoNothing"
-    },
-    "OCR_SideStorySelectTeam": {
-        "recognition": {"type": "OCR", "param": {"roi": [1400, 915, 480, 145], "expected": "^选择队伍$"}},
         "action": "DoNothing"
     },
     "OCR_SideStoryQuickBattle": {
@@ -157,27 +141,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_SideStorySkip": {
-        "recognition": {"type": "OCR", "param": {"roi": [1590, 0, 325, 155], "expected": "^(?:跳过(?:剧情|故事)?|(?i:SKIP))$"}},
-        "action": "DoNothing"
-    },
-    "OCR_SideStorySkipPrompt": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [485, 265, 950, 350],
-                "expected": "(?:是否|确定|确认|要)\\s*(?:要)?跳过(?:当前|本段)?(?:剧情|故事|对话)"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SideStorySkipConfirm": {
-        "recognition": {
-            "type": "OCR",
-            "param": {"roi": [900, 550, 475, 245], "expected": "^(?:确定|确认|跳过(?:剧情|故事|对话)?)$"}
-        },
-        "action": "DoNothing"
-    },
     "OCR_SideStoryPreparePrompt": {
         "recognition": {"type": "OCR", "param": {"roi": [550, 240, 820, 170], "expected": "^准备战斗$"}},
         "action": "DoNothing"
@@ -190,18 +153,6 @@
         "recognition": {
             "type": "OCR",
             "param": {"roi": [900, 550, 475, 245], "expected": "^(?:准备战斗|开始战斗|战斗开始|确定|确认)$"}
-        },
-        "action": "DoNothing"
-    },
-    "OCR_SideStoryClearBanner": {
-        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    "OCR_SideStoryResultBanner",
-                    "OCR_SideStoryStageMission"
-                ]
-            }
         },
         "action": "DoNothing"
     },
@@ -221,9 +172,9 @@
             "param": {
                 "any_of": [
                     "Find_BattlePauseIcon",
+                    "Find_BattleFieldIcon",
                     "OCR_BattleWaveCounter",
-                    "OCR_SideStoryBattleControls",
-                    "Find_BattleFieldIcon"
+                    "OCR_SideStoryBattleControls"
                 ]
             }
         },

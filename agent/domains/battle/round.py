@@ -18,7 +18,7 @@ class _BattleRound:
         next_rank_check = 0.0
         last_blocker_check = float("-inf")
         pause_misses = None
-        next_launch_scan = float("-inf")
+        next_launch_scan = self.ui.first_launch_scan_at()
         auto_battle = AutoBattleGuard()
         refilled = False
         bag_dismissed = False
@@ -74,11 +74,13 @@ class _BattleRound:
 
         def current_expected():
             if settlement_seen:
-                return ("OCR_BattleSettlement", returned_node, "OCR_BattleClearBanner", "OCR_AccountRankUp")
+                return ("Find_BattleRewardConfirm", "Find_BattleLeaveArrow", "OCR_BattleSettlement",
+                        returned_node, "OCR_BattleClearBanner", "OCR_AccountRankUp")
             if in_battle and pause_misses is not None and self.ui.pending is None:
                 return ("Find_BattlePauseIcon", "Find_BattleFieldIcon")
             if in_battle and not settlement_seen and self.ui.pending is None:
-                nodes = ("Find_BattlePauseIcon", "Find_BattleFieldIcon", "OCR_BattleGoLobby",
+                nodes = ("Find_BattlePauseIcon", "Find_BattleFieldIcon",
+                         "Find_BattleRewardConfirm", "Find_BattleLeaveArrow", "OCR_BattleGoLobby",
                          "OCR_BattleBagFull", "OCR_BattleStaminaPopup", "OCR_BattleSettlement", "OCR_BattleClearBanner")
                 if self.ui.recovery_gate.misses >= 2:
                     return (*nodes, "OCR_AccountRankUp")
@@ -114,7 +116,9 @@ class _BattleRound:
                 pause_misses += 1
                 if pause_misses == 1:
                     continue
-                if pause_misses == 2 and not (self.ui.recognize("OCR_BattleGoLobby", image)
+                if pause_misses == 2 and not (self.ui.recognize("Find_BattleRewardConfirm", image)
+                                               or self.ui.recognize("Find_BattleLeaveArrow", image)
+                                               or self.ui.recognize("OCR_BattleGoLobby", image)
                                                or self.ui.recognize("OCR_BattleRetry", image)):
                     continue
                 pause_lost = True
@@ -169,7 +173,8 @@ class _BattleRound:
                 if (self.ui.recognize("OCR_BattleResultTitle", image)
                         and not (self.ui.recognize("OCR_BattleRetry", image)
                                  or self.ui.recognize("OCR_BattleGoLobby", image))
-                        and self.ui.recognize("OCR_BattleResultConfirm", image)):
+                        and (self.ui.recognize("Find_BattleRewardConfirm", image)
+                             or self.ui.recognize("OCR_BattleResultConfirm", image))):
                     self._resolve_pending(OperationStatus.CONFIRMED, "已进入新一轮奖励结算")
                     in_battle = True
 
@@ -184,14 +189,17 @@ class _BattleRound:
             # 暗化结算层有时仍能识别到暂停图标，定期检查并在轮次截止前复核末帧结算。
             if in_battle and (not stable_battle or check_blockers or round_deadline - now <= 3.0):
                 prompt = None
-                if self.ui.recognize("OCR_BattleRetry", image):
+                if self.ui.recognize("Find_BattleRewardConfirm", image):
+                    prompt = "Find_BattleRewardConfirm"
+                elif self.ui.recognize("OCR_BattleRetry", image):
                     if self._retry_returns and not self._round_won:
                         self._clear_banner(image)
                     return 1, image
-                if self.ui.recognize("OCR_BattleGoLobby", image):
+                elif (self.ui.recognize("Find_BattleLeaveArrow", image)
+                      or self.ui.recognize("OCR_BattleGoLobby", image)):
                     return 1, image
-                if (self.ui.recognize("OCR_BattleResultConfirm", image)
-                        and self.ui.recognize("OCR_BattleResultTitle", image)):
+                elif (self.ui.recognize("OCR_BattleResultConfirm", image)
+                      and self.ui.recognize("OCR_BattleResultTitle", image)):
                     prompt = "OCR_BattleResultConfirm"
                 elif self._clear_banner(image):
                     auto_battle.interrupt()
@@ -283,10 +291,13 @@ class _BattleRound:
         )
 
     def _click_round_prompt(self, image, button, clicks, *, scene=None):
-        budget = clicks.get(button)
+        budget_key = "Find_BattleRewardConfirm" if button == "OCR_BattleResultConfirm" else button
+        budget = clicks.get(budget_key)
         if budget is None:
-            cooldown = 1.5 if button in ("OCR_BattleClearBanner", "OCR_BattleResultConfirm", "OCR_RiftRewardTap") else 0.6
-            budget = clicks[button] = ClickBudget(3, cooldown)
+            cooldown = 1.5 if button in (
+                "OCR_BattleClearBanner", "Find_BattleRewardConfirm", "OCR_BattleResultConfirm", "OCR_RiftRewardTap",
+            ) else 0.6
+            budget = clicks[budget_key] = ClickBudget(3, cooldown)
         if not budget.ready(image):
             return False
         allowed = (lambda check: self.ui.recognize(scene, check)) if scene else None
@@ -318,21 +329,28 @@ class _BattleRound:
         # 奖励确认、升级弹窗与返回大厅各有独立的补点预算。
         sent = {}
         for image in self.ui.frames(20, interval=0.5, expected=(
+            "Find_BattleRewardConfirm", "Find_BattleLeaveArrow",
             "OCR_BattleSettlement", returned_node, "HomeFlag", "OCR_AccountRankUp",
         )):
             self.ui.check_stopping()
-            if self.ui.recognize("OCR_BattleGoLobby", image):
-                button = "OCR_BattleGoLobby"
-            elif self.ui.recognize("Find_BattleRewardConfirm", image):
+            if self.ui.recognize("Find_BattleRewardConfirm", image):
                 button = "Find_BattleRewardConfirm"
+            elif self.ui.recognize("Find_BattleLeaveArrow", image):
+                button = "Find_BattleLeaveArrow"
+            elif self.ui.recognize("OCR_BattleGoLobby", image):
+                button = "OCR_BattleGoLobby"
+            elif (self.ui.recognize("OCR_BattleResultConfirm", image)
+                  and self.ui.recognize("OCR_BattleResultTitle", image)):
+                button = "OCR_BattleResultConfirm"
             elif self.ui.recognize("OCR_AccountRankUp", image):
                 button = "OCR_AccountRankUp"
             elif self.ui.recognize(returned_node, image) or self.ui.recognize("HomeFlag", image):
                 return
             else:
                 continue
-            clicks, last_click_at = sent.get(button, (0, float("-inf")))
+            budget_key = "Find_BattleRewardConfirm" if button == "OCR_BattleResultConfirm" else button
+            clicks, last_click_at = sent.get(budget_key, (0, float("-inf")))
             if clicks < 3 and image.captured_at - last_click_at >= 2.5:
                 if self.ui.sent(self.ui.dispatch_click(button, image)):
-                    sent[button] = clicks + 1, self.ui.clock()
+                    sent[budget_key] = clicks + 1, self.ui.clock()
         raise BattleError("结算后未回到可识别页面")
