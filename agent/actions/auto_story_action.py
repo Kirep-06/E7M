@@ -15,6 +15,7 @@ from agent.core.agent_common import (
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
 from agent.core.weak_net import FrameSession, RecoveryStatus
+from agent.domains.story_skip import StorySkipGuard
 
 
 STAGE_SWIPE_X = 82
@@ -141,7 +142,7 @@ class AutoStoryRunner:
         self.last_known_at = clock()
         self.last_long_press_at = float("-inf")
         self.last_battle_skip_probe_at = float("-inf")
-        self.skip_btn_block_until = float("-inf")
+        self.story_skip = StorySkipGuard("OCR_AutoStorySkipBtn", "Find_AutoStorySkipConfirm", skip_cooldown=0.45)
         self.settlement_seen = False
         self.battle_seen = False
         self.home_enter_clicks = 0
@@ -202,15 +203,30 @@ class AutoStoryRunner:
 
     def _probe_top_right_skip(self, image):
         """单次 OCR 同时覆盖「跳过教学」与普通「跳过」按钮，避免重叠 ROI 重复识别。"""
-        return _node_text_and_box(self.context, "OCR_AutoStorySkipBtn", image)
+        return self.story_skip.probe_skip(
+            image, lambda node, img: _node_text_and_box(self.context, node, img), self.clock(),
+        ) or ("", None)
+
+    def _click_story_skip(self, box, *, confirm=False, tutorial=False):
+        if not self.context.tasker.stopping and self.story_skip.ready(
+            self.clock(), confirm=confirm, tutorial=tutorial,
+        ):
+            self.screen.click_box(self.screen.current_frame, box)
+            self.last_known_at = self.clock()
+            self.story_skip.record(self.last_known_at, confirm=confirm)
+            return True
+        return False
+
+    def _reward_confirm(self, image):
+        box = _find_box(self.context, "Find_BattleRewardConfirm", image)
+        if box is None:
+            box = _find_box(self.context, "OCR_BattleRewardConfirm", image)
+        return box
 
     def _try_click_tutorial_skip(self, skip_text: str, skip_box) -> bool:
         if skip_box is None or "教学" not in skip_text:
             return False
-        if self._can_click("tutorial_skip", 0.8):
-            self.screen.click_box(self.screen.current_frame, skip_box)
-            self._mark_clicked("tutorial_skip")
-            self.last_known_at = self.clock()
+        if self._click_story_skip(skip_box, tutorial=True):
             print("[AutoStory] 检测到跳过教学按钮，点击跳过")
         return True
 
@@ -223,22 +239,18 @@ class AutoStoryRunner:
         skip_hit=None,
     ) -> bool:
         """优先清理会遮挡底层页面的弹窗，避免穿透误点。"""
+        if check_skip_confirm:
+            skip_confirm = self.story_skip.probe_confirmation(
+                image, lambda node, img: _find_box(self.context, node, img),
+            )
+            if skip_confirm is not None:
+                self._click_story_skip(skip_confirm, confirm=True)
+                return True
+
         if skip_hit is None:
             skip_hit = self._probe_top_right_skip(image)
         if self._try_click_tutorial_skip(*skip_hit):
             return True
-
-        if check_skip_confirm:
-            skip_confirm = _find_box(self.context, "Find_AutoStorySkipConfirm", image)
-            if skip_confirm is not None:
-                if self._can_click("skip_confirm", 0.5):
-                    self.screen.click_box(self.screen.current_frame, skip_confirm)
-                    self._mark_clicked("skip_confirm")
-                    now = self.clock()
-                    self.last_known_at = now
-                    # 确认跳过后剧情切回战斗有过渡帧，暂停右上角跳过点击 1.8s 避免误点战斗暂停图标
-                    self.skip_btn_block_until = now + 1.8
-                return True
 
         if check_friend:
             friend_cancel = _find_box(self.context, "Find_AutoStoryFriendCancel", image)
@@ -326,7 +338,7 @@ class AutoStoryRunner:
                 self._enter_phase(PHASE_STORY)
                 return None
             if (
-                _find_box(self.context, "Find_BattleRewardConfirm", image) is not None
+                self._reward_confirm(image) is not None
                 or _check_visible(self.context, "OCR_AutoStoryClearBanner", image)
                 or _find_box(self.context, "Find_BattleLeaveArrow", image) is not None
             ):
@@ -437,7 +449,7 @@ class AutoStoryRunner:
         skip_btn = skip_hit[1]
         if skip_btn is not None:
             self.stage_enter_retries = 0
-            self._click_if_ready("skip_btn", skip_btn, cooldown=0.5)
+            self._click_story_skip(skip_btn)
             self._enter_phase(PHASE_BATTLE)
             return None
 
@@ -472,7 +484,7 @@ class AutoStoryRunner:
 
         skip_btn = skip_hit[1]
         if skip_btn is not None:
-            self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
+            self._click_story_skip(skip_btn)
             return None
 
         # 回到主线章节页 -> 故事关已完成（刚点击进入 1.2s 内忽略残留帧）
@@ -525,8 +537,8 @@ class AutoStoryRunner:
                     self.auto_battle.interrupt()
                     if "教学" in skip_text:
                         self._try_click_tutorial_skip(skip_text, skip_box)
-                    elif now >= self.skip_btn_block_until:
-                        self._click_if_ready("skip_btn", skip_box, cooldown=0.45)
+                    else:
+                        self._click_story_skip(skip_box)
                     return None
                 rank_up = _find_box(self.context, "OCR_AccountRankUp", image)
                 if rank_up is not None:
@@ -573,12 +585,11 @@ class AutoStoryRunner:
                 return None
 
         # 战前 / 战中 / 战后穿插剧情（跳过确认后 1.8s 冷却期内不点右上角，防误触暂停图标）
-        if now >= self.skip_btn_block_until:
-            skip_btn = skip_hit[1]
-            if skip_btn is not None:
-                self.auto_battle.interrupt()
-                self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
-                return None
+        skip_btn = skip_hit[1]
+        if skip_btn is not None:
+            self.auto_battle.interrupt()
+            self._click_story_skip(skip_btn)
+            return None
 
         # 战斗失败 -> 立即停止
         if _check_visible(self.context, "OCR_AutoStoryDefeatBanner", image):
@@ -592,7 +603,7 @@ class AutoStoryRunner:
             return False
 
         # 奖励结算页（获得的道具 + 确认）
-        reward_confirm = _find_box(self.context, "Find_BattleRewardConfirm", image)
+        reward_confirm = self._reward_confirm(image)
         if reward_confirm is not None:
             self.settlement_seen = True
             self.auto_battle.interrupt()

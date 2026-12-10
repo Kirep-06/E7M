@@ -40,7 +40,10 @@ _POPUP_PAIRS = (
     ("system", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
     ("ingame", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
 )
-_LOBBY_CLOSERS = ("CloseAnnouncement", "CloseFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose")
+_LOBBY_CLOSERS = (
+    "CloseAnnouncement", "CloseFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
+    "CloseWebBannerPopup",
+)
 
 
 def _observe_network_popup(image, recognize, *, full_body, frame=None):
@@ -90,6 +93,16 @@ class _RecoveryInput:
         print(f"[Network] {'已发点击' if sent else '点击结果不明'}（{action}），等待新画面确认")
 
 
+def observe_network(screen, frame, *, full_body=False, evidence=None):
+    if evidence is not None and evidence.image is frame.image:
+        if evidence.kind != "exit_game" and screen.visible(frame, "OCR_ExitGamePrompt"):
+            return _PopupEvidence(frame.image, "exit_game", screen.find_box(frame, "OCR_ExitGameCancel"))
+        return evidence
+    return _observe_network_popup(
+        frame.image, lambda node: screen.recognize(frame, node), full_body=full_body,
+    )
+
+
 def recover_episode(context, image, *, detector=None, clock=None, expected_node=None, blocked=None,
                     full_body=False, check_title=False, evidence=None, retry_kind=None,
                     guard=None, hard_deadline=None):
@@ -109,6 +122,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
     clean_since = previous_anchor = None
     stage = None
     clicks = 0
+    banner_deadline = None
 
     def enter(stage_name, message):
         nonlocal stage
@@ -135,20 +149,17 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
             banner = (blocked if blocked is not None else
                       detector.tinted(context, image) if banner else detector.blocked(context, image, clock))
             if banner:
-                kind = "banner"
-                box = find_box("OCR_NetPopupActionBtn")
-                if box is not None and visible("OCR_ExitGamePrompt"):
-                    kind, box = "exit_game", find_box("OCR_ExitGameCancel")
-                action = ("exit_game" if kind == "exit_game" else "ingame") if box is not None else None
+                if not login and banner_deadline is None:
+                    banner_deadline = clock() + 15
+                kind = action = "banner"
+                # 转圈或重试文字短暂消失时，蓝底仍属于同一次遮挡。
+                if action not in input_state.submitted:
+                    box = find_box("OCR_NetBannerRetryBtn")
+                    if box is not None and visible("OCR_ExitGamePrompt"):
+                        box = None
             else:
-                if evidence is not None and evidence.image is image:
-                    popup = evidence
-                    if popup.kind != "exit_game" and visible("OCR_ExitGamePrompt"):
-                        popup = _PopupEvidence(image, "exit_game", find_box("OCR_ExitGameCancel"))
-                else:
-                    popup = _observe_network_popup(
-                        image, lambda node: screen.recognize(frame, node), full_body=waiting_body or was_banner,
-                    )
+                banner_deadline = None
+                popup = observe_network(screen, frame, full_body=waiting_body or was_banner, evidence=evidence)
                 waiting_body = popup is not None and popup.box is None
                 if popup is not None:
                     kind, box = popup.kind, popup.box
@@ -175,6 +186,10 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                         elif visible("HomeFlag"):
                             anchor = RecoveryStatus.RETURNED_HOME
 
+        if context.tasker.stopping:
+            break
+        if banner_deadline is not None and clock() >= banner_deadline:
+            break
         if not (active or banner or popup is not None or login):
             return finish(RecoveryStatus.OK)
         if guard is not None:
@@ -184,7 +199,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
         may_click = input_state.observe(action, valid=image is not None)
         if banner or popup is not None or action is not None:
             clean_since = previous_anchor = None
-            if may_click and clock() < deadline and not context.tasker.stopping:
+            if may_click and box is not None and clock() < deadline and not context.tasker.stopping:
                 if clicks >= 6:
                     enter("limit", "本轮恢复点击次数耗尽")
                     break
@@ -192,7 +207,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                 screen.clear()
                 input_state.submit(context, action, box)
                 stage = "verify"
-            elif action is not None:
+            elif action in input_state.submitted:
                 enter("verify", "等待已提交点击的画面变化")
             else:
                 enter("wait", f"遮挡仍在，等待可操作按钮（{kind}）")
@@ -214,7 +229,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                 enter("login", "等待登录回大厅")
 
         previous_anchor = anchor
-        remaining = deadline - clock()
+        remaining = (min(deadline, banner_deadline) if banner_deadline is not None else deadline) - clock()
         if clean_since is not None:
             remaining = min(remaining, clean_since + 6 - clock())
         if remaining <= 0 or context.tasker.stopping:
@@ -227,7 +242,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
 
     if context.tasker.stopping:
         return finish(RecoveryStatus.STOPPED)
-    print(f"[Network] 恢复时限耗尽（{stage or '观察'}），锚点未确认")
+    print(f"[Network] 恢复失败 kind={'title' if login else kind} stage={stage} clicks={clicks}")
     return finish(RecoveryStatus.FAILED)
 
 
@@ -330,7 +345,11 @@ class _NetGuard:
             finally:
                 self._last_check = self.clock()
         if blocked is None:
-            blocked = self.classify(context, image)
+            if retry_kind == "banner" and image is not None:
+                # Pipeline 已识别横幅，重截图仅核对蓝底是否仍在。
+                blocked = self.detector.tinted(context, image)
+            else:
+                blocked = self.classify(context, image)
         if not blocked and not due:
             return RecoveryStatus.OK
         miss_start = self._last_progress if force else self._miss_since

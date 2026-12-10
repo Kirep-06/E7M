@@ -1,29 +1,34 @@
 from agent.core.weak_net import ActionOutcome, OperationStatus
 
 from .config import _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _ShopStop
-from .shelf import _delta, _shelf
+from .shelf import _buy_panel, _delta, _shelf
 
 
 _LOADING_MASK_GRACE_TIMEOUT = 15.0
 
 
 class _RefreshShelf:
-    def __init__(self, top, bottom):
+    def __init__(self, top, bottom, *, panel_light=None):
         self.top, self.bottom = top, bottom
-        self.light = min(float(top.mean()), float(bottom.mean()))
+        self.panel_light = panel_light
+        self.light = panel_light if panel_light is not None else min(float(top.mean()), float(bottom.mean()))
         self.reset()
 
     def reset(self):
         self.previous = None
         self.transition = False
+        self.still = False
+        self.last_light = 0.0
 
     def observe(self, image):
         current = _shelf(image)
         step = _delta(self.previous, current) if self.previous is not None else None
-        light = current.mean()
+        light = _buy_panel(image) if self.panel_light is not None else current.mean()
         if light < self.light * 0.75 or (step is not None and step >= 12.0):
             self.transition = True
-        stable = step is not None and step <= 2.5 and light >= self.light * 0.85
+        self.still = step is not None and step <= 2.5
+        self.last_light = light
+        stable = self.still and light >= self.light * 0.85
         self.previous = current
         jumped = stable and self.transition and min(_delta(self.top, current), _delta(self.bottom, current)) >= 4.0
         return stable, jumped
@@ -45,6 +50,7 @@ class _ShopRefresh:
         self, screen, state, shelf, old_top, old_bottom, before, *, timeout, interval, seq, seen_mask=False
     ):
         clear_since = None
+        last_balance_check = float("-inf")
         last = None
         if seen_mask:
             shelf.previous = None
@@ -62,7 +68,9 @@ class _ShopRefresh:
                 continue
             if state.net.recovery_seq != seq:
                 self._sync_gold(screen, state, last)
-                return self._reconcile_refresh(screen, state, last, old_top, old_bottom, before), last
+                return self._reconcile_refresh(
+                    screen, state, last, old_top, old_bottom, before, panel_light=shelf.panel_light
+                ), last
             now = screen.clock()
             if clear_since is None:
                 clear_since = now
@@ -71,12 +79,14 @@ class _ShopRefresh:
                 continue
             if jumped:
                 return self._refresh_paid(state, last, "货架刷新跳变后已停稳"), last
-            if now - clear_since >= 1.5 and self._stones(screen.context, last.image) == before - _STONE_COST:
-                return self._refresh_paid(state, last, "天空石已扣 3"), last
+            if now - clear_since >= 1.5 and now - last_balance_check >= 0.5:
+                last_balance_check = now
+                if self._stones(screen.context, last.image) == before - _STONE_COST:
+                    return self._refresh_paid(state, last, "天空石已扣 3"), last
         return None, last
 
-    def _refresh_receipt(self, screen, state, old_top, old_bottom, before):
-        shelf = _RefreshShelf(old_top, old_bottom)
+    def _refresh_receipt(self, screen, state, old_top, old_bottom, before, *, panel_light=None):
+        shelf = _RefreshShelf(old_top, old_bottom, panel_light=panel_light)
         seq = state.net.recovery_seq
         fast_until = screen.clock() + 4.0
         result, last = self._observe_refresh_window(
@@ -100,9 +110,24 @@ class _ShopRefresh:
                 return result
             recovered, reentered = self._recover(screen, state, last)
         if recovered is None:
+            clear_last = last is not None and not last.blocked and self._shop_clear(screen, state, last)
+            confirm_last = last is not None and screen.visible(last, _REFRESH_CONFIRM)
+            stones_last = None
+            if (clear_last and not confirm_last
+                    and shelf.still and shelf.last_light >= shelf.light * 0.65):
+                stones_last = self._stones(screen.context, last.image)
+                if stones_last == before - _STONE_COST:
+                    return self._refresh_paid(state, last, "天空石已扣 3")
+            print(
+                f"[SecretShop] 刷新诊断 clear={clear_last} confirm={confirm_last} "
+                f"still={shelf.still} trans={shelf.transition} "
+                f"light={shelf.last_light:.1f}/{shelf.light:.1f} stones={stones_last}/{before}"
+            )
             self._resolve(state, OperationStatus.UNCERTAIN, "刷新结果无法确认")
         self._sync_gold(screen, state, recovered)
-        return self._reconcile_refresh(screen, state, recovered, old_top, old_bottom, before, reentered)
+        return self._reconcile_refresh(
+            screen, state, recovered, old_top, old_bottom, before, reentered, panel_light=panel_light
+        )
 
     def _refresh_paid(self, state, frame, reason):
         if state.pending is not None:
@@ -126,8 +151,10 @@ class _ShopRefresh:
             return self._ready(screen, state, enter=True, timeout=16.0), True
         raise _ShopStop("刷新扣款已核实，货架未停稳")
 
-    def _reconcile_refresh(self, screen, state, frame, old_top, old_bottom, before, reentered=False):
-        shelf = _RefreshShelf(old_top, old_bottom)
+    def _reconcile_refresh(
+        self, screen, state, frame, old_top, old_bottom, before, reentered=False, *, panel_light=None
+    ):
+        shelf = _RefreshShelf(old_top, old_bottom, panel_light=panel_light)
         consistent = True
         expected = old_top if reentered else old_bottom
         start = screen.clock() - screen.paused
@@ -152,22 +179,23 @@ class _ShopRefresh:
                 if stable:
                     return last, True
                 return self._settle_paid_refresh(screen, state, shelf)
-            if jumped:
+            if balance is None and jumped:
                 return self._refresh_paid(state, last, "恢复后货架刷新跳变且已停稳")
             if balance != before:
                 self._resolve(state, OperationStatus.UNCERTAIN, f"恢复后无法核对天空石余额 {balance}")
-            unchanged = _delta(expected, shelf.previous) <= 2.5
-            consistent = consistent and unchanged
-            if not unchanged and (stable or not shelf.transition):
-                self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对货架，余额未变且货架不一致")
+            consistent = consistent and _delta(expected, shelf.previous) <= 2.5
             relogin = state.net.budget.relogin_seq > state.pending.baseline["relogin_seq"]
             if consistent and stable and (relogin or last.captured_at - screen.paused - start >= 10.0):
                 reason = "标题页重登后" if relogin else "无遮挡有效观察满 10 秒后"
                 self._resolve(state, OperationStatus.NOT_EXECUTED, reason + "天空石及货架均与基线一致")
                 return last, False
+        if not consistent:
+            self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对货架，余额未变且货架不一致")
         if screen.take_home():
             fresh = self._ready(screen, state, enter=True, timeout=16.0)
-            return self._reconcile_refresh(screen, state, fresh, old_top, old_bottom, before, True)
+            return self._reconcile_refresh(
+                screen, state, fresh, old_top, old_bottom, before, True, panel_light=panel_light
+            )
         self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对刷新的货架和天空石余额")
 
     def _refresh(self, screen, state, top, frame):
@@ -178,10 +206,12 @@ class _ShopRefresh:
         if before is None or before < _STONE_COST:
             raise _ShopStop("天空石余额不可读或不足 3")
         old_top = _shelf(top.image)
+        top_light = _buy_panel(top.image)
         for attempt in range(2):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             old_bottom = _shelf(frame.image)
+            panel_light = min(top_light, _buy_panel(frame.image))
             button = self._shop_button(screen, state, frame) if state.button_box is None else (
                 state.button_box if self._shop_clear(screen, state, frame) else None)
             if button is None:
@@ -200,7 +230,9 @@ class _ShopRefresh:
                 if not attempt:
                     frame = self._ready(screen, state, cancel_residual=True)
                 continue
-            frame, completed = self._refresh_receipt(screen, state, old_top, old_bottom, before)
+            frame, completed = self._refresh_receipt(
+                screen, state, old_top, old_bottom, before, panel_light=panel_light
+            )
             if completed:
                 return frame
         raise _ShopStop("恢复后补刷一次仍未成功")

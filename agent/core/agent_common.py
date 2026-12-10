@@ -110,7 +110,13 @@ def safe_return_home(context: Context, *, max_steps=6, step_wait=0.45, blocked_n
                     continue
             except _NeedReenterHome:
                 return True
-            screen.key(frame, "post_click_key", KEY_BACK)
+            cancel_box = screen.find_box(frame, "Find_ExitGameCancel")
+            if context.tasker.stopping:
+                return False
+            if cancel_box is not None:
+                screen.click_box(frame, cancel_box)
+            else:
+                screen.key(frame, "post_click_key", KEY_BACK)
             step += 1
             deadline = time.monotonic() + step_wait
             while True:

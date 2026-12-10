@@ -103,6 +103,23 @@ class SafeReturnHomeTests(unittest.TestCase):
         self.controller.post_click.assert_called_once_with(796, 689)
         self.controller.post_click_key.assert_not_called()
 
+    def test_stopping_during_exit_dialog_recognition_skips_click_and_back(self):
+        for hit in (True, False):
+            with self.subTest(hit=hit):
+                self.tasker.stopping = False
+
+                def recognize(node, image):
+                    if node == "Find_ExitGameCancel":
+                        self.tasker.stopping = True
+                        return SimpleNamespace(hit=hit, box=(760, 668, 72, 42))
+                    return None
+
+                self.context.run_recognition.side_effect = recognize
+                self.assertFalse(safe_return_home(self.context, max_steps=1, step_wait=0))
+                self.assertTrue(self.tasker.stopping)
+                self.controller.post_click.assert_not_called()
+                self.controller.post_click_key.assert_not_called()
+
     def test_back_steps_are_bounded(self):
         self.assertFalse(safe_return_home(self.context, max_steps=2, step_wait=0))
         self.assertEqual(self.controller.post_click_key.call_args_list, [call(KEY_BACK), call(KEY_BACK)])

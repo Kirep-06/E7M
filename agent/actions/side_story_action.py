@@ -15,6 +15,7 @@ from agent.domains.battle import (
     run_battle_action,
     RepeatedBattle,
 )
+from agent.domains.story_skip import StorySkipGuard
 
 
 SIDE_STORY_CONFIG_NODES = (
@@ -67,10 +68,19 @@ def normalize_stage(stage):
 
 
 class SideStorySession(BattleSession):
+    poll_launch_hud = True
+    exit_back_nodes = (
+        "Find_CommonBackArrow", "OCR_SideStoryPrepTitle",
+        "OCR_SideStoryEpilogueTitle", "OCR_SideStoryAdventureHeader", "OCR_SideStoryHeader",
+    )
+
     def __init__(self, context):
         super().__init__(context)
         self.preparation = None
         self.quick_battle_detected = False
+        self.story_skip = StorySkipGuard(
+            "OCR_SideStorySkip", "OCR_SideStorySkipPrompt", skip_cooldown=0.75, confirm_cooldown=0.75,
+        )
         self.reset_transition()
 
     @property
@@ -81,6 +91,7 @@ class SideStorySession(BattleSession):
         self.launch_pending = False
         self.battle_active = False
         self.waiting_old_settlement = False
+        self.next_launch_probe = 0.0
         self.transition_at = 0.0
         self.transition_hits = 0
         self.same_transition_hits = 0
@@ -96,7 +107,11 @@ class SideStorySession(BattleSession):
 
     def recognize(self, node, image, override=None):
         if override is None and node == "Find_SideStoryBattleStarted":
-            result = super().recognize("Find_BattleInProgress", image)
+            result = (
+                self.battle_icon(image)
+                or self.recognize("OCR_SideStoryBattleControls", image)
+                or self.recognize("OCR_BattleWaveCounter", image)
+            )
             if result is not None:
                 return result
             if self._has_pipeline_node(node):
@@ -107,6 +122,20 @@ class SideStorySession(BattleSession):
         return result
 
     def dispatch_click(self, node, image, *, allowed=None, refresh=False, dy=0):
+        if node in ("OCR_SideStorySkip", "OCR_SideStorySkipConfirm"):
+            confirm = node == "OCR_SideStorySkipConfirm"
+            if not self.story_skip.ready(image.captured_at, confirm=confirm):
+                return ActionOutcome.DEFERRED
+
+            def allow_skip(check):
+                if confirm and not self.story_skip.probe_confirmation(check, self.recognize):
+                    return False
+                return allowed is None or allowed(check)
+
+            outcome = super().dispatch_click(node, image, allowed=allow_skip, refresh=refresh, dy=dy)
+            if outcome is not ActionOutcome.DEFERRED:
+                self.story_skip.record(self.clock(), confirm=confirm)
+            return outcome
         if node == START_NODE:
             start = self.preparation.validate_launch(image)
             def reverify(check):
@@ -123,6 +152,7 @@ class SideStorySession(BattleSession):
             self.launch_pending = True
             self.battle_active = True
             self.waiting_old_settlement = node == RETRY_NODE
+            self.next_launch_probe = self.clock() + 0.6
             self.launch_deadline = self.clock() + 45
         return outcome
 
@@ -137,7 +167,7 @@ class SideStorySession(BattleSession):
         return None
 
     def transition_button(self, image, *, launched, allow_prepare):
-        if self.recognize("OCR_SideStorySkipPrompt", image):
+        if self.story_skip.probe_confirmation(image, self.recognize):
             return "OCR_SideStorySkipConfirm"
         if self.recognize("OCR_SideStoryPreparePrompt", image):
             if not allow_prepare:
@@ -145,12 +175,17 @@ class SideStorySession(BattleSession):
             if launched:
                 return "OCR_SideStoryPrepareConfirm"
             return "OCR_SideStoryPrepareContinue"
-        if self.recognize("OCR_SideStorySkip", image):
+        if self.story_skip.probe_skip(image, self.recognize, image.captured_at):
             return "OCR_SideStorySkip"
         return None
 
     def battle_visible(self, image):
-        return super().battle_visible(image) or self.recognize("Find_SideStoryBattleStarted", image)
+        if self.launch_pending:
+            return self.battle_icon(image)
+        return self.recognize("Find_SideStoryBattleStarted", image)
+
+    def first_launch_scan_at(self):
+        return self.next_launch_probe if self.launch_pending else super().first_launch_scan_at()
 
     def advance_transition(self, image, button):
         now = image.captured_at
@@ -159,8 +194,11 @@ class SideStorySession(BattleSession):
             return
         if self.transition_hits >= 24 or (same_button and self.same_transition_hits >= 6):
             raise BattleError("剧情或准备战斗确认反复出现")
-        if self.sent(self.dispatch_click(button, image, allowed=lambda check: not self.resource_blocker(check)
-                                        and self.transition_button(check, launched=False, allow_prepare=True) == button)):
+        def allowed(check):
+            return (not self.resource_blocker(check)
+                    and self.transition_button(check, launched=False, allow_prepare=True) == button)
+
+        if self.sent(self.dispatch_click(button, image, allowed=allowed)):
             self.transition_at = self.clock()
             self.transition_hits += 1
             self.same_transition_hits = self.same_transition_hits + 1 if same_button else 1
@@ -170,9 +208,9 @@ class SideStorySession(BattleSession):
         popup = super()._exit_dialog(image)
         if popup is not None:
             return popup
-        if self.recognize("OCR_SideStorySkipPrompt", image):
+        if self.story_skip.probe_confirmation(image, self.recognize):
             return "OCR_SideStorySkipPrompt", "OCR_SideStorySkipConfirm"
-        if self.recognize("OCR_SideStorySkip", image):
+        if self.story_skip.probe_skip(image, self.recognize, image.captured_at):
             return "OCR_SideStorySkip", "OCR_SideStorySkip"
         return None
 
@@ -182,17 +220,14 @@ class SideStorySession(BattleSession):
         if handling_launch:
             if self.clock() >= self.launch_deadline:
                 raise BattleError("支线开战后未能核实新战斗")
-            expected += (
-                "Find_SideStoryBattleStarted",
-                "OCR_SideStoryPreparePrompt",
-                "OCR_SideStorySkipPrompt",
-                "OCR_SideStorySkip",
-            )
+            expected = ("Find_BattlePauseIcon", "Find_BattleFieldIcon")
         elif handling_story and (self.transition_button_name or
                                  (self.recovery_gate.misses and self.clock() >= self.next_story_probe)):
             # 真正失配的过场才检查剧情按钮，暂停图标消失首帧只走模板。
             self.next_story_probe = self.clock() + 2.0
-            expected += ("OCR_SideStorySkipPrompt", "OCR_SideStorySkip")
+            expected += ("OCR_SideStorySkipPrompt",)
+            if self.story_skip.allows_skip(self.clock()):
+                expected += ("OCR_SideStorySkip",)
         image = super().frame(*expected)
         if image is None:
             return None
@@ -217,19 +252,24 @@ class SideStorySession(BattleSession):
         if not handling_launch:
             return image
 
+        icon = self.battle_icon(image)
+        if not icon:
+            if image.captured_at < self.next_launch_probe:
+                return image
+            self.next_launch_probe = image.captured_at + self.launch_scan_seconds
         if self.waiting_old_settlement:
-            # 保留旧结算帧供公共流程处理缺体、满包及关闭后的重试。
+            # 旧结算帧仍交给公共流程检查扣体、补体及重试回流。
             if self.recognize("OCR_BattleSettlement", image):
                 return image
             self.waiting_old_settlement = False
 
-        if self.recognize("Find_BattlePauseIcon", image):
+        if icon:
             self.launch_pending = False
             self._clear_transition_counters()
             return image
 
         button = self.transition_button(image, launched=True, allow_prepare=True)
-        if button is None or button == "OCR_SideStorySkip":
+        if button in (None, "OCR_SideStorySkip"):
             if self.recognize("Find_SideStoryBattleStarted", image):
                 self.launch_pending = False
                 self._clear_transition_counters()
@@ -261,6 +301,8 @@ class SideStoryPreparation:
         self.options = options
         self.stage = None
         self.identity = None
+        self.validated_frame = None
+        self.validated_start = None
 
     def _identity(self, image):
         tab = recognized_text(self.ui.recognize("OCR_SideStoryTeamTab", image))
@@ -301,6 +343,9 @@ class SideStoryPreparation:
         return identity, stage
 
     def validate_launch(self, image):
+        self.ui.check_stopping()
+        if image is self.validated_frame and self.ui.screen.is_current(image):
+            return self.validated_start
         if self.ui.recognize("HomeFlag", image):
             raise BattleError("开战前已返回大厅")
         if self.ui.resource_blocker(image):
@@ -372,17 +417,30 @@ class SideStoryPreparation:
         current_transition_until = 0.0
         current_entry_clicks = 0
         current_entry_at = 0.0
-        current_map = None
         navigated = False
         left_home = False
         home_frames = 0
 
-        for image in self.ui.frames(40, interval=0.18, expected=(
-            "HomeFlag", "OCR_SideStoryPrepTitle", *MAP_NODES, QUICK_PROGRESS_NODE,
-            "OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt", "OCR_SideStorySkip",
-        )):
+        def expected():
+            if self.ui.clock() - last_click < 0.40:
+                return ("HomeFlag", "Find_CommonBackArrow")
+            pages = ("HomeFlag", "OCR_SideStoryPrepTitle", "OCR_SideStoryPrepareButton")
+            blockers = (QUICK_PROGRESS_NODE, "OCR_BattleStaminaPopup", "OCR_BattleBagFull")
+            if opening_stage:
+                transitions = ("OCR_SideStoryPreparePrompt", "OCR_SideStorySkipPrompt")
+                if self.ui.story_skip.allows_skip(self.ui.clock()):
+                    transitions += ("OCR_SideStorySkip",)
+                return (*pages, *transitions, *blockers)
+            return (*pages, "OCR_SideStoryEpilogueTitle", "OCR_SideStoryAdventureHeader",
+                    "OCR_SideStoryHeader", *blockers)
+
+        for image in self.ui.frames(40, interval=0.18, expected=expected):
             self.ui.check_stopping()
             home = self.ui.recognize("HomeFlag", image)
+            now = image.captured_at
+            if now - last_click < 0.40:
+                left_home |= not home
+                continue
             if not home and self.ui.recognize(QUICK_PROGRESS_NODE, image):
                 self.ui.quick_battle_detected = True
                 raise BattleError("当前正在进行快速战斗，请等待完成或关闭后再运行")
@@ -392,8 +450,7 @@ class SideStoryPreparation:
                     and self.ui.recognize("OCR_SideStoryQuickBattle", image)):
                 self.ui.quick_battle_detected = True
                 raise BattleError("当前处于快速战斗模式，请先手动切换为普通战斗后再运行")
-            now = image.captured_at
-            blocker = self.ui.resource_blocker(image)
+            blocker = None if home and not bag_clicks else self.ui.resource_blocker(image)
             if blocker == "OCR_BattleStaminaPopup":
                 raise BattleStopped("准备阶段行动力不足，停止连刷")
             if blocker == "OCR_BattleBagFull":
@@ -416,8 +473,6 @@ class SideStoryPreparation:
 
             if not home:
                 left_home = True
-            if now - last_click < 0.40:
-                continue
             if after_round and home:
                 home_frames += 1
                 if home_frames >= 2:
@@ -426,7 +481,13 @@ class SideStoryPreparation:
             home_frames = 0
 
             if prep_title:
-                current_map = None
+                button = self.ui.transition_button(
+                    image, launched=False, allow_prepare=opening_stage,
+                )
+                if button is not None:
+                    if opening_stage or navigated:
+                        self.ui.advance_transition(image, button)
+                    continue
                 select_team = None if start_hit else self.ui.recognize("OCR_SideStorySelectTeam", image)
                 if select_team:
                     if (team_clicks < 3 and (not team_clicks or now - team_clicked_at >= 1.0)
@@ -437,21 +498,15 @@ class SideStoryPreparation:
                         if opening_stage and team_clicks == 1:
                             current_transition_until = last_click + 6.0
                     continue
-                if (opening_stage or navigated) and (
-                    not start_hit or self.ui.recognize("OCR_SideStoryPreparePrompt", image)
-                    or self.ui.recognize("OCR_SideStorySkipPrompt", image)
-                ):
-                    button = self.ui.transition_button(
-                        image, launched=False, allow_prepare=opening_stage
-                    )
-                    if button is not None:
-                        self.ui.advance_transition(image, button)
-                        continue
                 if start_hit is None:
+                    continue
+                if not self.ui.story_skip.allows_skip(now):
                     continue
                 identity, stage = self._preparation_target(image)
                 self.identity = identity
                 self.stage = stage
+                self.validated_frame = image
+                self.validated_start = start_hit
                 return image
 
             if opening_stage or navigated:
