@@ -45,7 +45,13 @@
         "attach": {"stop_on_full_bag": true}
     },
     "SideStoryFailed": {
-        "action": "DoNothing",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "safe_return_home",
+                "custom_action_param": {"max_steps": 0, "fail_after_return": true}
+            }
+        },
         "focus": {
             "Node.Action.Starting": "<span style=\"color:crimson;\">支线连刷未完成，请查看任务日志</span>"
         }

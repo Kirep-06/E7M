@@ -220,6 +220,10 @@
     "OCR_NetReconnectBanner": {
         "recognition": {"type": "OCR", "param": {"roi": [560, 440, 800, 110], "expected": ["网络连接异常|请重新连接"]}}
     },
+    "OCR_NetBannerRetryBtn": {
+        "recognition": {"type": "OCR", "param": {"roi": [640, 580, 640, 220], "expected": ["^(点击重试|重新连接|重试)$"]}}
+    },
+    // 恢复动作在横幅上按需识别重试按钮，纯转圈时继续等待。
     "NetWaitBanner": {
         "recognition": {"type": "And", "param": {"all_of": ["Find_NetBannerTint", "OCR_NetReconnectBanner"]}},
         "action": {"type": "Custom", "param": {"custom_action": "net_wait_recover"}}

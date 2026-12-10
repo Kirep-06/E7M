@@ -43,6 +43,14 @@ class NavigationHomeIsolationTests(unittest.TestCase):
                     for node in ("LabyrinthShop", "LabyrinthOpenBattle", "LabyrinthOpenCard", "LabyrinthOpenCastle"):
                         self.assertIn(error, nodes[node]["on_error"])
 
+    def test_arena_core_error_uses_protected_pipeline_recovery(self):
+        path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/arena.json"
+        with path.open(encoding="utf-8-sig") as source:
+            nodes = jsonc.load(source)
+        self.assertEqual(nodes["ArenaCore"]["on_error"], ["ArenaNavReturnHome"])
+        params = nodes["ArenaNavReturnHome"]["action"]["param"]["custom_action_param"]
+        self.assertEqual(params["blocked_nodes"], ["Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"])
+
     def test_terminal_error_nodes_preserve_failed_status(self):
         pipeline_dir = Path(__file__).resolve().parents[1] / "assets/resource/pipeline"
         for file, node in (
@@ -104,29 +112,21 @@ class TaskHomeIsolationTests(unittest.TestCase):
         self.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
         self.argv = SimpleNamespace(custom_action_param={})
 
-    def test_arena_recovery_avoids_battle_and_purchase_dialogs(self):
-        arena = ArenaCore()
-        with patch.object(arena, "_wait_list_ready", return_value=(None, None)), patch(
-            "agent.actions.arena_npc_action.safe_return_home",
-        ) as recover:
-            self.assertFalse(arena._run(self.context, 1))
-        recover.assert_called_once_with(
-            self.context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"),
-        )
-
-    def test_arena_skips_recovery_after_controller_failure_or_stop(self):
-        for stopping, error in ((False, _ControllerActionFailed("BACK 失败")), (True, None)):
+    def test_arena_core_preserves_scene_until_pipeline_error(self):
+        self.context.tasker.controller = Mock()
+        for stopping, error in ((False, None), (False, _ControllerActionFailed("BACK 失败")), (True, None)):
             with self.subTest(stopping=stopping):
                 arena = ArenaCore()
                 self.context.tasker.stopping = stopping
                 with (
-                    patch.object(arena, "_wait_list_ready", side_effect=error) as wait,
-                    patch("agent.actions.arena_npc_action.safe_return_home") as recover,
+                    patch.object(arena, "_wait_list_ready", return_value=(None, None), side_effect=error) as wait,
+                    patch.object(arena, "_back_to_home") as back,
                     patch("builtins.print"),
                 ):
                     self.assertFalse(arena._run(self.context, 1))
-                recover.assert_not_called()
+                back.assert_not_called()
                 self.assertEqual(wait.call_count, int(not stopping))
+        self.assertEqual(self.context.tasker.controller.mock_calls, [])
 
     def test_guild_entry_failure_keeps_false_after_recovery(self):
         guild = _GuildRun()
