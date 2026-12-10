@@ -17,6 +17,8 @@ class _RefreshShelf:
     def reset(self):
         self.previous = None
         self.transition = False
+        self.still = False
+        self.last_light = 0.0
 
     def observe(self, image):
         current = _shelf(image)
@@ -24,7 +26,9 @@ class _RefreshShelf:
         light = _buy_panel(image) if self.panel_light is not None else current.mean()
         if light < self.light * 0.75 or (step is not None and step >= 12.0):
             self.transition = True
-        stable = step is not None and step <= 2.5 and light >= self.light * 0.85
+        self.still = step is not None and step <= 2.5
+        self.last_light = light
+        stable = self.still and light >= self.light * 0.85
         self.previous = current
         jumped = stable and self.transition and min(_delta(self.top, current), _delta(self.bottom, current)) >= 4.0
         return stable, jumped
@@ -106,6 +110,12 @@ class _ShopRefresh:
                 return result
             recovered, reentered = self._recover(screen, state, last)
         if recovered is None:
+            if (last is not None and not last.blocked
+                    and self._shop_clear(screen, state, last)
+                    and not screen.visible(last, _REFRESH_CONFIRM)
+                    and shelf.still and shelf.last_light >= shelf.light * 0.65
+                    and self._stones(screen.context, last.image) == before - _STONE_COST):
+                return self._refresh_paid(state, last, "天空石已扣 3")
             self._resolve(state, OperationStatus.UNCERTAIN, "刷新结果无法确认")
         self._sync_gold(screen, state, recovered)
         return self._reconcile_refresh(
