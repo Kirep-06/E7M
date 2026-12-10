@@ -710,6 +710,30 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual(ocr_times, [1.5, 2.0])
         self.assertEqual((self.state.stones, self.state.refreshes), (97, 1))
 
+    def test_buy_panel_uses_high_percentile_for_sparse_normal_shelf(self):
+        old_img = self.frame(20).image
+        old_img[120:980, 1620:1830] = 95
+        fresh_img = self.frame(15).image
+        # 仅保留 4 个正常亮态按钮区，模拟短价格与底部留黑导致的低均值正常货架。
+        for y in (160, 360, 560, 760):
+            fresh_img[y:y + 50, 1620:1830] = 94
+        self.assertGreaterEqual(_buy_panel(fresh_img), _buy_panel(old_img) * 0.85)
+
+    def test_refresh_receipt_falls_back_to_balance_on_dim_settled_clear_shelf(self):
+        old = self.frame(100)
+        dim_settled = self.frame(72)
+        self.core._frames = Mock(return_value=iter([dim_settled, dim_settled]))
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._stones = Mock(return_value=97)
+        shelf = _shelf(old.image)
+
+        frame, completed = self.core._refresh_receipt(
+            self.screen, self.state, shelf, shelf, 100, panel_light=_buy_panel(old.image)
+        )
+        self.assertIs(frame, dim_settled)
+        self.assertTrue(completed)
+        self.core._stones.assert_called_once()
+
     def test_refresh_with_similar_shelves_uses_balance_after_clear_wait(self):
         self.core._frames = Mock(return_value=iter([self.sold, self.sold, self.sold]))
         self.core._stones = Mock(return_value=97)
