@@ -1036,13 +1036,57 @@ class Batch3BTests(unittest.TestCase):
             [call(690, 336), call(15, 5), call(25, 5), call(45, 5)],
         )
 
+    def test_arena_sweep_confirm_without_victory_completes_pending_battle(self):
+        box = (0, 0, 10, 10)
+        listing = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirm": ("", box)}
+        result = {**listing, "Find_SweepConfirm": ("", (40, 0, 10, 10))}
+        self.transitions[(45, 5)] = (listing, True)
+        for kind in ("出战", "购旗"):
+            with self.subTest(kind=kind):
+                self.image = result
+                self.controller.post_click.reset_mock()
+                arena = ArenaCore()
+                arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
+                arena._net_guard = arena.screen.net
+                arena.awaiting = kind
+                arena._bought = False
+                with patch.object(arena, "_pending_network") as pending_network:
+                    self.assertEqual(arena._one_fight(), "ok")
+                self.assertIsNone(arena.awaiting)
+                self.assertEqual(arena._bought, kind == "购旗")
+                self.assertIs(self.image, listing)
+                pending_network.assert_not_called()
+                self.controller.post_click.assert_called_once_with(45, 5)
+
+    def test_arena_settlement_waits_for_two_consecutive_exit_frames_after_confirm(self):
+        box = (0, 0, 10, 10)
+        result = {"Find_SweepConfirm": ("", box)}
+        listing = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirm": ("", box)}
+        preparing = {"Find_SweepBtn": ("", box)}
+        self.transitions[(5, 5)] = (listing, True)
+
+        for destination in (listing, preparing):
+            with self.subTest(destination=destination):
+                screens = (result, destination, result, destination, {}, destination, destination)
+                capture = self.controller.post_screencap.return_value.wait.return_value.get
+                capture.reset_mock(side_effect=True)
+                capture.side_effect = iter(screens)
+                self.controller.post_click.reset_mock()
+                arena = ArenaCore()
+                arena.screen = _ArenaScreen(self.context, _ControllerActionFailed)
+                arena._net_guard = arena.screen.net
+
+                self.assertTrue(arena._settle_battle())
+                self.assertEqual(capture.call_count, len(screens))
+                self.controller.post_click.assert_called_once_with(5, 5)
+
     def test_arena_real_fight_skips_list_checks_until_result(self):
         box = (0, 0, 10, 10)
         listing = {"Find_NpcSwitch": ("", box), "Find_ArenaConfirm": ("", box)}
         battle = {**listing, "Find_InBattleIcon": ("", box)}
         result = {"Find_InBattleIcon": ("", box), "Find_AutoDoneConfirm": ("", (10, 0, 10, 10))}
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = iter(
-            (battle, result, result, listing)
+            (battle, result, result, listing, listing)
         )
         self.transitions[(15, 5)] = (listing, True)
         arena = ArenaCore()

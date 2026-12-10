@@ -116,6 +116,8 @@ def safe_return_home(context: Context, *, max_steps=6, step_wait=0.45, blocked_n
             if step == max_steps or context.tasker.stopping:
                 return False
             cancel_box = _find_box(context, "Find_ExitGameCancel", image)
+            if context.tasker.stopping:
+                return False
             if cancel_box is not None:
                 x, y, w, h = cancel_box
                 if not context.tasker.controller.post_click(x + w // 2, y + h // 2).wait().succeeded:

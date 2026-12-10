@@ -5,12 +5,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+import jsonc
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.core import ClickBudget
-from agent.core.agent_common import KEY_BACK
+from agent.core.agent_common import KEY_BACK, SafeReturnHome
 from agent.actions import world_boss_action
 from agent.domains.battle import session as battle_session
 from agent.domains.battle import (
@@ -789,6 +790,20 @@ class BattleWeakNetworkTests(unittest.TestCase):
             self.assertFalse(SideStoryCore().run(self.context, argv))
         log.assert_called_once_with("[SideStory] 当前正在进行快速战斗，请等待完成或关闭后再运行")
         return_home.assert_not_called()
+
+        path = Path(__file__).resolve().parents[1] / "assets/resource/pipeline/side_story.json"
+        with path.open(encoding="utf-8-sig") as source:
+            nodes = jsonc.load(source)
+        for entry in ("SideStoryRun", "SideStoryDaily"):
+            (failure_node,) = nodes[entry]["on_error"]
+            failure = nodes[failure_node]
+            self.assertIn("color:crimson", failure["focus"]["Node.Action.Starting"])
+            action = failure["action"]
+            self.assertEqual(action["type"], "Custom")
+            self.assertEqual(action["param"]["custom_action"], "safe_return_home")
+            error_argv = SimpleNamespace(custom_action_param=action["param"]["custom_action_param"])
+            self.assertFalse(SafeReturnHome().run(self.context, error_argv))
+
         self.controller.post_click.assert_not_called()
         self.controller.post_click_key.assert_not_called()
 

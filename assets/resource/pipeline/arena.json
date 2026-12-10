@@ -474,7 +474,8 @@
                     "max_rounds": 20
                 }
             }
-        }
+        },
+        "on_error": ["ArenaNavReturnHome"]
     },
 
     // ── 模板识别节点(由 Python run_recognition 调用) ──────

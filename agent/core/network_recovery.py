@@ -101,6 +101,15 @@ def _try_dismiss_network_popup(context, image, *, full_body=True, evidence=None)
     return evidence.kind
 
 
+def _banner_retry_box(context, image):
+    if context.tasker.stopping:
+        return None
+    box = _recognize_node_cropped(context, "OCR_NetBannerRetryBtn", image)
+    if box is not None and not context.tasker.stopping and not _check_visible(context, "OCR_ExitGamePrompt", image):
+        return box
+    return None
+
+
 def _relogin_to_home(context: Context, max_retries: int = 1) -> bool:
     """
     从标题页/公告/协议状态自动重连回大厅 HomeFlag（不触发冷启动 LaunchGame）。
@@ -114,6 +123,7 @@ def _relogin_to_home(context: Context, max_retries: int = 1) -> bool:
         deadline = time.monotonic() + 75.0
         last_tap = float("-inf")
         popup_hits = 0
+        banner_clicks = 0
         home_frames = 0
 
         while time.monotonic() < deadline:
@@ -126,6 +136,14 @@ def _relogin_to_home(context: Context, max_retries: int = 1) -> bool:
                            detector.blocked(context, img, time.monotonic))
             if img is None or passive:
                 home_frames = 0
+                if img is not None and banner_clicks < 3:
+                    box = _banner_retry_box(context, img)
+                    if context.tasker.stopping:
+                        return False
+                    if box is not None and time.monotonic() < deadline:
+                        x, y, w, h = box
+                        _checked_click(context, x + w // 2, y + h // 2)
+                        banner_clicks += 1
                 time.sleep(0.5)
                 continue
 
@@ -230,6 +248,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
     passive = blocked
     if blocked:
         kind = "banner"
+        image = None  # 重截横幅，避免对进入恢复前的按钮位置发出点击。
     deadline = started + 21
     passive_left = 15.0
     delay = 0.0
@@ -240,27 +259,40 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
         if passive:
             previous_anchor = clean_since = None
             before = clock()
-            if delay:
-                time.sleep(max(0, min(delay, passive_left, deadline - clock())))
+            if image is None:
+                image = _screencap(context)
             if context.tasker.stopping:
                 break
-            image = _screencap(context)
-            passive_left -= clock() - before
-            if passive_left <= 0 or clock() >= deadline:
-                break
-            if image is None:
-                delay = 1.0
-                continue
-            still_blocked = (detector.tinted(context, image) if kind == "banner"
-                             else detector.blocked(context, image, clock))
+            still_blocked = image is not None and (
+                detector.tinted(context, image) if kind == "banner" else detector.blocked(context, image, clock)
+            )
+            observation = None
             if still_blocked:
                 kind = "banner"
-                delay = 0.5 if delay == 0 else 1.0
+                box = _banner_retry_box(context, image)
+                if box is not None:
+                    observation = _PopupEvidence(image, "banner", box)
+            if context.tasker.stopping or clock() >= deadline:
+                break
+            passive_left -= clock() - before
+            if passive_left <= 0:
+                break
+            if image is None or (still_blocked and observation is None):
+                delay = 0.5 if image is not None and delay == 0 else 1.0
+                wait = max(0, min(delay, passive_left, deadline - clock()))
+                before = clock()
+                if wait:
+                    time.sleep(wait)
+                passive_left -= clock() - before
+                if passive_left <= 0:
+                    break
+                image = None
                 continue
             passive = False
             body_frames = 0
             verify_until = None
-            observation = observe_network(context, image, blocked=False, check_title=True)
+            if not still_blocked:
+                observation = observe_network(context, image, blocked=False, check_title=True)
 
         if observation is not None:
             previous_anchor = clean_since = None
@@ -275,6 +307,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                 body_frames += 1
                 if body_frames > 3:
                     passive, delay = True, 0
+                    image = None
                     continue
                 delay = 0.35
             else:
@@ -287,7 +320,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                     return finish(RecoveryStatus.FAILED)
                 clicks += 1
                 body_frames = 0
-                delay = 0
+                delay = 0.5 if kind == "banner" else 0
             verify_until = None
         elif image is not None:
             body_frames = 0
@@ -317,6 +350,10 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
             time.sleep(max(0, min(delay, remaining_until - clock())))
         if context.tasker.stopping:
             break
+        if observation is not None and observation.kind == "banner":
+            passive, delay = True, 0
+            image = None
+            continue
         image = _screencap(context)
         passive = image is not None and detector.blocked(context, image, clock)
         if passive:
@@ -494,6 +531,7 @@ _NET_NODE_ROIS = {
     "OCR_NetSystemConfirmBtn": (800, 540, 700, 260),
     "OCR_NetSystemErrorPopup": (360, 260, 1200, 480),
     "OCR_NetPopupActionBtn": (640, 580, 640, 220),
+    "OCR_NetBannerRetryBtn": (640, 580, 640, 220),
     "OCR_NetInGameDisconnect": (520, 340, 880, 280),
     "OCR_ExitGameCancel": (675, 615, 255, 150),
     "OCR_NetTitleTapToStart": (700, 830, 520, 110),
