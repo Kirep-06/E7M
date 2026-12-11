@@ -404,7 +404,7 @@ jobs:
           set -euo pipefail
           {
             if [[ "${IS_PRERELEASE}" == "true" ]]; then
-              printf '%s\n\n' '本测试版基于 `dev` 分支构建（尝鲜测试版，日常稳定请下载最新正式版）。'
+              printf '%s\n\n' '本测试版基于 `dev` 分支构建，日常稳定请下载最新正式版。'
             fi
             printf '## 更新内容\n\n'
             if [[ -n "${RELEASE_BODY//[$'\r\n\t ']/}" ]]; then
