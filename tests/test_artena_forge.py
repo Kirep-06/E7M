@@ -40,7 +40,7 @@ class ArtenaForgeOptionsTests(unittest.TestCase):
         )
         task = next(task for task in interface["task"] if task["name"] == "阿蒂娜的铁匠之路")
         self.assertEqual(interface["interface_version"], 2)
-        self.assertEqual(task["resource"], ["亚服（简体中文）"])
+        self.assertNotIn("resource", task)
         self.assertEqual(pipeline[task["entry"]]["action"]["param"]["custom_action"], "artena_forge_core")
         option = interface["option"][task["option"][0]]
         self.assertEqual(option["default_case"], "10")

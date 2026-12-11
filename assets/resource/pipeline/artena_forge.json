@@ -23,8 +23,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["artena_forge/lobby_anvil.png"],
-                "roi": [1178, 924, 83, 92],
+                "template": ["artena_forge/lobby_anvil.png", "artena_forge/lobby_anvil_cn.png"],
+                "roi": [680, 915, 860, 115],
                 "threshold": 0.86
             }
         },
@@ -231,8 +231,8 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["artena_forge/shop_upgrade_popup.png"],
-                "roi": [697, 183, 126, 99],
+                "template": ["artena_forge/shop_upgrade_popup.png", "artena_forge/shop_upgrade_popup_compact.png"],
+                "roi": [697, 180, 126, 400],
                 "threshold": 0.87
             }
         },

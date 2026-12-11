@@ -117,9 +117,11 @@ class RealFrameRegressionTests(unittest.TestCase):
         pipeline = _load_pipeline("artena_forge.json")
         pages = {
             "lobby": "LobbyAnvil",
+            "cn_lobby": "LobbyAnvil",
             "main_ready": "Main",
             "main_upgrade": "Main",
             "shop_upgrade_popup": "ShopUpgradePopup",
+            "shop_upgrade_popup_compact": "ShopUpgradePopup",
             "storage": "Storage",
             "challenge_confirm": "ChallengeConfirm",
             "challenge_countdown": None,
