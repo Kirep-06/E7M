@@ -1,4 +1,5 @@
 from itertools import cycle
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -13,7 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agent.core import network_recovery as net
-from agent.core.agent_common import _ControllerActionFailed
+from agent.actions.abyss_action import AbyssAutoRunner
+from agent.actions.auto_story_action import AutoStoryRunner
+from agent.core.agent_common import _ControllerActionFailed, safe_return_home
 from agent.core.weak_net import (ActionOutcome, FrameBlocked, FrameSession, NetBudget, RecoveryResult,
                       RecoveryStatus as Status, Session)
 from agent.domains.secret_shop.config import _BUY_CONFIRM, _REFRESH, _Run
@@ -58,6 +61,307 @@ class BannerRecoveryTests(unittest.TestCase):
         return net.recover_episode(self.context, image, detector=self.screen.net.detector,
                                    expected_node=_REFRESH, clock=self.screen.clock, **kwargs)
 
+    def relogin(self):
+        return self.episode(self.image, retry_kind="title")
+
+    def test_banner_probes_delayed_retry_and_ignores_old_frames_after_click(self):
+        button_checks = []
+        clicks = []
+
+        def capture():
+            if self.now == 2:
+                return self.clean.copy()
+            return self.blue.copy() if self.now < 4 else self.clean
+
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+
+        def recognize(node, image, *args):
+            if node == "OCR_NetBannerRetryBtn" and self.now < 4:
+                button_checks.append(self.now)
+                self.assertEqual(image.shape, (220, 640, 3))
+                return SimpleNamespace(hit=self.now >= 1.5, box=(10, 20, 12, 10))
+            return self.recognize(node, image)
+
+        def click(*point):
+            clicks.append((self.now, point))
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=False)))
+
+        self.context.run_recognition.side_effect = recognize
+        self.controller.post_click.side_effect = click
+        self.assertEqual(self.episode(self.blue).status, Status.RECOVERED_IN_PLACE)
+        self.assertEqual(clicks, [(1.5, (656, 605))])
+        self.assertEqual(button_checks, [0, 0.5, 1, 1.5])
+        self.assertLess(self.now, 5)
+
+    def test_title_login_recovers_banner_and_waits_for_two_clean_home_frames(self):
+        title = {"Find_StartupLobbyUncovered", "OCR_NetTitleTapToStart"}
+        home = {"HomeFlag"}
+        after_tap = [self.blue, self.blue, self.blue.copy(), home, home]
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        capture.side_effect = after_tap
+
+        def recognize(node, image, *args):
+            if isinstance(image, set):
+                hit = node in image
+            else:
+                hit = node == "OCR_NetReconnectBanner" or (
+                    node == "OCR_NetBannerRetryBtn" and self.now >= 1)
+            return SimpleNamespace(hit=hit, box=(10, 20, 12, 10) if hit else None)
+
+        self.context.run_recognition.side_effect = recognize
+        result = self.episode(title, retry_kind="title")
+        self.assertEqual((result.status, result.kind, result.verified), (Status.RETURNED_HOME, "title", True))
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list], [(960, 540), (656, 605)])
+        self.assertEqual(capture.call_count, len(after_tap))
+
+    def test_task_budget_and_frame_permissions_are_shared_across_entry_points(self):
+        task = SimpleNamespace(task_id=21, node_id_list=[], entry="StartUp")
+        self.context.get_task_job.return_value.job_id = task.task_id
+        self.addCleanup(net._task_guards.pop, task.task_id, None)
+        args = SimpleNamespace(task_detail=task, node_name="NetWaitBanner")
+        screen = FrameSession(self.context, RuntimeError, clock=lambda: self.now)
+        frame = screen.capture()
+        guard = screen.net
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: self.blue if self.now < 1 else self.clean)
+        with patch.object(net.time, "monotonic", side_effect=lambda: self.now):
+            self.assertTrue(net.NetWaitRecover().run(self.context, args))
+            self.assertFalse(screen.is_current(frame))
+            self.assertIs(screen.dispatch_box(frame, (0, 0, 2, 2)), ActionOutcome.DEFERRED)
+            result = RecoveryResult(Status.RETURNED_HOME, True, "title", 1)
+            with patch.object(net, "recover_episode", return_value=result) as recover:
+                self.assertTrue(net.NetReloginToHome().run(self.context, args))
+                self.assertIs(recover.call_args.kwargs["guard"], guard)
+        self.assertIs(FrameSession(self.context, RuntimeError).net, guard)
+        self.assertEqual((guard.recovery_seq, guard.budget.relogin_seq, guard.budget.unproductive), (2, 1, 2))
+        guard.budget.failures = 3
+        self.assertFalse(safe_return_home(self.context))
+        self.controller.post_click_key.assert_not_called()
+
+    def test_safe_home_waits_out_banner_before_using_lobby_or_back(self):
+        self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+            lambda: self.blue if self.now < 2 else self.clean)
+        self.context.run_recognition.side_effect = lambda node, image, *args: SimpleNamespace(
+            hit=node == "OCR_NetReconnectBanner" or (node == "HomeFlag" and image is self.clean),
+            box=None,
+        )
+        self.assertFalse(safe_return_home(self.context, max_steps=0, net=self.screen.net))
+        self.assertTrue(safe_return_home(self.context, net=self.screen.net))
+        self.assertEqual(self.screen.net.recovery_seq, 1)
+        self.controller.post_click_key.assert_not_called()
+        self.controller.post_click.assert_not_called()
+
+    def test_banner_clearing_during_observation_only_still_invalidates_old_frames(self):
+        before = self.screen.capture()
+        self.image = self.blue
+        self.assertTrue(self.screen.capture().blocked)
+        self.image = self.clean
+        after = self.screen.capture()
+        self.assertNotEqual(before.input_epoch, after.input_epoch)
+        self.assertIs(self.screen.dispatch_box(before, (0, 0, 2, 2)), ActionOutcome.DEFERRED)
+        self.assertIs(self.screen.dispatch_box(after, (10, 20, 2, 2)), ActionOutcome.DISPATCHED)
+        self.controller.post_click.assert_called_once_with(11, 21)
+
+    def test_jump_back_restarts_arena_navigation_only_after_confirmed_home(self):
+        task = SimpleNamespace(task_id=22, node_id_list=[1, 2], entry="ArenaDaily")
+        self.addCleanup(net._task_guards.pop, task.task_id, None)
+        args = SimpleNamespace(task_detail=task, node_name="NetWaitBanner")
+        self.context.tasker.get_node_detail.side_effect = lambda node_id: SimpleNamespace(
+            name="ClickArenaIcon" if node_id == 1 else "NetWaitBanner", completed=node_id == 1,
+        )
+        self.context.get_node_data.return_value = {
+            "next": [{"name": "ClickNormalArena"}, {"name": "NetWaitBanner", "jump_back": True}],
+        }
+        self.context.get_node_data.side_effect = None
+        for status in (Status.RECOVERED_IN_PLACE, Status.RETURNED_HOME):
+            result = RecoveryResult(status, True, "banner", 1)
+            with patch.object(net, "recover_episode", return_value=result):
+                self.assertTrue(net.NetWaitRecover().run(self.context, args))
+            if status is Status.RECOVERED_IN_PLACE:
+                self.context.override_next.assert_not_called()
+        self.context.override_next.assert_called_once_with(
+            "ClickArenaIcon", ["CheckArenaHome", "ClickNormalArena", "[JumpBack]NetWaitBanner"],
+        )
+
+    def test_title_transition_uses_the_existing_recovery_deadline(self):
+        title = {"OCR_NetTitleScreen"}
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        capture.side_effect = lambda: self.blue if self.now < 2 else title
+        self.context.run_recognition.side_effect = lambda node, image, *args: SimpleNamespace(
+            hit=node in image if isinstance(image, set) else node == "OCR_NetReconnectBanner",
+            box=None,
+        )
+        result = self.episode(self.blue, hard_deadline=4)
+        self.assertEqual((result.status, result.kind, result.elapsed), (Status.FAILED, "title", 4))
+        self.controller.post_click.assert_not_called()
+
+    def test_abyss_and_story_never_process_banner_as_a_business_frame(self):
+        cases = (
+            (AbyssAutoRunner, "_step_nav", "Find_AbyssBattleStart"),
+            (AutoStoryRunner, "_step_stage_select", "OCR_AutoStoryEpisodeHeader"),
+        )
+        for runner_type, step, anchor in cases:
+            with self.subTest(runner=runner_type):
+                self.now = 0
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+                    lambda: self.blue if self.now < 1 else self.clean)
+                self.context.run_recognition.side_effect = lambda node, image, *args: SimpleNamespace(
+                    hit=node == "OCR_NetReconnectBanner" or (node == anchor and image is self.clean),
+                    box=None,
+                )
+                runner = runner_type(self.context, clock=lambda: self.now, sleep=self.advance)
+                with patch.object(runner, step, return_value=True) as business:
+                    self.assertTrue(runner.run())
+                self.assertEqual(runner.screen.net.recovery_seq, 1)
+                self.assertLess(self.now, 2)
+                business.assert_called_once()
+                self.assertIs(business.call_args.args[0], self.clean)
+
+    def test_network_wait_banner_clicks_retry_as_soon_as_it_appears(self):
+        task = SimpleNamespace(task_id=20, node_id_list=[])
+        args = SimpleNamespace(task_detail=task, node_name="NetWaitBanner")
+        self.addCleanup(net._task_guards.pop, task.task_id, None)
+        for appears_at in (0.0, 0.5):
+            with self.subTest(appears_at=appears_at):
+                net._task_guards.pop(task.task_id, None)
+                self.now, self.image = 0.0, self.blue
+                self.controller.post_click.reset_mock()
+                self.context.run_recognition.reset_mock()
+
+                def recognize(node, image, *args):
+                    if node == "OCR_NetBannerRetryBtn" and self.image is self.blue and self.now >= appears_at:
+                        return SimpleNamespace(hit=True, box=(10, 20, 12, 10))
+                    if node == "HomeFlag" and image is self.clean:
+                        return SimpleNamespace(hit=True)
+                    return self.recognize(node, image, *args)
+
+                def retry(x, y):
+                    self.assertEqual(self.now, appears_at)
+                    self.image = self.clean
+                    return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+                self.context.run_recognition.side_effect = recognize
+                self.controller.post_click.side_effect = retry
+                with patch.object(net.time, "monotonic", side_effect=lambda: self.now):
+                    self.assertTrue(net.NetWaitRecover().run(self.context, args))
+                self.controller.post_click.assert_called_once_with(656, 605)
+                checks = [c.args[0] for c in self.context.run_recognition.call_args_list]
+                self.assertEqual(checks.count("OCR_ExitGamePrompt"), 2)
+                self.assertNotIn("OCR_NetReconnectBanner", checks)
+
+    def test_spinning_banner_does_not_click_background_confirmation(self):
+        self.image = self.blue
+        retry_params = self.rules["OCR_NetBannerRetryBtn"]["recognition"]["param"]
+        self.assertEqual(retry_params["roi"], [640, 580, 640, 220])
+        for label in ("点击重试", "重新连接", "重试"):
+            self.assertTrue(any(re.search(pattern, label) for pattern in retry_params["expected"]))
+
+        for label in ("确认", "确定", "关闭", "点击关闭"):
+            with self.subTest(label=label):
+                self.now = 0.0
+
+                def recognize(node, image, *args):
+                    if node in ("OCR_NetBannerRetryBtn", "OCR_NetPopupActionBtn"):
+                        patterns = self.rules[node]["recognition"]["param"]["expected"]
+                        if any(re.search(pattern, label) for pattern in patterns):
+                            return SimpleNamespace(hit=True, box=(10, 20, 12, 10))
+                    return None
+
+                self.context.run_recognition.side_effect = recognize
+                self.assertIs(self.episode(self.blue, blocked=True).status, Status.FAILED)
+                self.controller.post_click.assert_not_called()
+
+    def test_network_banner_retry_respects_exit_prompt_and_clicks_once(self):
+        self.image = self.blue
+        for exit_prompt, clicks in ((True, 0), (False, 1)):
+            with self.subTest(exit_prompt=exit_prompt):
+                self.now = 0.0
+                self.controller.post_click.reset_mock()
+
+                def recognize(node, image, *args):
+                    hit = node == "OCR_NetBannerRetryBtn" or (exit_prompt and node == "OCR_ExitGamePrompt")
+                    return SimpleNamespace(hit=hit, box=(10, 20, 12, 10) if hit else None)
+
+                self.context.run_recognition.side_effect = recognize
+                result = self.episode(self.blue, blocked=True)
+                self.assertIs(result.status, Status.FAILED)
+                self.assertEqual(self.controller.post_click.call_count, clicks)
+                self.assertLessEqual(result.elapsed, 15)
+
+    def test_relogin_clicks_retry_after_banner_enters_passive_wait(self):
+        self.image = self.blue
+
+        def recognize(node, image, *args):
+            if node == "OCR_NetBannerRetryBtn" and self.now >= 0.5:
+                return SimpleNamespace(hit=True, box=(10, 20, 12, 10))
+            if node == "HomeFlag" and image is self.clean:
+                return SimpleNamespace(hit=True)
+            return self.recognize(node, image, *args)
+
+        def retry(x, y):
+            self.assertEqual(self.now, 0.5)
+            self.image = self.clean
+            return Mock(wait=Mock(return_value=SimpleNamespace(succeeded=True)))
+
+        self.context.run_recognition.side_effect = recognize
+        self.controller.post_click.side_effect = retry
+        with patch.object(net.time, "monotonic", side_effect=lambda: self.now):
+            self.assertTrue(self.relogin().verified)
+        self.controller.post_click.assert_called_once_with(656, 605)
+        checks = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertEqual(checks.count("OCR_NetReconnectBanner"), 1)
+        self.assertEqual(checks.count("OCR_ExitGamePrompt"), 2)
+
+    def test_relogin_banner_retry_respects_exit_prompt_and_clicks_once(self):
+        for exit_prompt, retry_times in ((True, []), (False, [0.0])):
+            with self.subTest(exit_prompt=exit_prompt):
+                self.now, self.image = 0.0, self.blue
+                clicks = []
+
+                def recognize(node, image, *args):
+                    hit = (node == "OCR_NetBannerRetryBtn"
+                           or (exit_prompt and node == "OCR_ExitGamePrompt" and self.now < 2)
+                           or (node == "HomeFlag" and image is self.clean))
+                    if hit:
+                        return SimpleNamespace(hit=True, box=(10, 20, 12, 10))
+                    return self.recognize(node, image, *args)
+
+                def retry(x, y):
+                    clicks.append(self.now)
+                    return self.controller.post_click.return_value
+
+                self.context.run_recognition.side_effect = recognize
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
+                    lambda: self.blue if self.now < 2.0 else self.clean
+                )
+                self.controller.post_click.side_effect = retry
+                with patch.object(net.time, "monotonic", side_effect=lambda: self.now):
+                    self.assertTrue(self.relogin().verified)
+                self.assertEqual(clicks, retry_times)
+
+    def test_network_banner_stop_during_exit_check_prevents_retry(self):
+        self.image = self.blue
+
+        def recognize(node, image, *args):
+            if node == "OCR_ExitGamePrompt":
+                self.context.tasker.stopping = True
+                return None
+            if node == "OCR_NetBannerRetryBtn":
+                return SimpleNamespace(hit=True, box=(10, 20, 12, 10))
+            return self.recognize(node, image, *args)
+
+        self.context.run_recognition.side_effect = recognize
+        for relogin in (False, True):
+            with self.subTest(relogin=relogin):
+                self.context.tasker.stopping = False
+                with patch.object(net.time, "monotonic", side_effect=lambda: self.now):
+                    if relogin:
+                        self.assertFalse(self.relogin().verified)
+                    else:
+                        self.assertIs(self.episode(self.blue, blocked=True).status, Status.STOPPED)
+                self.assertTrue(self.context.tasker.stopping)
+                self.controller.post_click.assert_not_called()
+
     def test_navigation_recovers_seventh_banner_and_eleventh_popup(self):
         task = SimpleNamespace(task_id=17, node_id_list=[])
         args = SimpleNamespace(task_detail=task, node_name="NetWaitBanner")
@@ -84,27 +388,27 @@ class BannerRecoveryTests(unittest.TestCase):
                     args.node_name = "NetHandlePopup"
                     job.get.side_effect = [popup, self.clean, self.clean]
                 self.assertTrue(net.NetWaitRecover().run(self.context, args), n)
-                self.assertEqual(net._navigation_runs[17][0].budget.recovery_seq, n + 1)
+                self.assertEqual(net._task_guards[17].budget.recovery_seq, n + 1)
             self.assertEqual(self.controller.post_click.call_count, 11)
             lifecycle.on_tasker_task(self.context.tasker, net.NotificationType.Succeeded, task)
-            self.assertNotIn(17, net._navigation_runs)
+            self.assertNotIn(17, net._task_guards)
             task.task_id = 18
             args.node_name = "NetWaitBanner"
             task.node_id_list = [1]
             job.get.side_effect = [self.clean, self.clean]
             self.assertTrue(net.NetWaitRecover().run(self.context, args))
-            self.assertEqual(net._navigation_runs[18][0].budget.recovery_seq, 1)
+            self.assertEqual(net._task_guards[18].budget.recovery_seq, 1)
 
     def test_consecutive_jump_backs_without_navigation_exhaust_budget(self):
         task = SimpleNamespace(task_id=19, node_id_list=[])
         args = SimpleNamespace(task_detail=task, node_name="NetWaitBanner")
-        self.addCleanup(net._navigation_runs.pop, 19, None)
+        self.addCleanup(net._task_guards.pop, 19, None)
         result = RecoveryResult(Status.RECOVERED_IN_PLACE, False, "banner", 6)
         with patch.object(net, "recover_episode", return_value=result):
             for index in range(6):
                 task.node_id_list.append(index)
                 self.assertEqual(net.NetWaitRecover().run(self.context, args), index < 5)
-        self.assertTrue(net._navigation_runs[19][0].budget.exhausted)
+        self.assertTrue(net._task_guards[19].budget.exhausted)
 
     def test_zero_inputs_on_original_and_recaptured_blocked_frames(self):
         fresh = self.screen.capture()
@@ -181,13 +485,19 @@ class BannerRecoveryTests(unittest.TestCase):
         self.assertFalse(self.screen.take_home())
 
     def test_banner_to_title_and_body_to_banner(self):
-        with patch.object(net, "_is_login_or_title_state", return_value=True), patch.object(
-                net, "_relogin_to_home", return_value=True) as login:
-            result = self.episode(self.blue)
+        capture = self.controller.post_screencap.return_value.wait.return_value.get
+        title, home = {"OCR_NetTitleScreen"}, {"HomeFlag"}
+        capture.side_effect = [title, home, home]
+        def recognize(node, image, *args):
+            hit = node in image if isinstance(image, set) else node == "OCR_NetReconnectBanner"
+            return SimpleNamespace(hit=hit, box=None)
+        self.context.run_recognition.side_effect = recognize
+        result = self.episode(self.blue)
         self.assertEqual(result.status, Status.RETURNED_HOME)
-        login.assert_called_once_with(self.context, max_retries=1)
+        self.assertEqual(result.kind, "title")
         self.controller.post_screencap.return_value.wait.return_value.get.side_effect = (
             self.blue, self.blue, self.clean, self.clean)
+        self.context.run_recognition.side_effect = self.recognize
         evidence = net._PopupEvidence(self.clean, "ingame", None)
         result = self.episode(self.clean, evidence=evidence)
         self.assertTrue(result.verified)
@@ -211,10 +521,10 @@ class BannerRecoveryTests(unittest.TestCase):
         self.image = self.clean
         guard = self.screen.net
         guard.check(self.context, self.blue, blocked=True)
-        self.assertAlmostEqual(self.now, 6)
-        self.assertEqual(guard.budget.verify_by, 12)
+        self.assertAlmostEqual(self.now, 6.5)
+        self.assertEqual(guard.budget.verify_by, 12.5)
         self.screen.click_at(self.screen.capture(), 10, 10)
-        for self.now in (12, 13):
+        for self.now in (12.5, 13):
             self.screen.capture()
             self.assertEqual(guard.budget.failures, 1)
 
@@ -250,7 +560,7 @@ class BannerRecoveryTests(unittest.TestCase):
                 self.advance(delay)
                 self.context.tasker.stopping = True
             with patch.object(net.time, "sleep", side_effect=stop):
-                self.assertEqual(guard.check(self.context, self.clean), net.NET_FAILED)
+                self.assertEqual(guard.check(self.context, self.clean), Status.STOPPED)
             self.assertLessEqual(self.now, 3.2)
             self.assertEqual(recover.call_count, 4)
 

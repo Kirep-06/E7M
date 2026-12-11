@@ -6,7 +6,7 @@ from maa.context import Context
 from agent.core.agent_common import KEY_BACK
 from agent.core.navigation import cancel_exit_prompt, is_at_home
 from agent.core.network_recovery import _NetRecoveryFailed
-from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryGate, RecoveryStatus
+from agent.core.weak_net import ActionOutcome, FrameSession, RecoveryGate, RecoveryStatus, changed
 from .helpers import BattleError, BattleReturnedHome, recover_battle_network
 
 
@@ -15,6 +15,7 @@ class BattleSession:
 
     recovery_miss_seconds = 1.2
     launch_scan_seconds = 1.5
+    poll_launch_hud = False
     allow_pending_recovery = False
 
     def __init__(self, context: Context, *, clock=None):
@@ -65,7 +66,8 @@ class BattleSession:
         if node not in self._matches:
             if node == "OCR_BattleSettlement":
                 result = (
-                    self.recognize("OCR_BattleRetry", image)
+                    self.recognize("Find_BattleRewardConfirm", image)
+                    or self.recognize("OCR_BattleRetry", image)
                     or self.recognize("OCR_BattleGoLobby", image)
                 )
                 if not result:
@@ -132,6 +134,9 @@ class BattleSession:
 
     def battle_visible(self, image):
         return self.recognize("Find_BattlePauseIcon", image) or self.recognize("Find_BattleInProgress", image)
+
+    def first_launch_scan_at(self):
+        return float("-inf")
 
     def _capture_frame(self, expected_node=None):
         self.check_stopping()
@@ -223,7 +228,7 @@ class BattleSession:
             if remaining > 0:
                 step = interval() if callable(interval) else interval
                 # 子流程可能自行处理剧情或续打。只有同一次开战仍未决且画面未操作才放慢读条轮询。
-                if (launch is not None and launch.kind == "开战" and self.pending is launch
+                if (not self.poll_launch_hud and launch is not None and launch.kind == "开战" and self.pending is launch
                         and self.screen.is_current(image) and "Find_BattlePauseIcon" in current_expected
                         and "OCR_BattleStaminaPopup" in current_expected and not self.battle_icon(image)):
                     step = max(step, self.launch_scan_seconds)
@@ -243,19 +248,21 @@ class BattleSession:
         return is_at_home(self.screen, frame, exclude_nodes=("OCR_ExitGamePrompt",))
 
     def _back_page(self, frame):
-        return not self.exit_back_nodes or any(self.recognize(node, frame) for node in self.exit_back_nodes)
+        return any(self.recognize(node, frame) for node in (self.exit_back_nodes or ("Find_CommonBackArrow",)))
 
     def _return_home(self):
         actions = 0
         recover_after = float("inf")
         next_action = float("-inf")
         waiting_unknown = False
+        last_back_frame = None
         deadline = self.clock() + 30
         while not self.context.tasker.stopping and self.clock() < deadline:
             # 正常返回的前三次操作只轮询主页，仍未到达时启用弱网恢复。
             image = self._capture_frame()
             if image is None or self._black_transition(image):
                 waiting_unknown = False
+                last_back_frame = None
             else:
                 if self._at_home(image):
                     return True
@@ -270,9 +277,13 @@ class BattleSession:
                 if actions < 7 and image.captured_at >= next_action:
                     outcome = cancel_exit_prompt(self.screen, image)
                     if outcome is None:
-                        outcome = self._dismiss_on_exit(image)
+                        known_page = self._back_page(image)
+                        stalled = last_back_frame is not None and self._same_back_page(last_back_frame, image)
+                        if not known_page or stalled:
+                            outcome = self._dismiss_on_exit(image)
+                    sent_back = False
                     if outcome is None:
-                        if not waiting_unknown and not self._back_page(image):
+                        if self.exit_back_nodes and not waiting_unknown and not known_page:
                             # 给未知菜单一次切页宽限；黑帧会取消这次返回资格。
                             waiting_unknown = True
                             next_action = image.captured_at + 1.2
@@ -289,14 +300,20 @@ class BattleSession:
                                 return False
                             if self.recognize("OCR_ExitGamePrompt", check):
                                 return False
-                            return self._exit_dialog(check) is None and (waiting_unknown or self._back_page(check))
+                            # 未知页仅允许在复核帧仍是已检查的画面时返回。
+                            return self._back_page(check) or self._same_back_page(image, check)
 
                         outcome = self.screen.dispatch_key(
                             image, "post_click_key", KEY_BACK, reverify=allow_back,
                         )
                         if saw_home:
                             return True
+                        sent_back = outcome is not ActionOutcome.DEFERRED
+                        if sent_back:
+                            last_back_frame = image
                     if self.sent(outcome):
+                        if not sent_back:
+                            last_back_frame = None
                         waiting_unknown = False
                         actions += 1
                         next_action = self.clock() + 1.2
@@ -313,6 +330,17 @@ class BattleSession:
                 break
             self.sleep(0.25)
         return False
+
+    @staticmethod
+    def _same_back_page(before, after):
+        first, second = before.image, after.image
+        if isinstance(first, np.ndarray) and isinstance(second, np.ndarray):
+            if first.shape != second.shape:
+                return False
+            first = first[::16, ::16].astype(np.float32)
+            second = second[::16, ::16].astype(np.float32)
+            return not changed(first, second)
+        return first is second
 
     @staticmethod
     def _black_transition(frame):

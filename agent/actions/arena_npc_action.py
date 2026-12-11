@@ -6,7 +6,7 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent.core.agent_common import (
-    KEY_BACK, _ControllerActionFailed, _parse_param, _recognition_box, _sent, safe_return_home,
+    KEY_BACK, _ControllerActionFailed, _parse_param, _recognition_box, _sent,
 )
 from agent.domains.auto_battle import AutoBattleGuard
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed, _observe_network_popup
@@ -63,7 +63,6 @@ class ArenaCore(CustomAction):
         self._buy_attempts = 0
         self.awaiting = None
         done = 0
-        succeeded = controller_failed = False
         try:
             while done < max_rounds and not context.tasker.stopping:
                 try:
@@ -96,21 +95,16 @@ class ArenaCore(CustomAction):
             if self.awaiting is not None or context.tasker.stopping:
                 return False
             print(f"[Arena] 完成，共进行 {done} 场")
-            succeeded = self._back_to_home()
-            return succeeded
+            return self._back_to_home()
         except (_ControllerActionFailed, _NetRecoveryFailed, _NeedReenterHome) as exc:
-            controller_failed = isinstance(exc, _ControllerActionFailed)
             print(f"[Arena] 动作或网络恢复失败：{exc}")
             return False
-        finally:
-            if not succeeded and not controller_failed and not context.tasker.stopping:
-                safe_return_home(context, blocked_nodes=("Find_InBattleIcon", "Find_BuyFlagPopup", "Find_BuyLimitFlag"))
 
     def _frames(self, timeout, interval=0.15):
         if isinstance(interval, (int, float)) and self.screen.deadline is not None:
             delay = interval
             interval = lambda: max(0.0, min(delay, self.screen.deadline - self.screen.clock()))
-        yield from self.screen.poll_frames(timeout, interval)
+        yield from self.screen.poll_frames(timeout, interval, can_recover=lambda: self.awaiting is None)
 
     def _visible(self, frame, node):
         return self.screen.visible(frame, node)
@@ -347,7 +341,15 @@ class ArenaCore(CustomAction):
         return "deferred"
 
     def _one_fight(self):
-        return self._business_window(self._poll_fight, "failed")
+        result = self._business_window(self._poll_fight, "failed")
+        if result == "failed":
+            print(
+                f"[Arena] 单场等待失败 awaiting={getattr(self, 'awaiting', None)} "
+                f"disconnected={getattr(self, 'disconnected', False)} "
+                f"bought={getattr(self, '_bought', False)} "
+                f"buy_attempts={getattr(self, '_buy_attempts', 0)}"
+            )
+        return result
 
     def _poll_fight(self):
         # 每次真正进入战斗或新出现扫荡结算，才认领本场。列表回显不能作为扣旗凭证。
@@ -405,16 +407,14 @@ class ArenaCore(CustomAction):
                 continue
 
             if kind != "发起挑战":
-                if self._visible(frame, "Find_SweepResult"):
-                    if kind not in ("出战", "购旗"):
-                        return "failed"
-                    return self._complete_battle(kind, self._settle_battle)
-                if self._visible(frame, "Find_AutoDoneConfirm"):
-                    if kind not in ("出战", "购旗"):
+                pending_battle = kind in ("出战", "购旗")
+                if (self._visible(frame, "Find_SweepResult") or self._visible(frame, "Find_AutoDoneConfirm")
+                        or (pending_battle and self._visible(frame, "Find_SweepConfirm"))):
+                    if not pending_battle:
                         return "failed"
                     return self._complete_battle(kind, self._settle_battle)
                 if self._visible(frame, "Find_InBattleIcon"):
-                    if kind not in ("出战", "购旗"):
+                    if not pending_battle:
                         return "failed"
                     return self._complete_battle(kind, self._fight_real)
                 if (kind in (None, "出战") and self._visible(frame, "Find_EquipTipConfirm")
@@ -549,11 +549,20 @@ class ArenaCore(CustomAction):
     def _settle_battle(self):
         next_confirm = 0.0
         missing_since = None
+        left_result = False
         for frame in self._frames(60, 0.2):
-            showing_result = self._visible(frame, "Find_SweepResult") or self._visible(frame, "Find_AutoDoneConfirm")
-            if not showing_result:
-                if self._on_list_page(frame) or (next_confirm > 0 and self._prepare_button(frame)[0]):
+            showing_result = any(self._visible(frame, node) for node in (
+                "Find_SweepResult", "Find_AutoDoneConfirm", "Find_SweepConfirm",
+            ))
+            if not showing_result and (self._on_list_page(frame) or (
+                next_confirm > 0 and self._prepare_button(frame)[0]
+            )):
+                if next_confirm == 0 or left_result:
                     return True
+                left_result = True
+                missing_since = None
+                continue
+            left_result = False
             if frame.captured_at >= next_confirm:
                 for node in ("Find_AutoDoneConfirm", "Find_SweepConfirm"):
                     if _sent(self.screen.dispatch_node(frame, node)):

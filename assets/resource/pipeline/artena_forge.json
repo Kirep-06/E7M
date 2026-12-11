@@ -1,0 +1,487 @@
+// 亚服简中 1920×1080。事件入口交给 Agent，循环中复用同一帧识别弹窗、锻造与挑战。
+{
+    "ArtenaForge": {
+        "action": {
+            "type": "Custom",
+            "param": { "custom_action": "artena_forge_core" }
+        },
+        "on_error": ["ArtenaForgeFailed"]
+    },
+    "ArtenaForgeConfig": {
+        "attach": {
+            "sell_threshold": 10
+        },
+        "action": "DoNothing"
+    },
+    "ArtenaForgeFailed": {
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "<span style=\"color:crimson;\">阿蒂娜的铁匠之路已停止，请查看任务日志</span>"
+        }
+    },
+    "Find_ArtenaLobbyAnvil": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/lobby_anvil.png", "artena_forge/lobby_anvil_cn.png"],
+                "roi": [680, 915, 860, 115],
+                "threshold": 0.86
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 主界面用升级圆钮作锚点，同帧检查亮度，避免穿透暗罩。
+    "Find_ArtenaMainShape": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/main_anvil.png"],
+                "roi": [60, 642, 88, 77],
+                "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaMain": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_ArtenaMainShape",
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [70, 658, 65, 46],
+                                "method": 4,
+                                "lower": [160, 142, 111],
+                                "upper": [255, 252, 230],
+                                "count": 185
+                            }
+                        }
+                    }
+                ],
+                "box_index": 0
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaMainUpgrade": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [113, 582, 59, 106],
+                "method": 40,
+                "lower": [5, 110, 210],
+                "upper": [22, 255, 255],
+                "count": 200
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 四颗绿星分别限位，任何一颗未亮都不发起突破。
+    "Find_ArtenaChallengeReady": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [899, 223, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [935, 223, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [971, 223, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1007, 223, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    }
+                ],
+                "box_index": 0
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 红色满包徽标先于背包数字识别。
+    "Find_ArtenaBagFull": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [1318, 856, 51, 42],
+                "method": 4,
+                "lower": [99, 0, 0],
+                "upper": [210, 46, 42],
+                "count": 650
+            }
+        },
+        "action": "DoNothing"
+    },
+    "OCR_ArtenaBagCount": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1335, 916, 109, 43],
+                "expected": "^[0-9]{1,3}\\s*/\\s*[0-9]{1,3}$",
+                "threshold": 0.6,
+                "only_rec": true
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 仅在 100% 就绪/运行态时 FEVER 亮黄字点亮（95% 及以下为暗半透明），底边火焰用于排除运行中。
+    "Find_ArtenaFeverReady": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [1486, 1020, 124, 38],
+                "method": 40,
+                "lower": [18, 140, 210],
+                "upper": [36, 255, 255],
+                "count": 450
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaFeverFlames": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [240, 1065, 430, 15],
+                                "method": 4,
+                                "lower": [155, 35, 0],
+                                "upper": [255, 184, 98],
+                                "count": 255
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1370, 1065, 465, 15],
+                                "method": 4,
+                                "lower": [155, 35, 0],
+                                "upper": [255, 184, 98],
+                                "count": 255
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 采样任务卡上边框外侧的金色光带，避开常态金色内边线。
+    "Find_ArtenaTaskGlow": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [1486, 95, 332, 5],
+                "method": 4,
+                "lower": [222, 171, 86],
+                "upper": [255, 249, 190],
+                "count": 500
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaShopUpgradePopup": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/shop_upgrade_popup.png", "artena_forge/shop_upgrade_popup_compact.png"],
+                "roi": [697, 180, 126, 400],
+                "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaUpgradePanel": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/upgrade_panel.png"],
+                "roi": [877, 463, 167, 57],
+                "threshold": 0.9
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 升级页重开会重新排序。默认识别第一张卡的金黄价格字，Agent 将 ROI 平移至其余可见卡。
+    "Find_ArtenaCardUpgradeable": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [160, 925, 125, 35],
+                "method": 40,
+                "lower": [16, 90, 150],
+                "upper": [35, 255, 255],
+                "count": 120
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaCardLockShape": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/card_lock.png"],
+                "roi": [114, 918, 42, 53],
+                "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaCardLock": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_ArtenaCardLockShape",
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [126, 934, 14, 18],
+                                "method": 4,
+                                "lower": [232, 232, 230],
+                                "upper": [255, 255, 255],
+                                "count": 95
+                            }
+                        }
+                    }
+                ],
+                "box_index": 0
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaCardSilverShape": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/card_silver.png"],
+                "roi": [104, 910, 58, 54],
+                "threshold": 0.89
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaCardSilver": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_ArtenaCardSilverShape",
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [159, 938, 19, 17],
+                                "method": 4,
+                                "lower": [66, 46, 28],
+                                "upper": [114, 93, 72],
+                                "count": 160
+                            }
+                        }
+                    }
+                ],
+                "box_index": 0
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaStorage": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/storage_panel.png"],
+                "roi": [337, 96, 94, 82],
+                "threshold": 0.9
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaStorageSellShape": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/storage_sell.png"],
+                "roi": [744, 886, 115, 79],
+                "threshold": 0.89
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaStorageSell": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_ArtenaStorageSellShape",
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [785, 921, 46, 24],
+                                "method": 4,
+                                "lower": [72, 53, 30],
+                                "upper": [133, 108, 78],
+                                "count": 400
+                            }
+                        }
+                    }
+                ],
+                "box_index": 0
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaChallengeConfirmShape": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/challenge_confirm.png"],
+                "roi": [743, 905, 131, 71],
+                "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaChallengeConfirm": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_ArtenaChallengeConfirmShape",
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [899, 982, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [935, 982, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [971, 982, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1007, 982, 14, 14],
+                                "method": 40,
+                                "lower": [38, 105, 106],
+                                "upper": [87, 255, 255],
+                                "count": 22
+                            }
+                        }
+                    }
+                ],
+                "box_index": 0
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 战斗中的圆形重试图标仅用于识别；只有失败结算页才能点重试。
+    "Find_ArtenaChallengeBattle": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/challenge_battle.png"],
+                "roi": [140, 931, 81, 85],
+                "threshold": 0.88
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaChallengeFailure": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/challenge_failure.png"],
+                "roi": [865, 127, 221, 161],
+                "threshold": 0.88
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaChallengeSuccess": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/challenge_success.png"],
+                "roi": [862, 129, 244, 148],
+                "threshold": 0.87
+            }
+        },
+        "action": "DoNothing"
+    }
+}

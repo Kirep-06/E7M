@@ -7,13 +7,12 @@ from maa.custom_action import CustomAction
 from agent.core.agent_common import (
     _ControllerActionFailed,
     _check_visible,
-    _checked_click,
     _find_box,
     _parse_param,
-    _screencap,
     safe_return_home,
 )
-from agent.core.network_recovery import NET_RECOVERED_INPLACE, _recover_network
+from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.weak_net import FrameSession, RecoveryStatus
 from agent.domains.auto_battle import AutoBattleGuard
 
 
@@ -39,20 +38,6 @@ def _sleep_interruptible(context: Context, seconds: float, *, clock=time.monoton
         sleep(min(0.05, remaining))
 
 
-def _checked_swipe(context: Context, x1: int, y1: int, x2: int, y2: int, duration_ms: int) -> None:
-    if context.tasker.stopping:
-        raise _ControllerActionFailed("任务已停止")
-    job = context.tasker.controller.post_swipe(x1, y1, x2, y2, duration_ms).wait()
-    if not job.succeeded:
-        raise _ControllerActionFailed("控制器滑动失败")
-
-
-def _click_box_center(context: Context, box, *, offset_y: int = 0) -> None:
-    cx = box[0] + box[2] // 2
-    cy = box[1] + box[3] // 2 + offset_y
-    _checked_click(context, cx, cy)
-
-
 class AbyssAutoRunner:
     """新版深渊自动推层状态机：支持从大厅或任意深渊页面接管，局内开自动战斗，结算直点「下一层」连推。"""
 
@@ -68,6 +53,7 @@ class AbyssAutoRunner:
         sleep=time.sleep,
     ):
         self.context = context
+        self.screen = FrameSession(context, _ControllerActionFailed, clock=clock)
         self.max_floors = max(0, int(max_floors))
         self.back_to_home = bool(back_to_home)
         self.floor_timeout = floor_timeout
@@ -81,8 +67,6 @@ class AbyssAutoRunner:
         self.last_known_at = clock()
         self.last_battle_probe_at = float("-inf")
         self.last_battle_overlay_probe_at = float("-inf")
-        self.last_net_probe_at = float("-inf")
-        self.net_recoveries = 0
         self.list_swipes = 0
         self.battle_seen = False
         self.floor_counted = False
@@ -112,7 +96,7 @@ class AbyssAutoRunner:
             return False
         if not self._can_click(key, cooldown):
             return True
-        _click_box_center(self.context, box, offset_y=offset_y)
+        self.screen.click_box(self.screen.current_frame, box, dy=offset_y)
         self._mark_clicked(key)
         self.last_known_at = self.clock()
         return True
@@ -120,7 +104,7 @@ class AbyssAutoRunner:
     def _maybe_return_home(self) -> None:
         if not self.back_to_home or self.context.tasker.stopping:
             return
-        if safe_return_home(self.context, max_steps=6, step_wait=0.45):
+        if safe_return_home(self.context, max_steps=6, step_wait=0.45, net=self.screen.net):
             print("[AbyssAuto] 已返回大厅主页")
         else:
             print("[AbyssAuto] 未能确认返回大厅主页，已停止")
@@ -132,24 +116,21 @@ class AbyssAutoRunner:
             return "背包或英雄栏已满"
         return None
 
-    def _try_network_recovery(self, image) -> bool:
-        now = self.clock()
-        if now - self.last_known_at < 1.5:
+    def _recover_frame(self, frame) -> bool:
+        started = self.clock()
+        anchor = "Find_AbyssBattleStart" if self.phase == PHASE_NAV else "Find_BattlePauseIcon"
+        if frame.blocked:
+            if self.screen.recover_blocked(frame, anchor) is RecoveryStatus.RETURNED_HOME:
+                raise _NeedReenterHome("网络恢复后已回到大厅")
+        elif started - self.last_known_at < 1.5 or not self.screen.recover(
+            frame, self.screen.net.check_or_raise, expected_node=anchor, full_body=True,
+        ):
             return False
-        if now - self.last_net_probe_at < 3.5:
-            return False
-        if self.net_recoveries >= 3:
-            return False
-        self.last_net_probe_at = now
-        status = _recover_network(self.context, image, max_retries=1)
-        if status == NET_RECOVERED_INPLACE:
-            self.net_recoveries += 1
-            self.last_known_at = self.clock()
-            print(f"[AbyssAuto] 网络波动已原地恢复（第 {self.net_recoveries}/3 次）")
-            return True
-        if status != "ok":
-            raise RuntimeError(f"断线恢复失败或已退回大厅（status={status}）")
-        return False
+        elapsed = self.clock() - started
+        self.phase_entered_at += elapsed
+        self.last_known_at = self.clock()
+        self.auto_battle.interrupt()
+        return True
 
     def _handle_result_screen(self, image) -> tuple[bool, bool | None]:
         next_btn = _find_box(self.context, "OCR_AbyssNextFloorBtn", image)
@@ -159,6 +140,7 @@ class AbyssAutoRunner:
         self.auto_battle.interrupt()
         if not self.floor_counted:
             self.completed_floors += 1
+            self.screen.net.mark_progress()
             self.floor_counted = True
             print(f"[AbyssAuto] 深渊通关（累计推进 {self.completed_floors} 层）")
 
@@ -166,14 +148,14 @@ class AbyssAutoRunner:
             print(f"[AbyssAuto] 已达到设定层数上限（{self.completed_floors}/{self.max_floors}）")
             back_btn = _find_box(self.context, "OCR_AbyssResultBackBtn", image)
             if back_btn is not None and self._can_click("result_back", 0.8):
-                _click_box_center(self.context, back_btn)
+                self.screen.click_box(self.screen.current_frame, back_btn)
                 self._mark_clicked("result_back")
                 _sleep_interruptible(self.context, 0.5, clock=self.clock, sleep=self.sleep)
             self._maybe_return_home()
             return True, True
 
         if self._can_click("next_floor", 1.5):
-            _click_box_center(self.context, next_btn)
+            self.screen.click_box(self.screen.current_frame, next_btn)
             self._mark_clicked("next_floor")
             print("[AbyssAuto] 点击「下一层」，等待下一层备战页")
             self._enter_phase(PHASE_NAV)
@@ -184,7 +166,7 @@ class AbyssAutoRunner:
         battle_start = _find_box(self.context, "Find_AbyssBattleStart", image)
         if battle_start is not None:
             if self._can_click("battle_start", 1.5):
-                _click_box_center(self.context, battle_start)
+                self.screen.click_box(self.screen.current_frame, battle_start)
                 self._mark_clicked("battle_start")
                 print("[AbyssAuto] 点击「战斗开始」，进入深渊战斗")
                 self._enter_phase(PHASE_BATTLE)
@@ -229,14 +211,11 @@ class AbyssAutoRunner:
                 print("[AbyssAuto] 战斗列表多次滑动仍未找到「深渊」入口，停止任务")
                 return False
             if self._can_click("list_swipe", 0.9):
-                _checked_swipe(
-                    self.context,
-                    BATTLE_LIST_SWIPE_X1,
-                    BATTLE_LIST_SWIPE_Y,
-                    BATTLE_LIST_SWIPE_X2,
-                    BATTLE_LIST_SWIPE_Y,
-                    BATTLE_LIST_SWIPE_MS,
-                )
+                if not self.screen.swipe(
+                    self.screen.current_frame, BATTLE_LIST_SWIPE_X1, BATTLE_LIST_SWIPE_Y,
+                    BATTLE_LIST_SWIPE_X2, BATTLE_LIST_SWIPE_Y, BATTLE_LIST_SWIPE_MS,
+                ):
+                    raise _ControllerActionFailed("控制器滑动失败")
                 self._mark_clicked("list_swipe")
                 self.list_swipes += 1
                 print(f"[AbyssAuto] 战斗列表左滑寻找深渊（第 {self.list_swipes}/4 次）")
@@ -249,7 +228,7 @@ class AbyssAutoRunner:
             self._click_if_ready("home_battle", home_battle, cooldown=1.8)
             return None
 
-        if self._try_network_recovery(image):
+        if self._recover_frame(self.screen.current_frame):
             return None
 
         if self.clock() - self.phase_entered_at > self.nav_timeout:
@@ -262,6 +241,8 @@ class AbyssAutoRunner:
 
         # 热路径：纯模板检测暂停图标（<1ms），定时抽检结算/战败/升级
         if _check_visible(self.context, "Find_BattlePauseIcon", image):
+            if not self.battle_seen:
+                self.screen.net.mark_progress()
             self.battle_seen = True
             self.last_known_at = now
             self.auto_battle.step(
@@ -269,11 +250,13 @@ class AbyssAutoRunner:
                 battle_ready=True,
                 battle_ending=False,
                 find_off_box=lambda img: _find_box(self.context, "Find_BattleAutoOff", img),
-                click_box=lambda box: _click_box_center(self.context, box) or True,
+                click_box=lambda box: self.screen.click_box(self.screen.current_frame, box) or True,
                 is_stopping=lambda: self.context.tasker.stopping,
                 now=now,
                 clock=self.clock,
             )
+            if not self.screen.is_current(self.screen.current_frame):
+                return None
             if now - self.last_battle_probe_at >= 1.8:
                 self.last_battle_probe_at = now
                 matched_result, result_done = self._handle_result_screen(image)
@@ -326,9 +309,10 @@ class AbyssAutoRunner:
             if back_btn is not None:
                 if not self.floor_counted:
                     self.completed_floors += 1
+                    self.screen.net.mark_progress()
                     self.floor_counted = True
                 print(f"[AbyssAuto] 当前层已通关且无下一层按钮（累计推进 {self.completed_floors} 层），结束任务")
-                _click_box_center(self.context, back_btn)
+                self.screen.click_box(self.screen.current_frame, back_btn)
                 _sleep_interruptible(self.context, 0.5, clock=self.clock, sleep=self.sleep)
                 self._maybe_return_home()
                 return True
@@ -353,7 +337,7 @@ class AbyssAutoRunner:
                 self._click_if_ready("pause_resume", pause_resume, cooldown=0.6)
                 return None
 
-        if self._try_network_recovery(image):
+        if self._recover_frame(self.screen.current_frame):
             return None
 
         if now - self.phase_entered_at > self.floor_timeout:
@@ -365,12 +349,16 @@ class AbyssAutoRunner:
         print("[AbyssAuto] 启动自动推深渊")
         try:
             while not self.context.tasker.stopping:
-                image = _screencap(self.context)
-                if image is None:
+                frame = self.screen.capture()
+                if frame.image is None:
                     if not _sleep_interruptible(self.context, 0.2, clock=self.clock, sleep=self.sleep):
                         return False
                     continue
+                if frame.blocked:
+                    self._recover_frame(frame)
+                    continue
 
+                image = frame.image
                 if self.phase == PHASE_NAV:
                     done = self._step_nav(image)
                 else:
@@ -383,7 +371,7 @@ class AbyssAutoRunner:
                 if not _sleep_interruptible(self.context, poll, clock=self.clock, sleep=self.sleep):
                     return False
             return False
-        except (_ControllerActionFailed, RuntimeError) as error:
+        except (RuntimeError, _NeedReenterHome, _NetRecoveryFailed) as error:
             print(f"[AbyssAuto] 运行中断：{error}")
             return False
 

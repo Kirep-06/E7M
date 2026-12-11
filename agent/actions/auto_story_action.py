@@ -7,15 +7,15 @@ from maa.custom_action import CustomAction
 from agent.core.agent_common import (
     _ControllerActionFailed,
     _check_visible,
-    _checked_click,
     _find_box,
     _ocr_text,
     _parse_param,
-    _screencap,
     safe_return_home,
 )
 from agent.domains.auto_battle import AutoBattleGuard
-from agent.core.network_recovery import NET_RECOVERED_INPLACE, _recover_network
+from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.weak_net import FrameSession, RecoveryStatus
+from agent.domains.story_skip import StorySkipGuard
 
 
 STAGE_SWIPE_X = 82
@@ -34,6 +34,12 @@ PHASE_STAGE_SELECT = "stage_select"
 PHASE_PREPARE = "prepare"
 PHASE_STORY = "story"
 PHASE_BATTLE = "battle"
+_PHASE_ANCHORS = {
+    PHASE_STAGE_SELECT: "OCR_AutoStoryEpisodeHeader",
+    PHASE_PREPARE: "Find_AutoStorySelectTeam",
+    PHASE_STORY: "OCR_AutoStorySkipBtn",
+    PHASE_BATTLE: "Find_BattlePauseIcon",
+}
 
 
 def _sleep_interruptible(context: Context, seconds: float, *, clock=time.monotonic, sleep=time.sleep) -> bool:
@@ -50,16 +56,8 @@ def _sleep_interruptible(context: Context, seconds: float, *, clock=time.monoton
         sleep(min(0.05, remaining))
 
 
-def _checked_swipe(context: Context, x1: int, y1: int, x2: int, y2: int, duration_ms: int) -> None:
-    if context.tasker.stopping:
-        raise _ControllerActionFailed("任务已停止")
-    job = context.tasker.controller.post_swipe(x1, y1, x2, y2, duration_ms).wait()
-    if not job.succeeded:
-        raise _ControllerActionFailed("控制器滑动失败")
-
-
 def _long_press(
-    context: Context,
+    screen: FrameSession,
     x: int = LONG_PRESS_X,
     y: int = LONG_PRESS_Y,
     duration: float = LONG_PRESS_DURATION_SEC,
@@ -68,18 +66,20 @@ def _long_press(
     sleep=time.sleep,
 ) -> bool:
     """在安全区长按跳过无跳过按钮的过场动画，始终确保抬起触点。"""
-    if context.tasker.stopping:
+    context = screen.context
+    frame = screen.current_frame
+    if not screen.accepts_input(frame):
         return False
     ctrl = context.tasker.controller
-    down = ctrl.post_touch_down(x, y).wait()
-    if not down.succeeded:
-        raise _ControllerActionFailed("控制器长按按下失败")
+    screen.invalidate()
     try:
+        if not ctrl.post_touch_down(x, y).wait().succeeded:
+            raise _ControllerActionFailed("控制器长按按下失败")
         deadline = clock() + duration
         next_keepalive = clock() + 0.25
         completed = True
         while True:
-            if context.tasker.stopping:
+            if context.tasker.stopping or not screen.net.input_allowed(frame.input_epoch):
                 completed = False
                 break
             now = clock()
@@ -97,12 +97,6 @@ def _long_press(
         if not up.succeeded:
             raise _ControllerActionFailed("控制器长按抬起失败")
     return completed
-
-
-def _click_box_center(context: Context, box) -> None:
-    cx = box[0] + box[2] // 2
-    cy = box[1] + box[3] // 2
-    _checked_click(context, cx, cy)
 
 
 def _node_text_and_box(context: Context, node_name: str, image):
@@ -132,6 +126,7 @@ class AutoStoryRunner:
         sleep=time.sleep,
     ):
         self.context = context
+        self.screen = FrameSession(context, _ControllerActionFailed, clock=clock)
         self.max_stages = max(0, int(max_stages))
         self.back_to_home = bool(back_to_home)
         self.story_long_press_after = story_long_press_after
@@ -147,11 +142,9 @@ class AutoStoryRunner:
         self.last_known_at = clock()
         self.last_long_press_at = float("-inf")
         self.last_battle_skip_probe_at = float("-inf")
-        self.last_net_probe_at = float("-inf")
-        self.skip_btn_block_until = float("-inf")
+        self.story_skip = StorySkipGuard("OCR_AutoStorySkipBtn", "Find_AutoStorySkipConfirm", skip_cooldown=0.45)
         self.settlement_seen = False
         self.battle_seen = False
-        self.net_recoveries = 0
         self.home_enter_clicks = 0
         self.stage_enter_retries = 0
 
@@ -197,22 +190,43 @@ class AutoStoryRunner:
             return False
         if not self._can_click(key, cooldown):
             return True
-        _click_box_center(self.context, box)
+        self.screen.click_box(self.screen.current_frame, box)
         self._mark_clicked(key)
         self.last_known_at = self.clock()
         return True
 
+    def _swipe_stage(self, y1, y2):
+        if not self.screen.swipe(
+            self.screen.current_frame, STAGE_SWIPE_X, y1, STAGE_SWIPE_X, y2, STAGE_SWIPE_DURATION_MS,
+        ):
+            raise _ControllerActionFailed("控制器滑动失败")
+
     def _probe_top_right_skip(self, image):
         """单次 OCR 同时覆盖「跳过教学」与普通「跳过」按钮，避免重叠 ROI 重复识别。"""
-        return _node_text_and_box(self.context, "OCR_AutoStorySkipBtn", image)
+        return self.story_skip.probe_skip(
+            image, lambda node, img: _node_text_and_box(self.context, node, img), self.clock(),
+        ) or ("", None)
+
+    def _click_story_skip(self, box, *, confirm=False, tutorial=False):
+        if not self.context.tasker.stopping and self.story_skip.ready(
+            self.clock(), confirm=confirm, tutorial=tutorial,
+        ):
+            self.screen.click_box(self.screen.current_frame, box)
+            self.last_known_at = self.clock()
+            self.story_skip.record(self.last_known_at, confirm=confirm)
+            return True
+        return False
+
+    def _reward_confirm(self, image):
+        box = _find_box(self.context, "Find_BattleRewardConfirm", image)
+        if box is None:
+            box = _find_box(self.context, "OCR_BattleRewardConfirm", image)
+        return box
 
     def _try_click_tutorial_skip(self, skip_text: str, skip_box) -> bool:
         if skip_box is None or "教学" not in skip_text:
             return False
-        if self._can_click("tutorial_skip", 0.8):
-            _click_box_center(self.context, skip_box)
-            self._mark_clicked("tutorial_skip")
-            self.last_known_at = self.clock()
+        if self._click_story_skip(skip_box, tutorial=True):
             print("[AutoStory] 检测到跳过教学按钮，点击跳过")
         return True
 
@@ -225,22 +239,18 @@ class AutoStoryRunner:
         skip_hit=None,
     ) -> bool:
         """优先清理会遮挡底层页面的弹窗，避免穿透误点。"""
+        if check_skip_confirm:
+            skip_confirm = self.story_skip.probe_confirmation(
+                image, lambda node, img: _find_box(self.context, node, img),
+            )
+            if skip_confirm is not None:
+                self._click_story_skip(skip_confirm, confirm=True)
+                return True
+
         if skip_hit is None:
             skip_hit = self._probe_top_right_skip(image)
         if self._try_click_tutorial_skip(*skip_hit):
             return True
-
-        if check_skip_confirm:
-            skip_confirm = _find_box(self.context, "Find_AutoStorySkipConfirm", image)
-            if skip_confirm is not None:
-                if self._can_click("skip_confirm", 0.5):
-                    _click_box_center(self.context, skip_confirm)
-                    self._mark_clicked("skip_confirm")
-                    now = self.clock()
-                    self.last_known_at = now
-                    # 确认跳过后剧情切回战斗有过渡帧，暂停右上角跳过点击 1.8s 避免误点战斗暂停图标
-                    self.skip_btn_block_until = now + 1.8
-                return True
 
         if check_friend:
             friend_cancel = _find_box(self.context, "Find_AutoStoryFriendCancel", image)
@@ -272,30 +282,26 @@ class AutoStoryRunner:
             return "背包或英雄栏已满"
         return None
 
-    def _try_network_recovery(self, image) -> bool:
-        """仅在主状态连续失配 >= 1.5s 且距上次探测 >= 3.5s 后才探测网络弹窗，避免热路径每帧空扫。"""
-        now = self.clock()
-        if now - self.last_known_at < 1.5:
+    def _recover_frame(self, frame) -> bool:
+        started = self.clock()
+        anchor = _PHASE_ANCHORS[self.phase]
+        if frame.blocked:
+            if self.screen.recover_blocked(frame, anchor) is RecoveryStatus.RETURNED_HOME:
+                raise _NeedReenterHome("网络恢复后已回到大厅")
+        elif started - self.last_known_at < 1.5 or not self.screen.recover(
+            frame, self.screen.net.check_or_raise, expected_node=anchor, full_body=True,
+        ):
             return False
-        if now - self.last_net_probe_at < 3.5:
-            return False
-        if self.net_recoveries >= 3:
-            return False
-        self.last_net_probe_at = now
-        status = _recover_network(self.context, image, max_retries=1)
-        if status == NET_RECOVERED_INPLACE:
-            self.net_recoveries += 1
-            self.last_known_at = self.clock()
-            print(f"[AutoStory] 网络波动已原地恢复（第 {self.net_recoveries}/3 次）")
-            return True
-        if status != "ok":
-            raise RuntimeError(f"断线恢复失败或已退回大厅（status={status}）")
-        return False
+        elapsed = self.clock() - started
+        self.phase_entered_at += elapsed
+        self.last_known_at = self.clock()
+        self.auto_battle.interrupt()
+        return True
 
     def _maybe_return_home(self) -> None:
         if not self.back_to_home or self.context.tasker.stopping:
             return
-        if safe_return_home(self.context, max_steps=6, step_wait=0.45):
+        if safe_return_home(self.context, max_steps=6, step_wait=0.45, net=self.screen.net):
             print("[AutoStory] 已返回大厅主页")
         else:
             print("[AutoStory] 未能确认返回大厅主页，已停止")
@@ -313,7 +319,7 @@ class AutoStoryRunner:
                     if self.home_enter_clicks >= 3:
                         print("[AutoStory] 多次点击大厅 Episode 入口仍未进入章节页，停止推图")
                         return False
-                    _click_box_center(self.context, home_episode)
+                    self.screen.click_box(self.screen.current_frame, home_episode)
                     self._mark_clicked("home_episode")
                     self.home_enter_clicks += 1
                     now = self.clock()
@@ -332,13 +338,13 @@ class AutoStoryRunner:
                 self._enter_phase(PHASE_STORY)
                 return None
             if (
-                _find_box(self.context, "Find_BattleRewardConfirm", image) is not None
+                self._reward_confirm(image) is not None
                 or _check_visible(self.context, "OCR_AutoStoryClearBanner", image)
                 or _find_box(self.context, "Find_BattleLeaveArrow", image) is not None
             ):
                 self._enter_phase(PHASE_BATTLE)
                 return None
-            if self._try_network_recovery(image):
+            if self._recover_frame(self.screen.current_frame):
                 return None
             if self.clock() - self.phase_entered_at > 15.0:
                 print("[AutoStory] 未检测到主线 Episode 章节页或大厅入口，停止自动推图")
@@ -387,24 +393,10 @@ class AutoStoryRunner:
 
             if direction == "next":
                 # 当前已通关 -> 列表上滑一格选下一关
-                _checked_swipe(
-                    self.context,
-                    STAGE_SWIPE_X,
-                    STAGE_SWIPE_LOW_Y,
-                    STAGE_SWIPE_X,
-                    STAGE_SWIPE_HIGH_Y,
-                    STAGE_SWIPE_DURATION_MS,
-                )
+                self._swipe_stage(STAGE_SWIPE_LOW_Y, STAGE_SWIPE_HIGH_Y)
             else:
                 # 当前未解锁 -> 列表下滑一格选上一关
-                _checked_swipe(
-                    self.context,
-                    STAGE_SWIPE_X,
-                    STAGE_SWIPE_HIGH_Y,
-                    STAGE_SWIPE_X,
-                    STAGE_SWIPE_LOW_Y,
-                    STAGE_SWIPE_DURATION_MS,
-                )
+                self._swipe_stage(STAGE_SWIPE_HIGH_Y, STAGE_SWIPE_LOW_Y)
             # 等待列表滚动停稳
             _sleep_interruptible(self.context, 0.35, clock=self.clock, sleep=self.sleep)
             return None
@@ -415,7 +407,7 @@ class AutoStoryRunner:
             return None
 
         self._reset_swipe_state()
-        _click_box_center(self.context, btn_box)
+        self.screen.click_box(self.screen.current_frame, btn_box)
         self._mark_clicked("stage_action")
         if "故事" in btn_text:
             print(f"[AutoStory] 进入故事关卡（按钮：{btn_text}）")
@@ -447,7 +439,7 @@ class AutoStoryRunner:
         if start_mission is not None:
             self.stage_enter_retries = 0
             if self._can_click("start_mission", 0.7):
-                _click_box_center(self.context, start_mission)
+                self.screen.click_box(self.screen.current_frame, start_mission)
                 self._mark_clicked("start_mission")
                 print("[AutoStory] 已点击进行任务，进入战斗阶段")
                 self._enter_phase(PHASE_BATTLE)
@@ -457,7 +449,7 @@ class AutoStoryRunner:
         skip_btn = skip_hit[1]
         if skip_btn is not None:
             self.stage_enter_retries = 0
-            self._click_if_ready("skip_btn", skip_btn, cooldown=0.5)
+            self._click_story_skip(skip_btn)
             self._enter_phase(PHASE_BATTLE)
             return None
 
@@ -477,7 +469,7 @@ class AutoStoryRunner:
             self._enter_phase(PHASE_STAGE_SELECT)
             return None
 
-        if self._try_network_recovery(image):
+        if self._recover_frame(self.screen.current_frame):
             return None
 
         if self.clock() - self.phase_entered_at > 30.0:
@@ -492,7 +484,7 @@ class AutoStoryRunner:
 
         skip_btn = skip_hit[1]
         if skip_btn is not None:
-            self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
+            self._click_story_skip(skip_btn)
             return None
 
         # 回到主线章节页 -> 故事关已完成（刚点击进入 1.2s 内忽略残留帧）
@@ -500,11 +492,12 @@ class AutoStoryRunner:
             self.context, "OCR_AutoStoryEpisodeHeader", image
         ):
             self.completed_stages += 1
+            self.screen.net.mark_progress()
             print(f"[AutoStory] 故事关卡完成（累计推进 {self.completed_stages} 关）")
             self._enter_phase(PHASE_STAGE_SELECT)
             return None
 
-        if self._try_network_recovery(image):
+        if self._recover_frame(self.screen.current_frame):
             return None
 
         now = self.clock()
@@ -514,7 +507,7 @@ class AutoStoryRunner:
         ):
             print(f"[AutoStory] 故事过场无跳过按钮，执行长按 {LONG_PRESS_DURATION_SEC:.1f}s 尝试跳过")
             self.last_long_press_at = now
-            if not _long_press(self.context, clock=self.clock, sleep=self.sleep):
+            if not _long_press(self.screen, clock=self.clock, sleep=self.sleep):
                 return False
             self.last_known_at = self.clock()
             return None
@@ -529,9 +522,13 @@ class AutoStoryRunner:
 
         # 热路径优先纯模板检测暂停图标（< 1ms，零 OCR）；进入结算后不再走打怪热路径
         if not self.settlement_seen and _check_visible(self.context, "Find_BattlePauseIcon", image):
+            if not self.battle_seen:
+                self.screen.net.mark_progress()
             self.battle_seen = True
             self.last_known_at = now
             self._step_auto_battle(image)
+            if not self.screen.is_current(self.screen.current_frame):
+                return None
             # 暗化结算/升级/对话层下右上角暂停图标仍可能命中，每 2.0s 抽检一次
             if now - self.last_battle_skip_probe_at >= 2.0:
                 self.last_battle_skip_probe_at = now
@@ -540,8 +537,8 @@ class AutoStoryRunner:
                     self.auto_battle.interrupt()
                     if "教学" in skip_text:
                         self._try_click_tutorial_skip(skip_text, skip_box)
-                    elif now >= self.skip_btn_block_until:
-                        self._click_if_ready("skip_btn", skip_box, cooldown=0.45)
+                    else:
+                        self._click_story_skip(skip_box)
                     return None
                 rank_up = _find_box(self.context, "OCR_AccountRankUp", image)
                 if rank_up is not None:
@@ -551,7 +548,7 @@ class AutoStoryRunner:
                 if _check_visible(self.context, "OCR_AutoStoryClearBanner", image):
                     self.auto_battle.interrupt()
                     if self._can_click("clear_banner", 0.6):
-                        _checked_click(self.context, CLEAR_TAP_X, CLEAR_TAP_Y)
+                        self.screen.click_at(self.screen.current_frame, CLEAR_TAP_X, CLEAR_TAP_Y)
                         self._mark_clicked("clear_banner")
                     return None
                 if _check_visible(self.context, "OCR_AutoStoryDefeatBanner", image):
@@ -571,7 +568,7 @@ class AutoStoryRunner:
             if abort_cancel is not None:
                 self.auto_battle.interrupt()
                 if self._can_click("abort_cancel", 0.6):
-                    _click_box_center(self.context, abort_cancel)
+                    self.screen.click_box(self.screen.current_frame, abort_cancel)
                     self._mark_clicked("abort_cancel")
                     self.last_known_at = self.clock()
                     print("[AutoStory] 检测到退出/重开战斗确认弹窗，点击取消")
@@ -581,19 +578,18 @@ class AutoStoryRunner:
             if pause_resume is not None:
                 self.auto_battle.interrupt()
                 if self._can_click("pause_resume", 0.6):
-                    _click_box_center(self.context, pause_resume)
+                    self.screen.click_box(self.screen.current_frame, pause_resume)
                     self._mark_clicked("pause_resume")
                     self.last_known_at = self.clock()
                     print("[AutoStory] 检测到战斗暂停菜单，点击返回恢复战斗")
                 return None
 
         # 战前 / 战中 / 战后穿插剧情（跳过确认后 1.8s 冷却期内不点右上角，防误触暂停图标）
-        if now >= self.skip_btn_block_until:
-            skip_btn = skip_hit[1]
-            if skip_btn is not None:
-                self.auto_battle.interrupt()
-                self._click_if_ready("skip_btn", skip_btn, cooldown=0.45)
-                return None
+        skip_btn = skip_hit[1]
+        if skip_btn is not None:
+            self.auto_battle.interrupt()
+            self._click_story_skip(skip_btn)
+            return None
 
         # 战斗失败 -> 立即停止
         if _check_visible(self.context, "OCR_AutoStoryDefeatBanner", image):
@@ -607,7 +603,7 @@ class AutoStoryRunner:
             return False
 
         # 奖励结算页（获得的道具 + 确认）
-        reward_confirm = _find_box(self.context, "Find_BattleRewardConfirm", image)
+        reward_confirm = self._reward_confirm(image)
         if reward_confirm is not None:
             self.settlement_seen = True
             self.auto_battle.interrupt()
@@ -626,7 +622,7 @@ class AutoStoryRunner:
         if _check_visible(self.context, "OCR_AutoStoryClearBanner", image):
             self.auto_battle.interrupt()
             if self._can_click("clear_banner", 0.6):
-                _checked_click(self.context, CLEAR_TAP_X, CLEAR_TAP_Y)
+                self.screen.click_at(self.screen.current_frame, CLEAR_TAP_X, CLEAR_TAP_Y)
                 self._mark_clicked("clear_banner")
                 self.last_known_at = now
             return None
@@ -636,6 +632,7 @@ class AutoStoryRunner:
             self.context, "OCR_AutoStoryEpisodeHeader", image
         ):
             self.completed_stages += 1
+            self.screen.net.mark_progress()
             print(f"[AutoStory] 战斗关卡完成（累计推进 {self.completed_stages} 关）")
             self._enter_phase(PHASE_STAGE_SELECT)
             return None
@@ -646,7 +643,7 @@ class AutoStoryRunner:
                 self._enter_phase(PHASE_PREPARE)
                 return None
 
-        if self._try_network_recovery(image):
+        if self._recover_frame(self.screen.current_frame):
             return None
 
         # 无跳过按钮的过场 CG：无任何 HUD/结算/弹窗连续超时后长按 2.2s
@@ -657,7 +654,7 @@ class AutoStoryRunner:
         ):
             print(f"[AutoStory] 战斗过场无跳过按钮且无战斗界面，执行长按 {LONG_PRESS_DURATION_SEC:.1f}s 尝试跳过")
             self.last_long_press_at = now
-            if not _long_press(self.context, clock=self.clock, sleep=self.sleep):
+            if not _long_press(self.screen, clock=self.clock, sleep=self.sleep):
                 return False
             self.last_known_at = self.clock()
             return None
@@ -673,7 +670,7 @@ class AutoStoryRunner:
             battle_ready=True,
             battle_ending=self.settlement_seen,
             find_off_box=lambda img: _find_box(self.context, "Find_BattleAutoOff", img),
-            click_box=lambda box: _click_box_center(self.context, box) or True,
+            click_box=lambda box: self.screen.click_box(self.screen.current_frame, box) or True,
             is_stopping=lambda: self.context.tasker.stopping,
             now=self.clock(),
             clock=self.clock,
@@ -683,12 +680,16 @@ class AutoStoryRunner:
         print("[AutoStory] 启动自动推图")
         try:
             while not self.context.tasker.stopping:
-                image = _screencap(self.context)
-                if image is None:
+                frame = self.screen.capture()
+                if frame.image is None:
                     if not _sleep_interruptible(self.context, 0.2, clock=self.clock, sleep=self.sleep):
                         return False
                     continue
+                if frame.blocked:
+                    self._recover_frame(frame)
+                    continue
 
+                image = frame.image
                 if self.phase == PHASE_STAGE_SELECT:
                     done = self._step_stage_select(image)
                 elif self.phase == PHASE_PREPARE:
@@ -705,7 +706,7 @@ class AutoStoryRunner:
                 if not _sleep_interruptible(self.context, poll, clock=self.clock, sleep=self.sleep):
                     return False
             return False
-        except (_ControllerActionFailed, RuntimeError) as error:
+        except (RuntimeError, _NeedReenterHome, _NetRecoveryFailed) as error:
             print(f"[AutoStory] 运行中断：{error}")
             return False
 

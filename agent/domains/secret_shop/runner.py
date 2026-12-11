@@ -2,7 +2,7 @@ import re
 from contextlib import contextmanager
 
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
-from agent.core.network_recovery import _NetRecoveryFailed
+from agent.core.network_recovery import _NetRecoveryFailed, task_recovery_guard
 from agent.core.weak_net import FrameSession
 
 from .config import (
@@ -111,7 +111,8 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
             _notify(context, "金币保留额设置无效，秘密商店已停止", "crimson")
             return False
         state = _Run(_targets_from_options(context, param), int(reserve),
-                     int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)))
+                     int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)),
+                     net=task_recovery_guard(context))
         red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True))
         state.refresh_detail_nodes = _refresh_detail_nodes(context)
         state.gold_seq = -1

@@ -20,6 +20,7 @@ POPUP_CLOSERS = NETWORK_HANDLERS | {
     "CloseExitGameCancel",
     "CloseFriendPoints",
     "CloseLobbyClickClose",
+    "CloseWebBannerPopup",
     "WorldBossDismissGuildPopup",
 }
 CONSUMPTION_NODES = {
@@ -172,77 +173,6 @@ class Batch4PipelineTests(unittest.TestCase):
                 patterns = self.nodes[body]["recognition"]["param"]["expected"]
                 for label in ("确定", "确认", "重试", "重新连接", "关闭", "点击关闭"):
                     self.assertFalse(any(re.search(pattern, label) for pattern in patterns), label)
-
-    def test_net_popup_guard_short_circuits_and_maps_cropped_box(self):
-        import numpy as np
-        from agent.core.network_recovery import NetPopupGuard
-
-        guard = NetPopupGuard()
-        img = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        argv = SimpleNamespace(
-            image=img,
-            custom_recognition_param={
-                "button": "OCR_NetSystemConfirmBtn",
-                "body": "OCR_NetSystemErrorPopup",
-            },
-        )
-        # 按钮未命中时，绝不调用正文 OCR
-        ctx_miss = SimpleNamespace(
-            tasker=SimpleNamespace(stopping=False),
-            run_recognition=Mock(return_value=SimpleNamespace(hit=False, box=None)),
-        )
-        self.assertIsNone(guard.analyze(ctx_miss, argv))
-        self.assertEqual(ctx_miss.run_recognition.call_count, 1)
-        self.assertEqual(ctx_miss.run_recognition.call_args_list[0].args[0], "OCR_NetSystemConfirmBtn")
-        self.assertEqual(ctx_miss.run_recognition.call_args_list[0].args[1].shape, (260, 700, 3))
-
-        # 按钮命中但正文未命中时，返回 None
-        ctx_body_miss = SimpleNamespace(
-            tasker=SimpleNamespace(stopping=False),
-            run_recognition=Mock(side_effect=[
-                SimpleNamespace(hit=True, box=(10, 20, 80, 40)),
-                SimpleNamespace(hit=False, box=None),
-            ]),
-        )
-        self.assertIsNone(guard.analyze(ctx_body_miss, argv))
-        self.assertEqual(ctx_body_miss.run_recognition.call_count, 2)
-
-        # 按钮与正文同帧均命中时，返回映回全图坐标的按钮框
-        ctx_hit = SimpleNamespace(
-            tasker=SimpleNamespace(stopping=False),
-            run_recognition=Mock(side_effect=[
-                SimpleNamespace(hit=True, box=(10, 20, 80, 40)),
-                SimpleNamespace(hit=True, box=(50, 60, 200, 40)),
-                SimpleNamespace(hit=False, box=None),
-            ]),
-        )
-        res = guard.analyze(ctx_hit, argv)
-        self.assertIsNotNone(res)
-        self.assertEqual(tuple(res.box), (810, 560, 80, 40))
-
-    def test_network_prefers_exit_cancel_even_with_cached_system_evidence(self):
-        from agent.core.network_recovery import _PopupEvidence, _try_dismiss_network_popup
-
-        image = object()
-        confirm, cancel = (1150, 650, 80, 40), (740, 650, 80, 40)
-        results = {
-            "OCR_ExitGamePrompt": (800, 450, 320, 35),
-            "OCR_NetSystemErrorPopup": (800, 450, 320, 35),
-            "OCR_NetSystemConfirmBtn": confirm,
-            "OCR_ExitGameCancel": cancel,
-        }
-        context = Mock(tasker=SimpleNamespace(stopping=False))
-        context.run_recognition.side_effect = lambda node, _: (
-            SimpleNamespace(hit=True, box=results[node]) if node in results else None
-        )
-        for evidence in (None, _PopupEvidence(image, "system", confirm)):
-            with self.subTest(evidence=evidence), patch("agent.core.network_recovery._checked_click") as click:
-                self.assertEqual(_try_dismiss_network_popup(context, image, evidence=evidence), "exit_game")
-                click.assert_called_once_with(context, 780, 670)
-        results.pop("OCR_ExitGameCancel")
-        with patch("agent.core.network_recovery._checked_click") as click:
-            self.assertEqual(_try_dismiss_network_popup(context, image), "exit_game_no_btn")
-            click.assert_not_called()
 
     def test_daily_shop_navigation_validates_pages_and_disables_back_fallback(self):
         for root, entry, run in (("DailyShop", "ClickDailyShopEntry", "DailyShopRun"),

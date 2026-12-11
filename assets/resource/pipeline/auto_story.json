@@ -26,16 +26,6 @@
         }
     },
 
-    "OCR_AutoStoryHomeEpisode": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1620, 200, 290, 150],
-                "expected": "^(?:Episode|冒险)$"
-            }
-        },
-        "action": "DoNothing"
-    },
     "OCR_AutoStoryEpisodeHeader": {
         "recognition": {
             "type": "OCR",
@@ -84,47 +74,6 @@
             "param": {
                 "roi": [1520, 950, 320, 85],
                 "expected": "^(?:准备战斗|观看故事|开始|进入)$"
-            }
-        },
-        "action": "DoNothing"
-    },
-
-    "OCR_AutoStorySkipBtn": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1640, 15, 275, 85],
-                "expected": "(?:跳过教学|^跳过)"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_AutoStorySkipConfirmTitle": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [790, 445, 340, 75],
-                "expected": "确定要跳过故事"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_AutoStorySkipConfirmBtn": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1020, 650, 210, 80],
-                "expected": "^确认$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "Find_AutoStorySkipConfirm": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": ["OCR_AutoStorySkipConfirmTitle", "OCR_AutoStorySkipConfirmBtn"],
-                "box_index": 1
             }
         },
         "action": "DoNothing"
@@ -181,36 +130,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_AutoStorySupporterTitle": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [320, 110, 330, 80],
-                "expected": "^选择辅助英雄$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "OCR_AutoStorySelectTeamBtn": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1500, 955, 280, 80],
-                "expected": "^选择队伍$"
-            }
-        },
-        "action": "DoNothing"
-    },
-    "Find_AutoStorySelectTeam": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": ["OCR_AutoStorySupporterTitle", "OCR_AutoStorySelectTeamBtn"],
-                "box_index": 1
-            }
-        },
-        "action": "DoNothing"
-    },
     "OCR_AutoStoryStartMission": {
         "recognition": {
             "type": "OCR",
@@ -222,16 +141,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_AutoStoryClearBanner": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [720, 610, 480, 120],
-                "expected": "^(?:C\\s*L\\s*E\\s*A\\s*R|VICTORY|胜利)$"
-            }
-        },
-        "action": "DoNothing"
-    },
     "OCR_AutoStoryDefeatBanner": {
         "recognition": {
             "type": "OCR",

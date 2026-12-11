@@ -1,0 +1,344 @@
+import io
+import json
+import re
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
+
+import cv2
+import jsonc
+import numpy as np
+
+from agent.actions import arena_npc_action
+from agent.actions.artena_forge_action import CARD_COUNT, CARD_PITCH, CARD_ROI, PAGES
+from agent.core import network_recovery
+from agent.core.weak_net import Frame, RecoveryStatus
+from agent.domains.secret_shop.refresh import _RefreshShelf
+from agent.domains.secret_shop.shelf import _buy_panel, _shelf
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests" / "fixtures" / "real_frames"
+PIPELINE_DIR = ROOT / "assets" / "resource" / "pipeline"
+IMAGE_DIR = ROOT / "assets" / "resource" / "image"
+
+
+def _load_fixture(name):
+    path = FIXTURES / name
+    img = cv2.imread(str(path))
+    if img is None:
+        raise AssertionError(f"无法读取真机回归样本: {path}")
+    return img
+
+
+def _load_pipeline(name):
+    return jsonc.loads((PIPELINE_DIR / name).read_text(encoding="utf-8"))
+
+
+def _color_match_count(img, node_cfg):
+    param = node_cfg["recognition"]["param"]
+    x, y, w, h = param["roi"]
+    crop = img[y:y + h, x:x + w]
+    method = param.get("method", 4)
+    if method == 40:
+        converted = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    elif method == 4:
+        converted = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+    else:
+        raise AssertionError(f"暂未覆盖的 ColorMatch method={method}")
+    lower = np.array(param["lower"], dtype=np.uint8)
+    upper = np.array(param["upper"], dtype=np.uint8)
+    mask = cv2.inRange(converted, lower, upper)
+    return int(np.count_nonzero(mask)), int(param["count"])
+
+
+def _template_match_score(img, node_cfg, *, with_box=False):
+    param = node_cfg["recognition"]["param"]
+    x, y, w, h = param["roi"]
+    crop = img[y:y + h, x:x + w]
+    best = 0.0
+    best_box = None
+    for rel in param["template"]:
+        tpl = cv2.imread(str(IMAGE_DIR / rel))
+        if tpl is None:
+            raise AssertionError(f"模板缺失: {rel}")
+        res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
+        score = float(res.max())
+        if score > best:
+            best = score
+            if with_box:
+                dy, dx = np.unravel_index(res.argmax(), res.shape)
+                best_box = (x + dx, y + dy, tpl.shape[1], tpl.shape[0])
+    threshold = float(param.get("threshold", 0.7))
+    return (best, threshold, best_box) if with_box else (best, threshold)
+
+
+def _artena_match(img, pipeline, name, *, card_slot=0):
+    boxes = {}
+
+    def match(rule):
+        if isinstance(rule, str):
+            boxes[rule] = match(pipeline[rule])
+            return boxes[rule]
+        recognition = rule["recognition"]
+        kind = recognition["type"]
+        param = recognition["param"]
+        if kind == "And":
+            hits = []
+            for child in param["all_of"]:
+                box = match(child)
+                if box is None:
+                    return None
+                hits.append(box)
+            return hits[param.get("box_index", 0)]
+        if kind == "Or":
+            return next((box for child in param["any_of"] if (box := match(child)) is not None), None)
+
+        roi = param["roi"]
+        if isinstance(roi, str):
+            roi = [v + d for v, d in zip(boxes[roi], param["roi_offset"])]
+        if rule is pipeline["Find_ArtenaCardUpgradeable"]:
+            roi = (roi[0] + round(card_slot * CARD_PITCH), *roi[1:])
+        config = {"recognition": {"param": dict(param, roi=roi)}}
+        if kind == "TemplateMatch":
+            score, threshold, box = _template_match_score(img, config, with_box=True)
+            return box if score >= threshold else None
+        if kind == "ColorMatch":
+            count, minimum = _color_match_count(img, config)
+            return roi if count >= minimum else None
+        raise AssertionError(f"未覆盖的阿蒂娜识别算法：{kind}")
+
+    return match("Find_Artena" + name) is not None
+
+
+class RealFrameRegressionTests(unittest.TestCase):
+    def test_artena_navigation_popups_and_challenge_countdown(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        pages = {
+            "lobby": "LobbyAnvil",
+            "cn_lobby": "LobbyAnvil",
+            "main_ready": "Main",
+            "main_upgrade": "Main",
+            "shop_upgrade_popup": "ShopUpgradePopup",
+            "shop_upgrade_popup_compact": "ShopUpgradePopup",
+            "storage": "Storage",
+            "challenge_confirm": "ChallengeConfirm",
+            "challenge_countdown": None,
+            "challenge_battle_1": "ChallengeBattle",
+            "challenge_battle_2": "ChallengeBattle",
+            "challenge_failure": "ChallengeFailure",
+            "challenge_success": "ChallengeSuccess",
+        }
+        for frame, expected in pages.items():
+            with self.subTest(frame=frame):
+                img = _load_fixture(f"artena_{frame}.jpg")
+                actual = [page for page in PAGES if _artena_match(img, pipeline, page)]
+                self.assertEqual(actual, [] if expected is None else [expected])
+                self.assertEqual(_artena_match(img, pipeline, "StorageSell"), frame == "storage")
+
+    def test_artena_main_badges_task_edge_and_fever_variants(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        states = {
+            "main_ready": {"ChallengeReady", "FeverReady"},
+            "main_upgrade": {"MainUpgrade", "FeverReady", "TaskGlow"},
+            "bag_full": {"MainUpgrade", "BagFull", "FeverReady", "TaskGlow"},
+            "fever_dark_61": {"TaskGlow"},
+            "fever_dark_0": {"MainUpgrade", "TaskGlow"},
+            "fever_dark_23": {"MainUpgrade", "TaskGlow"},
+            "fever_95": set(),
+            "fever_active_79": {"MainUpgrade", "FeverReady", "FeverFlames", "TaskGlow"},
+            "fever_active_46": {"MainUpgrade", "FeverReady", "FeverFlames", "TaskGlow"},
+        }
+        nodes = ("ChallengeReady", "MainUpgrade", "BagFull", "FeverReady", "FeverFlames", "TaskGlow")
+        for frame, expected in states.items():
+            with self.subTest(frame=frame):
+                img = _load_fixture(f"artena_{frame}.jpg")
+                self.assertTrue(_artena_match(img, pipeline, "Main"))
+                actual = {name for name in nodes if _artena_match(img, pipeline, name)}
+                self.assertEqual(actual, expected)
+
+    def test_artena_upgrade_cards_distinguish_affordable_red_price_and_gray_lock(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        self.assertEqual(pipeline["Find_ArtenaCardUpgradeable"]["recognition"]["param"]["roi"], list(CARD_ROI))
+        states = {
+            "upgrades_all": ({0, 1, 2, 3, 4}, False),
+            "upgrades_mixed": ({0, 1}, False),
+            # 提示条把第 3 张卡压暗时，只点仍明亮的第 2、5 张卡。
+            "upgrades_partial_funds": ({1, 4}, False),
+            "upgrades_insufficient": (set(), False),
+            "upgrades_locked": (set(), True),
+        }
+        for frame, (upgradeable, first_locked) in states.items():
+            with self.subTest(frame=frame):
+                img = _load_fixture(f"artena_{frame}.jpg")
+                self.assertTrue(_artena_match(img, pipeline, "UpgradePanel"))
+                self.assertFalse(_artena_match(img, pipeline, "Main"))
+                actual = {
+                    slot for slot in range(CARD_COUNT)
+                    if _artena_match(img, pipeline, "CardUpgradeable", card_slot=slot)
+                }
+                self.assertEqual(actual, upgradeable)
+                self.assertEqual(_artena_match(img, pipeline, "CardLock"), first_locked)
+                self.assertEqual(_artena_match(img, pipeline, "CardSilver"), not first_locked)
+
+    def test_secret_shop_sparse_normal_shelf_passes_buy_panel_and_blocks_dim_masks(self):
+        real_shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        light = _buy_panel(real_shop)
+        self.assertGreaterEqual(light, 80.0)
+
+        # 模拟上一轮更亮/更满货架，真实短价格留黑新货架仍应通过 0.85 稳态门槛。
+        brighter_prev = np.clip(real_shop.astype(np.float32) * 1.08, 0, 255).astype(np.uint8)
+        old_shelf = _shelf(brighter_prev)
+        shelf = _RefreshShelf(old_shelf, old_shelf, panel_light=_buy_panel(brighter_prev))
+
+        # 经过空载暗帧后回到真实新货架，必须能判稳并完成跳变确认。
+        blank_mask = np.clip(real_shop.astype(np.float32) * 0.25, 0, 255).astype(np.uint8)
+        stable_blank, jumped_blank = shelf.observe(blank_mask)
+        self.assertFalse(stable_blank)
+        self.assertFalse(jumped_blank)
+
+        # 半透明加载遮罩（0.55x 压暗）必须被拦截，不得误判停稳。
+        dim_mask = np.clip(real_shop.astype(np.float32) * 0.55, 0, 255).astype(np.uint8)
+        shelf.observe(dim_mask)
+        stable_dim, _ = shelf.observe(dim_mask)
+        self.assertFalse(stable_dim)
+
+        # 切回真实无遮挡新货架（平移模拟不同商品）连读两帧即可判稳跳变。
+        shifted_fresh = np.roll(real_shop, 120, axis=0)
+        shelf.observe(shifted_fresh)
+        stable_fresh, jumped_fresh = shelf.observe(shifted_fresh)
+        self.assertTrue(stable_fresh)
+        self.assertTrue(jumped_fresh)
+
+    def test_net_banner_tint_matches_real_banner_and_rejects_normal_screens(self):
+        net_cfg = _load_pipeline("common_network.json")
+        banner = _load_fixture("net_banner_click_retry.jpg")
+        home = _load_fixture("arena_home_clean.jpg")
+        shop = _load_fixture("secret_shop_sparse_normal.jpg")
+
+        for node_name in ("Find_NetBannerLeft", "Find_NetBannerRight"):
+            cnt_banner, need = _color_match_count(banner, net_cfg[node_name])
+            self.assertGreaterEqual(cnt_banner, need, f"{node_name} 应在真实断网横幅图命中")
+
+            cnt_home, _ = _color_match_count(home, net_cfg[node_name])
+            self.assertLess(cnt_home, need, f"{node_name} 不应在大厅图误命中")
+
+            cnt_shop, _ = _color_match_count(shop, net_cfg[node_name])
+            self.assertLess(cnt_shop, need, f"{node_name} 不应在秘密商店图误命中")
+
+        # 横幅重试按钮正则严禁匹配通用「确认/确定/关闭/取消」，防止误点退出弹窗。
+        patterns = net_cfg["OCR_NetBannerRetryBtn"]["recognition"]["param"]["expected"]
+        self.assertTrue(any(re.search(p, "点击重试") for p in patterns))
+        self.assertTrue(any(re.search(p, "重新连接") for p in patterns))
+        for forbidden in ("确认", "确定", "关闭", "取消"):
+            self.assertFalse(any(re.search(p, forbidden) for p in patterns), f"禁止匹配 {forbidden}")
+
+    def test_home_bright_passes_clean_home_and_blocks_dim_overlay(self):
+        startup_cfg = _load_pipeline("startup.json")
+        home = _load_fixture("arena_home_clean.jpg")
+        banner = _load_fixture("net_banner_click_retry.jpg")
+
+        cnt_home, need = _color_match_count(home, startup_cfg["Find_HomeBright"])
+        self.assertGreaterEqual(cnt_home, need)
+
+        dim_home = np.clip(home.astype(np.float32) * 0.45, 0, 255).astype(np.uint8)
+        cnt_dim, _ = _color_match_count(dim_home, startup_cfg["Find_HomeBright"])
+        self.assertLess(cnt_dim, need)
+
+        cnt_banner, _ = _color_match_count(banner, startup_cfg["Find_HomeBright"])
+        self.assertLess(cnt_banner, need)
+
+    def test_key_templates_match_real_screens_without_cross_hit(self):
+        shop_cfg = _load_pipeline("secret_shop.json")
+        arena_cfg = _load_pipeline("arena.json")
+        shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        home = _load_fixture("arena_home_clean.jpg")
+        prep = _load_fixture("side_story_quick_battle_prep.jpg")
+
+        score_refresh, thr_refresh = _template_match_score(shop, shop_cfg["Find_ShopRefreshBtn"])
+        self.assertGreaterEqual(score_refresh, thr_refresh)
+        score_refresh_home, _ = _template_match_score(home, shop_cfg["Find_ShopRefreshBtn"])
+        self.assertLess(score_refresh_home, thr_refresh)
+
+        score_arena, thr_arena = _template_match_score(home, arena_cfg["Find_ArenaIcon"])
+        self.assertGreaterEqual(score_arena, thr_arena)
+        score_arena_prep, _ = _template_match_score(prep, arena_cfg["Find_ArenaIcon"])
+        self.assertLess(score_arena_prep, thr_arena)
+
+    def test_startup_web_banner_popup_matches_close_and_rejects_normal_screens(self):
+        startup_cfg = _load_pipeline("startup.json")
+        popup = _load_fixture("startup_web_banner_popup.jpg")
+        home = _load_fixture("arena_home_clean.jpg")
+        shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        prep = _load_fixture("side_story_quick_battle_prep.jpg")
+
+        score_popup, thr_close = _template_match_score(popup, startup_cfg["Find_WebBannerClose"])
+        self.assertGreaterEqual(score_popup, thr_close)
+        for name, img in (("home", home), ("shop", shop), ("prep", prep)):
+            score_neg, _ = _template_match_score(img, startup_cfg["Find_WebBannerClose"])
+            self.assertLess(score_neg, thr_close, f"Find_WebBannerClose 不应在 {name} 误命中")
+
+        patterns = startup_cfg["OCR_WebBannerNoShow"]["recognition"]["param"]["expected"]
+        self.assertTrue(any(re.search(p, "1天内不再查看") for p in patterns))
+        self.assertTrue(any(re.search(p, "今日不再显示") for p in patterns))
+        for node_name in ("StartUp", "LaunchGame", "CheckAnnouncementGone", "WaitHomeQuick", "WaitHomeAfterLogin", "ConfirmHomeSettled"):
+            self.assertIn("[JumpBack]CloseWebBannerPopup", startup_cfg[node_name]["next"])
+        self.assertIn("CloseWebBannerPopup", startup_cfg["Find_StartupLobbyUncovered"]["recognition"]["param"]["any_of"])
+
+    def test_exit_game_popup_blocks_home_bright_and_keeps_cancel_guard(self):
+        startup_cfg = _load_pipeline("startup.json")
+        net_cfg = _load_pipeline("common_network.json")
+        exit_popup = _load_fixture("exit_game_popup.jpg")
+
+        # 真实「确定要结束游戏吗？」半透明黑罩必须被 Find_HomeBright 拦截，防止穿透 HomeFlag。
+        cnt_home, need_home = _color_match_count(exit_popup, startup_cfg["Find_HomeBright"])
+        self.assertLess(cnt_home, need_home)
+
+        # 退出弹窗与断网横幅共用深蓝底框，NetWaitBanner 必须由 OCR_NetReconnectBanner 二次把关且不得匹配退出文案。
+        self.assertIn("OCR_NetReconnectBanner", net_cfg["NetWaitBanner"]["recognition"]["param"]["all_of"])
+        banner_patterns = net_cfg["OCR_NetReconnectBanner"]["recognition"]["param"]["expected"]
+        self.assertFalse(any(re.search(p, "确定要结束游戏吗？") for p in banner_patterns))
+
+        # 退出弹窗只允许取消，禁止误点「确认」。
+        exit_patterns = net_cfg["OCR_ExitGamePrompt"]["recognition"]["param"]["expected"]
+        if isinstance(exit_patterns, str):
+            exit_patterns = [exit_patterns]
+        self.assertTrue(any(re.search(p, "确定要结束游戏吗？") for p in exit_patterns))
+        cancel_patterns = net_cfg["OCR_ExitGameCancel"]["recognition"]["param"]["expected"]
+        if isinstance(cancel_patterns, str):
+            cancel_patterns = [cancel_patterns]
+        self.assertTrue(any(re.search(p, "取消") for p in cancel_patterns))
+        self.assertFalse(any(re.search(p, "确认") for p in cancel_patterns))
+
+    def test_timeout_diagnostic_logs_emitted_on_failure(self):
+        # 1. 弱网恢复失败打印结构化诊断行
+        ctx = MagicMock()
+        ctx.tasker.stopping = False
+        clock_vals = iter([0.0, 0.0, 22.0, 22.0])
+        buf = io.StringIO()
+        with patch.object(network_recovery, "observe_network", return_value=None), \
+                patch.object(network_recovery, "_screencap", return_value=np.zeros((10, 10, 3), dtype=np.uint8)), \
+                redirect_stdout(buf):
+            res = network_recovery.recover_episode(
+                ctx, np.zeros((10, 10, 3), dtype=np.uint8),
+                clock=lambda: next(clock_vals, 22.0), blocked=True,
+            )
+        self.assertEqual(res.status, RecoveryStatus.FAILED)
+        self.assertIn("[Network] 恢复失败", buf.getvalue())
+
+        # 2. 竞技场单场等待失败打印结构化诊断行
+        core = arena_npc_action.ArenaCore()
+        core.awaiting = "出战"
+        core.disconnected = False
+        core._bought = False
+        core._buy_attempts = 0
+        core._business_window = Mock(return_value="failed")
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            self.assertEqual(core._one_fight(), "failed")
+        self.assertIn("[Arena] 单场等待失败 awaiting=出战", buf2.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

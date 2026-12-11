@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 
 from agent.core.action_lifecycle import run_session_action
 from agent.domains.battle import BattleError, recover_battle_network
-from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed
+from agent.core.network_recovery import _NetGuard, _NetRecoveryFailed, task_recovery_guard
 from agent.core.config import int_param
 from agent.core.agent_common import KEY_BACK, _ControllerActionFailed, _parse_param, safe_return_home
 from agent.core.weak_net import ActionOutcome, FrameSession, FrameView, RecoveryGate, RecoveryStatus
@@ -144,7 +144,7 @@ class _WorldBossRun:
             except ValueError:
                 print("[世界首领] 挑战上限必须为 1 或 2")
                 return False
-            net = _NetGuard()
+            net = task_recovery_guard(context)
             entry = self._enter_from_guild(context, net) if options.get("from_guild") else "lobby"
             if entry == "skip":
                 print("[世界首领] 入口未解锁或当前未开放，跳过挑战")
@@ -155,7 +155,7 @@ class _WorldBossRun:
         def fallback_home(succeeded, error):
             if (not succeeded and not context.tasker.stopping
                     and not isinstance(error, (_ControllerActionFailed, _NetRecoveryFailed, BattleError))):
-                safe_return_home(context, blocked_nodes=("NetWaitBanner",))
+                safe_return_home(context)
             return True
 
         return run_session_action(

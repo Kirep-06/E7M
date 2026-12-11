@@ -79,26 +79,46 @@ class SafeReturnHomeTests(unittest.TestCase):
     def test_confirms_home_with_a_new_frame_after_the_last_back(self):
         home_frame = object()
         self.capture.get.side_effect = [self.frame, home_frame]
-        self.context.run_recognition.side_effect = [None, None, SimpleNamespace(hit=True)]
+        self.context.run_recognition.side_effect = lambda node, image: SimpleNamespace(
+            hit=node == "HomeFlag" and image is home_frame,
+        )
         self.assertTrue(safe_return_home(self.context, max_steps=1, step_wait=0))
         self.controller.post_click_key.assert_called_once_with(KEY_BACK)
-        self.assertEqual(self.context.run_recognition.call_args_list, [
-            call("HomeFlag", self.frame), call("Find_ExitGameCancel", self.frame), call("HomeFlag", home_frame),
-        ])
+        self.assertEqual(self.context.run_recognition.call_args, call("HomeFlag", home_frame))
 
     def test_cancels_exit_game_prompt_instead_of_pressing_back(self):
         home_frame = object()
-        self.capture.get.side_effect = [self.frame, home_frame]
-        self.context.run_recognition.side_effect = [
-            None,
-            SimpleNamespace(hit=True, box=(760, 668, 72, 42)),
-            SimpleNamespace(hit=True),
-        ]
+        self.capture.get.side_effect = [self.frame, self.frame, home_frame, home_frame]
+        def recognize(node, image):
+            if image is home_frame:
+                return SimpleNamespace(hit=node == "HomeFlag", box=None)
+            boxes = {"OCR_ExitGamePrompt": (800, 450, 320, 35), "OCR_NetSystemConfirmBtn": (1150, 650, 80, 40),
+                     "OCR_ExitGameCancel": (760, 668, 72, 42)}
+            return SimpleNamespace(hit=node in boxes, box=boxes.get(node))
+        self.context.run_recognition.side_effect = recognize
         click = self.controller.post_click.return_value.wait.return_value
         click.succeeded = True
-        self.assertTrue(safe_return_home(self.context, max_steps=1, step_wait=0))
+        with patch("agent.core.network_recovery.time.sleep"):
+            self.assertTrue(safe_return_home(self.context, max_steps=1, step_wait=0))
         self.controller.post_click.assert_called_once_with(796, 689)
         self.controller.post_click_key.assert_not_called()
+
+    def test_stopping_during_exit_dialog_recognition_skips_click_and_back(self):
+        for hit in (True, False):
+            with self.subTest(hit=hit):
+                self.tasker.stopping = False
+
+                def recognize(node, image):
+                    if node == "Find_ExitGameCancel":
+                        self.tasker.stopping = True
+                        return SimpleNamespace(hit=hit, box=(760, 668, 72, 42))
+                    return None
+
+                self.context.run_recognition.side_effect = recognize
+                self.assertFalse(safe_return_home(self.context, max_steps=1, step_wait=0))
+                self.assertTrue(self.tasker.stopping)
+                self.controller.post_click.assert_not_called()
+                self.controller.post_click_key.assert_not_called()
 
     def test_back_steps_are_bounded(self):
         self.assertFalse(safe_return_home(self.context, max_steps=2, step_wait=0))

@@ -394,6 +394,31 @@ jobs:
           sha256sum ./*.zip "./${apk_name}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Render release notes
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ needs.meta.outputs.is_prerelease }}
+          RELEASE_BODY: ${{ needs.changelog.outputs.release_body }}
+        run: |
+          set -euo pipefail
+          {
+            if [[ "${IS_PRERELEASE}" == "true" ]]; then
+              printf '%s\n\n' '本测试版基于 `dev` 分支构建（尝鲜测试版，日常稳定请下载最新正式版）。'
+            fi
+            printf '## 更新内容\n\n'
+            if [[ -n "${RELEASE_BODY//[$'\r\n\t ']/}" ]]; then
+              printf '%s\n\n' "${RELEASE_BODY}"
+            else
+              printf '%s\n\n' '- 常规维护与稳定性优化。'
+            fi
+            printf '## 下载\n\n'
+            printf -- '- **Windows 首次安装 / 迁移**：完整解压 `E7M-Portable-Windows_x64-%s.zip` 到新目录。\n' "${RELEASE_TAG}"
+            printf -- '- **Windows 已有便携包**：软件内「版本更新」。\n'
+            printf -- '- **Android**：安装 `E7M-android-%s.apk`（需配合 Shizuku 使用）。\n\n' "${RELEASE_TAG}"
+            printf '[已有 Mirror酱 CDK? 前往 Mirror酱 高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)\n'
+          } > dist/RELEASE_NOTES.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -403,19 +428,12 @@ jobs:
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           tag_name: ${{ needs.meta.outputs.tag }}
-          body: |
-            - 首次安装、从旧版非便携安装迁移或更换便携运行库，请将 `E7M-Portable-Windows_x64-${{ needs.meta.outputs.tag }}.zip` 完整解压到新目录。
-            - 已安装兼容便携包时，在「版本更新」中选择 GitHub，再点击「更新资源」，客户端会下载 `E7M-Resource-win-x86_64-${{ needs.meta.outputs.tag }}.zip`。
-            - 持有 Mirror酱 CDK 时，可在「版本更新」中选择 Mirror酱 并填写 CDK 更新；Android 版也可从 Mirror酱 下载。
-
-            ${{ needs.changelog.outputs.release_body }}
-
-            [已有 Mirror酱 CDK? 前往 Mirror酱 高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)
+          name: ${{ needs.meta.outputs.is_prerelease == 'true' && format('{0} 测试版', needs.meta.outputs.tag) || needs.meta.outputs.tag }}
+          body_path: dist/RELEASE_NOTES.md
           draft: false
           prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}
 
       - name: Trigger MirrorChyanUploading
-        if: ${{ needs.meta.outputs.is_prerelease == 'false' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
