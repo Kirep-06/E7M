@@ -66,39 +66,15 @@
         },
         "action": "DoNothing"
     },
-    "Find_ArtenaMainUpgradeShape": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["artena_forge/main_upgrade_arrow.png", "artena_forge/main_upgrade_arrow_low.png"],
-                "roi": [113, 582, 59, 106],
-                "threshold": 0.75,
-                "order_by": "Score"
-            }
-        },
-        "action": "DoNothing"
-    },
     "Find_ArtenaMainUpgrade": {
         "recognition": {
-            "type": "And",
+            "type": "ColorMatch",
             "param": {
-                "all_of": [
-                    "Find_ArtenaMainUpgradeShape",
-                    {
-                        "recognition": {
-                            "type": "ColorMatch",
-                            "param": {
-                                "roi": "Find_ArtenaMainUpgradeShape",
-                                "roi_offset": [6, 4, -12, -8],
-                                "method": 4,
-                                "lower": [233, 124, 66],
-                                "upper": [255, 243, 181],
-                                "count": 185
-                            }
-                        }
-                    }
-                ],
-                "box_index": 0
+                "roi": [113, 582, 59, 106],
+                "method": 40,
+                "lower": [5, 110, 210],
+                "upper": [22, 255, 255],
+                "count": 200
             }
         },
         "action": "DoNothing"
@@ -190,37 +166,15 @@
         "action": "DoNothing"
     },
     // 火苗本身在未满时也出现，亮红的右环用于判满，底边火焰用于判运行中。
-    "Find_ArtenaFeverShape": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["artena_forge/fever_gauge.png"],
-                "roi": [1457, 916, 64, 110],
-                "threshold": 0.78
-            }
-        },
-        "action": "DoNothing"
-    },
     "Find_ArtenaFeverReady": {
         "recognition": {
-            "type": "And",
+            "type": "ColorMatch",
             "param": {
-                "all_of": [
-                    "Find_ArtenaFeverShape",
-                    {
-                        "recognition": {
-                            "type": "ColorMatch",
-                            "param": {
-                                "roi": [1591, 949, 21, 48],
-                                "method": 4,
-                                "lower": [202, 38, 12],
-                                "upper": [255, 132, 96],
-                                "count": 125
-                            }
-                        }
-                    }
-                ],
-                "box_index": 0
+                "roi": [1591, 949, 21, 48],
+                "method": 4,
+                "lower": [202, 38, 12],
+                "upper": [255, 132, 96],
+                "count": 150
             }
         },
         "action": "DoNothing"
@@ -295,39 +249,16 @@
         },
         "action": "DoNothing"
     },
-    // 升级页重开会重新排序。默认第一张卡，Agent 逐个把形状 ROI 平移至后续可见卡。
-    "Find_ArtenaCardArrowShape": {
+    // 升级页重开会重新排序。默认识别第一张卡的金黄价格字，Agent 将 ROI 平移至其余可见卡。
+    "Find_ArtenaCardUpgradeable": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "ColorMatch",
             "param": {
-                "template": ["artena_forge/card_arrow.png"],
-                "roi": [286, 893, 54, 62],
-                "threshold": 0.84
-            }
-        },
-        "action": "DoNothing"
-    },
-    "Find_ArtenaCardArrow": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "Find_ArtenaCardArrowShape",
-                    {
-                        "recognition": {
-                            "type": "ColorMatch",
-                            "param": {
-                                "roi": "Find_ArtenaCardArrowShape",
-                                "roi_offset": [6, 6, -12, -12],
-                                "method": 4,
-                                "lower": [239, 143, 92],
-                                "upper": [255, 229, 189],
-                                "count": 130
-                            }
-                        }
-                    }
-                ],
-                "box_index": 0
+                "roi": [160, 925, 125, 35],
+                "method": 40,
+                "lower": [16, 90, 150],
+                "upper": [35, 255, 255],
+                "count": 120
             }
         },
         "action": "DoNothing"

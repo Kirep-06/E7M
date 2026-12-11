@@ -98,7 +98,7 @@ def _artena_match(img, pipeline, name, *, card_slot=0):
         roi = param["roi"]
         if isinstance(roi, str):
             roi = [v + d for v, d in zip(boxes[roi], param["roi_offset"])]
-        if rule is pipeline["Find_ArtenaCardArrowShape"]:
+        if rule is pipeline["Find_ArtenaCardUpgradeable"]:
             roi = (roi[0] + round(card_slot * CARD_PITCH), *roi[1:])
         config = {"recognition": {"param": dict(param, roi=roi)}}
         if kind == "TemplateMatch":
@@ -157,7 +157,7 @@ class RealFrameRegressionTests(unittest.TestCase):
 
     def test_artena_upgrade_cards_distinguish_affordable_red_price_and_gray_lock(self):
         pipeline = _load_pipeline("artena_forge.json")
-        self.assertEqual(pipeline["Find_ArtenaCardArrowShape"]["recognition"]["param"]["roi"], list(CARD_ROI))
+        self.assertEqual(pipeline["Find_ArtenaCardUpgradeable"]["recognition"]["param"]["roi"], list(CARD_ROI))
         states = {
             "upgrades_all": ({0, 1, 2, 3, 4}, False),
             "upgrades_mixed": ({0, 1}, False),
@@ -166,16 +166,16 @@ class RealFrameRegressionTests(unittest.TestCase):
             "upgrades_insufficient": (set(), False),
             "upgrades_locked": (set(), True),
         }
-        for frame, (arrows, first_locked) in states.items():
+        for frame, (upgradeable, first_locked) in states.items():
             with self.subTest(frame=frame):
                 img = _load_fixture(f"artena_{frame}.jpg")
                 self.assertTrue(_artena_match(img, pipeline, "UpgradePanel"))
                 self.assertFalse(_artena_match(img, pipeline, "Main"))
                 actual = {
                     slot for slot in range(CARD_COUNT)
-                    if _artena_match(img, pipeline, "CardArrow", card_slot=slot)
+                    if _artena_match(img, pipeline, "CardUpgradeable", card_slot=slot)
                 }
-                self.assertEqual(actual, arrows)
+                self.assertEqual(actual, upgradeable)
                 self.assertEqual(_artena_match(img, pipeline, "CardLock"), first_locked)
                 self.assertEqual(_artena_match(img, pipeline, "CardSilver"), not first_locked)
 

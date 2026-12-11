@@ -9,6 +9,7 @@ import numpy as np
 from agent.actions.artena_forge_action import (
     ArtenaForgeCore,
     ArtenaForgeRunner,
+    FAST_POLL,
     parse_bag_count,
     sale_due,
 )
@@ -62,23 +63,24 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         self.controller = self.context.tasker.controller
         self.controller.post_click.return_value.wait.return_value.succeeded = True
         self.image = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        self.changed_image = np.full_like(self.image, 120)
         self.runner = ArtenaForgeRunner(self.context, 10, clock=lambda: self.now)
 
-    def tick(self, *hits, count="", arrows=(), after=0.5, image=None):
+    def tick(self, *hits, count="", upgrade_slots=(), after=0.5):
         self.now += after
-        frame = self.runner.screen.adopt(self.image if image is None else image, classify=False)
+        frame = self.runner.screen.adopt(self.image, classify=False)
         matches = {"Find_Artena" + name for name in hits}
 
         def recognize(node, cached_image, override=None):
             self.assertIs(cached_image, frame.image)
             if node == "OCR_ArtenaBagCount":
                 return SimpleNamespace(hit=bool(count), best_result=SimpleNamespace(text=count))
-            if node == "Find_ArtenaCardArrow":
-                roi = override["Find_ArtenaCardArrowShape"]["recognition"]["param"]["roi"]
-                if roi[0] not in arrows:
-                    return None
-                return SimpleNamespace(hit=True, box=(roi[0] + 8, 898, 35, 49))
+            if node == "Find_ArtenaCardUpgradeable":
+                recognition = override[node]["recognition"]
+                self.assertEqual(recognition["type"], "ColorMatch")
+                x, y, w, h = recognition["param"]["roi"]
+                self.assertEqual((y, w, h), (925, 125, 35))
+                slot = [160, 498, 835, 1172, 1510].index(x)
+                return SimpleNamespace(hit=slot in upgrade_slots)
             if node in matches:
                 return SimpleNamespace(hit=True, box=(1191, 937, 56, 65))
             return None
@@ -89,11 +91,12 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
     def assert_clicks(self, *points):
         self.assertEqual(self.controller.post_click.call_args_list, [call(*point) for point in points])
 
-    def test_lobby_transition_and_first_fever_only_once(self):
+    def test_fever_is_checked_on_later_main_polls_without_a_sale(self):
         self.tick("LobbyAnvil")
         self.tick("LobbyAnvil")
-        self.tick("Main", "FeverReady", count="2/18")
-        self.tick("Main", "FeverReady", count="3/18")
+        self.tick("Main", count="2/18")
+        self.tick("Main", "FeverReady", count="2/18", after=2)
+        self.tick("Main", "FeverFlames", count="3/18")
         self.assert_clicks((1219, 969), (1547, 980))
 
     def test_active_fever_is_skipped_and_normal_full_badge_bypasses_ocr(self):
@@ -107,7 +110,7 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
 
     def test_shop_notice_forces_sale_below_limit_then_fever_and_upgrade(self):
         self.tick("ShopUpgradePopup")
-        self.tick("Main", "FeverReady", count="1/20")
+        self.tick("Main", count="1/20")
         self.tick("Storage", "StorageSell")
         self.tick("Storage", "StorageSell")
         self.tick("Main", "FeverReady", count="0/20")
@@ -143,17 +146,41 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
             self.runner._returned_home()
         self.assert_clicks((1246, 933), (960, 930))
 
-    def test_upgrade_waits_for_price_change_and_reopens_to_continue(self):
+    def test_upgrade_clicks_all_matching_slots_and_rescans_after_settle(self):
         self.tick("Main", "MainUpgrade")
-        self.tick("UpgradePanel", arrows=(286, 624))
-        self.tick("UpgradePanel", arrows=(286, 624))
-        self.tick("UpgradePanel", arrows=(286, 624), image=self.changed_image)
-        self.tick("UpgradePanel", arrows=(624,))
-        self.tick("UpgradePanel", image=self.changed_image)
+        with patch("agent.actions.artena_forge_action.time.sleep") as sleep:
+            self.tick("UpgradePanel", upgrade_slots=(0, 1, 4))
+        self.assertEqual(sleep.call_args_list, [call(0.12), call(0.12)])
+        self.assert_clicks((104, 678), (222, 942), (560, 942), (1572, 942))
+        self.tick("UpgradePanel", upgrade_slots=(0,), after=0.39)
+        self.assert_clicks((104, 678), (222, 942), (560, 942), (1572, 942))
+        self.tick("UpgradePanel", upgrade_slots=(0,), after=0.02)
+        for _ in range(2):
+            self.assertEqual(self.tick("UpgradePanel", "CardSilver"), FAST_POLL)
+            self.assert_clicks((104, 678), (222, 942), (560, 942), (1572, 942), (222, 942))
+        self.tick("UpgradePanel", "CardSilver")
         self.tick("Main", "MainUpgrade")
         self.assert_clicks(
-            (104, 678), (222, 942), (222, 942), (560, 942), (655, 258), (104, 678),
+            (104, 678), (222, 942), (560, 942), (1572, 942), (222, 942),
+            (655, 258), (104, 678),
         )
+
+    def test_new_upgrade_panel_waits_for_two_unconfirmed_empty_frames(self):
+        self.tick("Main", "MainUpgrade")
+        for _ in range(2):
+            self.assertEqual(self.tick("UpgradePanel"), FAST_POLL)
+            self.assert_clicks((104, 678))
+        self.tick("UpgradePanel")
+        self.assert_clicks((104, 678), (655, 258))
+
+    def test_upgrade_batch_stops_during_click_interval(self):
+        def stop(_delay):
+            self.context.tasker.stopping = True
+
+        self.tick("Main", "MainUpgrade")
+        with patch("agent.actions.artena_forge_action.time.sleep", side_effect=stop):
+            self.tick("UpgradePanel", upgrade_slots=(0, 1, 4))
+        self.assert_clicks((104, 678), (222, 942))
 
     def test_short_on_silver_suspends_challenge_until_sale_and_gray_lock(self):
         self.tick("Main", "ChallengeReady", count="1/20")

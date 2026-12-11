@@ -2,7 +2,6 @@ import re
 import time
 from dataclasses import dataclass
 
-import numpy as np
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
@@ -22,7 +21,7 @@ PAGES = (
     "ChallengeBattle", "LobbyAnvil",
 )
 AFTER_CHALLENGE_START = ("ChallengeBattle", "ChallengeSuccess")
-CARD_ROI = (286, 893, 54, 62)
+CARD_ROI = (160, 925, 125, 35)
 CARD_PITCH = 337.5
 CARD_COUNT = 5
 
@@ -48,7 +47,6 @@ class Transition:
     pages: tuple[str, ...]
     earliest: float
     deadline: float
-    price: tuple[int, np.ndarray] | None = None
     retry_target: tuple[int, int] | None = None
     retry_at: float | None = None
     retries_left: int = 0
@@ -64,7 +62,6 @@ class ArtenaForgeRunner:
         self.last_page_at = clock()
         self.last_network_probe = float("-inf")
         self.task_due_at = float("-inf")
-        self.check_fever = True
         self.force_sale = False
         self.force_upgrade = False
         self.want_sale = False
@@ -82,21 +79,16 @@ class ArtenaForgeRunner:
     def _page(self, frame):
         return next((name for name in PAGES if self._visible(frame, name)), None)
 
-    def _tap(self, frame, target, operation, pages, *, settle=0.3, timeout=8.0, price=None, retry=0):
+    def _tap(self, frame, target, operation, pages, *, settle=0.3, timeout=8.0, retry=0):
         self.screen.click_at(frame, *target)
         now = self.clock()
         retry_target = target if retry > 0 else None
         retry_at = now + 2.0 if retry > 0 else None
         self.pending = Transition(
-            operation, pages, now + settle, now + timeout, price,
+            operation, pages, now + settle, now + timeout,
             retry_target=retry_target, retry_at=retry_at, retries_left=retry,
         )
         return FAST_POLL
-
-    @staticmethod
-    def _price_pixels(frame, x):
-        # 只对比点击位置的价格图块变化，避免在同一旧帧上重复花费银币。
-        return frame.image[927:958, x - 49:x + 47].astype(np.int16)
 
     def _transition_complete(self, frame, page):
         pending = self.pending
@@ -116,11 +108,6 @@ class ArtenaForgeRunner:
             return False
         if pending.operation == "打开保管箱" and page == "Storage":
             if not self._visible(frame, "StorageSell"):
-                return False
-        if pending.price is not None and page == "UpgradePanel":
-            x, previous = pending.price
-            diff = np.abs(self._price_pixels(frame, x) - previous)
-            if np.count_nonzero(np.any(diff > 28, axis=2)) < 28:
                 return False
         if pending.operation == "一键出售":
             if page == "Storage" and now < pending.earliest + 0.8:
@@ -142,7 +129,6 @@ class ArtenaForgeRunner:
         self.want_sale = False
         self.sale_verify_by = None
         self.force_sale = False
-        self.check_fever = True
         self.challenge_blocked = False
         self.challenge_authorized = False
         self.upgrade_empty_polls = 0
@@ -167,25 +153,40 @@ class ArtenaForgeRunner:
 
     def _upgrade(self, frame):
         x, y, w, h = CARD_ROI
+        node = "Find_ArtenaCardUpgradeable"
+        targets = []
         for slot in range(CARD_COUNT):
             if self.context.tasker.stopping:
                 return FAST_POLL
-            roi = (x + round(slot * CARD_PITCH), y, w, h)
-            override = FrameView.ocr_override("Find_ArtenaCardArrowShape", roi, "TemplateMatch")
-            result = self.screen.recognize(frame, "Find_ArtenaCardArrow", override)
-            if result and result.hit and result.box is not None:
-                self.upgrade_empty_polls = 0
-                self.upgrade_acted = True
-                arrow_x, _, arrow_w, _ = result.box
-                button_x = arrow_x + arrow_w // 2 - 89
-                price = (button_x, self._price_pixels(frame, button_x))
-                return self._tap(
-                    frame, (button_x, 942), "能力升级",
-                    ("UpgradePanel", "ShopUpgradePopup"), price=price,
-                )
+            offset = round(slot * CARD_PITCH)
+            override = FrameView.ocr_override(node, (x + offset, y, w, h), "ColorMatch")
+            result = self.screen.recognize(frame, node, override)
+            if result and result.hit:
+                targets.append((222 + offset, 942))
+        if self.context.tasker.stopping:
+            return FAST_POLL
+        if targets:
+            self.screen.click_at(frame, *targets[0])
+            for target in targets[1:]:
+                if self.context.tasker.stopping:
+                    break
+                time.sleep(0.12)
+                if self.context.tasker.stopping:
+                    break
+                # 首点已校验画面并使其失效，后续直接发送同一批的坐标。
+                if not self.screen._post("post_click", *target):
+                    if self.context.tasker.stopping:
+                        break
+                    raise _ControllerActionFailed("批量升级时控制器点击失败")
+            self.upgrade_empty_polls = 0
+            self.upgrade_acted = True
+            now = self.clock()
+            self.pending = Transition("能力升级", ("UpgradePanel", "ShopUpgradePopup"), now + 0.4, now + 8.0)
+            return FAST_POLL
+
         has_lock = self._visible(frame, "CardLock")
         has_silver = not has_lock and self._visible(frame, "CardSilver")
-        if not self.upgrade_acted and not has_lock and not has_silver and self.upgrade_empty_polls < 2:
+        if self.upgrade_empty_polls < 2 and (self.upgrade_acted or not (has_lock or has_silver)):
             self.upgrade_empty_polls += 1
             return FAST_POLL
         self.upgrade_empty_polls = 0
@@ -207,10 +208,13 @@ class ArtenaForgeRunner:
                     previous = capacity if self.sale_before is None else self.sale_before
                     if current < previous:
                         self._sale_done()
-            if self.sale_verify_by is not None:
-                if frame.captured_at >= self.sale_verify_by:
-                    raise RuntimeError("待核查未决交易：出售后未确认装备数量减少")
-                return FAST_POLL
+            if self.sale_verify_by is not None and frame.captured_at >= self.sale_verify_by:
+                raise RuntimeError("待核查未决交易：出售后未确认装备数量减少")
+
+        if self._visible(frame, "FeverReady") and not self._visible(frame, "FeverFlames"):
+            return self._tap(frame, (1547, 980), "开启狂热", ("Main", "ShopUpgradePopup"))
+        if self.sale_verify_by is not None:
+            return FAST_POLL
 
         if self.force_sale:
             if self._visible(frame, "BagFull"):
@@ -221,11 +225,6 @@ class ArtenaForgeRunner:
             if bag[0] > 0:
                 return self._open_bag(frame, bag[0])
             self.force_sale = False
-
-        if self.check_fever:
-            self.check_fever = False
-            if self._visible(frame, "FeverReady") and not self._visible(frame, "FeverFlames"):
-                return self._tap(frame, (1547, 980), "开启狂热", ("Main", "ShopUpgradePopup"))
 
         if frame.captured_at >= self.task_due_at:
             self.task_due_at = frame.captured_at + TASK_INTERVAL
@@ -258,7 +257,7 @@ class ArtenaForgeRunner:
                 ("Main", "UpgradePanel", "Storage"), settle=0.5, retry=2,
             )
         if page == "UpgradePanel":
-            if self.check_fever or self.force_sale:
+            if self.force_sale:
                 self.force_upgrade = True
                 return self._tap(frame, (655, 258), "返回主界面", ("Main", "ShopUpgradePopup"))
             return self._upgrade(frame)
