@@ -246,7 +246,11 @@ class _BattleRound:
                     and not self.ui.recognize("OCR_BattleRetry", image)
                     and any(self.ui.recognize(node, image) for node in retry_prepare_nodes)):
                 retry_prepare_frames += 1
+                # 已命中准备页时在下一帧复核，无需再等完整的读条探测间隔。
+                next_launch_scan = now
                 if retry_prepare_frames >= 2:
+                    if resume_launch and self.ui.pending is None:
+                        return None, image
                     self._check_launch_debit(image)
                     operation = self.ui.pending
                     evidence = "重新进行返回准备页"

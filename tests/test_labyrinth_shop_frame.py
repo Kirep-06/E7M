@@ -210,36 +210,57 @@ class LabyrinthShopFrameTests(unittest.TestCase):
         self.assertIn('购买后出现异常提示', shop.blocked)
         last.dispatch_box.assert_not_called()
 
-    def test_explore_exits_early_when_bag_full_after_battle_start_click(self):
-        shop = LabyrinthShopRun()
-        shop.context = SimpleNamespace(tasker=SimpleNamespace(stopping=False, controller=Mock()))
-        shop.entered = shop.teleport_armed = shop.teleported = shop.done = shop.limit = False
-        shop.blocked = None
-        shop.auto_battle = Mock()
+    def test_labyrinth_bag_full_closes_before_backing_home_and_completes(self):
+        context = SimpleNamespace(tasker=SimpleNamespace(stopping=False, controller=Mock()))
         start_box = (1600, 950, 140, 50)
         dismiss_box = (560, 720, 160, 60)
 
         def make_frame(*nodes):
             f = Mock()
             f.dispatch_box.return_value = ActionOutcome.DISPATCHED
-            f.screen.dispatch_box.return_value = ActionOutcome.DISPATCHED
+            f.screen.dispatch_key.return_value = ActionOutcome.DISPATCHED
             f.box.side_effect = lambda node: {
                 'OCR_LabBattleStart': start_box,
                 'OCR_BattleBagFull': (500, 300, 300, 80),
-                'OCR_BattleBagDismiss': dismiss_box,
+                'OCR_LabBagDismiss': dismiss_box,
             }.get(node) if node in nodes else None
             f.shop_title.return_value = None
             return f
 
-        first = make_frame('OCR_LabBattleStart')
-        early = make_frame('OCR_LabBattleStart', 'OCR_BattleBagFull', 'OCR_BattleBagDismiss')
-        blocked = make_frame('OCR_LabBattleStart', 'OCR_BattleBagFull', 'OCR_BattleBagDismiss')
-        with (
-            patch.object(navigation.time, 'monotonic', side_effect=[100.0, 100.0, 100.4, 101.0]),
-            patch.object(navigation, 'frames', return_value=iter([first, early, blocked])),
-        ):
-            navigation.explore(shop)
-        self.assertEqual(shop.blocked, '装备或英雄背包已满')
-        first.dispatch_box.assert_called_once()
-        self.assertNotIn(call('OCR_BattleBagFull'), early.box.call_args_list)
-        blocked.screen.dispatch_box.assert_called_once_with(blocked.frame, dismiss_box, max_age=None)
+        for dismiss_node in ('OCR_LabBagDismiss', ''):
+            with self.subTest(dismiss_node=dismiss_node):
+                first = make_frame('OCR_LabBattleStart')
+                popup = make_frame('OCR_LabBattleStart', 'OCR_BattleBagFull', dismiss_node)
+                transition = make_frame('OCR_LabBattleStart')
+                prep = make_frame('OCR_LabBattleStart')
+                home = make_frame()
+                shop = LabyrinthShopRun()
+                now = 100.0
+
+                def timed_frames(*entries):
+                    nonlocal now
+                    for now, frame in entries:
+                        yield frame
+
+                with (
+                    patch.object(navigation.time, 'monotonic', side_effect=lambda: now),
+                    patch.object(navigation, 'select_region', return_value=True),
+                    patch.object(navigation, 'frames', return_value=timed_frames((100.0, first), (100.2, popup))),
+                    patch.object(runner, 'frames', return_value=timed_frames(
+                        (100.3, popup), (100.4, transition), (101.0, prep), (101.7, home),
+                    )),
+                    patch.object(runner, 'is_at_home', side_effect=lambda screen, frame, **kw: frame is home.frame),
+                    patch("builtins.print") as log,
+                ):
+                    self.assertTrue(shop.run(context, SimpleNamespace(custom_action_param={})))
+                self.assertIsNone(shop.blocked)
+                first.dispatch_box.assert_called_once()
+                if dismiss_node:
+                    self.assertEqual(popup.dispatch_box.call_args.args[0], dismiss_box)
+                    popup.screen.dispatch_key.assert_not_called()
+                else:
+                    self.assertEqual(popup.screen.dispatch_key.call_args.args[:3],
+                                     (popup.frame, "post_click_key", 4))
+                transition.screen.dispatch_key.assert_not_called()
+                prep.screen.dispatch_key.assert_called_once_with(prep.frame, "post_click_key", 4)
+                self.assertIn('装备或英雄背包已满', log.call_args_list[0].args[0])

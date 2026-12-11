@@ -216,4 +216,7 @@ class _BattleResources:
         raise BattleError("补体后缺少可核实的资源或战斗变化，交易未决")
 
     def _refill_launch_ready(self, image, launch_node):
-        return self.ui.recognize(launch_node, image)
+        return self.ui.recognize(launch_node, image) or (
+            launch_node == "OCR_BattleRetry"
+            and any(self.ui.recognize(node, image) for node in (self._start_node, *self._retry_prepare_nodes) if node)
+        )

@@ -19,6 +19,7 @@ class LabyrinthShopRun:
         self.context = context
         self.params = _parse_param(argv.custom_action_param)
         self.blocked = None
+        self.bag_full = False
         self.entered = self.done = self.limit = self.teleported = self.teleport_armed = False
         self.auto_battle = AutoBattleGuard(
             cooldown=0.8, stability_box=(1656, 18, 70, 62), confirm_on_motion=True,
@@ -39,7 +40,7 @@ class LabyrinthShopRun:
         def execute():
             if not self.blocked and navigation.select_region(self):
                 navigation.explore(self)
-            return not self.blocked and (self.done or self.limit)
+            return not self.blocked and (self.done or self.limit or self.bag_full)
 
         def fallback_home(succeeded, error):
             if self.awaiting_purchase:
@@ -61,6 +62,8 @@ class LabyrinthShopRun:
         )
         if self.blocked:
             print('[LabyrinthShop] ' + self.blocked)
+        elif self.bag_full and completed:
+            print('[LabyrinthShop] 已安全返回大厅，结束迷宫商店巡检')
         elif self.limit:
             print(f'[LabyrinthShop] 已达本次购买上限（{self.count} 件），安全退出')
         else:
@@ -118,15 +121,30 @@ class LabyrinthShopRun:
         giveup_at = 0.0
         awaiting_giveup = False
         for f in frames(self, 32):
+            if self.context.tasker.stopping:
+                return False
             now = time.monotonic()
+            if self.bag_full and last_state == 'bag_dismiss' and now - last_time < 0.65:
+                continue
+            bag_visible = self.bag_full and f.box('OCR_BattleBagFull')
             # 仅在已离开迷宫局内时检查大厅，避免每帧浪费 HomeFlag/OCR_DailyHomeMenu。
-            if not self.entered and is_at_home(
+            if not self.entered and not bag_visible and is_at_home(
                 f.screen, f.frame, exclude_nodes=('OCR_DailyHomeOverlay',), text_fallback=True,
             ):
                 return True
             state = None
             action = None
-            if self.entered:
+            if bag_visible:
+                state = 'bag_dismiss'
+                dismiss = f.box('OCR_LabBagDismiss')
+                if dismiss:
+                    action = lambda: f.dispatch_box(dismiss, lambda fresh: fresh.box('OCR_LabBagDismiss'))
+                else:
+                    action = lambda: f.screen.dispatch_key(
+                        f.frame, "post_click_key", 4,
+                        reverify=lambda fresh: f.screen.visible(fresh, 'OCR_BattleBagFull'),
+                    )
+            elif self.entered:
                 finish = f.giveup_finish(awaiting_giveup)
                 if finish:
                     state = 'giveup_finish'

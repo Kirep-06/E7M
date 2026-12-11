@@ -426,6 +426,13 @@
         },
         "action": "DoNothing"
     },
+    "OCR_LabBagDismiss": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_BattleBagFull", "OCR_BattleBagDismiss"], "box_index": 1}
+        },
+        "action": "DoNothing"
+    },
     "OCR_LabSkip": {
         "recognition": {
             "type": "OCR",
