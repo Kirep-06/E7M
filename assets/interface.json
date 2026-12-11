@@ -137,37 +137,25 @@
 
     "option": {
         "出售件数阈值": {
-            "type": "select",
-            "label": "出售件数阈值",
-            "description": "保管箱容量小于所选件数时，达到一半容量（向上取整）就出售。红标已满时立即出售。",
-            "default_case": "10",
-            "cases": [
+            "type": "input",
+            "inputs": [
                 {
-                    "name": "5",
-                    "label": "5件",
-                    "pipeline_override": {"ArtenaForgeConfig": {"attach": {"sell_threshold": 5}}}
-                },
-                {
-                    "name": "10",
-                    "label": "10件",
-                    "pipeline_override": {"ArtenaForgeConfig": {"attach": {"sell_threshold": 10}}}
-                },
-                {
-                    "name": "15",
-                    "label": "15件",
-                    "pipeline_override": {"ArtenaForgeConfig": {"attach": {"sell_threshold": 15}}}
-                },
-                {
-                    "name": "20",
-                    "label": "20件",
-                    "pipeline_override": {"ArtenaForgeConfig": {"attach": {"sell_threshold": 20}}}
-                },
-                {
-                    "name": "Full",
-                    "label": "满包",
-                    "pipeline_override": {"ArtenaForgeConfig": {"attach": {"sell_threshold": 0}}}
+                    "name": "sell_threshold",
+                    "label": "出售件数阈值",
+                    "description": "达到该件数即一键出售，填 0 表示仅在满包时出售；保管箱容量小于该值时按容量一半（向上取整）出售",
+                    "default": "10",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
                 }
-            ]
+            ],
+            "pipeline_override": {
+                "ArtenaForgeConfig": {
+                    "attach": {
+                        "sell_threshold": "{sell_threshold}"
+                    }
+                }
+            }
         },
         "秘密商店刷新次数": {
             "type": "input",
