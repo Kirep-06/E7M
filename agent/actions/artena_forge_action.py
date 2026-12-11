@@ -27,14 +27,14 @@ AFTER_CHALLENGE_START = ("ChallengeBattle", "ChallengeSuccess")
 CARD_ROI = (160, 925, 125, 35)
 CARD_PITCH = 337.5
 CARD_COUNT = 5
-BAG_OCR_ROI = (1335, 916, 109, 43)
+BAG_OCR_ROI = (1268, 916, 190, 43)
 
 
 def parse_bag_count(text: str) -> tuple[int, int] | None:
-    match = re.fullmatch(r"([0-9]{1,3})\s*/\s*([0-9]{1,3})", text)
+    match = re.fullmatch(r"([0-9][0-9,]*)\s*/\s*([0-9][0-9,]*)", text.strip())
     if match is None:
         return None
-    current, capacity = map(int, match.groups())
+    current, capacity = (int(part.replace(",", "")) for part in match.groups())
     return (current, capacity) if 0 <= current <= capacity and capacity > 0 else None
 
 

@@ -157,10 +157,9 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1335, 916, 109, 43],
-                "expected": "^[0-9]{1,3}\\s*/\\s*[0-9]{1,3}$",
-                "threshold": 0.6,
-                "only_rec": true
+                "roi": [1268, 916, 190, 43],
+                "expected": "^[0-9][0-9,]*\\s*/\\s*[0-9][0-9,]*$",
+                "threshold": 0.6
             }
         },
         "action": "DoNothing"
