@@ -11,6 +11,7 @@ import jsonc
 import numpy as np
 
 from agent.actions import arena_npc_action
+from agent.actions.artena_forge_action import CARD_COUNT, CARD_PITCH, CARD_ROI, PAGES
 from agent.core import network_recovery
 from agent.core.weak_net import Frame, RecoveryStatus
 from agent.domains.secret_shop.refresh import _RefreshShelf
@@ -52,21 +53,132 @@ def _color_match_count(img, node_cfg):
     return int(np.count_nonzero(mask)), int(param["count"])
 
 
-def _template_match_score(img, node_cfg):
+def _template_match_score(img, node_cfg, *, with_box=False):
     param = node_cfg["recognition"]["param"]
     x, y, w, h = param["roi"]
     crop = img[y:y + h, x:x + w]
     best = 0.0
+    best_box = None
     for rel in param["template"]:
         tpl = cv2.imread(str(IMAGE_DIR / rel))
         if tpl is None:
             raise AssertionError(f"模板缺失: {rel}")
         res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
-        best = max(best, float(res.max()))
-    return best, float(param.get("threshold", 0.7))
+        score = float(res.max())
+        if score > best:
+            best = score
+            if with_box:
+                dy, dx = np.unravel_index(res.argmax(), res.shape)
+                best_box = (x + dx, y + dy, tpl.shape[1], tpl.shape[0])
+    threshold = float(param.get("threshold", 0.7))
+    return (best, threshold, best_box) if with_box else (best, threshold)
+
+
+def _artena_match(img, pipeline, name, *, card_slot=0):
+    boxes = {}
+
+    def match(rule):
+        if isinstance(rule, str):
+            boxes[rule] = match(pipeline[rule])
+            return boxes[rule]
+        recognition = rule["recognition"]
+        kind = recognition["type"]
+        param = recognition["param"]
+        if kind == "And":
+            hits = []
+            for child in param["all_of"]:
+                box = match(child)
+                if box is None:
+                    return None
+                hits.append(box)
+            return hits[param.get("box_index", 0)]
+        if kind == "Or":
+            return next((box for child in param["any_of"] if (box := match(child)) is not None), None)
+
+        roi = param["roi"]
+        if isinstance(roi, str):
+            roi = [v + d for v, d in zip(boxes[roi], param["roi_offset"])]
+        if rule is pipeline["Find_ArtenaCardArrowShape"]:
+            roi = (roi[0] + round(card_slot * CARD_PITCH), *roi[1:])
+        config = {"recognition": {"param": dict(param, roi=roi)}}
+        if kind == "TemplateMatch":
+            score, threshold, box = _template_match_score(img, config, with_box=True)
+            return box if score >= threshold else None
+        if kind == "ColorMatch":
+            count, minimum = _color_match_count(img, config)
+            return roi if count >= minimum else None
+        raise AssertionError(f"未覆盖的阿蒂娜识别算法：{kind}")
+
+    return match("Find_Artena" + name) is not None
 
 
 class RealFrameRegressionTests(unittest.TestCase):
+    def test_artena_navigation_popups_and_challenge_countdown(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        pages = {
+            "lobby": "LobbyAnvil",
+            "main_ready": "Main",
+            "main_upgrade": "Main",
+            "shop_upgrade_popup": "ShopUpgradePopup",
+            "storage": "Storage",
+            "challenge_confirm": "ChallengeConfirm",
+            "challenge_countdown": None,
+            "challenge_battle_1": "ChallengeBattle",
+            "challenge_battle_2": "ChallengeBattle",
+            "challenge_failure": "ChallengeFailure",
+            "challenge_success": "ChallengeSuccess",
+        }
+        for frame, expected in pages.items():
+            with self.subTest(frame=frame):
+                img = _load_fixture(f"artena_{frame}.jpg")
+                actual = [page for page in PAGES if _artena_match(img, pipeline, page)]
+                self.assertEqual(actual, [] if expected is None else [expected])
+                self.assertEqual(_artena_match(img, pipeline, "StorageSell"), frame == "storage")
+
+    def test_artena_main_badges_task_edge_and_fever_variants(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        states = {
+            "main_ready": {"ChallengeReady", "FeverReady"},
+            "main_upgrade": {"MainUpgrade", "FeverReady", "TaskGlow"},
+            "bag_full": {"MainUpgrade", "BagFull", "FeverReady", "TaskGlow"},
+            "fever_dark_61": {"TaskGlow"},
+            "fever_dark_0": {"MainUpgrade", "TaskGlow"},
+            "fever_dark_23": {"MainUpgrade", "TaskGlow"},
+            "fever_active_79": {"MainUpgrade", "FeverFlames", "TaskGlow"},
+            "fever_active_46": {"MainUpgrade", "FeverFlames", "TaskGlow"},
+        }
+        nodes = ("ChallengeReady", "MainUpgrade", "BagFull", "FeverReady", "FeverFlames", "TaskGlow")
+        for frame, expected in states.items():
+            with self.subTest(frame=frame):
+                img = _load_fixture(f"artena_{frame}.jpg")
+                self.assertTrue(_artena_match(img, pipeline, "Main"))
+                actual = {name for name in nodes if _artena_match(img, pipeline, name)}
+                self.assertEqual(actual, expected)
+
+    def test_artena_upgrade_cards_distinguish_affordable_red_price_and_gray_lock(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        self.assertEqual(pipeline["Find_ArtenaCardArrowShape"]["recognition"]["param"]["roi"], list(CARD_ROI))
+        states = {
+            "upgrades_all": ({0, 1, 2, 3, 4}, False),
+            "upgrades_mixed": ({0, 1}, False),
+            # 提示条把第 3 张卡压暗时，只点仍明亮的第 2、5 张卡。
+            "upgrades_partial_funds": ({1, 4}, False),
+            "upgrades_insufficient": (set(), False),
+            "upgrades_locked": (set(), True),
+        }
+        for frame, (arrows, first_locked) in states.items():
+            with self.subTest(frame=frame):
+                img = _load_fixture(f"artena_{frame}.jpg")
+                self.assertTrue(_artena_match(img, pipeline, "UpgradePanel"))
+                self.assertFalse(_artena_match(img, pipeline, "Main"))
+                actual = {
+                    slot for slot in range(CARD_COUNT)
+                    if _artena_match(img, pipeline, "CardArrow", card_slot=slot)
+                }
+                self.assertEqual(actual, arrows)
+                self.assertEqual(_artena_match(img, pipeline, "CardLock"), first_locked)
+                self.assertEqual(_artena_match(img, pipeline, "CardSilver"), not first_locked)
+
     def test_secret_shop_sparse_normal_shelf_passes_buy_panel_and_blocks_dim_masks(self):
         real_shop = _load_fixture("secret_shop_sparse_normal.jpg")
         light = _buy_panel(real_shop)
