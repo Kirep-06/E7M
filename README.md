@@ -73,7 +73,7 @@
 ## 下载与使用
 
 - **版本选择**：日常稳定使用请下载带 `Latest` 标签的**正式版**；想抢先体验全套日常、推图与连刷请下载带 `Pre-release` 标签的**测试版**。
-- **下载地址**：[GitHub Releases](https://github.com/Kirep-06/E7M/releases) ｜ [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载 / 软件内热更新）
+- **下载地址**：[GitHub Releases](https://github.com/Kirep-06/E7M/releases) ｜ [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载 / 软件内热更新，通过此链接开通 CDK 可直接支持作者持续维护）
 - **手机端（Android）**：下载 `E7M-android-*.apk`，配合 Shizuku 后台虚拟屏运行 → [查看手机版图文教程](./docs/tutorial-android.md)
 - **电脑端（Windows）**：下载 `E7M-Portable-Windows_x64-*.zip` 解压运行 `MFAAvalonia.exe` → [查看电脑版图文教程](./docs/tutorial-windows.md)
 
