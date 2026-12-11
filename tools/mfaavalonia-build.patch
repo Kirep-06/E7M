@@ -1,0 +1,22 @@
+diff --git a/MFAAvalonia/Helper/MFAUrls.cs b/MFAAvalonia/Helper/MFAUrls.cs
+--- a/MFAAvalonia/Helper/MFAUrls.cs
++++ b/MFAAvalonia/Helper/MFAUrls.cs
+@@ -16,5 +16,5 @@
+     
+     public const string NewIssueUri = $"{GitHubIssues}/new?assignees=&labels=bug&template=cn-bug-report.yaml";
+ 
+-    public const string PurchaseLink = "https://mirrorchyan.com?rid=MFAAvalonia&source=mfaa-software";
++    public const string PurchaseLink = "https://mirrorchyan.com/zh/projects?rid=E7M";
+ }
+diff --git a/MFAAvalonia/Helper/VersionChecker.cs b/MFAAvalonia/Helper/VersionChecker.cs
+--- a/MFAAvalonia/Helper/VersionChecker.cs
++++ b/MFAAvalonia/Helper/VersionChecker.cs
+@@ -485,7 +485,7 @@
+         if (isGithub) return;
+         try
+         {
+-            GetDownloadUrlFromMirror("v0.0.0", "MFAAvalonia", CDK(), out _, out _, out _, out _, onlyCheck: false, saveAnnouncement: false);
++            GetDownloadUrlFromMirror("v0.0.0", "E7M", CDK(), out _, out _, out _, out _, onlyCheck: false, saveAnnouncement: false);
+         }
+         catch (Exception)
+         {

@@ -17,12 +17,14 @@ REQUIRED_ANDROID_FILES = (
     "maafwapp-resolution.patch",
     "maafwapp-hide-accessibility.patch",
     "maafwapp-shizuku-readiness.patch",
+    "maafwapp-update-config.patch",
 )
 PATCH_FILES = (
     "maafwapp-build.patch",
     "maafwapp-resolution.patch",
     "maafwapp-hide-accessibility.patch",
     "maafwapp-shizuku-readiness.patch",
+    "maafwapp-update-config.patch",
 )
 
 

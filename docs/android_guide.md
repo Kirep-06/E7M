@@ -71,7 +71,8 @@ git -C ../MaaFwApp apply "$PWD/android/maafwapp-build.patch" \
   "$PWD/android/maafwapp-agent.patch" \
   "$PWD/android/maafwapp-resolution.patch" \
   "$PWD/android/maafwapp-hide-accessibility.patch" \
-  "$PWD/android/maafwapp-shizuku-readiness.patch"
+  "$PWD/android/maafwapp-shizuku-readiness.patch" \
+  "$PWD/android/maafwapp-update-config.patch"
 
 e7m="$PWD"
 cd ../MaaFwApp
