@@ -160,6 +160,11 @@ class _ShopTransactions:
             if screen.take_home():
                 return self._ready(screen, state, enter=True, timeout=16.0), None, True
             if last is None or saw_confirm:
+                print(
+                    f"[SecretShop] 确认弹窗核验失败 kind={kind or 'refresh'} saw_confirm={saw_confirm} "
+                    f"has_frame={last is not None} blocked={getattr(last, 'blocked', None)} "
+                    f"gold={state.gold} stones={state.stones}"
+                )
                 raise _ShopStop("确认弹窗未通过商品或价格核验")
             if kind and (_check_visible(context, "OCR_ShopGoldShortage", last.image[300:705, 620:1380])
                          or _check_visible(context, "OCR_ShopGoldShortage", last.image[100:270, 600:1450])):
@@ -180,6 +185,10 @@ class _ShopTransactions:
                 point = target[:2]
             else:
                 break
+        print(
+            f"[SecretShop] 点击后未出现确认弹窗 kind={kind or 'refresh'} point={point} "
+            f"gold={state.gold} stones={state.stones}"
+        )
         raise _ShopStop("点击后未出现可核验的确认弹窗")
 
     def _buy_row(self, screen, state, frame, kind, cy, *, verify_price=True):
@@ -349,6 +358,11 @@ class _ShopTransactions:
                     and self._shop_button(screen, state, last)):
                 recovered, reentered = last, False
             if recovered is None:
+                print(
+                    f"[SecretShop] 购买回执超时 kind={kind} cy={cy} clear_elapsed={clear_elapsed:.2f}s "
+                    f"has_frame={last is not None} blocked={getattr(last, 'blocked', None)} "
+                    f"before={before} gold={state.gold}"
+                )
                 self._resolve(state, OperationStatus.UNCERTAIN, f"{name}购买结果无法确认")
             self._sync_gold(screen, state, recovered, force=state.gold_seq == seq)
             last = self._scroll(screen, state, recovered, to_bottom=True) if reentered and bottom else recovered
