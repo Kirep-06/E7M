@@ -109,7 +109,8 @@ class ArtenaForgeRunner:
             raise RuntimeError(f"{pending.operation}后未确认画面变化")
         if now < pending.earliest or page not in pending.pages:
             if (
-                pending.retry_target is not None
+                page is not None
+                and pending.retry_target is not None
                 and pending.retry_at is not None
                 and pending.retries_left > 0
                 and now >= pending.retry_at
@@ -312,12 +313,12 @@ class ArtenaForgeRunner:
         if page == "ChallengeConfirm":
             if self.challenge_authorized:
                 self.challenge_authorized = False
-                return self._tap(frame, (960, 950), "确认挑战", AFTER_CHALLENGE_START, timeout=15.0)
-            return self._tap(frame, (960, 1046), "关闭未核验的挑战弹窗", ("Main",))
+                return self._tap(frame, (960, 950), "确认挑战", AFTER_CHALLENGE_START, timeout=15.0, retry=2)
+            return self._tap(frame, (960, 1046), "关闭未核验的挑战弹窗", ("Main",), retry=2)
         if page == "ChallengeFailure":
-            return self._tap(frame, (1053, 776), "重新挑战", AFTER_CHALLENGE_START, timeout=15.0)
+            return self._tap(frame, (1053, 776), "重新挑战", AFTER_CHALLENGE_START, timeout=15.0, retry=2)
         if page == "ChallengeSuccess":
-            return self._tap(frame, (960, 773), "确认挑战成功", ("Main", "ShopUpgradePopup"))
+            return self._tap(frame, (960, 773), "确认挑战成功", ("Main", "ShopUpgradePopup"), retry=2)
         if page == "ChallengeBattle":
             return BATTLE_POLL
         if page == "LobbyAnvil":
