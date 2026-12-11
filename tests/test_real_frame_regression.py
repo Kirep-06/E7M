@@ -171,6 +171,31 @@ class RealFrameRegressionTests(unittest.TestCase):
             self.assertIn("[JumpBack]CloseWebBannerPopup", startup_cfg[node_name]["next"])
         self.assertIn("CloseWebBannerPopup", startup_cfg["Find_StartupLobbyUncovered"]["recognition"]["param"]["any_of"])
 
+    def test_exit_game_popup_blocks_home_bright_and_keeps_cancel_guard(self):
+        startup_cfg = _load_pipeline("startup.json")
+        net_cfg = _load_pipeline("common_network.json")
+        exit_popup = _load_fixture("exit_game_popup.jpg")
+
+        # 真实「确定要结束游戏吗？」半透明黑罩必须被 Find_HomeBright 拦截，防止穿透 HomeFlag。
+        cnt_home, need_home = _color_match_count(exit_popup, startup_cfg["Find_HomeBright"])
+        self.assertLess(cnt_home, need_home)
+
+        # 退出弹窗与断网横幅共用深蓝底框，NetWaitBanner 必须由 OCR_NetReconnectBanner 二次把关且不得匹配退出文案。
+        self.assertIn("OCR_NetReconnectBanner", net_cfg["NetWaitBanner"]["recognition"]["param"]["all_of"])
+        banner_patterns = net_cfg["OCR_NetReconnectBanner"]["recognition"]["param"]["expected"]
+        self.assertFalse(any(re.search(p, "确定要结束游戏吗？") for p in banner_patterns))
+
+        # 退出弹窗只允许取消，禁止误点「确认」。
+        exit_patterns = net_cfg["OCR_ExitGamePrompt"]["recognition"]["param"]["expected"]
+        if isinstance(exit_patterns, str):
+            exit_patterns = [exit_patterns]
+        self.assertTrue(any(re.search(p, "确定要结束游戏吗？") for p in exit_patterns))
+        cancel_patterns = net_cfg["OCR_ExitGameCancel"]["recognition"]["param"]["expected"]
+        if isinstance(cancel_patterns, str):
+            cancel_patterns = [cancel_patterns]
+        self.assertTrue(any(re.search(p, "取消") for p in cancel_patterns))
+        self.assertFalse(any(re.search(p, "确认") for p in cancel_patterns))
+
     def test_timeout_diagnostic_logs_emitted_on_failure(self):
         # 1. 弱网恢复失败打印结构化诊断行
         ctx = MagicMock()
