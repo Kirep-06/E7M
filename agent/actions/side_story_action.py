@@ -32,6 +32,8 @@ PARAMETERS = {
 }
 START_NODE = "OCR_SideStoryStart"
 RETRY_NODE = "OCR_BattleRetry"
+SELECT_TEAM_NODE = "OCR_SideStorySelectTeam"
+RETRY_PREPARE_NODES = (SELECT_TEAM_NODE, "OCR_SideStoryQuickBattle")
 QUICK_PROGRESS_NODE = "OCR_SideStoryQuickBattleRunning"
 MAP_NODES = (
     "OCR_SideStoryEpilogueTitle", "OCR_SideStoryAdventureHeader",
@@ -152,7 +154,7 @@ class SideStorySession(BattleSession):
             self.launch_pending = True
             self.battle_active = True
             self.waiting_old_settlement = node == RETRY_NODE
-            self.next_launch_probe = self.clock() + 0.6
+            self.next_launch_probe = self.clock() if node == RETRY_NODE else self.clock() + 0.6
             self.launch_deadline = self.clock() + 45
         return outcome
 
@@ -266,6 +268,12 @@ class SideStorySession(BattleSession):
         if icon:
             self.launch_pending = False
             self._clear_transition_counters()
+            return image
+
+        if self.pending.target == RETRY_NODE and any(
+            self.recognize(node, image) for node in (START_NODE, *RETRY_PREPARE_NODES)
+        ):
+            # 公共轮询先排除资源弹窗并核实回流，再交给准备流程选择队伍。
             return image
 
         button = self.transition_button(image, launched=True, allow_prepare=True)
@@ -488,10 +496,16 @@ class SideStoryPreparation:
                     if opening_stage or navigated:
                         self.ui.advance_transition(image, button)
                     continue
-                select_team = None if start_hit else self.ui.recognize("OCR_SideStorySelectTeam", image)
+                select_team = None if start_hit else self.ui.recognize(SELECT_TEAM_NODE, image)
                 if select_team:
+                    def team_ready(check):
+                        return (not self.ui.recognize("OCR_BattleSettlement", check)
+                                and not self.ui.resource_blocker(check)
+                                and not self.ui.transition_button(check, launched=False, allow_prepare=opening_stage))
+
                     if (team_clicks < 3 and (not team_clicks or now - team_clicked_at >= 1.0)
-                            and self._click("OCR_SideStorySelectTeam", image)):
+                            and team_ready(image)
+                            and self.ui.sent(self.ui.dispatch_click(SELECT_TEAM_NODE, image, allowed=team_ready))):
                         navigated = True
                         team_clicks += 1
                         team_clicked_at = last_click = self.ui.clock()
@@ -586,7 +600,7 @@ class SideStoryCore(CustomAction):
                     lambda: preparation.prepare(after_round=battle.completed > 0),
                     START_NODE,
                     "OCR_SideStoryReturned",
-                    retry_prepare_nodes=("OCR_SideStoryQuickBattle",),
+                    retry_prepare_nodes=RETRY_PREPARE_NODES,
                 )
 
         return run_battle_action(session, "SideStory", execute, before_home=session.reset_transition, log_when_stopping=True)

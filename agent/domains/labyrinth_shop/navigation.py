@@ -68,8 +68,10 @@ def explore(run):
     w_seen_at = 0.0
     merchant_seen = False
     start_clicked = False
-    last_bag_check = 0.0
+    last_bag_check = float('-inf')
     for f in frames(run, 95):
+        if run.context.tasker.stopping:
+            return
         now = time.monotonic()
         # 阶段 1：尚未确认进入迷宫前，持续检查准备战斗页；命中局内/过场标志后再置 entered。
         if not run.entered:
@@ -77,15 +79,13 @@ def explore(run):
                 f.screen.net.mark_progress()
                 run.entered = True
             else:
-                if start_clicked and now - last_action >= 0.8 and now - last_bag_check >= 1.2:
+                if start_clicked and now - last_bag_check >= 1.2:
                     last_bag_check = now
                     if f.box('OCR_BattleBagFull'):
                         f.screen.net.mark_progress()
-                        dismiss = f.box('OCR_BattleBagDismiss')
-                        if dismiss:
-                            click(f, dismiss)
-                        run.fail('装备或英雄背包已满')
-                        break
+                        run.bag_full = True
+                        print('[LabyrinthShop] 装备或英雄背包已满，正在安全返回大厅')
+                        return
                 start = f.box('OCR_LabBattleStart')
                 if start:
                     f.screen.net.mark_progress()

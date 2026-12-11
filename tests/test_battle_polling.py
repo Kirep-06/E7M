@@ -48,11 +48,18 @@ class BattlePollingTests(unittest.TestCase):
         for name in ("side_story", "auto_story"):
             story = jsonc.loads((PIPELINE / f"{name}.json").read_text(encoding="utf-8"))
             self.assertFalse(story.keys() & common.keys())
-        for node in ("OCR_SideStorySelectTeam", "Find_AutoStorySelectTeam", "OCR_SideStorySkipPrompt",
+        for node in ("OCR_StorySelectTeam", "Find_AutoStorySelectTeam", "OCR_SideStorySkipPrompt",
                      "Find_AutoStorySkipConfirm", "OCR_SideStoryClearBanner", "OCR_AutoStoryClearBanner"):
             self.assertIn(node, common)
         for node in ("Find_BattleRewardConfirm", "Find_BattleLeaveArrow"):
             self.assertEqual(common[node]["recognition"]["type"], "TemplateMatch")
+
+    def test_side_story_select_team_requires_preparation_title(self):
+        side_story = jsonc.loads((PIPELINE / "side_story.json").read_text(encoding="utf-8"))
+        self.assertEqual(side_story["OCR_SideStorySelectTeam"]["recognition"], {
+            "type": "And",
+            "param": {"all_of": ["OCR_StorySelectTeam", "OCR_SideStoryPrepTitle"], "box_index": 0},
+        })
 
     def test_ocr_budget_across_round(self):
         self.check_round_budget(stable_only=False)

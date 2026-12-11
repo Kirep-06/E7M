@@ -120,6 +120,13 @@
         "recognition": {"type": "OCR", "param": {"roi": [55, 5, 300, 100], "expected": "^准备战斗$"}},
         "action": "DoNothing"
     },
+    "OCR_SideStorySelectTeam": {
+        "recognition": {
+            "type": "And",
+            "param": {"all_of": ["OCR_StorySelectTeam", "OCR_SideStoryPrepTitle"], "box_index": 0}
+        },
+        "action": "DoNothing"
+    },
     "OCR_SideStoryStart": {
         "recognition": {
             "type": "OCR",

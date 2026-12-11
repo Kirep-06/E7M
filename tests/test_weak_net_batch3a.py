@@ -777,6 +777,87 @@ class BattleWeakNetworkTests(unittest.TestCase):
             preparation.prepare(after_round=True)
         self.controller.post_click.assert_not_called()
 
+    def test_side_story_retry_handles_team_selection_direct_start_and_resource_popups(self):
+        ready = {
+            "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "冒险队",
+            "OCR_SideStoryStageTitle": "2-1. 测试关卡", "OCR_SideStoryStart": (10, 0, 10, 10),
+        }
+        team = {"OCR_SideStoryPrepTitle": True, "OCR_SideStorySelectTeam": (30, 0, 10, 10)}
+        settlement = {"OCR_BattleRetry": (20, 0, 10, 10), "OCR_BattleSettlement": True}
+        home = {"HomeFlag": True}
+        for destination, buttons in (
+            ("team", [(35, 5), (15, 5), (45, 5)]),
+            ("start", [(15, 5), (45, 5)]),
+            ("battle", [(45, 5)]),
+            ("stamina", [(55, 5)]),
+            ("bag", [(55, 5)]),
+            ("dismiss_bag", [(55, 5), (35, 5), (15, 5), (45, 5)]),
+            ("refill", [(65, 5), (75, 5), (35, 5), (15, 5), (45, 5)]),
+        ):
+            with self.subTest(destination=destination):
+                first_field = {"Find_BattlePauseIcon": True}
+                next_field = {"Find_BattlePauseIcon": True}
+                bag = {**team, "OCR_BattleBagFull": True, "OCR_BattleBagDismiss": (50, 0, 10, 10)}
+                refill = {"OCR_BattleStaminaPopup": True, "Find_BattleRefillLeif": (60, 0, 10, 10),
+                          "readings": ("4/344", "持有：165")}
+                after_retry = {
+                    "team": team, "start": ready, "battle": next_field,
+                    "stamina": {**team, "OCR_BattleStaminaPopup": True,
+                                "OCR_BattlePopupCancel": (50, 0, 10, 10)},
+                    "bag": bag, "dismiss_bag": bag, "refill": refill,
+                }[destination]
+                self.image = ready
+                self.transitions = {
+                    (15, 5): (first_field, True), (25, 5): (after_retry, True), (35, 5): (ready, True),
+                    (45, 5): (home, True), (55, 5): (team if destination == "dismiss_bag" else home, True),
+                    (65, 5): ({**refill, "OCR_BattleRefillBuy": (70, 0, 10, 10)}, True),
+                    (75, 5): ({**team, "readings": ("84/344",)}, True),
+                }
+                self.controller.reset_mock()
+                stale = {**team, **settlement}
+                last_capture = None
+                team_frames = 0
+
+                def capture():
+                    nonlocal last_capture, team_frames
+                    if self.image is team:
+                        team_frames += 1
+                        last_capture = stale if team_frames == 1 else team if team_frames != 3 else {}
+                    else:
+                        last_capture = self.image
+                    return last_capture
+
+                def click(x, y):
+                    if (x, y) == (35, 5) and destination == "team":
+                        self.assertIs(last_capture, team)
+                        self.assertGreaterEqual(team_frames, 5)
+                    return self.click(x, y)
+
+                self.controller.post_screencap.return_value.wait.return_value.get.side_effect = capture
+                self.controller.post_click.side_effect = click
+                frames = SideStorySession.frames
+
+                def observe(session, *args, **kwargs):
+                    for frame in frames(session, *args, **kwargs):
+                        yield frame
+                        if frame.image is first_field:
+                            self.image = settlement
+                            self.transitions[(15, 5)] = (next_field, True)
+                        elif frame.image is next_field:
+                            self.image = {"OCR_BattleGoLobby": (40, 0, 10, 10)}
+
+                argv = SimpleNamespace(custom_action_param={
+                    "mode": "current", "max_runs": 2, "stop_on_full_bag": destination != "dismiss_bag",
+                    "refill_mode": "leif" if destination == "refill" else "none",
+                })
+                with patch.object(SideStorySession, "frames", observe), patch("builtins.print") as log:
+                    self.assertTrue(SideStoryCore().run(self.context, argv))
+                self.assertEqual(self.controller.post_click.call_args_list,
+                                 [call(*xy) for xy in [(15, 5), (25, 5), *buttons]])
+                count = 1 if destination in ("bag", "stamina") else 2
+                self.assertIn(call(f"[Battle] 已确认结算 {count}/2 场"), log.call_args_list)
+                self.controller.post_click_key.assert_not_called()
+
     def test_side_story_quick_progress_preserves_current_screen(self):
         self.image = {
             "OCR_SideStoryPrepTitle": True, "OCR_SideStoryTeamTab": "冒险队",
