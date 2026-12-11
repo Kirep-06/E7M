@@ -21,6 +21,7 @@
 
 <p align="center">
   <a href="#支持范围">支持范围</a> ·
+  <a href="#运行预览">运行预览</a> ·
   <a href="#功能一览">功能一览</a> ·
   <a href="#下载与使用">下载与使用</a> ·
   <a href="./docs/tutorial-android.md">手机版教程</a> ·
@@ -41,6 +42,16 @@
 | **手机端** | Android 10 及以上，配合 Shizuku 后台虚拟屏挂机，不影响前台正常使用手机 |
 | **电脑端** | Windows 10 / 11（64 位）+ 支持 ADB 的安卓模拟器（推荐 MuMu，16:9 横屏 `1920×1080`） |
 | **区服支持** | 亚服、国服、国服 B 站（B 服），游戏语言须设为**简体中文** |
+
+---
+
+## 运行预览
+
+<p align="center">
+  <img alt="Android 虚拟屏后台刷秘密商店运行截图" src="./docs/images/preview-android.jpg" width="320" />
+  <br />
+  <sub>Android 免 Root 后台虚拟屏运行效果：实时小窗画面与秘密商店刷取进度日志</sub>
+</p>
 
 ---
 
