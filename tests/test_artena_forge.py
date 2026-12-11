@@ -43,16 +43,23 @@ class ArtenaForgeOptionsTests(unittest.TestCase):
         self.assertNotIn("resource", task)
         self.assertEqual(pipeline[task["entry"]]["action"]["param"]["custom_action"], "artena_forge_core")
         option = interface["option"][task["option"][0]]
-        self.assertEqual(option["default_case"], "10")
+        self.assertEqual(option["type"], "input")
+        self.assertEqual(option["inputs"][0]["name"], "sell_threshold")
+        self.assertEqual(option["inputs"][0]["default"], "10")
+        self.assertEqual(option["inputs"][0]["pipeline_type"], "int")
+        self.assertEqual(
+            option["pipeline_override"],
+            {"ArtenaForgeConfig": {"attach": {"sell_threshold": "{sell_threshold}"}}},
+        )
         self.assertEqual(pipeline["ArtenaForgeConfig"]["attach"]["sell_threshold"], 10)
-        for case, expected in zip(option["cases"], (5, 10, 15, 20, 0), strict=True):
-            with self.subTest(case=case["name"]):
+        for value in (0, 10, 50):
+            with self.subTest(value=value):
                 context = Mock()
-                context.get_node_data.side_effect = case["pipeline_override"].get
+                context.get_node_data.side_effect = {"ArtenaForgeConfig": {"attach": {"sell_threshold": value}}}.get
                 with patch("agent.actions.artena_forge_action.ArtenaForgeRunner") as runner:
                     runner.return_value.run.return_value = True
                     self.assertTrue(ArtenaForgeCore().run(context, SimpleNamespace(custom_action_param=None)))
-                    runner.assert_called_once_with(context, expected)
+                    runner.assert_called_once_with(context, value)
 
 
 class ArtenaForgeRunnerTests(unittest.TestCase):
