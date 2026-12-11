@@ -462,6 +462,21 @@ jobs:
           draft: false
           prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}
 
+      - name: Cleanup older pre-releases
+        if: ${{ needs.meta.outputs.is_prerelease == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          old_tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isPrerelease \
+            --jq ".[] | select(.isPrerelease == true and .tagName != \"$RELEASE_TAG\") | .tagName")
+          for old_tag in $old_tags; do
+            echo "Deleting old pre-release: $old_tag"
+            gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --yes
+          done
+
       - name: Trigger MirrorChyanUploading
         shell: bash
         env:
