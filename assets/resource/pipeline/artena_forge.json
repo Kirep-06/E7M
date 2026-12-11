@@ -165,16 +165,16 @@
         },
         "action": "DoNothing"
     },
-    // 火苗本身在未满时也出现，亮红的右环用于判满，底边火焰用于判运行中。
+    // 仅在 100% 就绪/运行态时 FEVER 亮黄字点亮（95% 及以下为暗半透明），底边火焰用于排除运行中。
     "Find_ArtenaFeverReady": {
         "recognition": {
             "type": "ColorMatch",
             "param": {
-                "roi": [1591, 949, 21, 48],
-                "method": 4,
-                "lower": [202, 38, 12],
-                "upper": [255, 132, 96],
-                "count": 150
+                "roi": [1486, 1020, 124, 38],
+                "method": 40,
+                "lower": [18, 140, 210],
+                "upper": [36, 255, 255],
+                "count": 450
             }
         },
         "action": "DoNothing"

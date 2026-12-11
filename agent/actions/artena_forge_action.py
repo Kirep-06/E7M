@@ -17,6 +17,7 @@ FAST_POLL = 0.22
 BATTLE_POLL = 1.0
 IDLE_POLL = 2.0
 TASK_INTERVAL = 30.0
+FEVER_COOLDOWN = 2.0
 PAGES = (
     "Main", "ShopUpgradePopup", "UpgradePanel", "Storage",
     "ChallengeFailure", "ChallengeSuccess", "ChallengeConfirm",
@@ -65,6 +66,7 @@ class ArtenaForgeRunner:
         self.last_page_at = clock()
         self.last_network_probe = float("-inf")
         self.task_due_at = float("-inf")
+        self.fever_due_at = float("-inf")
         self.force_sale = False
         self.force_upgrade = False
         self.want_sale = False
@@ -249,8 +251,13 @@ class ArtenaForgeRunner:
             if self.sale_verify_by is not None and frame.captured_at >= self.sale_verify_by:
                 raise RuntimeError("待核查未决交易：出售后未确认装备数量减少")
 
-        if self._visible(frame, "FeverReady") and not self._visible(frame, "FeverFlames"):
-            return self._tap(frame, (1547, 980), "开启狂热", ("Main", "ShopUpgradePopup"))
+        if (
+            frame.captured_at >= self.fever_due_at
+            and self._visible(frame, "FeverReady")
+            and not self._visible(frame, "FeverFlames")
+        ):
+            self.fever_due_at = frame.captured_at + FEVER_COOLDOWN
+            return self._tap(frame, (1547, 980), "开启狂热", ("Main", "ShopUpgradePopup"), settle=0.8)
         if self.sale_verify_by is not None:
             return FAST_POLL
 

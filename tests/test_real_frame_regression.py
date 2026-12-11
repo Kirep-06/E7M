@@ -144,8 +144,9 @@ class RealFrameRegressionTests(unittest.TestCase):
             "fever_dark_61": {"TaskGlow"},
             "fever_dark_0": {"MainUpgrade", "TaskGlow"},
             "fever_dark_23": {"MainUpgrade", "TaskGlow"},
-            "fever_active_79": {"MainUpgrade", "FeverFlames", "TaskGlow"},
-            "fever_active_46": {"MainUpgrade", "FeverFlames", "TaskGlow"},
+            "fever_95": set(),
+            "fever_active_79": {"MainUpgrade", "FeverReady", "FeverFlames", "TaskGlow"},
+            "fever_active_46": {"MainUpgrade", "FeverReady", "FeverFlames", "TaskGlow"},
         }
         nodes = ("ChallengeReady", "MainUpgrade", "BagFull", "FeverReady", "FeverFlames", "TaskGlow")
         for frame, expected in states.items():

@@ -115,7 +115,7 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         self.tick("Storage", "StorageSell")
         self.tick("Storage", "StorageSell")
         self.tick("Main", "FeverReady", count="0/20")
-        self.tick("Main", count="0/20")
+        self.tick("Main", count="0/20", after=0.9)
         self.assert_clicks((960, 1046), (1246, 933), (960, 930), (1547, 980), (104, 678))
 
     def test_sale_popup_can_stay_open_and_requires_inventory_to_drop(self):
@@ -266,6 +266,14 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         self.assertEqual(probed, ["Find_ArtenaShopUpgradePopup", "Find_ArtenaUpgradePanel"])
         self.runner.pending = None
         self.assertEqual(self.tick("ChallengeBattle"), BATTLE_POLL)
+
+    def test_fever_tap_respects_settle_and_cooldown(self):
+        delay = self.tick("Main", "FeverReady", count="1/20")
+        self.assertEqual(delay, 0.8)
+        self.tick("Main", "FeverReady", count="1/20", after=0.9)
+        self.assert_clicks((1547, 980))
+        self.tick("Main", "FeverReady", count="1/20", after=1.5)
+        self.assert_clicks((1547, 980), (1547, 980))
 
 
 if __name__ == "__main__":
