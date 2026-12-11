@@ -49,6 +49,9 @@ class Transition:
     earliest: float
     deadline: float
     price: tuple[int, np.ndarray] | None = None
+    retry_target: tuple[int, int] | None = None
+    retry_at: float | None = None
+    retries_left: int = 0
 
 
 class ArtenaForgeRunner:
@@ -70,6 +73,8 @@ class ArtenaForgeRunner:
         self.inspect_challenge = False
         self.challenge_blocked = False
         self.challenge_authorized = False
+        self.upgrade_empty_polls = 0
+        self.upgrade_acted = False
 
     def _visible(self, frame, name):
         return self.screen.visible(frame, "Find_Artena" + name)
@@ -77,10 +82,15 @@ class ArtenaForgeRunner:
     def _page(self, frame):
         return next((name for name in PAGES if self._visible(frame, name)), None)
 
-    def _tap(self, frame, target, operation, pages, *, settle=0.3, timeout=8.0, price=None):
+    def _tap(self, frame, target, operation, pages, *, settle=0.3, timeout=8.0, price=None, retry=0):
         self.screen.click_at(frame, *target)
         now = self.clock()
-        self.pending = Transition(operation, pages, now + settle, now + timeout, price)
+        retry_target = target if retry > 0 else None
+        retry_at = now + 2.0 if retry > 0 else None
+        self.pending = Transition(
+            operation, pages, now + settle, now + timeout, price,
+            retry_target=retry_target, retry_at=retry_at, retries_left=retry,
+        )
         return FAST_POLL
 
     @staticmethod
@@ -94,6 +104,15 @@ class ArtenaForgeRunner:
         if now >= pending.deadline:
             raise RuntimeError(f"{pending.operation}后未确认画面变化")
         if now < pending.earliest or page not in pending.pages:
+            if (
+                pending.retry_target is not None
+                and pending.retry_at is not None
+                and pending.retries_left > 0
+                and now >= pending.retry_at
+            ):
+                self.screen.click_at(frame, *pending.retry_target)
+                pending.retries_left -= 1
+                pending.retry_at = now + 2.0
             return False
         if pending.operation == "打开保管箱" and page == "Storage":
             if not self._visible(frame, "StorageSell"):
@@ -117,7 +136,7 @@ class ArtenaForgeRunner:
     def _open_bag(self, frame, current):
         self.sale_before = current
         self.want_sale = True
-        return self._tap(frame, (1246, 933), "打开保管箱", ("Storage", "ShopUpgradePopup"))
+        return self._tap(frame, (1246, 933), "打开保管箱", ("Storage", "ShopUpgradePopup"), retry=2)
 
     def _sale_done(self):
         self.want_sale = False
@@ -126,6 +145,8 @@ class ArtenaForgeRunner:
         self.check_fever = True
         self.challenge_blocked = False
         self.challenge_authorized = False
+        self.upgrade_empty_polls = 0
+        self.upgrade_acted = False
         self.task_due_at = float("-inf")
 
     def _storage(self, frame):
@@ -140,7 +161,9 @@ class ArtenaForgeRunner:
         self.inspect_challenge = not self.challenge_blocked and self._visible(frame, "ChallengeReady")
         self.challenge_authorized = False
         self.force_upgrade = False
-        return self._tap(frame, (104, 678), "打开升级页", ("UpgradePanel", "ShopUpgradePopup"))
+        self.upgrade_empty_polls = 0
+        self.upgrade_acted = False
+        return self._tap(frame, (104, 678), "打开升级页", ("UpgradePanel", "ShopUpgradePopup"), settle=0.5, retry=2)
 
     def _upgrade(self, frame):
         x, y, w, h = CARD_ROI
@@ -151,6 +174,8 @@ class ArtenaForgeRunner:
             override = FrameView.ocr_override("Find_ArtenaCardArrowShape", roi, "TemplateMatch")
             result = self.screen.recognize(frame, "Find_ArtenaCardArrow", override)
             if result and result.hit and result.box is not None:
+                self.upgrade_empty_polls = 0
+                self.upgrade_acted = True
                 arrow_x, _, arrow_w, _ = result.box
                 button_x = arrow_x + arrow_w // 2 - 89
                 price = (button_x, self._price_pixels(frame, button_x))
@@ -158,10 +183,16 @@ class ArtenaForgeRunner:
                     frame, (button_x, 942), "能力升级",
                     ("UpgradePanel", "ShopUpgradePopup"), price=price,
                 )
+        has_lock = self._visible(frame, "CardLock")
+        has_silver = not has_lock and self._visible(frame, "CardSilver")
+        if not self.upgrade_acted and not has_lock and not has_silver and self.upgrade_empty_polls < 2:
+            self.upgrade_empty_polls += 1
+            return FAST_POLL
+        self.upgrade_empty_polls = 0
         if self.inspect_challenge:
-            if self._visible(frame, "CardLock"):
+            if has_lock:
                 self.challenge_authorized = True
-            elif self._visible(frame, "CardSilver"):
+            elif has_silver:
                 self.challenge_blocked = True
             # 未识别首卡时先退出并重新核验，避免将过渡帧误当成全锁。
         self.inspect_challenge = False
@@ -211,7 +242,7 @@ class ArtenaForgeRunner:
 
         if not self.challenge_blocked and self._visible(frame, "ChallengeReady"):
             if self.challenge_authorized:
-                return self._tap(frame, (960, 198), "打开突破确认", ("ChallengeConfirm", "ShopUpgradePopup"))
+                return self._tap(frame, (960, 198), "打开突破确认", ("ChallengeConfirm", "ShopUpgradePopup"), retry=2)
             return self._open_upgrades(frame)
         self.challenge_authorized = False
         return IDLE_POLL
@@ -222,11 +253,14 @@ class ArtenaForgeRunner:
         if page == "ShopUpgradePopup":
             self.force_sale = self.force_upgrade = True
             self.want_sale = self.inspect_challenge = self.challenge_authorized = False
-            return self._tap(frame, (960, 1046), "关闭铁匠铺升级弹窗", ("Main",))
+            return self._tap(
+                frame, (960, 1046), "关闭铁匠铺升级弹窗",
+                ("Main", "UpgradePanel", "Storage"), settle=0.5, retry=2,
+            )
         if page == "UpgradePanel":
-            if self.check_fever:
+            if self.check_fever or self.force_sale:
                 self.force_upgrade = True
-                return self._tap(frame, (655, 258), "返回主界面检查狂热", ("Main", "ShopUpgradePopup"))
+                return self._tap(frame, (655, 258), "返回主界面", ("Main", "ShopUpgradePopup"))
             return self._upgrade(frame)
         if page == "Storage":
             return self._storage(frame)
