@@ -9,6 +9,7 @@ import numpy as np
 from agent.actions.artena_forge_action import (
     ArtenaForgeCore,
     ArtenaForgeRunner,
+    BAG_OCR_ROI,
     BATTLE_POLL,
     FAST_POLL,
     parse_bag_count,
@@ -22,13 +23,18 @@ ROOT = Path(__file__).resolve().parents[1]
 class ArtenaForgeOptionsTests(unittest.TestCase):
     def test_bag_digits_and_capacity_thresholds(self):
         self.assertEqual(parse_bag_count("9 / 18"), (9, 18))
-        for text in ("", "8/7", "0/0", ">=10/18", "10/18+1"):
+        self.assertEqual(parse_bag_count("264/1010"), (264, 1010))
+        self.assertEqual(parse_bag_count("10000/10000"), (10000, 10000))
+        self.assertEqual(parse_bag_count(" 10,000 / 10,000 "), (10000, 10000))
+        for text in ("", "8/7", "0/0", "1011/1010", ",/10", ">=10/18", "10/18+1"):
             self.assertIsNone(parse_bag_count(text))
         for current, capacity, threshold, expected in (
             (4, 9, 10, False), (5, 9, 10, True),
             (9, 10, 10, False), (10, 10, 10, True),
             (14, 20, 15, False), (15, 20, 15, True),
             (19, 20, 0, False), (20, 20, 0, True),
+            (19, 1010, 20, False), (264, 1010, 20, True),
+            (9999, 10000, 0, False), (10000, 10000, 0, True),
         ):
             with self.subTest(current=current, capacity=capacity, threshold=threshold):
                 self.assertEqual(sale_due(current, capacity, threshold), expected)
@@ -52,6 +58,7 @@ class ArtenaForgeOptionsTests(unittest.TestCase):
             {"ArtenaForgeConfig": {"attach": {"sell_threshold": "{sell_threshold}"}}},
         )
         self.assertEqual(pipeline["ArtenaForgeConfig"]["attach"]["sell_threshold"], 10)
+        self.assertEqual(pipeline["OCR_ArtenaBagCount"]["recognition"]["param"]["roi"], list(BAG_OCR_ROI))
         for value in (0, 10, 50):
             with self.subTest(value=value):
                 context = Mock()
@@ -253,13 +260,13 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
 
         self.runner = ArtenaForgeRunner(self.context, 10, clock=lambda: self.now)
         self.context.run_recognition.reset_mock()
-        self.image[920:950, 1340:1430] = (200, 180, 160)
+        self.image[920:950, 1270:1450] = (200, 180, 160)
         self.tick("Main", count="3/20")
         self.tick("Main", count="3/20", after=2.0)
         ocr_calls = [c for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ArtenaBagCount"]
         self.assertEqual(len(ocr_calls), 1)
-        self.image[925:945, 1350:1390] = (20, 20, 20)
-        self.tick("Main", count="4/20", after=2.0)
+        self.image[925:945, 1275:1320] = (20, 20, 20)
+        self.tick("Main", count="264/1010", after=2.0)
         ocr_calls = [c for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ArtenaBagCount"]
         self.assertEqual(len(ocr_calls), 2)
 

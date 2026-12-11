@@ -143,6 +143,7 @@ class RealFrameRegressionTests(unittest.TestCase):
             "main_ready": {"ChallengeReady", "FeverReady"},
             "main_upgrade": {"MainUpgrade", "FeverReady", "TaskGlow"},
             "bag_full": {"MainUpgrade", "BagFull", "FeverReady", "TaskGlow"},
+            "bag_1010": set(),
             "fever_dark_61": {"TaskGlow"},
             "fever_dark_0": {"MainUpgrade", "TaskGlow"},
             "fever_dark_23": {"MainUpgrade", "TaskGlow"},
