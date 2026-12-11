@@ -9,6 +9,7 @@ import numpy as np
 from agent.actions.artena_forge_action import (
     ArtenaForgeCore,
     ArtenaForgeRunner,
+    BATTLE_POLL,
     FAST_POLL,
     parse_bag_count,
     sale_due,
@@ -237,6 +238,34 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         take_frame.assert_called_once()
         self.context.run_recognition.assert_not_called()
         self.assert_clicks()
+
+    def test_full_bag_threshold_skips_idle_ocr_and_dirty_roi_caches_unchanged_digits(self):
+        self.runner = ArtenaForgeRunner(self.context, 0, clock=lambda: self.now)
+        self.tick("Main", count="5/20")
+        self.assertFalse(any(c.args[0] == "OCR_ArtenaBagCount" for c in self.context.run_recognition.call_args_list))
+
+        self.runner = ArtenaForgeRunner(self.context, 10, clock=lambda: self.now)
+        self.context.run_recognition.reset_mock()
+        self.image[920:950, 1340:1430] = (200, 180, 160)
+        self.tick("Main", count="3/20")
+        self.tick("Main", count="3/20", after=2.0)
+        ocr_calls = [c for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ArtenaBagCount"]
+        self.assertEqual(len(ocr_calls), 1)
+        self.image[925:945, 1350:1390] = (20, 20, 20)
+        self.tick("Main", count="4/20", after=2.0)
+        ocr_calls = [c for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ArtenaBagCount"]
+        self.assertEqual(len(ocr_calls), 2)
+
+    def test_hot_page_shortcut_settle_delay_and_battle_poll(self):
+        delay = self.tick("Main", "MainUpgrade")
+        self.assertEqual(delay, 0.5)
+        self.tick("UpgradePanel", "CardSilver")
+        self.context.run_recognition.reset_mock()
+        self.tick("UpgradePanel", "CardSilver", after=0.1)
+        probed = [c.args[0] for c in self.context.run_recognition.call_args_list[:2]]
+        self.assertEqual(probed, ["Find_ArtenaShopUpgradePopup", "Find_ArtenaUpgradePanel"])
+        self.runner.pending = None
+        self.assertEqual(self.tick("ChallengeBattle"), BATTLE_POLL)
 
 
 if __name__ == "__main__":

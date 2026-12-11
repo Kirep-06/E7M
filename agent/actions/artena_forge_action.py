@@ -2,6 +2,7 @@ import re
 import time
 from dataclasses import dataclass
 
+import numpy as np
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
@@ -13,6 +14,7 @@ from agent.core.weak_net import FrameSession, FrameView, RecoveryStatus, wait_un
 
 
 FAST_POLL = 0.22
+BATTLE_POLL = 1.0
 IDLE_POLL = 2.0
 TASK_INTERVAL = 30.0
 PAGES = (
@@ -24,6 +26,7 @@ AFTER_CHALLENGE_START = ("ChallengeBattle", "ChallengeSuccess")
 CARD_ROI = (160, 925, 125, 35)
 CARD_PITCH = 337.5
 CARD_COUNT = 5
+BAG_OCR_ROI = (1335, 916, 109, 43)
 
 
 def parse_bag_count(text: str) -> tuple[int, int] | None:
@@ -72,12 +75,19 @@ class ArtenaForgeRunner:
         self.challenge_authorized = False
         self.upgrade_empty_polls = 0
         self.upgrade_acted = False
+        self.last_page = None
+        self._bag_roi_sample = None
+        self._bag_cached = None
 
     def _visible(self, frame, name):
         return self.screen.visible(frame, "Find_Artena" + name)
 
     def _page(self, frame):
-        return next((name for name in PAGES if self._visible(frame, name)), None)
+        order = PAGES
+        if self.last_page and self.last_page not in ("Main", "ShopUpgradePopup"):
+            priority = ("ShopUpgradePopup", self.last_page)
+            order = priority + tuple(name for name in PAGES if name not in priority)
+        return next((name for name in order if self._visible(frame, name)), None)
 
     def _tap(self, frame, target, operation, pages, *, settle=0.3, timeout=8.0, retry=0):
         self.screen.click_at(frame, *target)
@@ -88,7 +98,7 @@ class ArtenaForgeRunner:
             operation, pages, now + settle, now + timeout,
             retry_target=retry_target, retry_at=retry_at, retries_left=retry,
         )
-        return FAST_POLL
+        return max(FAST_POLL, settle)
 
     def _transition_complete(self, frame, page):
         pending = self.pending
@@ -117,15 +127,43 @@ class ArtenaForgeRunner:
         self.screen.net.mark_progress()
         return True
 
-    def _bag_count(self, frame):
-        return parse_bag_count(self.screen.view(frame).text("OCR_ArtenaBagCount"))
+    @staticmethod
+    def _bag_roi_patch(frame):
+        image = getattr(frame, "image", None)
+        x, y, w, h = BAG_OCR_ROI
+        if not isinstance(image, np.ndarray) or image.ndim != 3 or image.shape[0] < y + h or image.shape[1] < x + w:
+            return None
+        patch = image[y:y + h, x:x + w]
+        if int(patch.max()) - int(patch.min()) < 30:
+            return None
+        return patch.astype(np.int16)
+
+    def _clear_bag_cache(self):
+        self._bag_roi_sample = None
+        self._bag_cached = None
+
+    def _bag_count(self, frame, *, allow_cache=False):
+        patch = self._bag_roi_patch(frame) if allow_cache else None
+        if patch is not None and self._bag_roi_sample is not None and self._bag_cached is not None:
+            diff = np.abs(patch - self._bag_roi_sample)
+            if np.count_nonzero(np.any(diff > 25, axis=2)) < 12:
+                return self._bag_cached
+        parsed = parse_bag_count(self.screen.view(frame).text("OCR_ArtenaBagCount"))
+        if patch is not None and parsed is not None:
+            self._bag_roi_sample = patch
+            self._bag_cached = parsed
+        else:
+            self._clear_bag_cache()
+        return parsed
 
     def _open_bag(self, frame, current):
+        self._clear_bag_cache()
         self.sale_before = current
         self.want_sale = True
         return self._tap(frame, (1246, 933), "打开保管箱", ("Storage", "ShopUpgradePopup"), retry=2)
 
     def _sale_done(self):
+        self._clear_bag_cache()
         self.want_sale = False
         self.sale_verify_by = None
         self.force_sale = False
@@ -182,7 +220,7 @@ class ArtenaForgeRunner:
             self.upgrade_acted = True
             now = self.clock()
             self.pending = Transition("能力升级", ("UpgradePanel", "ShopUpgradePopup"), now + 0.4, now + 8.0)
-            return FAST_POLL
+            return 0.4
 
         has_lock = self._visible(frame, "CardLock")
         has_silver = not has_lock and self._visible(frame, "CardSilver")
@@ -235,9 +273,10 @@ class ArtenaForgeRunner:
             return self._open_bag(frame, None)
         if self.force_upgrade or self._visible(frame, "MainUpgrade"):
             return self._open_upgrades(frame)
-        bag = self._bag_count(frame)
-        if bag is not None and sale_due(*bag, self.sell_threshold):
-            return self._open_bag(frame, bag[0])
+        if self.sell_threshold > 0:
+            bag = self._bag_count(frame, allow_cache=True)
+            if bag is not None and sale_due(*bag, self.sell_threshold):
+                return self._open_bag(frame, bag[0])
 
         if not self.challenge_blocked and self._visible(frame, "ChallengeReady"):
             if self.challenge_authorized:
@@ -272,6 +311,8 @@ class ArtenaForgeRunner:
             return self._tap(frame, (1053, 776), "重新挑战", AFTER_CHALLENGE_START, timeout=15.0)
         if page == "ChallengeSuccess":
             return self._tap(frame, (960, 773), "确认挑战成功", ("Main", "ShopUpgradePopup"))
+        if page == "ChallengeBattle":
+            return BATTLE_POLL
         if page == "LobbyAnvil":
             box = self.screen.find_box(frame, "Find_ArtenaLobbyAnvil")
             if box is not None:
@@ -285,6 +326,8 @@ class ArtenaForgeRunner:
         ):
             raise RuntimeError("网络恢复后已回到大厅，无法确认上次出售或升级结果")
         self.pending = None
+        self.last_page = None
+        self._clear_bag_cache()
         self.want_sale = self.inspect_challenge = self.challenge_authorized = False
         self.last_page_at = self.clock()
 
@@ -312,8 +355,11 @@ class ArtenaForgeRunner:
                 raise RuntimeError("未识别到铁匠铺页面或大厅入口")
             return FAST_POLL
 
+        self.last_page = page
         self.last_page_at = frame.captured_at
         if self.pending and not self._transition_complete(frame, page):
+            if self.pending is not None:
+                return max(FAST_POLL, self.pending.earliest - frame.captured_at)
             return FAST_POLL
         return self._step(frame, page)
 
