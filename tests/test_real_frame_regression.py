@@ -370,6 +370,37 @@ class RealFrameRegressionTests(unittest.TestCase):
             self.assertEqual(core._one_fight(), "failed")
         self.assertIn("[Arena] 单场等待失败 awaiting=出战", buf2.getvalue())
 
+    def test_common_lobby_icons_green_mask_across_backgrounds(self):
+        startup = _load_pipeline("startup.json")
+        cases = [
+            (
+                "Find_HomeSanctuaryIcon",
+                ("arena_home_clean.jpg", "artena_cn_lobby.jpg"),
+                ("artena_lobby.jpg", "artena_bili_background.jpg", "startup_web_banner_popup.jpg", "artena_main_ready.jpg"),
+            ),
+            (
+                "Find_HomeSecretShopIcon",
+                ("arena_home_clean.jpg", "artena_cn_lobby.jpg"),
+                ("artena_lobby.jpg", "artena_bili_background.jpg", "startup_web_banner_popup.jpg", "artena_main_ready.jpg"),
+            ),
+            (
+                "Find_CommonTopMail",
+                ("arena_home_clean.jpg", "artena_lobby.jpg", "artena_cn_lobby.jpg"),
+                ("artena_bili_background.jpg", "startup_web_banner_popup.jpg", "artena_main_ready.jpg"),
+            ),
+        ]
+        for node_name, positives, negatives in cases:
+            cfg = startup[node_name]
+            self.assertTrue(cfg["recognition"]["param"].get("green_mask"), node_name)
+            for fn in positives:
+                with self.subTest(node=node_name, pos=fn):
+                    score, threshold = _template_match_score(_load_fixture(fn), cfg)
+                    self.assertGreaterEqual(score, threshold)
+            for fn in negatives:
+                with self.subTest(node=node_name, neg=fn):
+                    score, threshold = _template_match_score(_load_fixture(fn), cfg)
+                    self.assertLess(score, threshold)
+
 
 if __name__ == "__main__":
     unittest.main()
