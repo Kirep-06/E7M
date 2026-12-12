@@ -127,12 +127,37 @@ class _ShopTransactions:
                     on_relocate(cy)
                 return (*target, 0, 0)
 
+        deferred_retried = False
         for attempt in range(2 if kind else 1):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
             sent = screen.dispatch_box(frame, (*point, 0, 0), reverify=recheck_entry)
             if sent is ActionOutcome.DEFERRED:
-                raise _ShopStop("当前画面无法复核秘密商店入口")
+                latest = getattr(screen, "current_frame", None) or frame
+                recovered, reentered = self._recover(screen, state, latest)
+                if recovered is not None:
+                    return recovered, None, reentered
+                if not deferred_retried:
+                    deferred_retried = True
+                    fresh = (latest if latest is not None and not latest.blocked and screen.is_fresh(latest)
+                             else next(self._frames(screen, timeout=0.6), None))
+                    if screen.take_home():
+                        return self._ready(screen, state, enter=True, timeout=16.0), None, True
+                    if fresh is not None:
+                        if screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_CONFIRM):
+                            return self._ready(screen, state, cancel_residual=True), None, False
+                        target = recheck_entry(fresh)
+                        if target is not None:
+                            frame, point = fresh, target[:2]
+                            sent = screen.dispatch_box(frame, (*point, 0, 0), reverify=recheck_entry)
+                if sent is ActionOutcome.DEFERRED:
+                    latest = getattr(screen, "current_frame", None) or frame
+                    print(
+                        f"[SecretShop] 入口复核失败 kind={kind or 'refresh'} point={point} "
+                        f"has_frame={latest is not None} blocked={getattr(latest, 'blocked', None)} "
+                        f"gold={state.gold} stones={state.stones}"
+                    )
+                    raise _ShopStop("当前画面无法复核秘密商店入口")
             clicked_at = screen.clock()
             last, saw_confirm = None, False
 
