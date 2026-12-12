@@ -130,7 +130,9 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [1200, 0, 720, 420],
-                "template": ["login/LoginCancel.png"]
+                // 原图优先。公告缩放改变金色外圈直径时，用中心叉号复核。
+                "template": ["login/LoginCancel.png", "login/LoginCancel_compact.png"],
+                "threshold": [0.7, 0.8]
             }
         },
         "action": "DoNothing"

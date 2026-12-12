@@ -75,11 +75,6 @@
         "action": "DoNothing"
     },
 
-    "OCR_SideStorySelectTeam": {
-        "recognition": {"type": "Or", "param": {"any_of": ["OCR_StorySelectTeam"]}},
-        "action": "DoNothing"
-    },
-
     "OCR_AutoStorySkipBtn": {
         "recognition": {"type": "OCR", "param": {"roi": [1590, 0, 325, 155], "expected": "(?:跳过教学|^跳过|^(?i:SKIP)$)"}},
         "action": "DoNothing"

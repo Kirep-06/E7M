@@ -1,6 +1,7 @@
 import io
 import json
 import re
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -12,7 +13,7 @@ import numpy as np
 
 from agent.actions import arena_npc_action
 from agent.actions.artena_forge_action import CARD_COUNT, CARD_PITCH, CARD_ROI, PAGES
-from agent.core import network_recovery
+from agent.core import failure_snapshot, network_recovery
 from agent.core.weak_net import Frame, RecoveryStatus
 from agent.domains.secret_shop.refresh import _RefreshShelf
 from agent.domains.secret_shop.shelf import _buy_panel, _shelf
@@ -59,11 +60,18 @@ def _template_match_score(img, node_cfg, *, with_box=False):
     crop = img[y:y + h, x:x + w]
     best = 0.0
     best_box = None
+    use_green_mask = bool(param.get("green_mask", False))
     for rel in param["template"]:
         tpl = cv2.imread(str(IMAGE_DIR / rel))
         if tpl is None:
             raise AssertionError(f"模板缺失: {rel}")
-        res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
+        if use_green_mask:
+            is_green = (tpl[:, :, 0] == 0) & (tpl[:, :, 1] == 255) & (tpl[:, :, 2] == 0)
+            mask = np.where(is_green, 0, 255).astype(np.uint8)
+            res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED, mask=mask)
+            res = np.nan_to_num(res, nan=-1.0, posinf=-1.0, neginf=-1.0)
+        else:
+            res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
         score = float(res.max())
         if score > best:
             best = score
@@ -113,11 +121,39 @@ def _artena_match(img, pipeline, name, *, card_slot=0):
 
 
 class RealFrameRegressionTests(unittest.TestCase):
+    def test_artena_snapshot_uses_platform_error_directory_and_tolerates_io_failure(self):
+        with patch.object(failure_snapshot, "detect_platform", return_value="android"):
+            self.assertEqual(failure_snapshot._directory(), ROOT.parent / "log" / "on_error")
+        with patch.object(failure_snapshot, "detect_platform", return_value="windows"):
+            self.assertEqual(failure_snapshot._directory(), ROOT / "debug" / "on_error")
+        bar = _load_fixture("artena_lobby.jpg")[900:1080, 600:1600]
+        with patch.object(failure_snapshot, "_directory", side_effect=PermissionError("只读")):
+            with redirect_stdout(io.StringIO()) as output:
+                failure_snapshot.save_entry_miss("ArtenaForge", bar)
+            self.assertIn("只读", output.getvalue())
+
+    def test_artena_entry_miss_png_preserves_pixels_and_limits_own_files(self):
+        bar = _load_fixture("artena_cn_lobby.jpg")[900:1080, 600:1600]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(failure_snapshot, "_directory", return_value=Path(tmp)):
+            original = Path(tmp) / "2026.12.12-03.08.09.891_ArtenaForge.png"
+            original.touch()
+            for _ in range(4):
+                failure_snapshot.save_entry_miss("ArtenaForge", bar)
+            files = sorted(Path(tmp).glob("*_EntryMiss_*.png"))
+            self.assertEqual(len(files), 3)
+            decoded = cv2.imdecode(np.frombuffer(files[-1].read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+            np.testing.assert_array_equal(decoded, bar)
+            with patch.object(failure_snapshot, "MAX_BYTES", files[-1].stat().st_size):
+                failure_snapshot.save_entry_miss("Other", bar)
+            self.assertEqual(len(list(Path(tmp).glob("*_EntryMiss_*.png"))), 1)
+            self.assertTrue(original.exists())
+
     def test_artena_navigation_popups_and_challenge_countdown(self):
         pipeline = _load_pipeline("artena_forge.json")
         pages = {
             "lobby": "LobbyAnvil",
             "cn_lobby": "LobbyAnvil",
+            "bili_background": None,
             "main_ready": "Main",
             "main_upgrade": "Main",
             "shop_upgrade_popup": "ShopUpgradePopup",
@@ -137,12 +173,35 @@ class RealFrameRegressionTests(unittest.TestCase):
                 self.assertEqual(actual, [] if expected is None else [expected])
                 self.assertEqual(_artena_match(img, pipeline, "StorageSell"), frame == "storage")
 
+    def test_artena_lobby_candidate_and_label_position(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        verify = pipeline["Find_ArtenaLobbyVerified"]["recognition"]["param"]
+        checks = verify["all_of"]
+        self.assertEqual(checks[:2], ["Find_HomeBright", "Find_ArtenaLobbyCandidate"])
+        self.assertEqual(checks[verify["box_index"]], "Find_ArtenaLobbyCandidate")
+        label = checks[-1]["recognition"]
+        self.assertEqual(label["type"], "OCR")
+        self.assertEqual(label["param"]["roi"], "Find_ArtenaLobbyCandidate")
+        candidate = pipeline["Find_ArtenaLobbyCandidate"]
+        for name, center in (("artena_lobby", 1211), ("artena_cn_lobby", 1079)):
+            with self.subTest(name=name):
+                img = _load_fixture(name + ".jpg")
+                score, threshold, box = _template_match_score(img, candidate, with_box=True)
+                self.assertGreaterEqual(score, threshold)
+                x, y, w, h = [a + b for a, b in zip(box, label["param"]["roi_offset"])]
+                self.assertTrue(x <= center - 60 and x + w >= center + 60)
+                self.assertTrue(y <= 994 and y + h >= 1045)
+        for name in ("artena_bili_background", "arena_home_clean", "exit_game_popup"):
+            with self.subTest(name=name):
+                self.assertFalse(_artena_match(_load_fixture(name + ".jpg"), pipeline, "LobbyCandidate"))
+
     def test_artena_main_badges_task_edge_and_fever_variants(self):
         pipeline = _load_pipeline("artena_forge.json")
         states = {
             "main_ready": {"ChallengeReady", "FeverReady"},
             "main_upgrade": {"MainUpgrade", "FeverReady", "TaskGlow"},
             "bag_full": {"MainUpgrade", "BagFull", "FeverReady", "TaskGlow"},
+            "bag_1010": set(),
             "fever_dark_61": {"TaskGlow"},
             "fever_dark_0": {"MainUpgrade", "TaskGlow"},
             "fever_dark_23": {"MainUpgrade", "TaskGlow"},
@@ -266,6 +325,38 @@ class RealFrameRegressionTests(unittest.TestCase):
         score_arena_prep, _ = _template_match_score(prep, arena_cfg["Find_ArenaIcon"])
         self.assertLess(score_arena_prep, thr_arena)
 
+    def test_startup_compact_announcement_close_requires_title_and_targets_cross(self):
+        startup = _load_pipeline("startup.json")
+        close = startup["CloseAnnouncement"]["recognition"]["param"]
+        self.assertEqual(close["all_of"], ["WaitAnnouncement", "Find_NetLoginCancel"])
+        self.assertEqual(close["box_index"], 1)
+        node = _load_pipeline("common_network.json")["Find_NetLoginCancel"]
+        param = node["recognition"]["param"]
+        self.assertEqual(param["template"], ["login/LoginCancel.png", "login/LoginCancel_compact.png"])
+        self.assertEqual(len(param["threshold"]), 2)
+
+        def match(img, index):
+            single = dict(param, template=[param["template"][index]], threshold=param["threshold"][index])
+            return _template_match_score(img, {"recognition": {"param": single}}, with_box=True)
+
+        scene = _load_fixture("startup_announcement_compact.jpg")
+        original, original_threshold, _ = match(scene, 0)
+        self.assertLess(original, original_threshold)
+        score, threshold, box = match(scene, 1)
+        self.assertGreaterEqual(score, threshold)
+        x, y, w, h = box
+        dx, dy, dw, dh = startup["CloseAnnouncement"]["action"]["param"]["target_offset"]
+        self.assertGreater(w + dw, 0)
+        self.assertGreater(h + dh, 0)
+        self.assertAlmostEqual(x + dx + (w + dw) // 2, 1716, delta=3)
+        self.assertAlmostEqual(y + dy + (h + dh) // 2, 113, delta=3)
+        for name in ("arena_home_clean", "exit_game_popup", "startup_web_banner_popup", "artena_cn_lobby", "artena_bili_background"):
+            with self.subTest(name=name):
+                img = _load_fixture(name + ".jpg")
+                for index in (0, 1):
+                    score, threshold, _ = match(img, index)
+                    self.assertLess(score, threshold)
+
     def test_startup_web_banner_popup_matches_close_and_rejects_normal_screens(self):
         startup_cfg = _load_pipeline("startup.json")
         popup = _load_fixture("startup_web_banner_popup.jpg")
@@ -338,6 +429,37 @@ class RealFrameRegressionTests(unittest.TestCase):
         with redirect_stdout(buf2):
             self.assertEqual(core._one_fight(), "failed")
         self.assertIn("[Arena] 单场等待失败 awaiting=出战", buf2.getvalue())
+
+    def test_common_lobby_icons_green_mask_across_backgrounds(self):
+        startup = _load_pipeline("startup.json")
+        cases = [
+            (
+                "Find_HomeSanctuaryIcon",
+                ("arena_home_clean.jpg", "artena_cn_lobby.jpg"),
+                ("artena_lobby.jpg", "artena_bili_background.jpg", "startup_web_banner_popup.jpg", "artena_main_ready.jpg"),
+            ),
+            (
+                "Find_HomeSecretShopIcon",
+                ("arena_home_clean.jpg", "artena_cn_lobby.jpg"),
+                ("artena_lobby.jpg", "artena_bili_background.jpg", "startup_web_banner_popup.jpg", "artena_main_ready.jpg"),
+            ),
+            (
+                "Find_CommonTopMail",
+                ("arena_home_clean.jpg", "artena_lobby.jpg", "artena_cn_lobby.jpg"),
+                ("artena_bili_background.jpg", "startup_web_banner_popup.jpg", "artena_main_ready.jpg"),
+            ),
+        ]
+        for node_name, positives, negatives in cases:
+            cfg = startup[node_name]
+            self.assertTrue(cfg["recognition"]["param"].get("green_mask"), node_name)
+            for fn in positives:
+                with self.subTest(node=node_name, pos=fn):
+                    score, threshold = _template_match_score(_load_fixture(fn), cfg)
+                    self.assertGreaterEqual(score, threshold)
+            for fn in negatives:
+                with self.subTest(node=node_name, neg=fn):
+                    score, threshold = _template_match_score(_load_fixture(fn), cfg)
+                    self.assertLess(score, threshold)
 
 
 if __name__ == "__main__":

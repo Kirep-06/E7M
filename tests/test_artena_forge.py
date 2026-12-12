@@ -9,6 +9,7 @@ import numpy as np
 from agent.actions.artena_forge_action import (
     ArtenaForgeCore,
     ArtenaForgeRunner,
+    BAG_OCR_ROI,
     BATTLE_POLL,
     FAST_POLL,
     parse_bag_count,
@@ -22,13 +23,18 @@ ROOT = Path(__file__).resolve().parents[1]
 class ArtenaForgeOptionsTests(unittest.TestCase):
     def test_bag_digits_and_capacity_thresholds(self):
         self.assertEqual(parse_bag_count("9 / 18"), (9, 18))
-        for text in ("", "8/7", "0/0", ">=10/18", "10/18+1"):
+        self.assertEqual(parse_bag_count("264/1010"), (264, 1010))
+        self.assertEqual(parse_bag_count("10000/10000"), (10000, 10000))
+        self.assertEqual(parse_bag_count(" 10,000 / 10,000 "), (10000, 10000))
+        for text in ("", "8/7", "0/0", "1011/1010", ",/10", ">=10/18", "10/18+1"):
             self.assertIsNone(parse_bag_count(text))
         for current, capacity, threshold, expected in (
             (4, 9, 10, False), (5, 9, 10, True),
             (9, 10, 10, False), (10, 10, 10, True),
             (14, 20, 15, False), (15, 20, 15, True),
             (19, 20, 0, False), (20, 20, 0, True),
+            (19, 1010, 20, False), (264, 1010, 20, True),
+            (9999, 10000, 0, False), (10000, 10000, 0, True),
         ):
             with self.subTest(current=current, capacity=capacity, threshold=threshold):
                 self.assertEqual(sale_due(current, capacity, threshold), expected)
@@ -52,6 +58,7 @@ class ArtenaForgeOptionsTests(unittest.TestCase):
             {"ArtenaForgeConfig": {"attach": {"sell_threshold": "{sell_threshold}"}}},
         )
         self.assertEqual(pipeline["ArtenaForgeConfig"]["attach"]["sell_threshold"], 10)
+        self.assertEqual(pipeline["OCR_ArtenaBagCount"]["recognition"]["param"]["roi"], list(BAG_OCR_ROI))
         for value in (0, 10, 50):
             with self.subTest(value=value):
                 context = Mock()
@@ -76,7 +83,7 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
     def tick(self, *hits, count="", upgrade_slots=(), after=0.5):
         self.now += after
         frame = self.runner.screen.adopt(self.image, classify=False)
-        matches = {"Find_Artena" + name for name in hits}
+        matches = {name if name == "HomeFlag" else "Find_Artena" + name for name in hits}
 
         def recognize(node, cached_image, override=None):
             self.assertIs(cached_image, frame.image)
@@ -106,6 +113,52 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         self.tick("Main", "FeverReady", count="2/18", after=2)
         self.tick("Main", "FeverFlames", count="3/18")
         self.assert_clicks((1219, 969), (1547, 980))
+        self.assertNotIn("Find_ArtenaLobbyVerified", [c.args[0] for c in self.context.run_recognition.call_args_list])
+
+    def test_lobby_verification_is_throttled_and_never_reclicks_during_entry(self):
+        self.tick("LobbyCandidate")
+        self.tick("LobbyVerified", after=0.5)
+        self.assert_clicks()
+        self.tick("LobbyVerified", after=1.5)
+        self.tick("LobbyVerified", after=2.1)
+        self.tick("Main", count="2/18")
+        self.assert_clicks((1219, 969))
+        nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertEqual(nodes.count("Find_ArtenaLobbyVerified"), 2)
+
+    def test_recovery_allows_immediate_lobby_verification(self):
+        self.tick()
+        self.runner._returned_home()
+        self.tick("LobbyVerified")
+        self.assert_clicks((1219, 969))
+
+    @patch("agent.actions.artena_forge_action.save_entry_miss")
+    def test_lobby_timeout_saves_first_visible_bar_once(self, save):
+        self.tick("HomeFlag")
+        first = self.runner.lobby_snapshot
+        self.assertEqual(first.shape, (180, 1000, 3))
+        self.assertFalse(np.shares_memory(first, self.image))
+        self.tick("HomeFlag", after=2.1)
+        save.assert_not_called()
+        with patch.object(self.runner.screen, "recover", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "未识别到铁匠铺"):
+                self.tick(after=15)
+        save.assert_called_once_with("ArtenaForge", first)
+        self.assertIsNone(self.runner.lobby_snapshot)
+        self.assert_clicks()
+
+    @patch("agent.actions.artena_forge_action.save_entry_miss")
+    def test_lobby_snapshot_discarded_on_entry_or_recovery(self, save):
+        self.tick()
+        self.assertIsNone(self.runner.lobby_snapshot)
+        self.tick("HomeFlag", after=2.1)
+        self.assertIsNotNone(self.runner.lobby_snapshot)
+        self.runner._returned_home()
+        self.assertIsNone(self.runner.lobby_snapshot)
+        self.tick("HomeFlag")
+        self.tick("LobbyAnvil")
+        self.assertIsNone(self.runner.lobby_snapshot)
+        save.assert_not_called()
 
     def test_active_fever_is_skipped_and_normal_full_badge_bypasses_ocr(self):
         self.tick("Main", "FeverReady", "FeverFlames", "BagFull", "MainUpgrade")
@@ -253,13 +306,13 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
 
         self.runner = ArtenaForgeRunner(self.context, 10, clock=lambda: self.now)
         self.context.run_recognition.reset_mock()
-        self.image[920:950, 1340:1430] = (200, 180, 160)
+        self.image[920:950, 1270:1450] = (200, 180, 160)
         self.tick("Main", count="3/20")
         self.tick("Main", count="3/20", after=2.0)
         ocr_calls = [c for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ArtenaBagCount"]
         self.assertEqual(len(ocr_calls), 1)
-        self.image[925:945, 1350:1390] = (20, 20, 20)
-        self.tick("Main", count="4/20", after=2.0)
+        self.image[925:945, 1275:1320] = (20, 20, 20)
+        self.tick("Main", count="264/1010", after=2.0)
         ocr_calls = [c for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ArtenaBagCount"]
         self.assertEqual(len(ocr_calls), 2)
 

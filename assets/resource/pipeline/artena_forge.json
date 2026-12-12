@@ -23,9 +23,47 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "template": ["artena_forge/lobby_anvil.png", "artena_forge/lobby_anvil_cn.png"],
+                "template": ["artena_forge/lobby_anvil.png"],
+                "green_mask": true,
                 "roi": [680, 915, 860, 115],
                 "threshold": 0.86
+            }
+        },
+        "action": "DoNothing"
+    },
+    // 大厅底栏透出背景，低分铁砧只用于定位，不能单独触发点击。
+    "Find_ArtenaLobbyCandidate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/lobby_anvil.png"],
+                "green_mask": true,
+                "roi": [680, 925, 860, 90],
+                "threshold": 0.58
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaLobbyVerified": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_HomeBright",
+                    "Find_ArtenaLobbyCandidate",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "Find_ArtenaLobbyCandidate",
+                                "roi_offset": [-49, 53, 84, 7],
+                                "expected": ["阿蒂娜", "匠之路"],
+                                "threshold": 0.8
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": "DoNothing"
@@ -157,10 +195,9 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1335, 916, 109, 43],
-                "expected": "^[0-9]{1,3}\\s*/\\s*[0-9]{1,3}$",
-                "threshold": 0.6,
-                "only_rec": true
+                "roi": [1268, 916, 190, 43],
+                "expected": "^[0-9][0-9,]*\\s*/\\s*[0-9][0-9,]*$",
+                "threshold": 0.6
             }
         },
         "action": "DoNothing"
