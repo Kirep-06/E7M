@@ -1,4 +1,3 @@
-import re
 from contextlib import contextmanager
 
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
@@ -6,7 +5,7 @@ from agent.core.network_recovery import _NetRecoveryFailed, task_recovery_guard
 from agent.core.weak_net import FrameSession
 
 from .config import (
-    _BUY_CONFIRM, _KINDS, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _GoldShortage, _ReserveReached, _Run, _ShopStop,
+    _BUY_CONFIRM, _KINDS, _REFRESH, _REFRESH_CONFIRM, _STONE_COST, _GoldShortage, _Run, _ShopStop,
     _bool, _option, _refresh_detail_nodes, _targets_from_options,
 )
 from .refresh import _ShopRefresh
@@ -63,13 +62,6 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
                 price = _KINDS[kind][2]
                 if balance is not None and balance < price:
                     raise _GoldShortage(balance, kind)
-                if state.reserve:
-                    if balance is None:
-                        raise _ShopStop("无法核验金币余额，已停止购买")
-                    if balance < state.reserve + min(_KINDS[item][2] for item in state.targets):
-                        raise _ReserveReached(f"当前金币 {balance:,}，继续购买将低于保留额 {state.reserve:,}")
-                    if balance - price < state.reserve:
-                        continue
                 with _measure(times, "购买", screen.clock):
                     frame = self._buy(screen, state, frame, kind, cx, cy, bottom=bottom)
                 break
@@ -106,11 +98,7 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
         param = _parse_param(argv.custom_action_param)
         limit = max(0, int(param.get("max_refresh", 1)))
         interval = _progress_interval(limit, param.get("progress_interval", 5))
-        reserve = _option(context, param, "SecretShopGoldReserveConfig", "min_gold_reserve", 0)
-        if not re.fullmatch(r"[0-9]{1,12}", str(reserve)):
-            _notify(context, "金币保留额设置无效，秘密商店已停止", "crimson")
-            return False
-        state = _Run(_targets_from_options(context, param), int(reserve),
+        state = _Run(_targets_from_options(context, param),
                      int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)),
                      net=task_recovery_guard(context))
         red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True))
@@ -123,7 +111,7 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
         times = totals.copy()
         found_red = success = network_failed = False
         status = "手动停止"
-        _notify(context, f"秘密商店开始，目标刷新 {limit} 次，金币保留额 {state.reserve:,}")
+        _notify(context, f"秘密商店开始，目标刷新 {limit} 次")
         try:
             frame = self._ready(screen, state)
             self._sync_gold(screen, state, frame)
@@ -157,7 +145,7 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
                 if state.refreshes % interval == 0 or state.refreshes == limit:
                     _notify(context, f"进度 {state.refreshes}/{limit}，圣约 {state.purchases['covenant']} 次，"
                             f"神秘 {state.purchases['mystic']} 次")
-        except (_ReserveReached, _GoldShortage) as exc:
+        except _GoldShortage as exc:
             success, status = True, str(exc)
         except (_ShopStop, _ControllerActionFailed) as exc:
             success, status = False, str(exc)

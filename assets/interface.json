@@ -60,7 +60,6 @@
             "option": [
                 "秘密商店刷新次数",
                 "85级红装是否停止",
-                "金币保留额",
                 "只买神秘"
             ]
         },
@@ -213,27 +212,6 @@
                     }
                 }
             ]
-        },
-        "金币保留额": {
-            "type": "input",
-            "inputs": [
-                {
-                    "name": "min_gold_reserve",
-                    "label": "金币保留额",
-                    "description": "购买后至少保留这么多金币，填 0 关闭保留额检查",
-                    "default": "0",
-                    "pipeline_type": "string",
-                    "verify": "^[0-9]{1,12}$",
-                    "pattern_msg": "请输入 1 到 12 位数字"
-                }
-            ],
-            "pipeline_override": {
-                "SecretShopGoldReserveConfig": {
-                    "attach": {
-                        "min_gold_reserve": "{min_gold_reserve}"
-                    }
-                }
-            }
         },
         "只买神秘": {
             "type": "switch",

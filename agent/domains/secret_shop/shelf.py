@@ -97,8 +97,10 @@ class _ShopShelf:
 
     def _sync_gold(self, screen, state, frame, *, force=False):
         if force or state.gold_seq != state.net.recovery_seq:
-            state.gold = self._gold(screen.context, frame.image)
-            state.gold_seq = state.net.recovery_seq
+            gold = self._gold(screen.context, frame.image)
+            if gold is not None:
+                state.gold = gold
+                state.gold_seq = state.net.recovery_seq
 
     def _ready(self, screen, state, *, enter=False, cancel_residual=False, timeout=3.0):
         context = screen.context
