@@ -83,7 +83,7 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
     def tick(self, *hits, count="", upgrade_slots=(), after=0.5):
         self.now += after
         frame = self.runner.screen.adopt(self.image, classify=False)
-        matches = {"Find_Artena" + name for name in hits}
+        matches = {name if name == "HomeFlag" else "Find_Artena" + name for name in hits}
 
         def recognize(node, cached_image, override=None):
             self.assertIs(cached_image, frame.image)
@@ -131,6 +131,34 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         self.runner._returned_home()
         self.tick("LobbyVerified")
         self.assert_clicks((1219, 969))
+
+    @patch("agent.actions.artena_forge_action.save_entry_miss")
+    def test_lobby_timeout_saves_first_visible_bar_once(self, save):
+        self.tick("HomeFlag")
+        first = self.runner.lobby_snapshot
+        self.assertEqual(first.shape, (180, 1000, 3))
+        self.assertFalse(np.shares_memory(first, self.image))
+        self.tick("HomeFlag", after=2.1)
+        save.assert_not_called()
+        with patch.object(self.runner.screen, "recover", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "未识别到铁匠铺"):
+                self.tick(after=15)
+        save.assert_called_once_with("ArtenaForge", first)
+        self.assertIsNone(self.runner.lobby_snapshot)
+        self.assert_clicks()
+
+    @patch("agent.actions.artena_forge_action.save_entry_miss")
+    def test_lobby_snapshot_discarded_on_entry_or_recovery(self, save):
+        self.tick()
+        self.assertIsNone(self.runner.lobby_snapshot)
+        self.tick("HomeFlag", after=2.1)
+        self.assertIsNotNone(self.runner.lobby_snapshot)
+        self.runner._returned_home()
+        self.assertIsNone(self.runner.lobby_snapshot)
+        self.tick("HomeFlag")
+        self.tick("LobbyAnvil")
+        self.assertIsNone(self.runner.lobby_snapshot)
+        save.assert_not_called()
 
     def test_active_fever_is_skipped_and_normal_full_badge_bypasses_ocr(self):
         self.tick("Main", "FeverReady", "FeverFlames", "BagFull", "MainUpgrade")
