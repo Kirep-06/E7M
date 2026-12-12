@@ -1231,14 +1231,15 @@ class SecretShopTests(unittest.TestCase):
         self.core._shop_clear = Mock(side_effect=[False, False, True, True])
         self.core._sync_gold = Mock()
         self.core._stones = Mock(return_value=97)
-        self.core._frames = Mock(return_value=iter([first_clear, second_clear]))
+        self.core._frames = Mock(side_effect=[iter([first_clear]), iter([second_clear])])
         self.screen.visible.return_value = False
+        self.screen.find_box.side_effect = None
         self.screen.find_box.return_value = (119, 957, 362, 70)
 
         frame, completed = self.core._reconcile_refresh(
             self.screen, state, mask_frame, old_top, old_bottom, 100, panel_light=100.0
         )
-        self.assertIs(frame, first_clear)
+        self.assertIs(frame, second_clear)
         self.assertTrue(completed)
         self.assertEqual(state.refreshes, 1)
         self.assertEqual(state.stones, 97)
