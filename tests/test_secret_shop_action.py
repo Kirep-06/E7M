@@ -1138,3 +1138,32 @@ class SecretShopTests(unittest.TestCase):
         self.core._buy_row = Mock(return_value=None)
         with self.assertRaisesRegex(_ShopStop, "当前画面无法复核秘密商店入口"):
             self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+
+    def test_dialog_and_buy_skip_buy_confirm_ocr_on_transition_frames(self):
+        self.state.button_light = 150.0
+        self.state.button_box = (100, 900, 200, 80)
+        self.core._shop_clear = Mock(side_effect=[True, False])
+        self.core._frames = Mock(return_value=iter([self.clear, self.confirm]))
+        self.context.run_recognition.side_effect = self.purchase_recognition
+        self.screen.find_box.reset_mock()
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.assertIsNotNone(box)
+        self.assertFalse(reentered)
+        buy_confirm_calls = [c for c in self.screen.find_box.call_args_list if c.args[1] == "OCR_ShopBuyConfirm"]
+        self.assertEqual(len(buy_confirm_calls), 1)
+        self.assertIs(buy_confirm_calls[0].args[0], self.confirm)
+
+        dim = Frame(self.clear.image, 1.0, 1)
+        done = Frame(self.clear.image, 1.1, 1)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames_with_final_check = Mock(return_value=iter([dim, done]))
+        self.core._shop_clear = Mock(side_effect=[False, True])
+        self.core._sold = Mock(return_value=True)
+        self.screen.visible.reset_mock()
+
+        result = self.core._buy(self.screen, self.state, self.clear, "covenant", 898, 300, bottom=False)
+        self.assertIs(result, done)
+        buy_visible_calls = [c for c in self.screen.visible.call_args_list if c.args[1] == "OCR_ShopBuyConfirm"]
+        self.assertEqual(buy_visible_calls, [])

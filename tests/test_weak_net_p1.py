@@ -374,8 +374,11 @@ class BannerRecoveryTests(unittest.TestCase):
 
         def recognize(node, image, *args):
             hit = (image is self.clean and node == "HomeFlag" or image is popup and
-                   node in ("OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"))
-            return SimpleNamespace(hit=hit, box=(10, 20, 12, 10) if hit else None)
+                   node in ("OCR_NetNavigationButton", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"))
+            box = (900, 640, 120, 40) if hit else None
+            text = "确认" if node in ("OCR_NetNavigationButton", "OCR_NetSystemConfirmBtn") else ""
+            item = SimpleNamespace(box=box, text=text) if hit else None
+            return SimpleNamespace(hit=hit, box=box, best_result=item, filtered_results=[item] if hit else [])
 
         self.context.run_recognition.side_effect = recognize
         job = self.controller.post_screencap.return_value.wait.return_value
@@ -632,3 +635,38 @@ class BannerRecoveryTests(unittest.TestCase):
         self.screen.capture()
         self.assertIsNone(budget.verify_by)
         self.assertEqual((budget.failures, budget.unproductive, budget.recoveries), (0, 0, 1))
+
+    def test_observe_network_uses_merged_button_gate_and_routes_body(self):
+        frame = self.screen.adopt(self.clean, classify=False)
+        calls = []
+
+        def empty_recognize(node, image, *args):
+            calls.append(node)
+            return SimpleNamespace(hit=False, box=None, best_result=None, filtered_results=[])
+
+        self.context.run_recognition.side_effect = empty_recognize
+        self.assertIsNone(net.observe_network(self.screen, frame, full_body=False))
+        self.assertEqual(calls, ["OCR_NetNavigationButton"])
+        self.assertFalse(net.has_network_popup(self.screen, frame))
+
+        calls.clear()
+        frame = self.screen.adopt(self.clean, classify=False)
+
+        def ingame_recognize(node, image, *args):
+            calls.append(node)
+            if node == "OCR_NetNavigationButton":
+                # FrameSession 会对固定 ROI 裁图并在返回后叠加偏移 (640, 560)。
+                item = SimpleNamespace(box=(220, 100, 160, 48), text="点击重试")
+                return SimpleNamespace(hit=True, box=item.box, best_result=item, filtered_results=[item])
+            if node == "OCR_NetInGameDisconnect":
+                return SimpleNamespace(hit=True, box=(60, 50, 300, 60))
+            return SimpleNamespace(hit=False, box=None, best_result=None, filtered_results=[])
+
+        self.context.run_recognition.side_effect = ingame_recognize
+        evidence = net.observe_network(self.screen, frame, full_body=False)
+        self.assertIsNotNone(evidence)
+        self.assertEqual(evidence.kind, "ingame")
+        self.assertNotIn("OCR_NetSystemErrorPopup", calls)
+        self.assertNotIn("OCR_NetSystemConfirmBtn", calls)
+        self.assertNotIn("OCR_NetPopupActionBtn", calls)
+        self.assertTrue(net.has_network_popup(self.screen, frame))

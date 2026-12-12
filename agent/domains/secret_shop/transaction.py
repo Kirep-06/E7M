@@ -1,12 +1,12 @@
 import re
 
 from agent.core.agent_common import _check_visible
-from agent.core.network_recovery import _NeedReenterHome
+from agent.core.network_recovery import _NeedReenterHome, has_network_popup
 from agent.core.weak_net import ActionOutcome, OperationStatus, PendingOperation, observe_after
 
 from .config import (
-    _BUY_CONFIRM, _KIND_ALIASES, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _STONE_COST,
-    _GoldShortage, _ShopStop,
+    _BUY_CONFIRM, _KIND_ALIASES, _KINDS, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
+    _STONE_COST, _GoldShortage, _ShopStop,
 )
 from .shelf import _digits
 
@@ -110,10 +110,11 @@ class _ShopTransactions:
 
         def recheck_entry(fresh):
             nonlocal cy
-            if (screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_DETAILS)
-                    or screen.visible(fresh, "OCR_NetSystemErrorPopup")
-                    or screen.visible(fresh, "OCR_NetInGameDisconnect")):
+            if has_network_popup(screen, fresh):
                 return None
+            if not (state.button_light is not None and self._shop_clear(screen, state, fresh)):
+                if screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_DETAILS):
+                    return None
             if kind is None:
                 box = self._shop_button(screen, state, fresh)
                 return box if box is not None and self._stones(context, fresh.image) == state.stones else None
@@ -165,6 +166,8 @@ class _ShopTransactions:
                 nonlocal saw_confirm
                 if context.tasker.stopping:
                     raise _ShopStop("手动停止")
+                if kind and state.button_light is not None and self._shop_clear(screen, state, last):
+                    return None
                 image = last.image
                 box = screen.find_box(last, node)
                 if box is not None:
@@ -249,17 +252,16 @@ class _ShopTransactions:
 
     def _recheck_confirm(self, screen, state, frame, kind):
         context, image = screen.context, frame.image
-        if any(screen.visible(frame, node) for node in (
-            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
-            _REFRESH_DETAILS if kind else _BUY_CONFIRM,
-        )):
+        if (has_network_popup(screen, frame)
+                or screen.visible(frame, _REFRESH_DETAILS if kind else _BUY_CONFIRM)):
             return None
         box = screen.find_box(frame, _BUY_CONFIRM if kind else _REFRESH_CONFIRM)
         if box is None:
             return None
         if kind:
             return box if self._buy_details(context, image, kind, strict=True) else None
-        if not any(screen.visible(frame, detail) for detail in state.refresh_detail_nodes):
+        if (state.refresh_detail_nodes != _REFRESH_DETAIL_NODES
+                and not any(screen.visible(frame, detail) for detail in state.refresh_detail_nodes)):
             return None
         node = "OCR_ShopRefreshDetailsWide"
         result = screen.recognize(frame, node, {node: {"recognition": {"param": {
@@ -357,7 +359,10 @@ class _ShopTransactions:
         ):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if screen.visible(last, _BUY_CONFIRM) or not self._shop_button(screen, state, last):
+            if not self._shop_clear(screen, state, last):
+                clear_since = None
+                continue
+            if state.button_light is None and screen.visible(last, _BUY_CONFIRM):
                 clear_since = None
                 continue
             if state.net.recovery_seq != seq:

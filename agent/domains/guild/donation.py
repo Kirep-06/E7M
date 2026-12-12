@@ -4,6 +4,7 @@ import time
 from maa.context import Context
 
 from agent.core.agent_common import _sent
+from agent.core.network_recovery import _node_roi, has_network_popup
 from agent.core.weak_net import ActionOutcome
 
 
@@ -67,7 +68,9 @@ class _GuildDonation:
         return self._frames.visible(frame, node)
 
     def _aid_net_popup_visible(self, frame) -> bool:
-        """按钮先行短路检查断线弹窗，仅小 ROI 按钮命中时才扫全屏断线正文。"""
+        """按钮先行短路检查断线弹窗，仅小 ROI 按钮命中时才扫断线正文。"""
+        if _node_roi(getattr(self._frames, "context", None), "OCR_NetNavigationButton") is not None:
+            return has_network_popup(self._frames, frame)
         if (self._frames.visible(frame, "OCR_NetSystemConfirmBtn")
                 and self._frames.visible(frame, "OCR_NetSystemErrorPopup")):
             return True
@@ -104,9 +107,8 @@ class _GuildDonation:
             ("OCR_GuildRequestTitle",) if check_request_title else ()
         ) + (
             "OCR_GuildRewardPopup", "OCR_GuildSigninPopup",
-            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
         )
-        return any(self._frames.visible(frame, node) for node in nodes)
+        return any(self._frames.visible(frame, node) for node in nodes) or has_network_popup(self._frames, frame)
 
     def _guild_spend_prompt(self, frame):
         node = "OCR_GuildAidConfirm"

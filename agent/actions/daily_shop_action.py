@@ -9,7 +9,7 @@ from maa.custom_action import CustomAction
 
 from agent.core.action_lifecycle import run_session_action
 from agent.core.agent_common import _ControllerActionFailed, _parse_param
-from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
+from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed, has_network_popup
 from agent.core.polling import abort_from_home, recover_after_miss
 from agent.core.weak_net import ActionOutcome, FrameSession, FrameView, MotionSettler, crop_thumb
 
@@ -76,9 +76,7 @@ class _ShopFrame(FrameView):
         return self.visible("OCR_ExitGamePrompt")
     @property
     def network_popup(self):
-        return self.exit_prompt or any(self.visible(node) for node in (
-            "OCR_NetSystemErrorPopup", "OCR_NetInGameDisconnect",
-        ))
+        return self.exit_prompt or has_network_popup(self.screen, self.frame)
     def click(self, box):
         return box is not None and self.screen.dispatch_box(
             self.frame, box, max_age=None) is not ActionOutcome.DEFERRED
