@@ -308,7 +308,8 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
             if clean_since is None:
                 clean_since = clock()
             enter("anchor", "遮挡已消退，核验业务锚点或大厅")
-            if clock() - clean_since >= 6:
+            clean_window = 15 if kind in ("ingame", "system") else 6
+            if clock() - clean_since >= clean_window:
                 enter("unverified", "锚点未确认，交由业务继续核验")
                 return finish(RecoveryStatus.RECOVERED_IN_PLACE)
         else:
@@ -319,7 +320,8 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
         previous_anchor = anchor
         remaining = (min(deadline, banner_deadline) if banner_deadline is not None else deadline) - clock()
         if clean_since is not None:
-            remaining = min(remaining, clean_since + 6 - clock())
+            clean_window = 15 if kind in ("ingame", "system") else 6
+            remaining = min(remaining, clean_since + clean_window - clock())
         if remaining <= 0 or context.tasker.stopping:
             break
         time.sleep(min(delay, remaining))

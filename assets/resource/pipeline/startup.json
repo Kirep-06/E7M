@@ -307,12 +307,12 @@
         "on_error": ["StartupHomeFailed"]
     },
 
-    // 签到奖励弹窗（如「梅露铃的签到奖励」）：先用右下角极小 ROI「确认」短路，命中后再校验顶部「签到奖励」标题防误触。
+    // 签到弹窗（如「梅露铃的签到奖励」「萌新玩家签到活动」）：先用右下角极小 ROI「确认」短路，命中后再校验顶部签到标题防误触。
     "OCR_CheckinConfirmBtn": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1500, 950, 220, 90],
+                "roi": [1500, 905, 220, 135],
                 "expected": ["^确认$"]
             }
         },
@@ -322,8 +322,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [300, 60, 760, 120],
-                "expected": ["签到奖励"]
+                "roi": [140, 55, 920, 125],
+                "expected": ["签到(?:奖励|活动)"]
             }
         },
         "action": "DoNothing"
