@@ -1087,3 +1087,54 @@ class SecretShopTests(unittest.TestCase):
         self.assertTrue(self.core._buy_details(make_ctx(["神秘书签", "280,000"]), None, "mystic"))
         self.assertFalse(self.core._buy_details(make_ctx(["誓约书签", "神秘书签", "184,000"]), None, "covenant"))
         self.assertFalse(self.core._buy_details(make_ctx(["神秘书签", "184,000"]), None, "covenant"))
+
+    def test_dialog_deferred_on_blocked_frame_recovers_and_reenters_shop(self):
+        blocked = Frame(self.clear.image, 1.0, 1, blocked=True)
+        recovered = Frame(self.clear.image, 2.0, 2)
+        self.screen.current_frame = blocked
+        self.screen.dispatch_box.return_value = ActionOutcome.DEFERRED
+        self.core._recover = Mock(return_value=(recovered, True))
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, recovered)
+        self.assertIsNone(box)
+        self.assertTrue(reentered)
+        self.core._recover.assert_called_once_with(self.screen, self.state, blocked)
+
+    def test_dialog_deferred_on_disconnect_popup_recovers_in_place(self):
+        popup_frame = Frame(self.clear.image, 1.0, 1)
+        recovered = Frame(self.clear.image, 2.0, 2)
+        self.screen.current_frame = popup_frame
+        self.screen.dispatch_box.return_value = ActionOutcome.DEFERRED
+        self.core._recover = Mock(return_value=(recovered, False))
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, recovered)
+        self.assertIsNone(box)
+        self.assertFalse(reentered)
+        self.core._recover.assert_called_once_with(self.screen, self.state, popup_frame)
+
+    def test_dialog_deferred_retries_transient_miss_once_and_stops_when_persistent(self):
+        fresh = Frame(self.clear.image, 1.0, 1)
+        self.screen.current_frame = None
+        self.screen.is_fresh.return_value = False
+        self.screen.visible.return_value = False
+        self.screen.take_home.return_value = False
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._frames = Mock(side_effect=(iter([fresh]), iter([self.confirm])))
+        self.core._buy_row = Mock(return_value=(1690, 338))
+        self.context.run_recognition.side_effect = self.purchase_recognition
+        self.screen.dispatch_box.side_effect = (ActionOutcome.DEFERRED, ActionOutcome.DISPATCHED)
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.assertIsNotNone(box)
+        self.assertFalse(reentered)
+        self.assertEqual(self.screen.dispatch_box.call_count, 2)
+
+        self.screen.dispatch_box.side_effect = None
+        self.screen.dispatch_box.return_value = ActionOutcome.DEFERRED
+        self.core._frames = Mock(return_value=iter([fresh]))
+        self.core._buy_row = Mock(return_value=None)
+        with self.assertRaisesRegex(_ShopStop, "当前画面无法复核秘密商店入口"):
+            self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
