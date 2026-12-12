@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+import re
 import time
 
 from maa.agent.agent_server import AgentServer
@@ -40,13 +41,57 @@ _POPUP_PAIRS = (
     ("system", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"),
     ("ingame", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"),
 )
+_SYSTEM_BTN_RE = re.compile(r"^(确定|确认|重试)$")
+_INGAME_BTN_RE = re.compile(r"^(点击重试|点击关闭|确定|确认|重试|重新连接|关闭)$")
 _LOBBY_CLOSERS = (
     "CloseAnnouncement", "CloseFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
     "CloseWebBannerPopup",
 )
 
 
-def _observe_network_popup(image, recognize, *, full_body, frame=None):
+def _node_roi(context, node):
+    getter = getattr(context, "get_node_data", None)
+    data = getter(node) if callable(getter) else None
+    if not isinstance(data, dict):
+        return None
+    rec = data.get("recognition")
+    param = rec.get("param") if isinstance(rec, dict) else None
+    roi = param.get("roi") if isinstance(param, dict) else None
+    if isinstance(roi, (list, tuple)) and len(roi) == 4:
+        return tuple(roi)
+    return None
+
+
+def _box_in_roi(box, roi):
+    if box is None or roi is None:
+        return True
+    x, y, w, h = box
+    rx, ry, rw, rh = roi
+    cx, cy = x + w // 2, y + h // 2
+    return rx <= cx <= rx + rw and ry <= cy <= ry + rh
+
+
+def _pick_gate_box(result, pattern, roi):
+    if not result or not result.hit:
+        return None
+    items = getattr(result, "filtered_results", None) or (getattr(result, "best_result", None),)
+    for item in items:
+        if item is None:
+            continue
+        text = str(getattr(item, "text", "") or "").strip()
+        box = getattr(item, "box", None)
+        if box is not None and (not text or pattern.search(text)) and _box_in_roi(box, roi):
+            return tuple(box)
+    box = getattr(result, "box", None)
+    if box is not None and _box_in_roi(box, roi):
+        best = getattr(result, "best_result", None)
+        text = str(getattr(best, "text", "") or "").strip() if best is not None else ""
+        if not text or pattern.search(text):
+            return tuple(box)
+    return None
+
+
+def _observe_network_popup(image, recognize, *, full_body, frame=None, context=None):
     def visible(node):
         result = recognize(node)
         return bool(result and result.hit)
@@ -54,6 +99,30 @@ def _observe_network_popup(image, recognize, *, full_body, frame=None):
     def find_box(node):
         result = recognize(node)
         return result.box if result and result.hit else None
+
+    gate_roi = _node_roi(context, "OCR_NetNavigationButton") if context is not None else None
+    if gate_roi is not None:
+        gate = recognize("OCR_NetNavigationButton")
+        gate_hit = bool(gate and gate.hit)
+        if not gate_hit and not full_body:
+            return None
+        if gate_hit:
+            if visible("OCR_ExitGamePrompt"):
+                return _PopupEvidence(image, "exit_game", find_box("OCR_ExitGameCancel"), frame)
+            sys_box = _pick_gate_box(gate, _SYSTEM_BTN_RE, _node_roi(context, "OCR_NetSystemConfirmBtn"))
+            in_box = _pick_gate_box(gate, _INGAME_BTN_RE, _node_roi(context, "OCR_NetPopupActionBtn"))
+            if sys_box is not None and visible("OCR_NetSystemErrorPopup"):
+                return _PopupEvidence(image, "system", sys_box, frame)
+            if in_box is not None and visible("OCR_NetInGameDisconnect"):
+                return _PopupEvidence(image, "ingame", in_box, frame)
+            if not full_body:
+                return None
+        if visible("OCR_ExitGamePrompt"):
+            return _PopupEvidence(image, "exit_game", find_box("OCR_ExitGameCancel"), frame)
+        for kind, _, body in _POPUP_PAIRS:
+            if visible(body):
+                return _PopupEvidence(image, kind, None, frame)
+        return None
 
     exit_checked = False
     for kind, button, body in _POPUP_PAIRS:
@@ -66,6 +135,24 @@ def _observe_network_popup(image, recognize, *, full_body, frame=None):
             if visible(body):
                 return _PopupEvidence(image, kind, box, frame)
     return None
+
+
+def has_network_popup(screen, frame) -> bool:
+    """低开销弱网弹窗检测：优先单次合并按钮预检，未命中时跳过大正文 OCR。"""
+    context = getattr(screen, "context", None)
+    if _node_roi(context, "OCR_NetNavigationButton") is not None:
+        gate = screen.recognize(frame, "OCR_NetNavigationButton")
+        if not (gate and gate.hit):
+            return False
+        sys_box = _pick_gate_box(gate, _SYSTEM_BTN_RE, _node_roi(context, "OCR_NetSystemConfirmBtn"))
+        if sys_box is not None and screen.visible(frame, "OCR_NetSystemErrorPopup"):
+            return True
+        in_box = _pick_gate_box(gate, _INGAME_BTN_RE, _node_roi(context, "OCR_NetPopupActionBtn"))
+        if in_box is not None and screen.visible(frame, "OCR_NetInGameDisconnect"):
+            return True
+        return False
+    return (screen.visible(frame, "OCR_NetSystemErrorPopup")
+            or screen.visible(frame, "OCR_NetInGameDisconnect"))
 
 
 @dataclass
@@ -100,6 +187,7 @@ def observe_network(screen, frame, *, full_body=False, evidence=None):
         return evidence
     return _observe_network_popup(
         frame.image, lambda node: screen.recognize(frame, node), full_body=full_body,
+        context=getattr(screen, "context", None),
     )
 
 

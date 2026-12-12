@@ -108,6 +108,9 @@ class _ShopShelf:
         for frame in self._frames(screen, timeout):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
+            if not cancel_residual and state.button_light is not None and self._shop_clear(screen, state, frame):
+                self._sync_gold(screen, state, frame)
+                return frame
             confirm = None
             if screen.visible(frame, _REFRESH_CONFIRM):
                 confirm = _REFRESH_CONFIRM
