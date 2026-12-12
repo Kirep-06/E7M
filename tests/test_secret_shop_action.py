@@ -1215,3 +1215,30 @@ class SecretShopTests(unittest.TestCase):
         target = self.core._buy_row(self.screen, self.state, self.clear, "covenant", 307)
         self.assertEqual(target, (898 + self.state.offset_x, 307 + self.state.offset_y))
         self.context.run_recognition.assert_not_called()
+
+    def test_reconcile_refresh_waits_through_loading_mask_instead_of_aborting(self):
+        old_top = _shelf(np.full((1080, 1920, 3), 200, dtype=np.uint8))
+        old_bottom = _shelf(np.full((1080, 1920, 3), 180, dtype=np.uint8))
+        dim_img = np.full((1080, 1920, 3), 50, dtype=np.uint8)
+        new_img = np.full((1080, 1920, 3), 120, dtype=np.uint8)
+        mask_frame = Frame(dim_img, 1.0, 1)
+        first_clear = Frame(new_img, 2.0, 1)
+        second_clear = Frame(new_img, 2.3, 1)
+        state = _Run(("covenant",), stones=100)
+        state.pending = SimpleNamespace(
+            baseline={"stones": 100, "relogin_seq": 0}, status=None, evidence={}, phase="", log=lambda: ""
+        )
+        self.core._shop_clear = Mock(side_effect=[False, False, True, True])
+        self.core._sync_gold = Mock()
+        self.core._stones = Mock(return_value=97)
+        self.core._frames = Mock(return_value=iter([first_clear, second_clear]))
+        self.screen.visible.return_value = False
+        self.screen.find_box.return_value = (119, 957, 362, 70)
+
+        frame, completed = self.core._reconcile_refresh(
+            self.screen, state, mask_frame, old_top, old_bottom, 100, panel_light=100.0
+        )
+        self.assertIs(frame, first_clear)
+        self.assertTrue(completed)
+        self.assertEqual(state.refreshes, 1)
+        self.assertEqual(state.stones, 97)

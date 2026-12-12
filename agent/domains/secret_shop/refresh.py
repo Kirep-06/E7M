@@ -167,12 +167,19 @@ class _ShopRefresh:
             # poll_frames 在截止时结束，必须重新采集窗口末帧。
             yield from self._frames(screen, timeout=0.6, interval=0.15)
 
+        saw_clear = False
         for last in observations():
             if screen.context.tasker.stopping:
                 raise _ShopStop("手动停止")
-            if (last.blocked or not self._shop_clear(screen, state, last)
-                    or screen.visible(last, _REFRESH_CONFIRM)):
+            if last.blocked or screen.visible(last, _REFRESH_CONFIRM):
                 self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对无遮挡货架")
+            if not self._shop_clear(screen, state, last):
+                if self._is_loading_mask(screen, state, last):
+                    shelf.reset()
+                    start = screen.clock() - screen.paused
+                    continue
+                self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对无遮挡货架")
+            saw_clear = True
             self._sync_gold(screen, state, last)
             stable, jumped = shelf.observe(last.image)
             changed_shelf = stable and min(_delta(old_top, shelf.previous), _delta(old_bottom, shelf.previous)) >= 4.0
@@ -192,6 +199,8 @@ class _ShopRefresh:
                 reason = "标题页重登后" if relogin else "无遮挡有效观察满 10 秒后"
                 self._resolve(state, OperationStatus.NOT_EXECUTED, reason + "货架与基线一致")
                 return last, False
+        if not saw_clear:
+            self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对无遮挡货架")
         if not consistent:
             self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对货架，余额未变且货架不一致")
         if screen.take_home():
