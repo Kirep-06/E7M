@@ -6,7 +6,7 @@
 
 ## 1. 安装软件与启动 Shizuku
 
-1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载，通过此链接开通 CDK 可支持作者持续维护）下载并安装 `E7M-android-v*.apk`，同时安装 **Shizuku**（已装可跳过）
+1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载，通过此链接开通 CDK 可支持作者持续维护）下载并安装 `E7M-android-v*.apk`，同时安装 **最新版 Shizuku**（已装可跳过；Android 15/16 请使用兼容新版，老版本会启动超时）
 
    <img alt="安装 Shizuku" src="./tutorial/images/android-01-shizuku-install.jpg" width="260" />
 
@@ -23,6 +23,7 @@
    - **小米 / 红米（HyperOS / MIUI）**：同时开启 **USB 调试** 与 **USB 调试（安全设置）**，且不要关闭 **启用系统优化 / MIUI 优化**；改完后需**关闭再重开无线调试（或重启手机）**才生效
    - **OPPO / 一加 / 真我（ColorOS）**：开启 **禁止权限监控**
    - **vivo / iQOO（OriginOS）**：开启 **允许通过 USB 调试修改权限或模拟点击**（部分机型叫 **USB 调试（安全设置）**）
+   - **华为 / 荣耀（HarmonyOS / MagicOS）**：开启 **仅充电模式下允许 ADB 调试**（否则拔线或切网后 Shizuku 易掉线）
 
    <img alt="开启无线调试" src="./tutorial/images/android-03-wireless-debug.jpg" width="260" />
 
@@ -69,6 +70,6 @@
 
    <img alt="定时任务配置完成" src="./tutorial/images/android-13-schedule-finish.jpg" width="260" />
 
-> **息屏运行提示**：锁屏状态下跑定时需先配置 **唤醒解锁**，并在系统电池设置中将 **E7M** 和 **Shizuku** 设为 **后台无限制**。
+> **息屏与后台保活提示**：长时挂机或锁屏跑定时任务时，建议在 E7M 首页「权限管理」中开启 **电源管理白名单** 与 **通知权限**，在系统多任务界面 **锁定 E7M 与 Shizuku**，并将两者电池设为 **后台无限制**；锁屏运行还需先配置 **唤醒解锁**。
 >
 > **快捷导入**：也可直接下载并在软件内导入现成配置 [E7M-secret-shop-hourly-config.json](./tutorial/files/E7M-secret-shop-hourly-config.json)（点开后点击右上角下载图标保存）。
