@@ -59,11 +59,18 @@ def _template_match_score(img, node_cfg, *, with_box=False):
     crop = img[y:y + h, x:x + w]
     best = 0.0
     best_box = None
+    use_green_mask = bool(param.get("green_mask", False))
     for rel in param["template"]:
         tpl = cv2.imread(str(IMAGE_DIR / rel))
         if tpl is None:
             raise AssertionError(f"模板缺失: {rel}")
-        res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
+        if use_green_mask:
+            is_green = (tpl[:, :, 0] == 0) & (tpl[:, :, 1] == 255) & (tpl[:, :, 2] == 0)
+            mask = np.where(is_green, 0, 255).astype(np.uint8)
+            res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED, mask=mask)
+            res = np.nan_to_num(res, nan=-1.0, posinf=-1.0, neginf=-1.0)
+        else:
+            res = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
         score = float(res.max())
         if score > best:
             best = score
