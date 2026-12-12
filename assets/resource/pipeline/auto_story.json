@@ -30,8 +30,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [80, 15, 240, 75],
-                "expected": "^Episode(?:\\s*\\d+)?$"
+                "roi": [80, 15, 520, 75],
+                "expected": "Episode"
             }
         },
         "action": "DoNothing"
