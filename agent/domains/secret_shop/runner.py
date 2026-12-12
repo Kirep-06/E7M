@@ -96,12 +96,16 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
 
     def run(self, context, argv):
         param = _parse_param(argv.custom_action_param)
+        targets = _targets_from_options(context, param)
+        if not targets:
+            _notify(context, "未选择购买商品，已结束秘密商店任务")
+            return True
         limit = max(0, int(param.get("max_refresh", 1)))
         interval = _progress_interval(limit, param.get("progress_interval", 5))
-        state = _Run(_targets_from_options(context, param),
+        state = _Run(targets,
                      int(param.get("buy_offset_x", 800)), int(param.get("buy_offset_y", 30)),
                      net=task_recovery_guard(context))
-        red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", True))
+        red_enabled = _bool(_option(context, param, "SecretShopRedEquipConfig", "stop_on_85_red_equip", False), False)
         state.refresh_detail_nodes = _refresh_detail_nodes(context)
         state.gold_seq = -1
         screen = FrameSession(context, _ControllerActionFailed, net=state.net)
@@ -143,8 +147,8 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
                 self._log_round(context, state.refreshes, times, totals)
                 times = dict.fromkeys(_STAGES, 0.0)
                 if state.refreshes % interval == 0 or state.refreshes == limit:
-                    _notify(context, f"进度 {state.refreshes}/{limit}，圣约 {state.purchases['covenant']} 次，"
-                            f"神秘 {state.purchases['mystic']} 次")
+                    purchases = "，".join(f"{_KINDS[kind][1]} {state.purchases[kind]} 次" for kind in state.targets)
+                    _notify(context, f"进度 {state.refreshes}/{limit}，{purchases}")
         except _GoldShortage as exc:
             success, status = True, str(exc)
         except (_ShopStop, _ControllerActionFailed) as exc:
@@ -157,15 +161,17 @@ class SecretShopRunner(_ShopShelf, _ShopTransactions, _ShopRefresh):
         elapsed = screen.clock() - started
         print("[SecretShop] 阶段汇总 " + self._format_times(totals)
               + f" / 平均单轮 {sum(totals.values()) / (state.refreshes + 1):.2f}s（含末轮扫描）")
-        covenant, mystic = state.purchases["covenant"], state.purchases["mystic"]
-        gold = covenant * _KINDS["covenant"][2] + mystic * _KINDS["mystic"][2]
+        gold = sum(count * _KINDS[kind][2] for kind, count in state.purchases.items())
+        purchases = "，".join(
+            f"{_KINDS[kind][1]} {state.purchases[kind]} 笔 / 数量 {state.purchases[kind] * _KINDS[kind][3]}"
+            for kind in state.targets
+        )
         if state.pending is not None:
             state.pending.evidence.setdefault("依据", status)
         verdict = state.pending.log() if state.pending else state.last_verdict
         pending = f" | {verdict}" if verdict else ""
         _notify(context, f"{status} | 用时 {elapsed:.2f}s | 已核实刷新 {state.refreshes}/{limit} 次，"
-                f"耗石 {state.refreshes * _STONE_COST} | 圣约 {covenant} 笔 / {covenant * 5} 个，"
-                f"神秘 {mystic} 笔 / {mystic * 50} 个 | 已入账金币 {gold:,}{pending}",
+                f"耗石 {state.refreshes * _STONE_COST} | {purchases} | 已入账金币 {gold:,}{pending}",
                 "#16803c" if success else "crimson")
         if not network_failed and not state.pending and not context.tasker.stopping:
             if not found_red and _bool(param.get("back_to_home", True)):

@@ -1,11 +1,13 @@
 import sys
 import time
 import unittest
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock, call, patch
 
 import cv2
+import jsonc
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -51,15 +53,17 @@ class SecretShopTests(unittest.TestCase):
     def frame(value):
         return Frame(np.full((1080, 1920, 3), value, dtype=np.uint8), 0.0, 0)
 
-    def purchase_recognition(self, node, image, *args):
+    def purchase_recognition(self, node, image, *args, friendship=False):
         value = image[0, 0, 0]
-        if node == "Find_ShopCovenant" and value == 0:
+        target = "Find_ShopFriendship" if friendship else "Find_ShopCovenant"
+        if node == target and value == 0:
             self.assertEqual(image.shape, (1015, 185, 3))
-            return hit((28, 200, 120, 114))
+            return hit((35, 115, 112, 86) if friendship else (28, 200, 120, 114))
         if node == _BUY_CONFIRM and value == 1:
             return hit((1130, 740, 100, 35))
         if node == "OCR_ShopBuyDetails" and value == 1:
-            return hit(None, text("圣约书签"), text("184,000"))
+            name, price = ("友情点数", "18,000") if friendship else ("圣约书签", "184,000")
+            return hit(None, text(name), text(price))
         return SimpleNamespace(hit=False)
 
     def test_scan_buy_verifies_same_frame_details_and_receipt(self):
@@ -75,8 +79,29 @@ class SecretShopTests(unittest.TestCase):
             call(self.clear, (1698, 337, 0, 0), reverify=ANY),
             call(self.confirm, (1130, 740, 100, 35), reverify=ANY),
         ])
-        self.assertEqual(self.state.purchases, {"covenant": 1, "mystic": 0})
+        self.assertEqual(self.state.purchases, {"covenant": 1, "mystic": 0, "friendship": 0})
         self.assertFalse(self.state.pending)
+
+    def test_friendship_purchase_debits_exact_balance_after_receipt(self):
+        self.context.run_recognition.side_effect = lambda *args: self.purchase_recognition(*args, friendship=True)
+        self.core._frames = Mock(side_effect=(iter([self.confirm]), iter([self.sold])))
+        self.state.targets = ("friendship",)
+        self.state.gold = 18_000
+        self.core._gold = Mock()
+        frame = self.core._scan(self.screen, self.state, self.clear, self.times)
+        self.assertIs(frame, self.sold)
+        self.assertEqual(self.state.gold, 0)
+        self.assertEqual(self.state.purchases["friendship"], 1)
+        self.assertIsNone(self.state.pending)
+        self.core._gold.assert_not_called()
+        self.assertEqual(self.screen.dispatch_box.call_args_list, [
+            call(self.clear, (1701, 238, 0, 0), reverify=ANY),
+            call(self.confirm, (1130, 740, 100, 35), reverify=ANY),
+        ])
+        self.assertEqual(
+            [c.args for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ShopBuyDetails"],
+            [("OCR_ShopBuyDetails", self.confirm.image)],
+        )
 
     def test_gold_icon_roi_includes_template_padding_and_clips_to_image(self):
         for image, price_box, expected in (
@@ -149,13 +174,49 @@ class SecretShopTests(unittest.TestCase):
                          ["Find_ShopCovenant", "Find_ShopMystic", "OCR_ShopRowStatus"])
 
     def test_mystic_only_overrides_normal_purchase_switches(self):
-        self.context.get_node_data.return_value = {"attach": {"mystic_only": True}}
+        self.context.get_node_data.side_effect = {
+            "SecretShopPurchaseModeConfig": {"attach": {"mystic_only": True}},
+        }.get
         kinds = _targets_from_options(self.context, {"buy_mystic": False})
         self.context.run_recognition.return_value = SimpleNamespace(hit=False)
         self.core._targets(self.context, self.clear.image, kinds)
         self.assertEqual(kinds, ("mystic",))
         self.assertEqual(self.context.run_recognition.call_args.args[0], "Find_ShopMystic")
         self.assertEqual(self.context.run_recognition.call_count, 1)
+
+    def test_purchase_checkbox_combinations(self):
+        interface = Path(__file__).resolve().parents[1] / "assets" / "interface.json"
+        options = jsonc.loads(interface.read_text(encoding="utf-8"))["option"]
+        purchase = options["购买商品"]
+        self.assertEqual(purchase["type"], "checkbox")
+        self.assertEqual(purchase["default_case"], ["圣约书签", "神秘奖牌", "友情点数"])
+        self.assertEqual(options["85级红装是否停止"]["default_case"], "No")
+        cases = {case["name"]: case["pipeline_override"] for case in purchase["cases"]}
+        self.assertEqual(len({node for override in cases.values() for node in override}), 3)
+        for selected in product((False, True), repeat=3):
+            with self.subTest(selected=selected):
+                nodes = dict(options["秘密商店刷新次数"]["pipeline_override"])
+                for enabled, name in zip(selected, purchase["default_case"]):
+                    if enabled:
+                        nodes.update(cases[name])
+                self.context.get_node_data.side_effect = nodes.get
+                expected = tuple(kind for enabled, kind in zip(selected, ("covenant", "mystic", "friendship"))
+                                 if enabled)
+                self.assertEqual(_targets_from_options(self.context, {}), expected)
+                if not expected:
+                    with patch.object(runner, "FrameSession") as session, patch("builtins.print") as log:
+                        self.assertTrue(self.core.run(self.context, SimpleNamespace(custom_action_param={
+                            "max_refresh": 10,
+                        })))
+                    session.assert_not_called()
+                    log.assert_called_once_with("[SecretShop] 未选择购买商品，已结束秘密商店任务")
+
+    def test_purchase_options_preserve_legacy_defaults_and_switches(self):
+        self.assertEqual(_targets_from_options(self.context, {}), ("covenant", "mystic"))
+        self.assertEqual(_targets_from_options(self.context, {"buy_covenant": False}), ("mystic",))
+        self.assertEqual(_targets_from_options(self.context, {
+            "buy_covenant": False, "buy_mystic": False, "buy_friendship": True,
+        }), ("friendship",))
 
     def test_insufficient_gold_stops_scan_and_row_recheck(self):
         self.context.run_recognition.side_effect = self.purchase_recognition
@@ -164,6 +225,16 @@ class SecretShopTests(unittest.TestCase):
             self.core._scan(self.screen, self.state, self.clear, self.times)
         with self.assertRaises(_GoldShortage):
             self.core._buy_row(self.screen, self.state, self.clear, "covenant", 307)
+        self.screen.dispatch_box.assert_not_called()
+
+    def test_friendship_purchase_blocks_one_gold_below_price(self):
+        self.context.run_recognition.side_effect = lambda *args: self.purchase_recognition(*args, friendship=True)
+        self.state.targets = ("friendship",)
+        self.state.gold = 17_999
+        with self.assertRaisesRegex(_GoldShortage, "17,999.*友情点数.*18,000"):
+            self.core._scan(self.screen, self.state, self.clear, self.times)
+        self.assertEqual(self.state.gold, 17_999)
+        self.assertIsNone(self.state.pending)
         self.screen.dispatch_box.assert_not_called()
 
     def test_next_confirm_frame_skips_gold_shortage_ocr(self):
@@ -1068,6 +1139,13 @@ class SecretShopTests(unittest.TestCase):
         self.assertTrue(self.core._buy_details(make_ctx(["神秘书签", "280,000"]), None, "mystic"))
         self.assertFalse(self.core._buy_details(make_ctx(["誓约书签", "神秘书签", "184,000"]), None, "covenant"))
         self.assertFalse(self.core._buy_details(make_ctx(["神秘书签", "184,000"]), None, "covenant"))
+        self.assertTrue(self.core._buy_details(make_ctx(["友情点数", "18,000"]), None, "friendship"))
+        self.assertTrue(self.core._buy_details(
+            make_ctx(["友情点数", "18,000", "金币"]), None, "friendship", strict=True,
+        ))
+        self.assertFalse(self.core._buy_details(make_ctx(["友情点数", "180,000"]), None, "friendship"))
+        self.assertFalse(self.core._buy_details(make_ctx(["友情点数", "18,000", "天空石"]), None, "friendship"))
+        self.assertFalse(self.core._buy_details(make_ctx(["神秘奖牌", "18,000"]), None, "friendship"))
 
     def test_dialog_deferred_on_blocked_frame_recovers_and_reenters_shop(self):
         blocked = Frame(self.clear.image, 1.0, 1, blocked=True)
