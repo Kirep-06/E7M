@@ -19,6 +19,7 @@
             "param": {
                 "roi": [1630, 0, 120, 100],
                 "template": ["common/top_mail.png"],
+                "green_mask": true,
                 "threshold": 0.8
             }
         },
@@ -30,6 +31,7 @@
             "param": {
                 "roi": [20, 180, 130, 120],
                 "template": ["common/home_sanctuary.png"],
+                "green_mask": true,
                 "threshold": 0.78
             }
         },
@@ -41,6 +43,7 @@
             "param": {
                 "roi": [20, 410, 130, 120],
                 "template": ["common/home_secret_shop.png"],
+                "green_mask": true,
                 "threshold": 0.78
             }
         },
