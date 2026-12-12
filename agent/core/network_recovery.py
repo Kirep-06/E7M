@@ -305,11 +305,14 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                   "已确认回大厅" if anchor is RecoveryStatus.RETURNED_HOME else "已确认原地恢复")
             return finish(anchor, True)
         elif image is not None and not login:
+            now = clock()
             if clean_since is None:
-                clean_since = clock()
+                clean_since = now
+                if kind in ("ingame", "system"):
+                    deadline = min(max(deadline, clean_since + 15), login_deadline)
             enter("anchor", "遮挡已消退，核验业务锚点或大厅")
             clean_window = 15 if kind in ("ingame", "system") else 6
-            if clock() - clean_since >= clean_window:
+            if now - clean_since >= clean_window:
                 enter("unverified", "锚点未确认，交由业务继续核验")
                 return finish(RecoveryStatus.RECOVERED_IN_PLACE)
         else:
@@ -318,10 +321,11 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                 enter("login", "等待登录回大厅")
 
         previous_anchor = anchor
-        remaining = (min(deadline, banner_deadline) if banner_deadline is not None else deadline) - clock()
+        now = now if clean_since is not None else clock()
+        remaining = (min(deadline, banner_deadline) if banner_deadline is not None else deadline) - now
         if clean_since is not None:
             clean_window = 15 if kind in ("ingame", "system") else 6
-            remaining = min(remaining, clean_since + clean_window - clock())
+            remaining = min(remaining, clean_since + clean_window - now)
         if remaining <= 0 or context.tasker.stopping:
             break
         time.sleep(min(delay, remaining))
