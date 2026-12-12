@@ -490,7 +490,14 @@ class _NetGuard:
         self._banner_blocked = self._obstruction_active = self.budget.last_blocked = False
         return result.status
 
-    def _restart_after_l1(self, context, expected_node):
+    def _can_restart(self, context):
+        if not self._restart_backoff or self._restart_failure is not None or self.budget.unproductive >= 6:
+            return False
+        controller = getattr(context.tasker, "controller", None)
+        start = getattr(controller, "post_start_app", None) if "post_start_app" in dir(controller) else None
+        return callable(start)
+
+    def _restart_after_l1(self, context, expected_node, *, initial_delay=None):
         if context.tasker.stopping:
             return RecoveryStatus.STOPPED
         if self._restart_failure is not None or self.budget.unproductive >= 6:
@@ -510,8 +517,9 @@ class _NetGuard:
             self.block_input()
             self.budget.last_blocked = True
             package = _game_package(context)
-            for delay in self._restart_backoff:
-                if not self._wait_restart(context, self.clock() + delay):
+            delays = (initial_delay, *self._restart_backoff) if initial_delay is not None else self._restart_backoff
+            for delay in delays:
+                if delay > 0 and not self._wait_restart(context, self.clock() + delay):
                     return RecoveryStatus.STOPPED
                 self._post_app(start, package, "启动")
                 image, business = self._observe_warm_start(context, expected_node)
@@ -594,6 +602,11 @@ class _NetGuard:
                 if result.status != RecoveryStatus.FAILED:
                     if result.status == RecoveryStatus.OK:
                         self._negatives += 1
+                        if (force and expected_node and image is not None
+                                and self._can_restart(context)
+                                and not _check_visible(context, expected_node, image)
+                                and not _check_visible(context, "HomeFlag", image)):
+                            return self._restart_after_l1(context, expected_node, initial_delay=0)
                     else:
                         return self._finish_recovery(result)
                     if image is not None:
