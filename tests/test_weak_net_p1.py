@@ -567,6 +567,165 @@ class BannerRecoveryTests(unittest.TestCase):
             self.assertLessEqual(self.now, 3.2)
             self.assertEqual(recover.call_count, 4)
 
+    def restart_guard(self, **options):
+        self.controller.post_start_app = Mock()
+        self.controller.post_stop_app = Mock()
+        for method in (self.controller.post_start_app, self.controller.post_stop_app):
+            method.return_value.wait.return_value.succeeded = True
+        return net._NetGuard(clock=self.screen.clock, **options)
+
+    def test_l2_warm_start_recovers_business_without_replaying_input(self):
+        guard = self.restart_guard(restart_backoff=(1,))
+        guard.budget.uncertain_actions = 1
+        guard.budget.unproductive = 2
+        epoch = guard.input_epoch
+        failed = RecoveryResult(Status.FAILED, False, "banner", 15)
+        with patch.object(net, "recover_episode", return_value=failed) as recover:
+            status = guard.check(self.context, self.blue, blocked=True, expected_node=_REFRESH)
+        self.assertIs(status, Status.RECOVERED_IN_PLACE)
+        self.assertEqual(recover.call_count, 3)
+        self.controller.post_start_app.assert_called_once_with("com.stove.epic7.google")
+        self.controller.post_stop_app.assert_not_called()
+        self.controller.post_click.assert_not_called()
+        self.assertFalse(guard.input_allowed(epoch))
+        self.assertTrue(guard.input_allowed(guard.input_epoch))
+        self.assertEqual((guard.budget.failures, guard.budget.relogin_seq, guard.budget.unproductive,
+                          guard.budget.uncertain_actions), (0, 0, 3, 1))
+
+    def test_l2_cold_start_uses_region_package_and_relogs_through_title(self):
+        guard = self.restart_guard(restart_backoff=(1,), warm_start_window=6)
+        package = "com.zlongame.cn.epicseven.bilibili"
+        self.context.get_node_data.side_effect = lambda node: (
+            {"action": {"param": {"package": package}}} if node == "LaunchGame" else self.rules.get(node)
+        )
+        self.image = None
+        title = {"OCR_NetTitleScreen", "Find_StartupLobbyUncovered", "OCR_NetTitleTapToStart"}
+        announcement = {"CloseAnnouncement"}
+        home = {"HomeFlag"}
+        commands = []
+
+        def start(pkg):
+            commands.append(("start", pkg, self.now))
+            if len(commands) == 3:
+                self.image = announcement
+            return self.controller.post_start_app.return_value
+
+        def stop(pkg):
+            commands.append(("stop", pkg, self.now))
+            return self.controller.post_stop_app.return_value
+
+        def recognize(node, image, *args):
+            matched = node in image
+            return SimpleNamespace(hit=matched, box=(10, 20, 12, 10) if matched else None)
+
+        def click(x, y):
+            self.image = title if self.image is announcement else home
+            return self.controller.post_click.return_value
+
+        self.controller.post_start_app.side_effect = start
+        self.controller.post_stop_app.side_effect = stop
+        self.controller.post_click.side_effect = click
+        self.context.run_recognition.side_effect = recognize
+        guard.budget.failures = 3
+        guard.budget.uncertain_actions = 1
+        self.assertIs(guard.check(self.context), Status.RETURNED_HOME)
+        self.assertEqual(commands, [("start", package, 1), ("stop", package, 7), ("start", package, 9)])
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list],
+                         [(16, 25), (960, 540)])
+        self.assertEqual((guard.recovery_seq, guard.budget.relogin_seq, guard.budget.failures,
+                          guard.budget.uncertain_actions), (1, 1, 0, 1))
+
+    def test_l2_warm_home_only_confirms_fresh_frames_and_rejects_nested_check(self):
+        guard = self.restart_guard(restart_backoff=(0,))
+        guard.budget.failures = 3
+        seen = []
+
+        def recognize(node, image, *args):
+            if node == "HomeFlag":
+                seen.append(image)
+            return SimpleNamespace(hit=node == "HomeFlag", box=None)
+
+        def start(pkg):
+            with self.assertRaisesRegex(net._NetRecoveryFailed, "正在进行"):
+                guard.check(self.context)
+            return self.controller.post_start_app.return_value
+
+        self.context.run_recognition.side_effect = recognize
+        self.controller.post_start_app.side_effect = start
+        self.assertIs(guard.check(self.context, self.blue), Status.RETURNED_HOME)
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
+        self.assertEqual(len(seen), 3)
+        self.assertTrue(all(image is self.clean for image in seen))
+        self.controller.post_stop_app.assert_not_called()
+        self.assertEqual(guard.budget.relogin_seq, 1)
+
+    def test_l2_stop_during_backoff_or_cold_start_wait(self):
+        for in_cold_wait in (False, True):
+            with self.subTest(in_cold_wait=in_cold_wait):
+                self.now = 0
+                self.context.tasker.stopping = False
+                guard = self.restart_guard(restart_backoff=(0 if in_cold_wait else 15,), warm_start_window=0)
+                guard.budget.failures = 3
+                self.image = None
+
+                def stop_after_slice(delay):
+                    self.advance(delay)
+                    self.context.tasker.stopping = True
+
+                with patch.object(net.time, "sleep", side_effect=stop_after_slice):
+                    self.assertIs(guard.check(self.context), Status.STOPPED)
+                self.assertEqual(self.now, 0.5)
+                self.assertEqual(self.controller.post_start_app.call_count, int(in_cold_wait))
+                self.assertEqual(self.controller.post_stop_app.call_count, int(in_cold_wait))
+                self.assertFalse(guard._restart_lock.locked())
+
+    def test_l2_controller_failure_is_terminal(self):
+        for action, raises in (("start", False), ("stop", True)):
+            with self.subTest(action=action):
+                guard = self.restart_guard(restart_backoff=(0, 0), warm_start_window=0)
+                guard.budget.failures = 3
+                self.image = None
+                operation = getattr(self.controller, f"post_{action}_app")
+                if raises:
+                    operation.side_effect = RuntimeError("permission denied")
+                else:
+                    operation.return_value.wait.return_value.succeeded = False
+                for _ in range(2):
+                    with self.assertRaisesRegex(net._NetRecoveryFailed, "控制器.*游戏失败"):
+                        guard.check(self.context)
+                operation.assert_called_once()
+                self.assertEqual(self.controller.post_start_app.call_count, 1)
+
+    def test_l2_is_bounded_after_l1_deadline(self):
+        guard = self.restart_guard(restart_backoff=(15, 30, 60, 90, 120), warm_start_window=0)
+        self.image = None
+        starts = []
+
+        def start(pkg):
+            starts.append(self.now)
+            return self.controller.post_start_app.return_value
+
+        def fail(*args, **kwargs):
+            if not starts:
+                self.now = kwargs["hard_deadline"]
+            return RecoveryResult(Status.FAILED, False, "title", 75)
+
+        self.controller.post_start_app.side_effect = start
+        with patch.object(net, "recover_episode", side_effect=fail) as recovery:
+            for _ in range(2):
+                with self.assertRaisesRegex(net._NetRecoveryFailed, "长时间断网重登失败"):
+                    guard.check(self.context, retry_kind="title")
+        self.assertEqual(starts, [90, 92, 122, 124, 184, 186, 276, 278, 398, 400])
+        self.assertEqual(self.controller.post_stop_app.call_count, 5)
+        self.assertEqual(recovery.call_count, 6)
+
+    def test_explicitly_disabled_l2_keeps_l1_failure(self):
+        guard = self.restart_guard(restart_enabled=False)
+        guard.budget.failures = 3
+        with self.assertRaisesRegex(net._NetRecoveryFailed, "三次"):
+            guard.check(self.context)
+        self.controller.post_start_app.assert_not_called()
+
     def test_late_dialog_uses_new_frame_after_probe_without_second_entry(self):
         core = SecretShopRunner()
         state = _Run(("covenant",), net=self.screen.net)

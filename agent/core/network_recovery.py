@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 import re
+from threading import Lock
 import time
 
 from maa.agent.agent_server import AgentServer
@@ -47,6 +48,23 @@ _LOBBY_CLOSERS = (
     "CloseAnnouncement", "CloseFriendPoints", "CloseCheckinReward", "CloseLobbyClickClose",
     "CloseWebBannerPopup",
 )
+_RESTART_BACKOFF = (15, 30, 60, 90, 120)
+_DEFAULT_GAME_PACKAGE = "com.stove.epic7.google"
+
+
+def _game_package(context):
+    getter = getattr(context, "get_node_data", None)
+    data = getter("LaunchGame") if callable(getter) else None
+    for key in ("action", "param", "package"):
+        data = data.get(key) if isinstance(data, dict) else None
+    return data.strip() if isinstance(data, str) and data.strip() else _DEFAULT_GAME_PACKAGE
+
+
+def _restart_frame(context):
+    try:
+        return _screencap(context)
+    except RuntimeError:
+        return None
 
 
 def _node_roi(context, node):
@@ -193,9 +211,10 @@ def observe_network(screen, frame, *, full_body=False, evidence=None):
 
 def recover_episode(context, image, *, detector=None, clock=None, expected_node=None, blocked=None,
                     full_body=False, check_title=False, evidence=None, retry_kind=None,
-                    guard=None, hard_deadline=None):
+                    guard=None, hard_deadline=None, capture=None):
     clock = clock or time.monotonic
     detector = detector or BannerDetector()
+    capture = capture or _screencap
     started = clock()
     login_deadline = hard_deadline if hard_deadline is not None else started + 75
     input_state = guard.recovery_input if guard is not None else _RecoveryInput()
@@ -331,7 +350,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
         time.sleep(min(delay, remaining))
         if context.tasker.stopping or clock() >= deadline:
             break
-        image = _screencap(context)
+        image = capture(context)
         blocked = evidence = None
 
     if context.tasker.stopping:
@@ -341,7 +360,8 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
 
 
 class _NetGuard:
-    def __init__(self, min_interval=2.5, *, clock=None):
+    def __init__(self, min_interval=2.5, *, clock=None, restart_enabled=True,
+                 restart_backoff=_RESTART_BACKOFF, warm_start_window=8, cold_start_delay=2):
         self.clock = clock or (lambda: time.monotonic())
         self.budget = NetBudget()
         self.detector = BannerDetector()
@@ -350,6 +370,11 @@ class _NetGuard:
         self._last_body = self._last_progress = self.clock()
         self._miss_since = None
         self._in_recovery = False
+        self._restart_lock = Lock()
+        self._restart_failure = None
+        self._restart_backoff = tuple(restart_backoff) if restart_enabled else ()
+        self._warm_start_window = warm_start_window
+        self._cold_start_delay = cold_start_delay
         self._negatives = 0
         self._banner_blocked = False
         self._obstruction_active = False
@@ -389,6 +414,8 @@ class _NetGuard:
         return blocked
 
     def require_budget(self):
+        if self._restart_failure is not None:
+            raise _NetRecoveryFailed(self._restart_failure)
         if not self.budget.exhausted:
             return
         if self.budget.unproductive >= 6:
@@ -416,14 +443,115 @@ class _NetGuard:
             return status
         raise _NetRecoveryFailed("网络恢复停止")
 
+    def _wait_restart(self, context, deadline):
+        while not context.tasker.stopping:
+            remaining = deadline - self.clock()
+            if remaining <= 0:
+                return True
+            time.sleep(min(0.5, remaining))
+        return False
+
+    def _observe_warm_start(self, context, expected_node):
+        deadline = self.clock() + self._warm_start_window
+        screen = FrameSession(context, _ControllerActionFailed, clock=self.clock, net=self)
+        previous_business = False
+        while not context.tasker.stopping:
+            image = _restart_frame(context)
+            business = False
+            if image is not None and not self.detector.blocked(context, image, self.clock):
+                frame = screen.adopt(image, classify=False)
+                if observe_network(screen, frame, full_body=True) is None:
+                    if (_is_login_or_title_state(context, image)
+                            or any(screen.visible(frame, node) for node in ("HomeFlag", *_LOBBY_CLOSERS))):
+                        return image, False
+                    business = bool(expected_node and screen.visible(frame, expected_node))
+                    if business and previous_business:
+                        return image, True
+            previous_business = business
+            if self.clock() >= deadline or not self._wait_restart(context, min(deadline, self.clock() + 0.5)):
+                break
+        return None, False
+
+    @staticmethod
+    def _post_app(operation, package, label):
+        try:
+            job = operation(package)
+            result = job.wait() if callable(getattr(job, "wait", None)) else job
+            if result.succeeded:
+                return
+        except Exception as exc:
+            raise _NetRecoveryFailed(f"控制器{label}游戏失败") from exc
+        raise _NetRecoveryFailed(f"控制器{label}游戏失败")
+
+    def _finish_recovery(self, result):
+        self._last_progress = self.clock()
+        self._negatives = 0
+        self._miss_since = None
+        self._banner_blocked = self._obstruction_active = self.budget.last_blocked = False
+        return result.status
+
+    def _restart_after_l1(self, context, expected_node):
+        if context.tasker.stopping:
+            return RecoveryStatus.STOPPED
+        if self._restart_failure is not None or self.budget.unproductive >= 6:
+            self.require_budget()
+        if not self._restart_backoff:
+            self.require_budget()
+            return RecoveryStatus.FAILED
+        controller = getattr(context.tasker, "controller", None)
+        # Maa 的启停接口是控制器公开方法。旧控制器可能只提供截图和输入。
+        start = getattr(controller, "post_start_app", None) if "post_start_app" in dir(controller) else None
+        if not callable(start):
+            self.require_budget()
+            return RecoveryStatus.FAILED
+        if not self._restart_lock.acquire(blocking=False):
+            raise _NetRecoveryFailed("网络恢复正在进行")
+        try:
+            self.block_input()
+            self.budget.last_blocked = True
+            package = _game_package(context)
+            for delay in self._restart_backoff:
+                if not self._wait_restart(context, self.clock() + delay):
+                    return RecoveryStatus.STOPPED
+                self._post_app(start, package, "启动")
+                image, business = self._observe_warm_start(context, expected_node)
+                if context.tasker.stopping:
+                    return RecoveryStatus.STOPPED
+                if business:
+                    result = RecoveryResult(RecoveryStatus.RECOVERED_IN_PLACE, True, "restart", 0)
+                else:
+                    if image is None:
+                        self._post_app(getattr(controller, "post_stop_app", None), package, "停止")
+                        if not self._wait_restart(context, self.clock() + self._cold_start_delay):
+                            return RecoveryStatus.STOPPED
+                        self._post_app(start, package, "启动")
+                        self.recovery_input = _RecoveryInput()
+                    result = recover_episode(context, image, detector=self.detector, clock=self.clock,
+                                             full_body=True, retry_kind="title", guard=self, capture=_restart_frame)
+                if context.tasker.stopping or result.status is RecoveryStatus.STOPPED:
+                    return RecoveryStatus.STOPPED
+                if result.verified and result.status in (RecoveryStatus.RETURNED_HOME,
+                                                         RecoveryStatus.RECOVERED_IN_PLACE):
+                    self.budget.on_episode(result, self.clock())
+                    self.input_epoch += 1
+                    return self._finish_recovery(result)
+            raise _NetRecoveryFailed("长时间断网重登失败")
+        except _NetRecoveryFailed as exc:
+            self._restart_failure = str(exc)
+            raise
+        finally:
+            self._restart_lock.release()
+
     def check(self, context, image=None, *, expected_node=None, force=False, evidence=None,
               blocked=None, full_body=False, check_title=False, retry_kind=None):
         if context.tasker.stopping:
             return RecoveryStatus.STOPPED
-        if self._in_recovery:
+        if self._in_recovery or self._restart_lock.locked():
             raise _NetRecoveryFailed("网络恢复正在进行")
         now = self.clock()
         self.budget.expire(now)
+        if self.budget.short_recovery_exhausted:
+            return self._restart_after_l1(context, expected_node)
         self.require_budget()
         hard_deadline = now + 75
         if self._miss_since is None:
@@ -458,28 +586,27 @@ class _NetGuard:
                 if context.tasker.stopping or result.status == RecoveryStatus.STOPPED:
                     return RecoveryStatus.STOPPED
                 self.budget.on_episode(result, self.clock())
+                if result.status is RecoveryStatus.FAILED and (
+                    self.budget.short_recovery_exhausted or self.clock() >= hard_deadline
+                ):
+                    return self._restart_after_l1(context, expected_node)
                 self.require_budget()
                 if result.status != RecoveryStatus.FAILED:
                     if result.status == RecoveryStatus.OK:
                         self._negatives += 1
                     else:
-                        self._last_progress = self.clock()
-                        self._negatives = 0
-                        self._miss_since = None
-                        self.budget.last_blocked = False
-                    if result.status is not RecoveryStatus.OK or image is not None:
+                        return self._finish_recovery(result)
+                    if image is not None:
                         self._banner_blocked = self._obstruction_active = False
                         self.budget.last_blocked = False
                     return result.status
-                if self.clock() >= hard_deadline:
-                    return RecoveryStatus.FAILED
                 end = min(hard_deadline, self.clock() + self.budget.failures)
                 while not context.tasker.stopping and self.clock() < end:
                     time.sleep(max(0, min(0.2, end - self.clock())))
                 if context.tasker.stopping:
                     return RecoveryStatus.STOPPED
                 if self.clock() >= hard_deadline:
-                    return RecoveryStatus.FAILED
+                    return self._restart_after_l1(context, expected_node)
                 image = _screencap(context)
                 blocked = self.classify(context, image)
                 retry_kind, check_title, evidence = result.kind, True, None
