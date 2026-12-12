@@ -19,6 +19,9 @@ BATTLE_POLL = 1.0
 IDLE_POLL = 2.0
 TASK_INTERVAL = 30.0
 FEVER_COOLDOWN = 2.0
+LOBBY_WAKE_TARGET = (960, 120)
+LOBBY_WAKE_INTERVAL = 3.0
+LOBBY_WAKE_MAX_ATTEMPTS = 3
 PAGES = (
     "Main", "ShopUpgradePopup", "UpgradePanel", "Storage",
     "ChallengeFailure", "ChallengeSuccess", "ChallengeConfirm",
@@ -68,6 +71,8 @@ class ArtenaForgeRunner:
         self.last_network_probe = float("-inf")
         self.lobby_snapshot = None
         self.lobby_verify_at = float("-inf")
+        self.lobby_wake_attempts = 0
+        self.lobby_wake_at = self.last_page_at + LOBBY_WAKE_INTERVAL
         self.task_due_at = float("-inf")
         self.fever_due_at = float("-inf")
         self.force_sale = False
@@ -352,6 +357,8 @@ class ArtenaForgeRunner:
         self._clear_bag_cache()
         self.want_sale = self.inspect_challenge = self.challenge_authorized = False
         self.last_page_at = self.clock()
+        self.lobby_wake_attempts = 0
+        self.lobby_wake_at = self.last_page_at + LOBBY_WAKE_INTERVAL
 
     def _tick(self, frame):
         if frame.blocked:
@@ -381,9 +388,23 @@ class ArtenaForgeRunner:
                     f"未识别到铁匠铺页面或大厅入口（上次页面={self.last_page or '无'}，"
                     f"等待={now - self.last_page_at:.1f}s，当前帧={'有图' if frame.image is not None else '无图'}）"
                 )
+            if (
+                self.last_page is None
+                and self.pending is None
+                and frame.image is not None
+                and self.lobby_wake_attempts < LOBBY_WAKE_MAX_ATTEMPTS
+                and now >= self.lobby_wake_at
+                and not self.screen.visible(frame, "HomeFlag")
+            ):
+                self.lobby_wake_attempts += 1
+                self.lobby_wake_at = now + LOBBY_WAKE_INTERVAL
+                self.lobby_verify_at = float("-inf")
+                self.screen.click_at(frame, *LOBBY_WAKE_TARGET)
+                return 0.5
             return FAST_POLL
 
         self.lobby_snapshot = None
+        self.lobby_wake_attempts = 0
         self.last_page = page
         self.last_page_at = frame.captured_at
         if self.pending and not self._transition_complete(frame, page):

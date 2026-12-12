@@ -461,6 +461,30 @@ class RealFrameRegressionTests(unittest.TestCase):
                     score, threshold = _template_match_score(_load_fixture(fn), cfg)
                     self.assertLess(score, threshold)
 
+    def test_auto_story_era6_episode_header_and_stage_state(self):
+        cfg = _load_pipeline("auto_story.json")
+        header = cfg["OCR_AutoStoryEpisodeHeader"]["recognition"]["param"]
+        x, y, w, h = header["roi"]
+        # 左上标题 ROI 需覆盖「第6时代Episode」(约 x=96..370) 及更长前缀章节标题
+        self.assertLessEqual(x, 80)
+        self.assertGreaterEqual(x + w, 580)
+        self.assertLessEqual(y, 15)
+        self.assertGreaterEqual(y + h, 85)
+
+        patterns = header["expected"]
+        if isinstance(patterns, str):
+            patterns = [patterns]
+        for title in ("Episode 1", "Episode 5", "第6时代Episode", "后记 Episode"):
+            self.assertTrue(any(re.search(p, title) for p in patterns), f"应匹配标题: {title}")
+        for non_title in ("冒险", "大厅", "竞技场", "战斗准备"):
+            self.assertFalse(any(re.search(p, non_title) for p in patterns), f"不应误匹配: {non_title}")
+
+        # 真机样本：第6时代 Episode 第1关未通关且已解锁，模板识别不应误判已通关或锁定
+        era6_img = _load_fixture("auto_story_era6_episode.jpg")
+        for node_name in ("Find_AutoStoryStageCleared", "Find_AutoStoryStageLocked"):
+            score, threshold = _template_match_score(era6_img, cfg[node_name])
+            self.assertLess(score, threshold, f"{node_name} 不应在第6时代未通关已解锁关卡误命中")
+
 
 if __name__ == "__main__":
     unittest.main()
