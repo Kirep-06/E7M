@@ -2,7 +2,7 @@
     // 迷宫商店：先验证大厅到迷宫列表的导航，再接入购买流程。
     "LabyrinthShop": {
         "action": "DoNothing",
-        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "LabyrinthSelectRegion", "LabyrinthOpenCastle", "LabyrinthOpenCard", "LabyrinthOpenBattle"],
+        "next": ["[JumpBack]NetWaitBanner", "[JumpBack]NetHandlePopup", "LabyrinthSelectRegion", "LabyrinthOpenCastle", "LabyrinthOpenCard", "LabyrinthOpenBattle", "[JumpBack]WakeHiddenLobbyUI"],
         "timeout": 8000,
         "on_error": ["LabyrinthShopNavError"]
     },

@@ -16,7 +16,8 @@
             "CheckArenaHome",
             "[JumpBack]NetWaitBanner",
             "[JumpBack]NetHandlePopup",
-            "NetRecoverArenaTitle"
+            "NetRecoverArenaTitle",
+            "[JumpBack]WakeHiddenLobbyUI"
         ],
         "timeout": 10000,
         "on_error": ["ArenaNavError"]
