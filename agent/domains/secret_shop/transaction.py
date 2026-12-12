@@ -116,8 +116,7 @@ class _ShopTransactions:
                 if screen.visible(fresh, _BUY_CONFIRM) or screen.visible(fresh, _REFRESH_DETAILS):
                     return None
             if kind is None:
-                box = self._shop_button(screen, state, fresh)
-                return box if box is not None and self._stones(context, fresh.image) == state.stones else None
+                return self._shop_button(screen, state, fresh)
             if not self._shop_button(screen, state, fresh):
                 return None
             self._sync_gold(screen, state, fresh)
@@ -219,7 +218,7 @@ class _ShopTransactions:
         )
         raise _ShopStop("点击后未出现可核验的确认弹窗")
 
-    def _buy_row(self, screen, state, frame, kind, cy, *, verify_price=True):
+    def _buy_row(self, screen, state, frame, kind, cy, *, verify_price=False):
         context = screen.context
         candidates = [(cx, y) for (_, y), cx in self._targets(context, frame.image, (kind,)).items()]
         matches = [(cx, y) for cx, y in candidates if abs(y - cy) <= 20]
@@ -245,8 +244,6 @@ class _ShopTransactions:
             return None
         px, py, w, h = match.box
         if not self._has_gold_icon(context, frame.image, (1420 + px, top + py, w, h)):
-            return None
-        if state.reserve and (balance is None or balance - price < state.reserve):
             return None
         return x, tap_y
 
@@ -394,9 +391,8 @@ class _ShopTransactions:
                     f"before={before} gold={state.gold}"
                 )
                 self._resolve(state, OperationStatus.UNCERTAIN, f"{name}购买结果无法确认")
-            self._sync_gold(screen, state, recovered, force=state.gold_seq == seq)
             last = self._scroll(screen, state, recovered, to_bottom=True) if reentered and bottom else recovered
-            self._sync_gold(screen, state, last)
+            self._sync_gold(screen, state, last, force=state.gold_seq == seq)
             rows = list(self._targets(context, last.image, (kind,)))
             sold = self._sold(context, last.image, rows[0][1], reconcile=True) if len(rows) == 1 else None
             if sold:
@@ -405,7 +401,7 @@ class _ShopTransactions:
                 reason = "重新定位的商品行已售罄"
             elif before is not None and state.gold == before - price:
                 reason = f"金币由 {before} 扣至 {state.gold}"
-            elif sold is False and before is not None and state.gold == before:
+            elif sold is False and (before is None or state.gold in (None, before)):
                 self._resolve(state, OperationStatus.NOT_EXECUTED, "商品未售罄且金币未变")
                 state.unexecuted_buys += 1
                 if state.unexecuted_buys >= _MAX_UNEXECUTED_BUYS:

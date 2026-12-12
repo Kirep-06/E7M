@@ -79,7 +79,7 @@ class _ShopRefresh:
                 continue
             if jumped:
                 return self._refresh_paid(state, last, "货架刷新跳变后已停稳"), last
-            if now - clear_since >= 1.5 and now - last_balance_check >= 0.5:
+            if before is not None and now - clear_since >= 1.5 and now - last_balance_check >= 0.5:
                 last_balance_check = now
                 if self._stones(screen.context, last.image) == before - _STONE_COST:
                     return self._refresh_paid(state, last, "天空石已扣 3"), last
@@ -113,7 +113,7 @@ class _ShopRefresh:
             clear_last = last is not None and not last.blocked and self._shop_clear(screen, state, last)
             confirm_last = last is not None and screen.visible(last, _REFRESH_CONFIRM)
             stones_last = None
-            if (clear_last and not confirm_last
+            if (before is not None and clear_last and not confirm_last
                     and shelf.still and shelf.last_light >= shelf.light * 0.65):
                 stones_last = self._stones(screen.context, last.image)
                 if stones_last == before - _STONE_COST:
@@ -131,7 +131,9 @@ class _ShopRefresh:
 
     def _refresh_paid(self, state, frame, reason):
         if state.pending is not None:
-            state.stones = state.pending.baseline["stones"] - _STONE_COST
+            before = state.pending.baseline.get("stones")
+            if before is not None:
+                state.stones = before - _STONE_COST
             state.refreshes += 1
             self._resolve(state, OperationStatus.CONFIRMED, reason)
             state.net.mark_progress()
@@ -173,21 +175,22 @@ class _ShopRefresh:
                 self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对无遮挡货架")
             self._sync_gold(screen, state, last)
             stable, jumped = shelf.observe(last.image)
-            balance = self._stones(screen.context, last.image)
-            if balance == before - _STONE_COST:
+            changed_shelf = stable and min(_delta(old_top, shelf.previous), _delta(old_bottom, shelf.previous)) >= 4.0
+            balance = self._stones(screen.context, last.image) if before is not None else None
+            if before is not None and balance == before - _STONE_COST:
                 self._refresh_paid(state, last, "恢复后天空石已扣 3")
                 if stable:
                     return last, True
                 return self._settle_paid_refresh(screen, state, shelf)
-            if balance is None and jumped:
-                return self._refresh_paid(state, last, "恢复后货架刷新跳变且已停稳")
-            if balance != before:
+            if jumped or changed_shelf:
+                return self._refresh_paid(state, last, "恢复后货架刷新变化且已停稳")
+            if before is not None and balance is not None and balance != before:
                 self._resolve(state, OperationStatus.UNCERTAIN, f"恢复后无法核对天空石余额 {balance}")
             consistent = consistent and _delta(expected, shelf.previous) <= 2.5
             relogin = state.net.budget.relogin_seq > state.pending.baseline["relogin_seq"]
             if consistent and stable and (relogin or last.captured_at - screen.paused - start >= 10.0):
                 reason = "标题页重登后" if relogin else "无遮挡有效观察满 10 秒后"
-                self._resolve(state, OperationStatus.NOT_EXECUTED, reason + "天空石及货架均与基线一致")
+                self._resolve(state, OperationStatus.NOT_EXECUTED, reason + "货架与基线一致")
                 return last, False
         if not consistent:
             self._resolve(state, OperationStatus.UNCERTAIN, "恢复后无法核对货架，余额未变且货架不一致")
@@ -203,8 +206,8 @@ class _ShopRefresh:
         if state.stones is None or state.stones < _STONE_COST:
             state.stones = self._stones(context, frame.image)
         before = state.stones
-        if before is None or before < _STONE_COST:
-            raise _ShopStop("天空石余额不可读或不足 3")
+        if before is not None and before < _STONE_COST:
+            raise _ShopStop("天空石余额不足 3")
         old_top = _shelf(top.image)
         top_light = _buy_panel(top.image)
         for attempt in range(2):

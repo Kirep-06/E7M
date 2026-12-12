@@ -27,10 +27,6 @@ class _ShopStop(RuntimeError):
     pass
 
 
-class _ReserveReached(_ShopStop):
-    pass
-
-
 class _GoldShortage(_ShopStop):
     def __init__(self, balance, kind):
         _, name, price, _ = _KINDS[kind]
@@ -40,7 +36,6 @@ class _GoldShortage(_ShopStop):
 @dataclass
 class _Run:
     targets: tuple[str, ...]
-    reserve: int = 0
     offset_x: int = 800
     offset_y: int = 30
     net: _NetGuard = field(default_factory=_NetGuard)
