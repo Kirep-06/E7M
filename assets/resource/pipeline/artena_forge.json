@@ -30,6 +30,42 @@
         },
         "action": "DoNothing"
     },
+    // 大厅底栏透出背景，低分铁砧只用于定位，不能单独触发点击。
+    "Find_ArtenaLobbyCandidate": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["artena_forge/lobby_anvil.png", "artena_forge/lobby_anvil_cn.png"],
+                "roi": [680, 925, 860, 90],
+                "threshold": 0.58
+            }
+        },
+        "action": "DoNothing"
+    },
+    "Find_ArtenaLobbyVerified": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "Find_HomeBright",
+                    "Find_ArtenaLobbyCandidate",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "Find_ArtenaLobbyCandidate",
+                                "roi_offset": [-49, 53, 84, -3],
+                                "expected": ["阿蒂娜", "匠之路"],
+                                "threshold": 0.8
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
+            }
+        },
+        "action": "DoNothing"
+    },
     // 主界面用升级圆钮作锚点，同帧检查亮度，避免穿透暗罩。
     "Find_ArtenaMainShape": {
         "recognition": {
