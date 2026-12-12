@@ -485,6 +485,34 @@ class RealFrameRegressionTests(unittest.TestCase):
             score, threshold = _template_match_score(era6_img, cfg[node_name])
             self.assertLess(score, threshold, f"{node_name} 不应在第6时代未通关已解锁关卡误命中")
 
+    def test_newbie_checkin_popup_roi_and_expected(self):
+        startup = _load_pipeline("startup.json")
+        btn_roi = startup["OCR_CheckinConfirmBtn"]["recognition"]["param"]["roi"]
+        title_param = startup["OCR_CheckinTitle"]["recognition"]["param"]
+        title_roi = title_param["roi"]
+
+        # 确认按钮 ROI 需同时覆盖萌新签到(y=921..968)与普通签到(y=972..1016)
+        self.assertLessEqual(btn_roi[0], 1500)
+        self.assertGreaterEqual(btn_roi[0] + btn_roi[2], 1645)
+        self.assertLessEqual(btn_roi[1], 915)
+        self.assertGreaterEqual(btn_roi[1] + btn_roi[3], 1020)
+
+        # 标题 ROI 需覆盖左上角「萌新玩家签到活动」(x=165..530, y=69..120)
+        self.assertLessEqual(title_roi[0], 160)
+        self.assertGreaterEqual(title_roi[0] + title_roi[2], 900)
+        self.assertLessEqual(title_roi[1], 65)
+        self.assertGreaterEqual(title_roi[1] + title_roi[3], 125)
+
+        patterns = title_param["expected"]
+        for title in ("梅露铃的签到奖励", "萌新玩家签到活动", "回归玩家签到活动"):
+            self.assertTrue(any(re.search(p, title) for p in patterns), f"应匹配签到标题: {title}")
+        for non_title in ("活动公告", "最新消息", "奖励发放"):
+            self.assertFalse(any(re.search(p, non_title) for p in patterns), f"不应误匹配: {non_title}")
+
+        # 确认真机样本已入库且尺寸为 1920x1080
+        newbie_img = _load_fixture("startup_newbie_checkin.jpg")
+        self.assertEqual(newbie_img.shape[:2], (1080, 1920))
+
 
 if __name__ == "__main__":
     unittest.main()
