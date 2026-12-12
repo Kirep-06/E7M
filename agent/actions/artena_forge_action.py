@@ -65,6 +65,7 @@ class ArtenaForgeRunner:
         self.pending = None
         self.last_page_at = clock()
         self.last_network_probe = float("-inf")
+        self.lobby_verify_at = float("-inf")
         self.task_due_at = float("-inf")
         self.fever_due_at = float("-inf")
         self.force_sale = False
@@ -86,10 +87,16 @@ class ArtenaForgeRunner:
 
     def _page(self, frame):
         order = PAGES
-        if self.last_page and self.last_page not in ("Main", "ShopUpgradePopup"):
+        if self.last_page and self.last_page not in ("Main", "ShopUpgradePopup", "LobbyVerified"):
             priority = ("ShopUpgradePopup", self.last_page)
             order = priority + tuple(name for name in PAGES if name not in priority)
-        return next((name for name in order if self._visible(frame, name)), None)
+        page = next((name for name in order if self._visible(frame, name)), None)
+        # 仅首次进入或网络回厅后复核低分图标，转场中不再跑文字识别。
+        if page is None and self.last_page is None and frame.captured_at >= self.lobby_verify_at:
+            self.lobby_verify_at = frame.captured_at + 2.0
+            if self._visible(frame, "LobbyVerified"):
+                return "LobbyVerified"
+        return page
 
     def _tap(self, frame, target, operation, pages, *, settle=0.3, timeout=8.0, retry=0):
         self.screen.click_at(frame, *target)
@@ -321,8 +328,8 @@ class ArtenaForgeRunner:
             return self._tap(frame, (960, 773), "确认挑战成功", ("Main", "ShopUpgradePopup"), retry=2)
         if page == "ChallengeBattle":
             return BATTLE_POLL
-        if page == "LobbyAnvil":
-            box = self.screen.find_box(frame, "Find_ArtenaLobbyAnvil")
+        if page in ("LobbyAnvil", "LobbyVerified"):
+            box = self.screen.find_box(frame, "Find_Artena" + page)
             if box is not None:
                 x, y, w, h = box
                 return self._tap(frame, (x + w // 2, y + h // 2), "进入铁匠铺", PAGES[:-1], timeout=15.0)
@@ -335,6 +342,7 @@ class ArtenaForgeRunner:
             raise RuntimeError("网络恢复后已回到大厅，无法确认上次出售或升级结果")
         self.pending = None
         self.last_page = None
+        self.lobby_verify_at = float("-inf")
         self._clear_bag_cache()
         self.want_sale = self.inspect_challenge = self.challenge_authorized = False
         self.last_page_at = self.clock()
@@ -360,7 +368,10 @@ class ArtenaForgeRunner:
             if self.pending:
                 self._transition_complete(frame, None)
             if now - self.last_page_at >= 15.0:
-                raise RuntimeError("未识别到铁匠铺页面或大厅入口")
+                raise RuntimeError(
+                    f"未识别到铁匠铺页面或大厅入口（上次页面={self.last_page or '无'}，"
+                    f"等待={now - self.last_page_at:.1f}s，当前帧={'有图' if frame.image is not None else '无图'}）"
+                )
             return FAST_POLL
 
         self.last_page = page

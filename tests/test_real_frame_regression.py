@@ -118,6 +118,7 @@ class RealFrameRegressionTests(unittest.TestCase):
         pages = {
             "lobby": "LobbyAnvil",
             "cn_lobby": "LobbyAnvil",
+            "bili_background": None,
             "main_ready": "Main",
             "main_upgrade": "Main",
             "shop_upgrade_popup": "ShopUpgradePopup",
@@ -136,6 +137,28 @@ class RealFrameRegressionTests(unittest.TestCase):
                 actual = [page for page in PAGES if _artena_match(img, pipeline, page)]
                 self.assertEqual(actual, [] if expected is None else [expected])
                 self.assertEqual(_artena_match(img, pipeline, "StorageSell"), frame == "storage")
+
+    def test_artena_lobby_candidate_and_label_position(self):
+        pipeline = _load_pipeline("artena_forge.json")
+        verify = pipeline["Find_ArtenaLobbyVerified"]["recognition"]["param"]
+        checks = verify["all_of"]
+        self.assertEqual(checks[:2], ["Find_HomeBright", "Find_ArtenaLobbyCandidate"])
+        self.assertEqual(checks[verify["box_index"]], "Find_ArtenaLobbyCandidate")
+        label = checks[-1]["recognition"]
+        self.assertEqual(label["type"], "OCR")
+        self.assertEqual(label["param"]["roi"], "Find_ArtenaLobbyCandidate")
+        candidate = pipeline["Find_ArtenaLobbyCandidate"]
+        for name, center in (("artena_lobby", 1211), ("artena_cn_lobby", 1079)):
+            with self.subTest(name=name):
+                img = _load_fixture(name + ".jpg")
+                score, threshold, box = _template_match_score(img, candidate, with_box=True)
+                self.assertGreaterEqual(score, threshold)
+                x, y, w, h = [a + b for a, b in zip(box, label["param"]["roi_offset"])]
+                self.assertTrue(x <= center - 60 and x + w >= center + 60)
+                self.assertTrue(y <= 994 and y + h >= 1045)
+        for name in ("artena_bili_background", "arena_home_clean", "exit_game_popup"):
+            with self.subTest(name=name):
+                self.assertFalse(_artena_match(_load_fixture(name + ".jpg"), pipeline, "LobbyCandidate"))
 
     def test_artena_main_badges_task_edge_and_fever_variants(self):
         pipeline = _load_pipeline("artena_forge.json")

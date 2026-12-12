@@ -113,6 +113,24 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         self.tick("Main", "FeverReady", count="2/18", after=2)
         self.tick("Main", "FeverFlames", count="3/18")
         self.assert_clicks((1219, 969), (1547, 980))
+        self.assertNotIn("Find_ArtenaLobbyVerified", [c.args[0] for c in self.context.run_recognition.call_args_list])
+
+    def test_lobby_verification_is_throttled_and_never_reclicks_during_entry(self):
+        self.tick("LobbyCandidate")
+        self.tick("LobbyVerified", after=0.5)
+        self.assert_clicks()
+        self.tick("LobbyVerified", after=1.5)
+        self.tick("LobbyVerified", after=2.1)
+        self.tick("Main", count="2/18")
+        self.assert_clicks((1219, 969))
+        nodes = [c.args[0] for c in self.context.run_recognition.call_args_list]
+        self.assertEqual(nodes.count("Find_ArtenaLobbyVerified"), 2)
+
+    def test_recovery_allows_immediate_lobby_verification(self):
+        self.tick()
+        self.runner._returned_home()
+        self.tick("LobbyVerified")
+        self.assert_clicks((1219, 969))
 
     def test_active_fever_is_skipped_and_normal_full_badge_bypasses_ocr(self):
         self.tick("Main", "FeverReady", "FeverFlames", "BagFull", "MainUpgrade")
