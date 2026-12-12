@@ -284,7 +284,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
                         if action is None:
                             if visible("HomeFlag"):
                                 anchor = RecoveryStatus.RETURNED_HOME
-                            elif (visible("Find_StartupLobbyUncovered")
+                            elif (not visible("WaitAnnouncement")
                                   and (visible("Find_NetAgreement") or visible("OCR_NetTitleTapToStart"))):
                                 action, box = "title", (960, 540, 0, 0)
                     elif active:
@@ -523,7 +523,9 @@ class _NetGuard:
             for delay in delays:
                 if delay > 0 and not self._wait_restart(context, self.clock() + delay):
                     return RecoveryStatus.STOPPED
-                self._post_app(start, package, "启动")
+                ctrl = getattr(context.tasker, "controller", None)
+                start_op = getattr(ctrl, "post_start_app", None)
+                self._post_app(start_op, package, "启动")
                 image, business = self._observe_warm_start(context, expected_node)
                 if context.tasker.stopping:
                     return RecoveryStatus.STOPPED
@@ -531,10 +533,12 @@ class _NetGuard:
                     result = RecoveryResult(RecoveryStatus.RECOVERED_IN_PLACE, True, "restart", 0)
                 else:
                     if image is None:
-                        self._post_app(getattr(controller, "post_stop_app", None), package, "停止")
+                        ctrl = getattr(context.tasker, "controller", None)
+                        self._post_app(getattr(ctrl, "post_stop_app", None), package, "停止")
                         if not self._wait_restart(context, self.clock() + self._cold_start_delay):
                             return RecoveryStatus.STOPPED
-                        self._post_app(start, package, "启动")
+                        ctrl = getattr(context.tasker, "controller", None)
+                        self._post_app(getattr(ctrl, "post_start_app", None), package, "启动")
                         self.recovery_input = _RecoveryInput()
                     result = recover_episode(context, image, detector=self.detector, clock=self.clock,
                                              full_body=True, retry_kind="title", guard=self, capture=_restart_frame)
