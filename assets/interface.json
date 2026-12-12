@@ -60,7 +60,7 @@
             "option": [
                 "秘密商店刷新次数",
                 "85级红装是否停止",
-                "只买神秘"
+                "购买商品"
             ]
         },
         {
@@ -170,6 +170,9 @@
                 }
             ],
             "pipeline_override": {
+                "SecretShopPurchaseSelectionConfig": {
+                    "attach": {"use_purchase_selection": true}
+                },
                 "SecretShopRun": {
                     "action": {
                         "type": "Custom",
@@ -187,7 +190,7 @@
             "type": "switch",
             "label": "85级红装是否停止",
             "description": "开启时遇到 85 级传说红装自动停刷并留在商店；关闭时直接忽略红装继续刷新",
-            "default_case": "Yes",
+            "default_case": "No",
             "cases": [
                 {
                     "name": "Yes",
@@ -213,31 +216,33 @@
                 }
             ]
         },
-        "只买神秘": {
-            "type": "switch",
-            "label": "只买神秘",
-            "description": "开启后只购买神秘奖牌，关闭时购买圣约书签和神秘奖牌",
-            "default_case": "No",
+        "购买商品": {
+            "type": "checkbox",
+            "label": "购买商品",
+            "description": "可多选，未选择任何商品时直接结束",
+            "default_case": ["圣约书签", "神秘奖牌", "友情点数"],
             "cases": [
                 {
-                    "name": "Yes",
-                    "label": "开启（只买神秘奖牌）",
+                    "name": "圣约书签",
                     "pipeline_override": {
-                        "SecretShopPurchaseModeConfig": {
-                            "attach": {
-                                "mystic_only": true
-                            }
+                        "SecretShopCovenantConfig": {
+                            "attach": {"buy_covenant": true}
                         }
                     }
                 },
                 {
-                    "name": "No",
-                    "label": "关闭（两种都买）",
+                    "name": "神秘奖牌",
                     "pipeline_override": {
-                        "SecretShopPurchaseModeConfig": {
-                            "attach": {
-                                "mystic_only": false
-                            }
+                        "SecretShopMysticConfig": {
+                            "attach": {"buy_mystic": true}
+                        }
+                    }
+                },
+                {
+                    "name": "友情点数",
+                    "pipeline_override": {
+                        "SecretShopFriendshipConfig": {
+                            "attach": {"buy_friendship": true}
                         }
                     }
                 }

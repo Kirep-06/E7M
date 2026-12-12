@@ -16,7 +16,7 @@ from agent.actions.artena_forge_action import CARD_COUNT, CARD_PITCH, CARD_ROI, 
 from agent.core import failure_snapshot, network_recovery
 from agent.core.weak_net import Frame, RecoveryStatus
 from agent.domains.secret_shop.refresh import _RefreshShelf
-from agent.domains.secret_shop.shelf import _buy_panel, _shelf
+from agent.domains.secret_shop.shelf import _ICON_STRIP, _buy_panel, _shelf
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -324,6 +324,32 @@ class RealFrameRegressionTests(unittest.TestCase):
         self.assertGreaterEqual(score_arena, thr_arena)
         score_arena_prep, _ = _template_match_score(prep, arena_cfg["Find_ArenaIcon"])
         self.assertLess(score_arena_prep, thr_arena)
+
+    def test_secret_shop_friendship_matches_two_shelf_rows_without_cross_hit(self):
+        config = _load_pipeline("secret_shop.json")
+        cfg = config["Find_ShopFriendship"]
+        shop = _load_fixture("secret_shop_friendship.jpg")
+        sparse_shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        for screen, expected_y in ((shop, 208), (sparse_shop, 426)):
+            score, threshold, box = _template_match_score(screen[_ICON_STRIP], cfg, with_box=True)
+            self.assertGreaterEqual(score, threshold)
+            x, y, w, h = box
+            self.assertAlmostEqual(x + w // 2 + _ICON_STRIP[1].start, 901, delta=3)
+            self.assertAlmostEqual(y + h // 2 + _ICON_STRIP[0].start, expected_y, delta=3)
+
+        negatives = {
+            "equipment": shop[300:1065, 810:995],
+            "heroes_and_equipment": sparse_shop[510:1065, 810:995],
+            "lobby": _load_fixture("arena_home_clean.jpg")[_ICON_STRIP],
+        }
+        for name, strip in negatives.items():
+            with self.subTest(name=name):
+                score, threshold = _template_match_score(strip, cfg)
+                self.assertLess(score, threshold)
+        for node in ("Find_ShopCovenant", "Find_ShopMystic"):
+            with self.subTest(node=node):
+                score, threshold = _template_match_score(shop[_ICON_STRIP], config[node])
+                self.assertLess(score, threshold)
 
     def test_startup_compact_announcement_close_requires_title_and_targets_cross(self):
         startup = _load_pipeline("startup.json")

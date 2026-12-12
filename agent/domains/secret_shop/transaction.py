@@ -65,7 +65,7 @@ class _ShopTransactions:
                 raise _ShopStop("手动停止")
             result = screen.recognize(frame, node)
             if result and result.hit:
-                return not self._conflicting_text(result, r"金币|购买|圣约书签|誓约书签|神秘奖牌|神秘书签|网络|连接|重试")
+                return not self._conflicting_text(result, r"金币|购买|圣约书签|誓约书签|神秘奖牌|神秘书签|友情点|网络|连接|重试")
         return False
 
     @staticmethod
@@ -73,13 +73,17 @@ class _ShopTransactions:
         node = "OCR_ShopBuyDetails"
         if strict:
             result = context.run_recognition(node, image, {node: {"recognition": {"param": {
-                "expected": r"圣约书签|誓约书签|神秘奖牌|神秘书签|\d{1,3}(?:[,，.\s]?\d{3})+|金币|天空石|生命之叶|友情点|征服点",
+                "expected": r"圣约书签|誓约书签|神秘奖牌|神秘书签|友情点数|\d{1,3}(?:[,，.\s]?\d{3})+|金币|天空石|生命之叶|友情点|征服点",
             }}}})
         else:
             result = context.run_recognition(node, image)
         if result is None or not result.hit:
             return False
-        if _ShopTransactions._conflicting_text(result, r"天空石|生命之叶|友情点|征服点|刷新|更新|网络|连接|重试"):
+        # 友情点数是该商品的名称，仍须拒绝其他货币与非购买弹窗。
+        friendship_currency = r"友情点(?!数)" if kind == "friendship" else "友情点"
+        if _ShopTransactions._conflicting_text(
+            result, rf"天空石|生命之叶|{friendship_currency}|征服点|刷新|更新|网络|连接|重试"
+        ):
             return False
         _, _, price, _ = _KINDS[kind]
         details = []
