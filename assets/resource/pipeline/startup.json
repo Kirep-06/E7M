@@ -475,9 +475,40 @@
             "[JumpBack]CloseWebBannerPopup",
             "ConfirmHomeSettled",
             "RetryStartTitle",
-            "RetryAgreement"
+            "RetryAgreement",
+            "[JumpBack]WakeHiddenLobbyUI_Startup"
         ],
         "on_error": ["StartupHomeFailed"]
+    },
+
+    // 兜底唤醒因观赏模式或无操作自动隐藏的大厅 UI：挂在入口节点 next 末尾（最低优先级），正常大厅下零开销，未命中时按间隔轻触顶部安全空白区，最多重试 3 次。
+    "WakeHiddenLobbyUI": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [960, 120, 1, 1]
+            }
+        },
+        "pre_delay": 1500,
+        "post_delay": 800,
+        "max_hit": 3
+    },
+    "WakeHiddenLobbyUI_Startup": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [960, 120, 1, 1]
+            }
+        },
+        "pre_delay": 2500,
+        "post_delay": 1000,
+        "max_hit": 5
     },
 
     // 首次见到大厅后短暂复核（兜底进厅后延迟弹出的增益/签到/友情点弹窗），二次确认无遮挡才收尾。
