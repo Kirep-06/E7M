@@ -90,3 +90,26 @@ class AndroidPackagingTests(unittest.TestCase):
                 verify_apk_archive(apk, None)
                 with self.assertRaises(ValueError):
                     verify_apk_archive(apk, None, arm)
+
+    def test_update_config_dex_check(self):
+        apk_ok = self.root / "ok.apk"
+        with ZipFile(apk_ok, "w") as archive:
+            archive.writestr("AndroidManifest.xml", b"")
+            archive.writestr("classes.dex", b"https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_android")
+            archive.writestr("assets/interface.json", b"{}")
+            archive.writestr("assets/agent/main.py", b"")
+            archive.writestr("lib/arm64-v8a/libmaa.so", b"arm64-v8a")
+        verify_apk_archive(apk_ok, None, check_update_config=True)
+
+        apk_bad = self.root / "bad.apk"
+        with ZipFile(apk_bad, "w") as archive:
+            archive.writestr("AndroidManifest.xml", b"")
+            archive.writestr(
+                "classes.dex",
+                b"https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_android https://mirrorchyan.com/?source=MaaFwApp",
+            )
+            archive.writestr("assets/interface.json", b"{}")
+            archive.writestr("assets/agent/main.py", b"")
+            archive.writestr("lib/arm64-v8a/libmaa.so", b"arm64-v8a")
+        with self.assertRaisesRegex(ValueError, "legacy update URL"):
+            verify_apk_archive(apk_bad, None, check_update_config=True)

@@ -6,7 +6,7 @@
 
 ## 1. 安装软件与启动 Shizuku
 
-1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载，通过此链接开通 CDK 可支持作者持续维护）下载并安装 `E7M-android-v*.apk`，同时安装 **最新版 Shizuku**（已装可跳过）：
+1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_doc_android)（高速下载，通过此链接开通 CDK 可支持作者持续维护）下载并安装 `E7M-android-v*.apk`，同时安装 **最新版 Shizuku**（已装可跳过）：
    - **Shizuku 下载**：[官方下载页](https://shizuku.rikka.app/zh-hans/download/) · [官方 GitHub Releases](https://github.com/RikkaApps/Shizuku/releases)（下载 `.apk` 安装）
    - **Android 15/16 若官方版启动超时**：改用社区兼容版 [thedjchi/Shizuku Releases](https://github.com/thedjchi/Shizuku/releases)
 

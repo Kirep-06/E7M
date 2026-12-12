@@ -10,6 +10,11 @@ import zipfile
 
 
 REQUIRED_ABIS = ("arm64-v8a",)
+EXPECTED_UPDATE_URL = b"https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_android"
+LEGACY_UPDATE_URLS = (
+    b"https://mirrorchyan.com/?source=MaaFwApp",
+    b"https://mirrorchyan.com?rid=MFAAvalonia",
+)
 FATAL_LOGCAT_MARKERS = ("FATAL EXCEPTION", "Permission Denial", "UnsatisfiedLinkError")
 LEGACY_STORAGE_TRUE_RE = re.compile(
     r"requestLegacyExternalStorage[^=\n]*=(?:\(type\s+0x[0-9a-fA-F]+\))?(0xffffffff|0x1|true)\b",
@@ -27,7 +32,12 @@ def verify_agent_archive(archive: zipfile.ZipFile, expected: set[str]) -> None:
             raise ValueError(f"{bundle} Agent ABIs {sorted(abis)}, expected {sorted(expected)}")
 
 
-def verify_apk_archive(apk_path: Path, aapt2: str | None, exact_abis: set[str] | None = None) -> None:
+def verify_apk_archive(
+    apk_path: Path,
+    aapt2: str | None,
+    exact_abis: set[str] | None = None,
+    check_update_config: bool = False,
+) -> None:
     if not apk_path.is_file():
         raise FileNotFoundError(f"APK not found: {apk_path}")
 
@@ -40,6 +50,16 @@ def verify_apk_archive(apk_path: Path, aapt2: str | None, exact_abis: set[str] |
         if "assets/pi.zip" in names:
             with zipfile.ZipFile(io.BytesIO(archive.read("assets/pi.zip"))) as pi_archive:
                 pi_names = pi_archive.namelist()
+        dex_entries = [name for name in names if name.startswith("classes") and name.endswith(".dex")]
+        if check_update_config:
+            dex_blobs = [archive.read(name) for name in dex_entries]
+            if not any(EXPECTED_UPDATE_URL in blob for blob in dex_blobs):
+                raise ValueError(f"{apk_path.name} DEX is missing expected update URL")
+            for legacy in LEGACY_UPDATE_URLS:
+                if any(legacy in blob for blob in dex_blobs):
+                    raise ValueError(
+                        f"{apk_path.name} DEX still contains legacy update URL: {legacy.decode()}"
+                    )
 
     if "AndroidManifest.xml" not in names:
         raise ValueError(f"{apk_path.name} is missing AndroidManifest.xml")
@@ -135,10 +155,20 @@ def main() -> None:
     parser.add_argument("--package-name", default="com.aliothmoon.maafw", help="Android package name for ADB smoke")
     parser.add_argument("--wait-seconds", type=int, default=5, help="seconds to wait before checking process survival")
     parser.add_argument("--exact-abis", action="append", metavar="ABI", help="exact native ABI set (repeatable)")
+    parser.add_argument(
+        "--check-update-config",
+        action="store_true",
+        help="verify DEX contains expected E7M update URL and no legacy link",
+    )
     args = parser.parse_args()
 
     for apk in args.apks:
-        verify_apk_archive(apk, args.aapt2, set(args.exact_abis) if args.exact_abis else None)
+        verify_apk_archive(
+            apk,
+            args.aapt2,
+            set(args.exact_abis) if args.exact_abis else None,
+            check_update_config=args.check_update_config,
+        )
         if args.adb_serial:
             run_adb_smoke(apk, args.adb, args.adb_serial, args.package_name, args.wait_seconds)
 

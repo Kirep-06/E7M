@@ -1,3 +1,15 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/constant/MiscConstants.kt b/app/src/main/java/com/aliothmoon/maafw/constant/MiscConstants.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/constant/MiscConstants.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/constant/MiscConstants.kt
+@@ -2,7 +2,7 @@
+ 
+ object MiscConstants {
+     /** 应用身份标识，只给 MirrorChyan 的 user_agent query 识别接入应用用 */
+-    const val UA = "MaaFwApp"
++    const val UA = "E7M"
+ 
+     /** 非 MirrorChyan 的请求不暴露应用身份，统一伪装成常见移动端浏览器 */
+     const val BROWSER_UA =
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt
@@ -6,7 +18,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/UpdateSection.kt b/a
  
  /** source 让 MirrorChyan 认出访问来自本应用 */
 -private const val MIRRORCHYAN_SITE = "https://mirrorchyan.com/?source=MaaFwApp"
-+private const val MIRRORCHYAN_SITE = "https://mirrorchyan.com/zh/projects?rid=E7M"
++private const val MIRRORCHYAN_SITE = "https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_android"
  
  /** 概览行左侧标签；不用 MaaFieldLabel（组标题档），颜色跟 MaaInfoRow 的 onSurface 一致 */
  @Composable

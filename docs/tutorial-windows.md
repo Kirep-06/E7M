@@ -28,7 +28,7 @@
 
 ## 2. 下载与运行
 
-1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M)（高速下载，通过此链接开通 CDK 可支持作者持续维护）下载 `E7M-Portable-Windows_x64-v*.zip` 并解压（建议纯英文路径）
+1. 前往 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_doc_win)（高速下载，通过此链接开通 CDK 可支持作者持续维护）下载 `E7M-Portable-Windows_x64-v*.zip` 并解压（建议纯英文路径）
 
    <img alt="解压压缩包" src="./tutorial/images/pc-05-extract-zip.png" width="640" />
 
