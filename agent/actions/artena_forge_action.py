@@ -9,6 +9,7 @@ from maa.custom_action import CustomAction
 
 from agent.core.agent_common import _ControllerActionFailed, parse_strict_param
 from agent.core.config import int_param, merge_config_attach
+from agent.core.failure_snapshot import save_entry_miss
 from agent.core.network_recovery import _NeedReenterHome, _NetRecoveryFailed
 from agent.core.weak_net import FrameSession, FrameView, RecoveryStatus, wait_until
 
@@ -65,6 +66,7 @@ class ArtenaForgeRunner:
         self.pending = None
         self.last_page_at = clock()
         self.last_network_probe = float("-inf")
+        self.lobby_snapshot = None
         self.lobby_verify_at = float("-inf")
         self.task_due_at = float("-inf")
         self.fever_due_at = float("-inf")
@@ -96,6 +98,9 @@ class ArtenaForgeRunner:
             self.lobby_verify_at = frame.captured_at + 2.0
             if self._visible(frame, "LobbyVerified"):
                 return "LobbyVerified"
+            # 底栏可能在超时前自动隐藏。仅保留首次确认大厅的原始像素，不持有整帧。
+            if self.lobby_snapshot is None and self.screen.visible(frame, "HomeFlag"):
+                self.lobby_snapshot = frame.image[900:1080, 600:1600].copy()
         return page
 
     def _tap(self, frame, target, operation, pages, *, settle=0.3, timeout=8.0, retry=0):
@@ -342,6 +347,7 @@ class ArtenaForgeRunner:
             raise RuntimeError("网络恢复后已回到大厅，无法确认上次出售或升级结果")
         self.pending = None
         self.last_page = None
+        self.lobby_snapshot = None
         self.lobby_verify_at = float("-inf")
         self._clear_bag_cache()
         self.want_sale = self.inspect_challenge = self.challenge_authorized = False
@@ -368,12 +374,16 @@ class ArtenaForgeRunner:
             if self.pending:
                 self._transition_complete(frame, None)
             if now - self.last_page_at >= 15.0:
+                if self.lobby_snapshot is not None and not self.context.tasker.stopping:
+                    save_entry_miss("ArtenaForge", self.lobby_snapshot)
+                    self.lobby_snapshot = None
                 raise RuntimeError(
                     f"未识别到铁匠铺页面或大厅入口（上次页面={self.last_page or '无'}，"
                     f"等待={now - self.last_page_at:.1f}s，当前帧={'有图' if frame.image is not None else '无图'}）"
                 )
             return FAST_POLL
 
+        self.lobby_snapshot = None
         self.last_page = page
         self.last_page_at = frame.captured_at
         if self.pending and not self._transition_complete(frame, page):

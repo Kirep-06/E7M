@@ -1,6 +1,7 @@
 import io
 import json
 import re
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -12,7 +13,7 @@ import numpy as np
 
 from agent.actions import arena_npc_action
 from agent.actions.artena_forge_action import CARD_COUNT, CARD_PITCH, CARD_ROI, PAGES
-from agent.core import network_recovery
+from agent.core import failure_snapshot, network_recovery
 from agent.core.weak_net import Frame, RecoveryStatus
 from agent.domains.secret_shop.refresh import _RefreshShelf
 from agent.domains.secret_shop.shelf import _buy_panel, _shelf
@@ -120,6 +121,33 @@ def _artena_match(img, pipeline, name, *, card_slot=0):
 
 
 class RealFrameRegressionTests(unittest.TestCase):
+    def test_artena_snapshot_uses_platform_error_directory_and_tolerates_io_failure(self):
+        with patch.object(failure_snapshot, "detect_platform", return_value="android"):
+            self.assertEqual(failure_snapshot._directory(), ROOT.parent / "log" / "on_error")
+        with patch.object(failure_snapshot, "detect_platform", return_value="windows"):
+            self.assertEqual(failure_snapshot._directory(), ROOT / "debug" / "on_error")
+        bar = _load_fixture("artena_lobby.jpg")[900:1080, 600:1600]
+        with patch.object(failure_snapshot, "_directory", side_effect=PermissionError("只读")):
+            with redirect_stdout(io.StringIO()) as output:
+                failure_snapshot.save_entry_miss("ArtenaForge", bar)
+            self.assertIn("只读", output.getvalue())
+
+    def test_artena_entry_miss_png_preserves_pixels_and_limits_own_files(self):
+        bar = _load_fixture("artena_cn_lobby.jpg")[900:1080, 600:1600]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(failure_snapshot, "_directory", return_value=Path(tmp)):
+            original = Path(tmp) / "2026.12.12-03.08.09.891_ArtenaForge.png"
+            original.touch()
+            for _ in range(4):
+                failure_snapshot.save_entry_miss("ArtenaForge", bar)
+            files = sorted(Path(tmp).glob("*_EntryMiss_*.png"))
+            self.assertEqual(len(files), 3)
+            decoded = cv2.imdecode(np.frombuffer(files[-1].read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+            np.testing.assert_array_equal(decoded, bar)
+            with patch.object(failure_snapshot, "MAX_BYTES", files[-1].stat().st_size):
+                failure_snapshot.save_entry_miss("Other", bar)
+            self.assertEqual(len(list(Path(tmp).glob("*_EntryMiss_*.png"))), 1)
+            self.assertTrue(original.exists())
+
     def test_artena_navigation_popups_and_challenge_countdown(self):
         pipeline = _load_pipeline("artena_forge.json")
         pages = {
