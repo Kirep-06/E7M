@@ -13,16 +13,16 @@
 2. **提前开启 Shizuku 基础权限**（长按 Shizuku 图标 → **应用信息**，仅需设置一次）：
    - **通知管理**：允许通知（配对时需在通知栏输入 6 位配对码）
    - **自启动**：开启（小米/红米等机型未开会导致启动时卡在 `Waiting for service...`）
-   - **省电策略**：设为 **无限制**
+   - **省电策略 / 电池**：设为 **无限制**（vivo/iQOO 设为 **允许后台高耗电**）
 
 3. 打开 Shizuku，点击 **配对**
 
    <img alt="Shizuku 配对" src="./tutorial/images/android-02-shizuku-pair-start.jpg" width="260" />
 
 4. 进入手机 **开发者选项**，开启 **无线调试**，并按手机品牌补开对应开关：
-   - **小米 / 红米（HyperOS / MIUI）**：同时开启 **USB 调试** 与 **USB 调试（安全设置）**
+   - **小米 / 红米（HyperOS / MIUI）**：同时开启 **USB 调试** 与 **USB 调试（安全设置）**，且不要关闭 **启用系统优化 / MIUI 优化**；改完后需**关闭再重开无线调试（或重启手机）**才生效
    - **OPPO / 一加 / 真我（ColorOS）**：开启 **禁止权限监控**
-   - **vivo / iQOO（OriginOS）**：开启 **USB 调试（安全设置）**
+   - **vivo / iQOO（OriginOS）**：开启 **允许通过 USB 调试修改权限或模拟点击**（部分机型叫 **USB 调试（安全设置）**）
 
    <img alt="开启无线调试" src="./tutorial/images/android-03-wireless-debug.jpg" width="260" />
 
@@ -30,17 +30,19 @@
 
    <img alt="选择配对码配对" src="./tutorial/images/android-04-pair-code.jpg" width="240" /> <img alt="输入配对码" src="./tutorial/images/android-05-pair-input.jpg" width="240" />
 
-6. 配对完成后返回 Shizuku，点击 **启动**
+6. 配对完成后返回 Shizuku，点击 **启动**，确认首页顶部显示 **「Shizuku 正在运行」**
 
    <img alt="启动 Shizuku" src="./tutorial/images/android-02-shizuku-pair-start.jpg" width="260" />
 
-> **卡在 `Waiting for service...` 怎么办？** 先点左上角 `×` 退回主页看是否已显示「Shizuku 正在运行」；若仍未运行，确认已开启 Shizuku 的 **自启动** 与 **省电无限制**，将 Shizuku 从后台划掉并在开发者选项里 **关闭再重新打开无线调试** 后重新点启动；如仍卡住，请更新到最新版 Shizuku。
+> **常见问题排查**：
+> - **卡在 `Waiting for service...` 或 1 分钟后报 `Failed to receive binder within 1 minute`**：先点左上角 `×` 退回主页看是否已显示「Shizuku 正在运行」；若未运行，确认已开启 Shizuku 的 **自启动** 与 **省电无限制 / 允许后台高耗电**，**拔掉数据线** 后将 Shizuku 从后台划掉，在开发者选项里 **关闭再重新打开无线调试** 后重新点启动；如仍超时，请更新到最新版 Shizuku。
+> - **提示 `Shizuku: adb 权限受限`**（常见于小米/红米）：确认 **USB 调试（安全设置）** 已开启且未关闭 **启用系统优化 / MIUI 优化**，改完后**重开关一次无线调试或重启手机**再启动。
 
 ---
 
 ## 2. 授权与运行
 
-1. 打开 E7M，允许 **Shizuku 授权**
+1. 打开 E7M，允许 **Shizuku 授权**（若没收到弹窗或 Shizuku 权限一直转圈：先确认 Shizuku 首页顶部已显示 **「Shizuku 正在运行」**；若已运行仍无弹窗，可直接进 **Shizuku → 已授权应用** 手动开启 **E7M**，再回 E7M 点 **重新加载服务**）
 
    <img alt="允许 Shizuku 授权" src="./tutorial/images/android-06-shizuku-allow.jpg" width="260" />
 
