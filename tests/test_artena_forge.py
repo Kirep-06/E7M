@@ -12,6 +12,7 @@ from agent.actions.artena_forge_action import (
     BAG_OCR_ROI,
     BATTLE_POLL,
     FAST_POLL,
+    LOBBY_WAKE_TARGET,
     parse_bag_count,
     sale_due,
 )
@@ -159,6 +160,44 @@ class ArtenaForgeRunnerTests(unittest.TestCase):
         self.tick("LobbyAnvil")
         self.assertIsNone(self.runner.lobby_snapshot)
         save.assert_not_called()
+
+    def test_hidden_lobby_ui_retries_safe_wake_tap_with_limit_and_recovers(self):
+        with patch.object(self.runner.screen, "recover", return_value=False):
+            # 前 3 秒内不盲点，避免干扰正常大厅进入
+            self.assertEqual(self.tick(after=1.0), FAST_POLL)
+            self.assertEqual(self.tick(after=1.5), FAST_POLL)
+            self.assert_clicks()
+            # 满 3 秒无页面且无 HomeFlag：第 1 次安全轻触唤醒，并重置复核节流
+            self.assertEqual(self.tick(after=0.6), 0.5)
+            self.assert_clicks(LOBBY_WAKE_TARGET)
+            # 冷却期内不连点
+            self.assertEqual(self.tick(after=1.0), FAST_POLL)
+            self.assert_clicks(LOBBY_WAKE_TARGET)
+            # 间隔满 3 秒仍未唤出：第 2 次重试
+            self.assertEqual(self.tick(after=2.1), 0.5)
+            self.assert_clicks(LOBBY_WAKE_TARGET, LOBBY_WAKE_TARGET)
+            # 唤出大厅后下一帧立即命中低分铁砧进入
+            self.tick("LobbyVerified", after=0.5)
+            self.assert_clicks(LOBBY_WAKE_TARGET, LOBBY_WAKE_TARGET, (1219, 969))
+            self.assertEqual(self.runner.lobby_wake_attempts, 0)
+
+    def test_hidden_lobby_ui_wake_stops_after_max_attempts_and_skips_in_forge(self):
+        with patch.object(self.runner.screen, "recover", return_value=False):
+            for delta in (3.0, 3.0, 3.0, 3.0):
+                self.tick(after=delta)
+            # 最多重试 3 次，第 4 个间隔不再点击
+            self.assert_clicks(LOBBY_WAKE_TARGET, LOBBY_WAKE_TARGET, LOBBY_WAKE_TARGET)
+            with self.assertRaisesRegex(RuntimeError, "未识别到铁匠铺"):
+                self.tick(after=3.5)
+            self.assert_clicks(LOBBY_WAKE_TARGET, LOBBY_WAKE_TARGET, LOBBY_WAKE_TARGET)
+
+        # 已进入铁匠铺后的短暂过渡空帧不会误触大厅唤醒
+        self.runner = ArtenaForgeRunner(self.context, 10, clock=lambda: self.now)
+        self.controller.post_click.reset_mock()
+        self.tick("Main", count="1/20", after=0.5)
+        with patch.object(self.runner.screen, "recover", return_value=False):
+            self.tick(after=4.0)
+        self.assert_clicks()
 
     def test_active_fever_is_skipped_and_normal_full_badge_bypasses_ocr(self):
         self.tick("Main", "FeverReady", "FeverFlames", "BagFull", "MainUpgrade")
