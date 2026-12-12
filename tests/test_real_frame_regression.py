@@ -297,6 +297,38 @@ class RealFrameRegressionTests(unittest.TestCase):
         score_arena_prep, _ = _template_match_score(prep, arena_cfg["Find_ArenaIcon"])
         self.assertLess(score_arena_prep, thr_arena)
 
+    def test_startup_compact_announcement_close_requires_title_and_targets_cross(self):
+        startup = _load_pipeline("startup.json")
+        close = startup["CloseAnnouncement"]["recognition"]["param"]
+        self.assertEqual(close["all_of"], ["WaitAnnouncement", "Find_NetLoginCancel"])
+        self.assertEqual(close["box_index"], 1)
+        node = _load_pipeline("common_network.json")["Find_NetLoginCancel"]
+        param = node["recognition"]["param"]
+        self.assertEqual(param["template"], ["login/LoginCancel.png", "login/LoginCancel_compact.png"])
+        self.assertEqual(len(param["threshold"]), 2)
+
+        def match(img, index):
+            single = dict(param, template=[param["template"][index]], threshold=param["threshold"][index])
+            return _template_match_score(img, {"recognition": {"param": single}}, with_box=True)
+
+        scene = _load_fixture("startup_announcement_compact.jpg")
+        original, original_threshold, _ = match(scene, 0)
+        self.assertLess(original, original_threshold)
+        score, threshold, box = match(scene, 1)
+        self.assertGreaterEqual(score, threshold)
+        x, y, w, h = box
+        dx, dy, dw, dh = startup["CloseAnnouncement"]["action"]["param"]["target_offset"]
+        self.assertGreater(w + dw, 0)
+        self.assertGreater(h + dh, 0)
+        self.assertAlmostEqual(x + dx + (w + dw) // 2, 1716, delta=3)
+        self.assertAlmostEqual(y + dy + (h + dh) // 2, 113, delta=3)
+        for name in ("arena_home_clean", "exit_game_popup", "startup_web_banner_popup", "artena_cn_lobby", "artena_bili_background"):
+            with self.subTest(name=name):
+                img = _load_fixture(name + ".jpg")
+                for index in (0, 1):
+                    score, threshold, _ = match(img, index)
+                    self.assertLess(score, threshold)
+
     def test_startup_web_banner_popup_matches_close_and_rejects_normal_screens(self):
         startup_cfg = _load_pipeline("startup.json")
         popup = _load_fixture("startup_web_banner_popup.jpg")
