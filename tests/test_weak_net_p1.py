@@ -717,3 +717,45 @@ class BannerRecoveryTests(unittest.TestCase):
             result = self.episode(popup)
         self.assertEqual((result.status, result.kind, result.verified), (Status.RETURNED_HOME, "title", True))
         self.assertGreaterEqual(self.now, 10.0)
+
+    def test_ingame_disconnect_clean_window_not_truncated_by_21s_deadline(self):
+        # 模拟断线弹窗 8s 后才消退，随后黑屏 14s（累计 22s > 初始 21s deadline）才加载出公告。
+        popup = np.full((1080, 1920, 3), 24, dtype=np.uint8)
+        blackout = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        announce = np.full((1080, 1920, 3), 64, dtype=np.uint8)
+        home = np.full((1080, 1920, 3), 180, dtype=np.uint8)
+        clicked_announce = {"done": False}
+
+        def next_frame(_context):
+            if self.now < 8.0:
+                return popup
+            if self.now < 22.0:
+                return blackout
+            if not clicked_announce["done"]:
+                return announce
+            return home
+
+        def click(x, y):
+            if (x, y) == (1700, 120):
+                clicked_announce["done"] = True
+            return SimpleNamespace(wait=lambda: SimpleNamespace(succeeded=True))
+
+        def recognize(node, image, *args):
+            tag = int(image[0, 0, 0])
+            if tag == 24 and node in ("OCR_NetNavigationButton", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"):
+                if node == "OCR_NetNavigationButton":
+                    item = SimpleNamespace(box=(200, 80, 120, 40), text="确认")
+                    return SimpleNamespace(hit=True, box=item.box, best_result=item, filtered_results=[item])
+                return SimpleNamespace(hit=True, box=(840, 640, 120, 40))
+            if tag == 64 and node in ("WaitAnnouncement", "CloseAnnouncement"):
+                return SimpleNamespace(hit=True, box=(1660, 100, 80, 40))
+            if tag == 180 and node == "HomeFlag":
+                return SimpleNamespace(hit=True, box=(10, 10, 20, 20))
+            return SimpleNamespace(hit=False, box=None, best_result=None, filtered_results=[])
+
+        self.controller.post_click.side_effect = click
+        self.context.run_recognition.side_effect = recognize
+        with patch.object(net, "_screencap", side_effect=next_frame):
+            result = self.episode(popup)
+        self.assertEqual((result.status, result.kind, result.verified), (Status.RETURNED_HOME, "title", True))
+        self.assertGreaterEqual(self.now, 22.0)
