@@ -361,7 +361,7 @@ def recover_episode(context, image, *, detector=None, clock=None, expected_node=
 
 class _NetGuard:
     def __init__(self, min_interval=2.5, *, clock=None, restart_enabled=True,
-                 restart_backoff=_RESTART_BACKOFF, warm_start_window=8, cold_start_delay=2):
+                 restart_backoff=_RESTART_BACKOFF, warm_start_window=18, cold_start_delay=2):
         self.clock = clock or (lambda: time.monotonic())
         self.budget = NetBudget()
         self.detector = BannerDetector()
@@ -479,7 +479,9 @@ class _NetGuard:
             result = job.wait() if callable(getattr(job, "wait", None)) else job
             if result.succeeded:
                 return
+            print(f"[Network] 控制器{label}游戏返回失败: package={package}")
         except Exception as exc:
+            print(f"[Network] 控制器{label}游戏异常: package={package} err={exc}")
             raise _NetRecoveryFailed(f"控制器{label}游戏失败") from exc
         raise _NetRecoveryFailed(f"控制器{label}游戏失败")
 
