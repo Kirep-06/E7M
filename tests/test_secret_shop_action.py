@@ -1,11 +1,13 @@
 import sys
 import time
 import unittest
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock, call, patch
 
 import cv2
+import jsonc
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -14,7 +16,7 @@ from agent.core.weak_net import ActionOutcome, Frame, FrameSession, RecoveryResu
 from agent.domains.secret_shop import runner
 from agent.domains.secret_shop.config import (
     _BUY_CONFIRM, _REFRESH, _REFRESH_CONFIRM, _REFRESH_DETAILS, _REFRESH_DETAIL_NODES,
-    _GoldShortage, _ReserveReached, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
+    _GoldShortage, _Run, _ShopStop, _refresh_detail_nodes, _targets_from_options,
 )
 from agent.domains.secret_shop.shelf import _buy_panel, _shelf
 
@@ -51,15 +53,17 @@ class SecretShopTests(unittest.TestCase):
     def frame(value):
         return Frame(np.full((1080, 1920, 3), value, dtype=np.uint8), 0.0, 0)
 
-    def purchase_recognition(self, node, image, *args):
+    def purchase_recognition(self, node, image, *args, friendship=False):
         value = image[0, 0, 0]
-        if node == "Find_ShopCovenant" and value == 0:
+        target = "Find_ShopFriendship" if friendship else "Find_ShopCovenant"
+        if node == target and value == 0:
             self.assertEqual(image.shape, (1015, 185, 3))
-            return hit((28, 200, 120, 114))
+            return hit((35, 115, 112, 86) if friendship else (28, 200, 120, 114))
         if node == _BUY_CONFIRM and value == 1:
             return hit((1130, 740, 100, 35))
         if node == "OCR_ShopBuyDetails" and value == 1:
-            return hit(None, text("圣约书签"), text("184,000"))
+            name, price = ("友情点数", "18,000") if friendship else ("圣约书签", "184,000")
+            return hit(None, text(name), text(price))
         return SimpleNamespace(hit=False)
 
     def test_scan_buy_verifies_same_frame_details_and_receipt(self):
@@ -75,8 +79,29 @@ class SecretShopTests(unittest.TestCase):
             call(self.clear, (1698, 337, 0, 0), reverify=ANY),
             call(self.confirm, (1130, 740, 100, 35), reverify=ANY),
         ])
-        self.assertEqual(self.state.purchases, {"covenant": 1, "mystic": 0})
+        self.assertEqual(self.state.purchases, {"covenant": 1, "mystic": 0, "friendship": 0})
         self.assertFalse(self.state.pending)
+
+    def test_friendship_purchase_debits_exact_balance_after_receipt(self):
+        self.context.run_recognition.side_effect = lambda *args: self.purchase_recognition(*args, friendship=True)
+        self.core._frames = Mock(side_effect=(iter([self.confirm]), iter([self.sold])))
+        self.state.targets = ("friendship",)
+        self.state.gold = 18_000
+        self.core._gold = Mock()
+        frame = self.core._scan(self.screen, self.state, self.clear, self.times)
+        self.assertIs(frame, self.sold)
+        self.assertEqual(self.state.gold, 0)
+        self.assertEqual(self.state.purchases["friendship"], 1)
+        self.assertIsNone(self.state.pending)
+        self.core._gold.assert_not_called()
+        self.assertEqual(self.screen.dispatch_box.call_args_list, [
+            call(self.clear, (1701, 238, 0, 0), reverify=ANY),
+            call(self.confirm, (1130, 740, 100, 35), reverify=ANY),
+        ])
+        self.assertEqual(
+            [c.args for c in self.context.run_recognition.call_args_list if c.args[0] == "OCR_ShopBuyDetails"],
+            [("OCR_ShopBuyDetails", self.confirm.image)],
+        )
 
     def test_gold_icon_roi_includes_template_padding_and_clips_to_image(self):
         for image, price_box, expected in (
@@ -149,7 +174,9 @@ class SecretShopTests(unittest.TestCase):
                          ["Find_ShopCovenant", "Find_ShopMystic", "OCR_ShopRowStatus"])
 
     def test_mystic_only_overrides_normal_purchase_switches(self):
-        self.context.get_node_data.return_value = {"attach": {"mystic_only": True}}
+        self.context.get_node_data.side_effect = {
+            "SecretShopPurchaseModeConfig": {"attach": {"mystic_only": True}},
+        }.get
         kinds = _targets_from_options(self.context, {"buy_mystic": False})
         self.context.run_recognition.return_value = SimpleNamespace(hit=False)
         self.core._targets(self.context, self.clear.image, kinds)
@@ -157,26 +184,57 @@ class SecretShopTests(unittest.TestCase):
         self.assertEqual(self.context.run_recognition.call_args.args[0], "Find_ShopMystic")
         self.assertEqual(self.context.run_recognition.call_count, 1)
 
-    def test_gold_reserve_checks_current_balance_before_any_click(self):
-        self.state.reserve = 500_000
-        self.context.run_recognition.side_effect = self.purchase_recognition
-        self.state.gold = 683_999
-        self.core._gold = Mock()
-        with self.assertRaises(_ReserveReached):
-            self.core._scan(self.screen, self.state, self.clear, self.times)
-        self.core._gold.assert_not_called()
-        self.screen.dispatch_box.assert_not_called()
+    def test_purchase_checkbox_combinations(self):
+        interface = Path(__file__).resolve().parents[1] / "assets" / "interface.json"
+        options = jsonc.loads(interface.read_text(encoding="utf-8"))["option"]
+        purchase = options["购买商品"]
+        self.assertEqual(purchase["type"], "checkbox")
+        self.assertEqual(purchase["default_case"], ["圣约书签", "神秘奖牌", "友情点数"])
+        self.assertEqual(options["85级红装是否停止"]["default_case"], "No")
+        cases = {case["name"]: case["pipeline_override"] for case in purchase["cases"]}
+        self.assertEqual(len({node for override in cases.values() for node in override}), 3)
+        for selected in product((False, True), repeat=3):
+            with self.subTest(selected=selected):
+                nodes = dict(options["秘密商店刷新次数"]["pipeline_override"])
+                for enabled, name in zip(selected, purchase["default_case"]):
+                    if enabled:
+                        nodes.update(cases[name])
+                self.context.get_node_data.side_effect = nodes.get
+                expected = tuple(kind for enabled, kind in zip(selected, ("covenant", "mystic", "friendship"))
+                                 if enabled)
+                self.assertEqual(_targets_from_options(self.context, {}), expected)
+                if not expected:
+                    with patch.object(runner, "FrameSession") as session, patch("builtins.print") as log:
+                        self.assertTrue(self.core.run(self.context, SimpleNamespace(custom_action_param={
+                            "max_refresh": 10,
+                        })))
+                    session.assert_not_called()
+                    log.assert_called_once_with("[SecretShop] 未选择购买商品，已结束秘密商店任务")
 
-    def test_insufficient_gold_stops_scan_and_row_recheck_even_without_reserve(self):
+    def test_purchase_options_preserve_legacy_defaults_and_switches(self):
+        self.assertEqual(_targets_from_options(self.context, {}), ("covenant", "mystic"))
+        self.assertEqual(_targets_from_options(self.context, {"buy_covenant": False}), ("mystic",))
+        self.assertEqual(_targets_from_options(self.context, {
+            "buy_covenant": False, "buy_mystic": False, "buy_friendship": True,
+        }), ("friendship",))
+
+    def test_insufficient_gold_stops_scan_and_row_recheck(self):
         self.context.run_recognition.side_effect = self.purchase_recognition
         self.state.gold = 108_549
-        for reserve in (0, 50_000):
-            self.state.reserve = reserve
-            with self.subTest(reserve=reserve):
-                with self.assertRaisesRegex(_GoldShortage, "金币不足.*108,549.*184,000"):
-                    self.core._scan(self.screen, self.state, self.clear, self.times)
-                with self.assertRaises(_GoldShortage):
-                    self.core._buy_row(self.screen, self.state, self.clear, "covenant", 307)
+        with self.assertRaisesRegex(_GoldShortage, "金币不足.*108,549.*184,000"):
+            self.core._scan(self.screen, self.state, self.clear, self.times)
+        with self.assertRaises(_GoldShortage):
+            self.core._buy_row(self.screen, self.state, self.clear, "covenant", 307)
+        self.screen.dispatch_box.assert_not_called()
+
+    def test_friendship_purchase_blocks_one_gold_below_price(self):
+        self.context.run_recognition.side_effect = lambda *args: self.purchase_recognition(*args, friendship=True)
+        self.state.targets = ("friendship",)
+        self.state.gold = 17_999
+        with self.assertRaisesRegex(_GoldShortage, "17,999.*友情点数.*18,000"):
+            self.core._scan(self.screen, self.state, self.clear, self.times)
+        self.assertEqual(self.state.gold, 17_999)
+        self.assertIsNone(self.state.pending)
         self.screen.dispatch_box.assert_not_called()
 
     def test_next_confirm_frame_skips_gold_shortage_ocr(self):
@@ -370,7 +428,7 @@ class SecretShopTests(unittest.TestCase):
     def test_purchase_recovery_uses_current_row_and_one_balance_read(self):
         for sold, gold, rows, verdict in (
             (True, 816000, [710], "EXECUTED"), (False, 816000, [], "EXECUTED"),
-            (False, 1000000, [710], "NOT_EXECUTED"), (False, None, [710], "UNRESOLVED"),
+            (False, 1000000, [710], "NOT_EXECUTED"), (False, None, [710], "NOT_EXECUTED"),
             (None, 1000000, [710], "UNRESOLVED"), (False, 999999, [710], "UNRESOLVED"), (False, 1000000, [], "UNRESOLVED"),
         ):
             with self.subTest(sold=sold, gold=gold, rows=rows):
@@ -844,7 +902,7 @@ class SecretShopTests(unittest.TestCase):
                 self.assertEqual((state.stones, state.refreshes), (97, 1))
 
     def test_refresh_inconsistent_recovered_shelf_or_balance_stops(self):
-        for color, stones in ((30, 100), (2, 98), (2, None)):
+        for color, stones in ((2, 98), (2, None)):
             with self.subTest(color=color, stones=stones):
                 recovered = self.frame(color)
                 state = _Run((), stones=100)
@@ -868,17 +926,11 @@ class SecretShopTests(unittest.TestCase):
                 self.core._dialog = Mock(return_value=(self.confirm, (1, 2, 3, 4), False))
                 self.core._recover = Mock(return_value=(old, False))
                 self.core._frames = Mock(side_effect=(iter([]), iter([fresh, fresh]), iter([fresh])))
-                balances = [100, 100, None] if final_balance is None else [100, 100, 100, final_balance]
+                balances = [100, 100, final_balance]
                 self.core._stones = Mock(side_effect=balances)
-                if final_balance == 100:
-                    with self.assertRaisesRegex(_ShopStop, "余额未变且货架不一致"):
-                        self.core._refresh(self.screen, state, old, old)
-                    self.assertEqual((state.stones, state.refreshes), (100, 0))
-                    self.assertEqual(state.pending.resolution, "UNRESOLVED")
-                else:
-                    self.assertIs(self.core._refresh(self.screen, state, old, old), fresh)
-                    self.assertEqual((state.stones, state.refreshes), (97, 1))
-                    self.assertIn("裁决=EXECUTED", state.last_verdict)
+                self.assertIs(self.core._refresh(self.screen, state, old, old), fresh)
+                self.assertEqual((state.stones, state.refreshes), (97, 1))
+                self.assertIn("裁决=EXECUTED", state.last_verdict)
                 self.assertEqual(self.core._stones.call_count, len(balances))
                 self.screen.dispatch_box.assert_called_once()
 
@@ -937,7 +989,7 @@ class SecretShopTests(unittest.TestCase):
     def test_disconnect_with_unclear_refresh_keeps_pending_and_stops(self):
         self.state.stones = 100
         self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
-        self.core._frames = Mock(side_effect=(iter([]), iter([self.sold])))
+        self.core._frames = Mock(side_effect=(iter([]), iter([self.sold]), iter([])))
         self.core._recover = Mock(return_value=(self.sold, False))
         self.core._stones = Mock(return_value=None)
         with self.assertRaisesRegex(_ShopStop, "无法核对"):
@@ -1087,3 +1139,185 @@ class SecretShopTests(unittest.TestCase):
         self.assertTrue(self.core._buy_details(make_ctx(["神秘书签", "280,000"]), None, "mystic"))
         self.assertFalse(self.core._buy_details(make_ctx(["誓约书签", "神秘书签", "184,000"]), None, "covenant"))
         self.assertFalse(self.core._buy_details(make_ctx(["神秘书签", "184,000"]), None, "covenant"))
+        self.assertTrue(self.core._buy_details(make_ctx(["友情点数", "18,000"]), None, "friendship"))
+        self.assertTrue(self.core._buy_details(
+            make_ctx(["友情点数", "18,000", "金币"]), None, "friendship", strict=True,
+        ))
+        self.assertFalse(self.core._buy_details(make_ctx(["友情点数", "180,000"]), None, "friendship"))
+        self.assertFalse(self.core._buy_details(make_ctx(["友情点数", "18,000", "天空石"]), None, "friendship"))
+        self.assertFalse(self.core._buy_details(make_ctx(["神秘奖牌", "18,000"]), None, "friendship"))
+
+    def test_dialog_deferred_on_blocked_frame_recovers_and_reenters_shop(self):
+        blocked = Frame(self.clear.image, 1.0, 1, blocked=True)
+        recovered = Frame(self.clear.image, 2.0, 2)
+        self.screen.current_frame = blocked
+        self.screen.dispatch_box.return_value = ActionOutcome.DEFERRED
+        self.core._recover = Mock(return_value=(recovered, True))
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, recovered)
+        self.assertIsNone(box)
+        self.assertTrue(reentered)
+        self.core._recover.assert_called_once_with(self.screen, self.state, blocked)
+
+    def test_dialog_deferred_on_disconnect_popup_recovers_in_place(self):
+        popup_frame = Frame(self.clear.image, 1.0, 1)
+        recovered = Frame(self.clear.image, 2.0, 2)
+        self.screen.current_frame = popup_frame
+        self.screen.dispatch_box.return_value = ActionOutcome.DEFERRED
+        self.core._recover = Mock(return_value=(recovered, False))
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, recovered)
+        self.assertIsNone(box)
+        self.assertFalse(reentered)
+        self.core._recover.assert_called_once_with(self.screen, self.state, popup_frame)
+
+    def test_dialog_deferred_retries_transient_miss_once_and_stops_when_persistent(self):
+        fresh = Frame(self.clear.image, 1.0, 1)
+        self.screen.current_frame = None
+        self.screen.is_fresh.return_value = False
+        self.screen.visible.return_value = False
+        self.screen.take_home.return_value = False
+        self.core._recover = Mock(return_value=(None, False))
+        self.core._frames = Mock(side_effect=(iter([fresh]), iter([self.confirm])))
+        self.core._buy_row = Mock(return_value=(1690, 338))
+        self.context.run_recognition.side_effect = self.purchase_recognition
+        self.screen.dispatch_box.side_effect = (ActionOutcome.DEFERRED, ActionOutcome.DISPATCHED)
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.assertIsNotNone(box)
+        self.assertFalse(reentered)
+        self.assertEqual(self.screen.dispatch_box.call_count, 2)
+
+        self.screen.dispatch_box.side_effect = None
+        self.screen.dispatch_box.return_value = ActionOutcome.DEFERRED
+        self.core._frames = Mock(return_value=iter([fresh]))
+        self.core._buy_row = Mock(return_value=None)
+        with self.assertRaisesRegex(_ShopStop, "当前画面无法复核秘密商店入口"):
+            self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+
+    def test_dialog_and_buy_skip_buy_confirm_ocr_on_transition_frames(self):
+        self.state.button_light = 150.0
+        self.state.button_box = (100, 900, 200, 80)
+        self.core._shop_clear = Mock(side_effect=[True, False])
+        self.core._frames = Mock(return_value=iter([self.clear, self.confirm]))
+        self.context.run_recognition.side_effect = self.purchase_recognition
+        self.screen.find_box.reset_mock()
+
+        frame, box, reentered = self.core._dialog(self.screen, self.state, self.clear, (1685, 335), "covenant")
+        self.assertIs(frame, self.confirm)
+        self.assertIsNotNone(box)
+        self.assertFalse(reentered)
+        buy_confirm_calls = [c for c in self.screen.find_box.call_args_list if c.args[1] == "OCR_ShopBuyConfirm"]
+        self.assertEqual(len(buy_confirm_calls), 1)
+        self.assertIs(buy_confirm_calls[0].args[0], self.confirm)
+
+        dim = Frame(self.clear.image, 1.0, 1)
+        done = Frame(self.clear.image, 1.1, 1)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 740, 100, 35), False))
+        self.core._frames_with_final_check = Mock(return_value=iter([dim, done]))
+        self.core._shop_clear = Mock(side_effect=[False, True])
+        self.core._sold = Mock(return_value=True)
+        self.screen.visible.reset_mock()
+
+        result = self.core._buy(self.screen, self.state, self.clear, "covenant", 898, 300, bottom=False)
+        self.assertIs(result, done)
+        buy_visible_calls = [c for c in self.screen.visible.call_args_list if c.args[1] == "OCR_ShopBuyConfirm"]
+        self.assertEqual(buy_visible_calls, [])
+
+    def test_sync_gold_keeps_existing_balance_and_retries_when_ocr_returns_none(self):
+        self.state.gold = 200_000_000
+        self.state.gold_seq = 0
+        self.state.net.budget.recovery_seq = 1
+        self.core._gold = Mock(side_effect=[None, 199_816_000])
+
+        self.core._sync_gold(self.screen, self.state, self.clear)
+        self.assertEqual(self.state.gold, 200_000_000)
+        self.assertEqual(self.state.gold_seq, 0)
+
+        self.core._sync_gold(self.screen, self.state, self.clear)
+        self.assertEqual(self.state.gold, 199_816_000)
+        self.assertEqual(self.state.gold_seq, 1)
+
+    def test_refresh_allows_unreadable_skystones_and_confirms_by_shelf_change(self):
+        top = Frame(np.full((1080, 1920, 3), 200, dtype=np.uint8), 0.0, 0)
+        bottom = Frame(np.full((1080, 1920, 3), 180, dtype=np.uint8), 0.1, 0)
+        changed = Frame(np.full((1080, 1920, 3), 120, dtype=np.uint8), 0.5, 1)
+        state = _Run(("covenant",), stones=None)
+        self.core._stones = Mock(return_value=None)
+        self.core._shop_button = Mock(return_value=(119, 957, 362, 70))
+        self.core._shop_clear = Mock(return_value=True)
+        self.core._dialog = Mock(return_value=(self.confirm, (1100, 640, 100, 50), False))
+        self.core._send_confirm = Mock(side_effect=lambda *a, **kw: (
+            setattr(state, "pending", SimpleNamespace(
+                baseline={"stones": None}, status=None, evidence={}, phase="", log=lambda: ""
+            )) or ActionOutcome.DISPATCHED
+        ))
+        self.core._refresh_receipt = Mock(return_value=(changed, True))
+
+        frame = self.core._refresh(self.screen, state, top, bottom)
+        self.assertIs(frame, changed)
+        self.core._refresh_receipt.assert_called_once()
+
+    def test_reconcile_refresh_confirms_changed_shelf_when_skystones_unreadable(self):
+        old_top = _shelf(np.full((1080, 1920, 3), 200, dtype=np.uint8))
+        old_bottom = _shelf(np.full((1080, 1920, 3), 180, dtype=np.uint8))
+        new_img = np.full((1080, 1920, 3), 120, dtype=np.uint8)
+        first = Frame(new_img, 1.0, 1)
+        second = Frame(new_img, 1.2, 1)
+        state = _Run(("covenant",), stones=None)
+        state.pending = SimpleNamespace(
+            baseline={"stones": None, "relogin_seq": 0}, status=None, evidence={}, phase="", log=lambda: ""
+        )
+        self.core._shop_clear = Mock(return_value=True)
+        self.core._sync_gold = Mock()
+        self.core._stones = Mock(return_value=None)
+        self.core._frames = Mock(return_value=iter([second]))
+        self.screen.visible.return_value = False
+
+        frame, completed = self.core._reconcile_refresh(
+            self.screen, state, first, old_top, old_bottom, None, panel_light=100.0
+        )
+        self.assertIs(frame, second)
+        self.assertTrue(completed)
+        self.assertEqual(state.refreshes, 1)
+        self.assertIsNone(state.pending)
+
+    def test_buy_row_relocates_without_row_price_or_gold_icon_ocr(self):
+        self.core._targets = Mock(return_value={("covenant", 307): 898})
+        self.core._sold = Mock(return_value=False)
+        self.context.run_recognition.reset_mock()
+
+        target = self.core._buy_row(self.screen, self.state, self.clear, "covenant", 307)
+        self.assertEqual(target, (898 + self.state.offset_x, 307 + self.state.offset_y))
+        self.context.run_recognition.assert_not_called()
+
+    def test_reconcile_refresh_waits_through_loading_mask_instead_of_aborting(self):
+        old_top = _shelf(np.full((1080, 1920, 3), 200, dtype=np.uint8))
+        old_bottom = _shelf(np.full((1080, 1920, 3), 180, dtype=np.uint8))
+        dim_img = np.full((1080, 1920, 3), 50, dtype=np.uint8)
+        new_img = np.full((1080, 1920, 3), 120, dtype=np.uint8)
+        mask_frame = Frame(dim_img, 1.0, 1)
+        first_clear = Frame(new_img, 2.0, 1)
+        second_clear = Frame(new_img, 2.3, 1)
+        state = _Run(("covenant",), stones=100)
+        state.pending = SimpleNamespace(
+            baseline={"stones": 100, "relogin_seq": 0}, status=None, evidence={}, phase="", log=lambda: ""
+        )
+        self.core._shop_clear = Mock(side_effect=[False, False, True, True])
+        self.core._sync_gold = Mock()
+        self.core._stones = Mock(return_value=97)
+        self.core._frames = Mock(side_effect=[iter([first_clear]), iter([second_clear])])
+        self.screen.visible.return_value = False
+        self.screen.find_box.side_effect = None
+        self.screen.find_box.return_value = (119, 957, 362, 70)
+
+        frame, completed = self.core._reconcile_refresh(
+            self.screen, state, mask_frame, old_top, old_bottom, 100, panel_light=100.0
+        )
+        self.assertIs(frame, second_clear)
+        self.assertTrue(completed)
+        self.assertEqual(state.refreshes, 1)
+        self.assertEqual(state.stones, 97)

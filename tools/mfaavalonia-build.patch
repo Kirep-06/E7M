@@ -6,7 +6,7 @@ diff --git a/MFAAvalonia/Helper/MFAUrls.cs b/MFAAvalonia/Helper/MFAUrls.cs
      public const string NewIssueUri = $"{GitHubIssues}/new?assignees=&labels=bug&template=cn-bug-report.yaml";
  
 -    public const string PurchaseLink = "https://mirrorchyan.com?rid=MFAAvalonia&source=mfaa-software";
-+    public const string PurchaseLink = "https://mirrorchyan.com/zh/projects?rid=E7M";
++    public const string PurchaseLink = "https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_win";
  }
 diff --git a/MFAAvalonia/Helper/VersionChecker.cs b/MFAAvalonia/Helper/VersionChecker.cs
 --- a/MFAAvalonia/Helper/VersionChecker.cs
@@ -20,3 +20,39 @@ diff --git a/MFAAvalonia/Helper/VersionChecker.cs b/MFAAvalonia/Helper/VersionCh
          }
          catch (Exception)
          {
+@@ -616,6 +616,8 @@
+ 
+     public static async Task CheckForMFAUpdatesAsync(bool isGithub = true)
+     {
++        LoggerHelper.Info("已禁用独立软件更新检测，请使用资源更新或前往 E7M 发布页。");
++        return;
+         try
+         {
+             Instances.RootViewModel.SetUpdating(true);
+@@ -2097,6 +2099,8 @@
+ 
+     public async static Task UpdateMFA(bool isGithub, bool noDialog = false)
+     {
++        LoggerHelper.Info("已禁用独立软件更新，请使用资源更新或前往 E7M 发布页。");
++        return;
+         Instances.RootViewModel.SetUpdating(true);
+         ProgressBar? progress = null;
+         TextBlock? textBlock = null;
+@@ -2535,6 +2539,8 @@
+ 
+     public async static Task UpdateMaaFw()
+     {
++        LoggerHelper.Info("已禁用独立 MaaFW 更新，请使用 E7M 完整便携包。");
++        return;
+         Instances.RootViewModel.SetUpdating(true);
+         ProgressBar? progress = null;
+         TextBlock? textBlock = null;
+@@ -3064,7 +3070,7 @@
+         out string latestVersion,
+         out string sha256,
+         out bool isFull,
+-        string userAgent = "MFA",
++        string userAgent = "E7M",
+         bool isUI = false,
+         bool onlyCheck = false,
+         string currentVersion = "v0.0.0",

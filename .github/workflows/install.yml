@@ -236,6 +236,18 @@ jobs:
           if (-not (Get-ChildItem -Path install -File -Filter '*MFA*.exe' | Select-Object -First 1)) {
             throw 'Missing MFA executable in install/'
           }
+          $updateConfigCheck = @(
+            'from pathlib import Path'
+            'core = Path("install/libs/MFAAvalonia.Core.dll").read_bytes()'
+            'desk = Path("install/MFAAvalonia.dll").read_bytes()'
+            'has = lambda b, s: s.encode("utf-16-le") in b or s.encode("utf-8") in b'
+            'assert has(core, "https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_win"), "Missing E7M update link"'
+            'for n, b in (("MFAAvalonia.Core.dll", core), ("MFAAvalonia.dll", desk)):'
+            '    for bad in ("rid=MFAAvalonia", "source=mfaa-software"):'
+            '        assert not has(b, bad), f"{n} contains legacy update link: {bad}"'
+          ) -join "`n"
+          $updateConfigCheck | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Windows update config check failed.' }
 
       - name: Run both Windows boot smoke tests in parallel
         shell: pwsh
@@ -445,7 +457,7 @@ jobs:
             printf -- '- **Windows 首次安装 / 迁移**：完整解压 `E7M-Portable-Windows_x64-%s.zip` 到新目录。\n' "${RELEASE_TAG}"
             printf -- '- **Windows 已有便携包**：软件内「版本更新」。\n'
             printf -- '- **Android**：安装 `E7M-android-%s.apk`（需配合 Shizuku 使用）。\n\n' "${RELEASE_TAG}"
-            printf '[已有 Mirror酱 CDK? 前往 Mirror酱 高速下载](https://mirrorchyan.com/zh/projects?rid=E7M)\n'
+            printf '[已有 Mirror酱 CDK? 前往 Mirror酱 高速下载](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_release)\n'
           } > dist/RELEASE_NOTES.md
 
       - name: Create GitHub Release

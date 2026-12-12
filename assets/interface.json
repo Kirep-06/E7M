@@ -60,15 +60,70 @@
             "option": [
                 "秘密商店刷新次数",
                 "85级红装是否停止",
-                "金币保留额",
-                "只买神秘"
+                "购买商品"
             ]
+        },
+        {
+            "name": "免费召唤",
+            "entry": "DailyFreeSummon"
+        },
+        {
+            "name": "成就领取",
+            "entry": "DailyReputation"
+        },
+        {
+            "name": "邮箱领取",
+            "entry": "DailyMail"
+        },
+        {
+            "name": "宠物领养",
+            "entry": "DailyPetAdopt"
+        },
+        {
+            "name": "每日商店",
+            "entry": "DailyShopEnergy"
+        },
+        {
+            "name": "迷宫商店",
+            "entry": "LabyrinthShop"
+        },
+        {
+            "name": "圣域",
+            "entry": "SanctuaryDaily"
+        },
+        {
+            "name": "骑士团日常",
+            "entry": "GuildDaily"
         },
         {
             "name": "竞技场 NPC 对战",
             "entry": "ArenaDaily",
             "option": [
                 "竞技场每周结算奖励"
+            ]
+        },
+        {
+            "name": "冒险与支线连刷",
+            "entry": "SideStoryDaily",
+            "option": [
+                "刷本运行模式",
+                "刷本最大场次",
+                "刷本补体策略",
+                "刷本满包停机"
+            ]
+        },
+        {
+            "name": "自动推图",
+            "entry": "AutoStory",
+            "option": [
+                "推图关数上限"
+            ]
+        },
+        {
+            "name": "自动推深渊",
+            "entry": "AbyssAuto",
+            "option": [
+                "推深渊层数上限"
             ]
         },
         {
@@ -115,6 +170,9 @@
                 }
             ],
             "pipeline_override": {
+                "SecretShopPurchaseSelectionConfig": {
+                    "attach": {"use_purchase_selection": true}
+                },
                 "SecretShopRun": {
                     "action": {
                         "type": "Custom",
@@ -132,7 +190,7 @@
             "type": "switch",
             "label": "85级红装是否停止",
             "description": "开启时遇到 85 级传说红装自动停刷并留在商店；关闭时直接忽略红装继续刷新",
-            "default_case": "Yes",
+            "default_case": "No",
             "cases": [
                 {
                     "name": "Yes",
@@ -158,52 +216,33 @@
                 }
             ]
         },
-        "金币保留额": {
-            "type": "input",
-            "inputs": [
-                {
-                    "name": "min_gold_reserve",
-                    "label": "金币保留额",
-                    "description": "购买后至少保留这么多金币，填 0 关闭保留额检查",
-                    "default": "0",
-                    "pipeline_type": "string",
-                    "verify": "^[0-9]{1,12}$",
-                    "pattern_msg": "请输入 1 到 12 位数字"
-                }
-            ],
-            "pipeline_override": {
-                "SecretShopGoldReserveConfig": {
-                    "attach": {
-                        "min_gold_reserve": "{min_gold_reserve}"
-                    }
-                }
-            }
-        },
-        "只买神秘": {
-            "type": "switch",
-            "label": "只买神秘",
-            "description": "开启后只购买神秘奖牌，关闭时购买圣约书签和神秘奖牌",
-            "default_case": "No",
+        "购买商品": {
+            "type": "checkbox",
+            "label": "购买商品",
+            "description": "可多选，未选择任何商品时直接结束",
+            "default_case": ["圣约书签", "神秘奖牌", "友情点数"],
             "cases": [
                 {
-                    "name": "Yes",
-                    "label": "开启（只买神秘奖牌）",
+                    "name": "圣约书签",
                     "pipeline_override": {
-                        "SecretShopPurchaseModeConfig": {
-                            "attach": {
-                                "mystic_only": true
-                            }
+                        "SecretShopCovenantConfig": {
+                            "attach": {"buy_covenant": true}
                         }
                     }
                 },
                 {
-                    "name": "No",
-                    "label": "关闭（两种都买）",
+                    "name": "神秘奖牌",
                     "pipeline_override": {
-                        "SecretShopPurchaseModeConfig": {
-                            "attach": {
-                                "mystic_only": false
-                            }
+                        "SecretShopMysticConfig": {
+                            "attach": {"buy_mystic": true}
+                        }
+                    }
+                },
+                {
+                    "name": "友情点数",
+                    "pipeline_override": {
+                        "SecretShopFriendshipConfig": {
+                            "attach": {"buy_friendship": true}
                         }
                     }
                 }
@@ -254,6 +293,182 @@
                     }
                 }
             ]
+        },
+        "刷本运行模式": {
+            "type": "select",
+            "label": "运行模式",
+            "description": "选择从大厅进入后记/Episode，还是接管当前已打开的支线/冒险准备页",
+            "default_case": "后记/Episode",
+            "cases": [
+                {
+                    "name": "后记/Episode",
+                    "label": "后记/Episode（从大厅进入）",
+                    "pipeline_override": {
+                        "SideStoryModeConfig": {
+                            "attach": {
+                                "mode": "epilogue"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "接管当前页面",
+                    "label": "接管当前页面（已打开准备页）",
+                    "pipeline_override": {
+                        "SideStoryModeConfig": {
+                            "attach": {
+                                "mode": "current"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "刷本最大场次": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_runs",
+                    "label": "最大场次",
+                    "description": "填 0 时按 100 场保底上限执行",
+                    "default": "1",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                }
+            ],
+            "pipeline_override": {
+                "SideStoryMaxRunsConfig": {
+                    "attach": {
+                        "max_runs": "{max_runs}"
+                    }
+                }
+            }
+        },
+        "刷本补体策略": {
+            "type": "select",
+            "label": "补体策略",
+            "description": "行动力不足时的处理方式",
+            "default_case": "缺体停机",
+            "cases": [
+                {
+                    "name": "缺体停机",
+                    "label": "缺体停机",
+                    "pipeline_override": {
+                        "SideStoryRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "生命之叶补体",
+                    "label": "生命之叶补体",
+                    "pipeline_override": {
+                        "SideStoryRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "leif"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "天空石补体",
+                    "label": "天空石补体",
+                    "pipeline_override": {
+                        "SideStoryRefillModeConfig": {
+                            "attach": {
+                                "refill_mode": "skystone"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "刷本满包停机": {
+            "type": "switch",
+            "label": "满包停机",
+            "description": "装备或英雄背包已满时自动停机",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "label": "开启（满包停机）",
+                    "pipeline_override": {
+                        "SideStoryFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "label": "关闭（忽略继续）",
+                    "pipeline_override": {
+                        "SideStoryFullBagConfig": {
+                            "attach": {
+                                "stop_on_full_bag": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "推图关数上限": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_stages",
+                    "label": "关数上限",
+                    "description": "最多自动推进多少关，填 0 不限关数（推到本章尽头或战败/缺体停止）",
+                    "default": "0",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                }
+            ],
+            "pipeline_override": {
+                "AutoStoryRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "auto_story_core",
+                            "custom_action_param": {
+                                "max_stages": "{max_stages}"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "推深渊层数上限": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "max_floors",
+                    "label": "层数上限",
+                    "description": "最多自动推进多少层，填 0 不限层数（推到战败/行动力不足/无下一层停止）",
+                    "default": "0",
+                    "pipeline_type": "int",
+                    "verify": "^\\d+$",
+                    "pattern_msg": "请输入非负整数"
+                }
+            ],
+            "pipeline_override": {
+                "AbyssAutoRun": {
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "abyss_auto_core",
+                            "custom_action_param": {
+                                "max_floors": "{max_floors}"
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

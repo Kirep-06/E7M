@@ -374,8 +374,11 @@ class BannerRecoveryTests(unittest.TestCase):
 
         def recognize(node, image, *args):
             hit = (image is self.clean and node == "HomeFlag" or image is popup and
-                   node in ("OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"))
-            return SimpleNamespace(hit=hit, box=(10, 20, 12, 10) if hit else None)
+                   node in ("OCR_NetNavigationButton", "OCR_NetSystemConfirmBtn", "OCR_NetSystemErrorPopup"))
+            box = (900, 640, 120, 40) if hit else None
+            text = "确认" if node in ("OCR_NetNavigationButton", "OCR_NetSystemConfirmBtn") else ""
+            item = SimpleNamespace(box=box, text=text) if hit else None
+            return SimpleNamespace(hit=hit, box=box, best_result=item, filtered_results=[item] if hit else [])
 
         self.context.run_recognition.side_effect = recognize
         job = self.controller.post_screencap.return_value.wait.return_value
@@ -564,6 +567,165 @@ class BannerRecoveryTests(unittest.TestCase):
             self.assertLessEqual(self.now, 3.2)
             self.assertEqual(recover.call_count, 4)
 
+    def restart_guard(self, **options):
+        self.controller.post_start_app = Mock()
+        self.controller.post_stop_app = Mock()
+        for method in (self.controller.post_start_app, self.controller.post_stop_app):
+            method.return_value.wait.return_value.succeeded = True
+        return net._NetGuard(clock=self.screen.clock, **options)
+
+    def test_l2_warm_start_recovers_business_without_replaying_input(self):
+        guard = self.restart_guard(restart_backoff=(1,))
+        guard.budget.uncertain_actions = 1
+        guard.budget.unproductive = 2
+        epoch = guard.input_epoch
+        failed = RecoveryResult(Status.FAILED, False, "banner", 15)
+        with patch.object(net, "recover_episode", return_value=failed) as recover:
+            status = guard.check(self.context, self.blue, blocked=True, expected_node=_REFRESH)
+        self.assertIs(status, Status.RECOVERED_IN_PLACE)
+        self.assertEqual(recover.call_count, 3)
+        self.controller.post_start_app.assert_called_once_with("com.stove.epic7.google")
+        self.controller.post_stop_app.assert_not_called()
+        self.controller.post_click.assert_not_called()
+        self.assertFalse(guard.input_allowed(epoch))
+        self.assertTrue(guard.input_allowed(guard.input_epoch))
+        self.assertEqual((guard.budget.failures, guard.budget.relogin_seq, guard.budget.unproductive,
+                          guard.budget.uncertain_actions), (0, 0, 3, 1))
+
+    def test_l2_cold_start_uses_region_package_and_relogs_through_title(self):
+        guard = self.restart_guard(restart_backoff=(1,), warm_start_window=6)
+        package = "com.zlongame.cn.epicseven.bilibili"
+        self.context.get_node_data.side_effect = lambda node: (
+            {"action": {"param": {"package": package}}} if node == "LaunchGame" else self.rules.get(node)
+        )
+        self.image = None
+        title = {"OCR_NetTitleScreen", "Find_StartupLobbyUncovered", "OCR_NetTitleTapToStart"}
+        announcement = {"CloseAnnouncement"}
+        home = {"HomeFlag"}
+        commands = []
+
+        def start(pkg):
+            commands.append(("start", pkg, self.now))
+            if len(commands) == 3:
+                self.image = announcement
+            return self.controller.post_start_app.return_value
+
+        def stop(pkg):
+            commands.append(("stop", pkg, self.now))
+            return self.controller.post_stop_app.return_value
+
+        def recognize(node, image, *args):
+            matched = node in image
+            return SimpleNamespace(hit=matched, box=(10, 20, 12, 10) if matched else None)
+
+        def click(x, y):
+            self.image = title if self.image is announcement else home
+            return self.controller.post_click.return_value
+
+        self.controller.post_start_app.side_effect = start
+        self.controller.post_stop_app.side_effect = stop
+        self.controller.post_click.side_effect = click
+        self.context.run_recognition.side_effect = recognize
+        guard.budget.failures = 3
+        guard.budget.uncertain_actions = 1
+        self.assertIs(guard.check(self.context), Status.RETURNED_HOME)
+        self.assertEqual(commands, [("start", package, 1), ("stop", package, 7), ("start", package, 9)])
+        self.assertEqual([call.args for call in self.controller.post_click.call_args_list],
+                         [(16, 25), (960, 540)])
+        self.assertEqual((guard.recovery_seq, guard.budget.relogin_seq, guard.budget.failures,
+                          guard.budget.uncertain_actions), (1, 1, 0, 1))
+
+    def test_l2_warm_home_only_confirms_fresh_frames_and_rejects_nested_check(self):
+        guard = self.restart_guard(restart_backoff=(0,))
+        guard.budget.failures = 3
+        seen = []
+
+        def recognize(node, image, *args):
+            if node == "HomeFlag":
+                seen.append(image)
+            return SimpleNamespace(hit=node == "HomeFlag", box=None)
+
+        def start(pkg):
+            with self.assertRaisesRegex(net._NetRecoveryFailed, "正在进行"):
+                guard.check(self.context)
+            return self.controller.post_start_app.return_value
+
+        self.context.run_recognition.side_effect = recognize
+        self.controller.post_start_app.side_effect = start
+        self.assertIs(guard.check(self.context, self.blue), Status.RETURNED_HOME)
+        self.assertEqual(self.controller.post_screencap.call_count, 2)
+        self.assertEqual(len(seen), 3)
+        self.assertTrue(all(image is self.clean for image in seen))
+        self.controller.post_stop_app.assert_not_called()
+        self.assertEqual(guard.budget.relogin_seq, 1)
+
+    def test_l2_stop_during_backoff_or_cold_start_wait(self):
+        for in_cold_wait in (False, True):
+            with self.subTest(in_cold_wait=in_cold_wait):
+                self.now = 0
+                self.context.tasker.stopping = False
+                guard = self.restart_guard(restart_backoff=(0 if in_cold_wait else 15,), warm_start_window=0)
+                guard.budget.failures = 3
+                self.image = None
+
+                def stop_after_slice(delay):
+                    self.advance(delay)
+                    self.context.tasker.stopping = True
+
+                with patch.object(net.time, "sleep", side_effect=stop_after_slice):
+                    self.assertIs(guard.check(self.context), Status.STOPPED)
+                self.assertEqual(self.now, 0.5)
+                self.assertEqual(self.controller.post_start_app.call_count, int(in_cold_wait))
+                self.assertEqual(self.controller.post_stop_app.call_count, int(in_cold_wait))
+                self.assertFalse(guard._restart_lock.locked())
+
+    def test_l2_controller_failure_is_terminal(self):
+        for action, raises in (("start", False), ("stop", True)):
+            with self.subTest(action=action):
+                guard = self.restart_guard(restart_backoff=(0, 0), warm_start_window=0)
+                guard.budget.failures = 3
+                self.image = None
+                operation = getattr(self.controller, f"post_{action}_app")
+                if raises:
+                    operation.side_effect = RuntimeError("permission denied")
+                else:
+                    operation.return_value.wait.return_value.succeeded = False
+                for _ in range(2):
+                    with self.assertRaisesRegex(net._NetRecoveryFailed, "控制器.*游戏失败"):
+                        guard.check(self.context)
+                operation.assert_called_once()
+                self.assertEqual(self.controller.post_start_app.call_count, 1)
+
+    def test_l2_is_bounded_after_l1_deadline(self):
+        guard = self.restart_guard(restart_backoff=(15, 30, 60, 90, 120), warm_start_window=0)
+        self.image = None
+        starts = []
+
+        def start(pkg):
+            starts.append(self.now)
+            return self.controller.post_start_app.return_value
+
+        def fail(*args, **kwargs):
+            if not starts:
+                self.now = kwargs["hard_deadline"]
+            return RecoveryResult(Status.FAILED, False, "title", 75)
+
+        self.controller.post_start_app.side_effect = start
+        with patch.object(net, "recover_episode", side_effect=fail) as recovery:
+            for _ in range(2):
+                with self.assertRaisesRegex(net._NetRecoveryFailed, "长时间断网重登失败"):
+                    guard.check(self.context, retry_kind="title")
+        self.assertEqual(starts, [90, 92, 122, 124, 184, 186, 276, 278, 398, 400])
+        self.assertEqual(self.controller.post_stop_app.call_count, 5)
+        self.assertEqual(recovery.call_count, 6)
+
+    def test_explicitly_disabled_l2_keeps_l1_failure(self):
+        guard = self.restart_guard(restart_enabled=False)
+        guard.budget.failures = 3
+        with self.assertRaisesRegex(net._NetRecoveryFailed, "三次"):
+            guard.check(self.context)
+        self.controller.post_start_app.assert_not_called()
+
     def test_late_dialog_uses_new_frame_after_probe_without_second_entry(self):
         core = SecretShopRunner()
         state = _Run(("covenant",), net=self.screen.net)
@@ -632,3 +794,127 @@ class BannerRecoveryTests(unittest.TestCase):
         self.screen.capture()
         self.assertIsNone(budget.verify_by)
         self.assertEqual((budget.failures, budget.unproductive, budget.recoveries), (0, 0, 1))
+
+    def test_observe_network_uses_merged_button_gate_and_routes_body(self):
+        frame = self.screen.adopt(self.clean, classify=False)
+        calls = []
+
+        def empty_recognize(node, image, *args):
+            calls.append(node)
+            return SimpleNamespace(hit=False, box=None, best_result=None, filtered_results=[])
+
+        self.context.run_recognition.side_effect = empty_recognize
+        self.assertIsNone(net.observe_network(self.screen, frame, full_body=False))
+        self.assertEqual(calls, ["OCR_NetNavigationButton"])
+        self.assertFalse(net.has_network_popup(self.screen, frame))
+
+        calls.clear()
+        frame = self.screen.adopt(self.clean, classify=False)
+
+        def ingame_recognize(node, image, *args):
+            calls.append(node)
+            if node == "OCR_NetNavigationButton":
+                # FrameSession 会对固定 ROI 裁图并在返回后叠加偏移 (640, 560)。
+                item = SimpleNamespace(box=(220, 100, 160, 48), text="点击重试")
+                return SimpleNamespace(hit=True, box=item.box, best_result=item, filtered_results=[item])
+            if node == "OCR_NetInGameDisconnect":
+                return SimpleNamespace(hit=True, box=(60, 50, 300, 60))
+            return SimpleNamespace(hit=False, box=None, best_result=None, filtered_results=[])
+
+        self.context.run_recognition.side_effect = ingame_recognize
+        evidence = net.observe_network(self.screen, frame, full_body=False)
+        self.assertIsNotNone(evidence)
+        self.assertEqual(evidence.kind, "ingame")
+        self.assertNotIn("OCR_NetSystemErrorPopup", calls)
+        self.assertNotIn("OCR_NetSystemConfirmBtn", calls)
+        self.assertNotIn("OCR_NetPopupActionBtn", calls)
+        self.assertTrue(net.has_network_popup(self.screen, frame))
+
+    def test_ingame_disconnect_waits_past_6s_blackout_for_title_relogin(self):
+        # 模拟游戏内断线弹窗点击后经历 10s 黑屏才加载出标题页公告，再自动关公告并点标题页回大厅。
+        popup = np.full((1080, 1920, 3), 24, dtype=np.uint8)
+        blackout = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        announce = np.full((1080, 1920, 3), 64, dtype=np.uint8)
+        home = self.clean
+        clicked_announce = {"done": False}
+        clicked_popup = {"done": False}
+
+        def next_frame(_context):
+            if not clicked_popup["done"]:
+                return popup
+            if self.now < 10.0:
+                return blackout
+            if not clicked_announce["done"]:
+                return announce
+            return home
+
+        def click(x, y):
+            if (x, y) == (900, 660):
+                clicked_popup["done"] = True
+            elif (x, y) == (1700, 120):
+                clicked_announce["done"] = True
+            return SimpleNamespace(wait=lambda: SimpleNamespace(succeeded=True))
+
+        def recognize(node, image, *args):
+            tag = int(image[0, 0, 0])
+            if tag == 24 and node in ("OCR_NetNavigationButton", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"):
+                if node == "OCR_NetNavigationButton":
+                    item = SimpleNamespace(box=(200, 80, 120, 40), text="确认")
+                    return SimpleNamespace(hit=True, box=item.box, best_result=item, filtered_results=[item])
+                return SimpleNamespace(hit=True, box=(840, 640, 120, 40))
+            if tag == 64 and node in ("WaitAnnouncement", "CloseAnnouncement"):
+                return SimpleNamespace(hit=True, box=(1660, 100, 80, 40))
+            if tag == 180 and node == "HomeFlag":
+                return SimpleNamespace(hit=True, box=(10, 10, 20, 20))
+            return SimpleNamespace(hit=False, box=None, best_result=None, filtered_results=[])
+
+        home = np.full((1080, 1920, 3), 180, dtype=np.uint8)
+
+        self.controller.post_click.side_effect = click
+        self.context.run_recognition.side_effect = recognize
+        with patch.object(net, "_screencap", side_effect=next_frame):
+            result = self.episode(popup)
+        self.assertEqual((result.status, result.kind, result.verified), (Status.RETURNED_HOME, "title", True))
+        self.assertGreaterEqual(self.now, 10.0)
+
+    def test_ingame_disconnect_clean_window_not_truncated_by_21s_deadline(self):
+        # 模拟断线弹窗 8s 后才消退，随后黑屏 14s（累计 22s > 初始 21s deadline）才加载出公告。
+        popup = np.full((1080, 1920, 3), 24, dtype=np.uint8)
+        blackout = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        announce = np.full((1080, 1920, 3), 64, dtype=np.uint8)
+        home = np.full((1080, 1920, 3), 180, dtype=np.uint8)
+        clicked_announce = {"done": False}
+
+        def next_frame(_context):
+            if self.now < 8.0:
+                return popup
+            if self.now < 22.0:
+                return blackout
+            if not clicked_announce["done"]:
+                return announce
+            return home
+
+        def click(x, y):
+            if (x, y) == (1700, 120):
+                clicked_announce["done"] = True
+            return SimpleNamespace(wait=lambda: SimpleNamespace(succeeded=True))
+
+        def recognize(node, image, *args):
+            tag = int(image[0, 0, 0])
+            if tag == 24 and node in ("OCR_NetNavigationButton", "OCR_NetPopupActionBtn", "OCR_NetInGameDisconnect"):
+                if node == "OCR_NetNavigationButton":
+                    item = SimpleNamespace(box=(200, 80, 120, 40), text="确认")
+                    return SimpleNamespace(hit=True, box=item.box, best_result=item, filtered_results=[item])
+                return SimpleNamespace(hit=True, box=(840, 640, 120, 40))
+            if tag == 64 and node in ("WaitAnnouncement", "CloseAnnouncement"):
+                return SimpleNamespace(hit=True, box=(1660, 100, 80, 40))
+            if tag == 180 and node == "HomeFlag":
+                return SimpleNamespace(hit=True, box=(10, 10, 20, 20))
+            return SimpleNamespace(hit=False, box=None, best_result=None, filtered_results=[])
+
+        self.controller.post_click.side_effect = click
+        self.context.run_recognition.side_effect = recognize
+        with patch.object(net, "_screencap", side_effect=next_frame):
+            result = self.episode(popup)
+        self.assertEqual((result.status, result.kind, result.verified), (Status.RETURNED_HOME, "title", True))
+        self.assertGreaterEqual(self.now, 22.0)

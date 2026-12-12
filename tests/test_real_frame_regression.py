@@ -16,7 +16,7 @@ from agent.actions.artena_forge_action import CARD_COUNT, CARD_PITCH, CARD_ROI, 
 from agent.core import failure_snapshot, network_recovery
 from agent.core.weak_net import Frame, RecoveryStatus
 from agent.domains.secret_shop.refresh import _RefreshShelf
-from agent.domains.secret_shop.shelf import _buy_panel, _shelf
+from agent.domains.secret_shop.shelf import _ICON_STRIP, _buy_panel, _shelf
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -325,6 +325,32 @@ class RealFrameRegressionTests(unittest.TestCase):
         score_arena_prep, _ = _template_match_score(prep, arena_cfg["Find_ArenaIcon"])
         self.assertLess(score_arena_prep, thr_arena)
 
+    def test_secret_shop_friendship_matches_two_shelf_rows_without_cross_hit(self):
+        config = _load_pipeline("secret_shop.json")
+        cfg = config["Find_ShopFriendship"]
+        shop = _load_fixture("secret_shop_friendship.jpg")
+        sparse_shop = _load_fixture("secret_shop_sparse_normal.jpg")
+        for screen, expected_y in ((shop, 208), (sparse_shop, 426)):
+            score, threshold, box = _template_match_score(screen[_ICON_STRIP], cfg, with_box=True)
+            self.assertGreaterEqual(score, threshold)
+            x, y, w, h = box
+            self.assertAlmostEqual(x + w // 2 + _ICON_STRIP[1].start, 901, delta=3)
+            self.assertAlmostEqual(y + h // 2 + _ICON_STRIP[0].start, expected_y, delta=3)
+
+        negatives = {
+            "equipment": shop[300:1065, 810:995],
+            "heroes_and_equipment": sparse_shop[510:1065, 810:995],
+            "lobby": _load_fixture("arena_home_clean.jpg")[_ICON_STRIP],
+        }
+        for name, strip in negatives.items():
+            with self.subTest(name=name):
+                score, threshold = _template_match_score(strip, cfg)
+                self.assertLess(score, threshold)
+        for node in ("Find_ShopCovenant", "Find_ShopMystic"):
+            with self.subTest(node=node):
+                score, threshold = _template_match_score(shop[_ICON_STRIP], config[node])
+                self.assertLess(score, threshold)
+
     def test_startup_compact_announcement_close_requires_title_and_targets_cross(self):
         startup = _load_pipeline("startup.json")
         close = startup["CloseAnnouncement"]["recognition"]["param"]
@@ -484,6 +510,34 @@ class RealFrameRegressionTests(unittest.TestCase):
         for node_name in ("Find_AutoStoryStageCleared", "Find_AutoStoryStageLocked"):
             score, threshold = _template_match_score(era6_img, cfg[node_name])
             self.assertLess(score, threshold, f"{node_name} 不应在第6时代未通关已解锁关卡误命中")
+
+    def test_newbie_checkin_popup_roi_and_expected(self):
+        startup = _load_pipeline("startup.json")
+        btn_roi = startup["OCR_CheckinConfirmBtn"]["recognition"]["param"]["roi"]
+        title_param = startup["OCR_CheckinTitle"]["recognition"]["param"]
+        title_roi = title_param["roi"]
+
+        # 确认按钮 ROI 需同时覆盖萌新签到(y=921..968)与普通签到(y=972..1016)
+        self.assertLessEqual(btn_roi[0], 1500)
+        self.assertGreaterEqual(btn_roi[0] + btn_roi[2], 1645)
+        self.assertLessEqual(btn_roi[1], 915)
+        self.assertGreaterEqual(btn_roi[1] + btn_roi[3], 1020)
+
+        # 标题 ROI 需覆盖左上角「萌新玩家签到活动」(x=165..530, y=69..120)
+        self.assertLessEqual(title_roi[0], 160)
+        self.assertGreaterEqual(title_roi[0] + title_roi[2], 900)
+        self.assertLessEqual(title_roi[1], 65)
+        self.assertGreaterEqual(title_roi[1] + title_roi[3], 125)
+
+        patterns = title_param["expected"]
+        for title in ("梅露铃的签到奖励", "萌新玩家签到活动", "回归玩家签到活动"):
+            self.assertTrue(any(re.search(p, title) for p in patterns), f"应匹配签到标题: {title}")
+        for non_title in ("活动公告", "最新消息", "奖励发放"):
+            self.assertFalse(any(re.search(p, non_title) for p in patterns), f"不应误匹配: {non_title}")
+
+        # 确认真机样本已入库且尺寸为 1920x1080
+        newbie_img = _load_fixture("startup_newbie_checkin.jpg")
+        self.assertEqual(newbie_img.shape[:2], (1080, 1920))
 
 
 if __name__ == "__main__":

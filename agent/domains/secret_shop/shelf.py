@@ -97,8 +97,10 @@ class _ShopShelf:
 
     def _sync_gold(self, screen, state, frame, *, force=False):
         if force or state.gold_seq != state.net.recovery_seq:
-            state.gold = self._gold(screen.context, frame.image)
-            state.gold_seq = state.net.recovery_seq
+            gold = self._gold(screen.context, frame.image)
+            if gold is not None:
+                state.gold = gold
+                state.gold_seq = state.net.recovery_seq
 
     def _ready(self, screen, state, *, enter=False, cancel_residual=False, timeout=3.0):
         context = screen.context
@@ -108,6 +110,9 @@ class _ShopShelf:
         for frame in self._frames(screen, timeout):
             if context.tasker.stopping:
                 raise _ShopStop("手动停止")
+            if not cancel_residual and state.button_light is not None and self._shop_clear(screen, state, frame):
+                self._sync_gold(screen, state, frame)
+                return frame
             confirm = None
             if screen.visible(frame, _REFRESH_CONFIRM):
                 confirm = _REFRESH_CONFIRM
