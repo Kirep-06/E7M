@@ -70,7 +70,11 @@ class NetBudget:
 
     @property
     def exhausted(self):
-        return self.failures >= 3 or self.unproductive >= 6
+        return self.short_recovery_exhausted or self.unproductive >= 6
+
+    @property
+    def short_recovery_exhausted(self):
+        return self.failures >= 3
 
     def expire(self, now):
         if self.verify_by is not None and now >= self.verify_by:
