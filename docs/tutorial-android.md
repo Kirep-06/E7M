@@ -10,21 +10,31 @@
 
    <img alt="安装 Shizuku" src="./tutorial/images/android-01-shizuku-install.jpg" width="260" />
 
-2. 打开 Shizuku，点击 **配对**
+2. **提前开启 Shizuku 基础权限**（长按 Shizuku 图标 → **应用信息**，仅需设置一次）：
+   - **通知管理**：允许通知（配对时需在通知栏输入 6 位配对码）
+   - **自启动**：开启（小米/红米等机型未开会导致启动时卡在 `Waiting for service...`）
+   - **省电策略**：设为 **无限制**
+
+3. 打开 Shizuku，点击 **配对**
 
    <img alt="Shizuku 配对" src="./tutorial/images/android-02-shizuku-pair-start.jpg" width="260" />
 
-3. 进入手机 **开发者选项**，开启 **无线调试**
+4. 进入手机 **开发者选项**，开启 **无线调试**，并按手机品牌补开对应开关：
+   - **小米 / 红米（HyperOS / MIUI）**：同时开启 **USB 调试** 与 **USB 调试（安全设置）**
+   - **OPPO / 一加 / 真我（ColorOS）**：开启 **禁止权限监控**
+   - **vivo / iQOO（OriginOS）**：开启 **USB 调试（安全设置）**
 
    <img alt="开启无线调试" src="./tutorial/images/android-03-wireless-debug.jpg" width="260" />
 
-4. 选择 **使用配对码配对** 并输入配对码（**必须连接 Wi-Fi**，完成后可切回流量；**重启手机后需重新配对启动**）
+5. 选择 **使用配对码配对** 并在通知栏输入 6 位配对码（**必须连接 Wi-Fi**，完成后可切回流量；**重启手机后只需重新打开无线调试并回 Shizuku 点启动**，仅配对失效时才需重新配对）
 
    <img alt="选择配对码配对" src="./tutorial/images/android-04-pair-code.jpg" width="240" /> <img alt="输入配对码" src="./tutorial/images/android-05-pair-input.jpg" width="240" />
 
-5. 配对完成后返回 Shizuku，点击 **启动**
+6. 配对完成后返回 Shizuku，点击 **启动**
 
    <img alt="启动 Shizuku" src="./tutorial/images/android-02-shizuku-pair-start.jpg" width="260" />
+
+> **卡在 `Waiting for service...` 怎么办？** 先点左上角 `×` 退回主页看是否已显示「Shizuku 正在运行」；若仍未运行，确认已开启 Shizuku 的 **自启动** 与 **省电无限制**，将 Shizuku 从后台划掉并在开发者选项里 **关闭再重新打开无线调试** 后重新点启动；如仍卡住，请更新到最新版 Shizuku。
 
 ---
 
