@@ -1,0 +1,143 @@
+diff --git a/MFAAvalonia/Helper/MFAUrls.cs b/MFAAvalonia/Helper/MFAUrls.cs
+--- a/MFAAvalonia/Helper/MFAUrls.cs
++++ b/MFAAvalonia/Helper/MFAUrls.cs
+@@ -16,5 +16,5 @@
+     
+     public const string NewIssueUri = $"{GitHubIssues}/new?assignees=&labels=bug&template=cn-bug-report.yaml";
+ 
+-    public const string PurchaseLink = "https://mirrorchyan.com?rid=MFAAvalonia&source=mfaa-software";
++    public const string PurchaseLink = "https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_win";
+ }
+diff --git a/MFAAvalonia/Helper/VersionChecker.cs b/MFAAvalonia/Helper/VersionChecker.cs
+--- a/MFAAvalonia/Helper/VersionChecker.cs
++++ b/MFAAvalonia/Helper/VersionChecker.cs
+@@ -485,7 +485,7 @@
+         if (isGithub) return;
+         try
+         {
+-            GetDownloadUrlFromMirror("v0.0.0", "MFAAvalonia", CDK(), out _, out _, out _, out _, onlyCheck: false, saveAnnouncement: false);
++            GetDownloadUrlFromMirror("v0.0.0", "E7M", CDK(), out _, out _, out _, out _, onlyCheck: false, saveAnnouncement: false);
+         }
+         catch (Exception)
+         {
+@@ -616,6 +616,8 @@
+ 
+     public static async Task CheckForMFAUpdatesAsync(bool isGithub = true)
+     {
++        LoggerHelper.Info("已禁用独立软件更新检测，请使用资源更新或前往 E7M 发布页。");
++        return;
+         try
+         {
+             Instances.RootViewModel.SetUpdating(true);
+@@ -2097,6 +2099,8 @@
+ 
+     public async static Task UpdateMFA(bool isGithub, bool noDialog = false)
+     {
++        LoggerHelper.Info("已禁用独立软件更新，请使用资源更新或前往 E7M 发布页。");
++        return;
+         Instances.RootViewModel.SetUpdating(true);
+         ProgressBar? progress = null;
+         TextBlock? textBlock = null;
+@@ -2535,6 +2539,8 @@
+ 
+     public async static Task UpdateMaaFw()
+     {
++        LoggerHelper.Info("已禁用独立 MaaFW 更新，请使用 E7M 完整便携包。");
++        return;
+         Instances.RootViewModel.SetUpdating(true);
+         ProgressBar? progress = null;
+         TextBlock? textBlock = null;
+@@ -3064,7 +3070,7 @@
+         out string latestVersion,
+         out string sha256,
+         out bool isFull,
+-        string userAgent = "MFA",
++        string userAgent = "E7M",
+         bool isUI = false,
+         bool onlyCheck = false,
+         string currentVersion = "v0.0.0",
+diff --git a/MFAAvalonia/Helper/QueueFence.cs b/MFAAvalonia/Helper/QueueFence.cs
+new file mode 100644
+--- /dev/null
++++ b/MFAAvalonia/Helper/QueueFence.cs
+@@ -0,0 +1,51 @@
++using System;
++using System.IO;
++using System.Linq;
++using System.Security.Cryptography;
++using System.Text;
++using System.Threading.Tasks;
++
++namespace MFAAvalonia.Helper;
++
++internal sealed class QueueBlockedException : Exception
++{
++    internal QueueBlockedException(Exception cause)
++        : base("设备队列已隔离，请核查未决操作或恢复原秘密商店：" + cause.Message, cause) { }
++}
++
++internal static class QueueFence
++{
++    internal static async Task<T> Run<T>(string root, Func<string> device, string entry, Func<Task<T>> submit)
++    {
++        try
++        {
++            var id = device();
++            if (string.IsNullOrWhiteSpace(id)) throw new IOException("设备身份不可用");
++            var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..24].ToLowerInvariant();
++            var queue = Directory.CreateDirectory(Path.Combine(root, "config", "queue"));
++            var shop = Directory.CreateDirectory(Path.Combine(root, "config", "secret_shop"));
++            using var lease = new FileStream(Path.Combine(queue.FullName, key + ".lock"),
++                FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
++
++            void Check(bool resume)
++            {
++                if (id != device() || queue.EnumerateFileSystemInfos(key + ".pending").Any()
++                    || (!resume && shop.EnumerateFileSystemInfos(key + "*").Any(f => f.Extension != ".lock")))
++                    throw new IOException(entry + " / " + key);
++            }
++
++            // Wait 后的未决会终止整轮。下次提交在设备锁内保留原记录，允许玩家重新开始。
++            var pending = Path.Combine(queue.FullName, key + ".pending");
++            if (id == device() && File.Exists(pending))
++                File.Move(pending, pending + ".previous", true);
++            Check(entry == "SecretShop");
++            var result = await submit();
++            Check(false);
++            return result;
++        }
++        catch (Exception ex)
++        {
++            throw new QueueBlockedException(ex);
++        }
++    }
++}
+diff --git a/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs b/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs
+--- a/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs
++++ b/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs
+@@ -4346,4 +4346,11 @@
+         if (maa == null || task == null) return MaaJobStatus.Invalid;
+
++        return await QueueFence.Run(AppPaths.DataRoot, () => maa.Controller.IsConnected ? maa.Controller.Uuid : string.Empty, task,
++            () => SubmitTaskAsync(maa, task, param, token));
++    }
++
++    private async Task<MaaJobStatus> SubmitTaskAsync(MaaTasker maa, string task, string? param, CancellationToken token)
++    {
++        token.ThrowIfCancellationRequested();
+         // Bootstrap the first boundary before posting a potentially instant
+         // real task. Later boundaries are already protected by the previous hold.
+diff --git a/MFAAvalonia/Helper/ValueType/MFATask.cs b/MFAAvalonia/Helper/ValueType/MFATask.cs
+--- a/MFAAvalonia/Helper/ValueType/MFATask.cs
++++ b/MFAAvalonia/Helper/ValueType/MFATask.cs
+@@ -122,4 +122,10 @@
+             return Complete(MFATaskStatus.STOPPED);
+         }
++        catch (QueueBlockedException ex)
++        {
++            MarkFailed(ex.Message);
++            LoggerHelper.Error(ex.Message);
++            return Complete(MFATaskStatus.FAILED, false);
++        }
+         catch (MaaJobStatusException ex)
+         {
