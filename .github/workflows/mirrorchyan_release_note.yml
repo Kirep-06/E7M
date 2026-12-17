@@ -1,0 +1,92 @@
+name: mirrorchyan_release_note
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Exact release tag"
+        required: true
+        type: string
+  release:
+    types: [edited]
+
+permissions:
+  contents: read
+
+jobs:
+  preserve-links:
+    if: github.repository == 'Kirep-06/E7M' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Only restore a previously published canonical block on this exact edit.
+      # No checkout or third-party action receives this job's write token.
+      - name: Preserve source links on edited release
+        if: github.event_name == 'release' && github.event.changes.body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          release = event["release"]
+          tag = release["tag_name"]
+          if release["draft"] or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", tag):
+              raise SystemExit("Invalid edited release")
+          base = f"https://github.com/Kirep-06/E7M/releases/download/{tag}/"
+          files = [f"E7M-Host-Source-{tag}.tar.gz", "MaaFramework-Source-v5.15.0.tar.gz",
+                   "MaaFramework-Source-v5.16.1.tar.gz", "SHA256SUMS.txt"]
+          block = "## 免费源码与校验文件（无需 CDK）\n\n" + "\n".join(f"- [{n}]({base}{n})" for n in files)
+          previous = (event["changes"]["body"]["from"] or "").replace("\r\n", "\n")
+          edited = release["body"] or ""
+          if block not in previous or block in edited.replace("\r\n", "\n"):
+              raise SystemExit(0)
+          endpoint = "repos/Kirep-06/E7M/releases/" + str(int(release["id"]))
+          current = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+          expected = set(files + [f"E7M-android-{tag}.apk", f"E7M-Portable-Windows_x64-{tag}.zip",
+                                  f"E7M-Resource-win-x86_64-{tag}.zip"])
+          if (current["tag_name"] != tag or current["draft"] or current["body"] != release["body"]
+                  or {item["name"] for item in current["assets"]} != expected):
+              raise SystemExit("Release changed or incomplete")
+          payload = json.dumps({"body": edited.rstrip() + "\n\n" + block}).encode()
+          subprocess.run(["gh", "api", endpoint, "-X", "PATCH", "--input", "-", "--silent"],
+                         input=payload, check=True)
+          PY
+
+  mirrorchyan:
+    needs: preserve-links
+    if: ${{ github.repository == 'Kirep-06/E7M' && github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require exact release and freely accessible sources
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          base="https://github.com/Kirep-06/E7M/releases/download/$TAG"
+          curl -fsS "https://api.github.com/repos/Kirep-06/E7M/releases/tags/$TAG" -o release.json
+          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and (.assets | length == 7)' release.json >/dev/null
+          for file in "E7M-Portable-Windows_x64-$TAG.zip" "E7M-Resource-win-x86_64-$TAG.zip" "E7M-android-$TAG.apk" "E7M-Host-Source-$TAG.tar.gz" MaaFramework-Source-v5.15.0.tar.gz MaaFramework-Source-v5.16.1.tar.gz SHA256SUMS.txt; do
+            jq -e --arg n "$file" '[.assets[] | select(.name == $n and .state == "uploaded" and .size > 0)] | length == 1' release.json >/dev/null
+            case "$file" in
+              *.tar.gz|SHA256SUMS.txt)
+                jq -e --arg link "($base/$file)" '.body | contains($link)' release.json >/dev/null
+                curl -fsSL --proto '=https' "$base/$file" -o "$file"
+                echo "$(jq -r --arg n "$file" '.assets[] | select(.name == $n) | .digest | sub("^sha256:";"")' release.json)  $file" | sha256sum -c -
+                ;;
+            esac
+          done
+          jq -r '.assets[] | select(.name != "SHA256SUMS.txt") | (.digest | sub("^sha256:";"")) + "  " + .name' release.json | LC_ALL=C sort > expected.txt
+          LC_ALL=C sort SHA256SUMS.txt | diff -u expected.txt -
+      - uses: MirrorChyan/release-note-action@v1
+        with:
+          mirrorchyan_rid: E7M
+          version_name: ${{ inputs.tag || github.event.release.tag_name }}
+          owner: Kirep-06
+          repo: E7M
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          upload_token: ${{ secrets.MirrorChyanUploadToken }}

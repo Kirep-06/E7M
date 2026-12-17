@@ -1,0 +1,98 @@
+E7M Proprietary Freeware License (All Rights Reserved)
+E7M 专有免费个人使用许可协议（保留所有权利）
+
+Copyright (c) 2025-2026 Kirep-06 (E7M). All Rights Reserved.
+
+========================================================================
+1. 适用范围（Scope）
+========================================================================
+本许可协议适用于 E7M 项目中由版权人原创且可独立授权的全部内容，包括但不限于：
+- 自有自动化模块、配置资源与发行产物；
+- 仓库文档（包括但不限于 README.md、使用教程与更新说明）；
+- 项目界面截图、预览图、标识及其他视觉素材。
+
+本协议明确不覆盖本项目所引用的第三方开源组件（包括但不限于 MaaFramework、
+MFAAvalonia、MaaFwApp、OpenCV 等）。上述第三方开源组件仍严格受其各自原有
+开源许可证（LGPL-3.0 / GPL-3.0 / AGPL-3.0 / Apache-2.0 等）约束，相关清单、
+许可说明与源码获取方式见 THIRD_PARTY_LICENSES.md 和 licenses/。
+原 M7A 与 MaaCommonAssets 的 MIT 许可继续有效。下列限制不适用于第三方许可
+授予的权利，包括对开源宿主及其补丁的修改和再分发、替换链接库，以及为调试
+此类修改所需的逆向工程。历史版本按其原授权处理。
+
+========================================================================
+2. 个人免费使用授权（Permitted Personal Use）
+========================================================================
+版权人授予个人最终用户一项非独占、不可转让、可撤销的免费许可，允许您在
+个人设备上出于非商业目的使用 E7M 官方原版。
+
+个人用户可以向朋友或群友免费分享未经修改的官方原版安装包或便携包，须保留
+作者信息、版权声明、许可文件和官方渠道，不得附加收费或推广条件。
+欢迎直接分享官方下载链接。原创教程可以获得正常创作收益，也可包含明确标注的
+自愿推广，但应直接提供免费官方下载链接，不得要求用户先完成推广任务。
+上述许可不包含对项目文案、截图及标识的独立商业使用授权。
+
+========================================================================
+3. 禁止行为（Restrictions）
+========================================================================
+未经版权人事先书面授权，任何个人、组织或平台严禁实施以下行为：
+(a) 非授权分发：除第 2 节允许的分享外，不得擅自镜像、重新打包、二次上传
+    或分发 E7M 安装包、二进制文件或资源文件；
+(b) 倒卖与强制引流：不得销售软件或下载链接、捆绑付费合集，也不得要求用户
+    付费进群、点赞、投币、收藏、关注、回复公众号、注册推广账号、安装无关
+    软件或导入外部 Skill 后才能获取 E7M；
+(c) 未经授权的洗稿与搬运：严禁批量抓取、抄袭、机器洗稿、改写或直接套用
+    本仓库的 README、教程文案、项目截图用于自媒体营销视频、引流推广或
+    其他商业/流量变现用途；
+(d) 冒用与去署名：严禁移除、遮挡或篡改本项目的版权声明与官方渠道信息，
+    严禁冒充官方作者或误导用户认为第三方推广渠道为官方渠道。
+
+========================================================================
+4. 官方发布渠道（Official Distribution Channels）
+========================================================================
+- GitHub Releases: https://github.com/Kirep-06/E7M/releases
+- Mirror酱: https://mirrorchyan.com/zh/projects?rid=E7M
+- Bilibili 官方账号: https://space.bilibili.com/3546739275467713 (@kirep)
+- 官方 QQ 交流群：1076889910（作者发布的群文件）
+
+第 2 节允许的个人分享不代表官方发布、代理或合作关系。
+
+========================================================================
+5. 既往版本说明与免责声明（Prior Releases & Disclaimer）
+========================================================================
+本协议自发布之日起适用于当前及后续所有版本的 E7M 仓库内容、文档与发行包；
+此前曾按其他许可证合法发布的既往历史版本，其原有已授予的合法权利不受追溯
+撤销。
+
+本软件按「现状（AS IS）」免费提供，不附带任何明示或默示的担保，包括但不限于
+适销性、特定用途适用性及不侵权担保。因使用本软件或通过非官方渠道获取修改版
+所产生的一切风险与后果，均由使用者自行承担。
+
+------------------------------------------------------------------------
+English Summary (For Reference)
+------------------------------------------------------------------------
+Copyright (c) 2025-2026 Kirep-06 (E7M). All Rights Reserved.
+
+This license governs all original and independently licensable code,
+binaries, documentation (including README.md and tutorials), screenshots,
+and assets of E7M. Third-party open-source components (MaaFramework,
+MFAAvalonia, MaaFwApp, OpenCV, etc.) and MIT-licensed portions from M7A and
+MaaCommonAssets are explicitly excluded and remain
+licensed under their respective open-source licenses as detailed in
+THIRD_PARTY_LICENSES.md and licenses/. These restrictions do not limit
+rights under third-party licenses, including redistribution of open source
+hosts and patches, library replacement and reverse engineering to debug
+such modifications.
+
+Personal use is free. Individuals may share unmodified official releases free of charge
+with friends and community members, retaining attribution, notices, licenses and
+official links without attaching fees or promotional conditions. Original tutorials
+may earn normal creator revenue and include clearly disclosed optional promotions,
+provided the free official download is directly accessible without mandatory tasks.
+Without written permission, other redistribution, mirroring, repackaging, resale,
+paid bundles, gated downloads, impersonation and commercial copying of project
+documentation or screenshots are prohibited, subject to the exclusions above.
+
+Prior versions previously distributed under an earlier license remain
+governed by that license; this license applies prospectively to all
+current and future versions. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
+WARRANTY OF ANY KIND.

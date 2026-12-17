@@ -1,0 +1,18 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+@@ -260,14 +260,6 @@
+                         )
+                     },
+                 )
+-                PermissionRow(
+-                    label = stringResource(R.string.permission_accessibility),
+-                    granted = state.systemPermissions.accessibility,
+-                    requestText = requestText,
+-                    onRequest = {
+-                        onIntent(SessionIntent.RequestSystemPermission(SystemPermission.Accessibility))
+-                    },
+-                )
+                 PermissionRow(
+                     label = stringResource(R.string.permission_notification),
+                     granted = state.systemPermissions.notification,
