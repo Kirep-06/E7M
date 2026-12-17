@@ -1,0 +1,126 @@
+name: Check Docs
+
+on:
+  push:
+  pull_request:
+    paths:
+      - "README.md"
+      - "THIRD_PARTY_LICENSES.md"
+      - "LICENSE"
+      - "docs/**/*.md"
+      - ".github/workflows/check-docs.yml"
+  workflow_dispatch:
+
+jobs:
+  check-markdown:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check Markdown formatting and relative links
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+          import sys
+          from urllib.parse import unquote
+
+          VALID_ALERTS = frozenset({"NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"})
+          EXCLUDED = frozenset({
+              "docs/dev_conventions.md",
+              "docs/bugfix_guide.md",
+              "docs/feature_design.md",
+              "docs/reference_repos.md",
+          })
+          PUNCT_CHARS = set("「『（【《“‘〈〔〖」』）】》”’〉〕〗，。、；：！？（）[](){}<>\"'")
+          RE_WORD_CHAR = re.compile(r"[A-Za-z0-9\u4e00-\u9fff]")
+          RE_BOLD_TOKEN = re.compile(r"(?<!\*)\*\*(?!\*)")
+          RE_ALERT = re.compile(r"^>\s*\[!([A-Za-z]+)\]\s*$")
+          RE_INLINE_CODE = re.compile(r"`[^`]*`")
+          RE_MD_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]*)\)")
+          RE_HTML_ATTR = re.compile(r"""(?:href|src)\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+          RE_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+
+          def is_external(t: str) -> bool:
+              t = t.strip()
+              return (not t) or t.startswith("#") or t.lower().startswith(("http://", "https://", "mailto:", "file://", "data:"))
+
+          def norm_target(raw: str) -> str:
+              t = raw.strip()
+              if t.startswith("<") and ">" in t:
+                  t = t[1:t.index(">")].strip()
+              else:
+                  parts = t.split()
+                  t = parts[0] if parts else ""
+              return unquote(t.split("#", 1)[0].split("?", 1)[0])
+
+          root = Path(".").resolve()
+          targets = sorted({
+              p for pat in ("README.md", "THIRD_PARTY_LICENSES.md", "docs/*.md")
+              for p in root.glob(pat)
+              if p.is_file() and p.relative_to(root).as_posix() not in EXCLUDED
+          })
+
+          errors = []
+          for path in targets:
+              rel = path.relative_to(root).as_posix()
+              in_fence = False
+              fence_char = ""
+              fence_len = 0
+              fence_start = 0
+              for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                  m_f = RE_FENCE.match(line)
+                  if m_f:
+                      mk = m_f.group(1)
+                      if not in_fence:
+                          in_fence, fence_char, fence_len, fence_start = True, mk[0], len(mk), lineno
+                      elif mk[0] == fence_char and len(mk) >= fence_len and line.strip() == mk:
+                          in_fence = False
+                      continue
+                  if in_fence:
+                      continue
+                  m_a = RE_ALERT.match(line.strip())
+                  if m_a and m_a.group(1).upper() not in VALID_ALERTS:
+                      errors.append(f"{rel}:{lineno}: 无效 Alert 标签 [!{m_a.group(1)}]")
+                  stripped = RE_INLINE_CODE.sub("", line).replace(r"\*", "")
+                  if stripped.strip() not in ("***", "****"):
+                      bpos = [m.start() for m in RE_BOLD_TOKEN.finditer(stripped)]
+                      if len(bpos) % 2 != 0:
+                          errors.append(f"{rel}:{lineno}: 存在未闭合的 `**` 加粗标记")
+                      else:
+                          for i in range(0, len(bpos), 2):
+                              op, cp = bpos[i], bpos[i + 1]
+                              bo = stripped[op - 1] if op > 0 else " "
+                              ao = stripped[op + 2] if op + 2 < len(stripped) else " "
+                              bc = stripped[cp - 1] if cp > 0 else " "
+                              ac = stripped[cp + 2] if cp + 2 < len(stripped) else " "
+                              if ((ao in PUNCT_CHARS) and RE_WORD_CHAR.match(bo)) or (
+                                  (bc in PUNCT_CHARS) and RE_WORD_CHAR.match(ac)
+                              ):
+                                  errors.append(f"{rel}:{lineno}: 标点与 `**` 边界违反 GitHub CommonMark 规则会漏星号")
+                                  break
+                  for m_l in RE_MD_LINK.finditer(stripped):
+                      raw = m_l.group(1).strip()
+                      if not raw:
+                          errors.append(f"{rel}:{lineno}: 存在空链接 {m_l.group(0)}")
+                          continue
+                      if not is_external(raw):
+                          tp = norm_target(raw)
+                          if tp and not (path.parent / tp).resolve().exists():
+                              errors.append(f"{rel}:{lineno}: 本地链接不存在 {raw}")
+                  for m_h in RE_HTML_ATTR.finditer(stripped):
+                      raw = m_h.group(1).strip()
+                      if not is_external(raw):
+                          tp = norm_target(raw)
+                          if tp and not (path.parent / tp).resolve().exists():
+                              errors.append(f"{rel}:{lineno}: HTML 相对路径不存在 {raw}")
+              if in_fence:
+                  errors.append(f"{rel}:{fence_start}: 代码块围栏未闭合")
+
+          if errors:
+              print(f"[FAIL] Markdown check found {len(errors)} issue(s):", file=sys.stderr)
+              for e in errors:
+                  print(f"  - {e}", file=sys.stderr)
+              sys.exit(1)
+          print(f"[OK] Markdown check passed ({len(targets)} files)")
+          EOF

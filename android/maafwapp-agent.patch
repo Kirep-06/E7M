@@ -1,0 +1,278 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt b/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/AgentInstaller.kt
+@@ -3,8 +3,11 @@
+ import android.os.Build
+ import android.os.Process
+ import android.os.SystemClock
++import android.system.ErrnoException
++import android.system.Os
+ import com.aliothmoon.maafw.constant.ShellDirs
+ import com.aliothmoon.maafw.third.Ln
++import org.json.JSONObject
+ import java.io.File
+ import java.io.InputStream
+ import java.io.OutputStream
+@@ -40,6 +43,15 @@
+         val fingerprint = readAsset(FINGERPRINT_ASSET)?.trim()?.takeIf(String::isNotEmpty)
+             ?: throw AgentLaunchException("no agent runtime bundled (assets has no $FINGERPRINT_ASSET)")
+ 
++        val marker = File(ShellDirs.AGENT_DIR, MARKER_NAME)
++        val stamp = "v2:$fingerprint:$uid:"
++        val cached = runCatching { marker.readText() }.getOrNull()
++        val cachedAbi = supportedAbis.firstOrNull { cached == stamp + it }
++        if (cachedAbi != null) {
++            val target = File(ShellDirs.AGENT_DIR, cachedAbi)
++            if (runCatching { runtimeReady(target) }.getOrDefault(false)) return target
++        }
++
+         val abis = readArchiveAbis()
+         val abi = supportedAbis.firstOrNull(abis::contains)
+             ?: throw AgentLaunchException(
+@@ -47,25 +59,57 @@
+             )
+ 
+         val target = File(ShellDirs.AGENT_DIR, abi)
+-        val marker = File(ShellDirs.AGENT_DIR, MARKER_NAME)
+-        val stamp = "$fingerprint:$uid"
+-        if (target.isDirectory && marker.isFile && marker.readText().trim() == stamp) {
+-            return target
+-        }
+-
+-        // 顺序与 PiInstaller 一致：标记先失效，解包中途掉电时残留内容不会被当成完整的一份
+-        marker.delete()
+-        target.deleteRecursively()
+-        target.mkdirs()
++        check(!marker.exists() || marker.delete()) { "Cannot invalidate $marker" }
++        check(target.deleteRecursively() && target.mkdirs()) { "Cannot prepare $target" }
+         val startedAt = SystemClock.elapsedRealtime()
+         val count = unpack(abi, target)
+-        marker.parentFile?.mkdirs()
+-        marker.writeText(stamp)
++        restoreAliases(target)
++        check(runtimeReady(target)) { "Incomplete Agent runtime in $target" }
++        val pending = File(marker.parentFile, "$MARKER_NAME.tmp")
++        pending.writeText(stamp + abi)
++        Os.rename(pending.path, marker.path)
+         Ln.i(
+             "AgentInstaller: unpacked $abi runtime, $count files in " +
+                 "${SystemClock.elapsedRealtime() - startedAt}ms -> ${target.absolutePath}",
+         )
+         return target
++    }
++
++    private fun runtimeFile(root: File, relative: String): File {
++        require(relative.isNotEmpty() && relative.split('/').none { it.isEmpty() || it == "." || it == ".." })
++        val file = File(root, relative)
++        require(file.canonicalPath == root.canonicalPath + "/" + relative)
++        return file
++    }
++
++    private fun libraries(root: File): List<Pair<File, File>> {
++        val manifest = File(root, "library-aliases.json")
++        if (!manifest.isFile) return emptyList()
++        val aliases = JSONObject(manifest.readText())
++        return aliases.keys().asSequence().map { alias ->
++            runtimeFile(root, alias) to runtimeFile(root, aliases.getString(alias))
++        }.toList()
++    }
++
++    private fun runtimeReady(root: File): Boolean {
++        val python = File(root, "bin/python3")
++        return root.isDirectory && python.isFile && python.canExecute() &&
++            listOf("agent-core.json", "prefix/lib/libpython3.13.so", "site-packages/pure.zip", "site-packages/cv2.so")
++                .all { File(root, it).isFile } &&
++            libraries(root).all { (alias, source) -> source.isFile && alias.isFile && alias.length() == source.length() }
++    }
++
++    private fun restoreAliases(root: File) {
++        for ((alias, source) in libraries(root)) {
++            check(source.isFile && !alias.exists()) { "Invalid library alias $alias -> $source" }
++            alias.parentFile?.mkdirs()
++            try {
++                Os.link(source.path, alias.path)
++            } catch (error: ErrnoException) {
++                source.copyTo(alias)
++                alias.setExecutable(true, true)
++            }
++        }
+     }
+ 
+     /**
+@@ -88,7 +132,7 @@
+                     zip.closeEntry()
+                     continue
+                 }
+-                val outFile = File(dest, name.removePrefix(prefix))
++                val outFile = runtimeFile(dest, name.removePrefix(prefix))
+                 outFile.parentFile?.mkdirs()
+                 outFile.outputStream().use { output -> zip.copyTo(output, buffer) }
+                 // 逐个判哪些该可执行不如整棵树都给：漏标一个就要到 exec 那一刻才报错，
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/DeviceQueue.kt b/app/src/main/java/com/aliothmoon/maafw/remote/DeviceQueue.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/DeviceQueue.kt
+@@ -0,0 +1,64 @@
++package com.aliothmoon.maafw.remote
++
++import java.io.File
++
++internal enum class QueueOutcome { COMPLETED, FAILED, CANCELLED, DISCONNECTED }
++
++internal data class QueueResult(val success: Boolean, val message: String, val stopping: Boolean = false)
++
++internal fun <T> runDeviceQueue(
++    root: File,
++    tasks: List<T>,
++    lifecycle: Any,
++    stopped: () -> Boolean,
++    connected: () -> Boolean,
++    entry: (T) -> String,
++    started: (Int, T) -> Unit,
++    post: (T) -> Long,
++    awaitResult: (Long) -> QueueResult,
++    finished: (T, Boolean, String, Boolean) -> Unit,
++): QueueOutcome {
++    val schedule = File(root, "config/queue/local.close_schedule")
++    var failed = false
++    var shopFailed = false
++    if (stopped()) return QueueOutcome.CANCELLED
++    check(!schedule.exists() || (schedule.isFile && schedule.delete())) { "预约关闭状态清理失败" }
++    try {
++        for ((index, task) in tasks.withIndex()) {
++            if (stopped()) return QueueOutcome.CANCELLED
++            started(index, task)
++            val shop = entry(task) == "SecretShop"
++            val result = when {
++                shop && shopFailed -> QueueResult(false, "本轮商店已失败，请手动重新运行")
++                else -> {
++                    val id = synchronized(lifecycle) {
++                        if (stopped() || !connected()) 0L else post(task)
++                    }
++                    if (id == 0L) QueueResult(false, "PostTask rejected", true) else awaitResult(id)
++                }
++            }
++            val cancelled = stopped()
++            val lost = !cancelled && (result.stopping || !connected())
++            val success = result.success && !cancelled && !lost
++            val detail = when {
++                cancelled -> "Cancelled"
++                lost -> "执行器连接中断"
++                else -> result.message
++            }
++            finished(task, success, detail, cancelled)
++            if (cancelled) return QueueOutcome.CANCELLED
++            if (lost) return QueueOutcome.DISCONNECTED
++            if (!success) {
++                failed = true
++                if (shop) shopFailed = true
++            }
++        }
++    } finally {
++        if (schedule.isFile) schedule.delete()
++    }
++    return when {
++        stopped() -> QueueOutcome.CANCELLED
++        failed -> QueueOutcome.FAILED
++        else -> QueueOutcome.COMPLETED
++    }
++}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+@@ -276,42 +276,40 @@
+             }
+
+-            var anyFailed = false
+-            var cancelled = false
+-            payload.tasks.forEachIndexed { index, task ->
+-                if (cancelled) return@forEachIndexed
+-                if (stopRequested(lib)) {
+-                    cancelled = true
+-                    return@forEachIndexed
++            val currentTasker = synchronized(lifecycleLock) { tasker }
++            val root = File(checkNotNull(projectRoot)).parentFile ?: error("PI root unavailable")
++            val result = runDeviceQueue(
++                root, payload.tasks, lifecycleLock, ::isStopRequested,
++                connected = {
++                    val client = MaaAgentClientLoader.library
++                    lib.MaaControllerConnected(controller).toInt() != 0 &&
++                        agents.size == payload.agents.size && agents.all {
++                            client != null && it.session.isAlive() && client.MaaAgentClientAlive(it.client).toInt() != 0
++                        }
++                },
++                entry = { it.entry },
++                started = { index, task ->
++                    notify { onTaskStarted(task.taskName, index, payload.tasks.size) }
++                },
++                post = { task ->
++                    lib.MaaTaskerPostTask(currentTasker, task.entry, JsonArray(task.pipelineOverrides).toString())
++                },
++                awaitResult = { id ->
++                    val status = lib.MaaTaskerWait(currentTasker, id)
++                    QueueResult(status == MaaStatus.SUCCEEDED, statusText(status),
++                        lib.MaaTaskerStopping(currentTasker).toInt() != 0)
++                },
++                finished = { task, success, message, cancelled ->
++                    notify { onTaskFinished(task.taskName, success, message, cancelled) }
++                },
++            )
++            outcome = when (result) {
++                QueueOutcome.CANCELLED -> RunOutcome.CANCELLED
++                QueueOutcome.COMPLETED -> RunOutcome.COMPLETED
++                QueueOutcome.FAILED -> RunOutcome.COMPLETED_WITH_FAILURES
++                QueueOutcome.DISCONNECTED -> {
++                    reason = "执行器连接中断，已结束当前队列"
++                    Ln.e(reason)
++                    RunOutcome.FAILED
+                 }
+-                notify { onTaskStarted(task.taskName, index, payload.tasks.size) }
+-
+-                val overrides = JsonArray(task.pipelineOverrides).toString()
+-                val currentTasker = synchronized(lifecycleLock) { tasker }
+-                val taskId = lib.MaaTaskerPostTask(currentTasker, task.entry, overrides)
+-                if (taskId == INVALID_ID) {
+-                    anyFailed = true
+-                    // 上面查过之后才叫停的，Tasker 正在停，新任务投不进去
+-                    val stopped = isStopRequested()
+-                    notify { onTaskFinished(task.taskName, false, "PostTask rejected", stopped) }
+-                    return@forEachIndexed
+-                }
+-                val status = lib.MaaTaskerWait(currentTasker, taskId)
+-                val success = status == MaaStatus.SUCCEEDED
+-                if (!success) anyFailed = true
+-                // PostStop 一发，在跑的任务就带着失败从 Wait 返回：外壳叫停的不算任务自己失败。
+-                // 只认外壳的 stop，pipeline 经 agent 自己 PostStop 的照旧算失败
+-                val stopped = !success && isStopRequested()
+-                notify { onTaskFinished(task.taskName, success, statusText(status), stopped) }
+-
+-                // Stop 之后 Tasker 会把剩余任务直接判失败，这里提前收尾避免刷一串假失败
+-                if (lib.MaaTaskerStopping(currentTasker).toInt() != 0) {
+-                    cancelled = true
+-                }
+-            }
+-
+-            outcome = when {
+-                cancelled -> RunOutcome.CANCELLED
+-                anyFailed -> RunOutcome.COMPLETED_WITH_FAILURES
+-                else -> RunOutcome.COMPLETED
+             }
+         } catch (e: Throwable) {
+@@ -322,4 +320,5 @@
+                 .onFailure { Ln.w("MaaRunner: waiting for tasker to stop aborted: $it") }
+             synchronized(lifecycleLock) {
++                if (stopRequested) outcome = RunOutcome.CANCELLED
+                 running = false
+                 stopRequested = false
+diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
+@@ -258,4 +258,8 @@
+
+         fun onTaskFinished(taskName: String?, success: Boolean, message: String?, cancelled: Boolean) {
++            if (cancelled) {
++                emit(RunnerEvent.TaskFinished(taskIndex, false, true))
++                return
++            }
+             val result = TaskResult(taskName.orEmpty(), success, message)
+             updateOwn { execution ->
