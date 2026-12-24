@@ -1,12 +1,33 @@
 # 编码规范
 
-开发范围与复用见 [AGENTS.md](../../../AGENTS.md)。
+## AI 编程规范
+
+### 禁止无脑使用 AI 开发
+
+- 直接向 AI 下达笼统指令，例如「帮我开发 xxx 功能并提 PR」「帮我修这个 bug 并提 PR」。
+- 在关键模块中，用 AI 生成大量难以维护、难以理解的「黑盒」代码——例如毫无意义的过度封装，或为简单功能堆砌数千行 Go/C++。
+- 在关键模块中提交自己看不懂、无法掌控的代码。
+
+> [!CAUTION]
+> 禁止在未向 AI 提供游戏界面截图、界面跳转逻辑等上下文的情况下，让 AI 直接编写 Pipeline。
+> MaaFramework 的 Pipeline 强依赖游戏界面与业务逻辑，缺乏界面信息的 AI 只能依赖幻觉和项目已有代码拼凑，产出代码质量极低。
+> 充分的信息至少包括：每个识别节点需提供 `roi` 与模板图片，并说明界面间的跳转关系（从哪个界面、点击什么、跳转到何处）。
+>
+> 不满足以上条件的 PR 将被直接关闭。
+
+_Custom 代码通常只能由作者本人维护。若连作者都看不懂，就别提扩展新功能——修 bug 也无人敢动。更不能不经思考，无脑让 AI 全权负责修复——自己既不 review，也不理解改动；更何况，全盘交给 AI 的做法在本项目中成功率仍然偏低。_
+
+### 推荐的 AI 开发方式
+
+- 先学习本项目的编码规范；自行做架构设计，或将 AI 的建议作为参考。
+- 用 AI 做有目标的增量开发，自行 review 生成代码是否符合预期。
+- 确认无误后再提交 PR。
 
 ## Pipeline 低代码规范
 
 ### 命名：PascalCase
 
-节点名称使用 PascalCase，同一任务内以任务名或模块名为前缀。
+节点名称使用 PascalCase，同一任务内以任务名或模块名为前缀。例如 `AutoSellPressStockRedistribution`、`DailyProtocolPassInMenu`、`RealTimeAutoSkipEntry`。
 
 ### 识别 → 操作 → 再识别
 
@@ -22,30 +43,52 @@
    _你没法保证点完 关闭按钮 之后画面是否还和之前一样。极端情况下游戏弹出新池子公告，直接点 下一个节点 可能点到抽卡里去。_
    _你没法保证界面跳转过程中是否需要后台加载，导致画面卡住，直接点击 下一个节点 可能没有反应。_
 
-2. 点击会更改账号数据的按钮时，按对应流程识别提交按钮、点击并核对后续状态。区分点击已执行、业务已成功和任务已结束。缺少回执时，按既定结果判据处理。
+2. 在点击会更改账号数据的按钮时，需要 识别 提交按钮 → 点击 提交按钮 → 识别 按钮点击成功。
    _你没法保证每个用户的网络都是顺畅的，点击按钮事件未与服务器成功交互，整个交互界面会卡死不动，怎么点都没反应。_
 
 ### 不要盲目重试、添加限制
 
-允许按设计重复操作。需要反复操作直到某个状态出现或消失时，优先复用 MaaEnd 的 [RepeatUntil 组件](custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction)。每次动作后检查结果，按对应入口的实际实现核对点击位置和重试方式。
+**项目拒绝以下两类重试：**
 
-**禁止盲目重试、死循环和用重试掩盖真实问题。** 先定位首次偏离预期的节点、画面和动作，再修正具体原因。
+1. **容易导致死循环的重试** — 失败后自身再试一次，依旧失败，无限循环直到超时。
+2. **掩盖失败的重试** — 用重试糊弄过去，不去修复真正的问题。
 
-1. 点击后没有看到预期变化，先核对按钮是否可操作、落点和后续识别。直接再点可能误触下一页的控件，见 [Issue #816](https://github.com/MaaEnd/MaaEnd/issues/816)。
-2. 子任务失败，先查失败分支和已完成的操作。盲目重跑整个子任务可能重复提交，也会掩盖最初的故障。
-3. 节点反复回跳，先查识别条件和退出路径。盲加 `max_hit` 可能让流程在错误状态中断。
+例如：
 
-对游戏动画卡死、网络波动等确实无法消除的问题，可按用户已确认的策略有限重试。新增或改变重试策略前说明重复操作的后果并确认，已批准的策略直接执行。
+1. 当点击没反应时再点一次。
+   _通过 `pre_wait_freezes`、`post_wait_freezes` 等待画面静止，或增加中间节点确认按钮可点击后再执行。第二次点击可能已作用于下一界面的其他元素。详见 [Issue #816](https://github.com/MaaEnd/MaaEnd/issues/816)。_
+
+2. 当某个子任务失败后再跑一次。
+   _重试只能略微提高成功率，并不能根本解决问题，只会让代码变得难以维护，最后演变成，A失败了换成B试试，B失败了换成C试试，A重试3次，B重试2次，问题变得难以定位。_
+
+3. 当一个节点出现死循环后加 `max_hit`。
+   _出现死循环一般都是识别问题、逻辑缺陷导致，盲目加 `max_hit` 只会让逻辑中断，类似在代码里盲目抛异常跳出任务，出现难以预估的后果_
+
+**推荐：** 遇到bug时找问题根因，详细到具体哪个节点失败、哪个识别不符合预期，游戏因为触发了什么导致误触/没反应，去修补对应节点的识别、操作问题。
+
+**禁止：** 同样的操作再试一次、盲目添加max_hit。
+
+确实遇到无法解决的问题（如游戏本身动画卡死、网络波动等），经开发群讨论后可以引入有限次重试。
 
 ### 处理弹窗和加载
 
-按[原版流程或用户已确认的设计](../../../AGENTS.md)核对主线、弹窗和加载过程。检查候选顺序、处理动作及恢复后的去向。遇到新画面先查明它对流程的影响，不能仅凭截图新增分支。
+好的流程不是"主线能跑就行"，而是：正常主线能跑、弹窗能处理、加载能等过去，同时尽量使用线性流程以提高速度和稳定性。
 
-### 保留既定时序，避免盲加延迟
+常见做法是在 `next` 里挂：
 
-先核对 MaaEnd 对应入口和平台实际生效的 `rate_limit`、`pre_delay`、`post_delay`、`timeout` 和 `on_error`，包括继承值和平台覆盖。保留原有时序和失败路径，用户明确指定的差异按其决定执行。
+```jsonc
+"next": [
+   "SceneEnterXXXSuccess", // 成功进入目标场景
+   "SceneEnterXXXConfirmPopUp", // 处理弹窗。此节点不使用 JumpBack，next 连接 SceneEnterXXXSuccess，确保线性流程
+   "[JumpBack]SceneWaitLoadingExit"
+]
+```
 
-固定延迟无法保证加载完成。先检查现有 `next` 轮询能否识别目标状态。增加等待、清零延迟或插入中间识别节点都要有对应场景的 MaaEnd 实现或用户明确决定作为依据。
+### 禁止硬延迟
+
+尽可能少使用 `pre_delay`、`post_delay`、`timeout`、`on_error`。通过增加中间识别节点避免盲目 sleep。
+
+**不要为了执行稳定而使用延迟，而是通过增加中间节点判断，因为延迟实际上是在掩盖问题，在用户设备存在高延迟时仍然不会稳定。**
 
 > [!NOTE]
 >
@@ -57,9 +100,9 @@ MaaFramework 会在未命中任何 `next` 节点时持续循环，直到任一�
 
 需要等待画面稳定的情况只能是：
 
-1. 后续识别依赖画面稳定**才能准确识别**。
-2. 识别在动画过渡状态提前命中，需要等待动画结束再点击。
-3. 设计上需要在画面稳定后交付，且识别目标与画面变化的主体分属不同区域，识别目标稳定时主体画面未稳定。
+1. 后续识别依赖画面稳定**才能准确识别**。例：IMS A3 `AddItemData`，浮空回收 `AeroSalvageGridRecognition`
+2. 识别在动画过渡状态提前命中，需要等待动画结束再点击。例：基建任务 DijiangRewards
+3. 设计上需要在画面稳定后交付，且识别目标与画面变化的主体分属不同区域，识别目标稳定时主体画面未稳定。例：万能跳转
 
 ### wait_freezes 规范
 
@@ -73,15 +116,15 @@ MaaFramework 会在未命中任何 `next` 节点时持续循环，直到任一�
 >
 > 节点属性 `"inverse": true`，或识别类型为 `DirectHit`（在某些情况下）时，识别结果 `reco.box` 为空，必须写明 `wait_freezes` 的 `target` 参数 ，否则会被静默跳过。
 
-E7M-v2 的基本框架是 _识别 -> 操作 -> 再识别_。`pre_wait_freezes` 适用于识别后不能立刻操作，`post_wait_freezes` 适用于操作后不能立刻识别。
+E7M 的基本框架是 _识别 -> 操作 -> 再识别_。`pre_wait_freezes` 适用于识别后不能立刻操作，`post_wait_freezes` 适用于操作后不能立刻识别。
 
 不关联操作的仅识别节点，例如识别点击成功，随后跳转其他流程，需要确保画面稳定的，应使用 `pre_wait_freezes` 而非 `post_wait_freezes`。
 
-按[已确定的等待策略](../../../.agents/skills/pipeline-guide/SKILL.md)选择检测区域。加载页会自行消失且不会误命中时，无需专门加等待节点。若已确定要等按钮停止移动再点击，检测区域应覆盖实际移动的部分。使用 `post_wait_freezes` 时遵守以下限制：
+多数情况下，操作后都可以立刻进行识别：`next` 列表是轮询识别，不要求一次识别直接命中。因此我们对 `post_wait_freezes` 的使用有较为严格的限制：
 
 - 不允许在 `"action": "DoNothing"` 的节点添加 `post_wait_freezes`。`post_wait_freezes` 必须紧跟在实际动作之后。
 - 应充分利用 `next` 轮询特性，不要在执行动作后的 `next` 列表中混杂 `DirectHit` 破坏轮询。
-- 非 `DirectHit` 节点若在过渡画面提前命中，先核对动作结果、稳定检测和后续识别的执行顺序。原版流程或用户已确认的设计要求先识别动作成功、再等待画面稳定时，按该顺序实现。
+- 非 `DirectHit`，但会在画面未稳定时识别命中，并取信错误的识别结果的，应避免直接接在动作后；应改为先识别动作执行成功，再等待画面稳定，最后进行识别。
 
 根据这些限制，`post_wait_freezes` 的应用场景只能是在执行动作后，无法识别动作执行成功，并且后续识别要求画面稳定再识别。典型的例子是 `Swipe` / `Scroll` 搭配 `ListCompleteRecognition`。
 
@@ -96,6 +139,11 @@ E7M-v2 的基本框架是 _识别 -> 操作 -> 再识别_。`pre_wait_freezes` �
 ## Go Service 规范
 
 Go Service 仅用于处理 Pipeline 难以实现的复杂图像算法或特殊交互逻辑。**整体流程仍由 Pipeline 串联，禁止在 Go 中编写大量流程代码。**
+
+例如：商品购买任务中，Go Service 仅做价格比较、商品遍历等逻辑；打开商品详情、点击购买、回到列表等界面跳转由 Pipeline 完成。
+
+一句话：**Pipeline 管流程，Go 管难点。**
+_没有必要的 Go 逻辑会大大增加代码复杂度，造成下一位开发者开发调试极其困难、跨平台适配十分艰难_
 
 ### 回调里的句柄怎么用
 
@@ -132,9 +180,35 @@ ctrl.PostClick(x, y).Wait()
 
 Cpp Algo 支持原生 OpenCV 和 ONNX Runtime，但仅推荐用于实现单个识别算法。各类操作等业务逻辑推荐用 Go Service 编写。
 
-其余规范参考 [MaaFramework 开发规范](https://github.com/MaaXYZ/MaaFramework/blob/main/AGENTS.md)。
+其余规范参考 [MaaFramework 开发规范](https://github.com/MaaXYZ/MaaFramework/blob/main/AGENTS.md#%E5%BC%80%E5%8F%91%E8%A7%84%E8%8C%83)。
+
+## 提交前检查
+
+默认只需要格式化，不必在本地跑全量检查：
+
+```bash
+pnpm format        # JSON/YAML 格式化
+pnpm format:go     # Go 格式化（改了 agent/go-service/ 时）
+pnpm format:md     # Markdown 格式化（改了 md 文档时）
+pnpm lint:py       # Python 静态检查（改了 .py 时）
+```
+
+`pnpm check` 与 `pnpm test` **按需执行**：
+
+```bash
+pnpm check         # 资源检查
+pnpm test          # 节点测试
+```
+
+- 改动包含 `tests/**` 内容（新增/修改用例、测试截图、`hits` / `box` 期望）→ **先在本地跑 `pnpm test`**；若同时改了 `assets/**` 或 `tools/schema/**`，一并跑 `pnpm check`。
+- 其他改动（Pipeline、Go、Cpp、文档等）→ 不必在本地跑这两条命令，提 PR 后跟进相应 CI 即可（Go 由 `go-check.yml` 校验，纯文档改动不触发 PR CI）。
+- 需要本地自查时（例如调试某个识别节点的命中率、确认改动的影响范围），可随时单独执行。
+
+CI 与这些命令的对应关系：`pnpm check` + `uv run tools/validate_schema.py`（[`check.yml`](../../../.github/workflows/check.yml)）、`pnpm test`（[`test.yml`](../../../.github/workflows/test.yml)，目标为 `v2` 的 PR 或推送改动 `assets/**`、`tests/**` 或 `agent/cpp-algo/**` 时触发）、`pnpm lint:py`（[`lint.yml`](../../../.github/workflows/lint.yml)，改动 `**/*.py`、`pyproject.toml` 或 `uv.lock` 时触发）、`pnpm format:all`（[`format.yml`](../../../.github/workflows/format.yml)，定时全量格式化并自动提交）。
 
 ## 配套文件
+
+E7M 里一个功能改动常常不只改一个地方。
 
 ### 新增或修改任务
 
@@ -142,18 +216,18 @@ Cpp Algo 支持原生 OpenCV 和 ONNX Runtime，但仅推荐用于实现单个�
 - `assets/resource/pipeline/**/*.json`
 - `assets/locales/interface/*.json`（全部语言）
 - `assets/interface.json`
-- [节点识别验证](node-testing.md)和[安卓配方](../../../Android/profile.yaml)
+- `tests/**/*.json`
 
 ### 维护 Go Custom 组件
 
-- 在对应子包 `register.go`（倒计时沿用 `registry.go`） 中新增、更新或移除注册
+- 在对应子包 `register.go` 中新增、更新或移除注册
 - 新增或删除子包时，在 `agent/go-service/register.go` 的 `registerAll()` 中接入或移除
-- 修改完成后按[桌面装配](tools-and-debug.md#桌面装配)重新构建双 Agent
+- 修改完成后重新执行 `uv run build-and-install`
 
 ### 维护 Cpp Algo Custom 组件
 
 - 在 `agent/cpp-algo/source/main.cpp` 中通过 `MaaAgentServerRegisterCustomAction` 或 `MaaAgentServerRegisterCustomRecognition` 新增、更新或移除注册
-- 修改完成后按[桌面装配](tools-and-debug.md#桌面装配)重新构建双 Agent
+- 修改完成后重新执行 `uv run build-and-install --cpp-algo`
 
 ### 维护 Custom Schema
 
@@ -167,6 +241,8 @@ Cpp Algo 支持原生 OpenCV 和 ONNX Runtime，但仅推荐用于实现单个�
 - 无参数或允许任意值透传时，无需创建空参数 Schema
 - 无需修改已引用上述两个 Custom Schema 的 `tools/schema/pipeline.schema.json`
 
+> MXU 是面向终端用户的 GUI，不建议用于日常开发调试。[开发工具](./tools-and-debug.md#开发工具)可以极大程度提高开发效率。
+
 ## 调试工作流
 
 ### 编辑 Pipeline
@@ -175,18 +251,31 @@ Cpp Algo 支持原生 OpenCV 和 ONNX Runtime，但仅推荐用于实现单个�
 
 ### 编辑 Go Service
 
-修改 `agent/go-service/` 后，必须为目标平台重新编译。
+修改 `agent/go-service/` 后，必须重新编译：
 
-- 桌面按[桌面装配](tools-and-debug.md#桌面装配)执行 `python -m tools.setup.build_and_install --ci --cpp-algo`。
-- 安卓按[双 Agent](android-build-env.md#2-双-agent)为目标 ABI 重编 `libgo-service.so`，再按[组装](android-build-env.md#3-组装)重新打包、安装并验证。桌面命令不会更新 APK 中的原生库。
+```bash
+uv run build-and-install
+```
+
+可在 VS Code 终端的运行任务中使用 `build` 任务快捷运行，也可对 go-service 挂断点或 attach 调试。
 
 ### 编辑 `interface.json`
 
-`assets/interface.json` 是源码主文件。若通过工具修改了 `install/interface.json`，需手动同步回 `assets/interface.json`。
+`assets/interface.json` 是源码主文件。修改后执行：
+
+```bash
+uv run build-and-install
+```
+
+若通过工具修改了 `install/interface.json`，需手动同步回 `assets/interface.json`。
 
 ### 编辑 Cpp Algo
 
-按[桌面装配](tools-and-debug.md#桌面装配)重新构建。安卓按[安卓构建](android-build-env.md)重新打包。
+需要 VC 生成器和 cmake，一般开发者无需更改：
+
+```bash
+uv run build-and-install --cpp-algo
+```
 
 ## 资源规范
 
@@ -200,9 +289,7 @@ Cpp Algo 支持原生 OpenCV 和 ONNX Runtime，但仅推荐用于实现单个�
 
 ### 资源文件夹链接
 
-本项目[桌面装配](tools-and-debug.md#桌面装配)使用 `--ci`，脚本复制资源。修改源码后重新装配，确认宿主实际加载的副本。只有[构建脚本](../../../tools/setup/build_and_install.py)未传 `--ci` 且成功建立链接时，才适用以下说明。
-
-资源文件夹是链接状态，修改 `assets` 等同于修改 `install` 中的内容，无需额外复制。**但 `interface.json` 是文件硬链接**，git 检出新版本或被工具重写后链接会断开，修改后需手动同步或运行 构建脚本。
+资源文件夹是链接状态，修改 `assets` 等同于修改 `install` 中的内容，无需额外复制。**但 `interface.json` 是文件硬链接**，git 检出新版本或被工具重写后链接会断开，修改后需手动同步或运行 `build-and-install`。
 
 ### 文件夹命名
 
@@ -215,21 +302,45 @@ Cpp Algo 支持原生 OpenCV 和 ONNX Runtime，但仅推荐用于实现单个�
 
 资源 JSON 一律按 JSONC 处理，可以写 `//`、`/* */` 注释和尾逗号，`.json` 后缀不代表严格 JSON。
 
-读仓库 JSON 的代码同样要按 JSONC 解析：Go 用 `pkg/jsonclean`（或 `resource.ReadJsonResource`），C++ 用 `Common/JsoncFile.h` 的 `OpenJsoncFile`，Node 用 `jsonc-parser`，Python 用 `json5`。
+读仓库 JSON 的代码同样要按 JSONC 解析：Go 用 `pkg/jsonclean`（或 `resource.ReadJsonResource`），C++ 用 `Common/JsoncFile.h` 的 `OpenJsoncFile`，Node 用 `tools/pipeline-generate/jsonc.mjs`，Python 用 `json5`。
 
-`assets/locales/**`、`tools/schema/**` 和 `package.json` 保持严格 JSON。
+例外是 `assets/locales/**`：`tools/essence_filter/build_autoessence_tasks.py` 和 `tools/AutoCollectRoute/registry.py` 用严格的 `json` 读它，加注释会直接解析失败；其余写回 locale 的脚本重新序列化时也会把注释清掉。由外部工具严格解析的文件（`tools/schema/**`、`package.json` 等）同理保持严格 JSON。
 
-`.vscode/settings.json` 的 `files.associations` 已把 `assets/**`、`tests/**` 和 `tools/setup/locals/**`关联成 `jsonc`，编辑器不会报错。**在 `assets/`、`tests/` 之外新建放 JSON 的目录时，要往 `files.associations` 补一行**，否则编辑器会按严格 JSON 标红。
+`.vscode/settings.json` 的 `files.associations` 已把 `assets/**`、`tests/**` 和几个 `tools/` 子目录关联成 `jsonc`，编辑器不会报错。**在 `assets/`、`tests/` 之外新建放 JSON 的目录时，要往 `files.associations` 补一行**，否则编辑器会按严格 JSON 标红。
 
 ## OCR 与 i18n
 
-OCR 节点会在游戏里遇到各种语言的界面，所以 `expected` 要由大家手工维护，把会出现的语言文本都写进同一个数组。当前只迁入 zh_cn、zh_tw、en_us、ja_jp、ko_kr 五种界面文案，未验证任何游戏语言。
+OCR 节点会在游戏里遇到各种语言的界面，所以 `expected` 要由大家手工维护，把会出现的语言文本都写进同一个数组。目前支持 zh_cn、zh_tw、en_us、ja_jp、ko_kr 五种语言。
 
 ### 写法要求
 
 - `expected` 写完整文本，不要只写片段。例如应写 `这是一段示例内容`，而不是只写 `示例内容`。
 - 会出现的各语言文本并列写进同一个 `expected` 数组。简中必写，就写你手头这份界面的原文；其它语言尽量一并补上，拿不到对应界面时不要凭猜测自己翻译，遇到再补。
 - 仅当 OCR 引擎对完整文本识别不稳定（如夹杂百分号、特殊符号、易混字符），确需用片段或手写正则才能稳定命中时，才允许截断。**截断不是默认手段，而是兜底手段。**
+
+截断时在数组上方用普通 JSON 注释保留**完整原文**，方便审查、多语言对照以及未来 OCR 引擎升级后恢复完整匹配。
+
+```jsonc
+// OCR 引擎对 "稳定生产 100%" 中的百分号识别不稳定，截断匹配
+"expected": [
+    // "稳定生产 100%"
+    "稳定生产"
+]
+```
+
+默认写法（推荐）。这个界面五种语言都会出现，就按遇到的写全：
+
+```jsonc
+"expected": [
+    "开始追踪",
+    "開始追蹤",
+    "(?i)Track",
+    "追跡開始",
+    "추적 시작"
+]
+```
+
+只在简中界面见过的节点，先只写简中；之后在别的语言下跑到这个界面，再回来把对应文本补上。
 
 ### 英文写成忽略大小写的宽松正则
 
@@ -279,12 +390,16 @@ OCR 对英文单词之间的空白很不稳定，可能识别成多个空格等�
 
 ## 测试
 
-详见[节点识别验证](node-testing.md)。编写识别节点时请尽量添加测试用例。
+E7M 使用 maa-tools 进行节点测试，详见[节点测试文档](./node-testing.md)。编写识别节点时请尽量添加测试用例。
 
 ## 常见坑
 
 | 坑 | 处理 |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm check` / `pnpm test` 跑不起来 | `pnpm install` |
+| 模型或 C++ 依赖目录缺失 | `git submodule update --init --recursive` 或 `uv run setup-workspace --update` |
+| 改了 Go 却没生效 | 忘了 `uv run build-and-install` |
+| 直接引用了 `__ScenePrivate*` 节点 | 应引用 `Interface` 目录暴露的场景接口节点 |
 | 只顾主线，不处理弹窗/加载 | 把弹窗、加载、中间态视为正常情况 |
 | 改了任务但没补文案 | 文案放到 `assets/locales/` |
 | 本地能跑但是其他人不行 | 开滤镜了/帧数不同/GPU不同颜色有轻微偏差,RGB卡太死了 |

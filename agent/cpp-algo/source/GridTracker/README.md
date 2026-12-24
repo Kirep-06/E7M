@@ -5,7 +5,7 @@ GridTracker is the stateful companion to RecoGrid. It consumes consecutive
 row/column coordinates, and publishes cells that have not appeared at an
 earlier global coordinate.
 
-It does not classify items, load UI templates, click cells, or control
+It does not inspect Essence quality, load UI templates, click cells, or control
 Pipeline flow.
 
 ## Public API

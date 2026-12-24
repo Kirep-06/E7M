@@ -1,11 +1,9 @@
 ---
 name: cpp-algo-style
-description: MaaEnd cpp-algo C++ 编码风格与工程规范指南。参考 MaaFramework 的优秀实践，规范命名、头文件、公共工具、错误处理、日志、CMake 等方面。在编写、修改或审查 agent/cpp-algo/ 下的 C++ 代码时使用。
+description: E7M cpp-algo C++ 编码风格与工程规范指南。参考 MaaFramework 的优秀实践，规范命名、头文件、公共工具、错误处理、日志、CMake 等方面。在编写、修改或审查 agent/cpp-algo/ 下的 C++ 代码时使用。
 ---
 
 # cpp-algo C++ 编码风格指南
-
-下文和 [reference.md](reference.md) 的地图与导航模块仅作上游示例。本项目的模块和构建目标见 [CMakeLists.txt](../../../agent/cpp-algo/source/CMakeLists.txt)。
 
 本指南以 MaaFramework 源码为标杆，针对 cpp-algo 中已知的工程缺陷制定规范。
 

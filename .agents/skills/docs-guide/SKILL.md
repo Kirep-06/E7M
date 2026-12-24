@@ -1,15 +1,22 @@
 ---
 name: docs-guide
-description: 用于维护 MaaEnd 中英配对的文档或 README，以及排查 Markdown 渲染、markdownlint 和自动格式化问题。仅改内部 skill 的普通文字，不需要加载整套文档流程。
+description: 用于维护 E7M 中英配对的文档或 README，以及排查 Markdown 渲染、markdownlint 和自动格式化问题。仅改内部 skill 的普通文字，不需要加载整套文档流程。
 ---
 
-# MaaEnd 文档编写指南
+# E7M 文档编写指南
 
 配对文档改动看「中英文同步」；渲染、lint 或格式化故障只读相关章节。内部 skill 的文字修改不做双语镜像，仍按仓库 Markdown 格式检查。
 
 ## 中英文同步
 
-本项目维护中文文档。有英文配对时同步修改，保持结构和标识符一致。新文档登记到同目录 README。
+`docs/zh_cn/**` 与 `docs/en_us/**` 按相同路径一一对应，都由人工维护，没有自动翻译。
+
+- 新增、修改、删除文档时，在同一个改动里把中英文两份都改好；修错字、链接、格式这类小改动也一样。根目录的 `README.md` 与 `README.en.md` 同理。
+- 新增开发者文档时，中英文 `developers/README.md` 的文档索引都要登记。
+- 英文版与中文版逐一对应：标题、段落、列表、表格、代码块、提示块的数量和顺序都一致，不多不少。
+- 翻译正文、标题、表格和代码块里的注释；代码、节点名、字段、路径、命令，以及游戏内文字（OCR 的 `expected`、物品名、截图文件名等）保持原样。任务名、选项名用 `assets/locales/interface/en_us.json` 里的官方英文。
+- 只有中文界面的工具（如 MapNavigator 网页工具）：英文文档里的按钮、标签写界面上的中文原文，后面括号里给英文释义，如 `` `复制路径` (Copy Path) ``；标题里不放中文，以免改变锚点。
+- en_us 里的链接指向 en_us 的对应文档，`#锚点` 按英文标题生成（见下节）；只有中文版的文件（如 `.agents/skills/**`）保留中文锚点。有英文版的中文外链换成英文版，如 `conventionalcommits.org/zh-hans/` 换成 `/en/`。
 
 ## 写作约定
 
@@ -51,7 +58,7 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 ## 格式化与检查
 
 - Markdown 只由 markdownlint 处理而非 Prettier：`pnpm format:md` 自动修复，`pnpm format:md:check` 只检查，保持 0 条。
-- 本项目的 `format.yml` 只检查格式。提交前先跑 `pnpm format:md`，再看 diff。
+- PR 的 CI 不检查 Markdown，但 `format.yml` 每天两次对全仓库跑格式化并直接提交，没人 review。所以提交前自己先跑 `pnpm format:md`，再看 diff。
 - `--fix` 不只改空白，下面几条会改变显示：
     - MD060 把表格压成紧凑格式，单元格里没转义的 `|` 会被当成分列符；
     - MD031 给列表里的代码块前后补空行，整个列表随之变松散，条目间距变大；
@@ -75,7 +82,8 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 1. 用 `git log -S'坏掉后的文本' -- <文件>` 找到改坏它的提交，多半是 `style: auto format code`。
 2. 用 `git show <提交>^:<文件>` 取出改坏前的原文，按原文的结构和措辞还原；之后有意的修改要保留。
 3. 写成真正合法的语法（例如 `a.` 改成 `1.`），不改变列表类型，不顺手改正文。
-4. 跑 `pnpm format:md`，确认不会再被改写。有配对时中英文一起修。
+4. 跑 `pnpm format:md`，确认不会再被改写。中英文一起修。
+5. 如果改坏它的提交在 `.git-blame-ignore-revs` 里（`format.yml` 的自动格式化提交都带 `[blame ignore]` 标记，会被自动收录），在同一个修复 PR 里删掉这一行：改坏和修好都是实际修改，blame 要能指到它们。还没被收录的话（`blame-ignore.yml` 每天 06:45 收录一次），等收录后再删。修复 PR 本身不要加这个标记。
 
 ## 提交前
 
@@ -91,4 +99,4 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 
 - 放在 `.agents/skills/<name>/SKILL.md`。frontmatter 写 `name`（与目录名一致）和 `description`（用中文写清做什么、什么时候用，AI 靠它决定是否加载）。
 - skill 主要给 AI 读，结构清楚、指令明确优先；同样受 markdownlint 约束。
-- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里。
+- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里，参考 `maaend-issue-log-analysis` skill。

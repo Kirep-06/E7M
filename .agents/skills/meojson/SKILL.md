@@ -1,9 +1,9 @@
 ---
 name: meojson
-description: Guide for using the meojson C++ JSON library in MaaEnd cpp-algo. Use when writing code that involves JSON parsing, serialization, struct jsonization (MEO_JSONIZATION), json::value manipulation, ext::jsonization custom type support, or custom recognition param parsing in agent/cpp-algo/.
+description: Guide for using the meojson C++ JSON library in E7M cpp-algo. Use when writing code that involves JSON parsing, serialization, struct jsonization (MEO_JSONIZATION), json::value manipulation, ext::jsonization custom type support, or custom recognition param parsing in agent/cpp-algo/.
 ---
 
-# meojson in MaaEnd cpp-algo
+# meojson in E7M cpp-algo
 
 meojson is a header-only C++ JSON library, provided via MaaFramework deps. Include via `<meojson/json.hpp>`.
 
@@ -36,7 +36,7 @@ auto opt = json::open("/path/to/file.json", true, true);
 
 `json::open(path, check_bom, with_comments)` 的两个布尔参数分别控制 UTF-8 BOM 检查和注释解析；默认调用 `json::open(path)` 是严格 JSON，既不检查 BOM，也不接受注释。
 
-在 MaaEnd cpp-algo 中读取仓库维护、允许注释的 JSON/JSONC 文件时，优先复用公共能力：
+在 E7M cpp-algo 中读取仓库维护、允许注释的 JSON/JSONC 文件时，优先复用公共能力：
 
 ```cpp
 #include "Common/JsoncFile.h"

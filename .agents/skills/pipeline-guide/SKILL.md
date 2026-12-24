@@ -1,18 +1,18 @@
 ---
 name: pipeline-guide
-description: MaaEnd Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协议，提供节点命名、识别算法、动作类型、流程控制、可复用节点等编码规范与模式参考。在编写、修改或审查 Pipeline JSON、设计节点流程、使用 TemplateMatch/OCR/Custom 识别或 Click/Swipe 动作时使用。
+description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协议，提供节点命名、识别算法、动作类型、流程控制、可复用节点等编码规范与模式参考。在编写、修改或审查 Pipeline JSON、设计节点流程、使用 TemplateMatch/OCR/Custom 识别或 Click/Swipe 动作时使用。
 ---
 
-# MaaEnd Pipeline 编写指南
+# E7M Pipeline 编写指南
 
-协议字段和默认值查 [field-reference.md](field-reference.md) 或 [PipelineProtocol](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/3.1-PipelineProtocol.md)。本文只写 MaaEnd 自己的约定，完整理由见 `docs/zh_cn/developers/coding-standards.md`。
+协议字段和默认值查 [field-reference.md](field-reference.md) 或 [PipelineProtocol](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/3.1-PipelineProtocol.md)。本文只写 E7M 自己的约定，完整理由见 `docs/zh_cn/developers/coding-standards.md`。
 
 ## 流程
 
 - 每次点击都基于识别结果，点击后用识别确认画面变了，不假设操作后的状态。
 - `next` 覆盖这一步有证据的正常去向和可处理的阻塞画面（弹窗、加载），力争一次截图命中；不预加不相关的全局兜底。
 - 不用 `pre_delay` / `post_delay` / `timeout` 换稳定，不靠重复点击、重试或 `max_hit` 掩盖识别问题。
-- 仅在已确定无需等待时显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：移植时保留原版实际生效的时序。协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
+- 不需要等待的节点显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
 
 ## wait_freezes
 
@@ -47,8 +47,23 @@ description: MaaEnd Pipeline JSON 编写指南。基于 MaaFramework Pipeline �
 
 写新节点前先查 `components-guide.md`。本节提到的文档都在 `docs/zh_cn/developers/`。
 
+- **通用按钮**（`Common/Button/`）：`WhiteConfirmButtonType1/2`、`YellowConfirmButtonType1/2`、`CancelButton`、`CloseButtonType2`（兼容 ESC 菜单，优先于 `Type1`）、`TeleportButton`、`QuickTeleportButton`、`CloseRewardsButton`。见 `common-buttons.md`。
+- **SceneManager**：从任意界面跳到目标场景，如 `SceneAnyEnterWorld`、`SceneEnterMapAny`、`SceneDialogConfirm`、`SceneWaitLoadingExit`。只引用 `Interface/` 下的接口节点，不引用 `__ScenePrivate*`。见 `scene-manager.md`。
 - **Custom**：`SubTask`、`ClearHitCount`、`ExpressionRecognition` 等，见 `custom.md`。
 
-上游的通用按钮和 SceneManager 依赖原游戏资源，本项目尚未接入。
+任务入口的常见写法：
 
-新增任务同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json` 和 `Android/profile.yaml` 的 `tasks/**`。识别验证见 `node-testing.md`。
+```jsonc
+{
+    "MyTaskEntry": {
+        "next": [
+            "MyTaskMainStep",
+            "[JumpBack]SceneDialogConfirm",
+            "[JumpBack]SceneWaitLoadingExit",
+            "[JumpBack]SceneAnyEnterWorld",
+        ],
+    },
+}
+```
+
+新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`，识别节点补 `tests/**` 用例（见 `node-testing.md`）。
