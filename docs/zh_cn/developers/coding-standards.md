@@ -193,7 +193,7 @@ pnpm format:md     # Markdown 格式化（改了 md 文档时）
 uv run --group dev ruff check .  # Python 静态检查
 ```
 
-本项目通过 `pnpm check` 检查资源。上游的 `pnpm test` 和 `test.yml` 尚未接入。
+本项目通过 `pnpm check` 检查资源，通过 `pnpm test` 运行节点测试。[Windows 构建流程](../../../.github/workflows/install.yml)在构建两个 Agent 后运行节点测试。
 
 对应的 CI 入口见[资源检查](../../../.github/workflows/check.yml)、[格式检查](../../../.github/workflows/format.yml)、[Go 检查](../../../.github/workflows/go-check.yml)和 [Python 检查](../../../.github/workflows/lint.yml)。
 
@@ -381,7 +381,7 @@ OCR 对英文单词之间的空白很不稳定，可能识别成多个空格等�
 
 ## 测试
 
-上游使用 maa-tools 进行节点测试，详见[节点测试文档](./node-testing.md)。编写识别节点时请尽量添加测试用例。
+E7M 使用 maa-tools 进行节点测试，详见[节点测试文档](./node-testing.md)。编写识别节点时请尽量添加测试用例。
 
 ## 常见坑
 

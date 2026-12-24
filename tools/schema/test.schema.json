@@ -21,15 +21,20 @@
                     "type": "string",
                     "description": "测试配置名称（可选）"
                 },
+                "imageRoot": {
+                    "type": "string",
+                    "description": "控制器和资源目录内的截图子目录，用 / 分隔",
+                    "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^:\\\\]*$"
+                },
                 "resource": {
                     "oneOf": [
                         {
                             "type": "string",
-                            "description": "资源服别，如 官服"
+                            "description": "接口资源名，如 Default"
                         },
                         {
                             "type": "array",
-                            "description": "资源服别列表，如 [\"官服\", \"B服\"]",
+                            "description": "接口资源名列表",
                             "minItems": 1,
                             "uniqueItems": true,
                             "items": {
@@ -42,7 +47,7 @@
                     "oneOf": [
                         {
                             "type": "string",
-                            "description": "控制器类型，如 ADB / Win32 / PlayCover"
+                            "description": "接口控制器名，如 ADB"
                         },
                         {
                             "type": "array",
@@ -80,7 +85,7 @@
                 },
                 "image": {
                     "type": "string",
-                    "pattern": "^[^\\\\/]+\\.[^\\\\/.]+$",
+                    "pattern": "^[^\\\\/:]+\\.[^\\\\/.:]+$",
                     "description": "对应图片文件名（必须包含扩展名，如 xxx.png）"
                 },
                 "hits": {

@@ -10,6 +10,10 @@ on:
       - "main"
     paths:
       - ".github/workflows/install.yml"
+      - "tests/**"
+      - "maatools.config.mts"
+      - "package.json"
+      - "pnpm-lock.yaml"
       - "assets/**"
       - "agent/**"
       - "pyproject.toml"
@@ -20,6 +24,10 @@ on:
       - "**"
     paths:
       - ".github/workflows/install.yml"
+      - "tests/**"
+      - "maatools.config.mts"
+      - "package.json"
+      - "pnpm-lock.yaml"
       - "assets/**"
       - "agent/**"
       - "pyproject.toml"
@@ -94,6 +102,18 @@ jobs:
 
       - name: Install resources and both agents
         run: uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Run node recognition tests
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
 
       - name: Download MFAAvalonia
         uses: robinraju/release-downloader@v1

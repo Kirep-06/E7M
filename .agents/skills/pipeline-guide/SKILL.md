@@ -66,4 +66,4 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 }
 ```
 
-新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。上游用例见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。
+新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。改动识别节点后运行 `pnpm test`，用例写法见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。

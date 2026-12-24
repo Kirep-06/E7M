@@ -4,6 +4,8 @@
 
 规则以[编码规范](docs/zh_cn/developers/coding-standards.md)为准，按场景读对应 skill：Pipeline 读 [pipeline-guide](.agents/skills/pipeline-guide/SKILL.md)，Go 读 [go-service-guide](.agents/skills/go-service-guide/SKILL.md)，C++ 读 [cpp-algo-style](.agents/skills/cpp-algo-style/SKILL.md)，Markdown 读 [docs-guide](.agents/skills/docs-guide/SKILL.md)。有冲突时指出具体规则和可行替代，由用户决定。
 
+排查用户反馈和日志时读 [e7m-issue-log-analysis](.agents/skills/e7m-issue-log-analysis/SKILL.md)，分析 Windows 转储时读 [windows-dmp-analysis](.agents/skills/windows-dmp-analysis/SKILL.md)，导入节点测试截图或维护截图用例时读 [e7m-test-image](.agents/skills/e7m-test-image/SKILL.md)。
+
 ## 协助用户贡献
 
 向 MaaEnd 上游贡献时遵守其[贡献指南](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/CONTRIBUTING.md)。AI 协助时：
@@ -16,7 +18,7 @@
 ## 工作方式
 
 - 提交前按文件类型格式化：`pnpm format`（JSON/YAML，按 `.prettierrc.mjs`，数组元素逐行排列）、`pnpm format:go`、`pnpm format:md`。验证后清理临时测试文件，除非用户要求保留。
-- 本项目的资源检查入口为 `pnpm check`。上游的 `pnpm test` 尚未接入。区分代码检查、CI 和用户实机验收，不把未验证写成通过。
+- 资源检查运行 `pnpm check`，节点截图测试运行 `pnpm test`。区分代码检查、节点测试、CI 和用户实机验收，不把未验证写成通过。
 - 写 Pipeline 前先看已有截图、测试素材和跳转路径。缺 `roi`、模板图或操作前后画面时只补问缺的部分，不虚构识别值。
 - 稳定性问题先确认失败节点和界面状态，优先补识别或用 `pre_wait_freezes`，不盲加延迟、重试或 `max_hit`。
 - 未经用户要求，不新增 option 的 `description`、Pipeline 的 `focus`，也不给 Custom 组件加用户没要的参数。

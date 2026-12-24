@@ -10,7 +10,7 @@ E7M 的游戏任务尚未接入。下表链接到当前仓库的文档，涉及�
 | [编码规范](coding-standards.md) | Pipeline、Go、C++、资源与 OCR 规范 |
 | [工具与调试](tools-and-debug.md) | 开发工具和 Windows 构建入口 |
 | [Android 构建环境](android-build-env.md) | SDK、NDK、JDK 和打包入口 |
-| [节点测试](node-testing.md) | 测试写法与上游用例 |
+| [节点测试](node-testing.md) | 截图用例、命中框与测试命令 |
 
 ## 组件与示例
 
