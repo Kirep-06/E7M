@@ -1,0 +1,99 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Verify tag and source branch
+        run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.[1-9][0-9]*)?$ ]] || exit 1
+          [[ "$(jq -er .version assets/interface.json)" == "$tag" ]] || { echo "::error::Tag 与 interface.json 版本不一致"; exit 1; }
+          if [[ "$tag" == *-* ]]; then
+            git merge-base --is-ancestor HEAD origin/dev
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            git merge-base --is-ancestor HEAD origin/main
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff@2.14.2
+      - name: Generate notes since the previous stable release
+        run: |
+          set -euo pipefail
+          previous=$(git tag --merged HEAD --sort=-version:refname |
+            awk -v current="$GITHUB_REF_NAME" '$0 != current && /^v[0-9]+\.[0-9]+\.[0-9]+$/ && !seen++ {print}')
+          range=()
+          if [[ -n "$previous" ]]; then
+            range=("$previous..HEAD")
+          fi
+          echo "Android 附件为未签名 APK，签名后才能安装。" > notes.md
+          echo >> notes.md
+          git-cliff --offline --config .github/cliff.toml --tag-pattern '^$' "${range[@]}" >> notes.md
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-notes
+          path: notes.md
+
+  resources:
+    needs: prepare
+    uses: ./.github/workflows/check.yml
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/install.yml
+  android:
+    needs: prepare
+    uses: ./.github/workflows/android.yml
+
+  publish:
+    needs: [prepare, resources, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-notes
+      - uses: actions/download-artifact@v7
+        with:
+          name: E7M-v2-win-x64
+          path: windows
+      - uses: actions/download-artifact@v7
+        with:
+          name: E7M-v2-android-arm64-v8a-unsigned
+          path: android
+      - name: Publish both artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
+          win="E7M-$tag-win-x64.zip"
+          apk="E7M-$tag-android-arm64-v8a-unsigned.apk"
+          (cd windows && zip -qr "../$win" .)
+          cp android/app-release-unsigned.apk "$apk"
+          flags=()
+          if [[ "$PRE" == true ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" --verify-tag --title "E7M $tag" --notes-file notes.md "${flags[@]}" "$win" "$apk"

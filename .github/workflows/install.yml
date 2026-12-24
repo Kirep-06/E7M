@@ -34,9 +34,10 @@ on:
       - "tools/**"
 
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: install-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -101,7 +102,10 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install resources and both agents
-        run: uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
+          uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
 
       - uses: pnpm/action-setup@v6
 

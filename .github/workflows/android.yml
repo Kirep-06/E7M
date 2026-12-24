@@ -24,16 +24,16 @@ on:
       - "tools/*.py"
       - "assets/**"
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   MAAFW_VERSION: v6.1.0-rc.1
   AGENT_NDK_VERSION: "29.0.13599879"
   BUILD_NDK_VERSION: "28.2.13676358"
-  BUILD_VERSION_NAME: "0.1.0"
 
 jobs:
   agents:
@@ -87,13 +87,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # 外部输入经 env 传入，不直接拼进脚本
           ABI: ${{ matrix.abi }}
-          VERSION_TAG: ${{ env.BUILD_VERSION_NAME }}
         run: |
           uv run tools/build_android_agents.py \
             --ndk "$ANDROID_NDK_ROOT" \
             --abi "$ABI" \
             --maafw-version "$MAAFW_VERSION" \
-            --version "$VERSION_TAG"
+            --version "$(jq -er '.version | ltrimstr("v")' assets/interface.json)"
 
       - name: Validate agent ELF files
         run: |
