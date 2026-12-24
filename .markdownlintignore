@@ -1,0 +1,16 @@
+node_modules/
+.venv/
+agent/go-service/vendor/
+agent/cpp-algo/MaaUtils/
+Android/MaaFwApp/
+deps/
+install/
+3rdparty/
+.claude/
+assets/locales/LICENSE_SHORT.md
+assets/locales/interface/DESCRIPTION/
+deps/
+deps-android/
+agent/cpp-algo/build*/
+
+.cache/

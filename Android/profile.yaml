@@ -1,0 +1,42 @@
+# Android 打包配方。相对路径相对本文件。
+# assets 指向仓库的 assets/；改任务 / agent 不用再设环境变量。
+
+assets: ../assets
+
+include:
+  - interface.json
+  - resource/**
+  - resource_adb/**
+  - locales/**
+
+# 出 agent（仓库根）：
+#   uv run tools/build_android_agents.py
+# 产物落到 Android/agent-dist/<abi>/jniLibs/lib*.so，由 MaaFwApp syncAgentJniLibs 进 APK。
+# 框架 .so 仍走 MaaFwApp 自己的 setup_maa_framework.py，不要往这里拷。
+agent:
+  sourceDir: agent-dist
+  runtimes:
+    - location: nativeLibs
+      executable: libgo-service.so
+      name: go-service
+      env:
+        LD_LIBRARY_PATH: "{nativeLibs}"
+        MAAFW_BINARY_PATH: "{nativeLibs}"
+    - location: nativeLibs
+      executable: libcpp-algo.so
+      name: cpp-algo
+      env:
+        LD_LIBRARY_PATH: "{nativeLibs}"
+        MAAFW_BINARY_PATH: "{nativeLibs}"
+
+display:
+  foreground: false
+  presets:
+    - label: 720P
+      width: 1280
+      height: 720
+      dpi: 240
+
+app:
+  id: e7mv2
+  label: E7M-v2

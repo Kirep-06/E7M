@@ -1,0 +1,16 @@
+{
+    "countdown.format.hms": "{h}시간 {m}분 {s}초",
+    "countdown.format.ms": "{m}분 {s}초",
+    "countdown.format.s": "{s}초",
+    "countdown.message.done": "대기가 완료되었습니다. 작업을 계속합니다. 대기 시간: %s",
+    "countdown.message.step": "잠시만 기다려 주세요 %s ...",
+    "countdown.message.stop": "작업이 중지되었습니다",
+    "expressionrecognition.focus_matched": "%s 일치",
+    "expressionrecognition.focus_unmatched": "%s 불일치",
+    "tasker.window_hang_warning.desc": "작업 실패 전 %d초 동안 게임 창에서 다음과 같은 멈춤이 발생해 클릭이 적용되지 않았을 수 있습니다:",
+    "tasker.window_hang_warning.item_hung": "%s 응답 없음 (%s초 대기)",
+    "tasker.window_hang_warning.item_slow": "%s 응답까지 %s초",
+    "tasker.window_hang_warning.recommend": "메모리 또는 GPU 사용량이 너무 높을 수 있습니다. 리소스를 많이 사용하는 다른 프로그램을 종료한 후 다시 시도해 주세요.",
+    "tasker.window_hang_warning.title": "⚠️ 작업 실패 전 게임 창 응답이 느렸습니다",
+    "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">다음 프로그램의 창이 게임 화면을 가리고 있습니다: %s. 화면 인식에 영향을 줍니다. 해당 창을 닫거나 옮긴 후 다시 시도하세요.</span>"
+}

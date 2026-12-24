@@ -1,0 +1,62 @@
+package main
+
+import (
+	"e7m-next/agent/go-service/common/attachregex"
+	"e7m-next/agent/go-service/common/autoalt"
+	"e7m-next/agent/go-service/common/clearhitcount"
+	"e7m-next/agent/go-service/common/controllername"
+	"e7m-next/agent/go-service/common/countdown"
+	"e7m-next/agent/go-service/common/everynthhit"
+	"e7m-next/agent/go-service/common/expendable"
+	"e7m-next/agent/go-service/common/expressionrecognition"
+	"e7m-next/agent/go-service/common/failurecollector"
+	"e7m-next/agent/go-service/common/falseaction"
+	"e7m-next/agent/go-service/common/focusocr"
+	"e7m-next/agent/go-service/common/listcomplete"
+	"e7m-next/agent/go-service/common/pipelineoverride"
+	"e7m-next/agent/go-service/common/poststop"
+	"e7m-next/agent/go-service/common/processrunning"
+	"e7m-next/agent/go-service/common/repeataction"
+	"e7m-next/agent/go-service/common/runonce"
+	"e7m-next/agent/go-service/common/subtask"
+	"e7m-next/agent/go-service/common/textinput"
+	"e7m-next/agent/go-service/common/windowocclusion"
+	"e7m-next/agent/go-service/pkg/resource"
+	"e7m-next/agent/go-service/taskersink/cursormove"
+	"e7m-next/agent/go-service/taskersink/windowhang"
+	"github.com/rs/zerolog/log"
+)
+
+func registerAll() {
+	// Resource Sink
+	resource.EnsureResourcePathSink()
+
+	// Pre-Check Custom
+	cursormove.Register()
+	windowhang.Register()
+
+	// General Custom
+	subtask.Register()
+	failurecollector.Register()
+	clearhitcount.Register()
+	everynthhit.Register()
+	runonce.Register()
+	pipelineoverride.Register()
+	expressionrecognition.Register()
+	focusocr.Register()
+	listcomplete.Register()
+	expendable.Register()
+	attachregex.Register()
+	textinput.Register()
+	autoalt.Register()
+	falseaction.Register()
+	controllername.Register()
+	windowocclusion.Register()
+	repeataction.Register()
+	poststop.Register()
+	processrunning.Register()
+
+	countdown.Register()
+	log.Info().
+		Msg("All custom components and sinks registered successfully")
+}

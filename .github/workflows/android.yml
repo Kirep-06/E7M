@@ -1,0 +1,212 @@
+name: android
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - "dev"
+      - "main"
+    paths:
+      - ".github/workflows/android.yml"
+      - "Android/**"
+      - "agent/**"
+      - "pyproject.toml"
+      - "tools/*.py"
+      - "assets/**"
+  pull_request:
+    paths:
+      - ".github/workflows/android.yml"
+      - "Android/**"
+      - "agent/**"
+      - "pyproject.toml"
+      - "tools/*.py"
+      - "assets/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAAFW_VERSION: v6.1.0-rc.1
+  AGENT_NDK_VERSION: "29.0.13599879"
+  BUILD_NDK_VERSION: "28.2.13676358"
+  BUILD_VERSION_NAME: "0.1.0"
+
+jobs:
+  agents:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        abi: [arm64-v8a]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-python: true
+
+      - name: Checkout MaaUtils
+        uses: actions/checkout@v6
+        with:
+          repository: MaaXYZ/MaaUtils
+          ref: a069aac39078e4d0312bfcffc55060ddf384fd74
+          path: agent/cpp-algo/MaaUtils
+          persist-credentials: false
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go-service/go.mod
+          cache-dependency-path: |
+            agent/go-service/go.mod
+            agent/go-service/go.sum
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Install Android NDK
+        run: |
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$AGENT_NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$AGENT_NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache MaaDeps
+        uses: actions/cache@v5
+        with:
+          path: agent/cpp-algo/MaaUtils/MaaDeps
+          key: maadeps-android-${{ matrix.abi }}-${{ hashFiles('tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+
+      - name: Build agents
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 外部输入经 env 传入，不直接拼进脚本
+          ABI: ${{ matrix.abi }}
+          VERSION_TAG: ${{ env.BUILD_VERSION_NAME }}
+        run: |
+          uv run tools/build_android_agents.py \
+            --ndk "$ANDROID_NDK_ROOT" \
+            --abi "$ABI" \
+            --maafw-version "$MAAFW_VERSION" \
+            --version "$VERSION_TAG"
+
+      - name: Validate agent ELF files
+        run: |
+          readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          machine=${{ matrix.abi == 'arm64-v8a' && 'AArch64' || 'X86-64' }}
+          for elf in Android/agent-dist/${{ matrix.abi }}/jniLibs/*.so; do
+            "$readelf" -h "$elf" | grep -q "Machine:.*$machine"
+            "$readelf" -l "$elf" | grep -q "/system/bin/linker64"
+            "$readelf" -d "$elf" | grep NEEDED
+          done
+
+      # 只含本 ABI，产物内布局为 <abi>/jniLibs/lib*.so，可直接合并进 agent-dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: agent-dist-${{ matrix.abi }}
+          path: Android/agent-dist
+          if-no-files-found: error
+          retention-days: 7
+
+  apk:
+    needs: agents
+    runs-on: ubuntu-latest
+    env:
+      ABIS: arm64-v8a
+      APK_PATH: Android/MaaFwApp/app/build/outputs/apk/release/app-release-unsigned.apk
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-python: true
+
+      - name: Checkout MaaFwApp with version history
+        uses: actions/checkout@v6
+        with:
+          repository: Aliothmoon/MaaFwApp
+          ref: 66ba63ed6f7beb5bfaa712737f8a30715388c227
+          path: Android/MaaFwApp
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "17"
+          distribution: temurin
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install APK build tools
+        run: sdkmanager "ndk;$BUILD_NDK_VERSION" "build-tools;36.0.0" "cmake;3.22.1" "platforms;android-37.0"
+
+      - name: Cache Gradle
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: agent-dist-arm64-v8a
+          path: Android/agent-dist
+
+      - name: Deploy MaaFramework
+        working-directory: Android/MaaFwApp
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FW_ABI: arm64-v8a
+        run: |
+          uv run scripts/setup_maa_framework.py \
+            --abi "$FW_ABI" \
+            --tag "$MAAFW_VERSION"
+
+      - name: Write local.properties
+        working-directory: Android/MaaFwApp
+        run: |
+          {
+            echo "sdk.dir=${ANDROID_HOME}"
+            echo "pi.profile=../profile.yaml"
+            echo "build.debugAbi=${ABIS}"
+            echo "build.releaseAbi=${ABIS}"
+          } > local.properties
+          cat local.properties
+
+      - name: Build unsigned APK
+        working-directory: Android/MaaFwApp
+        env:
+          PI_PROFILE: ${{ github.workspace }}/Android/profile.yaml
+        run: bash gradlew --no-daemon :app:packPiArchive :app:assembleRelease
+
+      - name: Check APK native libraries
+        run: |
+          IFS=, read -ra abis <<< "$ABIS"
+          for abi in "${abis[@]}"; do
+            for lib in libcpp-algo.so libgo-service.so libMaaFramework.so libMaaAgentServer.so; do
+              unzip -l "$APK_PATH" | grep -q "lib/$abi/$lib" || { echo "::error::$APK_PATH 缺少 lib/$abi/$lib"; exit 1; }
+            done
+          done
+
+      - name: Check unsigned Release against inputs
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK_PATH"
+          uv run --no-project --with pyyaml python tools/verify_android_release.py "$APK_PATH" . Android/MaaFwApp
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: E7M-v2-android-arm64-v8a-unsigned
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,4 @@
+{
+    "controller.ADB.description": "Androidエミュレーターおよび実機Androidデバイスに対応しています。",
+    "controller.ADB.label": "Android"
+}

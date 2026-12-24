@@ -1,0 +1,4 @@
+{
+    "controller.ADB.description": "Supports Android emulators and physical Android devices.",
+    "controller.ADB.label": "Android"
+}

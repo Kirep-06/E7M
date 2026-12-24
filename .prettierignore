@@ -1,0 +1,38 @@
+# 构建产物
+install/
+node_modules/
+.venv/
+
+# 子模块
+agent/cpp-algo/MaaUtils/
+Android/MaaFwApp/
+
+# 由 sync_schema_files 从 MaaFramework 同步覆盖，保持上游格式避免冲突
+tools/schema/interface.schema.json
+tools/schema/interface_config.schema.json
+tools/schema/interface_import.schema.json
+tools/schema/pipeline.schema.json
+
+deps/
+deps-android/
+agent/cpp-algo/build*/
+
+.cache/
+
+pnpm-lock.yaml
+package-lock.json
+
+# Go
+agent/go-service/go.sum
+agent/go-service/vendor/
+
+# Markdown 使用 markdownlint 格式化
+**/*.md
+
+# 其他
+*.min.js
+*.min.css
+
+# GitHub Workflows (avoid permission issues during auto-format)
+.github/workflows/*.yml
+.github/workflows/*.yaml

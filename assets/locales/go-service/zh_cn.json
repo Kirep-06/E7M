@@ -1,0 +1,16 @@
+{
+    "countdown.format.hms": "{h}小时{m}分钟{s}秒",
+    "countdown.format.ms": "{m}分钟{s}秒",
+    "countdown.format.s": "{s}秒",
+    "countdown.message.done": "等待完成，继续任务，等待时间： %s",
+    "countdown.message.step": "请稍后 %s ...",
+    "countdown.message.stop": "任务已停止",
+    "expressionrecognition.focus_matched": "%s 匹配",
+    "expressionrecognition.focus_unmatched": "%s 不匹配",
+    "tasker.window_hang_warning.desc": "任务失败前 %d 秒内，游戏窗口出现以下卡顿，点击可能没有生效：",
+    "tasker.window_hang_warning.item_hung": "%s 无响应（已等待 %s 秒）",
+    "tasker.window_hang_warning.item_slow": "%s 响应耗时 %s 秒",
+    "tasker.window_hang_warning.recommend": "可能是内存或显卡占用过高，建议关闭其他占用资源的程序后重试。",
+    "tasker.window_hang_warning.title": "⚠️ 任务失败前游戏窗口响应缓慢",
+    "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">检测到以下程序的窗口遮挡了游戏画面：%s，会影响识别，请关闭或移开该窗口后重试</span>"
+}

@@ -1,0 +1,280 @@
+package i18n
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"text/template"
+
+	"e7m-next/agent/go-service/pkg/fsutil"
+	"e7m-next/agent/go-service/pkg/jsonclean"
+	"e7m-next/agent/go-service/pkg/pienv"
+	"github.com/rs/zerolog/log"
+)
+
+const (
+	LangZhCN = "zh_cn"
+	LangZhTW = "zh_tw"
+	LangEnUS = "en_us"
+	LangJaJP = "ja_jp"
+	LangKoKR = "ko_kr"
+
+	DefaultLang  = LangZhCN
+	localeRelDir = "locales/go-service"
+)
+
+var htmlTemplates = map[string]string{
+	"tasker.window_hang_warning": "HTML/window-hang-warning.html",
+}
+
+var (
+	currentLang string
+	localeDir   string
+	messages    map[string]string
+	mu          sync.RWMutex
+
+	fileCache   map[string]string
+	fileCacheMu sync.RWMutex
+
+	templateCache   map[string]*template.Template
+	templateCacheMu sync.RWMutex
+)
+
+func Init() {
+	raw := pienv.ClientLanguage()
+	lang := strings.ToLower(strings.TrimSpace(raw))
+	if lang == "" {
+		lang = DefaultLang
+	}
+	lang = NormalizeLang(lang)
+
+	resolved := resolveLocaleDir()
+	loadedMessages := loadMessages(resolved, lang)
+	// Merge interface locales so agent code can resolve iconRecognition.name.*
+	// (and other shared UI keys) without duplicating them under go-service/.
+	if ifaceDir := siblingLocaleDir(resolved, "interface"); ifaceDir != "" {
+		for key, value := range loadMessages(ifaceDir, lang) {
+			if _, exists := loadedMessages[key]; exists {
+				continue // go-service wins on conflict
+			}
+			loadedMessages[key] = value
+		}
+	}
+	messageCount := len(loadedMessages)
+
+	mu.Lock()
+	currentLang = lang
+	localeDir = resolved
+	messages = loadedMessages
+	fileCache = make(map[string]string)
+	templateCache = make(map[string]*template.Template)
+	mu.Unlock()
+
+	log.Info().
+		Str("PI_CLIENT_LANGUAGE", raw).
+		Str("resolved_lang", lang).
+		Str("locale_dir", resolved).
+		Int("message_count", messageCount).
+		Msg("i18n initialized")
+}
+
+func NormalizeLang(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch s {
+	case LangZhCN, LangZhTW, LangEnUS, LangJaJP, LangKoKR:
+		return s
+	default:
+		return DefaultLang
+	}
+}
+
+func loadMessages(dir, lang string) map[string]string {
+	msgs := make(map[string]string)
+
+	loadInto := func(targetLang string) bool {
+		path := filepath.Join(dir, targetLang+".json")
+		data, err := os.ReadFile(path)
+		if err != nil {
+			log.Warn().Err(err).Str("lang", targetLang).Str("dir", dir).Msg("failed to load i18n messages")
+			return false
+		}
+
+		var loaded map[string]string
+		if err := json.Unmarshal(jsonclean.Clean(data), &loaded); err != nil {
+			log.Warn().Err(err).Str("lang", targetLang).Str("dir", dir).Msg("failed to parse i18n messages")
+			return false
+		}
+
+		for key, value := range loaded {
+			msgs[key] = value
+		}
+		return true
+	}
+
+	defaultLoaded := loadInto(DefaultLang)
+	if lang != DefaultLang {
+		if !loadInto(lang) && !defaultLoaded {
+			return make(map[string]string)
+		}
+	} else if !defaultLoaded {
+		return make(map[string]string)
+	}
+
+	return msgs
+}
+
+// Lang returns the current UI language code.
+func Lang() string {
+	mu.RLock()
+	defer mu.RUnlock()
+	return currentLang
+}
+
+func lookupMessage(key string) (string, bool) {
+	mu.RLock()
+	defer mu.RUnlock()
+	val, ok := messages[key]
+	return val, ok
+}
+
+// T returns a localized string, applying fmt.Sprintf when args are provided.
+func T(key string, args ...any) string {
+	val, ok := lookupMessage(key)
+	if !ok {
+		return key
+	}
+
+	if len(args) > 0 {
+		return fmt.Sprintf(val, args...)
+	}
+	return val
+}
+
+// Separator returns the locale-appropriate list separator ("、" for CJK, ", " for others).
+func Separator() string {
+	mu.RLock()
+	lang := currentLang
+	mu.RUnlock()
+	if lang == LangEnUS || lang == LangKoKR {
+		return ", "
+	}
+	return "、"
+}
+
+// RenderHTML renders a localized HTML template.
+// The key must be registered in htmlTemplates.
+// Templates support {{t "suffix"}} for i18n lookups (resolved as key.suffix)
+// and {{.Field}} / {{printf ...}} for runtime data.
+func RenderHTML(key string, data map[string]any) string {
+	tmpl, err := readTemplate(key)
+	if err != nil {
+		log.Warn().Err(err).Str("key", key).Msg("failed to parse HTML template")
+		return key
+	}
+
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		log.Warn().Err(err).Str("key", key).Msg("failed to render HTML template")
+		return key
+	}
+	return buf.String()
+}
+
+func readTemplate(key string) (*template.Template, error) {
+	templateCacheMu.RLock()
+	if tmpl, ok := templateCache[key]; ok {
+		templateCacheMu.RUnlock()
+		return tmpl, nil
+	}
+	templateCacheMu.RUnlock()
+	templateCacheMu.Lock()
+	defer templateCacheMu.Unlock()
+	if tmpl, ok := templateCache[key]; ok {
+		return tmpl, nil
+	}
+
+	fileName, ok := htmlTemplates[key]
+	if !ok {
+		return nil, errors.New(`html template not found`)
+	}
+
+	content, err := readTemplateFile(fileName)
+	if err != nil {
+		return nil, err
+	}
+	if content == "" {
+		return nil, errors.New(`html template empty`)
+	}
+
+	tmpl, err := template.New(fileName).Funcs(template.FuncMap{
+		"t":          createTFunc(key),
+		"escapeHTML": html.EscapeString,
+		"separator":  Separator,
+		"spanColor":  spanColorFunc,
+	}).Parse(content)
+	if err != nil {
+		return nil, err
+	}
+	templateCache[key] = tmpl
+	return tmpl, nil
+}
+
+func readTemplateFile(fileName string) (string, error) {
+	mu.RLock()
+	dir := localeDir
+	mu.RUnlock()
+
+	path := filepath.Join(dir, fileName)
+
+	fileCacheMu.RLock()
+	if content, ok := fileCache[path]; ok {
+		fileCacheMu.RUnlock()
+		return content, nil
+	}
+	fileCacheMu.RUnlock()
+
+	fileCacheMu.Lock()
+	defer fileCacheMu.Unlock()
+
+	if content, ok := fileCache[path]; ok {
+		return content, nil
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("failed to read template file: %w", err)
+	}
+
+	content := string(data)
+
+	fileCache[path] = content
+	return content, nil
+}
+
+func resolveLocaleDir() string {
+	return fsutil.InstallPath(filepath.FromSlash(localeRelDir))
+}
+
+func localeDirExists(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, DefaultLang+".json"))
+	return err == nil && !info.IsDir()
+}
+
+// siblingLocaleDir returns parent/<name> when that locale directory exists
+// (e.g. locales/go-service → locales/interface).
+func siblingLocaleDir(localeDirPath, name string) string {
+	if localeDirPath == "" || name == "" {
+		return ""
+	}
+	candidate := filepath.Join(filepath.Dir(localeDirPath), name)
+	if localeDirExists(candidate) {
+		return candidate
+	}
+	return ""
+}

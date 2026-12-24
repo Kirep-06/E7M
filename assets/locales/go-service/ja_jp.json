@@ -1,0 +1,16 @@
+{
+    "countdown.format.hms": "{h}時間{m}分{s}秒",
+    "countdown.format.ms": "{m}分{s}秒",
+    "countdown.format.s": "{s}秒",
+    "countdown.message.done": "待機が完了しました。タスクを続行します。待機時間： %s",
+    "countdown.message.step": "少々お待ちください %s ...",
+    "countdown.message.stop": "タスクが停止しました",
+    "expressionrecognition.focus_matched": "%s 一致",
+    "expressionrecognition.focus_unmatched": "%s 不一致",
+    "tasker.window_hang_warning.desc": "タスク失敗前の %d 秒間に、ゲームウィンドウで以下の停止が発生しました。クリックが反映されなかった可能性があります：",
+    "tasker.window_hang_warning.item_hung": "%s 応答なし（%s 秒待機）",
+    "tasker.window_hang_warning.item_slow": "%s 応答まで %s 秒",
+    "tasker.window_hang_warning.recommend": "メモリまたは GPU の使用率が高すぎる可能性があります。リソースを多く使う他のプログラムを終了してから再試行してください。",
+    "tasker.window_hang_warning.title": "⚠️ タスク失敗前にゲームウィンドウの応答が遅くなっていました",
+    "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">次のプログラムのウィンドウがゲーム画面を覆っています：%s。画面認識に影響します。そのウィンドウを閉じるか移動してから、再度お試しください。</span>"
+}

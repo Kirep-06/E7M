@@ -1,0 +1,53 @@
+[project]
+name = "e7m-v2"
+version = "0.0.0"
+description = "Python dependencies for E7M-v2 development scripts"
+requires-python = ">=3.14"
+
+[project.scripts]
+build-and-install = "tools.setup.build_and_install:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["ruff>=0.17"]
+schema = ["jsonschema>=4.26", "referencing>=0.37"]
+pipeline = ["json5>=0.17", "maafw>=5.12"]
+
+[tool.uv]
+default-groups = ["schema", "pipeline"]
+package = true
+
+[tool.uv.build-backend]
+module-name = ["tools.setup"]
+module-root = ""
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = [
+    "Android",
+    "agent/cpp-algo/MaaUtils",
+    "deps",
+    "install",
+    ".cache",
+]
+
+[tool.ruff.lint]
+select = [
+    "B",
+    "C4",
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "I",
+    "RUF",
+    "SIM",
+    "UP",
+    "W",
+]
+# 中文注释和文案里大量使用全角标点，RUF001/002/003 会把它们当成“易混淆字符”报错。
+ignore = ["RUF001", "RUF002", "RUF003"]

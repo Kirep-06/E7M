@@ -1,0 +1,78 @@
+name: check
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - "dev"
+      - "main"
+    paths:
+      - ".github/workflows/check.yml"
+      - "Android/profile.yaml"
+      - "tools/check_android_profile.py"
+      - "tools/validate_schema.py"
+      - "assets/**"
+      - "tools/schema/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "maatools.config.mts"
+      - "pyproject.toml"
+      - "tools/parser/**"
+
+  pull_request:
+    branches:
+      - "**"
+    paths:
+      - ".github/workflows/check.yml"
+      - "Android/profile.yaml"
+      - "tools/check_android_profile.py"
+      - "tools/validate_schema.py"
+      - "assets/**"
+      - "tools/schema/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "maatools.config.mts"
+      - "pyproject.toml"
+      - "tools/parser/**"
+
+  workflow_dispatch:
+
+# 同一 PR / 分支再次推送时取消上一次运行，旧提交的验证不必跑完
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  resource:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-python: true
+
+      - name: Run maa-checker
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run check
+
+      - name: Check Android profile
+        run: uv run tools/check_android_profile.py
+
+      - name: Validate JSON Schema
+        run: >-
+          uv run tools/validate_schema.py
+          --overlay-dirs assets/resource_adb

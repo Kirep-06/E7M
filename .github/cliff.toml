@@ -1,0 +1,31 @@
+[git]
+# 过滤提交
+conventional_commits = true # 使用约定式提交格式
+filter_unconventional = false # 不过滤非约定式提交
+# 启用完整的 commit 信息
+split_commits = false
+# 保留完整的 commit body
+protect_breaking_commits = false
+commit_parsers = [
+    { message = ".*\\[skip changelog\\].*", skip = true },
+    { body = ".*\\[skip changelog\\].*", skip = true },
+    { message = "^feat", group = "<!-- 0 -->✨ 新功能" },
+    { message = "^fix", group = "<!-- 1 -->🐛 Bug修复" },
+    { message = "^docs", group = "<!-- 4 -->📚 文档" },
+    { message = "^perf", group = "<!-- 3 -->🚀 性能优化" },
+    { message = "^(refactor|rft)", group = "<!-- 2 -->🚜 代码重构" },
+    { message = "^(style|styles)", group = "<!-- 5 -->🎨 样式" },
+    { message = "^test", group = "<!-- 6 -->🧪 测试" },
+    { message = "^chore\\(deps\\)", group = "📦 依赖更新" },
+    { message = "^chore", group = "<!-- 8 -->🔧 日常维护" },
+    { message = "^build", group = "<!-- 11 -->构建" },
+    { message = "^ci", group = "<!-- 7 -->⚙️ 持续集成" },
+    { message = "^revert", group = "<!-- 10 -->◀️ 撤销" },
+    { message = "^ai", group = "<!-- 9 -->🤖 人工智能" },
+]
+
+# 忽略这些提交
+# ignore_tags = "rc"
+
+# 排序规则
+sort_commits = "oldest"

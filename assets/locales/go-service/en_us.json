@@ -1,0 +1,16 @@
+{
+    "countdown.format.hms": "{h}h {m}m {s}s",
+    "countdown.format.ms": "{m}m {s}s",
+    "countdown.format.s": "{s}s",
+    "countdown.message.done": "Waiting complete. Resuming task. Wait time: %s",
+    "countdown.message.step": "Please wait %s ...",
+    "countdown.message.stop": "Task stopped",
+    "expressionrecognition.focus_matched": "%s matched",
+    "expressionrecognition.focus_unmatched": "%s not matched",
+    "tasker.window_hang_warning.desc": "In the %d seconds before the task failed, the game window stalled as listed below, so clicks may not have taken effect:",
+    "tasker.window_hang_warning.item_hung": "%s not responding (waited %s s)",
+    "tasker.window_hang_warning.item_slow": "%s responded after %s s",
+    "tasker.window_hang_warning.recommend": "Memory or GPU usage may be too high. Close other resource-heavy programs and try again.",
+    "tasker.window_hang_warning.title": "⚠️ The game window was slow to respond before the task failed",
+    "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">Windows from the following programs are covering the game: %s. This will interfere with recognition. Please close or move them away and try again.</span>"
+}

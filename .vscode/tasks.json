@@ -1,0 +1,52 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build",
+            "type": "process",
+            "command": "python",
+            "args": [
+                "-m",
+                "tools.setup.build_and_install",
+                "--ci",
+                "--cpp-algo"
+            ],
+            "windows": {
+                "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+                "options": {
+                    "env": {
+                        "PATH": "${workspaceFolder}\\.venv\\Scripts;${env:PATH}"
+                    }
+                }
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "runOptions": {
+                "instanceLimit": 1
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build: Android Agents",
+            "type": "shell",
+            "command": "uv run tools/build_android_agents.py",
+            "runOptions": {
+                "instanceLimit": 1
+            },
+            "problemMatcher": [],
+            "group": "build"
+        },
+        {
+            "label": "Format: All",
+            "type": "shell",
+            "command": "pnpm format:all",
+            "runOptions": {
+                "instanceLimit": 1
+            },
+            "problemMatcher": [],
+            "group": "none"
+        }
+    ]
+}

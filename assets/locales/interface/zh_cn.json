@@ -1,0 +1,4 @@
+{
+    "controller.ADB.description": "支持安卓模拟器和实体安卓设备",
+    "controller.ADB.label": "安卓端"
+}

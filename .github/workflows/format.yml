@@ -1,0 +1,62 @@
+name: format
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go-service/go.mod
+          cache-dependency-path: agent/go-service/go.sum
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check JSON and YAML
+        run: pnpm format:check
+
+      - name: Check Markdown
+        if: ${{ !cancelled() }}
+        run: pnpm format:md:check
+
+      - name: Check Go
+        if: ${{ !cancelled() }}
+        working-directory: agent/go-service
+        run: |
+          go fmt ./...
+          git diff --exit-code -- .
+
+      - name: Check C++ source
+        if: ${{ !cancelled() }}
+        run: |
+          git ls-files -z -- \
+            'agent/cpp-algo/source/*.cpp' \
+            'agent/cpp-algo/source/*.h' \
+            'agent/cpp-algo/source/**/*.cpp' \
+            'agent/cpp-algo/source/**/*.h' |
+            xargs -0 -r pipx run --spec clang-format==21.1.8 clang-format --dry-run --Werror

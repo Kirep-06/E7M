@@ -1,0 +1,16 @@
+{
+    "countdown.format.hms": "{h}小時{m}分鐘{s}秒",
+    "countdown.format.ms": "{m}分鐘{s}秒",
+    "countdown.format.s": "{s}秒",
+    "countdown.message.done": "等待完成，繼續任務，等待時間： %s",
+    "countdown.message.step": "請稍後 %s ...",
+    "countdown.message.stop": "任務已停止",
+    "expressionrecognition.focus_matched": "%s 匹配",
+    "expressionrecognition.focus_unmatched": "%s 不匹配",
+    "tasker.window_hang_warning.desc": "任務失敗前 %d 秒內，遊戲視窗出現以下卡頓，點擊可能沒有生效：",
+    "tasker.window_hang_warning.item_hung": "%s 無回應（已等待 %s 秒）",
+    "tasker.window_hang_warning.item_slow": "%s 回應耗時 %s 秒",
+    "tasker.window_hang_warning.recommend": "可能是記憶體或顯示卡佔用過高，建議關閉其他佔用資源的程式後重試。",
+    "tasker.window_hang_warning.title": "⚠️ 任務失敗前遊戲視窗回應緩慢",
+    "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">偵測到以下程式的視窗遮擋了遊戲畫面：%s，會影響辨識，請關閉或移開該視窗後重試</span>"
+}
