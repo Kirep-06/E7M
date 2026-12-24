@@ -6,6 +6,10 @@
 
 排查用户反馈和日志时读 [e7m-issue-log-analysis](.agents/skills/e7m-issue-log-analysis/SKILL.md)，分析 Windows 转储时读 [windows-dmp-analysis](.agents/skills/windows-dmp-analysis/SKILL.md)，导入节点测试截图或维护截图用例时读 [e7m-test-image](.agents/skills/e7m-test-image/SKILL.md)。
 
+## Git 协作
+
+处理分支、拆分提交、PR、合并或发版时读 [git-workflow](.agents/skills/git-workflow/SKILL.md)，按 [Git 协作规范](docs/zh_cn/developers/git-workflow.md)和[发版流程](docs/zh_cn/developers/release-process.md)执行。先区分已有改动与本次任务，只在授权范围内写入 Git 或 GitHub。准备 PR、检查发版条件均不代表授权发布。
+
 ## 协助用户贡献
 
 向 MaaEnd 上游贡献时遵守其[贡献指南](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/CONTRIBUTING.md)。AI 协助时：
