@@ -14,6 +14,7 @@ MaaFramework 提供了丰富的[开发工具](https://github.com/MaaXYZ/MaaFrame
 | [MAA-pipeline-generate](https://github.com/Joe-Bao/MAA-pipeline-generate) | 批量生成仅有细微差异的 Pipeline 模板 |
 | [Auto-green-background](https://github.com/Joe-Bao/Auto-green-background) | 自动绿幕工具 |
 
-## 交流
+## E7M 构建入口
 
-开发 QQ 群: [1072587329](https://qm.qq.com/q/EyirQpBiW4) （干活群，欢迎加入一起开发，但不受理用户问题）
+- Windows 的 [Build](../../../.vscode/tasks.json) 运行 `python -m tools.setup.build_and_install --ci --cpp-algo`，复制资源并构建双 Agent。MFAAvalonia 和对应版本的 MaaFramework SDK 装配见 [Windows 工作流](../../../.github/workflows/install.yml)。
+- Android 使用 [MaaFwApp 配方](../../../Android/profile.yaml)，依赖和打包入口见 [Android 构建环境](android-build-env.md)。

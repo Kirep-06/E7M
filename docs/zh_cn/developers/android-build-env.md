@@ -4,7 +4,7 @@
 >
 > 你第一次要编 Android 客户端，或者 `uv run tools/build_android_agents.py --check-env` 报了一堆 MISS。
 >
-> 这页只讲**装依赖、配环境变量**。装完之后怎么构建、怎么出 APK，看 [Android/README.md](../../../Android/README.md)。
+> 本页介绍依赖与环境变量。E7M 的打包步骤见 [Android 工作流](../../../.github/workflows/android.yml)和[本地 WSL 构建脚本](../../../tools/build_android_wsl.sh)。
 
 ---
 
@@ -30,8 +30,8 @@
 | Android SDK | 提供各种 Android 打包工具 | [1.1](#11-装-android-sdk) |
 | Android NDK | 交叉编译 C++ agent（cpp-algo），go-service 的 cgo 也用它的 clang | `sdkmanager --install "ndk;29.0.13599879"` |
 | CMake ≥ 3.28 | 配置并构建 cpp-algo | [1.2](#12-选一份-cmake) |
-| Go 1.25.6+ | 交叉编译 go-service | [超基础入门](./super-basic-introduction.md) 2.6 |
-| uv | 跑仓库里的 Python 脚本 | [快速开始](./getting-started.md) |
+| Go 1.25.6+ | 交叉编译 go-service | [超基础入门](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/super-basic-introduction.md) 2.6 |
+| uv | 跑仓库里的 Python 脚本 | [快速开始](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/getting-started.md) |
 
 > [!NOTE]
 >
@@ -55,7 +55,7 @@ sdkmanager --install "ndk;29.0.13599879"
 >
 > **版本号里的那个点不能省：是 `platforms;android-37.0`。** API 36 以前是整数版本（`android-35`、`android-36`），从 36.1 起改成"主版本.次版本"（`android-36.1`、`android-37.0`、`android-37.1`），所以按"下一个整数"猜会猜错。写成 `android-37` 报的是 `Failed to find package`，别误判成网络问题。
 >
-> 版本号来自 `Android/MaaFwApp/build-logic/` 里的 `COMPILE_SDK`（当前 37）。
+> 版本号来自 MaaFwApp 的 `build-logic/` 中的 `COMPILE_SDK`（当前 37）。[CI](../../../.github/workflows/android.yml) 将宿主检出到 `Android/MaaFwApp`，[本地 WSL 脚本](../../../tools/build_android_wsl.sh)从 `.cache/MaaFwApp` 读取宿主。
 
 > [!NOTE]
 >
@@ -85,7 +85,7 @@ sdkmanager --install "ndk;29.0.13599879"
 uv run tools/build_android_agents.py --check-env
 ```
 
-看到 `OK  environment ready` 就可以去 [Android/README.md](../../../Android/README.md) 构建了。
+看到 `OK  environment ready` 后可按 [Android 工作流](../../../.github/workflows/android.yml)构建。
 
 > [!TIP]
 >
@@ -166,6 +166,6 @@ run: uv run tools/build_android_agents.py
 
 ## 相关
 
-- [Android/README.md](../../../Android/README.md) —— 装完之后怎么构建、出包、发版
-- [快速开始](./getting-started.md) —— 桌面端环境准备与 Pipeline 开发
-- [超基础入门](./super-basic-introduction.md) —— Git、终端、Node、Go 从零装起
+- [MaaEnd Android 构建说明](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/Android/README.md) —— 上游参考
+- [MaaEnd 快速开始](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/getting-started.md) —— 上游桌面端环境准备与 Pipeline 开发
+- [MaaEnd 超基础入门](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/super-basic-introduction.md) —— Git、终端、Node、Go 从零装起

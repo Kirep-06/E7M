@@ -9,7 +9,7 @@ description: 用于维护 E7M 中英配对的文档或 README，以及排查 Mar
 
 ## 中英文同步
 
-`docs/zh_cn/**` 与 `docs/en_us/**` 按相同路径一一对应，都由人工维护，没有自动翻译。
+E7M 当前维护中文文档。以下同步说明适用于已有中英文配对的文档。
 
 - 新增、修改、删除文档时，在同一个改动里把中英文两份都改好；修错字、链接、格式这类小改动也一样。根目录的 `README.md` 与 `README.en.md` 同理。
 - 新增开发者文档时，中英文 `developers/README.md` 的文档索引都要登记。
@@ -58,15 +58,14 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 ## 格式化与检查
 
 - Markdown 只由 markdownlint 处理而非 Prettier：`pnpm format:md` 自动修复，`pnpm format:md:check` 只检查，保持 0 条。
-- PR 的 CI 不检查 Markdown，但 `format.yml` 每天两次对全仓库跑格式化并直接提交，没人 review。所以提交前自己先跑 `pnpm format:md`，再看 diff。
+- 本项目的 [format.yml](../../../.github/workflows/format.yml) 执行格式检查，不自动提交。
 - `--fix` 不只改空白，下面几条会改变显示：
     - MD060 把表格压成紧凑格式，单元格里没转义的 `|` 会被当成分列符；
     - MD031 给列表里的代码块前后补空行，整个列表随之变松散，条目间距变大；
     - MD049、MD050 按文件里第一次出现的符号统一斜体、粗体；
     - MD038 删掉行内代码首尾的空格；
     - MD051 只修正锚点的大小写，写错的锚点不会帮你改。
-- `assets/locales/LICENSE_SHORT.md` 和 `assets/locales/interface/DESCRIPTION/*.md` 由 MXU 客户端显示，不在 lint 范围内；客户端里单个换行就显示为换行。DESCRIPTION 有多种语言，各语言一起改。
-- `.github/` 下的文件也不在 lint 范围内；issue 模板里行尾的两个空格是硬换行，不要删。
+- Markdown 检查排除项见 [.markdownlintignore](../../../.markdownlintignore)。
 
 ### 抑制报错
 
@@ -82,8 +81,7 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 1. 用 `git log -S'坏掉后的文本' -- <文件>` 找到改坏它的提交，多半是 `style: auto format code`。
 2. 用 `git show <提交>^:<文件>` 取出改坏前的原文，按原文的结构和措辞还原；之后有意的修改要保留。
 3. 写成真正合法的语法（例如 `a.` 改成 `1.`），不改变列表类型，不顺手改正文。
-4. 跑 `pnpm format:md`，确认不会再被改写。中英文一起修。
-5. 如果改坏它的提交在 `.git-blame-ignore-revs` 里（`format.yml` 的自动格式化提交都带 `[blame ignore]` 标记，会被自动收录），在同一个修复 PR 里删掉这一行：改坏和修好都是实际修改，blame 要能指到它们。还没被收录的话（`blame-ignore.yml` 每天 06:45 收录一次），等收录后再删。修复 PR 本身不要加这个标记。
+4. 跑 `pnpm format:md`，确认不会再被改写。有配对时中英文一起修。
 
 ## 提交前
 
@@ -91,7 +89,7 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 2. 跑 `pnpm format:md`，用 `git diff` 看它改了什么。
 3. `pnpm format:md:check` 为 0 条。
 4. 只调格式的改动，在 GitHub 上（PR 的 rich diff 或文件页面）确认显示没变；提示块、锚点也在那里确认。
-5. 只改文档时不需要跑 `pnpm check`、`pnpm test`。
+5. 只改文档时不需要跑 `pnpm check`。
 
 文档改动的提交用 `docs:`，skill 和 AI 提示词用 `ai:`。
 
@@ -99,4 +97,4 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 
 - 放在 `.agents/skills/<name>/SKILL.md`。frontmatter 写 `name`（与目录名一致）和 `description`（用中文写清做什么、什么时候用，AI 靠它决定是否加载）。
 - skill 主要给 AI 读，结构清楚、指令明确优先；同样受 markdownlint 约束。
-- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里，参考 `maaend-issue-log-analysis` skill。
+- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里，参考上游 [maaend-issue-log-analysis](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/.agents/skills/maaend-issue-log-analysis/SKILL.md)。

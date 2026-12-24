@@ -1,5 +1,7 @@
 # 开发手册 - Custom 动作与识别参考
 
+本文保留 MaaEnd 的组件示例。E7M 的实际注册见 [Go 注册入口](../../../agent/go-service/register.go)和 [C++ 入口](../../../agent/cpp-algo/source/main.cpp)。
+
 `Custom` 用于在 Pipeline 中调用项目侧注册的自定义逻辑，分为两类：
 
 - `Custom Action`：执行动作逻辑，如子任务调度、状态清理、复杂交互。
@@ -43,7 +45,7 @@ Action 节点用于执行自定义动作。常见写法如下：
 
     执行前会先剔除 `sub` 中无法解析或 `enabled` 为 `false` 的子任务节点（未显式声明 `enabled` 的节点视为启用），随后才进行随机挑选与执行。若过滤后没有可执行的子任务，当前 Action 记录一条 error 日志并返回失败。
 
-示例文件：[`SubTask.json`](../../../assets/resource/pipeline/Interface/Example/SubTask.json)
+示例文件：[`SubTask.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/SubTask.json)
 
 ### FailureCollector
 
@@ -66,7 +68,7 @@ Action 节点用于执行自定义动作。常见写法如下：
     - `FailureCollectorFinish`：
         - `key: string`：收集标识，必填。
 
-示例文件：[`AutoCollect.json`](../../../assets/resource/pipeline/AutoCollect.json)
+示例文件：[`AutoCollect.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/AutoCollect.json)
 
 ### ClearHitCount
 
@@ -76,7 +78,7 @@ Action 节点用于执行自定义动作。常见写法如下：
     - `nodes: string[]`：要清理的节点名列表，必填。
     - `strict?: bool`：任一节点清理失败时当前 Action 是否返回失败，默认 `false`。
 
-示例文件：[`ClearHitCount.json`](../../../assets/resource/pipeline/Interface/Example/ClearHitCount.json)
+示例文件：[`ClearHitCount.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/ClearHitCount.json)
 
 ### FalseAction
 
@@ -93,7 +95,7 @@ Action 节点用于执行自定义动作。常见写法如下：
 - `node: string`：必填。Pipeline 识别节点名（OCR，或 `And` 且 `box_index` 指向 OCR）。
 - `focus: string`：可选。`maafocus` 文案，`%s` 为 OCR 文本，例如 `当前理智 %s`。省略则输出原文。
 
-示例文件：[`FocusOCRAction.json`](../../../assets/resource/pipeline/Interface/Example/FocusOCRAction.json)
+示例文件：[`FocusOCRAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/FocusOCRAction.json)
 
 ```json
 {
@@ -132,13 +134,13 @@ Action 节点用于执行自定义动作。常见写法如下：
 
 目标位置固定使用触发本 Action 的识别框 `box`（可由外层 `target` / `target_offset` 调整）。循环在任务停止信号（`Stopping`）时会立即中止并返回失败。
 
-示例文件：[`RepeatUntilFoundAction.json`](../../../assets/resource/pipeline/Interface/Example/RepeatUntilFoundAction.json)
+示例文件：[`RepeatUntilFoundAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/RepeatUntilFoundAction.json)
 
 ### CharacterSearchAction
 
-`CharacterSearchAction` 实现位于 `agent/go-service/common/charactercontroller`，用于找不到交互点时按固定 WASD 绕圈路径微调位置并识别目标节点。详细参数与路径说明见 [CharacterController 参考文档](./components/character-controller.md#action-charactersearchaction)。
+`CharacterSearchAction` 实现位于 `agent/go-service/common/charactercontroller`，用于找不到交互点时按固定 WASD 绕圈路径微调位置并识别目标节点。详细参数与路径说明见 [CharacterController 参考文档](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/character-controller.md#action-charactersearchaction)。
 
-示例文件：[`CharacterController.json`](../../../assets/resource/pipeline/Interface/Example/CharacterController.json)
+示例文件：[`CharacterController.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/CharacterController.json)
 
 ### CameraScanAction
 
@@ -172,7 +174,7 @@ Action 节点用于执行自定义动作。常见写法如下：
 - 排障时可结合额外日志节点或截图节点一起使用。
 - 运行时日志只记录节点数量、节点名、参数长度等非敏感元数据，不会输出完整 `custom_action_param` 或 patch 内容；这些负载里可能包含凭证、token 等敏感信息。
 
-示例文件：[`PipelineOverride.json`](../../../assets/resource/pipeline/Interface/Example/PipelineOverride.json)
+示例文件：[`PipelineOverride.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/PipelineOverride.json)
 
 ### AttachToExpectedRegexAction
 
@@ -263,7 +265,7 @@ PC 上悬停滑动从画面中心移到当前识别框，等待 200 毫秒后点
 
 对应 `key` 还没有计数时同样直接返回成功；`key` 为空或 `custom_action_param` 不是合法 JSON 时记录 error 日志并返回失败。
 
-示例文件：[`EveryNthHit.json`](../../../assets/resource/pipeline/Interface/Example/EveryNthHit.json)
+示例文件：[`EveryNthHit.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/EveryNthHit.json)
 
 ### RunOnceReset
 
@@ -352,7 +354,7 @@ Recognition 节点用于执行自定义识别。常见写法如下：
 - 对 `And` 节点，沿 `box_index` 最终选中的子识别结果当前需要包含可解析的 OCR 数值结果。
 - 表达式中的整数字面量，以及 OCR 换算后的数值，若超出当前平台 `int` 可表示范围，会自动钳制到 `int` 最大值或最小值（正溢出取最大值，负溢出取最小值），并输出警告日志；表达式会继续求值，而不是直接失败。
 - 该识别器只负责表达式求值，不负责业务语义本身，业务侧应在 Pipeline 中自行组织节点与阈值。
-- 若要对 **IMS 缓存物品数量**做同类布尔表达式，请用 IMS R1 `ItemQuantitySatisfied`（占位符为 `{物品ID}`，见 [IMS 文档](./components/ims.md#r1itemquantitysatisfied)），不要对本识别器传入物品 ID。
+- 若要对 **IMS 缓存物品数量**做同类布尔表达式，请用 IMS R1 `ItemQuantitySatisfied`（占位符为 `{物品ID}`，见 [IMS 文档](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/ims.md#r1itemquantitysatisfied)），不要对本识别器传入物品 ID。
 
 ### ListCompleteRecognition
 
@@ -375,7 +377,7 @@ Recognition 节点用于执行自定义识别。常见写法如下：
 
 Pipeline 组织：把本识别放在滑动节点**之前**；命中走「到底」分支，未命中再落到滑动节点。滑动节点须配置 `post_wait_freezes`。
 
-示例文件：[`ListCompleteRecognition.json`](../../../assets/resource/pipeline/Interface/Example/ListCompleteRecognition.json)
+示例文件：[`ListCompleteRecognition.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/ListCompleteRecognition.json)
 
 ```json
 {
@@ -535,7 +537,7 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 
 候选结构、点击目标、备注优先（多项 `expected` + `order_by: Expected`，或拆成两个消费节点 + 共享 `visited_node`），以及 OCR 文案如何收成 key，均由 Pipeline 配置。
 
-示例文件：[`ExpendableRecognition.json`](../../../assets/resource/pipeline/Interface/Example/ExpendableRecognition.json)
+示例文件：[`ExpendableRecognition.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/ExpendableRecognition.json)
 
 ```json
 {
@@ -648,7 +650,7 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 
 注意：计数只随「评估」增长，节点被主循环反复轮询同样会消耗计数；只希望在真正走到该节点时计数，应把它放在明确的流程分支上。`key` 为空或 `custom_recognition_param` 不是合法 JSON 时记录 error 日志并返回未命中，不会 panic。
 
-示例文件：[`EveryNthHit.json`](../../../assets/resource/pipeline/Interface/Example/EveryNthHit.json)
+示例文件：[`EveryNthHit.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/EveryNthHit.json)
 
 ### RunOnce
 
@@ -660,7 +662,7 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 
 行为：
 
-1. 记录保存在 go-service 进程内。MXU 每次开始执行任务都会重新启动 agent，所以作用范围就是一次运行。
+1. 记录保存在 go-service 进程内。上游 MXU 每次开始执行任务都会重新启动 agent，所以作用范围就是一次运行。E7M 的作用范围取决于宿主启动的 Agent 进程生命周期。
 2. 以节点名区分，不同节点互不影响。要单独定义成节点，在 `And` / `Or` 里按节点名引用；内联写法拿不到节点名，会记录 error 日志并返回未命中。
 3. 命中时以原生 `roi` 作为 `Box` 返回。
 4. 需要再做一次时，用 `RunOnceReset` 重置同一个节点名。

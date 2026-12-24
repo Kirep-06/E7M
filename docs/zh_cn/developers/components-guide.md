@@ -4,12 +4,12 @@
 
 ## 项目架构
 
-E7M 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)，主体流程采用 [Pipeline JSON 低代码](/assets/resource/pipeline)，复杂逻辑通过 [go-service](/agent/go-service) 编码实现。若有意加入开发，可以先阅读 [MaaFramework 相关文档](https://maafw.com/)，也可以查看 [MaaFramework 教学视频](https://www.bilibili.com/video/BV1yr421E7MW)（较旧，以文档为主）。
+E7M 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)，主体流程采用 [Pipeline JSON 低代码](../../../assets/resource/pipeline)，复杂逻辑通过 [go-service](../../../agent/go-service) 编码实现。若有意加入开发，可以先阅读 [MaaFramework 相关文档](https://maafw.com/)，也可以查看 [MaaFramework 教学视频](https://www.bilibili.com/video/BV1yr421E7MW)（较旧，以文档为主）。
 
 项目可以理解为四层：
 
 1. `assets/interface.json` — 定义项目入口、控制器、资源、任务导入列表、Agent 启动项。
-2. `assets/tasks/**/*.json` — 定义任务在 UI 里的展示、入口节点、可选项。
+2. `assets/tasks/**/*.json` — 任务的展示、入口节点和可选项。当前 E7M 任务列表为空。
 3. `assets/resource/pipeline/**/*.json` — 定义"识别什么、点哪里、下一步去哪"。**日常开发最常改的一层。**
 4. `agent/go-service/**` — 仅放 Pipeline 难以表达的复杂逻辑（复杂识别、计算、遍历、特殊交互）。跨业务复用的工具在 `agent/go-service/pkg/`，见 [Go Service `pkg/` 公共包](./go-service-pkg.md)。
 
@@ -31,50 +31,50 @@ E7M 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)，主体流程
 
 ## Pipeline 可复用节点
 
-以下节点可以直接在 Pipeline 中调用，建议所有开发者优先掌握：
+E7M 当前的公共节点见 [Common](../../../assets/resource/pipeline/Common)。下表是 MaaEnd 的游戏界面示例，尚未移植。
 
 | 节点 | 说明 | 文档 |
 | ------------ | -------------------------------------- | ---------------------------------------- |
 | 通用按钮 | 白色/黄色确认、取消、关闭、传送等 | [common-buttons.md](./common-buttons.md) |
-| InScene | 万能场景识别：判断当前画面所在场景 | [in-scene.md](./in-scene.md) |
-| SceneManager | 万能跳转：从任意界面自动导航到目标场景 | [scene-manager.md](./scene-manager.md) |
+| InScene | 万能场景识别：判断当前画面所在场景 | [in-scene.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/in-scene.md) |
+| SceneManager | 万能跳转：从任意界面自动导航到目标场景 | [scene-manager.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/scene-manager.md) |
 
 ## Custom 可复用节点
 
-以下节点基于 Go/C++ 实现，具有高业务化特点。根据[编码规范](./coding-standards.md#go-service-规范)，不应在非必要情况下使用。
+下列 MaaEnd 节点基于 Go/C++ 实现，具有高业务化特点。根据[编码规范](./coding-standards.md#go-service-规范)，不应在非必要情况下使用。E7M 已接入的 Go 组件见 [registerAll](../../../agent/go-service/register.go)，C++ 构建目标见 [CMakeLists.txt](../../../agent/cpp-algo/source/CMakeLists.txt)。
 
 | 节点 | 说明 | 文档 |
 | ----------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
 | SubTask / ClearHitCount / ExpressionRecognition | 子任务调度、计数清理、表达式识别 | [custom.md](./custom.md) |
-| AutoDelivery | 单入口完成仓储取货与终点交付，并提供阶段出口 anchor | [components/auto-delivery.md](./components/auto-delivery.md) |
-| AutoFight | 战斗内自动操作 | [components/auto-fight.md](./components/auto-fight.md) |
-| CharacterController | 角色视角旋转、移动、朝向目标 | [components/character-controller.md](./components/character-controller.md) |
-| BetterSliding | 离散数量滑条调节 | [components/better-sliding.md](./components/better-sliding.md) |
-| MapLocator | AI + CV 小地图定位 | [components/map-locator.md](./components/map-locator.md) |
-| MapNavigator | 自动寻路：给定目标坐标免录制直达，含交互/过图的路线支持录制 | [components/map-navigator.md](./components/map-navigator.md) |
-| WorldMap | 大地图坐标识别：给定区域与底图坐标，确认图标后交回屏幕位置 | [components/world-map.md](./components/world-map.md) |
+| AutoDelivery | 单入口完成仓储取货与终点交付，并提供阶段出口 anchor | [components/auto-delivery.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/auto-delivery.md) |
+| AutoFight | 战斗内自动操作 | [components/auto-fight.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/auto-fight.md) |
+| CharacterController | 角色视角旋转、移动、朝向目标 | [components/character-controller.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/character-controller.md) |
+| BetterSliding | 离散数量滑条调节 | [components/better-sliding.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/better-sliding.md) |
+| MapLocator | AI + CV 小地图定位 | [components/map-locator.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/map-locator.md) |
+| MapNavigator | 自动寻路：给定目标坐标免录制直达，含交互/过图的路线支持录制 | [components/map-navigator.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/map-navigator.md) |
+| WorldMap | 大地图坐标识别：给定区域与底图坐标，确认图标后交回屏幕位置 | [components/world-map.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/world-map.md) |
 | RecoGrid / GridTracker / EssenceGrid | C++ 单帧网格识别、跨帧追踪与基质业务适配 | [components/recogrid-engine.md](./components/recogrid-engine.md) |
-| IconRecognition | C++ 物品图标识别、固定 ROI 和 Maa Custom Recognition | [components/icon-recognition.md](./components/icon-recognition.md) |
-| CharacterRecognition | C++ 干员头像识别，ROI 可选、默认全屏 | [components/character-recognition.md](./components/character-recognition.md) |
-| IMS | 物品管理系统：A2 同步 / A1 加减 / A3 累加 / A4 设值，R1 数量 / R2 就绪 | [components/ims.md](./components/ims.md) |
+| IconRecognition | C++ 物品图标识别、固定 ROI 和 Maa Custom Recognition | [components/icon-recognition.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/icon-recognition.md) |
+| CharacterRecognition | C++ 干员头像识别，ROI 可选、默认全屏 | [components/character-recognition.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/character-recognition.md) |
+| IMS | 物品管理系统：A2 同步 / A1 加减 / A3 累加 / A4 设值，R1 数量 / R2 就绪 | [components/ims.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/ims.md) |
 | EveryNthHit / EveryNthHitReset | 每 N 次评估命中一次 / 清零计数 | [custom.md](./custom.md) |
 | RunOnce / RunOnceReset | 整个运行只命中一次 / 重置后再命中一次 | [custom.md](./custom.md) |
 
-## 任务维护文档
+## MaaEnd 任务维护文档
 
-以下任务有专门的维护文档。**修改这些任务前必须先阅读对应文档**：
+以下为上游业务示例。
 
 | 任务 | 文档 |
 | ------------------------- | ------------------------------------------------------------------------ |
-| AutoStockpile 自动囤货 | [tasks/auto-stockpile-maintain.md](./tasks/auto-stockpile-maintain.md) |
-| DijiangRewards 基建任务 | [tasks/dijiang-rewards-maintain.md](./tasks/dijiang-rewards-maintain.md) |
-| CreditShopping 信用点商店 | [tasks/credit-shopping-maintain.md](./tasks/credit-shopping-maintain.md) |
-| AutoStockStaple 稳定需求物资 | [tasks/auto-stockstaple-maintain.md](./tasks/auto-stockstaple-maintain.md) |
-| EnvironmentMonitoring 环境监测 | [tasks/environment-monitoring-maintain.md](./tasks/environment-monitoring-maintain.md) |
-| OutpostTrading 据点交易 | [tasks/outpost-trading-maintain.md](./tasks/outpost-trading-maintain.md) |
-| SeizeDeliveryJobs 抢委托送货 | [tasks/seize-delivery-jobs-maintain.md](./tasks/seize-delivery-jobs-maintain.md) |
-| GiftOperator 赠送干员礼物 | [tasks/gift-operator-maintain.md](./tasks/gift-operator-maintain.md) |
-| DeliveryJobs 转交委托 | [tasks/delivery-jobs-maintain.md](./tasks/delivery-jobs-maintain.md) |
+| AutoStockpile 自动囤货 | [tasks/auto-stockpile-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/auto-stockpile-maintain.md) |
+| DijiangRewards 基建任务 | [tasks/dijiang-rewards-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/dijiang-rewards-maintain.md) |
+| CreditShopping 信用点商店 | [tasks/credit-shopping-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/credit-shopping-maintain.md) |
+| AutoStockStaple 稳定需求物资 | [tasks/auto-stockstaple-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/auto-stockstaple-maintain.md) |
+| EnvironmentMonitoring 环境监测 | [tasks/environment-monitoring-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/environment-monitoring-maintain.md) |
+| OutpostTrading 据点交易 | [tasks/outpost-trading-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/outpost-trading-maintain.md) |
+| SeizeDeliveryJobs 抢委托送货 | [tasks/seize-delivery-jobs-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/seize-delivery-jobs-maintain.md) |
+| GiftOperator 赠送干员礼物 | [tasks/gift-operator-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/gift-operator-maintain.md) |
+| DeliveryJobs 转交委托 | [tasks/delivery-jobs-maintain.md](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/tasks/delivery-jobs-maintain.md) |
 
 ## 外部文档
 

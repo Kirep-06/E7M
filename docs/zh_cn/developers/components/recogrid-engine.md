@@ -1,5 +1,7 @@
 # RecoGrid / GridTracker / EssenceGrid 架构指南
 
+E7M 保留了 [RecoGrid](../../../../agent/cpp-algo/source/RecoGrid/README.md) 与 [GridTracker](../../../../agent/cpp-algo/source/GridTracker/README.md)。EssenceGrid 是 MaaEnd 的业务示例。
+
 基质库存扫描由三个可独立理解的 C++ 模块组成，不再由单体引擎包办识别、追踪和业务流程：
 
 ```mermaid
@@ -28,8 +30,8 @@ flowchart LR
 
 - [RecoGrid README](../../../../agent/cpp-algo/source/RecoGrid/README.md)
 - [GridTracker README](../../../../agent/cpp-algo/source/GridTracker/README.md)
-- [EssenceGrid README](../../../../agent/cpp-algo/source/EssenceGridScan/README.md)
-- [EssenceFilter Go README](../../../../agent/go-service/essencefilter/README.md)
+- [EssenceGrid README](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/agent/cpp-algo/source/EssenceGridScan/README.md)
+- [EssenceFilter Go README](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/agent/go-service/essencefilter/README.md)
 
 ## RecoGrid：只识别一帧
 
@@ -164,10 +166,10 @@ Pipeline 点击格子后，OCR 节点读取三个技能和等级。Go 的 `decid
 
 ## 构建
 
-三个模块最终由生产 `cpp-algo` 组合：
+MaaEnd 的三个模块最终由生产 `cpp-algo` 组合：
 
 ```powershell
 cmake --build agent\cpp-algo\build --config RelWithDebInfo --target cpp-algo
 ```
 
-CMake 中 `recogrid` 与 `grid-tracker` 是独立静态库；`EssenceGrid` 编译进 `cpp-algo`。
+MaaEnd 的 CMake 中 `recogrid` 与 `grid-tracker` 是独立静态库；`EssenceGrid` 编译进 `cpp-algo`。

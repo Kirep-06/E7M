@@ -5,11 +5,13 @@ description: E7M cpp-algo C++ 编码风格与工程规范指南。参考 MaaFram
 
 # cpp-algo C++ 编码风格指南
 
+文中的地图导航模块和命名示例来自 MaaEnd。E7M 的构建目标见 [CMakeLists.txt](../../../agent/cpp-algo/source/CMakeLists.txt)。
+
 本指南以 MaaFramework 源码为标杆，针对 cpp-algo 中已知的工程缺陷制定规范。
 
 ## 1. 命名规范
 
-cpp-algo 当前最严重的问题是 **命名风格不统一**，同一个项目中混用了多种约定。
+MaaEnd 上游的 cpp-algo 风格指南重点讨论 **命名风格不统一**，同一个项目中混用了多种约定。
 
 ### 必须遵循的规则
 

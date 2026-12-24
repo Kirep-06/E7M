@@ -45,11 +45,11 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 ## 先复用
 
-写新节点前先查 `components-guide.md`。本节提到的文档都在 `docs/zh_cn/developers/`。
+写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)。通用按钮、SceneManager 和下方入口示例来自 MaaEnd，尚未接入 E7M。
 
-- **通用按钮**（`Common/Button/`）：`WhiteConfirmButtonType1/2`、`YellowConfirmButtonType1/2`、`CancelButton`、`CloseButtonType2`（兼容 ESC 菜单，优先于 `Type1`）、`TeleportButton`、`QuickTeleportButton`、`CloseRewardsButton`。见 `common-buttons.md`。
-- **SceneManager**：从任意界面跳到目标场景，如 `SceneAnyEnterWorld`、`SceneEnterMapAny`、`SceneDialogConfirm`、`SceneWaitLoadingExit`。只引用 `Interface/` 下的接口节点，不引用 `__ScenePrivate*`。见 `scene-manager.md`。
-- **Custom**：`SubTask`、`ClearHitCount`、`ExpressionRecognition` 等，见 `custom.md`。
+- **通用按钮**（`Common/Button/`）：`WhiteConfirmButtonType1/2`、`YellowConfirmButtonType1/2`、`CancelButton`、`CloseButtonType2`（兼容 ESC 菜单，优先于 `Type1`）、`TeleportButton`、`QuickTeleportButton`、`CloseRewardsButton`。见 [通用按钮示例](../../../docs/zh_cn/developers/common-buttons.md)。
+- **SceneManager**：从任意界面跳到目标场景，如 `SceneAnyEnterWorld`、`SceneEnterMapAny`、`SceneDialogConfirm`、`SceneWaitLoadingExit`。只引用 `Interface/` 下的接口节点，不引用 `__ScenePrivate*`。见 [MaaEnd 场景管理](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/scene-manager.md)。
+- **Custom**：`SubTask`、`ClearHitCount`、`ExpressionRecognition` 等，见 [Custom](../../../docs/zh_cn/developers/custom.md)。
 
 任务入口的常见写法：
 
@@ -66,4 +66,4 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 }
 ```
 
-新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`，识别节点补 `tests/**` 用例（见 `node-testing.md`）。
+新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。上游用例见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。

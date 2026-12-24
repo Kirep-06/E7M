@@ -1,5 +1,7 @@
 # Go Service 公共包（`pkg/`）参考
 
+E7M 的 [Go 模块路径](../../../agent/go-service/go.mod)为 `e7m-next/agent/go-service`。本地可用包见 [pkg](../../../agent/go-service/pkg)。下文的 `iconrecognition`、`iconqty`、`characterrecognition`、`gamesetting` 和原游戏业务调用方仅供参考。
+
 `agent/go-service/pkg/` 放的是**跨业务复用**的工具包：不注册 Custom 节点，不承载完整业务流程，只提供「识别结果解包、表达式求值、OCR 数值、环境变量、i18n、资源读取」等通用能力。
 
 业务包（如 `autostockpile/`、`ims/`）和公共 Custom（如 `common/expressionrecognition/`）应优先复用这里的实现，**不要在业务侧再抄一份**。
@@ -92,8 +94,8 @@ Pipeline 里常见两种「数字 / 文本来源」：
 
 ```go
 import (
-    "github.com/MaaXYZ/MaaEnd/agent/go-service/pkg/ocrnum"
-    "github.com/MaaXYZ/MaaEnd/agent/go-service/pkg/recogtarget"
+    "e7m-next/agent/go-service/pkg/ocrnum"
+    "e7m-next/agent/go-service/pkg/recogtarget"
 )
 
 detail, err := ctx.RunRecognition(nodeName, arg.Img)
@@ -128,9 +130,9 @@ return ocrnum.Extract(selected)
 
 ### 两步流程
 
-1. **`ResolvePlaceholders(expr, resolve)`**  
+1. **`ResolvePlaceholders(expr, resolve)`**<br>
    用正则匹配 `{name}`，调用 `resolve(name) (int, error)` 得到整数，替换进表达式，并返回 `map[string]int` 便于打日志。
-2. **`Evaluate(resolved)`**  
+2. **`Evaluate(resolved)`**<br>
    用 Go 标准库 `go/parser` 解析 AST，在整型 / 布尔上求值。识别是否命中时，调用方必须断言结果为 `bool`。
 
 ### 支持的运算
@@ -147,7 +149,7 @@ return ocrnum.Extract(selected)
 ### 推荐写法
 
 ```go
-import "github.com/MaaXYZ/MaaEnd/agent/go-service/pkg/boolexpr"
+import "e7m-next/agent/go-service/pkg/boolexpr"
 
 resolved, values, err := boolexpr.ResolvePlaceholders(
     `{CurrentCredit}-{RefreshCost}<400`,
@@ -300,13 +302,13 @@ resource := fsutil.InstallPath("resource")
 | `iconrecognition` | `Params` / `Detail` / `Match` / `GridType` 等公共结构，**禁止业务包再声明一份** |
 | `iconqty` | 在格子上跑 IconRecognition，再按 `cell_box` OCR 数量（IMS 默认 ROI / 过滤器） |
 
-详细协议与 Pipeline 用法见 [IconRecognition](./components/icon-recognition.md)、[IMS](./components/ims.md)。
+详细协议与 Pipeline 用法见 [IconRecognition](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/icon-recognition.md)、[IMS](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/ims.md)。
 
 ### `characterrecognition`
 
 路径：`pkg/characterrecognition/`
 
-提供 `CharacterRecognition` 的 `Params`、`GridType`、`Match`、`Detail` 和结果解析接口。通过 `NewParams` 构造参数，使用 `NewRecognitionDetail` 封装框架识别结果。详细调用方式见 [CharacterRecognition](./components/character-recognition.md#go-service-调用)。
+提供 `CharacterRecognition` 的 `Params`、`GridType`、`Match`、`Detail` 和结果解析接口。通过 `NewParams` 构造参数，使用 `NewRecognitionDetail` 封装框架识别结果。详细调用方式见 [CharacterRecognition](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/character-recognition.md#go-service-调用)。
 
 ### `openurl`：用默认程序打开链接
 
@@ -352,6 +354,6 @@ resource := fsutil.InstallPath("resource")
 - [Custom 动作与识别](./custom.md)（`ExpressionRecognition`、`FocusOCRAction` 等）
 - [编码规范 · Go Service](./coding-standards.md#go-service-规范)
 - [组件指南](./components-guide.md)
-- [IconRecognition](./components/icon-recognition.md)
-- [CharacterRecognition](./components/character-recognition.md)
-- [IMS](./components/ims.md)
+- [IconRecognition](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/icon-recognition.md)
+- [CharacterRecognition](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/character-recognition.md)
+- [IMS](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/ims.md)

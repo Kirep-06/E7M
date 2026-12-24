@@ -1,6 +1,6 @@
 # 开发手册 - 节点测试
 
-本文介绍 E7M 当前使用的节点测试写法。内容以 `maatools.config.mts`、`tests/scripts/loader.mts`、`tools/schema/test.schema.json` 和现有 `tests/` 用例为准。
+本文保留 [MaaEnd 节点测试](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/node-testing.md)的测试集结构、命令和用例。E7M 当前的 [maatools 配置](../../../maatools.config.mts)仅用于资源检查，尚未接入上游测试集、加载器和 `pnpm test`。下文以 E7M 计划使用的 `E7MTestset` 对应上游的 `MaaEndTestset`。
 
 ## 测试目标
 
@@ -16,7 +16,7 @@
 
 ```text
 tests/
-|- MaaEndTestset/
+|- E7MTestset/
 |  |- Win32/Official_CN/*.png
 |  |- Win32/Official_CN/<截图子目录>/*.png
 |  |- ADB/Official_CN/*.png
@@ -28,19 +28,19 @@ tests/
 ```
 
 - 测试定义文件放在 `tests/` 下任意子目录，文件名必须匹配 `test_*.json`。
-- 测试截图放在 `tests/MaaEndTestset/`。
+- 测试截图放在 `tests/E7MTestset/`。
 - `image` 字段必须填写完整的截图文件名，并显式包含扩展名，例如 `xxx.png`。
 - `configs.imageRoot` 可选，用于指定资源服目录下的截图子目录；未填写时直接在资源服目录中查找。
-- 实际截图路径由 `tests/scripts/loader.mts` 拼出（根目录为 `maatools.config.mts` 的 `test.casesCwd`）；通常会落到 `tests/MaaEndTestset/<controller>/<resource>/` 或其 `imageRoot` 指定的子目录下，并按 `image` 字段匹配具体图片文件。
+- 实际截图路径由 `tests/scripts/loader.mts` 拼出（根目录为 `maatools.config.mts` 的 `test.casesCwd`）；通常会落到 `tests/E7MTestset/<controller>/<resource>/` 或其 `imageRoot` 指定的子目录下，并按 `image` 字段匹配具体图片文件。
 
 以当前配置为例：
 
-- `controller = "Win32"` 时，截图目录为 `tests/MaaEndTestset/Win32/`。
-- `controller = "ADB"` 时，截图目录为 `tests/MaaEndTestset/ADB/`。
-- `controller = "CloudADB"` 时，截图目录为 `tests/MaaEndTestset/CloudADB/`。
-- `controller = "CloudWeb"` 时，截图目录为 `tests/MaaEndTestset/CloudWeb/`。
+- `controller = "Win32"` 时，截图目录为 `tests/E7MTestset/Win32/`。
+- `controller = "ADB"` 时，截图目录为 `tests/E7MTestset/ADB/`。
+- `controller = "CloudADB"` 时，截图目录为 `tests/E7MTestset/CloudADB/`。
+- `controller = "CloudWeb"` 时，截图目录为 `tests/E7MTestset/CloudWeb/`。
 - `controller = ["Win32", "ADB"]` 时，会分别在两个控制器目录下各执行一轮同样的测试用例。
-- `resource = "官服"` 时，截图目录为 `tests/MaaEndTestset/*/Official_CN/`。
+- `resource = "官服"` 时，截图目录为 `tests/E7MTestset/*/Official_CN/`。
 - `controller` 或 `resource` 只要有一方写成数组，就会按笛卡尔积展开测试矩阵。
 
 如果新增了新的资源服或控制器枚举，除了补测试文件，还要同步更新 `tests/scripts/loader.mts` 中的映射关系（`resourceMap` / `controllerMap`）。
@@ -231,9 +231,9 @@ pnpm test
 
 `maa-tools test` 遇到 Custom 识别节点时，会按 `maatools.config.mts` 的 `test.agent` 拉起 `install/agent/` 下的 AgentServer；因此跑自定义识别用例前要先构建 Agent（`uv run build-and-install`，含 C++ Agent 时加 `--cpp-algo`），并保证 `install/` 布局完整。没有用到 Custom 识别的用例不会启动 Agent，未构建也不影响普通用例。
 
-需要连续多帧截图才能给出结论的识别算法（多帧识别）无法用 `maa-tools test` 覆盖：测试侧只提供单帧图片。这类节点改用独立执行器，目前是定位节点：运行 `pnpm test:map-locate`，或 `uv run tests/MapLocateAssertLocation/map_locate.py`。CI 中对应的是 `map-locate-test` job。用例格式、样本要求和运行前提见[定位节点截图测试](../../../tests/MapLocateAssertLocation/README.md)。
+需要连续多帧截图才能给出结论的识别算法（多帧识别）无法用 `maa-tools test` 覆盖：测试侧只提供单帧图片。这类节点改用独立执行器，目前是定位节点：运行 `pnpm test:map-locate`，或 `uv run tests/MapLocateAssertLocation/map_locate.py`。CI 中对应的是 `map-locate-test` job。用例格式、样本要求和运行前提见[定位节点截图测试](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/tests/MapLocateAssertLocation/README.md)。
 
-路线的寻路连通性由另一个独立执行器检查：运行 `uv run tests/MapNavmeshConnectivity/navmesh_connectivity.py`，它按用例文件中的起点和终点交给 Agent 规划，规划成功即视为连通，不依赖截图。CI 中对应 `map-locate-test` job 的 `Run navmesh connectivity tests` 步骤。用例格式与判定方式见[连通性测试](../../../tests/MapNavmeshConnectivity/README.md)。
+路线的寻路连通性由另一个独立执行器检查：运行 `uv run tests/MapNavmeshConnectivity/navmesh_connectivity.py`，它按用例文件中的起点和终点交给 Agent 规划，规划成功即视为连通，不依赖截图。CI 中对应 `map-locate-test` job 的 `Run navmesh connectivity tests` 步骤。用例格式与判定方式见[连通性测试](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/tests/MapNavmeshConnectivity/README.md)。
 
 普通节点测试日志默认输出到：
 
@@ -329,7 +329,7 @@ pnpm check
 
 ### 截图从哪来
 
-用 VS Code 的 Maa Pipeline Support 插件（`Ctrl+Shift+P` → `Maa: 截图`）截取，放到 `tests/MaaEndTestset/<controller>/<resource>/` 下。
+用 VS Code 的 Maa Pipeline Support 插件（`Ctrl+Shift+P` → `Maa: 截图`）截取，放到 `tests/E7MTestset/<controller>/<resource>/` 下。
 
 ### 测试跑失败了怎么看
 

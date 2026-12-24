@@ -15,7 +15,7 @@
 >
 > 不满足以上条件的 PR 将被直接关闭。
 
-_Custom 代码通常只能由作者本人维护。若连作者都看不懂，就别提扩展新功能——修 bug 也无人敢动。更不能不经思考，无脑让 AI 全权负责修复——自己既不 review，也不理解改动；更何况，全盘交给 AI 的做法在本项目中成功率仍然偏低。_
+_Custom 代码通常只能由作者本人维护。若连作者都看不懂，就别提扩展新功能——修 bug 也无人敢动。更不能不经思考，无脑让 AI 全权负责修复——自己既不 review，也不理解改动；更何况，全盘交给 AI 的做法在上游项目中成功率仍然偏低。_
 
 ### 推荐的 AI 开发方式
 
@@ -68,7 +68,7 @@ _Custom 代码通常只能由作者本人维护。若连作者都看不懂，就
 
 **禁止：** 同样的操作再试一次、盲目添加max_hit。
 
-确实遇到无法解决的问题（如游戏本身动画卡死、网络波动等），经开发群讨论后可以引入有限次重试。
+确实遇到无法解决的问题（如游戏本身动画卡死、网络波动等），在 MaaEnd 上游经开发群讨论后可以引入有限次重试。
 
 ### 处理弹窗和加载
 
@@ -190,21 +190,12 @@ Cpp Algo 支持原生 OpenCV 和 ONNX Runtime，但仅推荐用于实现单个�
 pnpm format        # JSON/YAML 格式化
 pnpm format:go     # Go 格式化（改了 agent/go-service/ 时）
 pnpm format:md     # Markdown 格式化（改了 md 文档时）
-pnpm lint:py       # Python 静态检查（改了 .py 时）
+uv run --group dev ruff check .  # Python 静态检查
 ```
 
-`pnpm check` 与 `pnpm test` **按需执行**：
+本项目通过 `pnpm check` 检查资源。上游的 `pnpm test` 和 `test.yml` 尚未接入。
 
-```bash
-pnpm check         # 资源检查
-pnpm test          # 节点测试
-```
-
-- 改动包含 `tests/**` 内容（新增/修改用例、测试截图、`hits` / `box` 期望）→ **先在本地跑 `pnpm test`**；若同时改了 `assets/**` 或 `tools/schema/**`，一并跑 `pnpm check`。
-- 其他改动（Pipeline、Go、Cpp、文档等）→ 不必在本地跑这两条命令，提 PR 后跟进相应 CI 即可（Go 由 `go-check.yml` 校验，纯文档改动不触发 PR CI）。
-- 需要本地自查时（例如调试某个识别节点的命中率、确认改动的影响范围），可随时单独执行。
-
-CI 与这些命令的对应关系：`pnpm check` + `uv run tools/validate_schema.py`（[`check.yml`](../../../.github/workflows/check.yml)）、`pnpm test`（[`test.yml`](../../../.github/workflows/test.yml)，目标为 `v2` 的 PR 或推送改动 `assets/**`、`tests/**` 或 `agent/cpp-algo/**` 时触发）、`pnpm lint:py`（[`lint.yml`](../../../.github/workflows/lint.yml)，改动 `**/*.py`、`pyproject.toml` 或 `uv.lock` 时触发）、`pnpm format:all`（[`format.yml`](../../../.github/workflows/format.yml)，定时全量格式化并自动提交）。
+对应的 CI 入口见[资源检查](../../../.github/workflows/check.yml)、[格式检查](../../../.github/workflows/format.yml)、[Go 检查](../../../.github/workflows/go-check.yml)和 [Python 检查](../../../.github/workflows/lint.yml)。
 
 ## 配套文件
 
@@ -216,18 +207,18 @@ E7M 里一个功能改动常常不只改一个地方。
 - `assets/resource/pipeline/**/*.json`
 - `assets/locales/interface/*.json`（全部语言）
 - `assets/interface.json`
-- `tests/**/*.json`
+- [Android 打包配方](../../../Android/profile.yaml)和[节点测试示例](./node-testing.md)
 
 ### 维护 Go Custom 组件
 
-- 在对应子包 `register.go` 中新增、更新或移除注册
+- 在对应子包 `register.go`（countdown 沿用 `registry.go`）中新增、更新或移除注册
 - 新增或删除子包时，在 `agent/go-service/register.go` 的 `registerAll()` 中接入或移除
-- 修改完成后重新执行 `uv run build-and-install`
+- 修改完成后重新执行 `uv run build-and-install --ci`
 
 ### 维护 Cpp Algo Custom 组件
 
 - 在 `agent/cpp-algo/source/main.cpp` 中通过 `MaaAgentServerRegisterCustomAction` 或 `MaaAgentServerRegisterCustomRecognition` 新增、更新或移除注册
-- 修改完成后重新执行 `uv run build-and-install --cpp-algo`
+- 修改完成后重新执行 `uv run build-and-install --ci --cpp-algo`
 
 ### 维护 Custom Schema
 
@@ -241,7 +232,7 @@ E7M 里一个功能改动常常不只改一个地方。
 - 无参数或允许任意值透传时，无需创建空参数 Schema
 - 无需修改已引用上述两个 Custom Schema 的 `tools/schema/pipeline.schema.json`
 
-> MXU 是面向终端用户的 GUI，不建议用于日常开发调试。[开发工具](./tools-and-debug.md#开发工具)可以极大程度提高开发效率。
+> E7M 桌面端使用 MFAAvalonia。日常调试可使用[开发工具](./tools-and-debug.md#开发工具)。
 
 ## 调试工作流
 
@@ -254,7 +245,7 @@ E7M 里一个功能改动常常不只改一个地方。
 修改 `agent/go-service/` 后，必须重新编译：
 
 ```bash
-uv run build-and-install
+uv run build-and-install --ci
 ```
 
 可在 VS Code 终端的运行任务中使用 `build` 任务快捷运行，也可对 go-service 挂断点或 attach 调试。
@@ -264,7 +255,7 @@ uv run build-and-install
 `assets/interface.json` 是源码主文件。修改后执行：
 
 ```bash
-uv run build-and-install
+uv run build-and-install --ci
 ```
 
 若通过工具修改了 `install/interface.json`，需手动同步回 `assets/interface.json`。
@@ -274,7 +265,7 @@ uv run build-and-install
 需要 VC 生成器和 cmake，一般开发者无需更改：
 
 ```bash
-uv run build-and-install --cpp-algo
+uv run build-and-install --ci --cpp-algo
 ```
 
 ## 资源规范
@@ -289,7 +280,7 @@ uv run build-and-install --cpp-algo
 
 ### 资源文件夹链接
 
-资源文件夹是链接状态，修改 `assets` 等同于修改 `install` 中的内容，无需额外复制。**但 `interface.json` 是文件硬链接**，git 检出新版本或被工具重写后链接会断开，修改后需手动同步或运行 `build-and-install`。
+[默认构建任务](../../../.vscode/tasks.json)使用 `--ci` 复制资源。修改 `assets` 后重新构建，以更新 `install`。未传 `--ci` 且成功建立链接时，资源目录使用目录链接，`interface.json` 使用硬链接。文件被重写或重新检出后，硬链接可能断开。
 
 ### 文件夹命名
 
@@ -302,15 +293,15 @@ uv run build-and-install --cpp-algo
 
 资源 JSON 一律按 JSONC 处理，可以写 `//`、`/* */` 注释和尾逗号，`.json` 后缀不代表严格 JSON。
 
-读仓库 JSON 的代码同样要按 JSONC 解析：Go 用 `pkg/jsonclean`（或 `resource.ReadJsonResource`），C++ 用 `Common/JsoncFile.h` 的 `OpenJsoncFile`，Node 用 `tools/pipeline-generate/jsonc.mjs`，Python 用 `json5`。
+读仓库 JSON 的代码同样要按 JSONC 解析：Go 用 `pkg/jsonclean`（或 `resource.ReadJsonResource`），C++ 用 `Common/JsoncFile.h` 的 `OpenJsoncFile`，Node 用 `jsonc-parser`，Python 用 `json5`。
 
-例外是 `assets/locales/**`：`tools/essence_filter/build_autoessence_tasks.py` 和 `tools/AutoCollectRoute/registry.py` 用严格的 `json` 读它，加注释会直接解析失败；其余写回 locale 的脚本重新序列化时也会把注释清掉。由外部工具严格解析的文件（`tools/schema/**`、`package.json` 等）同理保持严格 JSON。
+上游的例外是 `assets/locales/**`：`tools/essence_filter/build_autoessence_tasks.py` 和 `tools/AutoCollectRoute/registry.py` 用严格的 `json` 读它，加注释会直接解析失败；其余写回 locale 的脚本重新序列化时也会把注释清掉。由外部工具严格解析的文件（`tools/schema/**`、`package.json` 等）同理保持严格 JSON。
 
 `.vscode/settings.json` 的 `files.associations` 已把 `assets/**`、`tests/**` 和几个 `tools/` 子目录关联成 `jsonc`，编辑器不会报错。**在 `assets/`、`tests/` 之外新建放 JSON 的目录时，要往 `files.associations` 补一行**，否则编辑器会按严格 JSON 标红。
 
 ## OCR 与 i18n
 
-OCR 节点会在游戏里遇到各种语言的界面，所以 `expected` 要由大家手工维护，把会出现的语言文本都写进同一个数组。目前支持 zh_cn、zh_tw、en_us、ja_jp、ko_kr 五种语言。
+OCR 节点会在游戏里遇到各种语言的界面，所以 `expected` 要由大家手工维护，把会出现的语言文本都写进同一个数组。界面文案有 zh_cn、zh_tw、en_us、ja_jp、ko_kr 五种语言。
 
 ### 写法要求
 
@@ -390,16 +381,16 @@ OCR 对英文单词之间的空白很不稳定，可能识别成多个空格等�
 
 ## 测试
 
-E7M 使用 maa-tools 进行节点测试，详见[节点测试文档](./node-testing.md)。编写识别节点时请尽量添加测试用例。
+上游使用 maa-tools 进行节点测试，详见[节点测试文档](./node-testing.md)。编写识别节点时请尽量添加测试用例。
 
 ## 常见坑
 
 | 坑 | 处理 |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm check` / `pnpm test` 跑不起来 | `pnpm install` |
-| 模型或 C++ 依赖目录缺失 | `git submodule update --init --recursive` 或 `uv run setup-workspace --update` |
-| 改了 Go 却没生效 | 忘了 `uv run build-and-install` |
-| 直接引用了 `__ScenePrivate*` 节点 | 应引用 `Interface` 目录暴露的场景接口节点 |
+| `pnpm check` 跑不起来 | `pnpm install` |
+| C++ 依赖目录缺失 | 查看 [Windows 工作流](../../../.github/workflows/install.yml)的依赖准备步骤 |
+| 改了 Go 却没生效 | 忘了 `uv run build-and-install --ci` |
+| 上游场景示例中直接引用了 `__ScenePrivate*` 节点 | 应引用 `Interface` 目录暴露的场景接口节点 |
 | 只顾主线，不处理弹窗/加载 | 把弹窗、加载、中间态视为正常情况 |
 | 改了任务但没补文案 | 文案放到 `assets/locales/` |
 | 本地能跑但是其他人不行 | 开滤镜了/帧数不同/GPU不同颜色有轻微偏差,RGB卡太死了 |

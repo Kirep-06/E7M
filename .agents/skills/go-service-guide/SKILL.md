@@ -15,7 +15,7 @@ Go Service 仅处理 Pipeline 无法覆盖的复杂逻辑（图像算法、状�
 
 ```text
 agent/go-service/
-├── main.go                     # 入口：初始化、registerAll、启动 AgentServer
+├── main.go                     # 入口，启动流程见 agent.go
 ├── register.go                 # registerAll() 聚合各子包 Register()
 ├── logger.go                   # zerolog 初始化
 ├── pkg/                        # 公共工具包（详见 docs/zh_cn/developers/go-service-pkg.md）
@@ -23,7 +23,7 @@ agent/go-service/
 │                               # i18n / maafocus / resource / control / …
 ├── common/                     # 通用 Custom 组件（subtask、clearhitcount 等）
 ├── taskersink/                 # TaskerEventSink / ContextEventSink 实现
-└── <business>/                 # 业务子包（resell、essencefilter、autofight 等）
+└── <business>/                 # 上游业务示例（resell、essencefilter、autofight 等）
     ├── register.go             # Register() —— 本包所有组件注册
     └── *.go                    # 按职责拆分的实现文件
 ```
@@ -32,7 +32,7 @@ agent/go-service/
 
 ### 子包 Register()
 
-每个子包必须有 `register.go`，只暴露一个 `Register()` 函数，在其中完成本包所有组件注册。
+countdown 沿用 `registry.go`，其他注册子包必须有 `register.go`，只暴露一个 `Register()` 函数，在其中完成本包所有组件注册。
 
 ```go
 package mypkg
