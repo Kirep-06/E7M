@@ -2,6 +2,12 @@
 
 E7M 的游戏任务尚未接入。下表链接到当前仓库的文档，涉及其他游戏的流程与截图沿用 MaaEnd 示例。
 
+## 参与开发
+
+- [贡献指南](../../../CONTRIBUTING.md)与[开发入门](getting-started.md)介绍问题反馈、环境和首个 PR。
+- [Git 协作规范](git-workflow.md)说明分支、提交和合并方式，Codex 操作见 [git-workflow Skill](../../../.agents/skills/git-workflow/SKILL.md)。
+- [发版流程](release-process.md)说明版本、构建产物和正式版修复同步。
+
 ## 工程与工具
 
 | 文档 | 内容 |

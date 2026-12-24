@@ -1,0 +1,22 @@
+name: 功能建议
+description: 提出新任务或现有功能的改进建议
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题
+      description: 描述使用场景、现有操作和遇到的困难。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为和验收条件
+      description: 包括进入与结束条件、异常处理，以及是否消耗资源或改变账号数据。
+    validations:
+      required: true
+  - type: textarea
+    id: screens
+    attributes:
+      label: 相关画面
+      description: 如涉及游戏流程，请按顺序附上脱敏截图，注明点击位置和跳转结果。

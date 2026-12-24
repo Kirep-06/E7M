@@ -4,6 +4,8 @@ E7M 是基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 的《第�
 
 ## 项目入口
 
+- [参与贡献](CONTRIBUTING.md) · [开发入门](docs/zh_cn/developers/getting-started.md) · [Git 协作](docs/zh_cn/developers/git-workflow.md) · [发版流程](docs/zh_cn/developers/release-process.md)
+
 - [开发者文档](docs/zh_cn/developers/README.md) · [编码规范](docs/zh_cn/developers/coding-standards.md) · [工具与调试](docs/zh_cn/developers/tools-and-debug.md)
 - [Pipeline 资源](assets/resource/pipeline) · [Go Service](agent/go-service) · [C++ Agent](agent/cpp-algo)
 - Windows 使用 MFAAvalonia，构建入口见 [VS Code 任务](.vscode/tasks.json) 和 [Windows 工作流](.github/workflows/install.yml)。

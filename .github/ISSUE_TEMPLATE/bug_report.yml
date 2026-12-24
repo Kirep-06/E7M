@@ -1,0 +1,29 @@
+name: 问题反馈
+description: 报告识别、操作、启动或构建异常
+body:
+  - type: input
+    id: version
+    attributes:
+      label: E7M 版本或提交号
+      placeholder: 正式版 Tag 或开发版提交号
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 系统、客户端、控制器、模拟器或设备、分辨率及游戏区服
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 如何复现
+      description: 写明任务、选项、起始画面、操作步骤、复现频率和预期与实际结果。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 故障时间、日志与截图
+      description: 附上对应时段的日志和前后画面，上传前清除账号、设备标识等个人信息。
