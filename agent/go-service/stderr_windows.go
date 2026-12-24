@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/fsutil"
 	"golang.org/x/sys/windows"
 )
 

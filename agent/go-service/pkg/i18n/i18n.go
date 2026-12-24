@@ -12,9 +12,9 @@ import (
 	"sync"
 	"text/template"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
-	"e7m-next/agent/go-service/pkg/jsonclean"
-	"e7m-next/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/jsonclean"
+	"e7m/agent/go-service/pkg/pienv"
 	"github.com/rs/zerolog/log"
 )
 

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
-	"e7m-next/agent/go-service/pkg/jsonclean"
+	"e7m/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/jsonclean"
 	"github.com/rs/zerolog/log"
 )
 

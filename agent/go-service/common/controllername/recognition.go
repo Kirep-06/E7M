@@ -1,7 +1,7 @@
 package controllername
 
 import (
-	"e7m-next/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/pkg/pienv"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 

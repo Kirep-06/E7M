@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/fsutil"
 	"github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/bytedance/sonic"
 	"github.com/rs/zerolog/log"

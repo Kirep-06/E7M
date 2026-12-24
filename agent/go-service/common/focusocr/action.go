@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"e7m-next/agent/go-service/pkg/maafocus"
-	"e7m-next/agent/go-service/pkg/recogtarget"
+	"e7m/agent/go-service/pkg/maafocus"
+	"e7m/agent/go-service/pkg/recogtarget"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )

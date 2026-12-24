@@ -1,6 +1,6 @@
 # Go Service 公共包（`pkg/`）参考
 
-E7M 的 [Go 模块路径](../../../agent/go-service/go.mod)为 `e7m-next/agent/go-service`。本地可用包见 [pkg](../../../agent/go-service/pkg)。下文的 `iconrecognition`、`iconqty`、`characterrecognition`、`gamesetting` 和原游戏业务调用方仅供参考。
+E7M 的 [Go 模块路径](../../../agent/go-service/go.mod)为 `e7m/agent/go-service`。本地可用包见 [pkg](../../../agent/go-service/pkg)。下文的 `iconrecognition`、`iconqty`、`characterrecognition`、`gamesetting` 和原游戏业务调用方仅供参考。
 
 `agent/go-service/pkg/` 放的是**跨业务复用**的工具包：不注册 Custom 节点，不承载完整业务流程，只提供「识别结果解包、表达式求值、OCR 数值、环境变量、i18n、资源读取」等通用能力。
 
@@ -94,8 +94,8 @@ Pipeline 里常见两种「数字 / 文本来源」：
 
 ```go
 import (
-    "e7m-next/agent/go-service/pkg/ocrnum"
-    "e7m-next/agent/go-service/pkg/recogtarget"
+    "e7m/agent/go-service/pkg/ocrnum"
+    "e7m/agent/go-service/pkg/recogtarget"
 )
 
 detail, err := ctx.RunRecognition(nodeName, arg.Img)
@@ -149,7 +149,7 @@ return ocrnum.Extract(selected)
 ### 推荐写法
 
 ```go
-import "e7m-next/agent/go-service/pkg/boolexpr"
+import "e7m/agent/go-service/pkg/boolexpr"
 
 resolved, values, err := boolexpr.ResolvePlaceholders(
     `{CurrentCredit}-{RefreshCost}<400`,

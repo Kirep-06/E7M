@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"e7m-next/agent/go-service/pkg/i18n"
+	"e7m/agent/go-service/pkg/i18n"
 	"github.com/MaaXYZ/maa-framework-go/v4"
 )
 
