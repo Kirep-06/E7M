@@ -1,0 +1,53 @@
+{
+    "task": [
+        {
+            "name": "AndroidOpenGame",
+            "label": "$task.AndroidOpenGame.label",
+            "entry": "OpenGame",
+            "description": "$task.AndroidOpenGame.description",
+            "group": [
+                "game_launch"
+            ],
+            "controller": [
+                "ADB"
+            ],
+            "option": [
+                "ClientVersion"
+            ]
+        }
+    ],
+    "option": {
+        "ClientVersion": {
+            "type": "select",
+            "controller": [
+                "ADB"
+            ],
+            "label": "$option.ClientVersion.label",
+            "cases": [
+                {
+                    "name": "Google",
+                    "label": "$option.ClientVersion.cases.Google.label",
+                    "pipeline_override": {
+                        "StartUpGame": {
+                            "action": {
+                                "type": "StartApp",
+                                "param": {
+                                    "package": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity"
+                                }
+                            }
+                        },
+                        "CloseGame": {
+                            "action": {
+                                "type": "StopApp",
+                                "param": {
+                                    "package": "com.stove.epic7.google"
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Google"
+        }
+    }
+}

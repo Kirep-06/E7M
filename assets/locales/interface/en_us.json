@@ -1,4 +1,11 @@
 {
     "controller.ADB.description": "Supports Android emulators and physical Android devices.",
-    "controller.ADB.label": "Android"
+    "controller.ADB.label": "Android",
+    "group.game_launch.label": "Launch / Close Game",
+    "option.ClientVersion.cases.Google.label": "Google Play",
+    "option.ClientVersion.label": "Game client",
+    "task.AndroidOpenGame.description": "Connect a device first. Launch ends at the lobby or the tap-to-start screen. Sign in manually if prompted.",
+    "task.AndroidOpenGame.label": "Launch Game (Android)",
+    "task.CloseGame.description": "Stop the selected game client.",
+    "task.CloseGame.label": "Close Game"
 }

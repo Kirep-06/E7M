@@ -1,4 +1,11 @@
 {
     "controller.ADB.description": "안드로이드 에뮬레이터 및 실물 안드로이드 기기를 지원합니다.",
-    "controller.ADB.label": "Android"
+    "controller.ADB.label": "Android",
+    "group.game_launch.label": "게임 실행 및 종료",
+    "option.ClientVersion.cases.Google.label": "Google Play",
+    "option.ClientVersion.label": "클라이언트",
+    "task.AndroidOpenGame.description": "먼저 기기를 연결하세요. 로비 또는 터치하여 시작할 수 있는 타이틀 화면에서 완료됩니다. 로그인이 필요하면 직접 진행하세요.",
+    "task.AndroidOpenGame.label": "게임 실행(Android)",
+    "task.CloseGame.description": "선택한 클라이언트를 종료합니다.",
+    "task.CloseGame.label": "게임 종료"
 }

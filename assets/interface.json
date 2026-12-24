@@ -38,5 +38,16 @@
             "child_args": []
         }
     ],
-    "task": []
+    "group": [
+        {
+            "name": "game_launch",
+            "label": "$group.game_launch.label",
+            "default_expand": true
+        }
+    ],
+    "task": [],
+    "import": [
+        "tasks/AndroidOpenGame.json",
+        "tasks/CloseGame.json"
+    ]
 }

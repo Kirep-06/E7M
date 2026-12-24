@@ -1,0 +1,101 @@
+{
+    "OpenGame": {
+        "desc": "先检查当前界面，再决定是否拉起",
+        "next": [
+            "OpenGameLoginRequired",
+            "OpenGameInGame",
+            "EnterGame",
+            "OpenGameWaiting",
+            "StartUpGame"
+        ]
+    },
+    "OpenGameLoginRequired": {
+        "desc": "独立登录需要人工处理，禁止点击或重启",
+        "recognition": "And",
+        "all_of": [
+            "InLogin"
+        ],
+        "action": "Custom",
+        "custom_action": "FalseAction"
+    },
+    "OpenGameInGame": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome"
+        ]
+    },
+    "OpenGameWaiting": {
+        "desc": "已在前台，等待游戏加载，不重复拉起",
+        "recognition": "Or",
+        "any_of": [
+            "InHomeEpisode",
+            "InStartupOverlay"
+        ],
+        "next": [
+            "StartUpGameWait"
+        ]
+    },
+    "StartUpGame": {
+        "desc": "由 ClientVersion 覆盖启动组件",
+        "next": [
+            "StartUpGameWait"
+        ]
+    },
+    "StartUpGameWait": {
+        "timeout": 90000,
+        "next": [
+            "OpenGameLoginRequired",
+            "OpenGameInGame",
+            "EnterGame"
+        ],
+        "on_error": [
+            "OpenGameRecheck"
+        ]
+    },
+    "StuckRepairAction": {
+        "desc": "启动等待超时，关闭后只重新拉起一次",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SubTask",
+                "custom_action_param": {
+                    "sub": [
+                        "CloseGame"
+                    ]
+                }
+            }
+        },
+        "next": [
+            "StartUpGameRetry",
+            "FailedNode"
+        ]
+    },
+    "StartUpGameRetry": {
+        "max_hit": 1,
+        "next": [
+            "StartUpGame"
+        ]
+    },
+    "CloseGame": {
+        "desc": "由 ClientVersion 覆盖关闭包名"
+    },
+    "OpenGameBlocked": {
+        "desc": "已知遮挡不作为卡死依据，超时后停止，不关闭应用",
+        "recognition": "And",
+        "all_of": [
+            "InStartupOverlay"
+        ],
+        "action": "Custom",
+        "custom_action": "FalseAction"
+    },
+    "OpenGameRecheck": {
+        "desc": "等待超时后重新确认当前画面再决定是否关闭应用",
+        "next": [
+            "OpenGameLoginRequired",
+            "OpenGameInGame",
+            "EnterGame",
+            "OpenGameBlocked",
+            "StuckRepairAction"
+        ]
+    }
+}

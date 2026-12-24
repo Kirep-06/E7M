@@ -1,0 +1,122 @@
+{
+    "InStartupOverlay": {
+        "recognition": "Or",
+        "any_of": [
+            "InNetworkDiamond",
+            "InNetworkPrompt",
+            "InEventNotice",
+            "InLoginSignIn",
+            "InStarterPack"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InNetworkDiamond": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateDiamondTop",
+            "__ScenePrivateDiamondBase"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDiamondTop": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            626,
+            305,
+            29,
+            25
+        ],
+        "template": "SceneManager/DiamondTop.png",
+        "threshold": 0.77,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDiamondBase": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            627,
+            388,
+            27,
+            24
+        ],
+        "template": "SceneManager/DiamondBase.png",
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InNetworkPrompt": {
+        "desc": "网络提示正文，仅作遮挡判断，含倒计时和返回初始界面",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateNetwork",
+            "__ScenePrivateInterrupted",
+            "__ScenePrivateVersion",
+            "__ScenePrivateReturnTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNetwork": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            513,
+            308,
+            254,
+            30
+        ],
+        "template": "SceneManager/Network.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateInterrupted": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            534,
+            308,
+            213,
+            30
+        ],
+        "template": "SceneManager/Interrupted.png",
+        "threshold": 0.85,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateVersion": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            472,
+            147,
+            337,
+            46
+        ],
+        "template": "SceneManager/Version.png",
+        "threshold": 0.87,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateReturnTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            522,
+            288,
+            236,
+            72
+        ],
+        "template": "SceneManager/ReturnTitle.png",
+        "threshold": 0.88,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

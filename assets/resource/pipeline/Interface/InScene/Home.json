@@ -1,0 +1,62 @@
+{
+    "InHome": {
+        "desc": "英雄图标亮态且 Episode 已出现，低等级大厅可能没有圣域",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateHomeHero",
+            "__ScenePrivateHomeHeroBright",
+            "InHomeEpisode"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeHero": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            952,
+            620,
+            62,
+            54
+        ],
+        "template": "SceneManager/Hero.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeHeroBright": {
+        "recognition": "ColorMatch",
+        "roi": [
+            963,
+            628,
+            40,
+            37
+        ],
+        "method": 6,
+        "lower": [
+            205
+        ],
+        "upper": [
+            255
+        ],
+        "count": 40,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InHomeEpisode": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1126,
+            148,
+            141,
+            76
+        ],
+        "template": "SceneManager/Episode.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

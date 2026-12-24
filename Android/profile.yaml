@@ -5,6 +5,7 @@ assets: ../assets
 
 include:
   - interface.json
+  - tasks/**
   - resource/**
   - resource_adb/**
   - locales/**

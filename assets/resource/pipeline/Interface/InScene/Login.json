@@ -1,0 +1,155 @@
+{
+    "EnterGame": {
+        "desc": "亮态轻触画面开始，仅确认可以继续",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateTitle",
+            "__ScenePrivateTitleLit"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            579,
+            582,
+            122,
+            28
+        ],
+        "template": [
+            "SceneManager/Title.png",
+            "SceneManager/TitleSky.png"
+        ],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateTitleLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            579,
+            582,
+            122,
+            28
+        ],
+        "method": 6,
+        "lower": [
+            140
+        ],
+        "upper": [
+            255
+        ],
+        "count": 150,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InLogin": {
+        "desc": "独立登录按钮，需人工认证",
+        "recognition": "TemplateMatch",
+        "roi": [
+            612,
+            578,
+            56,
+            32
+        ],
+        "template": "SceneManager/Login.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InEventNotice": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateNoticeClose",
+            "__ScenePrivateNoticeToolbar"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNoticeClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            40,
+            64,
+            64
+        ],
+        "template": "SceneManager/NoticeClose.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNoticeToolbar": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            93,
+            622,
+            124,
+            58
+        ],
+        "template": "SceneManager/NoticeToolbar.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InLoginSignIn": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateNoviceSignIn",
+            "__ScenePrivateMeruSignIn"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNoviceSignIn": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            94,
+            33,
+            315,
+            66
+        ],
+        "template": "SceneManager/NoviceSignIn.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMeruSignIn": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            225,
+            37,
+            446,
+            64
+        ],
+        "template": "SceneManager/MeruSignIn.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InStarterPack": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            150,
+            150,
+            318,
+            119
+        ],
+        "template": "SceneManager/StarterPack.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

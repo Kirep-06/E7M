@@ -1,4 +1,11 @@
 {
     "controller.ADB.description": "Androidエミュレーターおよび実機Androidデバイスに対応しています。",
-    "controller.ADB.label": "Android"
+    "controller.ADB.label": "Android",
+    "group.game_launch.label": "ゲームの起動・終了",
+    "option.ClientVersion.cases.Google.label": "Google Play",
+    "option.ClientVersion.label": "クライアント",
+    "task.AndroidOpenGame.description": "先に端末を接続してください。ロビーまたはタップで開始できるタイトル画面で完了します。ログインが必要な場合は手動で行ってください。",
+    "task.AndroidOpenGame.label": "ゲーム起動（Android）",
+    "task.CloseGame.description": "選択したクライアントを終了します。",
+    "task.CloseGame.label": "ゲーム終了"
 }
