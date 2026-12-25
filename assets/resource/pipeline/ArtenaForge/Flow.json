@@ -1,0 +1,509 @@
+{
+    "ArtenaForge": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterForge"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ],
+        "attach": {
+            "count": 25,
+            "minutes": 0
+        }
+    },
+    "__ForgeHome": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeReady"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeFinish",
+            "__ForgeOpenFull",
+            "__ForgeClaim",
+            "__ForgeOpenBox",
+            "__ForgeFever",
+            "__ForgeOpenSkills",
+            "__ForgeOpenGate",
+            "__ForgeProgress"
+        ]
+    },
+    "__ForgeFinish": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeTimeUp",
+            "ForgeReady"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForgeProgress": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeAuto",
+            "ForgeProgress"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeOpenFull": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStorageButton",
+            "ForgeFull",
+            "ForgeAuto"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "ForgeBox",
+                "InNetworkDiamond",
+                "InNetworkPrompt"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeSell",
+            "__ForgeUnderLimit"
+        ]
+    },
+    "__ForgeOpenBox": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStorageButton",
+            "ForgeAuto",
+            "ForgeSaleDue"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "ForgeBox",
+                "InNetworkDiamond",
+                "InNetworkPrompt"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeSell",
+            "__ForgeUnderLimit"
+        ]
+    },
+    "__ForgeUnderLimit": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeCloseHint",
+            "ForgeBox",
+            "InNetworkClear",
+            "ForgeBelowThreshold"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "ForgeBoxCloseable"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeSell": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSellButton",
+            "ForgeStorageTitle",
+            "InNetworkClear",
+            "ForgeBoxDue"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeSold"
+        ]
+    },
+    "__ForgeSold": {
+        "desc": "低阈值可能在返回时已补产。先检查满箱、奖励、狂热、技能与挑战，再恢复正常件数检查。",
+        "recognition": "And",
+        "all_of": [
+            "ForgeReady",
+            "ForgeSold"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeFinish",
+            "__ForgeOpenFull",
+            "__ForgeClaim",
+            "__ForgeFever",
+            "__ForgeOpenSkills",
+            "__ForgeOpenGate",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeClaim": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeQuestGlow",
+            "ForgeAuto",
+            "ForgeClaimable"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeClaimed"
+        ]
+    },
+    "__ForgeClaimed": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeReady",
+            "ForgeClaimed"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeFever": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeFeverReady",
+            "ForgeReady",
+            "ForgeFeverInterval"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeFeverStarted",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeFeverStarted": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeFlame",
+            "ForgeFeverLit",
+            "ForgeAuto"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeOpenSkills": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillButton",
+            "ForgeAuto",
+            "ForgeFreshHints"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "ForgePanel",
+                "InNetworkDiamond",
+                "InNetworkPrompt"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 400,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeInspect"
+        ]
+    },
+    "__ForgeInspect": {
+        "recognition": "And",
+        "all_of": [
+            "ForgePanel",
+            "ForgeStableCards"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 300,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeFinishSkills",
+            "__ForgeUpgrade",
+            "__ForgeCloseSkills"
+        ]
+    },
+    "__ForgeUpgrade": {
+        "recognition": "And",
+        "all_of": [
+            "ForgePanel",
+            "ForgeUpgradeTarget",
+            "ForgeStableCards"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 300,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeAdvanced"
+        ]
+    },
+    "__ForgeAdvanced": {
+        "recognition": "And",
+        "all_of": [
+            "ForgePanel",
+            "ForgeAdvanced"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 300,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeInspect"
+        ]
+    },
+    "__ForgeFinishSkills": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillOutside",
+            "ForgeSkillTitle",
+            "ForgeTimeUp"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "ForgePanelCloseable"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeCloseSkills": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillOutside",
+            "ForgeSkillTitle",
+            "ForgeChecked"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "ForgePanelCloseable"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeOpenGate": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeChallengeButton",
+            "ForgeAuto",
+            "ForgeGate",
+            "ForgeCanChallenge"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "ForgeChallengePanel",
+                "InNetworkDiamond",
+                "InNetworkPrompt"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeStartBattle",
+            "__ForgeLeaveGate"
+        ]
+    },
+    "__ForgeStartBattle": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStartButton",
+            "ForgeEnabledStart",
+            "ForgeRequirements",
+            "ForgeChallengePanel",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "timeout": 120000,
+        "rate_limit": 1000,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeWin",
+            "__ForgeLoss"
+        ]
+    },
+    "__ForgeWin": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeConfirm",
+            "ForgeVictory",
+            "ForgeExtraReward",
+            "InNetworkClear"
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "target": [
+                302,
+                298,
+                680,
+                157
+            ]
+        },
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeLoss": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeReturn",
+            "ForgeDefeat",
+            "InNetworkClear",
+            "ForgeLost"
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "target": [
+                447,
+                321,
+                399,
+                80
+            ]
+        },
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            570,
+            504,
+            22,
+            22
+        ],
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    },
+    "__ForgeLeaveGate": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeCloseHint",
+            "ForgeConditions",
+            "ForgeIncomplete",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "ForgeGateCloseable"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]ForgeCloseLevel",
+            "__ForgeHome"
+        ]
+    }
+}

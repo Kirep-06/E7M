@@ -1,0 +1,36 @@
+{
+    "configs": {
+        "name": "可见技能与等级锁定",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Forge"
+    },
+    "cases": [
+        {
+            "image": "Skills.png",
+            "hits": [
+                {
+                    "node": "ForgeUpgradeTarget",
+                    "box": [
+                        64,
+                        620,
+                        50,
+                        16
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Locked.png",
+            "hits": []
+        },
+        {
+            "image": "Full.png",
+            "hits": []
+        },
+        {
+            "image": "Storage.png",
+            "hits": []
+        }
+    ]
+}

@@ -9,6 +9,7 @@
 ```bash
 git clone --branch dev https://github.com/Kirep-06/E7M.git
 cd E7M
+git submodule update --init --depth 1 assets/resource/model
 git switch -c docs/node-testing origin/dev
 pnpm install --frozen-lockfile
 ```

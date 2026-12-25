@@ -22,6 +22,7 @@ import (
 	"e7m/agent/go-service/common/subtask"
 	"e7m/agent/go-service/common/textinput"
 	"e7m/agent/go-service/common/windowocclusion"
+	"e7m/agent/go-service/forge"
 	"e7m/agent/go-service/pkg/resource"
 	"e7m/agent/go-service/secretshop"
 	"e7m/agent/go-service/taskersink/aspectratio"
@@ -62,6 +63,7 @@ func registerAll() {
 	processrunning.Register()
 
 	countdown.Register()
+	forge.Register()
 	secretshop.Register()
 	log.Info().
 		Msg("All custom components and sinks registered successfully")

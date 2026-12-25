@@ -1,0 +1,86 @@
+{
+    "__ScenePrivateForgeTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            62,
+            13,
+            212,
+            38
+        ],
+        "template": "SceneManager/ForgeTitle.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForgeOrder": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            46,
+            537,
+            49,
+            53
+        ],
+        "template": "SceneManager/ForgeOrder.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForgeAnvil": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            600,
+            610,
+            272,
+            62
+        ],
+        "template": "SceneManager/ForgeAnvil.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenForge": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateForgeAnvil",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InForge",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateForgeWait"
+        ]
+    },
+    "__ScenePrivateForgeWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]ForgeCloseLevel",
+            "InForge",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
+    }
+}

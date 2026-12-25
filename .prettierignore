@@ -4,6 +4,7 @@ node_modules/
 .venv/
 
 # 子模块
+assets/resource/model/
 agent/cpp-algo/MaaUtils/
 Android/MaaFwApp/
 

@@ -1,0 +1,56 @@
+{
+    "configs": {
+        "name": "铁匠铺入口与弹窗",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Forge"
+    },
+    "cases": [
+        {
+            "image": "Lobby.png",
+            "hits": [
+                "__ScenePrivateOpenForge"
+            ]
+        },
+        {
+            "image": "Full.png",
+            "hits": [
+                "InForge",
+                "ForgeReady",
+                "__ForgeOpenFull"
+            ]
+        },
+        {
+            "image": "Storage.png",
+            "hits": [
+                "ForgeBox",
+                "__ForgeSell"
+            ]
+        },
+        {
+            "image": "Notice.png",
+            "hits": [
+                "ForgeCloseLevel"
+            ]
+        },
+        {
+            "image": "Skills.png",
+            "hits": [
+                "ForgePanel"
+            ]
+        },
+        {
+            "image": "Locked.png",
+            "hits": [
+                "ForgePanel"
+            ]
+        },
+        {
+            "image": "Conditions.png",
+            "hits": [
+                "ForgeChallengePanel",
+                "__ForgeLeaveGate"
+            ]
+        }
+    ]
+}

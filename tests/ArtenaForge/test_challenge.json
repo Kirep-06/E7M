@@ -1,0 +1,43 @@
+{
+    "configs": {
+        "name": "等级突破与奖励动画",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Forge"
+    },
+    "cases": [
+        {
+            "image": "ReadyChallenge.png",
+            "hits": [
+                "__ForgeStartBattle",
+                "ForgeChallengePanel"
+            ]
+        },
+        {
+            "image": "Conditions.png",
+            "hits": [
+                "ForgeChallengePanel",
+                "__ForgeLeaveGate"
+            ]
+        },
+        {
+            "image": "VictoryFade.png",
+            "hits": [
+                "ForgeConfirm",
+                "ForgeVictory"
+            ]
+        },
+        {
+            "image": "Victory.png",
+            "hits": [
+                "ForgeConfirm",
+                "ForgeVictory",
+                "__ForgeWin"
+            ]
+        },
+        {
+            "image": "Notice.png",
+            "hits": []
+        }
+    ]
+}

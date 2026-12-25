@@ -1,0 +1,59 @@
+{
+    "task": [
+        {
+            "name": "ArtenaForge",
+            "label": "$task.ArtenaForge.label",
+            "entry": "ArtenaForge",
+            "default_check": false,
+            "controller": [
+                "ADB"
+            ],
+            "option": [
+                "ForgeThreshold",
+                "ForgeMinutes"
+            ]
+        }
+    ],
+    "option": {
+        "ForgeThreshold": {
+            "type": "input",
+            "label": "$option.ForgeThreshold.label",
+            "inputs": [
+                {
+                    "name": "Count",
+                    "label": "$option.ForgeThreshold.label",
+                    "default": "25",
+                    "pipeline_type": "int",
+                    "verify": "^[0-9]{1,6}$"
+                }
+            ],
+            "pipeline_override": {
+                "ArtenaForge": {
+                    "attach": {
+                        "count": "{Count}"
+                    }
+                }
+            }
+        },
+        "ForgeMinutes": {
+            "type": "input",
+            "label": "$option.ForgeMinutes.label",
+            "inputs": [
+                {
+                    "name": "Minutes",
+                    "label": "$option.ForgeMinutes.label",
+                    "default": "0",
+                    "pipeline_type": "int",
+                    "verify": "^[0-9]{1,6}$"
+                }
+            ],
+            "pipeline_override": {
+                "ArtenaForge": {
+                    "attach": {
+                        "minutes": "{Minutes}"
+                    }
+                }
+            }
+        }
+    }
+}

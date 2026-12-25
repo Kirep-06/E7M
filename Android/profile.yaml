@@ -10,6 +10,13 @@ include:
   - resource_adb/**
   - locales/**
 
+exclude:
+  - resource/model/.git
+  - resource/model/.git/**
+  - resource/model/.gitignore
+  - resource/model/detect/**
+  - resource/model/map/**
+
 # 出 agent（仓库根）：
 #   uv run tools/build_android_agents.py
 # 产物落到 Android/agent-dist/<abi>/jniLibs/lib*.so，由 MaaFwApp syncAgentJniLibs 进 APK。

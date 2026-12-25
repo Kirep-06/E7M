@@ -53,6 +53,7 @@
         "tasks/AndroidOpenGame.json",
         "tasks/CloseGame.json",
         "tasks/SecretShop.json",
+        "tasks/ArtenaForge.json",
         "tasks/SceneHomeTest.json",
         "tasks/SceneNavigationTest.json"
     ]
