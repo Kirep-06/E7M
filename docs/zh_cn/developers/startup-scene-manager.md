@@ -4,7 +4,11 @@
 
 ## 接手入口
 
-工作目录为 `D:\AI\E7M-v2`，本轮分支 `refactor/adb-scenes` 从 `dev` 的 `8b9cee1` 建立。[项目接口](../../../assets/interface.json) 已引入回厅和导航测试任务，控制器为 `ADB`，资源为 `Default`，加载 `resource` 和 `resource_adb`。当前工作区已有未提交的场景实现和截图用例。以下阶段是完整开发计划，补点对齐任务只执行下文限定的范围。
+优先使用当前任务所在的 worktree，在其中运行 `git rev-parse --show-toplevel` 确认根目录。V2 的开发基线为 `dev`。场景实现及截图用例已随 `cdbafed` 提交。接手时以实际分支、提交和工作区差异为准。
+
+原分支 `refactor/adb-scenes` 从旧仓库 `8b9cee1` 开始开发。迁移后，`8b9cee1` 对应 `3d707ba`，`16d435f` 对应 `cdbafed`。下文的旧提交号和未提交状态用于追溯当时的现场。
+
+[项目接口](../../../assets/interface.json) 已引入回厅和导航测试任务，控制器为 `ADB`，资源为 `Default`，加载 `resource` 和 `resource_adb`。以下阶段是完整开发计划，补点对齐任务只执行下文限定的范围。
 
 1. 收到开发指令后，先核对当前分支、工作区改动和接口现状。读 [AGENTS.md](../../../AGENTS.md)、[编码规范](coding-standards.md)、[Pipeline 指南](../../../.agents/skills/pipeline-guide/SKILL.md)、[截图测试指南](../../../.agents/skills/e7m-test-image/SKILL.md)及[节点测试手册](node-testing.md)。涉及 Go 时读 [Go 指南](../../../.agents/skills/go-service-guide/SKILL.md)。
 2. 先读下文列出的 MaaEnd 启动和场景入口，再对照 E7M 的实际截图。已有对应实现的架构、流程、异常处理和代码尽量原样复用，只改游戏差异。已确认事项无需再次询问。缺图只影响依赖该图的分支。
@@ -51,7 +55,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 ## 独立只读复审
 
-目标是查清当前还有哪些行为偏离 MaaEnd，特别是未经用户批准的架构变化。按 [AGENTS.md](../../../AGENTS.md) 和[模块审计指南](../../../.agents/skills/e7m-module-audit/SKILL.md)执行。交接基线为 E7M `dev` 的 `8b9cee1` 加工作区，原版为 `D:\VMShare\MaaEnd` 的 `261af40c2`。先核对版本和工作区，纳入已跟踪和未跟踪的实现、ADB 覆盖、实际调用方与测试。只读，不改文件、不写 Git、不操作模拟器、不新建回放脚本。允许分工并行只读，主审须独立复核证据。
+目标是查清当前还有哪些行为偏离 MaaEnd，特别是未经用户批准的架构变化。按 [AGENTS.md](../../../AGENTS.md) 和[模块审计指南](../../../.agents/skills/e7m-module-audit/SKILL.md)执行。复审从 E7M 当前任务入口追踪，场景迁移基线为 `cdbafed`，原版为 `D:\VMShare\MaaEnd` 的 `261af40c2`。先核对版本和工作区，纳入已跟踪和未跟踪的实现、ADB 覆盖、实际调用方与测试。只读，不改文件、不写 Git、不操作模拟器、不新建回放脚本。按本机 E7M V2 长期委派授权，主审可派发子代理并行只读核查。各子代理须独立核验任务范围、工作区和参考版本，主审须独立复核证据。
 
 先读下文的源码对应关系。从启动、关闭、回厅、邮箱、秘密商店任务追到最终返回。核实实际版本的 MaaFramework 源码或随附协议及 Go 组件，不能仅凭节点名称、注释或前次 AI 结论判定。上轮 `pnpm check` 和 118 个截图用例通过，未实机验证。历史结果不能证明时序、输入次数和最终返回。
 

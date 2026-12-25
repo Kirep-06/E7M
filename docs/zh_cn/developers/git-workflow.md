@@ -1,6 +1,6 @@
 # Git 协作规范
 
-默认开发分支是 `dev`，`main` 保存正式版的发布历史。先看问题影响的版本，再选 PR 目标。E7M 沿用 MaaEnd 的[约定式提交和日志分组](https://github.com/MaaEnd/MaaEnd/blob/bd22e81/docs/zh_cn/developers/getting-started.md)，用两个长期分支维护当前版本。
+GitHub 默认分支 `master` 用于展示旧版。V2 在 `dev` 集成开发，`main` 保存 V2 正式版的发布历史。先看问题影响的版本，再选 PR 目标。E7M 沿用 MaaEnd 的[约定式提交和日志分组](https://github.com/MaaEnd/MaaEnd/blob/bd22e81/docs/zh_cn/developers/getting-started.md)，用两个长期分支维护当前版本。
 
 ## 选择分支和合并方式
 
@@ -53,13 +53,13 @@ Squash 时复核最终标题和正文。默认取 PR 标题和描述，任一处
 
 ## 仓库设置
 
-默认分支设为 `dev`。允许 Squash 和合并提交，关闭 Rebase 合并和自动删除来源分支。Squash 消息选择 PR 标题与正文。两个长期分支均要求 PR、禁止删除和强推，必需检查为 `check-title` 和 `format`。单人维护期间不要求他人批准。按路径触发的检查单独看结果，避免无关 PR 等待永远不会启动的任务。
+保留 `master` 作为 GitHub 默认分支。允许 Squash 和合并提交，关闭 Rebase 合并和自动删除来源分支。Squash 消息选择 PR 标题与正文。V2 的 `dev` 和 `main` 均要求 PR、禁止删除和强推，必需检查为 `check-title` 和 `format`。单人维护期间不要求他人批准。按路径触发的检查单独看结果，避免无关 PR 等待永远不会启动的任务。
 
 私有仓库若套餐不支持[分支规则集](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)，由维护者按上述流程把关。公开或升级后，在 Settings → Rules → Rulesets 核对并启用规则，检查实际 PR 是否拦截失败检查。公开前复核历史中的素材授权、日志和个人信息。
 
 管理员可在仓库根目录用 GitHub CLI 查看已有规则。确认无同名或重叠规则后，第二条命令会创建并立即启用[分支保护配置](../../../.github/branch-rules.json)，请勿重复创建。
 
 ```bash
-gh api repos/Kirep-06/E7M-v2/rulesets
-gh api --method POST repos/Kirep-06/E7M-v2/rulesets --input .github/branch-rules.json
+gh api repos/Kirep-06/E7M/rulesets
+gh api --method POST repos/Kirep-06/E7M/rulesets --input .github/branch-rules.json
 ```

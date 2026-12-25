@@ -8,6 +8,6 @@
 
 ## 合并前核对
 
-- [ ] 目标分支正确，标题符合[协作规范](https://github.com/Kirep-06/E7M-v2/blob/dev/docs/zh_cn/developers/git-workflow.md)。
+- [ ] 目标分支正确，标题符合[协作规范](https://github.com/Kirep-06/E7M/blob/dev/docs/zh_cn/developers/git-workflow.md)。
 - [ ] 已复核全部差异及最终提交说明，移除无关改动和敏感信息。
 - [ ] 已说明未验证项、兼容性风险和必要的回退步骤。
