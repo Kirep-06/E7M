@@ -12,7 +12,10 @@
         "rate_limit": 0,
         "next": [
             "EpisodePush"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.EpisodePush.start"
+        }
     },
     "EpisodePush": {
         "pre_delay": 0,
