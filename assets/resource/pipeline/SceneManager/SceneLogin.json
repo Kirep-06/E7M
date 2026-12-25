@@ -184,6 +184,7 @@
             "__ScenePrivateLoginNetworkExhausted",
             "[JumpBack]__ScenePrivateNetworkWait",
             "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",

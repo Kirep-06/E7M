@@ -7,7 +7,8 @@
             "InDateChange",
             "InLoginSignIn",
             "InStarterPack",
-            "InPatchDownload"
+            "InPatchDownload",
+            "InStartupNotice"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -181,8 +182,11 @@
             240,
             102
         ],
-        "template": "SceneManager/PatchDownloadPrompt.png",
-        "threshold": 0.9,
+        "template": [
+            "SceneManager/PatchDownloadPrompt.png",
+            "SceneManager/PatchDownloadPromptCN.png"
+        ],
+        "threshold": 0.7,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -258,6 +262,45 @@
         "custom_recognition_param": {
             "node": "InDateChange"
         },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InStartupNotice": {
+        "desc": "国服启动公告，核对右上角叉号和顶部固定栏目，返回叉号位置",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateStartupNoticeClose",
+            "__ScenePrivateStartupNoticeTabs"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateStartupNoticeClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1104,
+            42,
+            70,
+            70
+        ],
+        "template": "SceneManager/StartupNoticeClose.png",
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateStartupNoticeTabs": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            498,
+            52,
+            320,
+            82
+        ],
+        "template": "SceneManager/StartupNoticeTabs.png",
+        "threshold": 0.7,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

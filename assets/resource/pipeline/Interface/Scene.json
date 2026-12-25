@@ -21,6 +21,7 @@
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
             "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
@@ -108,6 +109,7 @@
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
             "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
@@ -118,5 +120,23 @@
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
+    },
+    "SceneCloseStartupNotice": {
+        "desc": "关闭启动公告，网络或日切遮挡时停止补点，交回原流程重新识别",
+        "recognition": "And",
+        "all_of": [
+            "InStartupNotice",
+            "InNetworkClear",
+            "InDateChangeClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "SceneCloseStartupNotice"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

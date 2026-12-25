@@ -56,6 +56,7 @@
         "next": [
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",
+            "[JumpBack]SceneCloseStartupNotice",
             "OpenGamePatchDownload",
             "OpenGameInGame",
             "OpenGameTitle"
@@ -126,6 +127,7 @@
         "next": [
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",
+            "[JumpBack]SceneCloseStartupNotice",
             "OpenGameInGame",
             "OpenGameTitle"
         ]
@@ -138,7 +140,10 @@
             108,
             60
         ],
-        "template": "SceneManager/PatchProceed.png",
-        "threshold": 0.9
+        "template": [
+            "SceneManager/PatchProceed.png",
+            "SceneManager/PatchProceedCN.png"
+        ],
+        "threshold": 0.7
     }
 }
