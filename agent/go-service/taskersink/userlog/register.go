@@ -2,6 +2,7 @@
 package userlog
 
 import (
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -38,7 +39,7 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 	if event == maa.EventStatusStarting {
 		if name, ok := entries[d.Entry]; ok {
 			s.Lock()
-			s.tasks[d.TaskID] = &report{name: name}
+			s.tasks[d.TaskID] = &report{name: name, rootID: d.TaskID}
 			s.Unlock()
 		}
 		return
@@ -53,10 +54,11 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 		}
 	}
 	s.Unlock()
-	if r == nil {
+	if r == nil || r.reported {
 		return
 	}
-	// The terminal event has no live context. Use MaaEnd's tasker sink output path.
+	// Cancellation or a missing node can end the task without a usable focus
+	// callback. Keep the original diagnostic output without delaying teardown.
 	cancelled := d.Status.Cancelled() || event == maa.EventStatusCancelled
 	ok := d.Status.Success() || (!d.Status.Done() && event == maa.EventStatusSucceeded)
 	maafocus.PrintLargeContentTrimNewline(r.summary(ok, cancelled, time.Now()))
@@ -117,7 +119,72 @@ func (s *sink) OnNodeAction(ctx *maa.Context, event maa.EventStatus, d maa.NodeA
 	})
 }
 
-func (*sink) OnNodePipelineNode(*maa.Context, maa.EventStatus, maa.NodePipelineNodeDetail)       {}
+// Only these leaves end the outer pipeline. Other leaves (e.g. a purchase
+// confirmation) return to their caller through JumpBack.
+func (r *report) endsAt(node string) bool {
+	switch r.name {
+	case "AndroidOpenGame":
+		return node == "OpenGameToHome"
+	case "CloseGame":
+		return node == "CloseGame"
+	case "SecretShop":
+		return node == "__SecretShopFinish" || node == "__SecretShopStopRed" || node == "__SecretShopRedAbove"
+	case "ArenaNpc", "ArenaPvp":
+		return node == "__ArenaFinish" || node == "__ArenaDateFinish"
+	case "ArtenaForge":
+		return node == "__ForgeFinish"
+	case "EpisodePush":
+		return node == "EpisodePreview" || node == "EpisodeNoEnergy"
+	}
+	return false
+}
+
+func (s *sink) OnNodePipelineNode(ctx *maa.Context, event maa.EventStatus, d maa.NodePipelineNodeDetail) {
+	ok := event == maa.EventStatusSucceeded
+	if !ok && event != maa.EventStatusFailed {
+		return
+	}
+	s.Lock()
+	r := s.tasks[d.TaskID]
+	outer := r != nil && r.rootID == d.TaskID && !r.reported
+	s.Unlock()
+	if !outer {
+		return
+	}
+
+	// PipelineNode.name identifies the node whose next list ran. The actual
+	// hit is in node_details. On timeout only the former owns on_error.
+	name := d.Name
+	if len(d.NodeDetails) != 0 {
+		var hit struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(d.NodeDetails, &hit); err != nil || hit.Name == "" {
+			return
+		}
+		name = hit.Name
+	} else if ok || d.Reason == "action_failed" {
+		return
+	}
+	if ok {
+		if !r.endsAt(name) {
+			return
+		}
+	} else {
+		node, err := ctx.GetNode(name)
+		if err != nil || node == nil || len(node.OnError) != 0 {
+			return
+		}
+	}
+	s.update(ctx, d.TaskID, func(current *report) string {
+		if current != r || current.reported {
+			return ""
+		}
+		current.reported = true
+		return current.summary(ok, false, time.Now())
+	})
+}
+
 func (*sink) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecognitionNodeDetail) {}
 func (*sink) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail)           {}
 func (*sink) OnNodeRecognition(*maa.Context, maa.EventStatus, maa.NodeRecognitionDetail)         {}

@@ -7,6 +7,8 @@ import (
 )
 
 type report struct {
+	rootID                             int64
+	reported                           bool
 	name                               string
 	network, date, entered, red, login bool
 	pending                            string

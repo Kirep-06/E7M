@@ -125,3 +125,32 @@ func TestTaskOwnership(t *testing.T) {
 		t.Fatal("cancelled task reported success")
 	}
 }
+
+func TestSummaryLeaves(t *testing.T) {
+	for _, tc := range []struct {
+		task, node string
+		end        bool
+	}{
+		{"AndroidOpenGame", "OpenGameToHome", true},
+		{"AndroidOpenGame", "CloseGame", false},
+		{"CloseGame", "CloseGame", true},
+		{"SecretShop", "__SecretShopPurchased", false},
+		{"SecretShop", "__SecretShopMarkRed", false},
+		{"SecretShop", "__SecretShopRedAbove", true},
+		{"SecretShop", "__SecretShopStopRed", true},
+		{"SecretShop", "__SecretShopFinish", true},
+		{"ArenaNpc", "__ArenaWon", false},
+		{"ArenaNpc", "__ArenaFinish", true},
+		{"ArenaPvp", "__ArenaDateFinish", true},
+		{"ArtenaForge", "__ForgeFinishSkills", false},
+		{"ArtenaForge", "__ForgeFinish", true},
+		{"EpisodePush", "EpisodePreview", true},
+		{"EpisodePush", "EpisodeNoEnergy", true},
+		{"EpisodePush", "EpisodeDefeatStop", false},
+	} {
+		r := report{name: tc.task}
+		if r.endsAt(tc.node) != tc.end {
+			t.Errorf("%s: unexpected summary decision at %s", tc.task, tc.node)
+		}
+	}
+}
