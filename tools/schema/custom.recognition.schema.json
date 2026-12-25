@@ -15,6 +15,9 @@
                 "RunOnce",
                 "ScrollbarCompleteRecognition",
                 "ScrollbarRecognition",
+                "SecretShopRememberRows",
+                "SecretShopStableBottom",
+                "SecretShopStableTop",
                 "TextInputExhaustedRecognition",
                 "WindowOcclusion"
             ]

@@ -4,11 +4,19 @@
     "group.game_launch.label": "Launch / Close Game",
     "option.ClientVersion.cases.Google.label": "Google Play",
     "option.ClientVersion.label": "Game client",
+    "option.SecretShopBook.label": "Buy Covenant Bookmarks",
+    "option.SecretShopMedal.label": "Buy Mystic Medals",
+    "option.SecretShopPoints.label": "Buy Friendship Points",
+    "option.SecretShopRed.cases.Ignore.label": "Ignore",
+    "option.SecretShopRed.cases.Stop.label": "Stop refreshing",
+    "option.SecretShopRed.label": "Level 85 Epic equipment",
+    "option.SecretShopTimes.label": "Refresh count",
     "task.AndroidOpenGame.description": "Connect a device first. Launch ends at the lobby or the tap-to-start screen. Sign in manually if prompted.",
     "task.AndroidOpenGame.label": "Launch Game (Android)",
     "task.CloseGame.description": "Stop the selected game client.",
     "task.CloseGame.label": "Close Game",
     "task.SceneHomeTest.label": "Scene Test – Return to Lobby",
     "task.SceneMailboxTest.label": "Scene Test – Open Mailbox",
-    "task.SceneSecretShopTest.label": "Scene Test – Open Secret Shop"
+    "task.SceneSecretShopTest.label": "Scene Test – Open Secret Shop",
+    "task.SecretShop.label": "Secret Shop"
 }

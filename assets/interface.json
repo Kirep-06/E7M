@@ -52,6 +52,7 @@
     "import": [
         "tasks/AndroidOpenGame.json",
         "tasks/CloseGame.json",
+        "tasks/SecretShop.json",
         "tasks/SceneHomeTest.json",
         "tasks/SceneNavigationTest.json"
     ]

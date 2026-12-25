@@ -1,0 +1,77 @@
+{
+    "configs": {
+        "name": "秘密商店货架和遮挡",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "SecretShop.png",
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopTop"
+            ]
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": [
+                {
+                    "node": "__SecretShopRefreshDialog",
+                    "box": [
+                        725,
+                        445,
+                        45,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopRetry.png",
+            "hits": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "image": "ShopBottom.png",
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopBottomVisible",
+                "__SecretShopBottomLayout"
+            ]
+        },
+        {
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout"
+            ],
+            "image": "ShopShortSwipe.png"
+        },
+        {
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout"
+            ],
+            "image": "ShopBottomFaded.png"
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "image": "Countdown.png",
+            "hits": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "image": "VersionRetry.png",
+            "hits": [
+                "SceneWaitNetworkExit"
+            ]
+        }
+    ]
+}

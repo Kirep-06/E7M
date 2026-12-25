@@ -4,11 +4,19 @@
     "group.game_launch.label": "启动/关闭游戏",
     "option.ClientVersion.cases.Google.label": "Google Play",
     "option.ClientVersion.label": "客户端",
+    "option.SecretShopBook.label": "购买圣约书签",
+    "option.SecretShopMedal.label": "购买神秘奖牌",
+    "option.SecretShopPoints.label": "购买友情点数",
+    "option.SecretShopRed.cases.Ignore.label": "忽略",
+    "option.SecretShopRed.cases.Stop.label": "停止刷新",
+    "option.SecretShopRed.label": "遇到85级红装",
+    "option.SecretShopTimes.label": "刷新次数",
     "task.AndroidOpenGame.description": "请先连接设备。到达大厅或可继续的标题页即完成，独立登录需手动处理。",
     "task.AndroidOpenGame.label": "启动游戏（安卓端）",
     "task.CloseGame.description": "关闭所选客户端。",
     "task.CloseGame.label": "关闭游戏",
     "task.SceneHomeTest.label": "公共场景测试－返回大厅",
     "task.SceneMailboxTest.label": "公共场景测试－进入邮箱",
-    "task.SceneSecretShopTest.label": "公共场景测试－进入秘密商店"
+    "task.SceneSecretShopTest.label": "公共场景测试－进入秘密商店",
+    "task.SecretShop.label": "秘密商店"
 }

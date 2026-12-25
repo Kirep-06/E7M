@@ -4,11 +4,19 @@
     "group.game_launch.label": "게임 실행 및 종료",
     "option.ClientVersion.cases.Google.label": "Google Play",
     "option.ClientVersion.label": "클라이언트",
+    "option.SecretShopBook.label": "성약의 책갈피 구매",
+    "option.SecretShopMedal.label": "신비의 메달 구매",
+    "option.SecretShopPoints.label": "우정 포인트 구매",
+    "option.SecretShopRed.cases.Ignore.label": "무시",
+    "option.SecretShopRed.cases.Stop.label": "갱신 중지",
+    "option.SecretShopRed.label": "85레벨 전설 장비 발견 시",
+    "option.SecretShopTimes.label": "갱신 횟수",
     "task.AndroidOpenGame.description": "먼저 기기를 연결하세요. 로비 또는 터치하여 시작할 수 있는 타이틀 화면에서 완료됩니다. 로그인이 필요하면 직접 진행하세요.",
     "task.AndroidOpenGame.label": "게임 실행(Android)",
     "task.CloseGame.description": "선택한 클라이언트를 종료합니다.",
     "task.CloseGame.label": "게임 종료",
     "task.SceneHomeTest.label": "공통 장면 테스트－로비로 돌아가기",
     "task.SceneMailboxTest.label": "공통 장면 테스트－우편함 열기",
-    "task.SceneSecretShopTest.label": "공통 장면 테스트－비밀 상점 열기"
+    "task.SceneSecretShopTest.label": "공통 장면 테스트－비밀 상점 열기",
+    "task.SecretShop.label": "비밀 상점"
 }

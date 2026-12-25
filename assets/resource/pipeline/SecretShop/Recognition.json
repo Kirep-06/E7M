@@ -1,0 +1,200 @@
+{
+    "__SecretShopShelf": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    75,
+                    632,
+                    82,
+                    55
+                ],
+                "template": "SecretShop/Refresh.png",
+                "method": 10001,
+                "threshold": 0.9
+            },
+            "InSecretShop"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopTop": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    92,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    237,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    382,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    527,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    672,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            "__SecretShopShelf"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopRefreshDialog": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    517,
+                    305,
+                    247,
+                    35
+                ],
+                "template": "SecretShop/Question.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    720,
+                    440,
+                    55,
+                    39
+                ],
+                "template": "SecretShop/Confirm.png",
+                "method": 10001,
+                "threshold": 0.88
+            },
+            "InNetworkClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopBottomVisible": {
+        "desc": "仅在滑动后滚动条仍可见时确认到底。短滑停在上一行时金币位置也会重合。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1245,
+                    665,
+                    2,
+                    20
+                ],
+                "method": 6,
+                "lower": [
+                    23
+                ],
+                "upper": [
+                    44
+                ],
+                "count": 32
+            },
+            "__SecretShopBottomLayout"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopBottomLayout": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    165,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    310,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    455,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1068,
+                    600,
+                    38,
+                    36
+                ],
+                "template": "SceneManager/SecretShopCoin.png",
+                "threshold": 0.84
+            },
+            "__SecretShopShelf"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}
