@@ -18,7 +18,7 @@
     "option.SecretShopRed.cases.Stop.label": "停止刷新",
     "option.SecretShopRed.label": "遇到85级红装",
     "option.SecretShopTimes.label": "刷新次数",
-    "task.AndroidOpenGame.description": "请先连接设备。到达大厅或可继续的标题页即完成，独立登录需手动处理。",
+    "task.AndroidOpenGame.description": "请先连接设备。启动游戏并进入大厅后完成。如遇独立登录页，请手动登录。",
     "task.AndroidOpenGame.label": "启动游戏（安卓端）",
     "task.ArenaNpc.description": "优先快速对战，次数用完后自动战斗。按设置补充旗帜，友情点优先。",
     "task.ArenaNpc.label": "竞技场 NPC 对战",

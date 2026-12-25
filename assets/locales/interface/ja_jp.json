@@ -18,7 +18,7 @@
     "option.SecretShopRed.cases.Stop.label": "更新を停止",
     "option.SecretShopRed.label": "レベル85のエピック装備",
     "option.SecretShopTimes.label": "更新回数",
-    "task.AndroidOpenGame.description": "先に端末を接続してください。ロビーまたはタップで開始できるタイトル画面で完了します。ログインが必要な場合は手動で行ってください。",
+    "task.AndroidOpenGame.description": "先に端末を接続してください。ゲームを起動し、ロビーに到着すると完了します。ログイン画面が表示された場合は手動でログインしてください。",
     "task.AndroidOpenGame.label": "ゲーム起動（Android）",
     "task.ArenaNpc.description": "クイックバトルを優先し、回数を使い切ると自動戦闘に切り替えます。旗の補充は友情ポイントを優先します。",
     "task.ArenaNpc.label": "闘技場 NPC 戦",

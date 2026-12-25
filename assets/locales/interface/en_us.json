@@ -18,7 +18,7 @@
     "option.SecretShopRed.cases.Stop.label": "Stop refreshing",
     "option.SecretShopRed.label": "Level 85 Epic equipment",
     "option.SecretShopTimes.label": "Refresh count",
-    "task.AndroidOpenGame.description": "Connect a device first. Launch ends at the lobby or the tap-to-start screen. Sign in manually if prompted.",
+    "task.AndroidOpenGame.description": "Connect your device first. The task finishes when you reach the lobby. Sign in manually if prompted.",
     "task.AndroidOpenGame.label": "Launch Game (Android)",
     "task.ArenaNpc.description": "Use Quick Battle first, then auto battle. Refill flags as configured, using Friendship Points first.",
     "task.ArenaNpc.label": "Arena NPC battles",

@@ -18,7 +18,7 @@
     "option.SecretShopRed.cases.Stop.label": "停止更新",
     "option.SecretShopRed.label": "遇到85級紅裝",
     "option.SecretShopTimes.label": "更新次數",
-    "task.AndroidOpenGame.description": "請先連接裝置。抵達大廳或可繼續的標題畫面即完成，獨立登入需手動處理。",
+    "task.AndroidOpenGame.description": "請先連接裝置。啟動遊戲並進入大廳後完成。如遇獨立登入畫面，請手動登入。",
     "task.AndroidOpenGame.label": "啟動遊戲（安卓端）",
     "task.ArenaNpc.description": "優先快速對戰，次數用完後自動戰鬥。依設定補充旗幟，優先使用友情點數。",
     "task.ArenaNpc.label": "競技場 NPC 對戰",

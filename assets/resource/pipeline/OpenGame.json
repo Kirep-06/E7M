@@ -1,4 +1,17 @@
 {
+    "OpenGameToHome": {
+        "desc": "仅供独立启动任务使用，确认进入大厅后完成",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "OpenGame",
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0
+    },
     "OpenGame": {
         "desc": "先检查当前界面，再决定是否拉起",
         "next": [

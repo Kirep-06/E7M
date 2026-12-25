@@ -18,7 +18,7 @@
     "option.SecretShopRed.cases.Stop.label": "갱신 중지",
     "option.SecretShopRed.label": "85레벨 전설 장비 발견 시",
     "option.SecretShopTimes.label": "갱신 횟수",
-    "task.AndroidOpenGame.description": "먼저 기기를 연결하세요. 로비 또는 터치하여 시작할 수 있는 타이틀 화면에서 완료됩니다. 로그인이 필요하면 직접 진행하세요.",
+    "task.AndroidOpenGame.description": "먼저 기기를 연결하세요. 게임을 실행하고 로비에 도착하면 작업이 완료됩니다. 로그인 화면이 나타나면 직접 로그인하세요.",
     "task.AndroidOpenGame.label": "게임 실행(Android)",
     "task.ArenaNpc.description": "빠른 전투를 먼저 사용하고 횟수를 모두 소모하면 자동 전투로 전환합니다. 깃발 충전 시 우정 포인트를 먼저 사용합니다.",
     "task.ArenaNpc.label": "아레나 NPC 대전",

@@ -56,7 +56,6 @@
         "tasks/Arena.json",
         "tasks/EpisodePush.json",
         "tasks/ArtenaForge.json",
-        "tasks/SceneHomeTest.json",
         "tasks/SceneNavigationTest.json"
     ]
 }

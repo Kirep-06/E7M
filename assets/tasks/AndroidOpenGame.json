@@ -3,7 +3,7 @@
         {
             "name": "AndroidOpenGame",
             "label": "$task.AndroidOpenGame.label",
-            "entry": "OpenGame",
+            "entry": "OpenGameToHome",
             "description": "$task.AndroidOpenGame.description",
             "group": [
                 "game_launch"

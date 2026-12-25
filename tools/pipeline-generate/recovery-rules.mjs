@@ -1,8 +1,7 @@
 // 任务名和入口必须同时匹配，避免新增任务借用旧入口而漏检。
 export const exceptions = {
-    AndroidOpenGame: {entry: "OpenGame", reason: "应用启动"},
+    AndroidOpenGame: {entry: "OpenGameToHome", reason: "启动游戏并进入大厅"},
     CloseGame: {entry: "CloseGame", reason: "应用关闭"},
-    SceneHomeTest: {entry: "SceneAnyEnterHome", reason: "回厅测试"},
     SceneMailboxTest: {entry: "SceneEnterMailbox", reason: "导航测试"},
     SceneSecretShopTest: {entry: "SceneEnterSecretShop", reason: "导航测试"},
 };
