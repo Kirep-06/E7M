@@ -9,7 +9,8 @@
         {
             "image": "Lobby.png",
             "hits": [
-                "__ScenePrivateOpenForge"
+                "__ScenePrivateOpenForge",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -17,39 +18,45 @@
             "hits": [
                 "InForge",
                 "ForgeReady",
-                "__ForgeOpenFull"
+                "__ForgeOpenFull",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Storage.png",
             "hits": [
                 "ForgeBox",
-                "__ForgeSell"
+                "__ForgeSell",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Notice.png",
             "hits": [
-                "ForgeCloseLevel"
+                "ForgeCloseLevel",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Skills.png",
             "hits": [
-                "ForgePanel"
+                "ForgePanel",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Locked.png",
             "hits": [
-                "ForgePanel"
+                "ForgePanel",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Conditions.png",
             "hits": [
                 "ForgeChallengePanel",
-                "__ForgeLeaveGate"
+                "__ForgeLeaveGate",
+                "__ScenePrivateHomeStartKnown"
             ]
         }
     ]

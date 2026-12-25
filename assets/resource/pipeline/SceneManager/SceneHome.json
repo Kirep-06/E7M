@@ -18,5 +18,93 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ScenePrivateHomeStartKnown": {
+        "recognition": "Or",
+        "any_of": [
+            "InHomeEpisode",
+            "__ScenePrivateHomeHero",
+            "__ScenePrivateArrow",
+            "InLogin",
+            "__ScenePrivateTitle",
+            "SceneWaitBlackScreenLoadingExit",
+            "InSceneOverlay",
+            "__ScenePrivateArenaRankClose",
+            "InArenaDisconnected",
+            "InArenaActivity",
+            "InForgeLevel",
+            "SceneClickToClose",
+            "__ScenePrivateMailboxTitle",
+            "__ScenePrivateSecretShopTitle",
+            "__ScenePrivateForgeTitle",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    470,
+                    350,
+                    336,
+                    114
+                ],
+                "template": [
+                    "SceneManager/Startup.png",
+                    "SceneManager/TitleLoading.png"
+                ],
+                "threshold": 0.8
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1160,
+                    324,
+                    82,
+                    86
+                ],
+                "template": "SceneManager/Menu.png",
+                "threshold": 0.85
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "__ScenePrivateHomeWake": {
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            640,
+            360,
+            1,
+            1
+        ],
+        "post_delay": 0,
+        "next": [
+            "__ScenePrivateHomeWakeWait"
+        ]
+    },
+    "__ScenePrivateHomeWakeWait": {
+        "desc": "仅等待超时才重启。大厅控件出现后交还导航，独立登录页禁止重启",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 7000,
+        "rate_limit": 250,
+        "next": [
+            "InHome",
+            "__ScenePrivateLoginRequired"
+        ],
+        "on_error": [
+            "__ScenePrivateHomeWakeRestart"
+        ]
+    },
+    "__ScenePrivateHomeWakeRestart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "CloseGame",
+                "OpenGame",
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0
     }
 }

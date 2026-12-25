@@ -1,4 +1,21 @@
 {
+    "InArenaActivity": {
+        "desc": "供启动检查排除竞技场备战、弹窗、战斗和结算，仅聚合识别条件",
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaFight",
+            "__ArenaQuick",
+            "__ArenaField",
+            "__ArenaResultButton",
+            "__ArenaQuickResult",
+            "__ArenaEquipmentWarning",
+            "__ArenaRefreshConfirm",
+            "__ArenaFlagDialog"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ArenaFight": {
         "recognition": "And",
         "all_of": [

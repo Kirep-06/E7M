@@ -3,12 +3,13 @@
         {
             "name": "ArtenaForge",
             "label": "$task.ArtenaForge.label",
-            "entry": "ArtenaForge",
+            "entry": "ArtenaForgeStart",
             "default_check": false,
             "controller": [
                 "ADB"
             ],
             "option": [
+                "ClientVersion",
                 "ForgeThreshold",
                 "ForgeMinutes"
             ]

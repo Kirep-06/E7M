@@ -1,4 +1,13 @@
 {
+    "ScenePrepareHomeStart": {
+        "desc": "仅供业务首次启动调用。已知画面交给原导航，未知画面尝试退出大厅观赏模式",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "__ScenePrivateHomeStartKnown",
+            "__ScenePrivateHomeWake"
+        ]
+    },
     "SceneAnyEnterHome": {
         "desc": "只在请求回厅时处理前景，每次操作后重新判断当前画面",
         "pre_delay": 0,

@@ -1,4 +1,18 @@
 {
+    "ArtenaForgeStart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "ScenePrepareHomeStart"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "ArtenaForge"
+        ]
+    },
     "ArtenaForge": {
         "pre_delay": 0,
         "action": "Custom",

@@ -3,7 +3,7 @@
         {
             "name": "ArenaNpc",
             "label": "$task.ArenaNpc.label",
-            "entry": "ArenaNpc",
+            "entry": "ArenaNpcStart",
             "default_check": false,
             "description": "$task.ArenaNpc.description",
             "controller": [
@@ -23,7 +23,7 @@
         {
             "name": "ArenaPvp",
             "label": "$task.ArenaPvp.label",
-            "entry": "ArenaPvp",
+            "entry": "ArenaPvpStart",
             "default_check": false,
             "description": "$task.ArenaPvp.description",
             "controller": [

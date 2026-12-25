@@ -1,4 +1,32 @@
 {
+    "ArenaNpcStart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "ScenePrepareHomeStart"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "ArenaNpc"
+        ]
+    },
+    "ArenaPvpStart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "ScenePrepareHomeStart"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "ArenaPvp"
+        ]
+    },
     "ArenaNpc": {
         "pre_delay": 0,
         "action": "Custom",

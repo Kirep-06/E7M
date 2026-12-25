@@ -10,7 +10,8 @@
             "image": "SecretShop.png",
             "hits": [
                 "__SecretShopShelf",
-                "__SecretShopTop"
+                "__SecretShopTop",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -24,13 +25,15 @@
                         45,
                         29
                     ]
-                }
+                },
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "ShopRetry.png",
             "hits": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -38,39 +41,45 @@
             "hits": [
                 "__SecretShopShelf",
                 "__SecretShopBottomVisible",
-                "__SecretShopBottomLayout"
+                "__SecretShopBottomLayout",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "hits": [
                 "__SecretShopShelf",
-                "__SecretShopBottomLayout"
+                "__SecretShopBottomLayout",
+                "__ScenePrivateHomeStartKnown"
             ],
             "image": "ShopShortSwipe.png"
         },
         {
             "hits": [
                 "__SecretShopShelf",
-                "__SecretShopBottomLayout"
+                "__SecretShopBottomLayout",
+                "__ScenePrivateHomeStartKnown"
             ],
             "image": "ShopBottomFaded.png"
         },
         {
             "image": "Diamond.png",
             "hits": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Countdown.png",
             "hits": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "VersionRetry.png",
             "hits": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         }
     ]

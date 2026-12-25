@@ -19,7 +19,8 @@
                         22
                     ]
                 },
-                "__ScenePrivateLoginForeground"
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -35,7 +36,8 @@
                         22
                     ]
                 },
-                "__ScenePrivateLoginForeground"
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -51,81 +53,96 @@
                         22
                     ]
                 },
-                "__ScenePrivateLoginForeground"
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "TitleLoading.png",
-            "hits": []
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
         },
         {
             "image": "TitleFade.png",
             "hits": [
-                "SceneWaitBlackScreenLoadingExit"
+                "SceneWaitBlackScreenLoadingExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Startup.png",
-            "hits": []
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
         },
         {
             "image": "Black.png",
             "hits": [
-                "SceneWaitBlackScreenLoadingExit"
+                "SceneWaitBlackScreenLoadingExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "LoginError.png",
             "hits": [
                 "__ScenePrivateLoginRequired",
-                "__ScenePrivateLoginForeground"
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Login.png",
             "hits": [
                 "__ScenePrivateLoginRequired",
-                "__ScenePrivateLoginForeground"
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "HomeEarly.png",
             "hits": [
-                "SceneWaitLoadingExit"
+                "SceneWaitLoadingExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "HomePartial.png",
             "hits": [
-                "SceneWaitLoadingExit"
+                "SceneWaitLoadingExit",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Home.png",
             "hits": [
                 "__ScenePrivateAnyEnterHomeSuccess",
-                "__ScenePrivateLoginHomeStable"
+                "__ScenePrivateLoginHomeStable",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "HomeLowRank.png",
             "hits": [
                 "__ScenePrivateAnyEnterHomeSuccess",
-                "__ScenePrivateLoginHomeStable"
+                "__ScenePrivateLoginHomeStable",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "HomeLight.png",
             "hits": [
                 "__ScenePrivateAnyEnterHomeSuccess",
-                "__ScenePrivateLoginHomeStable"
+                "__ScenePrivateLoginHomeStable",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "HomeTavern.png",
             "hits": [
                 "__ScenePrivateAnyEnterHomeSuccess",
-                "__ScenePrivateLoginHomeStable"
+                "__ScenePrivateLoginHomeStable",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -134,7 +151,9 @@
         },
         {
             "image": "Menu.png",
-            "hits": []
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
         },
         {
             "image": "NoticeLoading.png",
@@ -149,7 +168,8 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -165,7 +185,8 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -181,7 +202,8 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -197,7 +219,8 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -213,7 +236,8 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -229,7 +253,8 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -254,7 +279,8 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -262,7 +288,8 @@
             "hits": [
                 "__ScenePrivateDiamond",
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -270,7 +297,8 @@
             "hits": [
                 "__ScenePrivateDiamond",
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -290,7 +318,8 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -299,7 +328,8 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -309,7 +339,8 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -319,7 +350,8 @@
                 "__ScenePrivateVersionRetryButton",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -340,7 +372,8 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -361,7 +394,8 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -381,7 +415,8 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -401,7 +436,8 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -421,14 +457,16 @@
                 "__ScenePrivateNetworkWait",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Mailbox.png",
             "hits": [
                 "__ScenePrivateArrow",
-                "__ScenePrivateMailboxTitle"
+                "__ScenePrivateMailboxTitle",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -444,7 +482,8 @@
                         29,
                         35
                     ]
-                }
+                },
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -468,7 +507,8 @@
                         94,
                         21
                     ]
-                }
+                },
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -483,7 +523,8 @@
                         29,
                         35
                     ]
-                }
+                },
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -507,7 +548,8 @@
                         29,
                         35
                     ]
-                }
+                },
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -522,13 +564,15 @@
                         94,
                         21
                     ]
-                }
+                },
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "StoryReward.png",
             "hits": [
-                "__ScenePrivateArrow"
+                "__ScenePrivateArrow",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -554,7 +598,8 @@
                         21
                     ]
                 },
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
@@ -571,14 +616,16 @@
                     ]
                 },
                 "__ScenePrivateLoginForeground",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "MailboxReceipt.png",
             "hits": [
                 "__ScenePrivateArrow",
-                "__ScenePrivateMailboxTitle"
+                "__ScenePrivateMailboxTitle",
+                "__ScenePrivateHomeStartKnown"
             ]
         }
     ]
