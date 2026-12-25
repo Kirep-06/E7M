@@ -110,7 +110,8 @@
                 "method": 10001,
                 "threshold": 0.88
             },
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "box_index": 1,
         "pre_delay": 0,

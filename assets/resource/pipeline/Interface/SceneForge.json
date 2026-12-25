@@ -7,6 +7,7 @@
         "next": [
             "__ScenePrivateLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]SceneRecoverDateChange",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
@@ -36,7 +37,8 @@
         "all_of": [
             "ForgeCloseHint",
             "InForgeLevel",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "pre_wait_freezes": {
             "time": 300,

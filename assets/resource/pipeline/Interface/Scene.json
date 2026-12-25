@@ -11,6 +11,7 @@
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]SceneRecoverDateChange",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
@@ -79,5 +80,34 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "SceneRecoverDateChange": {
+        "desc": "日切强制回厅。只处理前景和加载，避免对过渡期间的原页面发送返回键",
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]__ScenePrivateLoginContinue",
+            "__ScenePrivateAnyEnterHomeSuccess",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
     }
 }

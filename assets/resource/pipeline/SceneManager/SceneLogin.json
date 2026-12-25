@@ -39,6 +39,7 @@
             "__ScenePrivateLoginRequired",
             "[JumpBack]__ScenePrivateDiamond",
             "__ScenePrivateLoginPrompt",
+            "[JumpBack]__ScenePrivateDateClose",
             "__ScenePrivateLoginContinueGone",
             "__ScenePrivateLoginContinue"
         ]
@@ -105,7 +106,8 @@
         "all_of": [
             "InEventNotice",
             "__ScenePrivateNoticeLit",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -124,7 +126,8 @@
         "all_of": [
             "__ScenePrivateSignInButton",
             "InLoginSignIn",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -156,7 +159,8 @@
         "all_of": [
             "SceneClickToClose",
             "InStarterPack",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -179,6 +183,7 @@
             "[JumpBack]__ScenePrivateLoginNetworkError",
             "__ScenePrivateLoginNetworkExhausted",
             "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateDateClose",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
@@ -266,5 +271,21 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ScenePrivateDateClose": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ScenePrivateDateClose"
+        },
+        "post_delay": 0,
+        "rate_limit": 500
     }
 }

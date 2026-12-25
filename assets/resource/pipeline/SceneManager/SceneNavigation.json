@@ -65,7 +65,8 @@
             "action": "Click",
             "wait_nodes": [
                 "InMailbox",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -105,7 +106,8 @@
             "action": "Click",
             "wait_nodes": [
                 "InSecretShop",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -148,7 +150,7 @@
         "rate_limit": 0
     },
     "__ScenePrivateMailboxWait": {
-        "desc": "目标就绪或网络提示命中后复核落页，处理前景后不再点击入口",
+        "desc": "目标就绪或网络提示命中后复核落页，仅日期变更强制回厅后重新导航",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 1000,
@@ -159,6 +161,7 @@
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
+            "__ScenePrivateDateToMailbox",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateCloseEventPopup",
@@ -184,7 +187,8 @@
             "action": "Click",
             "wait_nodes": [
                 "InMailbox",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -195,7 +199,7 @@
         ]
     },
     "__ScenePrivateSecretShopWait": {
-        "desc": "目标就绪或网络提示命中后复核落页，处理前景后不再点击入口",
+        "desc": "目标就绪或网络提示命中后复核落页，仅日期变更强制回厅后重新导航",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 1000,
@@ -206,6 +210,7 @@
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
+            "__ScenePrivateDateToSecretShop",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateCloseEventPopup",
@@ -215,6 +220,30 @@
             "InSecretShop",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
+        ]
+    },
+    "__ScenePrivateDateToMailbox": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterMailbox"
+        ]
+    },
+    "__ScenePrivateDateToSecretShop": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSecretShop"
         ]
     }
 }

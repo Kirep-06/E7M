@@ -3,6 +3,7 @@
         "desc": "先检查当前界面，再决定是否拉起",
         "next": [
             "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
             "OpenGamePatchDownload",
             "OpenGameInGame",
             "OpenGameTitle",
@@ -54,6 +55,7 @@
         "timeout": 90000,
         "next": [
             "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
             "OpenGamePatchDownload",
             "OpenGameInGame",
             "OpenGameTitle"
@@ -102,6 +104,7 @@
         "desc": "等待超时后重新确认当前画面再决定是否关闭应用",
         "next": [
             "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
             "OpenGamePatchDownload",
             "OpenGameInGame",
             "OpenGameTitle",
@@ -122,6 +125,7 @@
         "timeout": 90000,
         "next": [
             "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
             "OpenGameInGame",
             "OpenGameTitle"
         ]

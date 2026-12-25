@@ -12,6 +12,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ],
@@ -30,6 +31,7 @@
         "rate_limit": 1000,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFinish",
             "__ForgeOpenFull",
@@ -62,6 +64,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -81,7 +84,8 @@
             "wait_nodes": [
                 "ForgeBox",
                 "InNetworkDiamond",
-                "InNetworkPrompt"
+                "InNetworkPrompt",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -89,6 +93,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSell",
             "__ForgeUnderLimit"
@@ -109,7 +114,8 @@
             "wait_nodes": [
                 "ForgeBox",
                 "InNetworkDiamond",
-                "InNetworkPrompt"
+                "InNetworkPrompt",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -117,6 +123,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSell",
             "__ForgeUnderLimit"
@@ -141,6 +148,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -159,6 +167,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSold"
         ]
@@ -175,6 +184,7 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFinish",
             "__ForgeOpenFull",
@@ -199,6 +209,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeClaimed"
         ]
@@ -214,6 +225,7 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -231,6 +243,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFeverStarted",
             "__ForgeHome"
@@ -248,6 +261,7 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -267,7 +281,8 @@
             "wait_nodes": [
                 "ForgePanel",
                 "InNetworkDiamond",
-                "InNetworkPrompt"
+                "InNetworkPrompt",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -275,6 +290,7 @@
         "rate_limit": 400,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeInspect"
         ]
@@ -290,6 +306,7 @@
         "rate_limit": 300,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFinishSkills",
             "__ForgeUpgrade",
@@ -310,6 +327,7 @@
         "rate_limit": 300,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeAdvanced"
         ]
@@ -325,6 +343,7 @@
         "rate_limit": 300,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeInspect"
         ]
@@ -347,6 +366,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -369,6 +389,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -389,7 +410,8 @@
             "wait_nodes": [
                 "ForgeChallengePanel",
                 "InNetworkDiamond",
-                "InNetworkPrompt"
+                "InNetworkPrompt",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -397,6 +419,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeStartBattle",
             "__ForgeLeaveGate"
@@ -418,6 +441,7 @@
         "rate_limit": 1000,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeWin",
             "__ForgeLoss"
@@ -446,6 +470,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -479,6 +504,7 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -502,8 +528,25 @@
         "rate_limit": 500,
         "next": [
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChange",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
+        ]
+    },
+    "__ForgeDateChange": {
+        "desc": "日切后清除旧画面记录，保留挂机进度，从原入口重新判断首页。",
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ForgeResetView",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "ArtenaForge"
         ]
     }
 }

@@ -2,8 +2,9 @@ package forge
 
 import maa "github.com/MaaXYZ/maa-framework-go/v4"
 
-// Register 注册铁匠铺跨帧识别，动作和跳转由 Pipeline 执行。
+// Register 注册铁匠铺跨帧识别和画面缓存重置，页面操作与跳转由 Pipeline 执行。
 func Register() {
+	maa.AgentServerRegisterCustomAction("ForgeResetView", &resetView{})
 	maa.AgentServerRegisterCustomRecognition("ForgeAdvanced", &recognition{})
 	maa.AgentServerRegisterCustomRecognition("ForgeBelowThreshold", &recognition{})
 	maa.AgentServerRegisterCustomRecognition("ForgeBoxDue", &recognition{})

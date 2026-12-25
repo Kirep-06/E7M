@@ -811,7 +811,8 @@
         "all_of": [
             "ForgePanel",
             "ForgeSkillOutside",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -822,7 +823,8 @@
         "all_of": [
             "ForgeBox",
             "ForgeCloseHint",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -832,7 +834,8 @@
         "recognition": "And",
         "all_of": [
             "ForgeChallengePanel",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InDateChangeClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,

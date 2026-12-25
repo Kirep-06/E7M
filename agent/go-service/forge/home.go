@@ -29,26 +29,58 @@ type memory struct {
 	Stable, Changed               page
 }
 
-func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
-	if ctx == nil || a == nil || a.Img == nil || !image.Rect(0, 0, 1280, 720).In(a.Img.Bounds()) {
-		return nil, false
-	}
+func loadMemory(ctx *maa.Context) (memory, bool) {
 	data, err := ctx.GetNodeJSON("ArtenaForge")
 	if err != nil {
 		log.Error().Err(err).Msg("读取铁匠铺任务失败")
-		return nil, false
+		return memory{}, false
 	}
 	var n struct{ Attach memory }
 	if err = json.Unmarshal([]byte(data), &n); err != nil {
 		log.Error().Err(err).Msg("解析铁匠铺设置失败")
+		return memory{}, false
+	}
+	return n.Attach, true
+}
+
+type resetView struct{}
+
+var _ maa.CustomActionRunner = &resetView{}
+
+func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
+	if ctx == nil {
+		return false
+	}
+	s, ok := loadMemory(ctx)
+	if !ok {
+		return false
+	}
+	// 战败后须等技能升级才能再挑战。日切只清空画面缓存，不解除这一限制。
+	progress := memory{Count: s.Count, Minutes: s.Minutes, Started: s.Started, Lost: s.Lost, Last: -1}
+	if err := ctx.OverridePipeline(map[string]any{
+		"ArtenaForge":  map[string]any{"attach": progress},
+		"__ForgeFever": map[string]any{"enabled": true},
+	}); err != nil {
+		log.Error().Err(err).Msg("重置铁匠铺画面记录失败")
+		return false
+	}
+	return true
+}
+
+func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	if ctx == nil || a == nil || a.Img == nil || !image.Rect(0, 0, 1280, 720).In(a.Img.Bounds()) {
 		return nil, false
 	}
-	s := n.Attach
+	before, ok := loadMemory(ctx)
+	if !ok {
+		return nil, false
+	}
+	s := before
 	b, hit := s.check(ctx, a)
-	if s != n.Attach {
+	if s != before {
 		overrides := map[string]any{"ArtenaForge": map[string]any{"attach": s}}
 		// FEVER 只在出售时增加。跳过已确认未满的识别，不给每张截图增加一次 Go 调用。
-		if s.FeverDim != n.Attach.FeverDim {
+		if s.FeverDim != before.FeverDim {
 			overrides["__ForgeFever"] = map[string]any{"enabled": !s.FeverDim}
 		}
 		if err := ctx.OverridePipeline(overrides); err != nil {
