@@ -54,7 +54,15 @@ func (*Sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, detail maa.Taske
 		return
 	}
 	logger.Info().Str("controller", kind).Msg("Task failed, showing feedback hint")
-	maafocus.PrintLargeContentTrimNewline(i18n.RenderHTML("tasker.task_failed_feedback_hint", map[string]any{
-		"IssuesURL": "https://github.com/Kirep-06/E7M/issues",
+	const key = "tasker.task_failed_feedback_hint"
+	const issuesURL = "https://github.com/Kirep-06/E7M/issues"
+	// MFA 只将带级别前缀的 Agent 输出作为 Markdown 显示在任务日志中。
+	if kind == pienv.ControllerKindAdb && pienv.ClientName() == "MFAAvalonia" {
+		maafocus.PrintLargeContentTrimNewline("info: " + i18n.T(key+".before_link") +
+			"[" + i18n.T(key+".link_text") + "](" + issuesURL + ")" + i18n.T(key+".after_link"))
+		return
+	}
+	maafocus.PrintLargeContentTrimNewline(i18n.RenderHTML(key, map[string]any{
+		"IssuesURL": issuesURL,
 	}))
 }
