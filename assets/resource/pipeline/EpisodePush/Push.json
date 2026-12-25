@@ -1,0 +1,341 @@
+{
+    "EpisodePush": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterEpisode"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeSeek"
+        ]
+    },
+    "__EpisodeState": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "attach": {
+            "AutoClicked": false
+        }
+    },
+    "EpisodeSeek": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "EpisodeTutorialStop",
+            "EpisodePreview",
+            "EpisodeReadStory",
+            "EpisodePrepare",
+            "EpisodeUp",
+            "EpisodeDown"
+        ]
+    },
+    "EpisodePreview": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeAvailable",
+            "EpisodeRowTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EpisodeUp": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeChecked",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeSeekUp"
+            }
+        ],
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            54,
+            332
+        ],
+        "end": [
+            54,
+            232
+        ],
+        "duration": 320,
+        "post_wait_freezes": {
+            "time": 220,
+            "target": [
+                20,
+                190,
+                350,
+                115
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeSeek"
+        ]
+    },
+    "EpisodeDown": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeLocked",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeSeekDown"
+            }
+        ],
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            54,
+            232
+        ],
+        "end": [
+            54,
+            332
+        ],
+        "duration": 320,
+        "post_wait_freezes": {
+            "time": 220,
+            "target": [
+                20,
+                190,
+                350,
+                115
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeSeek"
+        ]
+    },
+    "EpisodeReadStory": {
+        "enabled": false,
+        "recognition": "And",
+        "all_of": [
+            "EpisodeStoryStage",
+            "EpisodeAvailable",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeRemember"
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "EpisodeTutorialStop",
+            "EpisodeStoryObserved",
+            "EpisodeStoryAlreadyChecked"
+        ]
+    },
+    "EpisodeStoryReturn": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "EpisodeTutorialStop",
+            "[JumpBack]EpisodeCloseStoryReward",
+            "[JumpBack]EpisodeVideoHold",
+            "[JumpBack]EpisodeConfirmStory",
+            "[JumpBack]EpisodeSkipStory",
+            "EpisodeAdvanced",
+            "[JumpBack]EpisodeMotionHold"
+        ]
+    },
+    "EpisodePrepare": {
+        "enabled": false,
+        "recognition": "And",
+        "all_of": [
+            "EpisodeFightStage",
+            "EpisodeAvailable",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeRemember"
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "EpisodeTutorialStop",
+            "EpisodeContinueSupport",
+            "EpisodeNoEnergy",
+            "EpisodeStart"
+        ]
+    },
+    "EpisodeContinueSupport": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeSupport",
+            "InSceneClear"
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "EpisodeTutorialStop",
+            "EpisodeNoEnergy",
+            "EpisodeStart"
+        ]
+    },
+    "EpisodeNoEnergy": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeReady",
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeShort"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EpisodeStart": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeReady",
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeEnough"
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "EpisodeAcceptWarning": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodePowerWarning",
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeWarnOnce"
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "EpisodeSettlement": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "EpisodeTutorialStop",
+            "[JumpBack]EpisodeCloseFriendship",
+            "[JumpBack]EpisodeConfirmJoin",
+            "[JumpBack]EpisodeConfirmMvp",
+            "[JumpBack]EpisodeCloseStoryReward",
+            "[JumpBack]EpisodeVideoHold",
+            "[JumpBack]EpisodeConfirmStory",
+            "[JumpBack]EpisodeSkipStory",
+            "EpisodeAdvanced",
+            "[JumpBack]EpisodeMotionHold"
+        ]
+    },
+    "EpisodeAdvanced": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeProgressRow",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeProgress"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeSeek"
+        ]
+    },
+    "EpisodeTutorialStop": {
+        "recognition": "Or",
+        "any_of": [
+            "InEpisodeTutorial"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
+    },
+    "EpisodeStoryObserved": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeStorySkip",
+            "EpisodeStoryPrompt",
+            "EpisodeVideoHint",
+            "EpisodeVideoDownload",
+            "EpisodeStoryRewardTitle",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeStoryMotion"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeStoryReturn"
+        ]
+    },
+    "EpisodeStoryAlreadyChecked": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeChecked",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeCheckedProgress"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeSeek"
+        ]
+    },
+    "EpisodeProgressRow": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeChecked",
+            "EpisodeAvailable",
+            "EpisodeLocked"
+        ]
+    }
+}

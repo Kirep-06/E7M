@@ -1,0 +1,67 @@
+{
+    "configs": {
+        "imageRoot": "EpisodePush",
+        "name": "EP 胜后结算与遮挡",
+        "resource": "Default",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "image": "Victory.png",
+            "hits": [
+                "EpisodeDismissVictory",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "FailedMuMu.png",
+            "hits": [
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "Fight.png",
+            "hits": [
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "Join.png",
+            "hits": [
+                "EpisodeConfirmJoin",
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "Friendship.png",
+            "hits": [
+                "EpisodeCloseFriendship",
+                "EpisodeMvpBackdrop",
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "Mvp.png",
+            "hits": [
+                "EpisodeMvpBackdrop",
+                "EpisodeConfirmMvp",
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "StoryReward.png",
+            "hits": [
+                "EpisodeCloseStoryReward",
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
+        }
+    ]
+}

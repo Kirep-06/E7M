@@ -1,0 +1,166 @@
+package episode
+
+import (
+	"encoding/json"
+	"image"
+	"strconv"
+	"strings"
+
+	maa "github.com/MaaXYZ/maa-framework-go/v4"
+	"github.com/rs/zerolog/log"
+)
+
+// Task-local data, shared with settings. No frame or borrowed handle survives a callback.
+type progress struct {
+	Title, LastRow                                   string
+	Slides, Direction, Unmoved, Reversals, Completed int
+	Warned, AutoClicked                              bool
+}
+
+type tracker struct{}
+
+var _ maa.CustomRecognitionRunner = &tracker{}
+
+func text(ctx *maa.Context, img image.Image, node string) string {
+	d, err := ctx.RunRecognition(node, img)
+	if err != nil || d == nil || !d.Hit || d.Results == nil || d.Results.Best == nil {
+		return ""
+	}
+	o, ok := d.Results.Best.AsOCR()
+	if !ok {
+		return ""
+	}
+	return strings.Join(strings.Fields(o.Text), "")
+}
+
+// The list prefixes the title with a number. Ignore the prefix entirely.
+// Only the name is also visible on the preparation screen.
+func rowName(ctx *maa.Context, img image.Image) string {
+	title := text(ctx, img, "EpisodeRowTitle")
+	return strings.TrimLeft(title, "0123456789.．、")
+}
+
+// Require a new capture with the same visible row before releasing the
+// submitted stage. A transient map or a single OCR change is not progress.
+func stableReturn(ctx *maa.Context, img image.Image, previous string, requireSame bool) bool {
+	name := rowName(ctx, img)
+	if name == "" || (requireSame && name != previous) {
+		return false
+	}
+	check := "EpisodeProgressRow"
+	if name == previous {
+		check = "EpisodeChecked"
+		first, err := ctx.RunRecognition(check, img)
+		if err != nil || first == nil || !first.Hit {
+			return false
+		}
+	}
+	task := ctx.GetTasker()
+	if task == nil || task.Stopping() {
+		return false
+	}
+	ctrl := task.GetController()
+	if ctrl == nil {
+		return false
+	}
+	job, err := ctrl.PostScreencap()
+	if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
+		return false
+	}
+	next, err := ctrl.CacheImageInto(nil)
+	if err != nil || next == nil {
+		return false
+	}
+	d, err := ctx.RunRecognition(check, next)
+	return err == nil && d != nil && d.Hit && rowName(ctx, next) == name && !task.Stopping()
+}
+
+func (s *progress) slide(name string, direction int) bool {
+	if name == "" || s.Slides >= 25 {
+		return false
+	}
+	if s.LastRow == name {
+		if s.Direction != direction {
+			return false
+		}
+		s.Unmoved++
+	} else {
+		s.Unmoved = 0
+	}
+	if s.Direction != 0 && s.Direction != direction {
+		s.Reversals++
+	}
+	if s.Unmoved >= 2 || s.Reversals >= 2 {
+		return false
+	}
+	s.Direction, s.LastRow = direction, name
+	s.Slides++
+	return true
+}
+
+func (s *progress) accept(ctx *maa.Context, a *maa.CustomRecognitionArg) bool {
+	switch a.CustomRecognitionName {
+	case "EpisodeSeekUp", "EpisodeSeekDown":
+		direction := 1
+		if a.CustomRecognitionName == "EpisodeSeekDown" {
+			direction = -1
+		}
+		return s.slide(rowName(ctx, a.Img), direction)
+	case "EpisodeRemember":
+		name := rowName(ctx, a.Img)
+		if name == "" || s.Title != "" {
+			return false
+		}
+		*s = progress{Title: name, Completed: s.Completed}
+		return true
+	case "EpisodeProgress", "EpisodeCheckedProgress":
+		if s.Title == "" || !stableReturn(ctx, a.Img, s.Title, a.CustomRecognitionName == "EpisodeCheckedProgress") {
+			return false
+		}
+		*s = progress{Completed: s.Completed + 1}
+		return true
+	case "EpisodeEnough", "EpisodeShort":
+		if s.Title == "" || text(ctx, a.Img, "EpisodeMission") != s.Title {
+			return false
+		}
+		cost, balance, ok := strings.Cut(text(ctx, a.Img, "EpisodeEnergy"), "/")
+		required, e1 := strconv.Atoi(cost)
+		left, e2 := strconv.Atoi(balance)
+		return ok && e1 == nil && e2 == nil && required > 0 && left >= 0 && (left >= required) == (a.CustomRecognitionName == "EpisodeEnough")
+	case "EpisodeWarnOnce":
+		if s.Warned {
+			return false
+		}
+		s.Warned = true
+		return true
+	}
+	return false
+}
+
+func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	if ctx == nil || a == nil || a.Img == nil {
+		return nil, false
+	}
+	data, err := ctx.GetNodeJSON("__EpisodeState")
+	var n struct{ Attach progress }
+	if err != nil || json.Unmarshal([]byte(data), &n) != nil {
+		return nil, false
+	}
+	s := n.Attach
+	if !s.accept(ctx, a) {
+		return nil, false
+	}
+	if s != n.Attach {
+		if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": s}}); err != nil {
+			log.Error().Err(err).Msg("保存自动推图进度失败")
+			return nil, false
+		}
+		if s.Completed > n.Attach.Completed {
+			log.Info().Int("completed", s.Completed).Str("stage", n.Attach.Title).Msg("自动推图已推进")
+		}
+		if s.Warned && !n.Attach.Warned {
+			log.Warn().Str("stage", s.Title).Msg("敌方战斗力较高，选择今日不再显示并继续战斗")
+		}
+	}
+	return &maa.CustomRecognitionResult{Box: a.Roi}, true
+}

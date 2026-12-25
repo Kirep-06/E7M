@@ -1,0 +1,222 @@
+{
+    "EpisodeDismissVictory": {
+        "desc": "只在连续判胜后使用。点中央 CLEAR 区域一次，等待战果离场。",
+        "recognition": "And",
+        "all_of": [
+            "EpisodeClear",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            640,
+            446
+        ],
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeVictoryGone"
+        ]
+    },
+    "__EpisodeVictoryGone": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeClear"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeSettlement"
+        ]
+    },
+    "EpisodeMvpConfirm": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1100,
+            640,
+            135,
+            42
+        ],
+        "template": "EpisodePush/MvpConfirm.png",
+        "threshold": 0.92
+    },
+    "EpisodeMvpBackdrop": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeMvpConfirm",
+            "EpisodeLoot"
+        ]
+    },
+    "EpisodeMvpLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            1100,
+            640,
+            135,
+            42
+        ],
+        "method": 6,
+        "lower": [
+            181
+        ],
+        "upper": [
+            255
+        ],
+        "count": 180
+    },
+    "EpisodeFriendshipTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            604,
+            136,
+            306,
+            52
+        ],
+        "template": "EpisodePush/FriendshipTitle.png",
+        "threshold": 0.94
+    },
+    "EpisodeFriendshipClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            696,
+            539,
+            122,
+            40
+        ],
+        "template": "EpisodePush/FriendshipClose.png",
+        "threshold": 0.92
+    },
+    "EpisodeCloseFriendship": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeFriendshipClose",
+            "EpisodeFriendshipTitle",
+            "EpisodeMvpBackdrop",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "EpisodeCloseFriendship"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EpisodeConfirmMvp": {
+        "desc": "亲密度弹窗下仍可看到确认按钮，要求按钮亮起。",
+        "recognition": "And",
+        "all_of": [
+            "EpisodeMvpBackdrop",
+            "EpisodeMvpLit",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeMvpGone"
+        ]
+    },
+    "__EpisodeMvpGone": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeMvpBackdrop"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EpisodeConfirmJoin": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeHeroJoin",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeJoinGone"
+        ]
+    },
+    "__EpisodeJoinGone": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeHeroJoin"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EpisodeStoryRewardTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            578,
+            159,
+            125,
+            30
+        ],
+        "template": "EpisodePush/StoryRewardTitle.png",
+        "threshold": 0.95
+    },
+    "EpisodeStoryRewardReceipt": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            525,
+            240,
+            230,
+            30
+        ],
+        "template": "EpisodePush/StoryRewardReceipt.png",
+        "threshold": 0.95
+    },
+    "EpisodeStoryRewardClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            600,
+            467,
+            80,
+            28
+        ],
+        "template": "EpisodePush/StoryRewardClose.png",
+        "threshold": 0.95
+    },
+    "EpisodeCloseStoryReward": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeStoryRewardClose",
+            "EpisodeStoryRewardTitle",
+            "EpisodeStoryRewardReceipt",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "EpisodeCloseStoryReward"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EpisodeSettlementVisible": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeLoot",
+            "EpisodeFriendshipTitle",
+            "EpisodeHeroJoin",
+            "EpisodeStoryRewardTitle"
+        ]
+    }
+}

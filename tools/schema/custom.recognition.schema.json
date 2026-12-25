@@ -6,6 +6,17 @@
         "custom_recognition": {
             "enum": [
                 "CurrencyAmount",
+                "EpisodeAutoSwitch",
+                "EpisodeCheckedProgress",
+                "EpisodeEnough",
+                "EpisodeProgress",
+                "EpisodeRemember",
+                "EpisodeSeekDown",
+                "EpisodeSeekUp",
+                "EpisodeShort",
+                "EpisodeSpeedSwitch",
+                "EpisodeStoryMotion",
+                "EpisodeWarnOnce",
                 "EveryNthHit",
                 "ExpendableRecognition",
                 "ExpressionRecognition",

@@ -1,0 +1,33 @@
+{
+    "configs": {
+        "imageRoot": "EpisodePush",
+        "name": "EP 灰色倍速与自动按钮",
+        "resource": "Default",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "image": "Combat.png",
+            "hits": [
+                "EpisodeSpeedSingleIcon",
+                "EpisodeBattleAuto"
+            ]
+        },
+        {
+            "image": "Victory.png",
+            "hits": []
+        },
+        {
+            "image": "Ready.png",
+            "hits": []
+        },
+        {
+            "image": "FailedMuMu.png",
+            "hits": []
+        },
+        {
+            "image": "Confirm.png",
+            "hits": []
+        }
+    ]
+}

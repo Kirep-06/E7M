@@ -1,0 +1,24 @@
+{
+    "configs": {
+        "name": "EP 大厅入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeEarly.png",
+            "hits": []
+        },
+        {
+            "image": "HomePartial.png",
+            "hits": []
+        },
+        {
+            "image": "Home.png",
+            "hits": [
+                "__ScenePrivateOpenEpisode"
+            ]
+        }
+    ]
+}

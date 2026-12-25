@@ -1,0 +1,53 @@
+{
+    "task": [
+        {
+            "name": "EpisodePush",
+            "label": "$task.EpisodePush.label",
+            "entry": "EpisodePush",
+            "default_check": false,
+            "controller": [
+                "ADB"
+            ],
+            "option": [
+                "EpisodeAdvance"
+            ]
+        }
+    ],
+    "option": {
+        "EpisodeAdvance": {
+            "type": "switch",
+            "label": "$option.EpisodeAdvance.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "EpisodePreview": {
+                            "enabled": false
+                        },
+                        "EpisodeReadStory": {
+                            "enabled": true
+                        },
+                        "EpisodePrepare": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "EpisodePreview": {
+                            "enabled": true
+                        },
+                        "EpisodeReadStory": {
+                            "enabled": false
+                        },
+                        "EpisodePrepare": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ],
+            "default_case": "No"
+        }
+    }
+}

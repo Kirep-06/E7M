@@ -46,5 +46,20 @@
             "[JumpBack]__ScenePrivateMailboxExit",
             "[JumpBack]__ScenePrivateSecretShopViaHome"
         ]
+    },
+    "SceneEnterEpisode": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "InEpisode",
+            "__ScenePrivateOpenEpisode"
+        ]
     }
 }

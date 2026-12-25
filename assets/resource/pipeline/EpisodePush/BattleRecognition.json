@@ -1,0 +1,239 @@
+{
+    "EpisodeMissionLeft": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            240,
+            550,
+            100,
+            45
+        ],
+        "template": [
+            "EpisodePush/mainline_victory_task_dark.png",
+            "EpisodePush/mainline_victory_task_light.png"
+        ],
+        "threshold": 0.85
+    },
+    "EpisodeMissionCenter": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            575,
+            550,
+            105,
+            45
+        ],
+        "template": [
+            "EpisodePush/mainline_victory_task_dark.png",
+            "EpisodePush/mainline_victory_task_light.png"
+        ],
+        "threshold": 0.85
+    },
+    "EpisodeMissionRight": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            910,
+            550,
+            105,
+            45
+        ],
+        "template": [
+            "EpisodePush/mainline_victory_task_dark.png",
+            "EpisodePush/mainline_victory_task_light.png"
+        ],
+        "threshold": 0.85
+    },
+    "EpisodeClear": {
+        "desc": "单帧三区命中，仅供战果复核",
+        "recognition": "And",
+        "all_of": [
+            "EpisodeMissionLeft",
+            "EpisodeMissionCenter",
+            "EpisodeMissionRight"
+        ]
+    },
+    "EpisodeFailedHome": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            180,
+            620,
+            190,
+            85
+        ],
+        "template": [
+            "EpisodePush/Lobby.png"
+        ],
+        "threshold": 0.85
+    },
+    "EpisodeFailedRetry": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1130,
+            638,
+            110,
+            52
+        ],
+        "template": [
+            "EpisodePush/abyss_defeat_retry_text.png"
+        ],
+        "threshold": 0.85
+    },
+    "EpisodeFailed": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeFailedHome",
+            "EpisodeFailedRetry"
+        ]
+    },
+    "EpisodeVideoHint": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            450,
+            620,
+            380,
+            70
+        ],
+        "template": [
+            "EpisodePush/special_story_skip_hint_marker.png"
+        ],
+        "threshold": 0.85
+    },
+    "EpisodeVideoDownload": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            502,
+            331,
+            274,
+            53
+        ],
+        "template": [
+            "EpisodePush/special_story_resource_loading_marker.png"
+        ],
+        "threshold": 0.9
+    },
+    "EpisodeBattleAuto": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1070,
+            0,
+            110,
+            65
+        ],
+        "template": [
+            "EpisodePush/BattleAutoIcon.png"
+        ],
+        "threshold": 0.92
+    },
+    "EpisodeBattlePause": {
+        "recognition": "ColorMatch",
+        "roi": [
+            1215,
+            12,
+            45,
+            40
+        ],
+        "method": 6,
+        "lower": [
+            222
+        ],
+        "upper": [
+            255
+        ],
+        "count": 270
+    },
+    "EpisodeLoot": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1110,
+            34,
+            110,
+            32
+        ],
+        "template": [
+            "EpisodePush/MvpLoot.png"
+        ],
+        "threshold": 0.92
+    },
+    "EpisodeStorySkip": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1185,
+            24,
+            70,
+            26
+        ],
+        "template": [
+            "EpisodePush/StorySkip.png"
+        ],
+        "threshold": 0.95
+    },
+    "EpisodeStoryConfirm": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            702,
+            440,
+            95,
+            42
+        ],
+        "template": [
+            "EpisodePush/ConfirmSkip.png"
+        ],
+        "threshold": 0.9
+    },
+    "EpisodeMotionExcluded": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodePauseIcon",
+            "EpisodeBattlePause",
+            "EpisodeBattleAuto",
+            "EpisodeVideoHint",
+            "EpisodeVideoDownload",
+            "EpisodeStorySkip",
+            "EpisodeStoryPrompt",
+            "EpisodeStoryConfirm",
+            "EpisodeMissionLeft",
+            "EpisodeMissionCenter",
+            "EpisodeMissionRight",
+            "EpisodeFailedHome",
+            "EpisodeFailedRetry",
+            "EpisodeLoot",
+            "EpisodeHeroJoin",
+            "EpisodeEnergyTitle",
+            "EpisodeFightStage",
+            "EpisodeStoryStage",
+            "EpisodeStageLock",
+            "InHomeEpisode",
+            "InSceneOverlay",
+            "InLogin",
+            "EnterGame",
+            "EpisodeSupportTitle",
+            "EpisodeReady",
+            "EpisodePowerWarning",
+            "InEpisode",
+            "EpisodeSettlementVisible",
+            "EpisodeSupportLoading",
+            "EpisodeStageFocus",
+            "InEpisodeTutorial"
+        ]
+    },
+    "EpisodeStoryPrompt": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            550,
+            310,
+            180,
+            26
+        ],
+        "template": "EpisodePush/StoryPrompt.png",
+        "threshold": 0.95
+    },
+    "EpisodePauseIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1215,
+            12,
+            55,
+            45
+        ],
+        "template": "EpisodePush/Pause.png",
+        "threshold": 0.9
+    }
+}

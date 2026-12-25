@@ -1,0 +1,160 @@
+{
+    "EpisodeSetSpeed": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSpeedSwitch",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ],
+        "attach": {
+            "SpeedClicked": false
+        }
+    },
+    "EpisodeSetAuto": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeAutoSwitch",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "EpisodeSpeedSingleIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1048,
+            14,
+            42,
+            40
+        ],
+        "template": "EpisodePush/SpeedSingle.png",
+        "threshold": 0.9
+    },
+    "EpisodeSpeedSingle": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeSpeedSingleIcon",
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1050,
+                    17,
+                    36,
+                    34
+                ],
+                "method": 6,
+                "lower": [
+                    210
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 130
+            },
+            "EpisodeCombatVisible"
+        ]
+    },
+    "EpisodeSpeedDouble": {
+        "desc": "双箭头两个上端、第二个箭头右端和数字 2 的底边同时亮起",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1054,
+                    20,
+                    5,
+                    3
+                ],
+                "method": 6,
+                "lower": [
+                    210
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 12
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1066,
+                    20,
+                    4,
+                    3
+                ],
+                "method": 6,
+                "lower": [
+                    210
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 10
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1074,
+                    28,
+                    4,
+                    3
+                ],
+                "method": 6,
+                "lower": [
+                    210
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 10
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1073,
+                    47,
+                    8,
+                    2
+                ],
+                "method": 6,
+                "lower": [
+                    210
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 13
+            },
+            "EpisodeCombatVisible"
+        ]
+    },
+    "EpisodeAutoLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            1108,
+            12,
+            42,
+            42
+        ],
+        "method": 6,
+        "lower": [
+            221
+        ],
+        "upper": [
+            255
+        ],
+        "count": 130
+    },
+    "EpisodeAutoIdle": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeBattleAuto",
+            "EpisodeAutoLit",
+            "EpisodeCombatVisible"
+        ]
+    }
+}
