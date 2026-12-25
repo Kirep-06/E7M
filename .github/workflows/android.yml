@@ -172,7 +172,7 @@ jobs:
           echo "E7M_VERSION_NAME=${tag#v}" >> "$GITHUB_ENV"
           cd Android/MaaFwApp
           test -s LICENSE
-          git ls-files -z | tar -czf ../../android-host.tar.gz --null -T -
+          git ls-files --cached --others --exclude-standard -z | tar -czf ../../android-host.tar.gz --null -T -
 
       - uses: actions/upload-artifact@v6
         if: startsWith(github.ref, 'refs/tags/')

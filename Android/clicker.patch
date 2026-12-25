@@ -1,0 +1,2573 @@
+diff --git a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+--- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
++++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
+@@ -179,6 +179,17 @@ interface RemoteService {
+     /** 当前帧编码成 JPEG 直接回传（长边缩到 1280）；无帧或失败返回 null。完成推送附图用 */
+     byte[] captureFrameJpeg(int quality) = 93;
+
++    // ── 连点器（仅限活跃后台虚拟屏，严禁回退主屏）──
++
++    /** 返回当前活跃后台虚拟屏信息 JSON（displayId/width/height/pid/generation），无活跃虚拟屏返回 null */
++    String getActiveVirtualDisplayInfo() = 94;
++
++    /** 同步注入指定活跃后台虚拟屏按下事件；返回 0=DELIVERED, 1=DROPPED, -1=FAILED */
++    int injectVirtualDisplayTouchDown(int expectedDisplayId, int pid, long generation, int expectedWidth, int expectedHeight, int x, int y, int contact) = 96;
++
++    /** 同步注入指定活跃后台虚拟屏抬起事件；仅用于原目标抬起清理，返回是否送达 */
++    boolean injectVirtualDisplayTouchUp(int expectedDisplayId, int pid, long generation, int x, int y, int contact) = 97;
++
+     /** 后台虚拟屏上的目标游戏帧率；未监控返回 -1 */
+     float getGameFps() = 76;
+     /** app 每轮开始前注册；InputText 里按键打不出来的文本经它交给无障碍写入 */
+diff --git a/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt b/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
+@@ -58,6 +58,8 @@ import com.aliothmoon.maafw.runner.WatchdogNoticeHook
+ import com.aliothmoon.maafw.service.AccessibilityTextInputSink
+ import com.aliothmoon.maafw.service.ForegroundRunKeepAlive
+ import com.aliothmoon.maafw.settings.AppSettingsManager
++import com.aliothmoon.maafw.tools.ClickerDisplayPort
++import com.aliothmoon.maafw.tools.RemoteClickerDisplayPort
+ import com.aliothmoon.maafw.util.LauncherApps
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.first
+@@ -150,6 +152,13 @@ val runnerModule = module {
+         )
+     }
+
++    single<ClickerDisplayPort> {
++        RemoteClickerDisplayPort(
++            servicePort = get(),
++            appSettings = get<AppSettingsManager>(),
++        )
++    }
++
+     single<RunKeepAlive> { ForegroundRunKeepAlive(androidContext()) }
+
+     single<RunScreenSaver> {
+diff --git a/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt b/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt
+@@ -11,6 +11,7 @@
+ import com.aliothmoon.maafw.schedule.ScheduleAppBlacklistViewModel
+ import com.aliothmoon.maafw.session.SessionViewModel
+ import com.aliothmoon.maafw.settings.SettingsViewModel
++import com.aliothmoon.maafw.tools.ClickerViewModel
+ import com.aliothmoon.maafw.ui.SessionMessagePresenter
+ import com.aliothmoon.maafw.wallpaper.WallpaperViewModel
+ import org.koin.android.ext.koin.androidContext
+@@ -21,6 +22,7 @@
+ import org.koin.dsl.module
+
+ val viewModelModule = module {
++    viewModelOf(::ClickerViewModel)
+     viewModelOf(::RunLogArchiveViewModel)
+     viewModelOf(::RunLogDetailViewModel)
+     viewModelOf(::AppLogViewModel)
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+@@ -508,6 +508,50 @@ class RemoteServiceImpl : RemoteService.Stub() {
+         }
+     }
+
++    private fun isVirtualDisplayPresentOnSystem(displayId: Int): Boolean {
++        if (displayId <= 0) return false
++        return runCatching {
++            ServiceManager.getDisplayManager().getDisplayIds().any { it == displayId }
++        }.getOrDefault(false)
++    }
++
++    // 会话校验与查询、注入都在显示生命周期锁内，禁止切换模式或重建时穿插执行。
++    private fun matchesClickerTarget(id: Int, pid: Int, generation: Long): Boolean =
++        id > 0 && pid == Process.myPid() && virtualDisplayMode.get() == DisplayMode.BACKGROUND &&
++            VirtualDisplayManager.getDisplayId() == id && VirtualDisplayManager.generation == generation &&
++            isVirtualDisplayPresentOnSystem(id)
++
++    override fun getActiveVirtualDisplayInfo(): String? = synchronized(DisplayLifecycle.lock) {
++        val id = VirtualDisplayManager.getDisplayId()
++        val generation = VirtualDisplayManager.generation
++        val pid = Process.myPid()
++        if (!matchesClickerTarget(id, pid, generation)) return@synchronized null
++        val cfg = VirtualDisplayManager.getConfig()
++        if (cfg.width <= 0 || cfg.height <= 0) return@synchronized null
++        """{"displayId":$id,"width":${cfg.width},"height":${cfg.height},"pid":$pid,"generation":$generation}"""
++    }
++
++    override fun injectVirtualDisplayTouchDown(
++        id: Int, pid: Int, generation: Long, expectedWidth: Int, expectedHeight: Int, x: Int, y: Int, contact: Int,
++    ): Int = synchronized(DisplayLifecycle.lock) {
++        if (!matchesClickerTarget(id, pid, generation)) return@synchronized TOUCH_RESULT_FAILED
++        val cfg = VirtualDisplayManager.getConfig()
++        if (cfg.width != expectedWidth || cfg.height != expectedHeight ||
++            x !in 0 until cfg.width || y !in 0 until cfg.height
++        ) return@synchronized TOUCH_RESULT_FAILED
++        when (InputControlUtils.down(x, y, contact, id)) {
++            InputControlUtils.TouchResult.DELIVERED -> TOUCH_RESULT_DELIVERED
++            InputControlUtils.TouchResult.DROPPED -> TOUCH_RESULT_DROPPED
++            InputControlUtils.TouchResult.FAILED -> TOUCH_RESULT_FAILED
++        }
++    }
++
++    override fun injectVirtualDisplayTouchUp(
++        id: Int, pid: Int, generation: Long, x: Int, y: Int, contact: Int,
++    ): Boolean = synchronized(DisplayLifecycle.lock) {
++        matchesClickerTarget(id, pid, generation) && InputControlUtils.up(x, y, contact, id)
++    }
++
+     override fun getGameFps(): Float = GameFpsMonitor.currentFps()
+
+     override fun maaVersion(): String? = MaaFrameworkLoader.library?.MaaVersion()
+@@ -636,6 +680,9 @@ class RemoteServiceImpl : RemoteService.Stub() {
+
+     private companion object {
+         private const val JPEG_MAX_EDGE = 1280
++        private const val TOUCH_RESULT_DELIVERED = 0
++        private const val TOUCH_RESULT_DROPPED = 1
++        private const val TOUCH_RESULT_FAILED = -1
+         const val TAG = "RemoteService"
+         const val HEARTBEAT_INTERVAL_MS = 5_000L
+         const val PREVIEW_SHUTDOWN_TIMEOUT_MS = 1_000L
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
+@@ -86,6 +86,10 @@ object VirtualDisplayManager {
+         }
+     }
+
++    // 仅在 DisplayLifecycle.lock 内读取；即使系统复用相同 displayId，旧点位也不能跨代使用。
++    var generation: Long = 0L
++        private set
++
+     fun getDisplayId(): Int = displayId.get()
+
+     /** 帧缓冲与触摸坐标空间都按它算，交给 native controller 的 screen_resolution 必须与之一致 */
+@@ -131,6 +135,7 @@ object VirtualDisplayManager {
+         }
+         val flags = tiers[tier]
+         flagTier.set(tier)
++        generation++
+         virtualDisplay.set(vd)
+         val vdId = vd.display.displayId
+         displayId.set(vdId)
+diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt b/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt
+@@ -16,6 +16,9 @@ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.NonCancellable
+ import kotlinx.coroutines.TimeoutCancellationException
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.sync.Mutex
+@@ -36,6 +39,11 @@ fun interface RunKeepAlive {
+     fun start()
+ }
+
++/** 宿主工具（如连点器）与普通任务共用进程级互斥通道的租约；必须在退出清理后释放 */
++fun interface ExternalExecutionLease {
++    fun release()
++}
++
+ /** [RunLauncher.launch] 的结局；文案由调用方挑，这里只给分类 */
+ sealed interface RunLaunchResult {
+     /** 已受理；进度与终态看 [RunnerPort.state] */
+@@ -137,6 +145,39 @@ class RunLauncher(
+     /** 正在投递的 launch 与在 [awaitTurn] 里等着的（排队的定时、等着重解 PI 的）个数 */
+     private val waiting = AtomicInteger(0)
+
++    /** 外部工具（连点器）的独占态；与普通任务共用 gate 实现双向互斥 */
++    private val externalBusy = MutableStateFlow(false)
++    val isExternalBusy: StateFlow<Boolean> = externalBusy.asStateFlow()
++
++    @Volatile
++    private var externalPreempt: (suspend () -> Unit)? = null
++
++    @Volatile
++    private var activeExternalOwner: Any? = null
++
++    /**
++     * 申请外部工具独占租约：任务准备中、运行中、收尾中或已有外部工具占用时一律返回 null，不中断当前任务
++     */
++    fun tryAcquireExternalExecution(onPreempt: suspend () -> Unit): ExternalExecutionLease? {
++        if (!gate.tryLock()) return null
++        return try {
++            if (!previousRoundSettled()) return null
++            val owner = Any()
++            activeExternalOwner = owner
++            externalPreempt = onPreempt
++            externalBusy.value = true
++            ExternalExecutionLease {
++                if (activeExternalOwner === owner) {
++                    activeExternalOwner = null
++                    externalPreempt = null
++                    externalBusy.value = false
++                }
++            }
++        } finally {
++            gate.unlock()
++        }
++    }
++
+     /**
+      * 后面还有一轮要上；收尾里要断开特权进程、收起界面的挂载物看它，免得把那一轮要用的连接断掉
+      *
+@@ -196,6 +237,9 @@ class RunLauncher(
+                 Timber.i("duplicate run request, skipping: %s", requestId.value)
+                 return RunLaunchResult.DuplicateRequest
+             }
++            if (whenBusy == WhenBusy.Reject && externalBusy.value) {
++                return RunLaunchResult.Blocked(uiTextOf(R.string.msg_clicker_running), BlockSource.Busy)
++            }
+             val project = projectRepository.state.value
+             if (project !is ProjectState.Ready) return RunLaunchResult.ProjectNotReady
+
+@@ -327,7 +371,12 @@ class RunLauncher(
+             gate.lock()
+             if (previousRoundSettled()) return
+             gate.unlock()
+-            runnerPort.state.first { !it.phase.isBusy }
++            if (externalBusy.value) {
++                externalBusy.first { !it }
++            }
++            if (runnerPort.state.value.phase.isBusy) {
++                runnerPort.state.first { !it.phase.isBusy }
++            }
+             settling.get()?.join()
+         }
+     }
+@@ -348,7 +397,7 @@ class RunLauncher(
+     }
+
+     private fun previousRoundSettled(): Boolean =
+-        !runnerPort.state.value.phase.isBusy && settling.get()?.isCompleted != false
++        !runnerPort.state.value.phase.isBusy && settling.get()?.isCompleted != false && !externalBusy.value
+
+     /**
+      * 掐掉在跑的那一轮并等它停稳，然后把它的收尾跑完
+@@ -357,6 +406,11 @@ class RunLauncher(
+      * engage 与旧一轮的 release 交错，屏保刚盖上就被上一轮撤掉
+      */
+     private suspend fun preemptRunning() {
++        if (externalBusy.value) {
++            Timber.i("preempt: stopping external tool execution")
++            externalPreempt?.invoke()
++            externalBusy.first { !it }
++        }
+         if (runnerPort.state.value.phase.isBusy) {
+             Timber.i("preempt: aborting the running round")
+             runnerPort.stop()
+diff --git a/app/src/main/java/com/aliothmoon/maafw/tools/ClickerEngine.kt b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerEngine.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerEngine.kt
+@@ -0,0 +1,397 @@
++package com.aliothmoon.maafw.tools
++
++import com.aliothmoon.maafw.domain.RunMode
++import com.aliothmoon.maafw.privileged.PrivilegedServiceState
++import com.aliothmoon.maafw.runner.ExternalExecutionLease
++import com.aliothmoon.maafw.runner.RunnerPort
++import com.aliothmoon.maafw.runner.RunnerState
++import com.aliothmoon.maafw.runner.isBusy
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Job
++import com.aliothmoon.maafw.MaaDispatchers
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.CoroutineStart
++import kotlinx.coroutines.currentCoroutineContext
++import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.drop
++import kotlinx.coroutines.flow.update
++import kotlinx.coroutines.launch
++import java.util.concurrent.atomic.AtomicLong
++
++/** 仅在内存中保存当前已绑定的活跃虚拟屏会话元数据；画面由实时预览面直出 */
++data class ClickerFrameSnapshot(
++    val token: Long,
++    val display: ActiveVirtualDisplayInfo,
++)
++
++enum class ClickerStatus {
++    READY,
++    NOT_BACKGROUND_MODE,
++    SERVICE_DISCONNECTED,
++    TASK_RUNNING,
++    NO_ACTIVE_VIRTUAL_DISPLAY,
++    NO_FRAME_AVAILABLE,
++    REFRESHING,
++    RUNNING,
++    STOPPED_BY_DISPLAY_LOST,
++    STOPPED_BY_TOUCH_FAILED,
++}
++
++// 同一坐标的连续点击也要逐次触发波纹，按事件实例区分。
++class ClickerPulse(val point: ClickerPoint)
++
++data class ClickerEngineState(
++    val snapshot: ClickerFrameSnapshot? = null,
++    val selectedPoint: ClickerPoint? = null,
++    val pulse: ClickerPulse? = null,
++    val intervalText: String = ClickerDefaults.DEFAULT_INTERVAL_MS.toString(),
++    val radiusText: String = ClickerDefaults.DEFAULT_RADIUS.toString(),
++    val isRefreshing: Boolean = false,
++    val isRunning: Boolean = false,
++    val status: ClickerStatus = ClickerStatus.NO_ACTIVE_VIRTUAL_DISPLAY,
++) {
++    val intervalParse: ParseResult<Long, IntervalValidationError>
++        get() = ClickerMath.parseIntervalMs(intervalText)
++
++    val radiusAt1080: Int?
++        get() = radiusText.trim().toIntOrNull()
++            ?.takeIf { it in 0..ClickerDefaults.MAX_RADIUS }
++
++    val canStart: Boolean
++        get() = !isRunning &&
++            !isRefreshing &&
++            snapshot != null &&
++            selectedPoint != null &&
++            intervalParse is ParseResult.Valid &&
++            radiusAt1080 != null
++}
++
++fun interface ClickerExecutionGate {
++    fun tryAcquire(onPreempt: suspend () -> Unit): ExternalExecutionLease?
++}
++
++/**
++ * Android 虚拟屏单点连点器核心引擎（纯 Kotlin 协程，可脱离 Android Framework 单元测试）
++ */
++class ClickerEngine(
++    private val displayPort: ClickerDisplayPort,
++    private val runnerPort: RunnerPort,
++    private val executionGate: ClickerExecutionGate,
++    private val scope: CoroutineScope,
++    private val inputDispatcher: CoroutineDispatcher = MaaDispatchers.IO,
++    private val planner: ClickerStepPlanner = ClickerStepPlanner(),
++    private val clockNanos: () -> Long = System::nanoTime,
++    private val delayFn: suspend (Long) -> Unit = { delay(it) },
++    private val onTouchDispatchError: (String) -> Unit = {},
++) {
++    private val _state = MutableStateFlow(ClickerEngineState())
++    val state: StateFlow<ClickerEngineState> = _state.asStateFlow()
++
++    private val refreshGen = AtomicLong(0L)
++    private val snapshotSeq = AtomicLong(0L)
++
++    @Volatile
++    private var clickJob: Job? = null
++
++    @Volatile
++    private var refreshJob: Job? = null
++
++    private val controlLock = Any()
++
++    init {
++        // 监听服务断连：立即停机并作废快照与选点（零轮询）
++        scope.launch {
++            displayPort.serviceState.drop(1).collect { svc ->
++                if (svc != PrivilegedServiceState.Connected) {
++                    invalidateAndStop(ClickerStatus.SERVICE_DISCONNECTED)
++                }
++            }
++        }
++        // 监听运行模式切换：离开后台模式立即停机并作废
++        scope.launch {
++            displayPort.runMode.drop(1).collect { mode ->
++                if (mode != RunMode.BACKGROUND) {
++                    invalidateAndStop(ClickerStatus.NOT_BACKGROUND_MODE)
++                }
++            }
++        }
++        // 监听虚拟屏分辨率预设变更：尺寸变化立即停机并作废
++        scope.launch {
++            displayPort.resolutionPreset.drop(1).collect {
++                invalidateAndStop(ClickerStatus.STOPPED_BY_DISPLAY_LOST)
++            }
++        }
++        scope.launch {
++            runnerPort.state.collect {
++                if (it.phase.isBusy || (_state.value.snapshot != null && capturedRunnerState !== it)) {
++                    invalidateAndStop(ClickerStatus.TASK_RUNNING)
++                }
++            }
++        }
++    }
++
++    // RunnerState 可能在一次主线程调度前从 Idle 经 Running 回到 Idle。
++    // 同时保留查询前的状态实例，启动拿到独占后再校验，避免依赖中间事件必达。
++    private var capturedRunnerState: RunnerState? = null
++    private var visible = false
++    private var pendingEntry: Job? = null
++
++    fun onEnterPage() {
++        if (visible) return
++        visible = true
++        val previous = synchronized(controlLock) { clickJob }
++        pendingEntry = scope.launch {
++            previous?.join()
++            if (visible && !_state.value.isRefreshing) refreshDisplay()
++        }
++    }
++
++    fun onLeavePage() {
++        visible = false
++        pendingEntry?.cancel()
++        capturedRunnerState = null
++        invalidateAndStop(ClickerStatus.NO_ACTIVE_VIRTUAL_DISPLAY)
++    }
++
++    fun updateIntervalText(text: String) {
++        if (_state.value.isRunning) return
++        _state.update { it.copy(intervalText = text) }
++    }
++
++    fun updateRadiusText(text: String) {
++        _state.update { if (it.isRunning) it else it.copy(radiusText = text) }
++    }
++
++    /** 在预览有效内容区内选点；仅更新状态，绝不下发触摸 */
++    fun selectPoint(point: ClickerPoint) {
++        val current = _state.value
++        if (current.isRunning || current.isRefreshing) return
++        val snap = current.snapshot ?: return
++        if (point.x !in 0 until snap.display.width || point.y !in 0 until snap.display.height) return
++        _state.compareAndSet(current, current.copy(selectedPoint = point))
++    }
++
++    fun refreshDisplay() {
++        if (_state.value.isRunning) return
++        val gen = refreshGen.incrementAndGet()
++        // 刷新立即清除旧点，避免旧点误挂到新画面
++        _state.update { it.copy(snapshot = null, selectedPoint = null, isRefreshing = true, status = ClickerStatus.REFRESHING) }
++        refreshJob?.cancel()
++        refreshJob = scope.launch {
++            try {
++                val idle = runnerPort.state.value
++                val failureStatus = checkPrerequisites()
++                if (failureStatus != null) {
++                    applyRefreshFailure(gen, failureStatus)
++                    return@launch
++                }
++                val display = displayPort.queryActiveVirtualDisplay()
++                if (display == null) {
++                    applyRefreshFailure(gen, ClickerStatus.NO_ACTIVE_VIRTUAL_DISPLAY)
++                    return@launch
++                }
++                // 查询完成再核实一次服务实例、运行模式与任务状态，拦截期间状态漂移
++                val resolution = displayPort.resolutionPreset.value.resolution
++                if (!displayPort.isCurrent(display) || resolution.width != display.width || resolution.height != display.height) {
++                    applyRefreshFailure(gen, ClickerStatus.STOPPED_BY_DISPLAY_LOST)
++                    return@launch
++                }
++                val postCheck = checkPrerequisites()
++                    ?: ClickerStatus.TASK_RUNNING.takeIf { runnerPort.state.value !== idle }
++                if (postCheck != null) {
++                    applyRefreshFailure(gen, postCheck)
++                    return@launch
++                }
++                if (refreshGen.get() != gen) return@launch
++                capturedRunnerState = idle
++                val snap = ClickerFrameSnapshot(
++                    token = snapshotSeq.incrementAndGet(),
++                    display = display,
++                )
++                _state.update {
++                    if (refreshGen.get() != gen || it.isRunning) it
++                    else it.copy(
++                        snapshot = snap,
++                        selectedPoint = null,
++                        isRefreshing = false,
++                        status = ClickerStatus.READY,
++                    )
++                }
++            } catch (e: CancellationException) {
++                throw e
++            } catch (t: Throwable) {
++                onTouchDispatchError("refresh failed: ${t::class.simpleName}: ${t.message}")
++                applyRefreshFailure(gen, ClickerStatus.NO_FRAME_AVAILABLE)
++            }
++        }
++    }
++
++    fun start(): Boolean {
++        val current = _state.value
++        if (!current.canStart) return false
++        val snap = current.snapshot ?: return false
++        val point = current.selectedPoint ?: return false
++        val intervalMs = (current.intervalParse as? ParseResult.Valid)?.value ?: return false
++        val radiusAt1080 = current.radiusAt1080 ?: return false
++
++        val preStatus = checkPrerequisites()
++        if (preStatus != null) {
++            invalidateAndStop(preStatus)
++            return false
++        }
++
++        synchronized(controlLock) {
++            if (clickJob != null || _state.value != current) return false
++            val lease = executionGate.tryAcquire(onPreempt = { stopAndJoin() })
++            if (lease == null || capturedRunnerState !== runnerPort.state.value) {
++                lease?.release()
++                invalidateAndStop(ClickerStatus.TASK_RUNNING)
++                return false
++            }
++            // 先登记再调度。即使 IO 尚未开始就被取消，也由完成回调归还租约。
++            val job = scope.launch(inputDispatcher, start = CoroutineStart.LAZY) {
++                runClickLoop(snap, point, intervalMs, radiusAt1080)
++            }
++            clickJob = job
++            _state.update { it.copy(isRunning = true, status = ClickerStatus.RUNNING) }
++            job.invokeOnCompletion {
++                synchronized(controlLock) {
++                    clickJob = null
++                    _state.update {
++                        it.copy(
++                            isRunning = false,
++                            pulse = null,
++                            status = if (it.status == ClickerStatus.RUNNING) ClickerStatus.READY else it.status,
++                        )
++                    }
++                    lease.release()
++                }
++            }
++            job.start()
++            return true
++        }
++    }
++
++    fun stop() {
++        val job = synchronized(controlLock) { clickJob }
++        job?.cancel()
++    }
++
++    suspend fun stopAndJoin() {
++        val job = synchronized(controlLock) { clickJob }
++        job?.cancel()
++        job?.join()
++    }
++
++    private fun invalidateAndStop(reason: ClickerStatus) {
++        refreshGen.incrementAndGet()
++        refreshJob?.cancel()
++        refreshJob = null
++        val job = synchronized(controlLock) { clickJob }
++        _state.update {
++            it.copy(
++                snapshot = null,
++                selectedPoint = null,
++                isRefreshing = false,
++                status = if (it.status == ClickerStatus.STOPPED_BY_TOUCH_FAILED) it.status else reason,
++            )
++        }
++        job?.cancel()
++    }
++
++    private fun applyRefreshFailure(gen: Long, status: ClickerStatus) {
++        if (refreshGen.get() != gen) return
++        _state.update {
++            if (refreshGen.get() != gen) it
++            else it.copy(
++                snapshot = null,
++                selectedPoint = null,
++                isRefreshing = false,
++                status = status,
++            )
++        }
++    }
++
++    private fun checkPrerequisites(): ClickerStatus? = when {
++        displayPort.runMode.value != RunMode.BACKGROUND -> ClickerStatus.NOT_BACKGROUND_MODE
++        displayPort.serviceState.value != PrivilegedServiceState.Connected -> ClickerStatus.SERVICE_DISCONNECTED
++        runnerPort.state.value.phase.isBusy -> ClickerStatus.TASK_RUNNING
++        else -> null
++    }
++
++    private suspend fun runClickLoop(
++        snapshot: ClickerFrameSnapshot,
++        basePoint: ClickerPoint,
++        intervalMs: Long,
++        radiusAt1080: Int,
++    ) {
++        val display = snapshot.display
++        fun fail(status: ClickerStatus, message: String) {
++            _state.update { it.copy(snapshot = null, selectedPoint = null, status = status) }
++            onTouchDispatchError(message)
++        }
++
++        while (true) {
++            currentCoroutineContext().ensureActive()
++            val failure = checkPrerequisites()
++            if (failure != null) {
++                fail(failure, "display unavailable")
++                return
++            }
++            val step = planner.nextStep(basePoint, display.width, display.height, radiusAt1080)
++            val downStartNs = clockNanos()
++            currentCoroutineContext().ensureActive()
++            // 同一 IO 协程内同步收取 DOWN 回执，送达后到 finally 之间没有可取消的调度切换。
++            val result = runCatching {
++                displayPort.touchDown(display, step.x, step.y, CLICKER_CONTACT)
++            }.getOrDefault(ClickerTouchDownResult.FAILED)
++            when (result) {
++                ClickerTouchDownResult.FAILED -> return fail(ClickerStatus.STOPPED_BY_DISPLAY_LOST, "down failed")
++                ClickerTouchDownResult.DROPPED -> return fail(ClickerStatus.STOPPED_BY_TOUCH_FAILED, "down dropped")
++                ClickerTouchDownResult.DELIVERED -> Unit
++            }
++
++            var released: Boolean
++            try {
++                currentCoroutineContext().ensureActive()
++                delayFn(ClickerDefaults.FIXED_TAP_HOLD_MS)
++            } finally {
++                // 正常与取消共用唯一 UP。同步清理不挂起，异常和否定回执均不可重试。
++                released = runCatching {
++                    displayPort.touchUp(display, step.x, step.y, CLICKER_CONTACT)
++                }.getOrDefault(false)
++                if (!released) {
++                    fail(ClickerStatus.STOPPED_BY_TOUCH_FAILED, "up unconfirmed on display ${display.displayId}")
++                } else if (!displayPort.isCurrent(display)) {
++                    fail(ClickerStatus.STOPPED_BY_DISPLAY_LOST, "display replaced during press")
++                }
++            }
++            if (!released || _state.value.snapshot == null) return
++            currentCoroutineContext().ensureActive()
++            _state.update { it.copy(pulse = ClickerPulse(step)) }
++            // 长间隔内虚拟屏可能单独销毁，服务连接仍在。仅查询元数据，不取帧或重发。
++            while (true) {
++                val remainingNs = intervalMs * 1_000_000L - (clockNanos() - downStartNs)
++                val waitMs = (remainingNs + 999_999L) / 1_000_000L
++                if (waitMs <= DISPLAY_CHECK_MS) {
++                    if (waitMs > 0) delayFn(waitMs)
++                    break
++                }
++                delayFn(DISPLAY_CHECK_MS)
++                if (displayPort.queryActiveVirtualDisplay() != display) {
++                    return fail(ClickerStatus.STOPPED_BY_DISPLAY_LOST, "display lost during interval")
++                }
++            }
++        }
++    }
++
++    companion object {
++        const val DISPLAY_CHECK_MS = 2_000L
++        const val CLICKER_CONTACT = 0
++    }
++}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/tools/ClickerMath.kt b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerMath.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerMath.kt
+@@ -0,0 +1,166 @@
++package com.aliothmoon.maafw.tools
++
++import kotlin.math.cos
++import kotlin.math.ln
++import kotlin.math.max
++import kotlin.math.min
++import kotlin.math.roundToInt
++import kotlin.math.sin
++import kotlin.math.sqrt
++import kotlin.random.Random
++
++/** 连点器参数默认值与安全边界（防溢出） */
++object ClickerDefaults {
++    const val DEFAULT_INTERVAL_MS: Long = 500L
++    const val MIN_INTERVAL_MS: Long = 100L
++    const val MAX_INTERVAL_MS: Long = 86_400_000L
++
++    const val REFERENCE_SHORT_SIDE: Double = 1080.0
++    const val DEFAULT_RADIUS = 8
++    const val MAX_RADIUS = 50
++    const val FIXED_TAP_HOLD_MS: Long = 20L
++}
++
++data class ClickerPoint(val x: Int, val y: Int)
++
++data class ClickerCanvasPoint(val x: Float, val y: Float)
++
++data class ClickerMappedPoint(val point: ClickerPoint, val inside: Boolean)
++
++enum class IntervalValidationError {
++    EMPTY,
++    NOT_INTEGER,
++    TOO_SMALL,
++    TOO_LARGE,
++}
++
++sealed interface ParseResult<out T, out E> {
++    data class Valid<T>(val value: T) : ParseResult<T, Nothing>
++    data class Invalid<E>(val error: E) : ParseResult<Nothing, E>
++}
++
++object ClickerMath {
++
++    private val INTEGER_REGEX = Regex("^[+-]?[0-9]+$")
++
++    fun parseIntervalMs(raw: String): ParseResult<Long, IntervalValidationError> {
++        val text = raw.trim()
++        if (text.isEmpty()) return ParseResult.Invalid(IntervalValidationError.EMPTY)
++        if (!INTEGER_REGEX.matches(text)) return ParseResult.Invalid(IntervalValidationError.NOT_INTEGER)
++        if (text.startsWith("-")) return ParseResult.Invalid(IntervalValidationError.TOO_SMALL)
++        val parsed = text.toLongOrNull() ?: return ParseResult.Invalid(IntervalValidationError.TOO_LARGE)
++        return when {
++            parsed < ClickerDefaults.MIN_INTERVAL_MS -> ParseResult.Invalid(IntervalValidationError.TOO_SMALL)
++            parsed > ClickerDefaults.MAX_INTERVAL_MS -> ParseResult.Invalid(IntervalValidationError.TOO_LARGE)
++            else -> ParseResult.Valid(parsed)
++        }
++    }
++
++    /**
++     * 将画布像素坐标换算到虚拟屏内容坐标，严格排除上下/左右黑边。
++     * 与 TasksPreviewSection.viewToVirtualDisplay 保持同一等比居中公式，零 DPI 二次缩放。
++     */
++    fun mapCanvasToDisplay(
++        canvasX: Float,
++        canvasY: Float,
++        canvasWidth: Float,
++        canvasHeight: Float,
++        displayWidth: Int,
++        displayHeight: Int,
++    ): ClickerMappedPoint? {
++        if (canvasWidth <= 0f || canvasHeight <= 0f || displayWidth <= 0 || displayHeight <= 0) {
++            return null
++        }
++        val scale = min(canvasWidth / displayWidth.toFloat(), canvasHeight / displayHeight.toFloat())
++        if (scale <= 0f) return null
++        val contentW = displayWidth * scale
++        val contentH = displayHeight * scale
++        val offsetX = (canvasWidth - contentW) / 2f
++        val offsetY = (canvasHeight - contentH) / 2f
++        val vx = (canvasX - offsetX) / scale
++        val vy = (canvasY - offsetY) / scale
++        val inside = vx >= 0f && vx < displayWidth.toFloat() && vy >= 0f && vy < displayHeight.toFloat()
++        val clampedX = vx.toInt().coerceIn(0, displayWidth - 1)
++        val clampedY = vy.toInt().coerceIn(0, displayHeight - 1)
++        return ClickerMappedPoint(ClickerPoint(clampedX, clampedY), inside)
++    }
++
++    /** 将虚拟屏坐标反算回画布像素中心，供准星与圈绘制 */
++    fun mapDisplayToCanvas(
++        point: ClickerPoint,
++        canvasWidth: Float,
++        canvasHeight: Float,
++        displayWidth: Int,
++        displayHeight: Int,
++    ): Pair<ClickerCanvasPoint, Float>? {
++        if (canvasWidth <= 0f || canvasHeight <= 0f || displayWidth <= 0 || displayHeight <= 0) {
++            return null
++        }
++        val scale = min(canvasWidth / displayWidth.toFloat(), canvasHeight / displayHeight.toFloat())
++        if (scale <= 0f) return null
++        val offsetX = (canvasWidth - displayWidth * scale) / 2f
++        val offsetY = (canvasHeight - displayHeight * scale) / 2f
++        val cx = offsetX + (point.x + 0.5f) * scale
++        val cy = offsetY + (point.y + 0.5f) * scale
++        return ClickerCanvasPoint(cx, cy) to scale
++    }
++
++    /** 以短边 1080 为基准的偏移半径上限（虚拟屏像素） */
++    fun offsetRadiusPx(
++        displayWidth: Int,
++        displayHeight: Int,
++        radiusAt1080: Int = ClickerDefaults.DEFAULT_RADIUS,
++    ): Double {
++        val shortSide = min(displayWidth, displayHeight)
++        if (shortSide <= 0) return 0.0
++        return radiusAt1080 * (shortSide.toDouble() / ClickerDefaults.REFERENCE_SHORT_SIDE)
++    }
++}
++
++class ClickerStepPlanner(private val random: Random = Random.Default) {
++
++    fun nextStep(
++        basePoint: ClickerPoint,
++        displayWidth: Int,
++        displayHeight: Int,
++        radiusAt1080: Int = ClickerDefaults.DEFAULT_RADIUS,
++    ): ClickerPoint {
++        val radius = ClickerMath.offsetRadiusPx(displayWidth, displayHeight, radiusAt1080)
++        val (dx, dy) = sampleTruncatedNormalOffset(radius)
++        fun coordinate(base: Int, offset: Int, size: Int): Int =
++            (base.toLong() + offset).coerceIn(0L, size - 1L).toInt()
++
++        var x = coordinate(basePoint.x, dx.roundToInt(), displayWidth)
++        var y = coordinate(basePoint.y, dy.roundToInt(), displayHeight)
++        val offsetX = x.toDouble() - basePoint.x
++        val offsetY = y.toDouble() - basePoint.y
++        // 两轴分别取整可能越过预览圆。仅越界时向零截断原样本，避免重新采样。
++        if (offsetX * offsetX + offsetY * offsetY > radius * radius) {
++            x = coordinate(basePoint.x, dx.toInt(), displayWidth)
++            y = coordinate(basePoint.y, dy.toInt(), displayHeight)
++        }
++
++        return ClickerPoint(x, y)
++    }
++
++    /** 截断二维正态采样：严格落在半径 [radius] 圆内，sigma = radius / 2.5 */
++    private fun sampleTruncatedNormalOffset(radius: Double): Pair<Double, Double> {
++        if (radius <= 0.0) return 0.0 to 0.0
++        val sigma = radius / 2.5
++        val radiusSq = radius * radius
++        repeat(16) {
++            val u1 = max(1e-12, random.nextDouble())
++            val u2 = random.nextDouble()
++            val mag = sigma * sqrt(-2.0 * ln(u1))
++            val theta = 2.0 * Math.PI * u2
++            val dx = mag * cos(theta)
++            val dy = mag * sin(theta)
++            if (dx * dx + dy * dy <= radiusSq) {
++                return dx to dy
++            }
++        }
++        val angle = 2.0 * Math.PI * random.nextDouble()
++        val r = radius * sqrt(random.nextDouble())
++        return (r * cos(angle)) to (r * sin(angle))
++    }
++}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/tools/ClickerPort.kt b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerPort.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerPort.kt
+@@ -0,0 +1,114 @@
++package com.aliothmoon.maafw.tools
++
++import com.aliothmoon.maafw.RemoteService
++import com.aliothmoon.maafw.domain.RunMode
++import com.aliothmoon.maafw.privileged.PrivilegedServicePort
++import com.aliothmoon.maafw.privileged.PrivilegedServiceState
++import com.aliothmoon.maafw.privileged.callWithTimeout
++import com.aliothmoon.maafw.runner.ResolutionPreset
++import com.aliothmoon.maafw.settings.AppSettingsGateway
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.serialization.Serializable
++import kotlinx.serialization.json.Json
++import timber.log.Timber
++import kotlin.time.Duration.Companion.seconds
++
++data class ActiveVirtualDisplayInfo(
++    val displayId: Int,
++    val width: Int,
++    val height: Int,
++    val sessionPid: Int,
++    val generation: Long,
++    val service: RemoteService,
++)
++
++enum class ClickerTouchDownResult {
++    DELIVERED,
++    DROPPED,
++    FAILED,
++}
++
++/**
++ * 连点器访问活跃后台虚拟屏的唯一边界；UI 与引擎不直接持有 RemoteService。
++ * 所有操作均绑定活跃后台虚拟屏，严禁建屏、启动应用或回退主屏。
++ */
++interface ClickerDisplayPort {
++    val serviceState: StateFlow<PrivilegedServiceState>
++    val runMode: StateFlow<RunMode>
++    val resolutionPreset: StateFlow<ResolutionPreset>
++
++    suspend fun queryActiveVirtualDisplay(): ActiveVirtualDisplayInfo?
++    fun isCurrent(display: ActiveVirtualDisplayInfo): Boolean
++    fun touchDown(display: ActiveVirtualDisplayInfo, x: Int, y: Int, contact: Int): ClickerTouchDownResult
++    fun touchUp(display: ActiveVirtualDisplayInfo, x: Int, y: Int, contact: Int): Boolean
++}
++
++class RemoteClickerDisplayPort(
++    private val servicePort: PrivilegedServicePort,
++    private val appSettings: AppSettingsGateway,
++) : ClickerDisplayPort {
++
++    @Serializable
++    private data class WireDisplayInfo(
++        val displayId: Int,
++        val width: Int,
++        val height: Int,
++        val pid: Int,
++        val generation: Long,
++    )
++
++    private val json = Json { ignoreUnknownKeys = true }
++
++    override val serviceState: StateFlow<PrivilegedServiceState> = servicePort.serviceState
++    override val runMode: StateFlow<RunMode> = appSettings.runMode
++    override val resolutionPreset: StateFlow<ResolutionPreset> = appSettings.resolutionPreset
++
++    override suspend fun queryActiveVirtualDisplay(): ActiveVirtualDisplayInfo? {
++        if (appSettings.runMode.value != RunMode.BACKGROUND) return null
++        if (servicePort.serviceState.value != PrivilegedServiceState.Connected) return null
++        val service = servicePort.serviceOrNull() ?: return null
++        val raw = servicePort.callWithTimeout(QUERY_TIMEOUT) {
++            check(it === service)
++            service.activeVirtualDisplayInfo
++        } ?: return null
++        if (servicePort.serviceOrNull() !== service) return null
++        return runCatching {
++            val wire = json.decodeFromString(WireDisplayInfo.serializer(), raw)
++            if (wire.pid <= 0 || wire.generation <= 0 || wire.displayId <= 0 || wire.width <= 0 || wire.height <= 0) return null
++            ActiveVirtualDisplayInfo(
++                displayId = wire.displayId,
++                width = wire.width,
++                height = wire.height,
++                sessionPid = wire.pid,
++                generation = wire.generation,
++                service = service,
++            )
++        }.onFailure { Timber.w(it, "failed to parse active virtual display info") }.getOrNull()
++    }
++
++    override fun isCurrent(display: ActiveVirtualDisplayInfo): Boolean =
++        display.displayId > 0 && runMode.value == RunMode.BACKGROUND &&
++            serviceState.value == PrivilegedServiceState.Connected && servicePort.serviceOrNull() === display.service
++
++    override fun touchDown(display: ActiveVirtualDisplayInfo, x: Int, y: Int, contact: Int): ClickerTouchDownResult {
++        if (!isCurrent(display)) return ClickerTouchDownResult.FAILED
++        val result = display.service.injectVirtualDisplayTouchDown(
++            display.displayId, display.sessionPid, display.generation, display.width, display.height, x, y, contact,
++        )
++        return when (result) {
++            0 -> ClickerTouchDownResult.DELIVERED
++            1 -> ClickerTouchDownResult.DROPPED
++            else -> ClickerTouchDownResult.FAILED
++        }
++    }
++
++    // 换服务也只能向原 Binder 请求清理，原进程再校验虚拟屏代次。
++    override fun touchUp(display: ActiveVirtualDisplayInfo, x: Int, y: Int, contact: Int): Boolean =
++        display.displayId > 0 && display.service.injectVirtualDisplayTouchUp(
++            display.displayId, display.sessionPid, display.generation, x, y, contact,
++        )
++
++    private companion object {
++        val QUERY_TIMEOUT = 3.seconds
++    }
++}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/tools/ClickerViewModel.kt b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerViewModel.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/aliothmoon/maafw/tools/ClickerViewModel.kt
+@@ -0,0 +1,48 @@
++package com.aliothmoon.maafw.tools
++
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import com.aliothmoon.maafw.runner.RunLauncher
++import com.aliothmoon.maafw.runner.RunnerPort
++import kotlinx.coroutines.flow.StateFlow
++import timber.log.Timber
++
++class ClickerViewModel(
++    displayPort: ClickerDisplayPort,
++    runnerPort: RunnerPort,
++    runLauncher: RunLauncher,
++) : ViewModel() {
++
++    private val engine = ClickerEngine(
++        displayPort = displayPort,
++        runnerPort = runnerPort,
++        executionGate = ClickerExecutionGate { onPreempt -> runLauncher.tryAcquireExternalExecution(onPreempt) },
++        scope = viewModelScope,
++        onTouchDispatchError = { msg -> Timber.w("clicker stopped: %s", msg) },
++    )
++
++    val uiState: StateFlow<ClickerEngineState> = engine.state
++
++    fun onEnterPage() = engine.onEnterPage()
++
++    fun onLeavePage() = engine.onLeavePage()
++
++    fun refreshDisplay() = engine.refreshDisplay()
++
++    fun selectPoint(token: Long?, point: ClickerPoint) {
++        if (token != null && engine.state.value.snapshot?.token == token) engine.selectPoint(point)
++    }
++
++    fun updateIntervalText(text: String) = engine.updateIntervalText(text)
++
++    fun updateRadiusText(text: String) = engine.updateRadiusText(text)
++
++    fun start(): Boolean = engine.start()
++
++    fun stop() = engine.stop()
++
++    override fun onCleared() {
++        engine.onLeavePage()
++        super.onCleared()
++    }
++}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
+@@ -38,10 +38,12 @@
+ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Build
+ import androidx.compose.material.icons.filled.Checklist
+ import androidx.compose.material.icons.filled.Home
+ import androidx.compose.material.icons.filled.Schedule
+ import androidx.compose.material.icons.filled.Settings
++import androidx.compose.material.icons.outlined.Build
+ import androidx.compose.material.icons.outlined.Checklist
+ import androidx.compose.material.icons.outlined.ErrorOutline
+ import androidx.compose.material.icons.outlined.Home
+@@ -151,6 +153,7 @@
+ import com.aliothmoon.maafw.ui.tasks.FullscreenPreview
+ import com.aliothmoon.maafw.ui.tasks.TasksScreen
+ import com.aliothmoon.maafw.ui.tasks.rememberMovablePreview
++import com.aliothmoon.maafw.ui.tools.ClickerScreen
+ import com.aliothmoon.maafw.util.Misc
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+@@ -172,6 +175,7 @@
+     Home(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home),
+     Tasks(R.string.nav_tasks, Icons.Outlined.Checklist, Icons.Filled.Checklist),
+     Schedule(R.string.nav_schedule, Icons.Outlined.Schedule, Icons.Filled.Schedule),
++    Tools(R.string.nav_tools, Icons.Outlined.Build, Icons.Filled.Build),
+     Settings(R.string.nav_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
+ }
+
+@@ -249,19 +253,23 @@
+     // 预览面的所有权在这一层：全屏宿主必须在 Scaffold 之外才能盖住底部 tab 栏，
+     // 而 movableContent 要求内嵌与全屏两处调用点同属一棵组合树
+     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
++    var clickerPreview by remember { mutableStateOf(false) }
++    var toolsSurfaceReady by remember { mutableStateOf(false) }
+     var previewSurfaceReady by remember { mutableStateOf(false) }
+     val previewContent = state.previewResolution?.let { resolution ->
+         rememberMovablePreview(
+             resolution = resolution,
+-            markers = { previewMarkersState.value },
++            markers = { if (clickerPreview) emptyList() else previewMarkersState.value },
+             fps = { gameFpsState.value },
+             surfaceEpoch = { previewSurfaceEpochState.value },
+             // 画中画武装不等 setFixedSize 那一轮，搬家时少 50ms 空窗
+             onSurfaceCreated = { previewSurfaceReady = true },
+             onSurfaceAvailable = {
+                 viewModel.onIntent(SessionIntent.AttachPreviewSurface(it))
++                toolsSurfaceReady = true
+             },
+             onSurfaceDestroyed = {
++                toolsSurfaceReady = false
+                 previewSurfaceReady = false
+                 viewModel.onIntent(SessionIntent.DetachPreviewSurface)
+             },
+@@ -542,6 +550,10 @@
+                 }
+             },
+         ) { padding ->
++            val toolsBorrowPreview = pagerState.settledPage == TopDestination.Tools.ordinal &&
++                !onSubPage && !previewFullscreen && !isInPip
++            // 工具页只绘制确认送达的落点，避免叠加宿主的按下、抬起标记。
++            androidx.compose.runtime.SideEffect { clickerPreview = toolsBorrowPreview }
+             HorizontalPager(
+                 state = pagerState,
+                 // 不预组合的话，整页的首次组合与测量全落在切页动画的第一帧里：
+@@ -566,8 +578,8 @@
+                     TopDestination.Tasks -> TasksScreen(
+                         state = state,
+                         previewSurfaceReady = previewSurfaceReady,
+-                        // 全屏时这里让位，同一份 previewContent 搬到下面的全屏宿主
+-                        previewContent = previewContent.takeUnless { previewFullscreen },
++                        // 同一份实时预览只能挂载一次
++                        previewContent = previewContent.takeUnless { previewFullscreen || toolsBorrowPreview },
+                         // settledPage 只在滑动落定后翻页，手势中途弹回去仍是旧页——组合≠可见
+                         isActivePage = pagerState.settledPage == page,
+                         backEnabled = pagerState.settledPage == page && !onSubPage,
+@@ -594,6 +606,12 @@
+                         modifier = Modifier.fillMaxSize(),
+                     )
+
++                    TopDestination.Tools -> ClickerScreen(
++                        isActivePage = toolsBorrowPreview,
++                        previewSurfaceReady = toolsSurfaceReady,
++                        showTouches = state.touchPreviewEnabled,
++                        livePreviewContent = previewContent.takeIf { toolsBorrowPreview },
++                    )
+                     TopDestination.Settings -> SettingsScreen(
+                         state = state,
+                         onIntent = viewModel::onIntent,
+@@ -648,6 +666,7 @@
+                 composable(Routes.HOME) {}
+                 composable(Routes.TASKS) {}
+                 composable(Routes.SCHEDULE) {}
++                composable(Routes.TOOLS) {}
+                 composable(Routes.SETTINGS) {}
+                 subPage(
+                     route = Routes.SCHEDULE_EDIT,
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt b/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
+@@ -10,10 +10,11 @@ object Routes {
+     const val HOME = "home"
+     const val TASKS = "tasks"
+     const val SCHEDULE = "schedule"
++    const val TOOLS = "tools"
+     const val SETTINGS = "settings"
+
+     /** 主 tab 路由集合，用来判断当前是否停在主界面 */
+-    val mainTabs: Set<String> = setOf(HOME, TASKS, SCHEDULE, SETTINGS)
++    val mainTabs: Set<String> = setOf(HOME, TASKS, SCHEDULE, TOOLS, SETTINGS)
+
+     /** 定时编辑；strategyId 取 "new" 表示新建，省略也按新建处理 */
+     const val SCHEDULE_EDIT_NEW = "schedule_edit?strategyId=new"
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt
+@@ -0,0 +1,447 @@
++package com.aliothmoon.maafw.ui.tools
++
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.imePadding
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBarsPadding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.outlined.Info
++import androidx.compose.material.icons.outlined.Refresh
++import androidx.compose.material.icons.outlined.TouchApp
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedTextField
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.input.KeyboardType
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.dp
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.LifecycleEventObserver
++import androidx.lifecycle.compose.LocalLifecycleOwner
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.aliothmoon.maafw.R
++import com.aliothmoon.maafw.theme.MaaDesignTokens
++import com.aliothmoon.maafw.theme.MaaTheme
++import com.aliothmoon.maafw.tools.ClickerDefaults
++import com.aliothmoon.maafw.tools.ClickerMath
++import com.aliothmoon.maafw.tools.ClickerPoint
++import com.aliothmoon.maafw.tools.ClickerPulse
++import com.aliothmoon.maafw.tools.ClickerStatus
++import com.aliothmoon.maafw.tools.ClickerViewModel
++import com.aliothmoon.maafw.tools.IntervalValidationError
++import com.aliothmoon.maafw.tools.ParseResult
++import com.aliothmoon.maafw.ui.components.MaaButton
++import com.aliothmoon.maafw.ui.components.MaaCard
++import com.aliothmoon.maafw.ui.components.MaaOutlinedButton
++import com.aliothmoon.maafw.ui.components.MaaSemanticOutlinedButton
++import org.koin.androidx.compose.koinViewModel
++
++/**
++ * 一级「工具」页：直接进入单点连点器（上图下配置，沿用宿主卡片与按钮样式）。
++ * 仅绑定当前活跃后台虚拟屏；离开页面或退后台主动停止，绝不后台失控点击。
++ */
++@Composable
++fun ClickerScreen(
++    isActivePage: Boolean,
++    showTouches: Boolean,
++    previewSurfaceReady: Boolean = false,
++    livePreviewContent: (@Composable () -> Unit)? = null,
++    modifier: Modifier = Modifier,
++    viewModel: ClickerViewModel = koinViewModel(),
++) {
++    val engine by viewModel.uiState.collectAsStateWithLifecycle()
++    val token = engine.snapshot?.token
++
++    LaunchedEffect(previewSurfaceReady) {
++        if (!previewSurfaceReady) viewModel.stop()
++    }
++    val lifecycleOwner = LocalLifecycleOwner.current
++    DisposableEffect(lifecycleOwner, isActivePage) {
++        // 注册时 Lifecycle 会同步已有的 ON_START，切页与回前台共用同一入口。
++        val observer = LifecycleEventObserver { _, event ->
++            when (event) {
++                Lifecycle.Event.ON_START -> if (isActivePage) viewModel.onEnterPage()
++                Lifecycle.Event.ON_STOP -> viewModel.onLeavePage()
++                else -> Unit
++            }
++        }
++        lifecycleOwner.lifecycle.addObserver(observer)
++        onDispose {
++            lifecycleOwner.lifecycle.removeObserver(observer)
++            viewModel.onLeavePage()
++        }
++    }
++
++    Column(
++        modifier = modifier
++            .statusBarsPadding()
++            .imePadding()
++            .padding(horizontal = MaaDesignTokens.Spacing.lg, vertical = MaaDesignTokens.Spacing.md),
++        verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.md),
++    ) {
++        // 顶栏：标题 + 刷新预览
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.SpaceBetween,
++        ) {
++            Text(
++                text = stringResource(R.string.clicker_title),
++                style = MaterialTheme.typography.titleLarge,
++            )
++            MaaOutlinedButton(
++                onClick = viewModel::refreshDisplay,
++                enabled = !engine.isRunning && !engine.isRefreshing,
++                contentPadding = PaddingValues(horizontal = MaaDesignTokens.Spacing.md),
++            ) {
++                Icon(
++                    imageVector = Icons.Outlined.Refresh,
++                    contentDescription = null,
++                    modifier = Modifier.size(MaaDesignTokens.IconSize.sm),
++                )
++                Spacer(Modifier.width(MaaDesignTokens.Spacing.xs))
++                Text(stringResource(R.string.clicker_refresh_display))
++            }
++        }
++
++        // 中间区域：实时预览固定在上方（不进 verticalScroll，避免 SurfaceView 滚动裁切），下方配置可滚动
++        Column(
++            modifier = Modifier
++                .weight(1f)
++                .fillMaxWidth(),
++            verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.md),
++        ) {
++            Box(
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .weight(4f, fill = false),
++            ) {
++                ClickerPreviewCard(
++                    livePreviewContent = livePreviewContent,
++                    previewSurfaceReady = previewSurfaceReady,
++                    snapshotToken = engine.snapshot?.token,
++                    displayWidth = engine.snapshot?.display?.width ?: 0,
++                    displayHeight = engine.snapshot?.display?.height ?: 0,
++                    selectedPoint = engine.selectedPoint,
++                    pulse = engine.pulse.takeIf { showTouches && engine.isRunning },
++                    radiusAt1080 = engine.radiusAt1080 ?: 0,
++                    isRefreshing = engine.isRefreshing,
++                    isRunning = engine.isRunning,
++                    status = engine.status,
++                    onSelectPoint = { viewModel.selectPoint(token, it) },
++                )
++            }
++
++            Column(
++                modifier = Modifier
++                    .weight(6f)
++                    .verticalScroll(rememberScrollState()),
++                verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.md),
++            ) {
++                ClickerConfigCard(
++                    intervalText = engine.intervalText,
++                    intervalParse = engine.intervalParse,
++                    radiusText = engine.radiusText,
++                    radiusInvalid = engine.radiusAt1080 == null,
++                    onRadiusChange = viewModel::updateRadiusText,
++                    enabled = !engine.isRunning,
++                    onIntervalChange = viewModel::updateIntervalText,
++                )
++            }
++        }
++
++        // 底部单按钮：开始连点 / 停止连点（停止始终可达）
++        if (engine.isRunning) {
++            MaaSemanticOutlinedButton(
++                onClick = viewModel::stop,
++                semantic = MaterialTheme.colorScheme.error,
++                enabled = true,
++                modifier = Modifier.fillMaxWidth(),
++            ) {
++                Text(stringResource(R.string.clicker_stop))
++            }
++        } else {
++            MaaButton(
++                onClick = { viewModel.start() },
++                enabled = engine.canStart && previewSurfaceReady && livePreviewContent != null,
++                modifier = Modifier.fillMaxWidth(),
++            ) {
++                Text(stringResource(R.string.clicker_start))
++            }
++        }
++    }
++}
++
++@Composable
++private fun ClickerPreviewCard(
++    livePreviewContent: (@Composable () -> Unit)?,
++    previewSurfaceReady: Boolean,
++    snapshotToken: Long?,
++    displayWidth: Int,
++    displayHeight: Int,
++    selectedPoint: ClickerPoint?,
++    pulse: ClickerPulse?,
++    radiusAt1080: Int,
++    isRefreshing: Boolean,
++    isRunning: Boolean,
++    status: ClickerStatus,
++    onSelectPoint: (ClickerPoint) -> Unit,
++) {
++    MaaCard {
++        val aspectRatio = if (displayWidth > 0 && displayHeight > 0) {
++            (displayWidth.toFloat() / displayHeight.toFloat()).coerceIn(0.6f, 2.4f)
++        } else {
++            16f / 9f
++        }
++        val canShowLivePreview = livePreviewContent != null && displayWidth > 0 && displayHeight > 0
++        val canSelectPoint = canShowLivePreview && previewSurfaceReady && !isRunning && !isRefreshing
++        val frameShape = RoundedCornerShape(MaaTheme.style.radii.inner)
++        Box(
++            modifier = Modifier
++                .fillMaxWidth()
++                .weight(1f, fill = false),
++            contentAlignment = Alignment.Center,
++        ) {
++            Box(
++                modifier = Modifier
++                    .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
++                    .clip(frameShape)
++                    .background(Color.Black),
++                contentAlignment = Alignment.Center,
++            ) {
++                if (canShowLivePreview) {
++                    livePreviewContent()
++                    // 透明取点遮罩叠在 SurfaceView 上方：仅用于取点映射，严禁向虚拟屏透传触摸
++                    Box(
++                        modifier = Modifier
++                            .fillMaxSize()
++                            .pointerInput(canSelectPoint, snapshotToken, displayWidth, displayHeight) {
++                                if (!canSelectPoint) return@pointerInput
++                                detectTapGestures { offset ->
++                                    val mapped = ClickerMath.mapCanvasToDisplay(
++                                        canvasX = offset.x,
++                                        canvasY = offset.y,
++                                        canvasWidth = size.width.toFloat(),
++                                        canvasHeight = size.height.toFloat(),
++                                        displayWidth = displayWidth,
++                                        displayHeight = displayHeight,
++                                    )
++                                    if (mapped != null && mapped.inside) {
++                                        onSelectPoint(mapped.point)
++                                    }
++                                }
++                            },
++                    )
++                    if (selectedPoint != null) {
++                        ClickerMarker(selectedPoint, displayWidth, displayHeight, radiusAt1080, pulse)
++                    }
++                } else if (isRefreshing) {
++                    CircularProgressIndicator(
++                        modifier = Modifier.size(28.dp),
++                        strokeWidth = 2.5.dp,
++                    )
++                } else {
++                    Column(
++                        modifier = Modifier.padding(MaaDesignTokens.Spacing.md),
++                        horizontalAlignment = Alignment.CenterHorizontally,
++                        verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.xs),
++                    ) {
++                        Icon(
++                            imageVector = Icons.Outlined.TouchApp,
++                            contentDescription = null,
++                            tint = Color.White.copy(alpha = 0.6f),
++                            modifier = Modifier.size(MaaDesignTokens.IconSize.lg),
++                        )
++                        Text(
++                            text = statusMessage(status),
++                            style = MaterialTheme.typography.bodySmall,
++                            color = Color.White.copy(alpha = 0.85f),
++                            textAlign = TextAlign.Center,
++                        )
++                    }
++                }
++            }
++        }
++
++        val hintText = when {
++            !canShowLivePreview -> statusMessage(status)
++            !previewSurfaceReady -> stringResource(R.string.clicker_status_refreshing)
++            isRunning -> statusMessage(status)
++            selectedPoint == null -> stringResource(R.string.clicker_tap_to_select)
++            else -> stringResource(R.string.clicker_selected_point, selectedPoint.x, selectedPoint.y)
++        }
++        Text(
++            text = hintText,
++            style = MaterialTheme.typography.bodySmall,
++            color = if (!canShowLivePreview && status != ClickerStatus.REFRESHING && status != ClickerStatus.READY) {
++                MaterialTheme.colorScheme.error
++            } else {
++                MaterialTheme.colorScheme.onSurfaceVariant
++            },
++        )
++    }
++}
++
++@Composable
++private fun ClickerMarker(
++    point: ClickerPoint,
++    width: Int,
++    height: Int,
++    radiusAt1080: Int,
++    pulse: ClickerPulse?,
++) {
++    val appear = remember(point) { Animatable(0f) }
++    LaunchedEffect(appear) { appear.animateTo(1f, tween(180)) }
++    val wave = remember(pulse) { Animatable(0f) }
++    if (pulse != null) {
++        LaunchedEffect(wave) { wave.animateTo(1f, tween(260)) }
++    }
++    Canvas(Modifier.fillMaxSize()) {
++        val (center, scale) = ClickerMath.mapDisplayToCanvas(point, size.width, size.height, width, height)
++            ?: return@Canvas
++        val origin = Offset(center.x, center.y)
++        val ice = Color(0xFF74CEFF)
++        val radius = ClickerMath.offsetRadiusPx(width, height, radiusAt1080).toFloat() * scale
++        if (pulse != null && wave.value < 1f) {
++            val hit = pulse.point
++            val at = origin + Offset((hit.x - point.x) * scale, (hit.y - point.y) * scale)
++            val alpha = 1f - wave.value
++            drawCircle(ice.copy(alpha = alpha), (5f + 10f * wave.value).dp.toPx(), at, style = Stroke(1.5.dp.toPx()))
++            drawCircle(Color.White.copy(alpha = alpha), 1.5.dp.toPx(), at)
++        }
++        val dot = (3f + 1.5f * appear.value).dp.toPx()
++        drawCircle(Color.Black.copy(alpha = 0.35f), dot + 0.8.dp.toPx(), origin)
++        drawCircle(Color.White, dot, origin)
++        drawCircle(Color(0xFF2563EB), dot - 1.5.dp.toPx(), origin)
++        if (radius > 0f && appear.value > 0f) {
++            val range = radius * appear.value
++            drawCircle(ice.copy(alpha = 0.09f), range, origin)
++            drawCircle(ice, range, origin, style = Stroke(1.dp.toPx()))
++        }
++    }
++}
++
++@Composable
++private fun ClickerConfigCard(
++    intervalText: String,
++    intervalParse: ParseResult<Long, IntervalValidationError>,
++    radiusText: String,
++    radiusInvalid: Boolean,
++    onRadiusChange: (String) -> Unit,
++    enabled: Boolean,
++    onIntervalChange: (String) -> Unit,
++) {
++    MaaCard {
++        val intervalError = (intervalParse as? ParseResult.Invalid)?.error?.let { intervalErrorMessage(it) }
++
++        OutlinedTextField(
++            value = intervalText,
++            onValueChange = onIntervalChange,
++            enabled = enabled,
++            singleLine = true,
++            isError = intervalError != null,
++            label = { Text(stringResource(R.string.clicker_interval_label)) },
++            suffix = { Text(stringResource(R.string.clicker_interval_unit)) },
++            supportingText = intervalError?.let { msg -> { Text(msg) } },
++            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
++            modifier = Modifier.fillMaxWidth(),
++        )
++
++        OutlinedTextField(
++            value = radiusText,
++            onValueChange = onRadiusChange,
++            enabled = enabled,
++            singleLine = true,
++            isError = radiusInvalid,
++            label = { Text(stringResource(R.string.clicker_radius_label)) },
++            suffix = { Text("px") },
++            supportingText = {
++                Text(stringResource(R.string.clicker_radius_hint, ClickerDefaults.MAX_RADIUS))
++            },
++            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
++            modifier = Modifier.fillMaxWidth(),
++        )
++
++        Spacer(Modifier.height(MaaDesignTokens.Spacing.xxs))
++
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.xs),
++        ) {
++            Icon(
++                imageVector = Icons.Outlined.Info,
++                contentDescription = null,
++                tint = MaterialTheme.colorScheme.onSurfaceVariant,
++                modifier = Modifier.size(MaaDesignTokens.IconSize.sm),
++            )
++            Text(
++                text = stringResource(R.string.clicker_static_warning),
++                style = MaterialTheme.typography.bodySmall,
++                color = MaterialTheme.colorScheme.onSurfaceVariant,
++            )
++        }
++    }
++}
++
++@Composable
++private fun statusMessage(status: ClickerStatus): String = when (status) {
++    ClickerStatus.READY -> stringResource(R.string.clicker_tap_to_select)
++    ClickerStatus.NOT_BACKGROUND_MODE -> stringResource(R.string.clicker_err_not_background_mode)
++    ClickerStatus.SERVICE_DISCONNECTED -> stringResource(R.string.clicker_err_service_disconnected)
++    ClickerStatus.TASK_RUNNING -> stringResource(R.string.clicker_err_task_running)
++    ClickerStatus.NO_ACTIVE_VIRTUAL_DISPLAY -> stringResource(R.string.clicker_err_no_virtual_display)
++    ClickerStatus.NO_FRAME_AVAILABLE -> stringResource(R.string.clicker_err_no_frame)
++    ClickerStatus.REFRESHING -> stringResource(R.string.clicker_status_refreshing)
++    ClickerStatus.RUNNING -> stringResource(R.string.clicker_status_running)
++    ClickerStatus.STOPPED_BY_DISPLAY_LOST -> stringResource(R.string.clicker_err_display_lost)
++    ClickerStatus.STOPPED_BY_TOUCH_FAILED -> stringResource(R.string.clicker_err_touch_failed)
++}
++
++@Composable
++private fun intervalErrorMessage(error: IntervalValidationError): String = when (error) {
++    IntervalValidationError.EMPTY -> stringResource(R.string.clicker_err_interval_empty)
++    IntervalValidationError.NOT_INTEGER -> stringResource(R.string.clicker_err_integer_only)
++    IntervalValidationError.TOO_SMALL -> stringResource(
++        R.string.clicker_err_interval_min,
++        ClickerDefaults.MIN_INTERVAL_MS,
++    )
++    IntervalValidationError.TOO_LARGE -> stringResource(
++        R.string.clicker_err_interval_max,
++        ClickerDefaults.MAX_INTERVAL_MS,
++    )
++}
+diff --git a/app/src/main/res/values-en/strings.xml b/app/src/main/res/values-en/strings.xml
+--- a/app/src/main/res/values-en/strings.xml
++++ b/app/src/main/res/values-en/strings.xml
+@@ -456,6 +456,32 @@
+     <string name="nav_home">Home</string>
+     <string name="nav_tasks">Tasks</string>
+     <string name="nav_schedule">Schedule</string>
++    <string name="nav_tools">Tools</string>
++    <string name="msg_clicker_running">Auto clicker is running; stop it before starting tasks</string>
++    <string name="clicker_title">Auto Clicker</string>
++    <string name="clicker_refresh_display">Refresh</string>
++    <string name="clicker_tap_to_select">Tap screen to select point</string>
++    <string name="clicker_selected_point">Tap screen to select point (%1$d, %2$d)</string>
++    <string name="clicker_interval_label">Interval</string>
++    <string name="clicker_interval_unit">ms</string>
++    <string name="clicker_radius_label">Maximum offset radius</string>
++    <string name="clicker_radius_hint">Enter 0–%1$d, scaled to a 1080 px short side. 0 keeps the position fixed.</string>
++    <string name="clicker_static_warning">Auto clicker does not detect screen changes; watch for misclicks.</string>
++    <string name="clicker_start">Start</string>
++    <string name="clicker_stop">Stop</string>
++    <string name="clicker_status_refreshing">Capturing virtual display…</string>
++    <string name="clicker_status_running">Auto clicking virtual display…</string>
++    <string name="clicker_err_not_background_mode">Only background virtual display mode is supported</string>
++    <string name="clicker_err_service_disconnected">Privileged service disconnected</string>
++    <string name="clicker_err_task_running">A task is running; wait for it to finish</string>
++    <string name="clicker_err_no_virtual_display">No active virtual display; start one via a task first</string>
++    <string name="clicker_err_no_frame">No frame available from virtual display; refresh later</string>
++    <string name="clicker_err_display_lost">Virtual display lost or resized; refresh preview</string>
++    <string name="clicker_err_touch_failed">Touch or release unconfirmed. Stopped. Refresh the preview.</string>
++    <string name="clicker_err_interval_empty">Enter an interval</string>
++    <string name="clicker_err_integer_only">Enter an integer</string>
++    <string name="clicker_err_interval_min">Interval must be at least %1$d ms</string>
++    <string name="clicker_err_interval_max">Interval must be at most %1$d ms</string>
+     <string name="nav_settings">Settings</string>
+     <string name="dialog_cannot_start">Cannot start</string>
+     <string name="dialog_ok">OK</string>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -448,6 +448,32 @@
+     <string name="nav_home">首页</string>
+     <string name="nav_tasks">任务</string>
+     <string name="nav_schedule">定时</string>
++    <string name="nav_tools">工具</string>
++    <string name="msg_clicker_running">连点器运行中，请先停止后再启动任务</string>
++    <string name="clicker_title">连点器</string>
++    <string name="clicker_refresh_display">刷新画面</string>
++    <string name="clicker_tap_to_select">点击画面选择位置</string>
++    <string name="clicker_selected_point">点击画面选择位置（已选 %1$d, %2$d）</string>
++    <string name="clicker_interval_label">点击间隔</string>
++    <string name="clicker_interval_unit">毫秒</string>
++    <string name="clicker_radius_label">最大偏移半径</string>
++    <string name="clicker_radius_hint">请输入 0～%1$d 的整数，按短边 1080 缩放。0 表示固定位置。</string>
++    <string name="clicker_static_warning">连点不会识别页面变化，请留意误点。</string>
++    <string name="clicker_start">开始连点</string>
++    <string name="clicker_stop">停止连点</string>
++    <string name="clicker_status_refreshing">正在获取虚拟屏画面…</string>
++    <string name="clicker_status_running">正在连点虚拟屏…</string>
++    <string name="clicker_err_not_background_mode">仅支持后台虚拟屏模式，请先切换为后台运行</string>
++    <string name="clicker_err_service_disconnected">特权服务未连接，请先在首页连接服务</string>
++    <string name="clicker_err_task_running">任务运行中，请等待结束后再使用连点器</string>
++    <string name="clicker_err_no_virtual_display">当前无活跃游戏虚拟屏，请先通过任务启动虚拟屏</string>
++    <string name="clicker_err_no_frame">暂未获取到虚拟屏画面，请稍后刷新</string>
++    <string name="clicker_err_display_lost">虚拟屏已失效或尺寸已变化，请重新刷新画面</string>
++    <string name="clicker_err_touch_failed">触控发送或抬起未确认，已停止，请刷新画面</string>
++    <string name="clicker_err_interval_empty">请输入点击间隔</string>
++    <string name="clicker_err_integer_only">请输入整数</string>
++    <string name="clicker_err_interval_min">点击间隔不能小于 %1$d 毫秒</string>
++    <string name="clicker_err_interval_max">点击间隔不能大于 %1$d 毫秒</string>
+     <string name="nav_settings">设置</string>
+     <string name="dialog_cannot_start">无法开始</string>
+     <string name="dialog_ok">知道了</string>
+diff --git a/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt b/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt
+@@ -88,6 +88,16 @@ open class FakePrivilegedService : RemoteService {
+     override fun destroy() = Unit
+     override fun exit() = Unit
+     override fun version(): String = "fake"
++    override fun getActiveVirtualDisplayInfo(): String? = null
++    override fun injectVirtualDisplayTouchDown(
++        expectedDisplayId: Int, pid: Int, generation: Long,
++        expectedWidth: Int,
++        expectedHeight: Int,
++        x: Int,
++        y: Int,
++        contact: Int,
++    ): Int = -1
++    override fun injectVirtualDisplayTouchUp(expectedDisplayId: Int, pid: Int, generation: Long, x: Int, y: Int, contact: Int): Boolean = false
+     override fun pid(): Int = 0
+     override fun heartbeat(appPid: Int) = Unit
+     override fun setup(piRoot: String?, logDir: String?, isDebug: Boolean): Boolean = setupResult
+diff --git a/app/src/test/java/com/aliothmoon/maafw/tools/ClickerEngineTest.kt b/app/src/test/java/com/aliothmoon/maafw/tools/ClickerEngineTest.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/test/java/com/aliothmoon/maafw/tools/ClickerEngineTest.kt
+@@ -0,0 +1,779 @@
++package com.aliothmoon.maafw.tools
++
++import com.aliothmoon.maafw.config.InMemoryUserConfigurationStore
++import com.aliothmoon.maafw.domain.ConfiguredTask
++import com.aliothmoon.maafw.domain.ControllerDefinition
++import com.aliothmoon.maafw.domain.ProjectDefinition
++import com.aliothmoon.maafw.domain.ResourceDefinition
++import com.aliothmoon.maafw.domain.RunConfiguration
++import com.aliothmoon.maafw.domain.RunConfigurationId
++import com.aliothmoon.maafw.domain.RunMode
++import com.aliothmoon.maafw.domain.TaskDefinition
++import com.aliothmoon.maafw.domain.TaskGroupDefinition
++import com.aliothmoon.maafw.domain.UserConfiguration
++import com.aliothmoon.maafw.privileged.FakePrivilegedService
++import com.aliothmoon.maafw.privileged.FakePrivilegedServicePort
++import com.aliothmoon.maafw.privileged.PrivilegedServiceState
++import com.aliothmoon.maafw.project.FakeProjectRepository
++import com.aliothmoon.maafw.project.ProjectState
++import kotlinx.serialization.json.JsonObject
++import com.aliothmoon.maafw.runner.BlockSource
++import com.aliothmoon.maafw.runner.DisplayResolution
++import com.aliothmoon.maafw.runner.ExecutionResult
++import com.aliothmoon.maafw.runner.ResolutionPreset
++import com.aliothmoon.maafw.runner.RunJournal
++import com.aliothmoon.maafw.runner.RunLaunchResult
++import com.aliothmoon.maafw.runner.RunLauncher
++import com.aliothmoon.maafw.runner.RunPlan
++import com.aliothmoon.maafw.runner.RunTrigger
++import com.aliothmoon.maafw.runner.RunnerCommandResult
++import com.aliothmoon.maafw.runner.RunnerEventEnvelope
++import com.aliothmoon.maafw.runner.RunnerPhase
++import com.aliothmoon.maafw.runner.RunnerPort
++import com.aliothmoon.maafw.runner.RunnerState
++import com.aliothmoon.maafw.runner.WhenBusy
++import io.mockk.every
++import io.mockk.mockk
++import kotlinx.coroutines.CompletableDeferred
++import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.async
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.MutableSharedFlow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.test.UnconfinedTestDispatcher
++import kotlinx.coroutines.test.TestScope
++import kotlinx.coroutines.test.advanceTimeBy
++import kotlinx.coroutines.test.advanceUntilIdle
++import kotlinx.coroutines.test.runCurrent
++import kotlinx.coroutines.test.runTest
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import kotlin.random.Random
++
++@OptIn(ExperimentalCoroutinesApi::class)
++class ClickerEngineTest {
++    private data class TouchEvent(
++        val type: String,
++        val displayId: Int,
++        val x: Int,
++        val y: Int,
++        val contact: Int,
++    )
++
++    private class FakeDisplayPort : ClickerDisplayPort {
++        override val serviceState = MutableStateFlow(PrivilegedServiceState.Connected)
++        override val runMode = MutableStateFlow(RunMode.BACKGROUND)
++        override val resolutionPreset = MutableStateFlow(
++            ResolutionPreset("1080P", DisplayResolution(1920, 1080), 280),
++        )
++
++        var activeDisplay: ActiveVirtualDisplayInfo? = ActiveVirtualDisplayInfo(displayId = 7, width = 1920, height = 1080, sessionPid = 101, generation = 1, service = FakePrivilegedService())
++        var queryHandler: suspend () -> ActiveVirtualDisplayInfo? = { activeDisplay }
++        var downResultProvider: (Int, Int, Int, Int, Int) -> ClickerTouchDownResult = { _, _, _, _, _ ->
++            ClickerTouchDownResult.DELIVERED
++        }
++        var upResult: () -> Boolean = { true }
++        val events = mutableListOf<TouchEvent>()
++
++        override suspend fun queryActiveVirtualDisplay(): ActiveVirtualDisplayInfo? = queryHandler()
++
++        override fun isCurrent(display: ActiveVirtualDisplayInfo) = display == activeDisplay
++
++        override fun touchDown(display: ActiveVirtualDisplayInfo, x: Int, y: Int, contact: Int): ClickerTouchDownResult {
++            if (!isCurrent(display)) return ClickerTouchDownResult.FAILED
++            val expectedDisplayId = display.displayId
++            val res = downResultProvider(expectedDisplayId, display.width, display.height, x, y)
++            if (res == ClickerTouchDownResult.DELIVERED) {
++                events += TouchEvent("DOWN", expectedDisplayId, x, y, contact)
++            }
++            return res
++        }
++
++        override fun touchUp(display: ActiveVirtualDisplayInfo, x: Int, y: Int, contact: Int): Boolean {
++            events += TouchEvent("UP", display.displayId, x, y, contact)
++            return upResult()
++        }
++    }
++
++    private class FakeRunnerPort : RunnerPort {
++        override val state = MutableStateFlow(RunnerState(phase = RunnerPhase.Idle))
++        private val _events = MutableSharedFlow<RunnerEventEnvelope>()
++        override val events: Flow<RunnerEventEnvelope> = _events
++        var startCount = 0
++
++        override suspend fun start(plan: RunPlan, executionId: String): RunnerCommandResult {
++            if (state.value.phase != RunnerPhase.Idle) {
++                return RunnerCommandResult.Rejected(com.aliothmoon.maafw.i18n.uiTextFromFramework("busy"))
++            }
++            startCount++
++            state.value = RunnerState(phase = RunnerPhase.Running)
++            return RunnerCommandResult.Accepted
++        }
++
++        override suspend fun stop(): RunnerCommandResult {
++            state.value = RunnerState(
++                phase = RunnerPhase.Idle,
++                latestResult = ExecutionResult.Cancelled(emptyList()),
++            )
++            return RunnerCommandResult.Accepted
++        }
++
++        fun finishTask() {
++            state.value = RunnerState(
++                phase = RunnerPhase.Idle,
++                latestResult = ExecutionResult.Completed(emptyList()),
++            )
++        }
++    }
++
++    private fun buildRunLauncher(scope: TestScope, runnerPort: FakeRunnerPort): RunLauncher {
++        val definition = ProjectDefinition(
++            name = "E7M",
++            version = "1.0.0",
++            controllers = listOf(ControllerDefinition()),
++            resources = listOf(ResourceDefinition("Asia", listOf("./resource"))),
++            tasks = listOf(
++                TaskDefinition(
++                    name = "Daily",
++                    entry = "StartUp",
++                    label = "Daily",
++                    description = null,
++                    groups = emptyList(),
++                    optionNames = emptyList(),
++                    pipelineOverride = JsonObject(emptyMap()),
++                    controllers = emptyList(),
++                    resources = emptyList(),
++                    defaultCheck = true,
++                ),
++            ),
++            groups = listOf(TaskGroupDefinition(name = "ungrouped", isUngrouped = true)),
++            options = emptyMap(),
++            templates = emptyList(),
++        )
++        val projectRepo = FakeProjectRepository(ProjectState.Ready(definition, emptyList()))
++
++        val cfgId = RunConfigurationId("default")
++        val configStore = InMemoryUserConfigurationStore(
++            UserConfiguration(
++                initialized = true,
++                activeConfigurationId = cfgId,
++                activeControllerName = "Android",
++                activeResourceName = "Asia",
++                configurations = listOf(
++                    RunConfiguration(
++                        id = cfgId,
++                        name = "Default",
++                        tasks = listOf(ConfiguredTask(taskName = "Daily", instanceId = "t1", enabled = true)),
++                    ),
++                ),
++            ),
++        )
++
++        val journal = mockk<RunJournal>(relaxed = true)
++        return RunLauncher(
++            projectRepository = projectRepo,
++            configurationStore = configStore,
++            runnerPort = runnerPort,
++            prechecks = emptyList(),
++            hooks = emptyList(),
++            runMode = { RunMode.BACKGROUND },
++            scope = scope.backgroundScope,
++            journal = journal,
++            renderText = { "msg" },
++        )
++    }
++
++    private fun buildEngine(
++        scope: TestScope,
++        port: FakeDisplayPort,
++        runnerPort: FakeRunnerPort,
++        launcher: RunLauncher,
++    ): ClickerEngine = ClickerEngine(
++        displayPort = port,
++        runnerPort = runnerPort,
++        executionGate = ClickerExecutionGate { onPreempt -> launcher.tryAcquireExternalExecution(onPreempt) },
++        scope = scope.backgroundScope,
++        inputDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
++        planner = ClickerStepPlanner(Random(1234)),
++        clockNanos = { scope.testScheduler.currentTime * 1_000_000L },
++        delayFn = { ms -> delay(ms) },
++    )
++
++    @Test
++    fun selectPointDoesNotClickAndRestartKeepsIntervalIndependentOfRadius() = runTest(UnconfinedTestDispatcher()) {
++        val port = FakeDisplayPort()
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val engine = buildEngine(this, port, runner, launcher)
++
++        engine.onEnterPage()
++        advanceUntilIdle()
++        assertNotNull(
++            "expected snapshot, got status=${engine.state.value.status}, refreshing=${engine.state.value.isRefreshing}",
++            engine.state.value.snapshot,
++        )
++        assertFalse(engine.state.value.canStart) // 无有效点禁止启动
++
++        engine.selectPoint(ClickerPoint(400, 300))
++        engine.selectPoint(ClickerPoint(500, 350))
++        assertEquals(ClickerPoint(500, 350), engine.state.value.selectedPoint)
++        assertTrue("selecting point must not dispatch touch", port.events.isEmpty())
++
++        assertEquals(8, engine.state.value.radiusAt1080)
++        for (invalid in listOf("", "-1", "1.5", "51", "999999999999")) {
++            engine.updateRadiusText(invalid)
++            assertFalse(engine.state.value.canStart)
++            assertFalse(engine.start())
++        }
++        assertTrue(port.events.isEmpty())
++
++        engine.updateIntervalText("200")
++        for (radius in listOf("0", "50")) {
++            engine.updateRadiusText(radius)
++            port.events.clear()
++            assertTrue(engine.start())
++            assertFalse(engine.start())
++            advanceTimeBy(199)
++            assertEquals(2, port.events.size)
++            val first = engine.state.value.pulse
++            assertEquals(ClickerPoint(port.events[0].x, port.events[0].y), first?.point)
++            advanceTimeBy(1)
++            runCurrent()
++            assertEquals(3, port.events.size)
++            advanceTimeBy(21)
++            val second = engine.state.value.pulse
++            assertTrue(first !== second)
++            assertEquals(ClickerPoint(port.events[2].x, port.events[2].y), second?.point)
++            engine.stopAndJoin()
++            assertNull(engine.state.value.pulse)
++            advanceTimeBy(500)
++            assertEquals(4, port.events.size)
++            if (radius == "0") assertTrue(port.events.all { it.x == 500 && it.y == 350 })
++        }
++    }
++
++    @Test
++    fun stopDuringPress_liftsOriginalTargetAndReleasesLease() = runTest(UnconfinedTestDispatcher()) {
++        val port = FakeDisplayPort()
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val engine = buildEngine(this, port, runner, launcher)
++
++        engine.refreshDisplay()
++        advanceUntilIdle()
++        engine.selectPoint(ClickerPoint(800, 450))
++        engine.updateIntervalText("500")
++        engine.updateRadiusText("0")
++
++        assertTrue(engine.start())
++        engine.updateRadiusText("50")
++        assertEquals(0, engine.state.value.radiusAt1080)
++        // 推进 10ms，正处于 20ms 按压期间
++        advanceTimeBy(10L)
++        runCurrent()
++        assertEquals(1, port.events.size)
++        assertEquals("DOWN", port.events[0].type)
++        val pressed = port.events[0]
++        assertEquals(800, pressed.x)
++        assertEquals(450, pressed.y)
++
++        // 按下期间停止：必须对原按下坐标补发 1 次 UP，不能发新 DOWN，并释放互斥占用
++        engine.stopAndJoin()
++        assertFalse(engine.state.value.isRunning)
++        assertFalse(launcher.isExternalBusy.value)
++        assertEquals(2, port.events.size)
++        assertEquals(TouchEvent("UP", pressed.displayId, pressed.x, pressed.y, pressed.contact), port.events[1])
++
++        // 退出后普通任务立即可用
++        val launchResult = launcher.launch(RunTrigger.Manual)
++        assertEquals(RunLaunchResult.Started, launchResult)
++        runner.finishTask()
++        advanceUntilIdle()
++    }
++
++    @Test
++    fun displayRemovedDuringLongIntervalReleasesTaskGate() = runTest(UnconfinedTestDispatcher()) {
++        val port = FakeDisplayPort()
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val engine = buildEngine(this, port, runner, launcher)
++        engine.onEnterPage()
++        engine.selectPoint(ClickerPoint(500, 300))
++        engine.updateIntervalText("86400000")
++        assertTrue(engine.start())
++        advanceTimeBy(100)
++        port.activeDisplay = null
++        advanceTimeBy(2_100)
++        assertEquals(listOf("DOWN", "UP"), port.events.map { it.type })
++        assertEquals(ClickerStatus.STOPPED_BY_DISPLAY_LOST, engine.state.value.status)
++        assertFalse(engine.state.value.isRunning)
++        assertNull(engine.state.value.selectedPoint)
++        assertEquals(RunLaunchResult.Started, launcher.launch(RunTrigger.Manual))
++        runner.finishTask()
++    }
++
++    @Test
++    fun slowClickDoesNotCatchUpOrBurst() = runTest(UnconfinedTestDispatcher()) {
++        val port = FakeDisplayPort()
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        var nowMs = 0L
++        val engine = ClickerEngine(
++            displayPort = port,
++            runnerPort = runner,
++            executionGate = ClickerExecutionGate { onPreempt -> launcher.tryAcquireExternalExecution(onPreempt) },
++            scope = backgroundScope,
++            inputDispatcher = UnconfinedTestDispatcher(testScheduler),
++            planner = ClickerStepPlanner(Random(7)),
++            clockNanos = { nowMs * 1_000_000L },
++            delayFn = { ms ->
++                nowMs += ms
++                delay(ms)
++            },
++        )
++        engine.refreshDisplay()
++        advanceUntilIdle()
++        engine.selectPoint(ClickerPoint(200, 200))
++        engine.updateIntervalText("100")
++        // 模拟第一次点击耗时超过 100ms
++        val downTimes = mutableListOf<Long>()
++        port.downResultProvider = { _, _, _, _, _ ->
++            downTimes += nowMs
++            nowMs += 250L
++            ClickerTouchDownResult.DELIVERED
++        }
++
++        assertTrue(engine.start())
++        advanceTimeBy(30L)
++        engine.stopAndJoin()
++        assertEquals(2, downTimes.size)
++        assertEquals(0L, downTimes[0])
++        // 慢时不追赶、不堆积：第 2 次在 250 + 20 = 270ms 直接执行，没有额外补点
++        assertEquals(270L, downTimes[1])
++    }
++
++    @Test
++    fun refreshRace_dropsStaleAsyncQueryAndClearsOldPoint() = runTest(UnconfinedTestDispatcher()) {
++        val port = FakeDisplayPort()
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val engine = buildEngine(this, port, runner, launcher)
++
++        val firstDisplay = port.activeDisplay!!
++        val secondDisplay = ActiveVirtualDisplayInfo(displayId = 9, width = 1280, height = 720, sessionPid = 101, generation = 1, service = FakePrivilegedService())
++        val firstGate = CompletableDeferred<ActiveVirtualDisplayInfo?>()
++        val secondGate = CompletableDeferred<ActiveVirtualDisplayInfo?>()
++        var callIndex = 0
++        port.queryHandler = {
++            callIndex++
++            if (callIndex == 1) firstGate.await() else secondGate.await()
++        }
++
++        engine.refreshDisplay()
++        runCurrent()
++        // 第二次刷新抢先完成
++        port.resolutionPreset.value = ResolutionPreset("720P", DisplayResolution(1280, 720), 240)
++        port.activeDisplay = secondDisplay
++        engine.refreshDisplay()
++        runCurrent()
++        secondGate.complete(secondDisplay)
++        advanceUntilIdle()
++        assertEquals(9, engine.state.value.snapshot?.display?.displayId)
++
++        // 第一次慢刷新晚回来：必须被拦截，不得覆盖新快照
++        firstGate.complete(firstDisplay)
++        advanceUntilIdle()
++        assertEquals(9, engine.state.value.snapshot?.display?.displayId)
++
++        // 选中点后再次刷新：立即清除旧点
++        engine.selectPoint(ClickerPoint(100, 100))
++        assertNotNull(engine.state.value.selectedPoint)
++        port.queryHandler = { port.activeDisplay }
++        engine.refreshDisplay()
++        assertNull(engine.state.value.selectedPoint)
++        advanceUntilIdle()
++        assertNull(engine.state.value.selectedPoint)
++        assertEquals(9, engine.state.value.snapshot?.display?.displayId)
++    }
++
++    @Test
++    fun disconnectAndDisplayFailureAndLeavePage_stopAndInvalidate() = runTest(UnconfinedTestDispatcher()) {
++        val port = FakeDisplayPort()
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val engine = buildEngine(this, port, runner, launcher)
++
++        engine.refreshDisplay()
++        advanceUntilIdle()
++        engine.selectPoint(ClickerPoint(300, 300))
++
++        // 1. 断连立即停机作废
++        assertTrue(engine.start())
++        runCurrent()
++        port.serviceState.value = PrivilegedServiceState.Died
++        advanceUntilIdle()
++        assertFalse(engine.state.value.isRunning)
++        assertNull(engine.state.value.snapshot)
++        assertNull(engine.state.value.selectedPoint)
++        assertEquals(ClickerStatus.SERVICE_DISCONNECTED, engine.state.value.status)
++
++        // 2. 重连刷新后，若触控返回 FAILED（虚拟屏销毁/重建/尺寸变更），立即停机作废且不重试
++        port.serviceState.value = PrivilegedServiceState.Connected
++        engine.refreshDisplay()
++        advanceUntilIdle()
++        engine.selectPoint(ClickerPoint(300, 300))
++        port.events.clear()
++        port.downResultProvider = { _, _, _, _, _ -> ClickerTouchDownResult.FAILED }
++        assertTrue(engine.start())
++        advanceUntilIdle()
++        assertFalse(engine.state.value.isRunning)
++        assertNull(engine.state.value.snapshot)
++        assertEquals(ClickerStatus.STOPPED_BY_DISPLAY_LOST, engine.state.value.status)
++        assertTrue(port.events.isEmpty())
++
++        // 3. 离页主动停止，不出现后台失控点击
++        port.downResultProvider = { _, _, _, _, _ -> ClickerTouchDownResult.DELIVERED }
++        engine.refreshDisplay()
++        advanceUntilIdle()
++        engine.selectPoint(ClickerPoint(300, 300))
++        assertTrue(engine.start())
++        runCurrent()
++        engine.onLeavePage()
++        advanceUntilIdle()
++        assertFalse(engine.state.value.isRunning)
++        assertFalse(launcher.isExternalBusy.value)
++    }
++
++    @Test
++    fun bidirectionalMutexWithRunLauncher_coversRejectQueuePreemptAndTaskRunning() = runTest(UnconfinedTestDispatcher()) {
++        val port = FakeDisplayPort()
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val engine = buildEngine(this, port, runner, launcher)
++
++        engine.refreshDisplay()
++        advanceUntilIdle()
++        engine.selectPoint(ClickerPoint(600, 400))
++
++        // 1. 连点器运行中 -> 手动/悬浮窗任务（Reject）按现有 Busy 语义被拒，不中断连点器
++        assertTrue(engine.start())
++        runCurrent()
++        val manualRes = launcher.launch(RunTrigger.Manual, whenBusy = WhenBusy.Reject)
++        assertTrue(manualRes is RunLaunchResult.Blocked && manualRes.source == BlockSource.Busy)
++        val overlayRes = launcher.launch(RunTrigger.Overlay, whenBusy = WhenBusy.Reject)
++        assertTrue(overlayRes is RunLaunchResult.Blocked && overlayRes.source == BlockSource.Busy)
++        assertTrue(engine.state.value.isRunning)
++
++        // 2. 定时任务排队（Queue）-> 等待连点器停止后自动接管启动，不吞预约
++        val queuedTask = async {
++            launcher.launch(
++                trigger = RunTrigger.Schedule(strategyId = "s1"),
++                whenBusy = WhenBusy.Queue(maxWaitMs = 5_000L),
++            )
++        }
++        advanceTimeBy(100L)
++        assertFalse(queuedTask.isCompleted)
++        engine.stopAndJoin()
++        advanceUntilIdle()
++        assertEquals(RunLaunchResult.Started, queuedTask.await())
++
++        // 3. 普通任务运行中 -> 连点器启动被拒，不中断当前任务
++        assertFalse(engine.start())
++        assertEquals(RunnerPhase.Running, runner.state.value.phase)
++        runner.finishTask()
++        advanceUntilIdle()
++
++        assertNull(engine.state.value.snapshot)
++        engine.refreshDisplay()
++        engine.selectPoint(ClickerPoint(600, 400))
++        // 4. 连点器运行中 -> 定时任务抢占（Preempt）优雅停止连点器并启动任务
++        assertTrue(engine.start())
++        runCurrent()
++        val preemptRes = launcher.launch(
++            trigger = RunTrigger.Schedule(strategyId = "s2"),
++            whenBusy = WhenBusy.Preempt,
++        )
++        advanceUntilIdle()
++        assertEquals(RunLaunchResult.Started, preemptRes)
++        assertFalse(engine.state.value.isRunning)
++        runner.finishTask()
++        advanceUntilIdle()
++    }
++
++    @Test
++    fun cancelledUpFailureOrExceptionInvalidatesBeforeReuse() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        for (throws in listOf(false, true)) {
++            val port = FakeDisplayPort()
++            val engine = buildEngine(this, port, runner, launcher)
++            engine.onEnterPage()
++            engine.selectPoint(ClickerPoint(20, 30))
++            var busyDuringUp = false
++            port.upResult = {
++                busyDuringUp = launcher.isExternalBusy.value
++                if (throws) error("binder died")
++                false
++            }
++            assertTrue(engine.start())
++            engine.stopAndJoin()
++            assertTrue(busyDuringUp)
++            assertEquals(listOf("DOWN", "UP"), port.events.map { it.type })
++            assertEquals(ClickerStatus.STOPPED_BY_TOUCH_FAILED, engine.state.value.status)
++            assertNull(engine.state.value.snapshot)
++            assertNull(engine.state.value.selectedPoint)
++            assertFalse(engine.start())
++            assertEquals(RunLaunchResult.Started, launcher.launch(RunTrigger.Manual))
++            runner.finishTask()
++            advanceUntilIdle()
++        }
++    }
++
++    @Test
++    fun leaveAndResumeOnceDiscardLateQueryAndTaskPoint() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val port = FakeDisplayPort()
++        val engine = buildEngine(this, port, runner, buildRunLauncher(this, runner))
++        var queries = 0
++        val late = CompletableDeferred<ActiveVirtualDisplayInfo?>()
++        val lateDisplay = port.activeDisplay!!.copy(generation = 2)
++        val freshDisplay = port.activeDisplay!!.copy(generation = 3)
++        port.queryHandler = {
++            when (++queries) {
++                2 -> kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { late.await() }
++                3 -> freshDisplay
++                else -> port.activeDisplay
++            }
++        }
++        engine.onEnterPage()
++        engine.selectPoint(ClickerPoint(2, 2))
++        engine.onLeavePage()
++        assertNull(engine.state.value.snapshot)
++        assertNull(engine.state.value.selectedPoint)
++        engine.onEnterPage()
++        engine.onLeavePage()
++        port.activeDisplay = freshDisplay
++        engine.onEnterPage()
++        engine.onEnterPage()
++        late.complete(lateDisplay)
++        runCurrent()
++        assertEquals(3, queries)
++        assertEquals(3L, engine.state.value.snapshot!!.display.generation)
++        assertFalse(engine.start())
++        engine.selectPoint(ClickerPoint(2, 2))
++        runner.state.value = RunnerState(phase = RunnerPhase.Running)
++        runner.finishTask()
++        assertNull(engine.state.value.snapshot)
++        assertFalse(engine.start())
++        assertTrue(port.events.isEmpty())
++    }
++
++    @Test
++    fun sessionChangesDuringQueryOrBeforeStartRejectSameDisplayId() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val port = FakeDisplayPort()
++        val engine = buildEngine(this, port, runner, buildRunLauncher(this, runner))
++        port.queryHandler = {
++            val captured = port.activeDisplay!!
++            port.activeDisplay = captured.copy(sessionPid = 102)
++            captured
++        }
++        engine.onEnterPage()
++        assertNull(engine.state.value.snapshot)
++        port.queryHandler = { port.activeDisplay }
++        engine.refreshDisplay()
++        engine.selectPoint(ClickerPoint(2, 2))
++        port.activeDisplay = port.activeDisplay!!.copy(sessionPid = 103)
++        engine.start()
++        runCurrent()
++        assertTrue(port.events.isEmpty())
++        assertNull(engine.state.value.snapshot)
++    }
++
++    @Test
++    fun slowDownReturnsAfterStopReleasesOnceOffCallerThread() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val port = FakeDisplayPort()
++        val caller = Thread.currentThread()
++        val entered = java.util.concurrent.CountDownLatch(1)
++        val resume = java.util.concurrent.CountDownLatch(1)
++        var downThread: Thread? = null
++        var upThread: Thread? = null
++        port.downResultProvider = { _, _, _, _, _ ->
++            downThread = Thread.currentThread()
++            entered.countDown()
++            resume.await(2, java.util.concurrent.TimeUnit.SECONDS)
++            ClickerTouchDownResult.DELIVERED
++        }
++        port.upResult = { upThread = Thread.currentThread(); true }
++        val engine = ClickerEngine(port, runner, ClickerExecutionGate { launcher.tryAcquireExternalExecution(it) }, backgroundScope)
++        engine.onEnterPage()
++        engine.selectPoint(ClickerPoint(2, 2))
++        assertTrue(engine.start())
++        assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS))
++        engine.stop()
++        assertTrue(launcher.isExternalBusy.value)
++        assertFalse(engine.start())
++        resume.countDown()
++        engine.stopAndJoin()
++        assertTrue(downThread !== caller && upThread !== caller)
++        assertEquals(listOf("DOWN", "UP"), port.events.map { it.type })
++        assertFalse(launcher.isExternalBusy.value)
++    }
++
++    @Test
++    fun replacementBinderSamePidNeverReceivesOldTouchOrCleanup() {
++        class RecordingService : FakePrivilegedService() {
++            val events = mutableListOf<String>()
++            override fun injectVirtualDisplayTouchDown(
++                expectedDisplayId: Int, pid: Int, generation: Long, expectedWidth: Int, expectedHeight: Int,
++                x: Int, y: Int, contact: Int,
++            ): Int {
++                events += "DOWN:$expectedDisplayId:$pid:$generation"
++                return 0
++            }
++
++            override fun injectVirtualDisplayTouchUp(
++                expectedDisplayId: Int, pid: Int, generation: Long, x: Int, y: Int, contact: Int,
++            ): Boolean {
++                events += "UP:$expectedDisplayId:$pid:$generation"
++                return true
++            }
++        }
++        val original = RecordingService()
++        val replacement = RecordingService()
++        val services = FakePrivilegedServicePort(original)
++        val settings = mockk<com.aliothmoon.maafw.settings.AppSettingsGateway>()
++        every { settings.runMode } returns MutableStateFlow(RunMode.BACKGROUND)
++        every { settings.resolutionPreset } returns FakeDisplayPort().resolutionPreset
++        val port = RemoteClickerDisplayPort(services, settings)
++        val target = ActiveVirtualDisplayInfo(7, 1920, 1080, 101, 12, original)
++        assertEquals(ClickerTouchDownResult.DELIVERED, port.touchDown(target, 1, 2, 0))
++        services.service = replacement
++        assertTrue(port.touchUp(target, 1, 2, 0))
++        assertFalse(port.isCurrent(target))
++        assertEquals(ClickerTouchDownResult.FAILED, port.touchDown(target, 1, 2, 0))
++        assertEquals(listOf("DOWN:7:101:12", "UP:7:101:12"), original.events)
++        assertTrue(replacement.events.isEmpty())
++    }
++
++    @Test
++    fun samePidRebuildDuringHoldStopsBeforeNextDown() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val port = FakeDisplayPort()
++        val engine = buildEngine(this, port, runner, buildRunLauncher(this, runner))
++        engine.onEnterPage()
++        engine.selectPoint(ClickerPoint(20, 30))
++        assertTrue(engine.start())
++        port.activeDisplay = port.activeDisplay!!.copy(generation = 2)
++        advanceTimeBy(1_000)
++        assertEquals(listOf("DOWN", "UP"), port.events.map { it.type })
++        assertNull(engine.state.value.snapshot)
++        assertFalse(engine.state.value.isRunning)
++    }
++
++    @Test
++    fun stopBeforeWorkerStartsReleasesLeaseWithoutInput() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val port = FakeDisplayPort()
++        val engine = ClickerEngine(
++            port, runner, ClickerExecutionGate { launcher.tryAcquireExternalExecution(it) }, backgroundScope,
++            inputDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler),
++        )
++        engine.onEnterPage()
++        engine.selectPoint(ClickerPoint(20, 30))
++        repeat(2) {
++            assertTrue(engine.start())
++            engine.stopAndJoin()
++            assertFalse(launcher.isExternalBusy.value)
++            assertFalse(engine.state.value.isRunning)
++        }
++        assertTrue(port.events.isEmpty())
++    }
++
++    @Test
++    fun overrunStopAtUpDoesNotDispatchAnotherDown() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val port = FakeDisplayPort()
++        var nanos = 0L
++        val engine = ClickerEngine(
++            port, runner, ClickerExecutionGate { launcher.tryAcquireExternalExecution(it) }, backgroundScope,
++            inputDispatcher = UnconfinedTestDispatcher(testScheduler),
++            clockNanos = { nanos },
++        )
++        port.upResult = {
++            nanos += 1_000_000_000L
++            engine.stop()
++            true
++        }
++        engine.onEnterPage()
++        engine.selectPoint(ClickerPoint(20, 30))
++        assertTrue(engine.start())
++        advanceTimeBy(2_000)
++        assertEquals(listOf("DOWN", "UP"), port.events.map { it.type })
++        assertFalse(launcher.isExternalBusy.value)
++    }
++
++    @Test
++    fun queryFromReplacedServiceIsDiscardedEvenWithIdenticalMetadata() = runBlocking {
++        val services = FakePrivilegedServicePort()
++        val info = """{"displayId":7,"width":1920,"height":1080,"pid":101,"generation":9}"""
++        val replacement = object : FakePrivilegedService() {
++            override fun getActiveVirtualDisplayInfo() = info
++        }
++        val original = object : FakePrivilegedService() {
++            override fun getActiveVirtualDisplayInfo(): String {
++                services.service = replacement
++                return info
++            }
++        }
++        services.service = original
++        val settings = mockk<com.aliothmoon.maafw.settings.AppSettingsGateway>()
++        every { settings.runMode } returns MutableStateFlow(RunMode.BACKGROUND)
++        every { settings.resolutionPreset } returns FakeDisplayPort().resolutionPreset
++        val port = RemoteClickerDisplayPort(services, settings)
++        assertNull(port.queryActiveVirtualDisplay())
++        val target = requireNotNull(port.queryActiveVirtualDisplay())
++        assertTrue(target.service === replacement)
++        assertTrue(port.isCurrent(target))
++    }
++
++    @Test
++    fun liveDisplayBindingPersistsAcrossStartAndStopUntilLeavePage() = runTest(UnconfinedTestDispatcher()) {
++        val runner = FakeRunnerPort()
++        val launcher = buildRunLauncher(this, runner)
++        val port = FakeDisplayPort()
++        val engine = buildEngine(this, port, runner, launcher)
++
++        engine.onEnterPage()
++        advanceUntilIdle()
++        val bound = engine.state.value.snapshot
++        assertNotNull(bound)
++        assertEquals(ClickerStatus.READY, engine.state.value.status)
++
++        engine.selectPoint(ClickerPoint(500, 300))
++        assertTrue(engine.start())
++        runCurrent()
++        assertEquals(bound, engine.state.value.snapshot)
++        assertEquals(ClickerStatus.RUNNING, engine.state.value.status)
++
++        engine.stopAndJoin()
++        assertEquals(bound, engine.state.value.snapshot)
++        assertEquals(ClickerStatus.READY, engine.state.value.status)
++        assertEquals(ClickerPoint(500, 300), engine.state.value.selectedPoint)
++
++        engine.onLeavePage()
++        assertNull(engine.state.value.snapshot)
++        assertNull(engine.state.value.selectedPoint)
++    }
++}
+diff --git a/app/src/test/java/com/aliothmoon/maafw/tools/ClickerMathTest.kt b/app/src/test/java/com/aliothmoon/maafw/tools/ClickerMathTest.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/test/java/com/aliothmoon/maafw/tools/ClickerMathTest.kt
+@@ -0,0 +1,117 @@
++package com.aliothmoon.maafw.tools
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import kotlin.random.Random
++
++class ClickerMathTest {
++
++    @Test
++    fun parseInterval_validAndInvalidInputs() {
++        assertEquals(ParseResult.Valid(500L), ClickerMath.parseIntervalMs("500"))
++        assertEquals(ParseResult.Valid(100L), ClickerMath.parseIntervalMs(" 100 "))
++        assertEquals(ParseResult.Valid(ClickerDefaults.MAX_INTERVAL_MS), ClickerMath.parseIntervalMs("86400000"))
++
++        assertEquals(ParseResult.Invalid(IntervalValidationError.EMPTY), ClickerMath.parseIntervalMs(""))
++        assertEquals(ParseResult.Invalid(IntervalValidationError.EMPTY), ClickerMath.parseIntervalMs("   "))
++        assertEquals(ParseResult.Invalid(IntervalValidationError.NOT_INTEGER), ClickerMath.parseIntervalMs("120.5"))
++        assertEquals(ParseResult.Invalid(IntervalValidationError.NOT_INTEGER), ClickerMath.parseIntervalMs("abc"))
++        assertEquals(ParseResult.Invalid(IntervalValidationError.TOO_SMALL), ClickerMath.parseIntervalMs("-500"))
++        assertEquals(ParseResult.Invalid(IntervalValidationError.TOO_SMALL), ClickerMath.parseIntervalMs("99"))
++        assertEquals(ParseResult.Invalid(IntervalValidationError.TOO_SMALL), ClickerMath.parseIntervalMs("0"))
++        assertEquals(ParseResult.Invalid(IntervalValidationError.TOO_LARGE), ClickerMath.parseIntervalMs("86400001"))
++        assertEquals(
++            ParseResult.Invalid(IntervalValidationError.TOO_LARGE),
++            ClickerMath.parseIntervalMs("999999999999999999999999"),
++        )
++    }
++
++    @Test
++    fun mapCanvasToDisplay_excludesLetterboxAndMapsFourCorners() {
++        // 1920x1080 画面放进 1920x1480 容器：上下各 200px 黑边，scale = 1.0
++        val topBar = ClickerMath.mapCanvasToDisplay(960f, 199.9f, 1920f, 1480f, 1920, 1080)
++        assertNotNull(topBar)
++        assertFalse(topBar!!.inside)
++
++        val bottomBar = ClickerMath.mapCanvasToDisplay(960f, 1280.1f, 1920f, 1480f, 1920, 1080)
++        assertNotNull(bottomBar)
++        assertFalse(bottomBar!!.inside)
++
++        val topLeft = ClickerMath.mapCanvasToDisplay(0f, 200f, 1920f, 1480f, 1920, 1080)!!
++        assertTrue(topLeft.inside)
++        assertEquals(ClickerPoint(0, 0), topLeft.point)
++
++        val topRight = ClickerMath.mapCanvasToDisplay(1919.5f, 200f, 1920f, 1480f, 1920, 1080)!!
++        assertTrue(topRight.inside)
++        assertEquals(ClickerPoint(1919, 0), topRight.point)
++
++        val bottomLeft = ClickerMath.mapCanvasToDisplay(0f, 1279.5f, 1920f, 1480f, 1920, 1080)!!
++        assertTrue(bottomLeft.inside)
++        assertEquals(ClickerPoint(0, 1079), bottomLeft.point)
++
++        val bottomRight = ClickerMath.mapCanvasToDisplay(1919.5f, 1279.5f, 1920f, 1480f, 1920, 1080)!!
++        assertTrue(bottomRight.inside)
++        assertEquals(ClickerPoint(1919, 1079), bottomRight.point)
++
++        // 左右黑边：1280x720 放进 1600x720，左右各 160px 黑边
++        val leftBar = ClickerMath.mapCanvasToDisplay(159f, 360f, 1600f, 720f, 1280, 720)!!
++        assertFalse(leftBar.inside)
++        val rightBar = ClickerMath.mapCanvasToDisplay(1440.1f, 360f, 1600f, 720f, 1280, 720)!!
++        assertFalse(rightBar.inside)
++        val center = ClickerMath.mapCanvasToDisplay(800f, 360f, 1600f, 720f, 1280, 720)!!
++        assertTrue(center.inside)
++        assertEquals(ClickerPoint(640, 360), center.point)
++    }
++
++    @Test
++    fun offsetPlanner_roundingDiagonalCannotEscapePreview() {
++        // Box-Muller: sigma = 3.2, u1 = exp(-(5.6 / 3.2)^2), angle = π/4.
++        val random = object : Random() {
++            private val draws = listOf(kotlin.math.exp(-3.0625), 0.125, 0.5).iterator()
++            override fun nextDouble() = draws.next()
++            override fun nextBits(bitCount: Int) = 0
++        }
++        val step = ClickerStepPlanner(random).nextStep(ClickerPoint(960, 540), 1920, 1080)
++        val dx = step.x - 960
++        val dy = step.y - 540
++        assertTrue("rounded offset ($dx, $dy) exceeds 8 px", dx * dx + dy * dy <= 64)
++        assertEquals(ClickerPoint(5, 5), ClickerPoint(dx, dy))
++    }
++
++    @Test
++    fun customRadius_scalesAndChangesSpread() {
++        assertEquals(25.0, ClickerMath.offsetRadiusPx(540, 960, 50), 1e-6)
++        val planner = ClickerStepPlanner(Random(42))
++        val center = ClickerPoint(500, 400)
++        val fixed = planner.nextStep(center, 1920, 1080, 0)
++        assertEquals(center, ClickerPoint(fixed.x, fixed.y))
++        assertTrue((1..100).any {
++            val step = planner.nextStep(center, 1920, 1080, 50)
++            kotlin.math.abs(step.x - center.x) > 8
++        })
++    }
++
++    @Test
++    fun offsetPlanner_staysInsideDisplayAndPreviewAtCenterEdgesAndCorners() {
++        val planner = ClickerStepPlanner(Random(42))
++        for ((width, height) in listOf(1920 to 1080, 1280 to 720)) {
++            val radius = ClickerMath.offsetRadiusPx(width, height, 50)
++            for (x in listOf(0, width / 2, width - 1)) {
++                for (y in listOf(0, height / 2, height - 1)) {
++                    val point = ClickerPoint(x, y)
++                    repeat(500) {
++                        val step = planner.nextStep(point, width, height, 50)
++                        assertTrue(step.x in 0 until width && step.y in 0 until height)
++                        val dx = step.x - x
++                        val dy = step.y - y
++                        assertTrue("$point offset ($dx, $dy) exceeds $radius px", dx * dx + dy * dy <= radius * radius)
++                    }
++                }
++            }
++        }
++    }
++
++}

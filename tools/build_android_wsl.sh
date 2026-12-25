@@ -91,6 +91,10 @@ sync_inputs
 python3 "$root/tools/check_android_profile.py" --profile "$PI_PROFILE"
 cd "$host"
 printf 'build.releaseAbi=%s\n' "$abi" > local.properties
+# Use the same clicker sources as CI and restore the clean cache even on build failure.
+cp "$root/Android/clicker.patch" "$work/input/Android/clicker.patch"
+git apply "$work/input/Android/clicker.patch"
+trap 'git apply --reverse "$work/input/Android/clicker.patch"' EXIT
 start=$SECONDS
 bash gradlew --offline --no-daemon --max-workers=4 --console=plain \
     :app:packPiArchive :app:assembleRelease
@@ -98,7 +102,7 @@ echo "Gradle: $((SECONDS-start))s"
 apk=app/build/outputs/apk/release/app-release-unsigned.apk
 zipalign -c -P 16 4 "$apk"
 badging=$(aapt dump badging "$apk")
-grep -F "package: name='com.aliothmoon.maafw.e7mv2' versionCode='543' versionName='0.1.0'" <<< "$badging"
+grep -F "package: name='com.aliothmoon.maafw.e7m' versionCode='543' versionName='0.1.0'" <<< "$badging"
 grep -Fx "native-code: 'arm64-v8a'" <<< "$badging"
 if grep -q '^application-debuggable' <<< "$badging"; then die "Debug APK"; fi
 python3 -B "$root/tools/verify_android_release.py" "$apk" "$work/input" "$host"

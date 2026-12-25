@@ -1,6 +1,7 @@
 """Apply E7M changes to a clean MaaFwApp checkout and print the APK version code."""
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,6 +27,8 @@ def replace(path: Path, old: str, new: str) -> None:
 
 
 def prepare(host: Path) -> None:
+    patch = Path(__file__).resolve().parents[1] / "Android/clicker.patch"
+    subprocess.run(["git", "apply", str(patch)], cwd=host, check=True)
     app = host / "app/src/main/java/com/aliothmoon/maafw"
     gradle = host / "build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle"
     replace(app / "constant/MiscConstants.kt", 'const val UA = "MaaFwApp"', 'const val UA = "e7m_android"')
