@@ -146,18 +146,29 @@ func (s *memory) check(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa.Rect,
 		return b, true
 	case "ForgeSaleDue":
 		stamp := ink(img, 838, 613, 128, 29, 115)
-		if s.StockMask != stamp || s.Capacity == 0 {
+		cached := s.StockMask == stamp && s.Capacity != 0
+		if !cached {
 			s.Stock, s.Capacity = fraction(text("ForgeStock"))
 			s.StockMask = stamp
 		}
 		// 刚检查过突破条件时先复核首页升级提示，避免少量补产反复打断突破。满箱走独立入口。
-		return b, !s.Verified && s.due(s.Stock, s.Capacity)
-	case "ForgeBoxDue":
+		hit := !s.Verified && s.due(s.Stock, s.Capacity)
+		if !cached || hit {
+			log.Debug().Int64("task_id", a.TaskID).Str("component", a.CustomRecognitionName).
+				Int("stock", s.Stock).Int("capacity", s.Capacity).Int("threshold", s.Count).
+				Bool("cached", cached).Bool("verified", s.Verified).Bool("matched", hit).Msg("首页库存出售判断")
+		}
+		return b, hit
+	case "ForgeBoxDue", "ForgeBelowThreshold":
 		x, y := fraction(text("ForgeBoxCount"))
-		return b, s.due(x, y)
-	case "ForgeBelowThreshold":
-		x, y := fraction(text("ForgeBoxCount"))
-		if y == 0 || s.due(x, y) {
+		due := s.due(x, y)
+		log.Debug().Int64("task_id", a.TaskID).Str("component", a.CustomRecognitionName).
+			Int("stock", x).Int("capacity", y).Int("threshold", s.Count).Bool("valid", y > 0).
+			Bool("due", due).Msg("保管箱库存复核")
+		if a.CustomRecognitionName == "ForgeBoxDue" {
+			return b, due
+		}
+		if y == 0 || due {
 			return b, false
 		}
 		// 银币浮字可能遮住首页数字。以保管箱实数为准，等待库存字形变化后再读。
