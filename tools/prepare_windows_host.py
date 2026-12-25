@@ -1,0 +1,127 @@
+"""Adapt the pinned MFAAvalonia source checkout before publishing the Windows bundle."""
+
+from pathlib import Path
+from sys import argv
+
+
+def replace(source: str, old: str, new: str, count: int = 1) -> str:
+    if source.count(old) != count:
+        raise ValueError(f"Unexpected MFAAvalonia source for {old!r}")
+    return source.replace(old, new)
+
+
+def prepare(root: Path) -> None:
+    helper = root / "MFAAvalonia/Helper"
+    urls = helper / "MFAUrls.cs"
+    urls.write_text(
+        replace(
+            urls.read_text(encoding="utf-8"),
+            "https://mirrorchyan.com?rid=MFAAvalonia&source=mfaa-software",
+            "https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_win",
+        ),
+        encoding="utf-8",
+    )
+
+    checker = helper / "VersionChecker.cs"
+    code = replace(checker.read_text(encoding="utf-8"), 'string userAgent = "MFA"', 'string userAgent = "e7m_win"')
+    code = replace(
+        code,
+        'GetDownloadUrlFromMirror("v0.0.0", "MFAAvalonia", CDK()',
+        'GetDownloadUrlFromMirror("v0.0.0", "E7M", CDK()',
+    )
+    # GitHub Releases also carry source archives and an Android APK.
+    code = replace(
+        code,
+        ": orderedAssets.FirstOrDefault(a => a.Url != null);",
+        """: orderedAssets.FirstOrDefault(a =>
+                            a.Url != null
+                            && a.Name?.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) == true
+                            && GetAssetPriority(a.Name, osPlatform, osFamily, cpuArch) > 0);""",
+    )
+    # Preserve E7M v1.3.4's policy (tools/mfaavalonia-build.patch) for every caller, including queued updates.
+    for signature in (
+        "public static async Task CheckForMFAUpdatesAsync(bool isGithub = true)",
+        "public async static Task UpdateMFA(bool isGithub, bool noDialog = false)",
+        "public async static Task UpdateMaaFw()",
+    ):
+        start = code.index(signature + "\n    {")
+        end = code.index("\n    }", start) + len("\n    }")
+        code = replace(
+            code,
+            code[start:end],
+            signature.replace("async ", "")
+            + """
+    {
+        LoggerHelper.Info("请使用 E7M 整包资源更新。");
+        return Task.CompletedTask;
+    }""",
+        )
+    checker.write_text(code, encoding="utf-8")
+
+    # GlobalConfigPath is the parent of ConfigDirectory. Keep both legacy schedules and profiles untouched.
+    paths = helper / "AppPaths.cs"
+    paths.write_text(
+        replace(
+            paths.read_text(encoding="utf-8"),
+            'Path.Combine(InstallRoot, "config")',
+            'Path.Combine(InstallRoot, "E7M-v2", "config")',
+            count=3,
+        ),
+        encoding="utf-8",
+    )
+    config = root / "MFAAvalonia/Configuration/ConfigurationManager.cs"
+    code = replace(
+        config.read_text(encoding="utf-8"),
+        "var initial = new Dictionary<string, object>();",
+        """var initial = new Dictionary<string, object>();
+            var legacy = Path.Combine(AppPaths.InstallRoot, "config", "config.json");
+            if (File.Exists(legacy))
+            {
+                var old = JsonHelper.LoadJson<Dictionary<string, object>?>(legacy, null);
+                if (old != null)
+                {
+                    foreach (var key in new[] { ConfigurationKeys.CurrentLanguage, ConfigurationKeys.BaseTheme,
+                                 ConfigurationKeys.DownloadCDK })
+                        if (old.TryGetValue(key, out var text) && text is string)
+                            initial[key] = text;
+                    if (old.TryGetValue(ConfigurationKeys.DownloadSourceIndex, out var source)
+                        && int.TryParse(source?.ToString(), out var index) && index is 0 or 1)
+                        initial[ConfigurationKeys.DownloadSourceIndex] = index;
+                }
+            }""",
+    )
+    config.write_text(code, encoding="utf-8")
+
+    # A legacy opt-out must survive both early telemetry initialization and later settings changes.
+    telemetry = helper / "TelemetryService.cs"
+    telemetry.write_text(
+        replace(
+            telemetry.read_text(encoding="utf-8"),
+            'var path = Path.Combine(dataRoot, "appsettings.json");',
+            """var path = AppPaths.GlobalConfigPath;
+            if (!File.Exists(path)) path = Path.Combine(dataRoot, "appsettings.json");""",
+        ),
+        encoding="utf-8",
+    )
+    settings = root / "MFAAvalonia/Configuration/GlobalConfiguration.cs"
+    settings.write_text(
+        replace(
+            settings.read_text(encoding="utf-8"),
+            'File.WriteAllText(configPath, "{}");',
+            """var oldPath = Path.Combine(AppPaths.InstallRoot, "appsettings.json");
+                var initial = new Dictionary<string, string>();
+                if (File.Exists(oldPath))
+                {
+                    var old = JsonHelper.LoadJson<Dictionary<string, string>?>(oldPath, null);
+                    if (old?.TryGetValue(ConfigurationKeys.HelpImproveSoftware, out var value) == true
+                        && bool.TryParse(value, out var enabled))
+                        initial[ConfigurationKeys.HelpImproveSoftware] = enabled.ToString();
+                }
+                File.WriteAllText(configPath, JsonSerializer.Serialize(initial));""",
+        ),
+        encoding="utf-8",
+    )
+
+
+if __name__ == "__main__":
+    prepare(Path(argv[1]))

@@ -1,0 +1,79 @@
+"""Apply E7M changes to a clean MaaFwApp checkout and print the APK version code."""
+
+import re
+import sys
+from pathlib import Path
+
+
+def version_code(tag: str) -> int:
+    # 旧版 v1.3.4 和 v1.3.5-beta.1 均为 1119。按版本排序，避免由宿主提交或重跑次数决定。
+    match = re.fullmatch(
+        r"v([2-9]|1[0-9]|20)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(?:-(alpha|beta|rc)\.([1-9][0-9]{0,2}))?",
+        tag,
+    )
+    if not match:
+        raise ValueError(f"Unsupported Android release version: {tag}")
+    major, minor, patch, stage, serial = match.groups()
+    release = (int(major) * 100 + int(minor)) * 100 + int(patch)
+    return release * 10000 + {"alpha": 0, "beta": 1000, "rc": 2000, None: 9999}[stage] + int(serial or 0)
+
+
+def replace(path: Path, old: str, new: str) -> None:
+    source = path.read_text(encoding="utf-8")
+    if source.count(old) != 1:
+        raise ValueError(f"Unexpected MaaFwApp source in {path}: {old!r}")
+    path.write_text(source.replace(old, new), encoding="utf-8", newline="\n")
+
+
+def prepare(host: Path) -> None:
+    app = host / "app/src/main/java/com/aliothmoon/maafw"
+    gradle = host / "build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle"
+    replace(app / "constant/MiscConstants.kt", 'const val UA = "MaaFwApp"', 'const val UA = "e7m_android"')
+    replace(
+        app / "ui/home/UpdateSection.kt",
+        'MIRRORCHYAN_SITE = "https://mirrorchyan.com/?source=MaaFwApp"',
+        'MIRRORCHYAN_SITE = "https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_android"',
+    )
+
+    # 沿用 E7M v1.3.4 android/maafwapp-build.patch 的版本覆盖和 PI 修订标记。
+    replace(
+        gradle / "AndroidApplicationConventionPlugin.kt",
+        "versionCode = gitVersionCode()",
+        'versionCode = requireNotNull(textSetting("build.versionCode", "BUILD_VERSION_CODE")).toInt()',
+    )
+    installer = app / "project/PiInstaller.kt"
+    replace(
+        installer,
+        "    private val versionCode: Int,",
+        "    versionCode: Int,",
+    )
+    replace(
+        installer,
+        "    private val now: () -> Long = System::currentTimeMillis,\n) {",
+        "    private val now: () -> Long = System::currentTimeMillis,\n"
+        "    piRevision: String? = null,\n) {\n"
+        '    private val installMarker = if (piRevision == null) versionCode.toString() else "$versionCode:$piRevision"',
+    )
+    replace(installer, "trim() == versionCode.toString()", "trim() == installMarker")
+    replace(installer, "marker.writeText(versionCode.toString())", "marker.writeText(installMarker)")
+    replace(
+        app / "di/ProjectModule.kt",
+        "            versionCode = BuildConfig.VERSION_CODE,",
+        "            versionCode = BuildConfig.VERSION_CODE,\n"
+        "            piRevision = java.util.zip.ZipFile(androidContext().applicationInfo.sourceDir).use {\n"
+        '                requireNotNull(it.getEntry("assets/pi.zip")).crc.toString()\n'
+        "            },",
+    )
+
+    # 复用应用设置，保留旧数据原件。独立任务库避免覆盖升级时恢复旧配置和自动排程。
+    replace(app / "constant/DataStoreFile.kt", '"user_configuration.json"', '"e7m_v2_user_configuration.json"')
+    replace(app / "schedule/ScheduleStrategyStore.kt", '"schedule_strategies"', '"e7m_v2_schedule_strategies"')
+    replace(app / "constant/AppFiles.kt", 'PI_DIR = "pi"', 'PI_DIR = "e7m_v2_pi"')
+    for suffix in ("roots", "version", "fingerprint"):
+        replace(installer, f'"pi.{suffix}"', f'"e7m_v2_pi.{suffix}"')
+
+
+if __name__ == "__main__":
+    code = version_code(sys.argv[2])
+    prepare(Path(sys.argv[1]))
+    print(code)

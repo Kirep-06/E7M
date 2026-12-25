@@ -39,5 +39,8 @@ display:
       dpi: 240
 
 app:
-  id: e7mv2
-  label: E7M-v2
+  id: e7m
+  label: E7M
+
+update:
+  mirrorchyanRid: E7M

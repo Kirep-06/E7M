@@ -119,22 +119,41 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test
 
-      - name: Download MFAAvalonia
-        uses: robinraju/release-downloader@v1
+      - name: Checkout MFAAvalonia v2.16.6
+        uses: actions/checkout@v6
         with:
           repository: MaaXYZ/MFAAvalonia
-          fileName: "MFAAvalonia-v2.16.6-win-x64.zip"
-          tag: v2.16.6
-          out-file-path: "mfa"
-          extract: true
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a
+          path: mfa
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Prepare E7M Windows host
+        run: python tools/prepare_windows_host.py mfa
+
+      - name: Archive corresponding Windows host source
+        if: github.ref_type == 'tag'
+        run: tar --exclude=.git -czf windows-host.tar.gz -C mfa .
+
+      - uses: actions/upload-artifact@v6
+        if: github.ref_type == 'tag'
+        with:
+          name: E7M-source-windows
+          path: windows-host.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build MFAAvalonia with E7M updates
+        working-directory: mfa
+        run: dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-x64
 
       - name: Assemble MFAAvalonia and matching agent runtimes
         shell: pwsh
         run: |
-          $hostExe = @(Get-ChildItem mfa -Recurse -File -Filter MFAAvalonia.exe)
-          if ($hostExe.Count -ne 1) { throw "Expected one MFAAvalonia.exe" }
-          Get-ChildItem -LiteralPath $hostExe[0].Directory.FullName -Force |
+          Get-ChildItem -LiteralPath mfa/bin/AnyCPU/Release/win-x64/publish -Force |
             Where-Object { $_.Extension -ne '.zip' } |
             Copy-Item -Destination install -Recurse -Force
           $native = 'install/runtimes/win-x64/native'

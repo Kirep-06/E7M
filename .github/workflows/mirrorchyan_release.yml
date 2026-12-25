@@ -1,0 +1,135 @@
+name: mirrorchyan_release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact published E7M V2 tag
+        required: true
+        type: string
+      mode:
+        description: Full distribution, one platform, or notes only
+        type: choice
+        required: true
+        options: [all, windows, android, notes]
+      confirmed:
+        description: 已核实待补平台在后台没有同版本记录或处理中任务
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      MirrorChyanUploadToken:
+        required: true
+  release:
+    types: [edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e7m-mirror-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+  MODE: ${{ github.event_name == 'release' && 'notes' || inputs.mode || 'all' }}
+  CONFIRMED: ${{ github.event_name == 'push' || inputs.confirmed == true }}
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'Kirep-06/E7M' && github.event.repository.private == false &&
+      (github.event_name != 'release' ||
+       (!github.event.release.draft && !startsWith(github.event.release.tag_name, 'v1.') &&
+        !contains(github.event.release.tag_name, '-alpha.')))
+    runs-on: ubuntu-latest
+    outputs:
+      missing: ${{ steps.plan.outputs.missing }}
+      channel: ${{ steps.plan.outputs.channel }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python .github/scripts/mirrorchyan.py "$MODE"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+  upload:
+    needs: plan
+    if: needs.plan.outputs.missing != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.plan.outputs.missing) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Recheck immediately before upload, including GitHub job reruns
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/scripts/mirrorchyan.py "${{ matrix.platform }}"
+      - name: Use the official uploader with one submission and certificate validation
+        if: steps.check.outputs.missing != '[]'
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/MirrorChyan/uploading-action/65d6a715a242c8c37216347e238b99a4928717f4/python/upload.py -o mirrorchyan_uploading.py
+          sed -i 's/^    retries = 3$/    retries = 1/;s/verify=False/verify=True/g' mirrorchyan_uploading.py
+          grep -qx '    retries = 1' mirrorchyan_uploading.py
+          python -m pip install requests requests-toolbelt
+      - uses: MirrorChyan/uploading-action@65d6a715a242c8c37216347e238b99a4928717f4 # v1
+        if: steps.check.outputs.missing != '[]'
+        with:
+          filetype: latest-release
+          filename: E7M-${{ env.TAG }}-${{ matrix.platform == 'windows' && 'win-x64.zip' || 'android-arm64-v8a.apk' }}
+          tag: ${{ env.TAG }}
+          os: ${{ matrix.platform }}
+          arch: ${{ matrix.platform == 'windows' && 'amd64' || 'arm64' }}
+          channel: ${{ needs.plan.outputs.channel }}
+          mirrorchyan_rid: E7M
+          owner: Kirep-06
+          repo: E7M
+          github_token: ${{ github.token }}
+          upload_token: ${{ secrets.MirrorChyanUploadToken }}
+
+  notes:
+    needs: [plan, upload]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.plan.outputs.mode == 'all' || needs.plan.outputs.mode == 'notes') &&
+      (needs.upload.result == 'success' || needs.plan.outputs.missing == '[]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Confirm both platforms now serve this exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/scripts/mirrorchyan.py notes
+      - name: Enable certificate validation for the official note uploader
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/MirrorChyan/release-note-action/5bf59f3b46948f2cfd10d55996110834c33cdee0/python/upload.py -o mirrorchyan_release_note.py
+          sed -i 's/ssl=False/ssl=True/' mirrorchyan_release_note.py
+          python -m pip install aiohttp
+      - uses: MirrorChyan/release-note-action@5bf59f3b46948f2cfd10d55996110834c33cdee0 # v1
+        with:
+          version_name: ${{ env.TAG }}
+          channel: ${{ needs.plan.outputs.channel }}
+          mirrorchyan_rid: E7M
+          owner: Kirep-06
+          repo: E7M
+          github_token: ${{ github.token }}
+          upload_token: ${{ secrets.MirrorChyanUploadToken }}
