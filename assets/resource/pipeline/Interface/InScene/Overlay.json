@@ -4,9 +4,9 @@
         "any_of": [
             "InNetworkDiamond",
             "InNetworkPrompt",
-            "InEventNotice",
             "InLoginSignIn",
-            "InStarterPack"
+            "InStarterPack",
+            "InPatchDownload"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -115,6 +115,83 @@
         ],
         "template": "SceneManager/ReturnTitle.png",
         "threshold": 0.88,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSceneOverlay": {
+        "desc": "启动超时复核和场景导航共用的前景遮挡",
+        "recognition": "Or",
+        "any_of": [
+            "InStartupOverlay",
+            "InEventNotice",
+            "InBuffEffects",
+            "InFriendshipArrival"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSceneClear": {
+        "desc": "当前未识别到已知场景遮挡，须另行确认目标页面",
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "InSceneOverlay"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBuffEffects": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            180,
+            108,
+            128,
+            48
+        ],
+        "template": "SceneManager/BuffTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InFriendshipArrival": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            474,
+            90,
+            332,
+            56
+        ],
+        "template": "SceneManager/FriendshipTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InPatchDownload": {
+        "desc": "检测到新的补丁，要进行下载吗？仅匹配下载前的两行正文，不含变化的补丁大小。",
+        "recognition": "TemplateMatch",
+        "roi": [
+            520,
+            206,
+            240,
+            102
+        ],
+        "template": "SceneManager/PatchDownloadPrompt.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InNetworkClear": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "__ScenePrivateNetworkVisible"
+        },
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

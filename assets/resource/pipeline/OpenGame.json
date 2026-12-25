@@ -3,8 +3,9 @@
         "desc": "先检查当前界面，再决定是否拉起",
         "next": [
             "OpenGameLoginRequired",
+            "OpenGamePatchDownload",
             "OpenGameInGame",
-            "EnterGame",
+            "OpenGameTitle",
             "OpenGameWaiting",
             "StartUpGame"
         ]
@@ -19,9 +20,17 @@
         "custom_action": "FalseAction"
     },
     "OpenGameInGame": {
-        "recognition": "Or",
-        "any_of": [
-            "InHome"
+        "recognition": "And",
+        "all_of": [
+            "InHome",
+            "InSceneClear"
+        ]
+    },
+    "OpenGameTitle": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InSceneClear"
         ]
     },
     "OpenGameWaiting": {
@@ -29,7 +38,7 @@
         "recognition": "Or",
         "any_of": [
             "InHomeEpisode",
-            "InStartupOverlay"
+            "InSceneOverlay"
         ],
         "next": [
             "StartUpGameWait"
@@ -45,8 +54,9 @@
         "timeout": 90000,
         "next": [
             "OpenGameLoginRequired",
+            "OpenGamePatchDownload",
             "OpenGameInGame",
-            "EnterGame"
+            "OpenGameTitle"
         ],
         "on_error": [
             "OpenGameRecheck"
@@ -83,7 +93,7 @@
         "desc": "已知遮挡不作为卡死依据，超时后停止，不关闭应用",
         "recognition": "And",
         "all_of": [
-            "InStartupOverlay"
+            "InSceneOverlay"
         ],
         "action": "Custom",
         "custom_action": "FalseAction"
@@ -92,10 +102,39 @@
         "desc": "等待超时后重新确认当前画面再决定是否关闭应用",
         "next": [
             "OpenGameLoginRequired",
+            "OpenGamePatchDownload",
             "OpenGameInGame",
-            "EnterGame",
+            "OpenGameTitle",
             "OpenGameBlocked",
             "StuckRepairAction"
         ]
+    },
+    "OpenGamePatchDownload": {
+        "desc": "仅点击补丁下载框右侧的进行，之后等待标题或大厅。下载超时不强关游戏。",
+        "recognition": "And",
+        "all_of": [
+            "InPatchDownload",
+            "OpenGamePatchProceed",
+            "InNetworkClear"
+        ],
+        "box_index": 1,
+        "action": "Click",
+        "timeout": 90000,
+        "next": [
+            "OpenGameLoginRequired",
+            "OpenGameInGame",
+            "OpenGameTitle"
+        ]
+    },
+    "OpenGamePatchProceed": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            719,
+            515,
+            108,
+            60
+        ],
+        "template": "SceneManager/PatchProceed.png",
+        "threshold": 0.9
     }
 }

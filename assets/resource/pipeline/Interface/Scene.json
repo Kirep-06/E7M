@@ -1,0 +1,83 @@
+{
+    "SceneAnyEnterHome": {
+        "desc": "只在请求回厅时处理前景，每次操作后重新判断当前画面",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 250,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]__ScenePrivateLoginContinue",
+            "__ScenePrivateAnyEnterHomeSuccess",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]__ScenePrivateGrowthExit",
+            "[JumpBack]__ScenePrivateForestExit",
+            "[JumpBack]SceneWaitLoadingExit",
+            "[JumpBack]__ScenePrivateMailboxExit",
+            "[JumpBack]__ScenePrivateAnyExit"
+        ]
+    },
+    "SceneWaitLoadingExit": {
+        "desc": "Episode 出现后等待底栏就绪，前景变化时交回上层",
+        "recognition": "And",
+        "all_of": [
+            "InHomeEpisode",
+            "__ScenePrivateHomeNotReady",
+            "InSceneClear"
+        ],
+        "next": [
+            "SceneWaitLoadingExit",
+            "EmptyNode"
+        ]
+    },
+    "SceneWaitBlackScreenLoadingExit": {
+        "desc": "等待渐暗标题或黑屏消失，不凭单帧黑屏重启",
+        "recognition": "ColorMatch",
+        "roi": [
+            540,
+            260,
+            200,
+            200
+        ],
+        "method": 6,
+        "lower": [
+            0
+        ],
+        "upper": [
+            10
+        ],
+        "count": 40000,
+        "pre_delay": 0,
+        "post_delay": 500,
+        "rate_limit": 1000,
+        "next": [
+            "InSceneOverlay",
+            "SceneWaitBlackScreenLoadingExit",
+            "EmptyNode"
+        ]
+    },
+    "SceneClickToClose": {
+        "desc": "只返回底部关闭位置，具体页面决定是否关闭",
+        "recognition": "TemplateMatch",
+        "roi": [
+            580,
+            675,
+            121,
+            43
+        ],
+        "template": "SceneManager/PackClose.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

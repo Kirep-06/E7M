@@ -9,6 +9,7 @@
         {
             "image": "Title.png",
             "hits": [
+                "OpenGameTitle",
                 {
                     "node": "EnterGame",
                     "box": [
@@ -23,6 +24,7 @@
         {
             "image": "TitleMotion.png",
             "hits": [
+                "OpenGameTitle",
                 {
                     "node": "EnterGame",
                     "box": [
@@ -37,6 +39,7 @@
         {
             "image": "TitleSky.png",
             "hits": [
+                "OpenGameTitle",
                 {
                     "node": "EnterGame",
                     "box": [
@@ -253,6 +256,22 @@
             ]
         },
         {
+            "image": "NoviceLevelLocked.png",
+            "hits": [
+                {
+                    "node": "InLoginSignIn",
+                    "box": [
+                        109,
+                        45,
+                        278,
+                        38
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked"
+            ]
+        },
+        {
             "image": "Meru.png",
             "hits": [
                 {
@@ -419,6 +438,21 @@
             ]
         },
         {
+            "image": "BuffEffects.png",
+            "hits": [
+                "InHomeEpisode",
+                "OpenGameWaiting",
+                "OpenGameBlocked"
+            ]
+        },
+        {
+            "image": "FriendshipArrival.png",
+            "hits": [
+                "OpenGameWaiting",
+                "OpenGameBlocked"
+            ]
+        },
+        {
             "image": "ReturnTitle.png",
             "hits": [
                 {
@@ -428,6 +462,31 @@
                         299,
                         200,
                         48
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked"
+            ]
+        },
+        {
+            "image": "PatchDownload.png",
+            "hits": [
+                {
+                    "node": "InPatchDownload",
+                    "box": [
+                        540,
+                        226,
+                        200,
+                        62
+                    ]
+                },
+                {
+                    "node": "OpenGamePatchDownload",
+                    "box": [
+                        747,
+                        530,
+                        51,
+                        30
                     ]
                 },
                 "OpenGameWaiting",

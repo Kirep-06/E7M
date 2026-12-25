@@ -8,6 +8,10 @@ E7M 的游戏任务尚未接入。下表链接到当前仓库的文档，涉及�
 - [Git 协作规范](git-workflow.md)说明分支、提交和合并方式，Codex 操作见 [git-workflow Skill](../../../.agents/skills/git-workflow/SKILL.md)。
 - [发版流程](release-process.md)说明版本、构建产物和正式版修复同步。
 
+## 游戏任务开发
+
+- [启动游戏与公共场景开发交接](startup-scene-manager.md)记录已确认的业务边界、原版源码、截图证据、开发顺序和验收标准。
+
 ## 工程与工具
 
 | 文档 | 内容 |

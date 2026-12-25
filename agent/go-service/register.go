@@ -13,6 +13,7 @@ import (
 	"e7m/agent/go-service/common/falseaction"
 	"e7m/agent/go-service/common/focusocr"
 	"e7m/agent/go-service/common/listcomplete"
+	"e7m/agent/go-service/common/notmatched"
 	"e7m/agent/go-service/common/pipelineoverride"
 	"e7m/agent/go-service/common/poststop"
 	"e7m/agent/go-service/common/processrunning"
@@ -22,6 +23,7 @@ import (
 	"e7m/agent/go-service/common/textinput"
 	"e7m/agent/go-service/common/windowocclusion"
 	"e7m/agent/go-service/pkg/resource"
+	"e7m/agent/go-service/taskersink/aspectratio"
 	"e7m/agent/go-service/taskersink/cursormove"
 	"e7m/agent/go-service/taskersink/windowhang"
 	"github.com/rs/zerolog/log"
@@ -32,6 +34,7 @@ func registerAll() {
 	resource.EnsureResourcePathSink()
 
 	// Pre-Check Custom
+	aspectratio.Register()
 	cursormove.Register()
 	windowhang.Register()
 
@@ -43,6 +46,7 @@ func registerAll() {
 	runonce.Register()
 	pipelineoverride.Register()
 	expressionrecognition.Register()
+	notmatched.Register()
 	focusocr.Register()
 	listcomplete.Register()
 	expendable.Register()

@@ -1,0 +1,61 @@
+{
+    "configs": {
+        "name": "导航直达与回厅前的大厅和目标页特征",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeNavigation.png",
+            "hits": [
+                "InHome",
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateOpenSecretShop"
+            ]
+        },
+        {
+            "image": "HomeLowRank.png",
+            "hits": [
+                "InHome"
+            ]
+        },
+        {
+            "image": "Mailbox.png",
+            "hits": [
+                "__ScenePrivateMailboxTitle"
+            ]
+        },
+        {
+            "image": "MailboxReady.png",
+            "hits": [
+                "__ScenePrivateMailboxExit",
+                "__ScenePrivateMailboxTitle"
+            ]
+        },
+        {
+            "image": "MailboxLoaded.png",
+            "hits": [
+                "InMailbox",
+                "__ScenePrivateMailboxExit",
+                "__ScenePrivateMailboxTitle"
+            ]
+        },
+        {
+            "image": "SecretShop.png",
+            "hits": [
+                "InSecretShop",
+                "__ScenePrivateShopOpenMailbox",
+                "__ScenePrivateSecretShopTitle"
+            ]
+        },
+        {
+            "image": "Sanctuary.png",
+            "hits": []
+        },
+        {
+            "image": "Title.png",
+            "hits": []
+        }
+    ]
+}

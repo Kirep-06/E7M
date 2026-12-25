@@ -1,0 +1,26 @@
+{
+    "task": [
+        {
+            "name": "SceneMailboxTest",
+            "label": "$task.SceneMailboxTest.label",
+            "entry": "SceneEnterMailbox",
+            "group": [
+                "game_launch"
+            ],
+            "controller": [
+                "ADB"
+            ]
+        },
+        {
+            "name": "SceneSecretShopTest",
+            "label": "$task.SceneSecretShopTest.label",
+            "entry": "SceneEnterSecretShop",
+            "group": [
+                "game_launch"
+            ],
+            "controller": [
+                "ADB"
+            ]
+        }
+    ]
+}

@@ -35,6 +35,20 @@ jobs:
             git merge-base --is-ancestor HEAD origin/main
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Reject scene test tasks in stable releases
+        if: steps.version.outputs.prerelease == 'false'
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+
+          interface = json.loads(Path("assets/interface.json").read_text(encoding="utf-8"))
+          imports = {Path(name).name for name in interface.get("import", [])}
+          tasks = {task["name"] for task in interface.get("task", [])}
+          blocked = imports & {"SceneHomeTest.json", "SceneNavigationTest.json"}
+          blocked |= tasks & {"SceneHomeTest", "SceneMailboxTest", "SceneSecretShopTest"}
+          if blocked:
+              raise SystemExit(f"::error file=assets/interface.json::正式版请移除测试入口 {', '.join(sorted(blocked))}")
       - uses: taiki-e/install-action@v2
         with:
           tool: git-cliff@2.14.2

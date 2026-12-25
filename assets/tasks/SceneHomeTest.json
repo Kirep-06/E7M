@@ -1,0 +1,15 @@
+{
+    "task": [
+        {
+            "name": "SceneHomeTest",
+            "label": "$task.SceneHomeTest.label",
+            "entry": "SceneAnyEnterHome",
+            "group": [
+                "game_launch"
+            ],
+            "controller": [
+                "ADB"
+            ]
+        }
+    ]
+}

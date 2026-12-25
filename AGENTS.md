@@ -4,6 +4,13 @@
 
 规则以[编码规范](docs/zh_cn/developers/coding-standards.md)为准，按场景读对应 skill：Pipeline 读 [pipeline-guide](.agents/skills/pipeline-guide/SKILL.md)，Go 读 [go-service-guide](.agents/skills/go-service-guide/SKILL.md)，C++ 读 [cpp-algo-style](.agents/skills/cpp-algo-style/SKILL.md)，Markdown 读 [docs-guide](.agents/skills/docs-guide/SKILL.md)。有冲突时指出具体规则和可行替代，由用户决定。
 
+## MaaEnd 对齐与设计权限
+
+1. **写前核对**。主控和子代理开发每个模块前，必须按[设计审批与独立审计](docs/zh_cn/developers/coding-standards.md#设计审批与独立审计)在开发会话列出两边可达路径、行为差异、次数上限、反例和授权。优先用任务指定版本，启动与场景参考 [开发交接](docs/zh_cn/developers/startup-scene-manager.md)。
+2. **按授权实施**。在已授权开发范围内，有等价实现直接对齐 MaaEnd，保留已批准的游戏适配，无需重复询问。新增设计、改变行为边界或绕开公共组件须先获明确批准。只暂停有争议的部分。用白话说明原版在什么画面做什么、E7M 现状、各方案的影响和哪项沿用原版。无对应实现时明确说明。
+3. **独立复审**。模块开发或流程修复后，须由未参与该改动的审计者按 [e7m-module-audit](.agents/skills/e7m-module-audit/SKILL.md) 只读复审。架构对照也用该指南。开发自查不能代替独立审计，未审标明待审，未授权偏离阻塞验收和合并。只读核查不自动转为开发任务。
+4. **交付**。逐项复核写前说明，向用户列明 MaaEnd 实际路径、E7M 差异、影响、授权出处和 AI 权限边界。[跨模块补点授权](docs/zh_cn/developers/coding-standards.md#跨模块补点授权)允许按用途复用页面导航和弹窗关闭方案。其他单模块授权不得自行推广。分别报告资源检查、截图用例、流程与实机结果。未执行的项目标明未验，不以单帧命中推断输入次数或任务返回值。
+
 排查用户反馈和日志时读 [e7m-issue-log-analysis](.agents/skills/e7m-issue-log-analysis/SKILL.md)，分析 Windows 转储时读 [windows-dmp-analysis](.agents/skills/windows-dmp-analysis/SKILL.md)，导入节点测试截图或维护截图用例时读 [e7m-test-image](.agents/skills/e7m-test-image/SKILL.md)。
 
 ## Git 协作

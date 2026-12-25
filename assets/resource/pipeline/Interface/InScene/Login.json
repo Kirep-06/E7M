@@ -63,6 +63,7 @@
         "rate_limit": 0
     },
     "InEventNotice": {
+        "desc": "进入游戏后的活动弹窗，仅由场景导航关闭",
         "recognition": "And",
         "all_of": [
             "__ScenePrivateNoticeClose",

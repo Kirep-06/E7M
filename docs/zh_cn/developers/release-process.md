@@ -16,6 +16,8 @@ E7M 使用 `dev` 集成开发，`main` 承接正式发布。参考 [MaaEnd 发�
 
 ## 发布前后
 
+正式版和补丁版打 Tag 前，从 `assets/interface.json` 移除 `SceneHomeTest.json` 和 `SceneNavigationTest.json` 的导入。若直接注册任务，也需移除 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。发布工作流在构建前检查这些入口。开发和预发布保留手测入口。
+
 1. 更新版本并检查变更范围。正式版用合并提交将 `dev` 合入 `main`，保留每个功能的标题。核对上个正式 Tag 至候选提交的差异、未回合修复和已知问题。
 2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。未签名 APK 需自行签名后验收。首次发布前特别核实实际可用的任务和说明。
 3. 从远端核对目标分支和提交号，确保版本递增、同名 Tag 和 Release 不存在。获得发布授权后，按下例替换版本和已验收的提交号，只推送该 Tag。

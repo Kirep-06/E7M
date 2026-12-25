@@ -9,9 +9,12 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 ## 流程
 
+改动流程先执行[设计审批与独立审计](../../../docs/zh_cn/developers/coding-standards.md#设计审批与独立审计)。核实当前框架对普通跳转、`JumpBack`、`on_error` 和 `SubTask` 的处理，逐条检查返回后是否重进首击节点。改完交独立复审。
+
 - 每次点击都基于识别结果，点击后用识别确认画面变了，不假设操作后的状态。
 - `next` 覆盖这一步有证据的正常去向和可处理的阻塞画面（弹窗、加载），力争一次截图命中；不预加不相关的全局兜底。
 - 不用 `pre_delay` / `post_delay` / `timeout` 换稳定，不靠重复点击、重试或 `max_hit` 掩盖识别问题。
+- 原版按识别结果停止的补点属于既有流程。核对 [RepeatUntil 组件](../../../docs/zh_cn/developers/custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction) 的等待条件、次数、窗口和失败去向，不擅自删减或改成单击等待。补点沿用首次识别框，轮询只判断是否停止。逐项核对调用点的停止条件与成功条件。原版明确对应的路径优先。其他页面导航和弹窗关闭按[跨模块补点授权](../../../docs/zh_cn/developers/coding-standards.md#跨模块补点授权)选择方案，禁止自行给可能重复提交的操作增加补点。
 - 不需要等待的节点显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
 
 ## wait_freezes
@@ -45,7 +48,9 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 ## 先复用
 
-写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)。通用按钮、SceneManager 和下方入口示例来自 MaaEnd，尚未接入 E7M。
+按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)，先核对节点级 `inverse` 和 MaaEnd 的 `next` 优先级、`[JumpBack]`。只有必须同帧排除且原版流程无法等价保护时，才使用 [NotMatched](../../../docs/zh_cn/developers/custom.md#notmatched)。复用 `InSceneClear`、`InNetworkClear` 时也要核对这一条件。`And`、`Or` 子识别不继承节点级 `inverse`，点击框取自正向条件。
+
+写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)。下方名称及入口示例来自 MaaEnd。E7M 已有部分场景接口，使用前核对 [Interface](../../../assets/resource/pipeline/Interface) 及控制器覆盖。
 
 - **通用按钮**（`Common/Button/`）：`WhiteConfirmButtonType1/2`、`YellowConfirmButtonType1/2`、`CancelButton`、`CloseButtonType2`（兼容 ESC 菜单，优先于 `Type1`）、`TeleportButton`、`QuickTeleportButton`、`CloseRewardsButton`。见 [通用按钮示例](../../../docs/zh_cn/developers/common-buttons.md)。
 - **SceneManager**：从任意界面跳到目标场景，如 `SceneAnyEnterWorld`、`SceneEnterMapAny`、`SceneDialogConfirm`、`SceneWaitLoadingExit`。只引用 `Interface/` 下的接口节点，不引用 `__ScenePrivate*`。见 [MaaEnd 场景管理](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/scene-manager.md)。

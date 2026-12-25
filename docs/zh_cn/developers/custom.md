@@ -132,7 +132,7 @@ Action 节点用于执行自定义动作。常见写法如下：
 - `RepeatUntilNotFoundAction` 额外参数：
     - `wait_node: string`：等待消失的 Pipeline 节点名，必填；一次只支持一个节点。
 
-目标位置固定使用触发本 Action 的识别框 `box`（可由外层 `target` / `target_offset` 调整）。循环在任务停止信号（`Stopping`）时会立即中止并返回失败。
+每次动作沿用首次识别框。轮询不更新坐标，控件移动但仍可识别时可能误点旧位置。内部动作报错只记录警告，截图请求失败仍尝试读缓存，缓存不可用则继续轮询。识别报错或无结果时，Found 继续查找，NotFound 按未命中返回成功。检测到任务停止或耗尽仍未满足条件时返回失败。
 
 示例文件：[`RepeatUntilFoundAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/RepeatUntilFoundAction.json)
 
@@ -299,6 +299,14 @@ Recognition 节点用于执行自定义识别。常见写法如下：
 - `custom_recognition`：注册名。
 - `custom_recognition_param`：任意 JSON 值，由框架序列化后传给实现侧。
 - 返回 `true` 表示命中；返回 `false` 表示未命中。
+
+### NotMatched
+
+使用前按[否定条件的选择](./coding-standards.md#否定条件的选择)核对原生能力和 MaaEnd 流程。框架的 `And`、`Or` 子识别不继承节点级 `inverse`。`NotMatched` 用于必须在同一帧中排除某个条件的组合识别。
+
+例如，[签到确认](../../../assets/resource/pipeline/SceneManager/SceneLogin.json)使用 `RepeatUntilNotFoundAction` 轮询签到按钮、签到页面和 `InNetworkClear`。首击后若出现网络提示，后台的签到按钮可能仍能识别。此时外层 `next` 尚未接管。轮询识别到网络提示后，`InNetworkClear` 不成立，组件停止补点，交回父场景重新判断。
+
+`custom_recognition_param.node` 指定要排除的正向节点，禁止直接或间接引用自身。仅在同帧识别调用成功且未命中时成立。用作附加条件，点击位置取自其他正向子识别。
 
 ### ExpressionRecognition
 

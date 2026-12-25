@@ -7,7 +7,7 @@ description: E7M go-service 编写指南。为 agent/go-service/ 下的 Go 代�
 
 ## 架构定位
 
-Go Service 仅处理 Pipeline 无法覆盖的复杂逻辑（图像算法、状态机、外部数据等）。禁止在 Go 中编写大规模业务流程——流程控制由 Pipeline JSON 负责。
+Go Service 仅处理 Pipeline 无法覆盖的复杂逻辑（图像算法、外部数据等）。流程控制由 Pipeline JSON 负责，禁止在 Go 中编写大规模业务流程。涉及流程或状态归属变更时，按[设计审批与独立审计](../../../docs/zh_cn/developers/coding-standards.md#设计审批与独立审计)核对组件内外的重复输入、上下文和失败返回，不得擅加状态机。
 
 所有坐标与图像以 **720p (1280×720)** 为基准。
 

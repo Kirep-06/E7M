@@ -30,7 +30,8 @@ const (
 )
 
 var htmlTemplates = map[string]string{
-	"tasker.window_hang_warning": "HTML/window-hang-warning.html",
+	"tasker.aspect_ratio_warning": "HTML/aspect-ratio-warning.html",
+	"tasker.window_hang_warning":  "HTML/window-hang-warning.html",
 }
 
 var (

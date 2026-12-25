@@ -1,0 +1,12 @@
+{
+    "__ScenePrivateAnyExit": {
+        "desc": "仅聚合页面与亮态返回键同时可见的入口，专有退出由上层优先处理",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateSanctuaryExit",
+            "InSecretShop"
+        ],
+        "pre_delay": 0,
+        "action": "Click"
+    }
+}

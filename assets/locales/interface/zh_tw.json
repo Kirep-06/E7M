@@ -7,5 +7,8 @@
     "task.AndroidOpenGame.description": "請先連接裝置。抵達大廳或可繼續的標題畫面即完成，獨立登入需手動處理。",
     "task.AndroidOpenGame.label": "啟動遊戲（安卓端）",
     "task.CloseGame.description": "關閉所選用戶端。",
-    "task.CloseGame.label": "關閉遊戲"
+    "task.CloseGame.label": "關閉遊戲",
+    "task.SceneHomeTest.label": "公共場景測試－返回大廳",
+    "task.SceneMailboxTest.label": "公共場景測試－進入信箱",
+    "task.SceneSecretShopTest.label": "公共場景測試－進入秘密商店"
 }

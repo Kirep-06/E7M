@@ -1,0 +1,220 @@
+{
+    "__ScenePrivateMailboxEnvelope": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1104,
+            26,
+            43,
+            25
+        ],
+        "template": "SceneManager/MailboxEnvelope.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxEnvelopeLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            1112,
+            33,
+            28,
+            12
+        ],
+        "method": 6,
+        "lower": [
+            210
+        ],
+        "upper": [
+            255
+        ],
+        "count": 80,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSecretShopButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            21,
+            335,
+            72,
+            24
+        ],
+        "template": [
+            "SceneManager/SecretShopButton.png",
+            "SceneManager/SecretShopButtonLight.png"
+        ],
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenMailbox": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateMailboxEnvelope",
+            "__ScenePrivateMailboxEnvelopeLit",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InMailbox",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateMailboxWait"
+        ]
+    },
+    "__ScenePrivateMailboxViaHome": {
+        "desc": "先处理前景并尝试从大厅或商店直达。大厅入口缺失或邮箱标题已出现时留在原处，其余交给回厅",
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "__ScenePrivateMailboxTitle"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateOpenSecretShop": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSecretShopIcon",
+            "__ScenePrivateSecretShopButton",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InSecretShop",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateSecretShopWait"
+        ]
+    },
+    "__ScenePrivateSecretShopViaHome": {
+        "desc": "先处理前景并从邮箱退出。大厅入口缺失或商店标题已出现时留在原处，其余交给回厅",
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "__ScenePrivateSecretShopTitle"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateSecretShopIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            29,
+            295,
+            55,
+            42
+        ],
+        "template": [
+            "SceneManager/SecretShopIcon.png",
+            "SceneManager/SecretShopIconLight.png"
+        ],
+        "threshold": 0.88,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxWait": {
+        "desc": "目标就绪或网络提示命中后复核落页，处理前景后不再点击入口",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateLoginContinue",
+            "InMailbox",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
+    },
+    "__ScenePrivateShopOpenMailbox": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateMailboxEnvelope",
+            "__ScenePrivateMailboxEnvelopeLit",
+            "InSecretShop"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InMailbox",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateMailboxWait"
+        ]
+    },
+    "__ScenePrivateSecretShopWait": {
+        "desc": "目标就绪或网络提示命中后复核落页，处理前景后不再点击入口",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateLoginContinue",
+            "InSecretShop",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
+    }
+}

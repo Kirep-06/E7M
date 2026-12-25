@@ -7,5 +7,8 @@
     "task.AndroidOpenGame.description": "先に端末を接続してください。ロビーまたはタップで開始できるタイトル画面で完了します。ログインが必要な場合は手動で行ってください。",
     "task.AndroidOpenGame.label": "ゲーム起動（Android）",
     "task.CloseGame.description": "選択したクライアントを終了します。",
-    "task.CloseGame.label": "ゲーム終了"
+    "task.CloseGame.label": "ゲーム終了",
+    "task.SceneHomeTest.label": "共通シーンテスト－ロビーに戻る",
+    "task.SceneMailboxTest.label": "共通シーンテスト－メールボックスを開く",
+    "task.SceneSecretShopTest.label": "共通シーンテスト－秘密のショップを開く"
 }

@@ -7,5 +7,8 @@
     "task.AndroidOpenGame.description": "请先连接设备。到达大厅或可继续的标题页即完成，独立登录需手动处理。",
     "task.AndroidOpenGame.label": "启动游戏（安卓端）",
     "task.CloseGame.description": "关闭所选客户端。",
-    "task.CloseGame.label": "关闭游戏"
+    "task.CloseGame.label": "关闭游戏",
+    "task.SceneHomeTest.label": "公共场景测试－返回大厅",
+    "task.SceneMailboxTest.label": "公共场景测试－进入邮箱",
+    "task.SceneSecretShopTest.label": "公共场景测试－进入秘密商店"
 }

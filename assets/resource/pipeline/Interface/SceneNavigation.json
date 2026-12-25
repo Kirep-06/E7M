@@ -1,0 +1,48 @@
+{
+    "SceneEnterMailbox": {
+        "desc": "优先确认邮箱已就绪，入口缺失时留在大厅等待",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "InMailbox",
+            "__ScenePrivateOpenMailbox",
+            "__ScenePrivateShopOpenMailbox",
+            "[JumpBack]__ScenePrivateMailboxViaHome"
+        ]
+    },
+    "SceneEnterSecretShop": {
+        "desc": "优先确认秘密商店已就绪，入口缺失时留在大厅等待",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "InSecretShop",
+            "__ScenePrivateOpenSecretShop",
+            "[JumpBack]__ScenePrivateMailboxExit",
+            "[JumpBack]__ScenePrivateSecretShopViaHome"
+        ]
+    }
+}
