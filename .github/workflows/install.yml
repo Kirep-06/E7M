@@ -10,6 +10,7 @@ on:
       - "main"
     paths:
       - ".github/workflows/install.yml"
+      - ".github/scripts/resources.mjs"
       - "tests/**"
       - "maatools.config.mts"
       - "package.json"
@@ -24,6 +25,7 @@ on:
       - "**"
     paths:
       - ".github/workflows/install.yml"
+      - ".github/scripts/resources.mjs"
       - "tests/**"
       - "maatools.config.mts"
       - "package.json"
@@ -51,6 +53,10 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
+
+      - name: Start resource monitor
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs start
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
@@ -178,3 +184,8 @@ jobs:
           path: install/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Summarize runner resources
+        if: always()
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs summary "Windows x64"
