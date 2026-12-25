@@ -133,6 +133,72 @@
                             }
                         }
                     }
+                },
+                {
+                    "name": "Vivo",
+                    "label": "$option.ClientVersion.cases.Vivo.label",
+                    "pipeline_override": {
+                        "StartUpGame": {
+                            "action": {
+                                "type": "StartApp",
+                                "param": {
+                                    "package": "com.zlongame.cn.epicseven.vivo/kr.supercreative.epic7.AppActivity"
+                                }
+                            }
+                        },
+                        "CloseGame": {
+                            "action": {
+                                "type": "StopApp",
+                                "param": {
+                                    "package": "com.zlongame.cn.epicseven.vivo"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "OPPO",
+                    "label": "$option.ClientVersion.cases.OPPO.label",
+                    "pipeline_override": {
+                        "StartUpGame": {
+                            "action": {
+                                "type": "StartApp",
+                                "param": {
+                                    "package": "com.zlongame.epicseven.nearme.gamecenter/kr.supercreative.epic7.AppActivity"
+                                }
+                            }
+                        },
+                        "CloseGame": {
+                            "action": {
+                                "type": "StopApp",
+                                "param": {
+                                    "package": "com.zlongame.epicseven.nearme.gamecenter"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "HuaweiCN",
+                    "label": "$option.ClientVersion.cases.HuaweiCN.label",
+                    "pipeline_override": {
+                        "StartUpGame": {
+                            "action": {
+                                "type": "StartApp",
+                                "param": {
+                                    "package": "com.zlongame.cn.epicseven.huawei/kr.supercreative.epic7.AppActivity"
+                                }
+                            }
+                        },
+                        "CloseGame": {
+                            "action": {
+                                "type": "StopApp",
+                                "param": {
+                                    "package": "com.zlongame.cn.epicseven.huawei"
+                                }
+                            }
+                        }
+                    }
                 }
             ],
             "default_case": "Google"
