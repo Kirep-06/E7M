@@ -207,7 +207,16 @@ E7M 的基本框架是 _识别 -> 操作 -> 再识别_。`pre_wait_freezes` 适�
 
 ### 否定条件的选择
 
-按[用户确认的使用边界](codex://threads/01a2ab1d-18d0-7813-867a-66cf12dc47ca)，依次判断以下方案能否满足当前调用路径。
+按[用户确认的复用范围](codex://threads/01a2abde-b470-7482-88a7-7a562d735895)，以下四种用法可按需复用[公共场景识别节点](../../../assets/resource/pipeline/Interface/InScene/Overlay.json)，无需按新增 `NotMatched` 的条件重新论证。
+
+- **独立使用 `InNetworkClear`**。网络菱形和网络提示均未命中时成立。例如 [`SceneWaitNetworkExit`](../../../assets/resource/pipeline/Interface/SceneNetwork.json) 用它判断网络遮挡是否已消失。
+- **独立使用 `InSceneClear`**。`InSceneOverlay` 列出的已知遮挡均未命中时成立，检查范围包括网络提示、签到、活动公告等。
+- **组合使用 `InNetworkClear`**。例如[秘密商店刷新确认](../../../assets/resource/pipeline/SecretShop/Recognition.json)用 `And` 在同一帧识别刷新提示、确认按钮并排除网络遮挡，点击框取自确认按钮。
+- **不同业务步骤重新截图后复核**。例如从货架进入购买弹窗后，可以在新截图上再次检查遮挡。前一步的识别结果只适用于当时的画面。
+
+两个公共节点只表示当前截图未识别到对应遮挡。目标页面、按钮或操作结果仍需按业务条件确认。
+
+其他否定条件按[原有使用边界](codex://threads/01a2ab1d-18d0-7813-867a-66cf12dc47ca)，依次判断以下方案能否满足当前调用路径。
 
 1. 独立判断某个标志是否消失，优先使用节点级 `inverse: true`。
 2. 需要先处理遮挡再继续时，优先沿用 MaaEnd 的 `next` 顺序和 `[JumpBack]`。确认返回后会重新识别原目标，且不会重新执行首击。

@@ -52,7 +52,9 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 ## 先复用
 
-按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)，先核对节点级 `inverse` 和[参考实现](../../../docs/zh_cn/developers/README.md#上游参考)的 `next` 优先级、`[JumpBack]`。只有必须同帧排除且原版流程无法等价保护时，才使用 [NotMatched](../../../docs/zh_cn/developers/custom.md#notmatched)。复用 `InSceneClear`、`InNetworkClear` 时也要核对这一条件。`And`、`Or` 子识别不继承节点级 `inverse`，点击框取自正向条件。
+按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)，可独立使用 `InNetworkClear` 或 `InSceneClear`，可将 `InNetworkClear` 与正向识别组合，也可在不同业务步骤重新截图后复核遮挡。上述复用无需按新增 `NotMatched` 的条件重新论证。
+
+其他否定条件先核对节点级 `inverse` 和[参考实现](../../../docs/zh_cn/developers/README.md#上游参考)的 `next` 优先级、`[JumpBack]`。只有必须同帧排除且原版流程无法等价保护时，才使用 [NotMatched](../../../docs/zh_cn/developers/custom.md#notmatched)。`And`、`Or` 子识别不继承节点级 `inverse`，点击框取自正向条件。
 
 写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)，再核对控制器覆盖和实际注册的组件。业务节点只调用 [Interface](../../../assets/resource/pipeline/Interface/) 下的公共场景接口，禁止直接引用 `__ScenePrivate*`。
 
