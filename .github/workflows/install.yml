@@ -108,6 +108,14 @@ jobs:
           $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
           uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
 
+      - name: Prepare agent runtimes for tests and packaging
+        shell: pwsh
+        run: |
+          Copy-Item deps/bin/* install/maafw -Recurse -Force
+          foreach ($dll in 'MaaAgentServer.dll','MaaUtils.dll','opencv_world4_maa.dll') {
+            Copy-Item -LiteralPath "deps/bin/$dll" -Destination install/agent -Force
+          }
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v6
@@ -151,7 +159,7 @@ jobs:
         working-directory: mfa
         run: dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-x64
 
-      - name: Assemble MFAAvalonia and matching agent runtimes
+      - name: Assemble MFAAvalonia and matching host runtime
         shell: pwsh
         run: |
           Get-ChildItem -LiteralPath mfa/bin/AnyCPU/Release/win-x64/publish -Force |
@@ -160,10 +168,6 @@ jobs:
           $native = 'install/runtimes/win-x64/native'
           Move-Item -LiteralPath $native -Destination original-native
           Copy-Item -LiteralPath deps/bin -Destination $native -Recurse
-          Copy-Item deps/bin/* install/maafw -Recurse -Force
-          foreach ($dll in 'MaaAgentServer.dll','MaaUtils.dll','opencv_world4_maa.dll') {
-            Copy-Item -LiteralPath "deps/bin/$dll" -Destination install/agent -Force
-          }
           foreach ($file in 'MFAAvalonia.exe','interface.json','agent/go-service.exe','agent/cpp-algo.exe','maafw/MaaFramework.dll','runtimes/win-x64/native/MaaFramework.dll') {
             if (!(Test-Path -LiteralPath "install/$file" -PathType Leaf)) { throw "Missing $file" }
           }
