@@ -1,0 +1,95 @@
+{
+    "InAccountRankUp": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            197,
+            110,
+            47
+        ],
+        "template": "SceneManager/RankUpTitle.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InRewardPopup": {
+        "desc": "章节星星奖励发放提示，不包含其他布局的剧情奖励",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    562,
+                    137,
+                    156,
+                    60
+                ],
+                "template": "SceneManager/RewardPopupTitle.png",
+                "threshold": 0.9
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    521,
+                    219,
+                    238,
+                    47
+                ],
+                "template": "SceneManager/RewardPopupMessage.png",
+                "threshold": 0.9
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneRewardClickToClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            587,
+            504,
+            106,
+            48
+        ],
+        "template": "SceneManager/RewardPopupClose.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InCommonPopup": {
+        "desc": "导航补点和首次唤醒只判断弹窗是否存在，不在这里点击",
+        "recognition": "Or",
+        "any_of": [
+            "InAccountRankUp",
+            "InRewardPopup"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBusinessInputBlocked": {
+        "recognition": "Or",
+        "any_of": [
+            "InCommonPopup",
+            "InLogin",
+            "InDateChange",
+            "InNetworkDiamond",
+            "InNetworkPrompt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBusinessInputClear": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "InBusinessInputBlocked"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

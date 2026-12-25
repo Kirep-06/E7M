@@ -87,7 +87,8 @@
                 "__ArenaFlagOffer",
                 "__ArenaBuyFriendship",
                 "__ArenaCancelFlags",
-                "__ScenePrivateHomeStartKnown"
+                "__ScenePrivateHomeStartKnown",
+                "__ArenaFlagStillVisible"
             ]
         },
         {
@@ -96,7 +97,8 @@
                 "__ArenaFlagOffer",
                 "__ArenaBuySky",
                 "__ArenaCancelFlags",
-                "__ScenePrivateHomeStartKnown"
+                "__ScenePrivateHomeStartKnown",
+                "__ArenaFlagStillVisible"
             ]
         },
         {
@@ -194,7 +196,8 @@
                 "__ArenaFlagOffer",
                 "__ArenaBuySky",
                 "__ArenaCancelFlags",
-                "__ScenePrivateHomeStartKnown"
+                "__ScenePrivateHomeStartKnown",
+                "__ArenaFlagStillVisible"
             ]
         },
         {

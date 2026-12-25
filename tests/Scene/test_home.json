@@ -86,7 +86,7 @@
         {
             "image": "LoginError.png",
             "hits": [
-                "__ScenePrivateLoginRequired",
+                "SceneLoginRequired",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateHomeStartKnown"
             ]
@@ -94,7 +94,7 @@
         {
             "image": "Login.png",
             "hits": [
-                "__ScenePrivateLoginRequired",
+                "SceneLoginRequired",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateHomeStartKnown"
             ]

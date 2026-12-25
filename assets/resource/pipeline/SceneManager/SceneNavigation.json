@@ -66,7 +66,9 @@
             "wait_nodes": [
                 "InMailbox",
                 "__ScenePrivateNetworkVisible",
-                "InDateChange"
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
             ],
             "interval_ms": 6000
         },
@@ -107,7 +109,9 @@
             "wait_nodes": [
                 "InSecretShop",
                 "__ScenePrivateNetworkVisible",
-                "InDateChange"
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
             ],
             "interval_ms": 6000
         },
@@ -155,13 +159,14 @@
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]__ScenePrivateLoginNetworkForeground",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
             "__ScenePrivateDateToMailbox",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateCloseEventPopup",
@@ -188,7 +193,9 @@
             "wait_nodes": [
                 "InMailbox",
                 "__ScenePrivateNetworkVisible",
-                "InDateChange"
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
             ],
             "interval_ms": 6000
         },
@@ -204,13 +211,14 @@
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]__ScenePrivateLoginNetworkForeground",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
             "__ScenePrivateDateToSecretShop",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateCloseEventPopup",
@@ -267,7 +275,10 @@
             "action": "Click",
             "wait_nodes": [
                 "InEpisode",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -282,13 +293,35 @@
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]__ScenePrivateLoginNetworkForeground",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
+            "__ScenePrivateDateToEpisode",
+            "[JumpBack]SceneHandleCommonPopup",
             "InEpisode"
+        ]
+    },
+    "__ScenePrivateDateToEpisode": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterEpisode"
         ]
     }
 }

@@ -24,6 +24,7 @@ test("模板仅演示导航，首次准备不重入，网络回跳、日切回�
     const flow = JSON.parse(expand(read("Flow"), rule).source);
     assert.deepEqual(flow[rule.entry].next, ["MailboxExample"]);
     assert.deepEqual(flow.MailboxExample.next, [
+        "SceneLoginRequired",
         network,
         rule.date,
         "__MailboxExampleReady",
@@ -71,7 +72,7 @@ test("删除购买阶段的日切出口声明后，禁止把旧出口作为普�
 test("新增普通等待继承默认策略，终点和注释保持不变", () => {
     const text = '{"Wait":{"next":["Done"]},/* end */"Done":{"recognition":"OCR"},"Date":{}}';
     const result = expand(text, {date: "Date"});
-    assert.equal(result.source, text.replace('"Done"]', `"${network}", "Date", "Done"]`));
+    assert.equal(result.source, text.replace('"Done"]', `"SceneLoginRequired", "${network}", "Date", "Done"]`));
 });
 
 test("新动作、旧回跳冲突、重复候选和错误的购买出口均须人工确认", () => {
@@ -99,7 +100,7 @@ test("新动作、旧回跳冲突、重复候选和错误的购买出口均须�
             }),
         /冲突/,
     );
-    original.__SecretShopBookPay.next[1] = shop.date;
+    original.__SecretShopBookPay.next[original.__SecretShopBookPay.next.indexOf(shop.stages.purchase.date)] = shop.date;
     assert.throws(() => expand(JSON.stringify(original), shop), /__SecretShopBookPay.*冲突/);
 });
 
@@ -132,17 +133,20 @@ test("同一模块多文件共用日期出口，提交后即使没有动作也�
     const result = expandModule(files, rule);
     const net = "[JumpBack]SceneArenaWaitNetworkExit";
     assert.deepEqual(JSON.parse(result[0].source).Start.next, [
+        "SceneLoginRequired",
         net,
         "Date",
         "Confirm",
     ]);
     const claim = JSON.parse(result[1].source);
     assert.deepEqual(claim.Confirm.next, [
+        "SceneLoginRequired",
         net,
         "AfterDate",
         "Wait",
     ]);
     assert.deepEqual(claim.Wait.next, [
+        "SceneLoginRequired",
         net,
         "AfterDate",
         "Receipt",
@@ -196,4 +200,145 @@ test("从正式任务反查：新任务、借用入口、失效声明和无理�
     assert.throws(() => checkTasks([], managed, {}), /入口/);
     assert.throws(() => checkTasks(tasks, {}, managed), /原因/);
     assert.throws(() => checkTasks(tasks, {Inbox: {entry: "Wrong"}}, {}), /入口/);
+});
+
+const readPipeline = (path) => JSON.parse(readFlow(path).replace(/^\uFEFF/, ""));
+const resource = (name) =>
+    JSON.parse(readFileSync(new URL(`../../assets/resource/pipeline/${name}.json`, import.meta.url), "utf8"));
+
+test("竞技场双入口共用规则，确认操作只单击，失败也只等待回执", () => {
+    const rule = modules.Arena;
+    const flow = readPipeline("Arena");
+    const tasks = Object.entries(rule.entries).map(
+        ([
+            name,
+            entry,
+        ]) => ({name, entry}),
+    );
+    checkTasks(tasks, {Arena: rule}, {});
+    assert.throws(() => checkTasks(tasks.slice(1), {Arena: rule}, {}), /入口/);
+    const prefix = [
+        "SceneLoginRequired",
+        rule.interrupt,
+        "[JumpBack]" + rule.network,
+        rule.date,
+        "[JumpBack]SceneHandleCommonPopup",
+    ];
+    for (const name of [
+        "BuyFriendship",
+        "BuySky",
+        "RefreshFree",
+        "RefreshGold",
+        "QuickStart",
+        "NpcStart",
+        "PvpStart",
+        "EquipConfirm",
+    ]) {
+        const submit = flow["__Arena" + name];
+        assert.equal(submit.action, "Click");
+        assert.deepEqual(flow[submit.on_error[0]].next, submit.next);
+        assert.equal(submit.next.length, 1);
+        const wait = flow[submit.next[0]];
+        assert.deepEqual(wait.next.slice(0, 5), prefix);
+        assert.ok(!wait.on_error && !wait.action);
+        assert.ok(submit.anchor.ArenaPending);
+    }
+    const first = flow.__ArenaWaitLaunch.next;
+    first.splice(1, 1);
+    assert.deepEqual(JSON.parse(expand(JSON.stringify(flow), rule).source).__ArenaWaitLaunch.next.slice(0, 5), prefix);
+    first.splice(2, 0, rule.interrupt);
+    assert.throws(() => expand(JSON.stringify(flow), rule), /冲突/);
+});
+
+test("主线嵌套回跳优先交还日切，战败与提交后核验均不回到首击", () => {
+    const rule = modules.EpisodePush;
+    const files = rule.files.map((name) => ({
+        name,
+        source: readFileSync(new URL("../../assets/resource/pipeline/EpisodePush/" + name, import.meta.url), "utf8"),
+    }));
+    const all = Object.assign({}, ...files.map((f) => JSON.parse(f.source)));
+    assert.ok(expandModule(files, rule).every((f) => !f.changed.length));
+    for (const key of rule.stages.child.nodes) assert.ok(all[key].next.includes("__EpisodeDateUnwind"));
+    assert.equal(all.__EpisodeDateUnwind.next, undefined);
+    assert.equal(all.__EpisodeDateUnwind.anchor.EpisodeDatePending, "__EpisodeReconcile");
+    for (const key of [
+        "EpisodeSettlement",
+        "EpisodeWaitBattleResult",
+        "EpisodeStoryReturn",
+    ]) {
+        assert.equal(all[key].next[2], "[Anchor]EpisodeDatePending");
+    }
+    assert.deepEqual(all.EpisodeVictoryCandidate.next, [
+        "SceneLoginRequired",
+        "EpisodeDefeatStop",
+        "EpisodeVictoryConfirmed",
+        "EpisodeWaitBattleResult",
+    ]);
+    for (const n of [
+        all.EpisodeVictoryCandidate,
+        all.EpisodeVictoryConfirmed,
+    ])
+        assert.ok(n.all_of.includes("InBusinessInputClear"));
+    assert.deepEqual(all.__EpisodeDateDefeat.next, ["FailedNode"]);
+    assert.equal(all.__EpisodeReconcile.next.at(-1), "EpisodeStoryAlreadyChecked");
+    assert.ok(!all.__EpisodeReconcile.next.includes("EpisodeSeek"));
+    const altered = structuredClone(rule);
+    delete altered.stages.defeat.date;
+    assert.throws(() => expandModule(files, altered), /日切出口未登记/);
+});
+
+test("关闭前共用整项额度，首次观察不因回跳重置，弹窗未消失不放行", () => {
+    const open = resource("OpenGame"),
+        home = resource("SceneManager/SceneHome"),
+        popup = resource("Interface/SceneRewards");
+    const shop = readPipeline("SecretShop"),
+        arena = readPipeline("Arena");
+    const scene = resource("Interface/Scene");
+    for (const key of [
+        "SceneWaitLoadingExit",
+        "SceneWaitBlackScreenLoadingExit",
+    ]) {
+        assert.deepEqual(scene[key].next.slice(0, 2), [
+            "SceneLoginRequired",
+            "InCommonPopup",
+        ]);
+    }
+    assert.equal(open.__RestartClose.max_hit, 3);
+    assert.equal(open.StuckRepairAction.max_hit, 1);
+    assert.equal(shop.__SecretShopRestart.max_hit, 1);
+    assert.ok(!shop.__SecretShopFresh.custom_action_param.nodes.includes("__RestartClose"));
+    for (const node of [
+        home.__ScenePrivateHomeWakeRestart,
+        shop.__SecretShopRestart,
+        arena.__ArenaRecover,
+        open.StuckRepairAction.action.param,
+    ])
+        assert.equal(node.custom_action_param.sub[0], "SceneCloseForRestart");
+    for (const node of [
+        home.__ScenePrivateHomeTryWake,
+        home.__ScenePrivateHomeWakeWait,
+    ]) {
+        assert.equal(node.timeout, 7000);
+        assert.ok(node.next.every((k) => !k.startsWith("[JumpBack]")));
+        assert.ok(node.next.includes("InCommonPopup") && node.next.includes("InSceneOverlay"));
+    }
+    assert.equal(home.__ScenePrivateHomeTryWake.on_error, undefined);
+    assert.deepEqual(popup.SceneHandleCommonPopup.any_of, ["InCommonPopup"]);
+    assert.equal(popup.SceneHandleCommonPopup.next.at(-1), "InBusinessInputClear");
+    const guards = resource("Interface/InScene/Rewards");
+    assert.equal(guards.InBusinessInputClear.custom_recognition_param.node, "InBusinessInputBlocked");
+    assert.ok(guards.InBusinessInputBlocked.any_of.includes("InCommonPopup"));
+});
+
+test("导航补点不允许在公共弹窗、独立登录或日切期间继续", () => {
+    for (const stop of [
+        "InLogin",
+        "InDateChange",
+        "InCommonPopup",
+    ]) {
+        const flow = readPipeline("ArtenaForge");
+        const param = flow.__ForgeOpenGate.custom_action_param;
+        param.wait_nodes = param.wait_nodes.filter((x) => x !== stop);
+        assert.throws(() => expand(JSON.stringify(flow), modules.ArtenaForge), new RegExp("补点停止条件缺少 " + stop));
+    }
 });

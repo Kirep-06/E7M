@@ -164,3 +164,29 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 	}
 	return &maa.CustomRecognitionResult{Box: a.Roi}, true
 }
+
+// 日切发生在选关或备战期间，尚未开战。保留任务进度和本轮剩余滑动额度。
+// 已开战和已点击剧情的路径不经过这里，必须使用原关名确认进度。
+func (s progress) resetView() progress {
+	return progress{Completed: s.Completed, Slides: s.Slides, Reversals: s.Reversals}
+}
+
+type resetView struct{}
+
+var _ maa.CustomActionRunner = &resetView{}
+
+func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
+	if ctx == nil {
+		return false
+	}
+	data, err := ctx.GetNodeJSON("__EpisodeState")
+	var n struct{ Attach progress }
+	if err != nil || json.Unmarshal([]byte(data), &n) != nil {
+		return false
+	}
+	if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": n.Attach.resetView()}}); err != nil {
+		log.Error().Err(err).Msg("日切后清除选关画面失败")
+		return false
+	}
+	return true
+}

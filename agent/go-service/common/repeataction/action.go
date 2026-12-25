@@ -44,6 +44,9 @@ type RepeatUntilFoundAction struct{}
 var _ maa.CustomActionRunner = &RepeatUntilFoundAction{}
 
 func (a *RepeatUntilFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+	if arg == nil {
+		return false
+	}
 	var p repeatUntilFoundParam
 	if err := json.Unmarshal([]byte(arg.CustomActionParam), &p); err != nil {
 		log.Error().Err(err).Str("component", "RepeatUntilFoundAction").Msg("failed to parse params")
@@ -63,6 +66,9 @@ type RepeatUntilNotFoundAction struct{}
 var _ maa.CustomActionRunner = &RepeatUntilNotFoundAction{}
 
 func (a *RepeatUntilNotFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+	if arg == nil {
+		return false
+	}
 	var p repeatUntilNotFoundParam
 	if err := json.Unmarshal([]byte(arg.CustomActionParam), &p); err != nil {
 		log.Error().Err(err).Str("component", "RepeatUntilNotFoundAction").Msg("failed to parse params")
@@ -128,8 +134,17 @@ func runRepeatUntil(
 		intervalMs = defaultIntervalMs
 	}
 
+	if ctx == nil {
+		return false
+	}
 	task := ctx.GetTasker()
+	if task == nil || task.Stopping() {
+		return false
+	}
 	ctrl := task.GetController()
+	if ctrl == nil {
+		return false
+	}
 	act := func() (*maa.ActionDetail, error) {
 		return ctx.RunAction(innerActionEntry, arg.Box, "", map[string]any{
 			innerActionEntry: map[string]any{
@@ -194,7 +209,7 @@ func repeat(component string, count int, window time.Duration, stopping func() b
 		if detail, err := act(); err != nil || detail == nil || !detail.Success {
 			log.Warn().Err(err).Str("component", component).Int("attempt", i+1).Msg("inner action failed")
 		}
-		confirmed := false
+		last := unknown
 		deadline := time.Now().Add(window)
 		for {
 			if stopping() {
@@ -213,15 +228,14 @@ func repeat(component string, count int, window time.Duration, stopping func() b
 				return false
 			}
 
-			switch observe() {
-			case satisfied:
+			last = observe()
+			if last == satisfied {
 				return !stopping()
-			case unsatisfied:
-				confirmed = true
 			}
 		}
-		if !confirmed {
-			log.Warn().Str("component", component).Int("attempt", i+1).Msg("no reliable observation in retry window")
+		// 早先的有效帧不能授权在失去画面后再次点击原框。
+		if last != unsatisfied {
+			log.Warn().Str("component", component).Int("attempt", i+1).Msg("last observation in retry window unreliable")
 			return false
 		}
 	}

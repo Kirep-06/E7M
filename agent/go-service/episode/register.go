@@ -5,6 +5,7 @@ import maa "github.com/MaaXYZ/maa-framework-go/v4"
 
 // Register registers the EP detectors.
 func Register() {
+	maa.AgentServerRegisterCustomAction("EpisodeResetView", &resetView{})
 	maa.AgentServerRegisterCustomRecognition("EpisodeCheckedProgress", &tracker{})
 	maa.AgentServerRegisterCustomRecognition("EpisodeAutoSwitch", &autoSwitch{})
 	maa.AgentServerRegisterCustomRecognition("EpisodeSpeedSwitch", &speedSwitch{})

@@ -5,6 +5,7 @@
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",
             "OpenGamePatchDownload",
+            "[JumpBack]SceneHandleCommonPopup",
             "OpenGameInGame",
             "OpenGameTitle",
             "OpenGameWaiting",
@@ -56,6 +57,7 @@
         "next": [
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneCloseStartupNotice",
             "OpenGamePatchDownload",
             "OpenGameInGame",
@@ -67,24 +69,18 @@
     },
     "StuckRepairAction": {
         "desc": "启动等待超时，关闭后只重新拉起一次",
+        "max_hit": 1,
         "action": {
             "type": "Custom",
             "param": {
                 "custom_action": "SubTask",
                 "custom_action_param": {
                     "sub": [
-                        "CloseGame"
+                        "SceneCloseForRestart"
                     ]
                 }
             }
         },
-        "next": [
-            "StartUpGameRetry",
-            "FailedNode"
-        ]
-    },
-    "StartUpGameRetry": {
-        "max_hit": 1,
         "next": [
             "StartUpGame"
         ]
@@ -107,10 +103,12 @@
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",
             "OpenGamePatchDownload",
+            "[JumpBack]SceneHandleCommonPopup",
             "OpenGameInGame",
             "OpenGameTitle",
             "OpenGameBlocked",
-            "StuckRepairAction"
+            "StuckRepairAction",
+            "FailedNode"
         ]
     },
     "OpenGamePatchDownload": {
@@ -127,6 +125,7 @@
         "next": [
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneCloseStartupNotice",
             "OpenGameInGame",
             "OpenGameTitle"
@@ -145,5 +144,28 @@
             "SceneManager/PatchProceedCN.png"
         ],
         "threshold": 0.7
+    },
+    "SceneCloseForRestart": {
+        "desc": "首次唤醒、启动修复和业务恢复共用当前任务的关闭额度。耗尽即失败，独立关闭任务不计入。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__RestartClose",
+            "FailedNode"
+        ]
+    },
+    "__RestartClose": {
+        "max_hit": 3,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "CloseGame"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

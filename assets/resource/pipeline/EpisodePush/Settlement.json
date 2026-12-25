@@ -15,7 +15,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "[JumpBack]SceneHandleCommonPopup",
             "__EpisodeVictoryGone"
         ]
     },
@@ -95,7 +98,8 @@
             "EpisodeFriendshipClose",
             "EpisodeFriendshipTitle",
             "EpisodeMvpBackdrop",
-            "InSceneClear"
+            "InSceneClear",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -120,7 +124,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwind",
+            "[JumpBack]SceneHandleCommonPopup",
             "__EpisodeMvpGone"
         ]
     },
@@ -145,7 +152,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwind",
+            "[JumpBack]SceneHandleCommonPopup",
             "__EpisodeJoinGone"
         ]
     },
@@ -198,7 +208,8 @@
             "EpisodeStoryRewardClose",
             "EpisodeStoryRewardTitle",
             "EpisodeStoryRewardReceipt",
-            "InSceneClear"
+            "InSceneClear",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -213,6 +224,8 @@
     "EpisodeSettlementVisible": {
         "recognition": "Or",
         "any_of": [
+            "InAccountRankUp",
+            "InRewardPopup",
             "EpisodeLoot",
             "EpisodeFriendshipTitle",
             "EpisodeHeroJoin",

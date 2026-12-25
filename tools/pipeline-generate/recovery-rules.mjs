@@ -5,14 +5,193 @@ export const exceptions = {
     SceneHomeTest: {entry: "SceneAnyEnterHome", reason: "回厅测试"},
     SceneMailboxTest: {entry: "SceneEnterMailbox", reason: "导航测试"},
     SceneSecretShopTest: {entry: "SceneEnterSecretShop", reason: "导航测试"},
-    ArenaNpc: {entry: "ArenaNpcStart", reason: "待迁移：竞技场断线、购旗和结算"},
-    ArenaPvp: {entry: "ArenaPvpStart", reason: "待迁移：竞技场选敌、刷新和结算"},
-    EpisodePush: {entry: "EpisodePushStart", reason: "待迁移：主线推进、战败和结算"},
 };
 
 // 默认管理模块目录下的 Flow.json。普通识别等待自动继承，输入和特殊等待按阶段确认一次。
 export const modules = {
+    // 双入口共享策略。重启、失败及无条件过渡不插入识别。
+    // 提交节点成功和失败均转到同一回执等待，不允许从 on_error 重发。
+    Arena: {
+        entries: {ArenaNpc: "ArenaNpcStart", ArenaPvp: "ArenaPvpStart"},
+        interrupt: "__ArenaInterrupted",
+        network: "SceneArenaWaitNetworkExit",
+        popup: true,
+        date: "__ArenaDateResume",
+        skip: [
+            "ArenaNpcStart",
+            "ArenaPvpStart",
+            "__ArenaInterrupted",
+            "__ArenaRecover",
+            "__ArenaBlockedResult",
+            "__ArenaQuickStart",
+            "__ArenaNpcStart",
+            "__ArenaPvpStart",
+            "__ArenaEquipConfirm",
+            "__ArenaBuyFriendship",
+            "__ArenaBuySky",
+            "__ArenaRefreshFree",
+            "__ArenaRefreshGold",
+            "__ArenaFlagGone",
+            "__ArenaCheckRecovery",
+            "__ArenaRecheckLaunch",
+            "__ArenaRecheckRefresh",
+            "__ArenaRecheckPurchase",
+            "__ArenaRecheckEquipment",
+        ],
+        stages: {
+            navigate: {
+                nodes: [
+                    "ArenaNpc",
+                    "ArenaPvp",
+                    "__ArenaNpcPick",
+                    "__ArenaNpcChallenge",
+                    "__ArenaToggleQuick",
+                    "__ArenaFirst",
+                    "__ArenaCheckFirst",
+                    "__ArenaSecond",
+                    "__ArenaCheckSecond",
+                    "__ArenaThird",
+                    "__ArenaCheckThird",
+                    "__ArenaRefresh",
+                    "__ArenaSelectSky",
+                ],
+            },
+            submit: {
+                nodes: [
+                    "__ArenaWaitLaunch",
+                    "__ArenaWaitEquipment",
+                    "__ArenaWaitPurchase",
+                    "__ArenaWaitRefresh",
+                    "__ArenaFlagStillVisible",
+                ],
+            },
+            settle: {
+                nodes: [
+                    "__ArenaEnableAuto",
+                    "__ArenaQuickWon",
+                    "__ArenaWon",
+                    "__ArenaLost",
+                    "__ArenaFlagOffer",
+                ],
+            },
+            verify: {
+                nodes: [
+                    "__ArenaVerifyBattle",
+                    "__ArenaVerifyLoss",
+                    "__ArenaVerifyWin",
+                    "__ArenaVerifyGroup",
+                ],
+            },
+            exit: {
+                nodes: [
+                    "__ArenaCancelRefresh",
+                    "__ArenaCancelFlags",
+                    "__ArenaBackFromTeam",
+                    "__ArenaLeaveList",
+                    "__ArenaUnverifiedFlags",
+                ],
+                date: "__ArenaDateFinish",
+            },
+        },
+    },
+    // 子链先交还唯一的回跳，保留主线的教学、战败和已确认胜利优先级。
+    EpisodePush: {
+        entry: "EpisodePushStart",
+        files: [
+            "Push.json",
+            "Battle.json",
+            "Settlement.json",
+            "Settings.json",
+        ],
+        date: "__EpisodeDateSeek",
+        popup: true,
+        skip: [
+            "EpisodePushStart",
+            "EpisodePush",
+            "EpisodeUp",
+            "EpisodeDown",
+            "EpisodeStart",
+            "EpisodeAcceptWarning",
+            "EpisodeAdvanced",
+            "EpisodeTutorialStop",
+            "EpisodeStoryObserved",
+            "EpisodeStoryAlreadyChecked",
+            "EpisodeHomeAfterDefeat",
+            "EpisodeRewardsArrived",
+            "__EpisodeVictoryGone",
+            "EpisodeSetSpeed",
+            "EpisodeSetAuto",
+            "__EpisodeDateEnter",
+            // 严格连续两帧，受遮挡回到战斗等待重新采样，禁止 JumpBack。
+            "EpisodeVictoryCandidate",
+        ],
+        stages: {
+            seek: {
+                nodes: [
+                    "EpisodeSeek",
+                    "EpisodePrepare",
+                    "EpisodeContinueSupport",
+                ],
+                beforePopup: ["EpisodeTutorialStop"],
+            },
+            story: {
+                nodes: ["EpisodeReadStory"],
+                beforePopup: [
+                    "EpisodeTutorialStop",
+                    "EpisodeStoryObserved",
+                ],
+                date: "__EpisodeDateSubmitted",
+            },
+            battle: {
+                nodes: ["EpisodeWaitBattleResult"],
+                beforeDate: "[Anchor]EpisodeDatePending",
+                beforePopup: [
+                    "EpisodeTutorialStop",
+                    "EpisodeDefeatStop",
+                    "EpisodeVictoryCandidate",
+                ],
+                date: "__EpisodeDateSubmitted",
+            },
+            won: {
+                nodes: ["EpisodeVictoryConfirmed"],
+                beforePopup: ["EpisodeRewardsArrived"],
+                date: "__EpisodeDateSubmitted",
+            },
+            dismiss: {nodes: ["EpisodeDismissVictory"], date: "__EpisodeDateSubmitted"},
+            settle: {
+                nodes: [
+                    "EpisodeSettlement",
+                    "EpisodeStoryReturn",
+                ],
+                beforeDate: "[Anchor]EpisodeDatePending",
+                beforePopup: ["EpisodeTutorialStop"],
+                date: "__EpisodeDateSubmitted",
+            },
+            verify: {
+                nodes: ["__EpisodeReconcile"],
+                beforePopup: ["EpisodeTutorialStop"],
+                date: "__EpisodeDateSubmitted",
+            },
+            child: {
+                nodes: [
+                    "EpisodeConfirmStory",
+                    "EpisodeSkipStory",
+                    "EpisodeConfirmMvp",
+                    "EpisodeConfirmJoin",
+                ],
+                date: "__EpisodeDateUnwind",
+            },
+            defeat: {
+                nodes: [
+                    "EpisodeDefeatStop",
+                    "EpisodeReturnHome",
+                ],
+                date: "__EpisodeDateDefeat",
+            },
+        },
+    },
     SecretShop: {
+        popup: true,
         entry: "SecretShopStart",
         date: "__SecretShopDateChange",
         skip: ["SecretShopStart"],
@@ -61,6 +240,7 @@ export const modules = {
         },
     },
     ArtenaForge: {
+        popup: true,
         entry: "ArtenaForgeStart",
         date: "__ForgeDateChange",
         skip: ["ArtenaForgeStart"],

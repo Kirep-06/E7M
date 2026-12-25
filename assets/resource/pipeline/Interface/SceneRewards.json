@@ -1,0 +1,79 @@
+{
+    "SceneHandleCommonPopup": {
+        "desc": "业务用 JumpBack 调用。复核当前可关闭的弹窗，画面已切换时交回调用方重新判断",
+        "recognition": "Or",
+        "any_of": [
+            "InCommonPopup"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InNetworkDiamond",
+            "InNetworkPrompt",
+            "InDateChange",
+            "SceneCloseAccountRankUp",
+            "SceneCloseRewardPopup",
+            "InBusinessInputClear"
+        ]
+    },
+    "SceneCloseAccountRankUp": {
+        "recognition": "And",
+        "all_of": [
+            "InAccountRankUp",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            637,
+            692
+        ],
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateAccountRankUpGone",
+            "InSceneOverlay"
+        ]
+    },
+    "__ScenePrivateAccountRankUpGone": {
+        "recognition": "Or",
+        "any_of": [
+            "InAccountRankUp"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseRewardPopup": {
+        "recognition": "And",
+        "all_of": [
+            "SceneRewardClickToClose",
+            "InRewardPopup",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateRewardPopupGone",
+            "InSceneOverlay"
+        ]
+    },
+    "__ScenePrivateRewardPopupGone": {
+        "recognition": "Or",
+        "any_of": [
+            "InRewardPopup"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

@@ -18,6 +18,7 @@
                 "FailureCollectorRunTask",
                 "FalseAction",
                 "FocusOCRAction",
+                "EpisodeResetView",
                 "ForgeResetView",
                 "PipelineOverride",
                 "PostStop",

@@ -29,6 +29,7 @@
             "__ScenePrivateTitle",
             "SceneWaitBlackScreenLoadingExit",
             "InSceneOverlay",
+            "InCommonPopup",
             "__ScenePrivateArenaRankClose",
             "InArenaDisconnected",
             "InArenaActivity",
@@ -80,6 +81,7 @@
         "post_delay": 0
     },
     "__ScenePrivateHomeTryWake": {
+        "desc": "中心点击后只观察一轮七秒。已识别遮挡立即结束唤醒，交导航处理，不回跳、不重新计时。",
         "pre_delay": 0,
         "action": "Click",
         "target": [
@@ -92,8 +94,11 @@
         "timeout": 7000,
         "rate_limit": 250,
         "next": [
-            "InHome",
-            "__ScenePrivateLoginRequired"
+            "SceneLoginRequired",
+            "InSceneOverlay",
+            "InCommonPopup",
+            "EnterGame",
+            "InHome"
         ]
     },
     "__ScenePrivateHomeWake": {
@@ -111,17 +116,20 @@
         ]
     },
     "__ScenePrivateHomeWakeWait": {
-        "desc": "仅等待超时才重启。大厅控件出现后交还导航，独立登录页禁止重启",
+        "desc": "中心点击后只观察一轮七秒。已识别遮挡立即结束唤醒，交导航处理，不回跳、不重新计时。",
         "pre_delay": 0,
         "post_delay": 0,
         "timeout": 7000,
         "rate_limit": 250,
         "next": [
-            "InHome",
-            "__ScenePrivateLoginRequired"
+            "SceneLoginRequired",
+            "InSceneOverlay",
+            "InCommonPopup",
+            "EnterGame",
+            "InHome"
         ],
         "on_error": [
-            "__ScenePrivateHomeWakeRestart"
+            "__ScenePrivateHomeWakeRecheck"
         ]
     },
     "__ScenePrivateHomeWakeRestart": {
@@ -130,11 +138,21 @@
         "custom_action": "SubTask",
         "custom_action_param": {
             "sub": [
-                "CloseGame",
+                "SceneCloseForRestart",
                 "OpenGame",
                 "SceneAnyEnterHome"
             ]
         },
         "post_delay": 0
+    },
+    "__ScenePrivateHomeWakeRecheck": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateHomeStartKnown",
+            "__ScenePrivateHomeWakeRestart"
+        ]
     }
 }

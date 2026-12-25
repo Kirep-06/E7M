@@ -232,7 +232,7 @@
             "image": "Login.png",
             "hits": [
                 "__ScenePrivateLoginForeground",
-                "__ScenePrivateLoginRequired"
+                "SceneLoginRequired"
             ]
         },
         {
@@ -263,7 +263,7 @@
             "image": "LoginError.png",
             "hits": [
                 "__ScenePrivateLoginForeground",
-                "__ScenePrivateLoginRequired"
+                "SceneLoginRequired"
             ]
         },
         {

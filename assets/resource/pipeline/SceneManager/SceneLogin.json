@@ -1,15 +1,4 @@
 {
-    "__ScenePrivateLoginRequired": {
-        "recognition": "And",
-        "all_of": [
-            "InLogin"
-        ],
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "FalseAction",
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__ScenePrivateLoginNetworkForeground": {
         "desc": "标题文字与网络遮挡同帧出现才直接进入登录观察，遮挡时不要求标题亮态",
         "recognition": "And",
@@ -36,10 +25,11 @@
         "post_delay": 500,
         "rate_limit": 1000,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]__ScenePrivateDiamond",
             "__ScenePrivateLoginPrompt",
             "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateLoginContinueGone",
             "__ScenePrivateLoginContinue"
         ]
@@ -106,8 +96,7 @@
         "all_of": [
             "InEventNotice",
             "__ScenePrivateNoticeLit",
-            "InNetworkClear",
-            "InDateChangeClear"
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -126,8 +115,7 @@
         "all_of": [
             "__ScenePrivateSignInButton",
             "InLoginSignIn",
-            "InNetworkClear",
-            "InDateChangeClear"
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -159,8 +147,7 @@
         "all_of": [
             "SceneClickToClose",
             "InStarterPack",
-            "InNetworkClear",
-            "InDateChangeClear"
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -178,12 +165,13 @@
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateLoginNetworkError",
             "__ScenePrivateLoginNetworkExhausted",
             "[JumpBack]__ScenePrivateNetworkWait",
             "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
@@ -220,7 +208,8 @@
         "any_of": [
             "InSceneOverlay",
             "InLogin",
-            "EnterGame"
+            "EnterGame",
+            "InCommonPopup"
         ],
         "pre_delay": 0,
         "post_delay": 0,

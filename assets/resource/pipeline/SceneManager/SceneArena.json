@@ -37,15 +37,21 @@
             "action": "Click",
             "wait_nodes": [
                 "InArenaHub",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateEnterNormal"
         ]
     },
@@ -78,7 +84,10 @@
             "wait_nodes": [
                 "InArenaList",
                 "__ScenePrivateArenaRankClose",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
@@ -93,8 +102,11 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateArenaRankClose",
             "InArenaList"
         ]
@@ -124,7 +136,7 @@
                 "template": "Arena/Rank.png",
                 "threshold": 0.88
             },
-            "InNetworkClear"
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -159,15 +171,21 @@
             "action": "Click",
             "wait_nodes": [
                 "InArenaNpc",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArenaNpc",
+            "[JumpBack]SceneHandleCommonPopup",
             "InArenaNpc"
         ]
     },
@@ -194,16 +212,82 @@
             "action": "Click",
             "wait_nodes": [
                 "InArenaPvp",
-                "__ScenePrivateNetworkVisible"
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
             ],
             "interval_ms": 6000
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArenaPvp",
+            "[JumpBack]SceneHandleCommonPopup",
             "InArenaPvp"
+        ]
+    },
+    "__ScenePrivateDateToArena": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArena"
+        ]
+    },
+    "__ScenePrivateDateToArenaNpc": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArenaNpc"
+        ]
+    },
+    "__ScenePrivateDateToArenaPvp": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArenaPvp"
         ]
     }
 }

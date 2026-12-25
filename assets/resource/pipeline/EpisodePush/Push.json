@@ -42,8 +42,11 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSeek",
             "EpisodeTutorialStop",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodePreview",
             "EpisodeReadStory",
             "EpisodePrepare",
@@ -148,9 +151,12 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
             "EpisodeTutorialStop",
             "EpisodeStoryObserved",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeStoryAlreadyChecked"
         ]
     },
@@ -159,8 +165,12 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "[Anchor]EpisodeDatePending",
+            "__EpisodeDateSubmitted",
             "EpisodeTutorialStop",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]EpisodeCloseStoryReward",
             "[JumpBack]EpisodeVideoHold",
             "[JumpBack]EpisodeConfirmStory",
@@ -186,8 +196,11 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSeek",
             "EpisodeTutorialStop",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeContinueSupport",
             "EpisodeNoEnergy",
             "EpisodeStart"
@@ -205,8 +218,11 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSeek",
             "EpisodeTutorialStop",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeNoEnergy",
             "EpisodeStart"
         ]
@@ -268,8 +284,12 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "[Anchor]EpisodeDatePending",
+            "__EpisodeDateSubmitted",
             "EpisodeTutorialStop",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]EpisodeCloseFriendship",
             "[JumpBack]EpisodeConfirmJoin",
             "[JumpBack]EpisodeConfirmMvp",
@@ -312,6 +332,8 @@
     "EpisodeStoryObserved": {
         "recognition": "Or",
         "any_of": [
+            "InAccountRankUp",
+            "InRewardPopup",
             "EpisodeStorySkip",
             "EpisodeStoryPrompt",
             "EpisodeVideoHint",
@@ -351,6 +373,108 @@
             "EpisodeChecked",
             "EpisodeAvailable",
             "EpisodeLocked"
+        ]
+    },
+    "__EpisodeDateSeek": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "EpisodeResetView",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__EpisodeDateEnter"
+        ]
+    },
+    "__EpisodeDateEnter": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodePush"
+        ]
+    },
+    "__EpisodeDateSubmitted": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__EpisodeReconcile"
+        ]
+    },
+    "__EpisodeDateUnwind": {
+        "desc": "剧情或结算子链只退出回跳，由原等待优先接管。",
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "anchor": {
+            "EpisodeDatePending": "__EpisodeReconcile"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EpisodeReconcile": {
+        "desc": "保留已提交的关名。仅在原关连续两帧已通过后继续，不凭另一行或重新落地图计数。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome",
+                "SceneEnterEpisode"
+            ]
+        },
+        "anchor": {
+            "EpisodeDatePending": ""
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "EpisodeTutorialStop",
+            "[JumpBack]SceneHandleCommonPopup",
+            "EpisodeStoryAlreadyChecked"
+        ]
+    },
+    "__EpisodeDateDefeat": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
         ]
     }
 }

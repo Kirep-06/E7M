@@ -25,8 +25,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ],
@@ -44,8 +46,10 @@
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFinish",
             "__ForgeOpenFull",
@@ -77,8 +81,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -99,15 +105,19 @@
                 "ForgeBox",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
-                "InDateChange"
+                "InDateChange",
+                "InCommonPopup",
+                "InLogin"
             ],
             "interval_ms": 6000
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSell",
             "__ForgeUnderLimit"
@@ -129,15 +139,19 @@
                 "ForgeBox",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
-                "InDateChange"
+                "InDateChange",
+                "InCommonPopup",
+                "InLogin"
             ],
             "interval_ms": 6000
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSell",
             "__ForgeUnderLimit"
@@ -161,8 +175,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -180,8 +196,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSold"
         ]
@@ -197,8 +215,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFinish",
             "__ForgeOpenFull",
@@ -222,8 +242,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeClaimed"
         ]
@@ -238,8 +260,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -256,8 +280,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFeverStarted",
             "__ForgeHome"
@@ -274,8 +300,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -296,15 +324,19 @@
                 "ForgePanel",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
-                "InDateChange"
+                "InDateChange",
+                "InCommonPopup",
+                "InLogin"
             ],
             "interval_ms": 6000
         },
         "post_delay": 0,
         "rate_limit": 400,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeInspect"
         ]
@@ -319,8 +351,10 @@
         "post_delay": 0,
         "rate_limit": 300,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFinishSkills",
             "__ForgeUpgrade",
@@ -340,8 +374,10 @@
         "post_delay": 0,
         "rate_limit": 300,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeAdvanced"
         ]
@@ -356,8 +392,10 @@
         "post_delay": 0,
         "rate_limit": 300,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeInspect"
         ]
@@ -379,8 +417,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -402,8 +442,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -425,15 +467,19 @@
                 "ForgeChallengePanel",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
-                "InDateChange"
+                "InDateChange",
+                "InCommonPopup",
+                "InLogin"
             ],
             "interval_ms": 6000
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeStartBattle",
             "__ForgeLeaveGate"
@@ -454,8 +500,10 @@
         "timeout": 120000,
         "rate_limit": 1000,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeWin",
             "__ForgeLoss"
@@ -483,8 +531,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -517,8 +567,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
@@ -541,8 +593,10 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ForgeDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]

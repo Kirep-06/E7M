@@ -5,9 +5,10 @@
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
@@ -37,8 +38,7 @@
         "all_of": [
             "ForgeCloseHint",
             "InForgeLevel",
-            "InNetworkClear",
-            "InDateChangeClear"
+            "InBusinessInputClear"
         ],
         "pre_wait_freezes": {
             "time": 300,

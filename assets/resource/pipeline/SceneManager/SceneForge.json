@@ -56,7 +56,9 @@
             "wait_nodes": [
                 "InForge",
                 "__ScenePrivateNetworkVisible",
-                "InDateChange"
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
             ],
             "interval_ms": 6000
         },
@@ -71,9 +73,10 @@
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToForge",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateCloseEventPopup",

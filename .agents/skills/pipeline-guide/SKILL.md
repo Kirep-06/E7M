@@ -19,7 +19,7 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 ## 业务恢复
 
-按[入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)选择首次唤醒、导航回厅和重启权限。用[业务模板](../../../tools/pipeline-generate/templates/business/)起步，在 [recovery-rules.mjs](../../../tools/pipeline-generate/recovery-rules.mjs) 登记任务、流程文件和例外。提交后等待回执也要单独核查。运行 `pnpm recovery:write` 并复核展开结果，再跑 `pnpm check` 和适用的节点测试。禁止为通过检查将业务整组排除。
+按[入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)选择首次唤醒、导航回厅和重启权限。用[业务模板](../../../tools/pipeline-generate/templates/business/)起步，在 [recovery-rules.mjs](../../../tools/pipeline-generate/recovery-rules.mjs) 登记任务、流程文件和例外。同目录多入口用 `entries`。核对 `interrupt`、`popup` 与阶段优先级，检查提交后等待和 `on_error` 是否可能重发。自动重启经 `SceneCloseForRestart` 共用整项额度。运行 `pnpm recovery:write` 并复核展开结果，再跑 `pnpm check` 和适用的节点测试。禁止为通过检查将业务整组排除。
 
 ## wait_freezes
 

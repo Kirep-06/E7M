@@ -48,7 +48,9 @@ func TestRepeatWindows(t *testing.T) {
 		attempts, polls int
 	}{
 		{"no frames", []observation{unknown}, false, false, 1, 6},
-		{"new window needs new evidence", []observation{unsatisfied, unknown}, false, false, 2, 12},
+		{"last frame lost", []observation{unsatisfied, unknown}, false, false, 1, 6},
+		{"new window needs new evidence", []observation{unknown, unknown, unknown, unknown, unknown, unsatisfied, unknown}, false, false, 2, 12},
+		{"last poll success", []observation{unknown, unknown, unknown, unknown, unknown, satisfied}, false, true, 1, 6},
 		{"normal exhaustion", []observation{unsatisfied}, false, false, 3, 18},
 		{"recovers in window", []observation{unknown, satisfied}, false, true, 1, 2},
 		{"failed action but target reached", []observation{satisfied}, true, true, 1, 1},

@@ -24,13 +24,14 @@
         "post_delay": 0,
         "rate_limit": 250,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneLoginRequired",
             "[JumpBack]__ScenePrivateLoginNetworkForeground",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
             "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
@@ -56,6 +57,8 @@
             "InSceneClear"
         ],
         "next": [
+            "SceneLoginRequired",
+            "InCommonPopup",
             "SceneWaitLoadingExit",
             "EmptyNode"
         ]
@@ -81,6 +84,8 @@
         "post_delay": 500,
         "rate_limit": 1000,
         "next": [
+            "SceneLoginRequired",
+            "InCommonPopup",
             "InSceneOverlay",
             "SceneWaitBlackScreenLoadingExit",
             "EmptyNode"
@@ -112,13 +117,51 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
-            "__ScenePrivateLoginRequired",
+            "SceneWaitDateHome"
+        ]
+    },
+    "SceneCloseStartupNotice": {
+        "desc": "关闭启动公告，网络或日切遮挡时停止补点，交回原流程重新识别",
+        "recognition": "And",
+        "all_of": [
+            "InStartupNotice",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "SceneCloseStartupNotice"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneLoginRequired": {
+        "recognition": "And",
+        "all_of": [
+            "InLogin"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneWaitDateHome": {
+        "desc": "已确认日切后等待进入大厅。弹窗在第二次截图前自行消失时也能接续，不发送返回键。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
             "[JumpBack]__ScenePrivateLoginNetworkForeground",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateRetry",
             "[JumpBack]__ScenePrivateDisconnectClose",
             "[JumpBack]__ScenePrivateNetworkWait",
             "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
@@ -130,23 +173,5 @@
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
-    },
-    "SceneCloseStartupNotice": {
-        "desc": "关闭启动公告，网络或日切遮挡时停止补点，交回原流程重新识别",
-        "recognition": "And",
-        "all_of": [
-            "InStartupNotice",
-            "InNetworkClear",
-            "InDateChangeClear"
-        ],
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "RepeatUntilNotFoundAction",
-        "custom_action_param": {
-            "action": "Click",
-            "wait_node": "SceneCloseStartupNotice"
-        },
-        "post_delay": 0,
-        "rate_limit": 0
     }
 }

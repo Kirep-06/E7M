@@ -29,8 +29,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopAtTop",
             "__SecretShopAlign"
         ]
@@ -44,8 +46,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopTopReady"
         ]
     },
@@ -68,8 +72,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopTopReady"
         ]
     },
@@ -91,9 +97,11 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "[Anchor]SecretShopResumeScan",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
             "[JumpBack]__SecretShopMedalBuy",
             "[JumpBack]__SecretShopPointsBuy",
@@ -128,9 +136,11 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "[Anchor]SecretShopResumeScan",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
             "[JumpBack]__SecretShopMedalBuy",
             "[JumpBack]__SecretShopPointsBuy",
@@ -151,8 +161,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopSlide"
         ]
     },
@@ -197,8 +209,10 @@
         "timeout": 7000,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady"
         ],
         "on_error": [
@@ -236,8 +250,10 @@
         "timeout": 7000,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady"
         ],
         "on_error": [
@@ -275,8 +291,10 @@
         "timeout": 7000,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady"
         ],
         "on_error": [
@@ -301,8 +319,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopTopReady"
         ]
     },
@@ -317,7 +337,7 @@
         "custom_action": "SubTask",
         "custom_action_param": {
             "sub": [
-                "CloseGame",
+                "SceneCloseForRestart",
                 "OpenGame",
                 "SceneAnyEnterHome",
                 "SceneEnterSecretShop"
@@ -326,8 +346,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopTopReady"
         ]
     },
@@ -344,9 +366,11 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "[Anchor]SecretShopResumeScan",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
             "[JumpBack]__SecretShopMedalBuy",
             "[JumpBack]__SecretShopPointsBuy",
@@ -375,8 +399,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopRedAbove"
         ]
     },
@@ -404,8 +430,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopOpenRefresh"
         ]
     },
@@ -422,8 +450,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopFresh"
         ]
     },
@@ -455,8 +485,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateExitPurchase",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBookPay"
         ]
     },
@@ -470,8 +502,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateExitPurchase",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
     },
@@ -487,8 +521,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateExitPurchase",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopMedalPay"
         ]
     },
@@ -502,8 +538,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateExitPurchase",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
     },
@@ -519,8 +557,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateExitPurchase",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPointsPay"
         ]
     },
@@ -534,8 +574,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateExitPurchase",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
     },
@@ -554,8 +596,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady",
             "__SecretShopRetrySlide",
             "FailedNode"
@@ -566,8 +610,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady",
             "__SecretShopLastSlide",
             "FailedNode"
@@ -578,8 +624,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady",
             "__SecretShopReenter",
             "__SecretShopRestart",
@@ -629,8 +677,10 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopConfirmRefresh"
         ]
     }

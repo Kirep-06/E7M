@@ -4,10 +4,14 @@
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "[Anchor]EpisodeDatePending",
+            "__EpisodeDateSubmitted",
             "EpisodeTutorialStop",
             "EpisodeDefeatStop",
             "EpisodeVictoryCandidate",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeAcceptWarning",
             "[JumpBack]EpisodeVideoHold",
             "[JumpBack]EpisodeConfirmStory",
@@ -27,19 +31,25 @@
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateDefeat",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeReturnHome"
         ]
     },
     "EpisodeVictoryCandidate": {
+        "desc": "第二帧出现遮挡时回到战斗判断重新取首帧，不跨回跳累计胜利证据。",
         "recognition": "And",
         "all_of": [
             "EpisodeClear",
-            "InSceneClear"
+            "InSceneClear",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "SceneLoginRequired",
             "EpisodeDefeatStop",
             "EpisodeVictoryConfirmed",
             "EpisodeWaitBattleResult"
@@ -49,14 +59,18 @@
         "recognition": "And",
         "all_of": [
             "EpisodeClear",
-            "InSceneClear"
+            "InSceneClear",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "EpisodeDismissVictory",
-            "EpisodeRewardsArrived"
+            "__EpisodeDateSubmitted",
+            "EpisodeRewardsArrived",
+            "[JumpBack]SceneHandleCommonPopup",
+            "EpisodeDismissVictory"
         ]
     },
     "EpisodeVideoHold": {
@@ -104,7 +118,10 @@
         "action": "Click",
         "post_delay": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwind",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeConfirmGone"
         ]
     },
@@ -135,7 +152,10 @@
         "action": "Click",
         "post_delay": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwind",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeConfirmStory",
             "EpisodeSkipGone"
         ]
@@ -173,7 +193,10 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateDefeat",
+            "[JumpBack]SceneHandleCommonPopup",
             "EpisodeHomeAfterDefeat"
         ]
     },

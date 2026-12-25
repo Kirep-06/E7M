@@ -26,23 +26,44 @@ export function checkTasks(tasks, managed = modules, exempt = exceptions) {
         ]),
     );
     if (entries.size !== tasks.length) throw new Error("重复任务名");
-    for (const name of entries.keys()) {
-        if (!Object.hasOwn(managed, name) && !Object.hasOwn(exempt, name)) {
-            throw new Error(`未登记任务 ${name}，请声明恢复策略或例外原因`);
+    const declared = new Map();
+    for (const [
+        name,
+        rule,
+    ] of Object.entries(managed)) {
+        for (const [
+            task,
+            entry,
+        ] of Object.entries(rule.entries ?? {[name]: rule.entry})) {
+            if (declared.has(task)) throw new Error(`重复登记任务 ${task}`);
+            declared.set(task, entry);
         }
     }
     for (const [
         name,
         rule,
-    ] of Object.entries({...managed, ...exempt})) {
-        if (Object.hasOwn(exempt, name) && (!rule.reason?.trim() || Object.hasOwn(managed, name))) {
-            throw new Error(`${name} 例外缺少原因或重复登记`);
-        }
-        if (!rule.entry || entries.get(name) !== rule.entry) throw new Error(`${name} 任务入口与登记不符`);
+    ] of Object.entries(exempt)) {
+        if (!rule.reason?.trim() || declared.has(name)) throw new Error(`${name} 例外缺少原因或重复登记`);
+        declared.set(name, rule.entry);
+    }
+    for (const name of entries.keys()) {
+        if (!declared.has(name)) throw new Error(`未登记任务 ${name}，请声明恢复策略或例外原因`);
+    }
+    for (const [
+        name,
+        entry,
+    ] of declared) {
+        if (!entry || entries.get(name) !== entry) throw new Error(`${name} 任务入口与登记不符`);
     }
 }
 
-export function expandModule(files, {entry, date, network = defaultNetwork, skip = [], stages = {}, jumpBack = []}) {
+const login = "SceneLoginRequired";
+const commonPopup = "[JumpBack]SceneHandleCommonPopup";
+
+export function expandModule(
+    files,
+    {entry, entries, date, network = defaultNetwork, interrupt, popup = false, skip = [], stages = {}, jumpBack = []},
+) {
     const nodes = new Map();
     const parsed = files.map((file) => {
         const root = parseObject(file.source, file.name);
@@ -74,7 +95,8 @@ export function expandModule(files, {entry, date, network = defaultNetwork, skip
         ...dates,
         ...skip,
         ...selected.keys(),
-        ...(entry ? [entry] : []),
+        ...(entries ? Object.values(entries) : entry ? [entry] : []),
+        ...(interrupt ? [interrupt] : []),
     ]) {
         if (!nodes.has(name)) throw new Error(`规则引用了不存在的节点 ${name}`);
     }
@@ -103,11 +125,26 @@ export function expandModule(files, {entry, date, network = defaultNetwork, skip
     if (!network || network.startsWith("[") || dates.has(network)) throw new Error("网络节点配置冲突");
     return parsed.map(({root, ...file}) => ({
         ...file,
-        ...expandFile(file.source, root, {nodes, dates, selected, skip, date, networks, network, jumpBack}),
+        ...expandFile(file.source, root, {
+            nodes,
+            dates,
+            selected,
+            skip,
+            date,
+            networks,
+            network,
+            interrupt,
+            popup,
+            jumpBack,
+        }),
     }));
 }
 
-function expandFile(source, root, {nodes, dates, selected, skip, date, networks, network: networkNode, jumpBack}) {
+function expandFile(
+    source,
+    root,
+    {nodes, dates, selected, skip, date, networks, network: networkNode, interrupt, popup, jumpBack},
+) {
     const network = "[JumpBack]" + networkNode;
     const changes = [];
     const eol = source.includes("\r\n") ? "\r\n" : "\n";
@@ -127,23 +164,57 @@ function expandFile(source, root, {nodes, dates, selected, skip, date, networks,
         }
         const data = nodes.get(name);
         const rule = selected.get(name);
-        const target = rule?.date ?? date;
-        const candidates = data.next;
-        for (const candidate of candidates) {
-            const bare = candidate.replace(/^(?:\[(?:JumpBack|Anchor)\])+/, "");
-            if ((networks.has(bare) && candidate !== network) || (dates.has(bare) && candidate !== target)) {
-                throw new Error(`${name} 恢复出口或回跳方式冲突：${candidate}`);
+        // 补点在进入 next 前执行，单靠等待列表无法防止下一击穿透遮挡。
+        if (data.custom_action === "RepeatUntilFoundAction") {
+            const stops = data.custom_action_param?.wait_nodes ?? [];
+            for (const stop of [
+                "InLogin",
+                "InDateChange",
+                ...((rule?.popup ?? popup) ? ["InCommonPopup"] : []),
+            ]) {
+                if (!stops.includes(stop)) throw new Error(`${name} 补点停止条件缺少 ${stop}`);
             }
         }
-        if (
-            candidates.indexOf(network) !== candidates.lastIndexOf(network) ||
-            candidates.indexOf(target) !== candidates.lastIndexOf(target)
-        ) {
-            throw new Error(`${name} 恢复候选重复或出口冲突`);
+        const target = rule?.date ?? date;
+        const candidates = data.next;
+        const front = [
+            login,
+            ...(interrupt ? [interrupt] : []),
+            network,
+        ];
+        const modal = (rule?.popup ?? popup) ? [commonPopup] : [];
+        const controlled = new Set([
+            ...front,
+            target,
+            ...modal,
+        ]);
+        for (const key of controlled) {
+            if (candidates.indexOf(key) !== candidates.lastIndexOf(key)) {
+                throw new Error(`${name} 恢复候选重复或出口冲突`);
+            }
         }
-        const business = candidates.filter((n) => n !== network && !dates.has(n));
+        const business = candidates.filter((candidate) => {
+            const bare = candidate.replace(/^(?:\[(?:JumpBack|Anchor)\])+/, "");
+            if (
+                (networks.has(bare) ||
+                    dates.has(bare) ||
+                    bare === login ||
+                    bare === interrupt ||
+                    bare === "__ArenaInterrupted" ||
+                    bare === "SceneHandleCommonPopup") &&
+                !controlled.has(candidate)
+            ) {
+                throw new Error(`${name} 恢复出口或回跳方式冲突：${candidate}`);
+            }
+            return !controlled.has(candidate);
+        });
         const offsetDate = rule?.beforeDate ? 1 : 0;
-        if (business.length <= offsetDate || (rule?.beforeDate && business[0] !== rule.beforeDate)) {
+        const priority = rule?.beforePopup ?? [];
+        if (
+            business.length <= offsetDate ||
+            (rule?.beforeDate && business[0] !== rule.beforeDate) ||
+            priority.some((candidate, i) => business[offsetDate + i] !== candidate)
+        ) {
             throw new Error(`${name} 缺少业务出口或锚点顺序错误`);
         }
         // 不给过渡节点凭空增加截图，也不根据 Click 等动作猜测提交后的去向。
@@ -155,11 +226,13 @@ function expandFile(source, root, {nodes, dates, selected, skip, date, networks,
         if (!rule && (data.action || direct || branch)) {
             throw new Error(`${name} 请确认恢复策略，归入业务阶段或显式排除`);
         }
+        // 保留恢复锚点、已判战果和教学等指定的优先级。禁止修改已有候选的相对顺序。
         const expected = [
-            network,
+            ...front,
             ...business,
         ];
-        expected.splice(1 + offsetDate, 0, target);
+        expected.splice(front.length + offsetDate, 0, target);
+        expected.splice(front.length + offsetDate + 1 + priority.length, 0, ...modal);
         count++;
         // 只插入缺少的候选。已有顺序冲突、重复或错误的恢复出口必须人工核对。
         let i = 0;
@@ -168,14 +241,7 @@ function expandFile(source, root, {nodes, dates, selected, skip, date, networks,
                 i++;
                 continue;
             }
-            if (
-                i >= candidates.length ||
-                candidates.includes(candidate) ||
-                ![
-                    network,
-                    target,
-                ].includes(candidate)
-            ) {
+            if (i >= candidates.length || candidates.includes(candidate) || !controlled.has(candidate)) {
                 throw new Error(`${name} 恢复候选冲突，预期 ${expected.join(", ")}`);
             }
             const offset = next.children[i].offset;
