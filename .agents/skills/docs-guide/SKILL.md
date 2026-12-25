@@ -97,4 +97,4 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 
 - 放在 `.agents/skills/<name>/SKILL.md`。frontmatter 写 `name`（与目录名一致）和 `description`（用中文写清做什么、什么时候用，AI 靠它决定是否加载）。
 - skill 主要给 AI 读，结构清楚、指令明确优先；同样受 markdownlint 约束。
-- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里，参考上游 [maaend-issue-log-analysis](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/.agents/skills/maaend-issue-log-analysis/SKILL.md)。
+- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里，以便在模板内嵌套三反引号代码块。格式示例见 [MaaEnd 日志分析指南](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/.agents/skills/maaend-issue-log-analysis/SKILL.md)。

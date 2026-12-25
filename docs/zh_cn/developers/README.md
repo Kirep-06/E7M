@@ -1,6 +1,6 @@
 # E7M 开发者文档
 
-E7M 的游戏任务尚未接入。下表链接到当前仓库的文档，涉及其他游戏的流程与截图沿用 MaaEnd 示例。
+从 [interface.json](../../../assets/interface.json) 的 `import` 找到[任务文件](../../../assets/tasks/)，再按 `entry` 追踪到 [Pipeline](../../../assets/resource/pipeline/)。例如，启动任务从 `OpenGame` 开始，关闭任务从 `CloseGame` 开始。
 
 ## 参与开发
 
@@ -30,6 +30,12 @@ E7M 的游戏任务尚未接入。下表链接到当前仓库的文档，涉及�
 - [MaaEnd 通用按钮示例](common-buttons.md)
 
 ## 上游参考
+
+E7M 复用 [MaaEnd 工程与文档](https://github.com/MaaEnd/MaaEnd/tree/261af40c2ae70b96550f8def86d6a6da6d6c28cd)。本文档中的“参考实现”和“原版”均指 MaaEnd 对应版本。其他游戏的按钮、截图和流程仅供理解组件用法。E7M 的任务入口、识别条件和操作结果须以本仓库的配置、源码与游戏画面为准。
+
+开发和审计优先采用用户或模块交接指定的版本。未指定时，按[独立审计指南](../../../.agents/skills/e7m-module-audit/SKILL.md#核对参考实现)查找同级源码，记录实际提交与本地差异。按[设计审批与独立审计](coding-standards.md#设计审批与独立审计)核对两个项目在各平台的可达路径、输入上限与异常恢复。缺少源码时列明缺口，不能用文档示例推断实际行为。
+
+- [英文开发者文档](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/en_us/developers/README.md)
 
 - [MaaEnd 开发者文档目录](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/README.md)包括场景导航、原游戏任务维护和贡献指南。
 - [MaaFramework Pipeline 协议](https://maafw.com/docs/3.1-PipelineProtocol/)

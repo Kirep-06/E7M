@@ -15,4 +15,4 @@
 
 ## 使用 AI
 
-贡献者负责设计、审查和解释改动。可以用 Codex 整理差异、执行检查、按授权拆分提交或起草 PR。提供真实界面与跳转依据，逐项核对生成的代码和测试结论。请自行回答评审问题。向 MaaEnd 上游贡献时另遵守其[贡献指南](https://github.com/MaaEnd/MaaEnd/blob/bd22e81/CONTRIBUTING.md)。
+贡献者负责设计、审查和解释改动。可以用 Codex 整理差异、执行检查、按授权拆分提交或起草 PR。提供真实界面与跳转依据，逐项核对生成的代码和测试结论。请自行回答评审问题。向 MaaEnd 上游贡献时另遵守其[贡献指南](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/CONTRIBUTING.md)。

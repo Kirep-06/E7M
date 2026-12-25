@@ -48,27 +48,14 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 ## 先复用
 
-按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)，先核对节点级 `inverse` 和 MaaEnd 的 `next` 优先级、`[JumpBack]`。只有必须同帧排除且原版流程无法等价保护时，才使用 [NotMatched](../../../docs/zh_cn/developers/custom.md#notmatched)。复用 `InSceneClear`、`InNetworkClear` 时也要核对这一条件。`And`、`Or` 子识别不继承节点级 `inverse`，点击框取自正向条件。
+按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)，先核对节点级 `inverse` 和[参考实现](../../../docs/zh_cn/developers/README.md#上游参考)的 `next` 优先级、`[JumpBack]`。只有必须同帧排除且原版流程无法等价保护时，才使用 [NotMatched](../../../docs/zh_cn/developers/custom.md#notmatched)。复用 `InSceneClear`、`InNetworkClear` 时也要核对这一条件。`And`、`Or` 子识别不继承节点级 `inverse`，点击框取自正向条件。
 
-写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)。下方名称及入口示例来自 MaaEnd。E7M 已有部分场景接口，使用前核对 [Interface](../../../assets/resource/pipeline/Interface) 及控制器覆盖。
+写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)，再核对控制器覆盖和实际注册的组件。业务节点只调用 [Interface](../../../assets/resource/pipeline/Interface/) 下的公共场景接口，禁止直接引用 `__ScenePrivate*`。
 
-- **通用按钮**（`Common/Button/`）：`WhiteConfirmButtonType1/2`、`YellowConfirmButtonType1/2`、`CancelButton`、`CloseButtonType2`（兼容 ESC 菜单，优先于 `Type1`）、`TeleportButton`、`QuickTeleportButton`、`CloseRewardsButton`。见 [通用按钮示例](../../../docs/zh_cn/developers/common-buttons.md)。
-- **SceneManager**：从任意界面跳到目标场景，如 `SceneAnyEnterWorld`、`SceneEnterMapAny`、`SceneDialogConfirm`、`SceneWaitLoadingExit`。只引用 `Interface/` 下的接口节点，不引用 `__ScenePrivate*`。见 [MaaEnd 场景管理](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/scene-manager.md)。
-- **Custom**：`SubTask`、`ClearHitCount`、`ExpressionRecognition` 等，见 [Custom](../../../docs/zh_cn/developers/custom.md)。
+- 回到大厅用 `SceneAnyEnterHome`，等待加载结束用 `SceneWaitLoadingExit`，见 [Scene.json](../../../assets/resource/pipeline/Interface/Scene.json)。
+- 进入邮箱用 `SceneEnterMailbox`，进入秘密商店用 `SceneEnterSecretShop`，见 [SceneNavigation.json](../../../assets/resource/pipeline/Interface/SceneNavigation.json)。导航成功只表明到达目标页面。
+- [通用按钮示例](../../../docs/zh_cn/developers/common-buttons.md)和 [MaaEnd 场景管理](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/scene-manager.md)供对照设计。使用 [Custom 组件](../../../docs/zh_cn/developers/custom.md)前核对本地注册与参数。
 
-任务入口的常见写法：
-
-```jsonc
-{
-    "MyTaskEntry": {
-        "next": [
-            "MyTaskMainStep",
-            "[JumpBack]SceneDialogConfirm",
-            "[JumpBack]SceneWaitLoadingExit",
-            "[JumpBack]SceneAnyEnterWorld",
-        ],
-    },
-}
-```
+例如，[邮箱导航测试](../../../assets/tasks/SceneNavigationTest.json)直接把 `entry` 设为 `SceneEnterMailbox`。排查导航失败时，从这个节点的 `next` 顺序检查前景处理、目标页识别和回厅路径。
 
 新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。改动识别节点后运行 `pnpm test`，用例写法见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。

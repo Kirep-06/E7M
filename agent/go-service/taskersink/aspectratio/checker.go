@@ -17,7 +17,8 @@ const (
 	targetHeight = 720
 )
 
-// AspectRatioChecker 沿用 MaaEnd 的触控端精确分辨率检查。
+// AspectRatioChecker 检查 ADB 类控制器的原始分辨率是否为 1280×720。
+// 检查逻辑沿用 MaaEnd 的触控端实现。
 type AspectRatioChecker struct{}
 
 var _ maa.TaskerEventSink = &AspectRatioChecker{}

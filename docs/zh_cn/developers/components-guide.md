@@ -4,20 +4,20 @@
 
 ## 项目架构
 
-E7M 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)，主体流程采用 [Pipeline JSON 低代码](../../../assets/resource/pipeline)，复杂逻辑通过 [go-service](../../../agent/go-service) 编码实现。若有意加入开发，可以先阅读 [MaaFramework 相关文档](https://maafw.com/)，也可以查看 [MaaFramework 教学视频](https://www.bilibili.com/video/BV1yr421E7MW)（较旧，以文档为主）。
+E7M 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)，主体流程采用 [Pipeline JSON 低代码](../../../assets/resource/pipeline)，复杂逻辑通过 [Go Service](../../../agent/go-service) 或 [C++ Agent](../../../agent/cpp-algo) 实现。若有意加入开发，可以先阅读 [MaaFramework 相关文档](https://maafw.com/)，也可以查看 [MaaFramework 教学视频](https://www.bilibili.com/video/BV1yr421E7MW)（较旧，以文档为主）。
 
 项目可以理解为四层：
 
 1. `assets/interface.json` — 定义项目入口、控制器、资源、任务导入列表、Agent 启动项。
-2. `assets/tasks/**/*.json` — 任务的展示、入口节点和可选项。当前 E7M 任务列表为空。
+2. `assets/tasks/**/*.json` — 任务的展示、入口节点和可选项。当前由 `import` 导入启动、关闭和场景测试任务。
 3. `assets/resource/pipeline/**/*.json` — 定义"识别什么、点哪里、下一步去哪"。**日常开发最常改的一层。**
-4. `agent/go-service/**` — 仅放 Pipeline 难以表达的复杂逻辑（复杂识别、计算、遍历、特殊交互）。跨业务复用的工具在 `agent/go-service/pkg/`，见 [Go Service `pkg/` 公共包](./go-service-pkg.md)。
+4. `agent/go-service/**` 和 `agent/cpp-algo/**` — 仅放 Pipeline 难以表达的复杂逻辑（复杂识别、计算、遍历、特殊交互）。跨业务复用的工具在 `agent/go-service/pkg/`，见 [Go Service `pkg/` 公共包](./go-service-pkg.md)。
 
 一条任务的执行路径：
 
-`界面任务(Task) → 进入 Pipeline 节点 → 识别/操作循环 → 必要时调用 Go 自定义逻辑`
+`界面任务(Task) → 进入 Pipeline 节点 → 识别/操作循环 → 必要时调用 Go 或 C++ 组件`
 
-**大多数功能修改优先写在 Task + Pipeline，不是先写 Go。**
+**开发新功能时，优先复用任务配置与 Pipeline 节点。**
 
 ## 判断"这次改动该改哪"
 
@@ -31,7 +31,7 @@ E7M 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)，主体流程
 
 ## Pipeline 可复用节点
 
-E7M 当前的公共节点见 [Common](../../../assets/resource/pipeline/Common)。下表是 MaaEnd 的游戏界面示例，尚未移植。
+先查 [Common](../../../assets/resource/pipeline/Common) 和 [Interface](../../../assets/resource/pipeline/Interface)。[大厅与加载](../../../assets/resource/pipeline/Interface/Scene.json)提供回厅和等待接口，[邮箱与秘密商店](../../../assets/resource/pipeline/Interface/SceneNavigation.json)提供导航接口。下表列出 MaaEnd 的界面示例，具体节点及调用条件以 E7M 源码为准。
 
 | 节点 | 说明 | 文档 |
 | ------------ | -------------------------------------- | ---------------------------------------- |

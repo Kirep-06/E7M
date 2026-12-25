@@ -10,7 +10,7 @@ description: 在 E7M 检查 Git 改动、拆分或执行提交、选择分支、
 ## 检查和拆分
 
 1. 合并读取 `git status --short --branch`、`git diff --stat` 和 `git diff --cached --stat`。对照任务开始时的状态，定向读取差异和未跟踪文件。遇到冲突、变基中或分支意外改变时先核实状态。
-2. 按能否独立验证和回退拆分。识别节点和依赖资源保持完整，区分 `docs` 文档、`ai` 指令、`ci` 工作流。检查请求只给拟用标题、路径、依赖顺序与风险。整理历史不默认执行 rebase。
+2. 按能否独立验证和回退拆分。识别节点和依赖资源保持完整，区分 `docs` 文档、`ai` 指令、`ci` 工作流。检查请求只给拟用标题、路径、依赖顺序与风险。按[提交与 PR 标题](../../../docs/zh_cn/developers/git-workflow.md#提交与-pr-标题)描述具体改动，保留必要的来源信息。整理历史不默认执行 rebase。
 3. 依[改动范围](../../../docs/zh_cn/developers/getting-started.md#按改动验证)做必要检查。避免全库格式化改到其他任务。检查标题可复用 `python .github/scripts/check_pr_title.py --title "拟用标题"`，缺 git-cliff 时说明未机验。
 4. 获准提交后逐组精确暂存。已有无关暂存时，独占文件可用 `git commit --only -m "标题" -- 路径`，先核对这些文件相对 HEAD 的全部差异。混合文件只选择能确定归属的补丁，不可整文件提交。无法隔离时保留现场并指出具体冲突。
 5. 提交前检查实际待提交内容和空白错误。每组提交后用 `git show --stat -1`、`git status --short --branch` 核对提交与剩余改动。不得擅自还原、清空暂存区、强推或覆盖他人分支。
