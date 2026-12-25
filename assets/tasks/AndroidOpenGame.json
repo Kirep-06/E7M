@@ -199,6 +199,28 @@
                             }
                         }
                     }
+                },
+                {
+                    "name": "Honor",
+                    "label": "$option.ClientVersion.cases.Honor.label",
+                    "pipeline_override": {
+                        "StartUpGame": {
+                            "action": {
+                                "type": "StartApp",
+                                "param": {
+                                    "package": "com.zlongame.cn.epicseven.honor/kr.supercreative.epic7.AppActivity"
+                                }
+                            }
+                        },
+                        "CloseGame": {
+                            "action": {
+                                "type": "StopApp",
+                                "param": {
+                                    "package": "com.zlongame.cn.epicseven.honor"
+                                }
+                            }
+                        }
+                    }
                 }
             ],
             "default_case": "Google"

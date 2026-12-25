@@ -9,6 +9,7 @@
     "option.ClientVersion.cases.Bilibili.label": "中国本土（Bilibili）",
     "option.ClientVersion.cases.CN.label": "中国本土（公式）",
     "option.ClientVersion.cases.Google.label": "Google Play",
+    "option.ClientVersion.cases.Honor.label": "中国本土（HONOR）",
     "option.ClientVersion.cases.Huawei.label": "グローバル（Huawei）",
     "option.ClientVersion.cases.HuaweiCN.label": "中国本土（Huawei）",
     "option.ClientVersion.cases.OPPO.label": "中国本土（OPPO）",

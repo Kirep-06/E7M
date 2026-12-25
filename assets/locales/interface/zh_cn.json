@@ -9,6 +9,7 @@
     "option.ClientVersion.cases.Bilibili.label": "国服 B 站",
     "option.ClientVersion.cases.CN.label": "国服官服",
     "option.ClientVersion.cases.Google.label": "Google Play",
+    "option.ClientVersion.cases.Honor.label": "国服荣耀",
     "option.ClientVersion.cases.Huawei.label": "外服华为",
     "option.ClientVersion.cases.HuaweiCN.label": "国服华为",
     "option.ClientVersion.cases.OPPO.label": "国服 OPPO",
