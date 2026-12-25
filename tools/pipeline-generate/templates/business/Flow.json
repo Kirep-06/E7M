@@ -1,0 +1,34 @@
+{
+    "MailboxExampleStart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": ["SceneTryWakeHome"]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": ["MailboxExample"]
+    },
+    "MailboxExample": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": ["SceneEnterMailbox"]
+        },
+        "post_delay": 0,
+        "next": ["__MailboxExampleReady"]
+    },
+    "__MailboxExampleDate": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": ["MailboxExample"]
+    }
+}

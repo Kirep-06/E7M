@@ -17,6 +17,10 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 - 原版按识别结果停止的补点属于既有流程。核对 [RepeatUntil 组件](../../../docs/zh_cn/developers/custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction) 的等待条件、次数、窗口和失败去向，不擅自删减或改成单击等待。补点沿用首次识别框，轮询只判断是否停止。逐项核对调用点的停止条件与成功条件。原版明确对应的路径优先。其他页面导航和弹窗关闭按[跨模块补点授权](../../../docs/zh_cn/developers/coding-standards.md#跨模块补点授权)选择方案，禁止自行给可能重复提交的操作增加补点。
 - 不需要等待的节点显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
 
+## 业务恢复
+
+按[入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)选择首次唤醒、导航回厅和重启权限。用[业务模板](../../../tools/pipeline-generate/templates/business/)起步，在 [recovery-rules.mjs](../../../tools/pipeline-generate/recovery-rules.mjs) 登记任务、流程文件和例外。提交后等待回执也要单独核查。运行 `pnpm recovery:write` 并复核展开结果，再跑 `pnpm check` 和适用的节点测试。禁止为通过检查将业务整组排除。
+
 ## wait_freezes
 
 只在画面不稳定会导致识别错误时用：

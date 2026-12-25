@@ -128,15 +128,10 @@ func runRepeatUntil(
 		intervalMs = defaultIntervalMs
 	}
 
-	ctrl := ctx.GetTasker().GetController()
-	poll := time.Duration(pollIntervalMs) * time.Millisecond
-
-	for i := 0; i < repeatCount; i++ {
-		if ctx.GetTasker().Stopping() {
-			return false
-		}
-
-		if _, err := ctx.RunAction(innerActionEntry, arg.Box, "", map[string]any{
+	task := ctx.GetTasker()
+	ctrl := task.GetController()
+	act := func() (*maa.ActionDetail, error) {
+		return ctx.RunAction(innerActionEntry, arg.Box, "", map[string]any{
 			innerActionEntry: map[string]any{
 				// 临时节点只执行一次动作，显式清零 Framework 的节点级默认等待，
 				// 使 intervalMs 成为动作完成后、轮询识别前唯一的主动等待窗口。
@@ -145,15 +140,64 @@ func runRepeatUntil(
 				"rate_limit": 0,
 				"action":     actionNode,
 			},
-		}); err != nil {
+		})
+	}
+	observe := func() observation {
+		job, err := ctrl.PostScreencap()
+		if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
+			// 截图失败时控制器可能仍保留上次的缓存。
+			return unknown
+		}
+		img, err := ctrl.CacheImage()
+		if err != nil || img == nil || img.Bounds().Empty() {
+			return unknown
+		}
+		return checkTargets(waitNodes, untilFound, func(node string) (*maa.RecognitionDetail, error) {
+			return ctx.RunRecognition(node, img)
+		})
+	}
+	return repeat(component, repeatCount, time.Duration(intervalMs)*time.Millisecond, task.Stopping, act, observe)
+}
+
+type observation uint8
+
+const (
+	unknown observation = iota
+	unsatisfied
+	satisfied
+)
+
+func checkTargets(nodes []string, untilFound bool, recognize func(string) (*maa.RecognitionDetail, error)) observation {
+	// 等任一目标出现时，只有同帧所有目标都明确未命中，才有补点依据。
+	result := unsatisfied
+	for _, node := range nodes {
+		detail, err := recognize(node)
+		if err != nil || detail == nil {
+			result = unknown
+			continue
+		}
+		if detail.Hit == untilFound {
+			return satisfied
+		}
+	}
+	return result
+}
+
+func repeat(component string, count int, window time.Duration, stopping func() bool,
+	act func() (*maa.ActionDetail, error), observe func() observation,
+) bool {
+	for i := 0; i < count; i++ {
+		if stopping() {
+			return false
+		}
+		// 控制器报告失败时页面也可能已切换，仍需用新帧确认，不能立即重发。
+		if detail, err := act(); err != nil || detail == nil || !detail.Success {
 			log.Warn().Err(err).Str("component", component).Int("attempt", i+1).Msg("inner action failed")
 		}
-
-		// Within intervalMs, poll recognition every pollIntervalMs so a fast UI
-		// transition can succeed without waiting out the full window.
-		deadline := time.Now().Add(time.Duration(intervalMs) * time.Millisecond)
+		confirmed := false
+		deadline := time.Now().Add(window)
 		for {
-			if ctx.GetTasker().Stopping() {
+			if stopping() {
 				return false
 			}
 
@@ -162,37 +206,23 @@ func runRepeatUntil(
 				break
 			}
 
-			sleep := poll
-			if sleep > remaining {
-				sleep = remaining
-			}
-			time.Sleep(sleep)
+			// 保持原有轮询节奏，窗口末尾也检查一次。
+			time.Sleep(min(pollIntervalMs*time.Millisecond, remaining))
 
-			if ctx.GetTasker().Stopping() {
+			if stopping() {
 				return false
 			}
 
-			if job, err := ctrl.PostScreencap(); err == nil {
-				job.Wait()
+			switch observe() {
+			case satisfied:
+				return !stopping()
+			case unsatisfied:
+				confirmed = true
 			}
-			img, err := ctrl.CacheImage()
-			if err != nil || img == nil {
-				log.Warn().Err(err).Str("component", component).Msg("cache image failed")
-				continue
-			}
-
-			if untilFound {
-				for _, node := range waitNodes {
-					if detail, err := ctx.RunRecognition(node, img); err == nil && detail != nil && detail.Hit {
-						return true
-					}
-				}
-			} else {
-				detail, err := ctx.RunRecognition(waitNodes[0], img)
-				if err != nil || detail == nil || !detail.Hit {
-					return true
-				}
-			}
+		}
+		if !confirmed {
+			log.Warn().Str("component", component).Int("attempt", i+1).Msg("no reliable observation in retry window")
+			return false
 		}
 	}
 	return false

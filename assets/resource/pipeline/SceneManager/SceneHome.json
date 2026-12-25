@@ -66,6 +66,36 @@
         "pre_delay": 0,
         "post_delay": 0
     },
+    "__ScenePrivateHomeTryWakeKnown": {
+        "desc": "保留章节页及教学，页面是否可用由严格导航复核",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateHomeStartKnown",
+            "EpisodePrepareMenu",
+            "EpisodeWatchMenu",
+            "InEpisodeTutorial",
+            "InEpisodeChapter"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "__ScenePrivateHomeTryWake": {
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            640,
+            360,
+            1,
+            1
+        ],
+        "post_delay": 0,
+        "timeout": 7000,
+        "rate_limit": 250,
+        "next": [
+            "InHome",
+            "__ScenePrivateLoginRequired"
+        ]
+    },
     "__ScenePrivateHomeWake": {
         "pre_delay": 0,
         "action": "Click",

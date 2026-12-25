@@ -10,6 +10,8 @@
 
 ## 游戏任务开发
 
+- 新增业务先看[业务入口与恢复候选](coding-standards.md#业务入口与恢复候选)，复用[模板](../../../tools/pipeline-generate/templates/business/)并登记恢复阶段。
+
 - [EP 主线自动推图开发交接](episode-push.md)记录任务入口、用户决定、独立复审和实测清单。
 - [启动游戏与公共场景开发交接](startup-scene-manager.md)记录已确认的业务边界、原版源码、截图证据、开发顺序和验收标准。
 

@@ -20,6 +20,7 @@ on:
       - "maatools.config.mts"
       - "pyproject.toml"
       - "tools/parser/**"
+      - "tools/pipeline-generate/**"
 
   pull_request:
     branches:
@@ -36,6 +37,7 @@ on:
       - "maatools.config.mts"
       - "pyproject.toml"
       - "tools/parser/**"
+      - "tools/pipeline-generate/**"
 
   workflow_dispatch:
   workflow_call:

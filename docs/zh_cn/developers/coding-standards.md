@@ -93,6 +93,30 @@ AI 不得自行给购买、刷新、消耗、领取等可能重复提交的操�
 
 禁止重复执行相同操作碰运气或盲目增加 `max_hit`。遇到动画卡死或网络波动时，先定位失败画面和恢复条件。需要新增有限重试时，按[设计审批与独立审计](#设计审批与独立审计)核算输入上限、说明停止条件并确认授权。
 
+### 业务入口与恢复候选
+
+从[标准模板](../../../tools/pipeline-generate/templates/business/)复制任务、流程、识别和用例到相应目录，改名并替换实际页面和素材。示例只演示邮箱导航，不注册任务或领取邮件。同步 `assets/interface.json`、各语言文案和[恢复规则](../../../tools/pipeline-generate/recovery-rules.mjs)。按任务名登记正式入口，启动、关闭、测试或待迁移任务在 `exceptions` 写明入口和原因。新任务不得借用旧例外。
+
+- 仅在首次入口选择准备动作。严格入口直接导航，`SceneTryWakeHome` 对未知画面中心单击一次，七秒未唤醒则失败，`ScenePrepareHomeStart` 允许超时重启。分别核对已在目标页、误点、导航回厅和应用重启权限。业务重入跳过首次准备。
+- 复用场景接口。参考 MaaEnd `261af40c2` 的 `DailyEmailStart → SubTask(SceneEnterMenuEmail)`，E7M 的 `SceneEnterMailbox` 已在导航中处理日切，必要时会回厅。进入业务后，按提交前、已尝试提交、已确认结果区分等待和退出。只有下一步允许的操作相同才合并等待。
+
+在 `modules` 中登记示例（仅用于说明）：
+
+```javascript
+MailboxExample: {
+    entry: "MailboxExampleStart",
+    date: "__MailboxExampleDate",
+    skip: ["MailboxExampleStart"],
+    stages: {navigate: {nodes: ["MailboxExample"]}},
+},
+```
+
+默认读取模块的 `Flow.json`，多文件用 `files` 列出所有流程文件。普通识别等待自动补齐 `[JumpBack]SceneWaitNetworkExit` 和模块日切出口。可用 `network` 指定其他网络节点名，工具负责添加回跳。用 `jumpBack` 声明已审查、返回后仍可重认的业务子链。用 `skip` 排除纯过渡、特殊终止等不应展开的节点。日切出口和无后继的终点不会被展开。
+
+按阶段在 `stages` 中列出有动作、复杂分支或特殊等待的节点，同一节点只登记一次。用阶段的 `date` 覆盖恢复出口，`beforeDate` 可保留必须优先于日切的首个业务候选，例如商店恢复锚点。领取确认和后续无动作的回执等待都要归入提交后阶段，恢复时按新画面复核，禁止盲目重发。回执已确认后只完成收尾。动作返回时即使失败也可能设置锚点，不能据此推断已成交。
+
+运行 `pnpm recovery:write` 后复核原生 JSON 差异。工具只补缺项，不改已有顺序、`on_error`、补点停止条件或子任务。冲突需人工核查。提交展开后的资源，开发、节点测试与双端打包直接使用。只读的 `pnpm check` 包含 `recovery:check`、`recovery:test` 和资源检查。静态检查只覆盖已声明文件的字符串数组 `next`，无法证明阶段选择正确，仍须核查实际入口、运行时覆盖、子链失败、重入预算和终止结果。
+
 ### 处理弹窗和加载
 
 好的流程不是"主线能跑就行"，而是：正常主线能跑、弹窗能处理、加载能等过去，同时尽量使用线性流程以提高速度和稳定性。

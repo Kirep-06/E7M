@@ -8,17 +8,26 @@
     "cases": [
         {
             "image": "HomeEarly.png",
-            "hits": []
+            "hits": [
+                "__ScenePrivateHomeTryWakeKnown"
+            ]
         },
         {
             "image": "HomePartial.png",
-            "hits": []
+            "hits": [
+                "__ScenePrivateHomeTryWakeKnown"
+            ]
         },
         {
             "image": "Home.png",
             "hits": [
-                "__ScenePrivateOpenEpisode"
+                "__ScenePrivateOpenEpisode",
+                "__ScenePrivateHomeTryWakeKnown"
             ]
+        },
+        {
+            "image": "View.png",
+            "hits": []
         }
     ]
 }

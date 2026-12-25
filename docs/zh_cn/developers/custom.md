@@ -132,7 +132,7 @@ Action 节点用于执行自定义动作。常见写法如下：
 - `RepeatUntilNotFoundAction` 额外参数：
     - `wait_node: string`：等待消失的 Pipeline 节点名，必填；一次只支持一个节点。
 
-每次动作沿用首次识别框。轮询不更新坐标，控件移动但仍可识别时可能误点旧位置。内部动作报错只记录警告，截图请求失败仍尝试读缓存，缓存不可用则继续轮询。识别报错或无结果时，Found 继续查找，NotFound 按未命中返回成功。检测到任务停止或耗尽仍未满足条件时返回失败。
+每次动作沿用首次识别框。轮询不更新坐标，控件移动但仍可识别时可能误点旧位置。动作调用报错或详情显示失败时记录警告，仍用新帧复核页面。截图提交或执行失败时跳过本轮，不读取旧缓存。识别报错或无详情不能证明目标消失。Found 任一明确命中仍成功，但只有同帧所有目标明确未命中才有补点依据。NotFound 以正常未命中为成功，明确命中才有补点依据。每击独立计时，整个窗口没有可靠判断就返回失败，不继续补点。检测到任务停止或耗尽仍未满足条件时返回失败。
 
 示例文件：[`RepeatUntilFoundAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/RepeatUntilFoundAction.json)
 

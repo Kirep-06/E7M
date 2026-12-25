@@ -3,7 +3,7 @@
         {
             "name": "EpisodePush",
             "label": "$task.EpisodePush.label",
-            "entry": "EpisodePush",
+            "entry": "EpisodePushStart",
             "default_check": false,
             "controller": [
                 "ADB"

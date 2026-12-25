@@ -1,0 +1,254 @@
+// node tools/pipeline-generate/recovery.mjs [--check | --write]
+// 只维护已登记的 Flow.json，开发、调试和打包共用展开后的原生 Pipeline。
+import {readFileSync, writeFileSync} from "node:fs";
+import {pathToFileURL} from "node:url";
+import {getNodeValue, parseTree, printParseErrorCode} from "jsonc-parser";
+
+import {modules, exceptions} from "./recovery-rules.mjs";
+
+const defaultNetwork = "SceneWaitNetworkExit";
+
+function parseObject(source, name) {
+    const errors = [];
+    const root = parseTree(source, errors, {allowTrailingComma: true});
+    if (errors.length) throw new Error(`${name}: ${printParseErrorCode(errors[0].error)} @ ${errors[0].offset}`);
+    if (root?.type !== "object") throw new Error(`${name} 顶层必须是对象`);
+    const keys = root.children.map((p) => p.children[0].value);
+    if (new Set(keys).size !== keys.length) throw new Error(`${name} 顶层键重复`);
+    return root;
+}
+
+export function checkTasks(tasks, managed = modules, exempt = exceptions) {
+    const entries = new Map(
+        tasks.map((task) => [
+            task.name,
+            task.entry,
+        ]),
+    );
+    if (entries.size !== tasks.length) throw new Error("重复任务名");
+    for (const name of entries.keys()) {
+        if (!Object.hasOwn(managed, name) && !Object.hasOwn(exempt, name)) {
+            throw new Error(`未登记任务 ${name}，请声明恢复策略或例外原因`);
+        }
+    }
+    for (const [
+        name,
+        rule,
+    ] of Object.entries({...managed, ...exempt})) {
+        if (Object.hasOwn(exempt, name) && (!rule.reason?.trim() || Object.hasOwn(managed, name))) {
+            throw new Error(`${name} 例外缺少原因或重复登记`);
+        }
+        if (!rule.entry || entries.get(name) !== rule.entry) throw new Error(`${name} 任务入口与登记不符`);
+    }
+}
+
+export function expandModule(files, {entry, date, network = defaultNetwork, skip = [], stages = {}, jumpBack = []}) {
+    const nodes = new Map();
+    const parsed = files.map((file) => {
+        const root = parseObject(file.source, file.name);
+        for (const {
+            children: [
+                key,
+                node,
+            ],
+        } of root.children) {
+            const name = key.value;
+            if (nodes.has(name)) throw new Error(`节点名重复 ${name}`);
+            if (node.type !== "object") throw new Error(`${name} 节点必须是对象`);
+            const fields = node.children.map((p) => p.children[0].value);
+            if (new Set(fields).size !== fields.length) throw new Error(`${name} 字段重复`);
+            nodes.set(name, getNodeValue(node));
+        }
+        return {...file, root};
+    });
+    const selected = new Map();
+    const dates = new Set([date]);
+    for (const stage of Object.values(stages)) {
+        if (stage.date !== undefined) dates.add(stage.date);
+        for (const name of stage.nodes) {
+            if (selected.has(name) || skip.includes(name)) throw new Error(`${name} 阶段或排除规则冲突`);
+            selected.set(name, stage);
+        }
+    }
+    for (const name of [
+        ...dates,
+        ...skip,
+        ...selected.keys(),
+        ...(entry ? [entry] : []),
+    ]) {
+        if (!nodes.has(name)) throw new Error(`规则引用了不存在的节点 ${name}`);
+    }
+    // 删除阶段声明后，旧日切出口不能降级成普通候选，否则默认出口会抢在它前面。
+    for (const [
+        name,
+        node,
+    ] of nodes) {
+        const recognition = node.recognition?.param ?? node;
+        if (
+            (recognition.all_of?.includes("InDateChange") || recognition.any_of?.includes("InDateChange")) &&
+            !dates.has(name) &&
+            !skip.includes(name)
+        ) {
+            throw new Error(`${name} 日切出口未登记，请核实阶段或显式排除`);
+        }
+    }
+    for (const name of selected.keys()) {
+        if (dates.has(name) || !nodes.get(name).next?.length) throw new Error(`${name} 不能作为阶段等待节点`);
+    }
+    const networks = new Set([
+        defaultNetwork,
+        "SceneArenaWaitNetworkExit",
+        network,
+    ]);
+    if (!network || network.startsWith("[") || dates.has(network)) throw new Error("网络节点配置冲突");
+    return parsed.map(({root, ...file}) => ({
+        ...file,
+        ...expandFile(file.source, root, {nodes, dates, selected, skip, date, networks, network, jumpBack}),
+    }));
+}
+
+function expandFile(source, root, {nodes, dates, selected, skip, date, networks, network: networkNode, jumpBack}) {
+    const network = "[JumpBack]" + networkNode;
+    const changes = [];
+    const eol = source.includes("\r\n") ? "\r\n" : "\n";
+    let count = 0;
+    for (const {
+        children: [
+            key,
+            node,
+        ],
+    } of root.children) {
+        const name = key.value;
+        if (skip.includes(name) || dates.has(name)) continue;
+        const next = node.children.find((p) => p.children[0].value === "next")?.children[1];
+        if (!next || (next.type === "array" && !next.children.length)) continue;
+        if (next.type !== "array" || next.children.some((n) => n.type !== "string")) {
+            throw new Error(`${name} 仅支持字符串数组 next，请显式排除其他写法`);
+        }
+        const data = nodes.get(name);
+        const rule = selected.get(name);
+        const target = rule?.date ?? date;
+        const candidates = data.next;
+        for (const candidate of candidates) {
+            const bare = candidate.replace(/^(?:\[(?:JumpBack|Anchor)\])+/, "");
+            if ((networks.has(bare) && candidate !== network) || (dates.has(bare) && candidate !== target)) {
+                throw new Error(`${name} 恢复出口或回跳方式冲突：${candidate}`);
+            }
+        }
+        if (
+            candidates.indexOf(network) !== candidates.lastIndexOf(network) ||
+            candidates.indexOf(target) !== candidates.lastIndexOf(target)
+        ) {
+            throw new Error(`${name} 恢复候选重复或出口冲突`);
+        }
+        const business = candidates.filter((n) => n !== network && !dates.has(n));
+        const offsetDate = rule?.beforeDate ? 1 : 0;
+        if (business.length <= offsetDate || (rule?.beforeDate && business[0] !== rule.beforeDate)) {
+            throw new Error(`${name} 缺少业务出口或锚点顺序错误`);
+        }
+        // 不给过渡节点凭空增加截图，也不根据 Click 等动作猜测提交后的去向。
+        const first = nodes.get(business[0]);
+        const direct = first && (!first.recognition || first.recognition === "DirectHit");
+        const branch = business.some(
+            (n) => n.startsWith("[") && !jumpBack.some((target) => n === "[JumpBack]" + target),
+        );
+        if (!rule && (data.action || direct || branch)) {
+            throw new Error(`${name} 请确认恢复策略，归入业务阶段或显式排除`);
+        }
+        const expected = [
+            network,
+            ...business,
+        ];
+        expected.splice(1 + offsetDate, 0, target);
+        count++;
+        // 只插入缺少的候选。已有顺序冲突、重复或错误的恢复出口必须人工核对。
+        let i = 0;
+        for (const candidate of expected) {
+            if (candidate === candidates[i]) {
+                i++;
+                continue;
+            }
+            if (
+                i >= candidates.length ||
+                candidates.includes(candidate) ||
+                ![
+                    network,
+                    target,
+                ].includes(candidate)
+            ) {
+                throw new Error(`${name} 恢复候选冲突，预期 ${expected.join(", ")}`);
+            }
+            const offset = next.children[i].offset;
+            const indent = source.slice(source.lastIndexOf("\n", offset) + 1, offset);
+            const gap = /^\s*$/.test(indent) ? eol + indent : " ";
+            changes.push({name, offset, text: JSON.stringify(candidate) + "," + gap});
+        }
+        if (i !== candidates.length) throw new Error(`${name} 恢复候选重复或出口冲突`);
+    }
+    // 逆序插入，保留注释、换行和其他字段，避免重排整份资源。
+    for (const {offset, text} of changes.reverse()) {
+        source = source.slice(0, offset) + text + source.slice(offset);
+    }
+    return {source, count, changed: [...new Set(changes.map((c) => c.name))]};
+}
+
+function main(args) {
+    if (
+        args.length > 1 ||
+        (args.length &&
+            ![
+                "--check",
+                "--write",
+            ].includes(args[0]))
+    ) {
+        throw new Error("用法：node tools/pipeline-generate/recovery.mjs [--check | --write]");
+    }
+    const write = args[0] === "--write";
+    const assets = new URL("../../assets/", import.meta.url);
+    const tasks = [];
+    const seen = new Set();
+    function loadTasks(path) {
+        if (seen.has(path)) return;
+        seen.add(path);
+        const data = getNodeValue(parseObject(readFileSync(new URL(path, assets), "utf8"), path));
+        tasks.push(...(data.task ?? []));
+        for (const child of data.import ?? []) loadTasks(child);
+    }
+    loadTasks("interface.json");
+    checkTasks(tasks);
+    for (const [
+        name,
+        rule,
+    ] of Object.entries(exceptions)) {
+        if (rule.reason.startsWith("待迁移")) console.log(name, rule.reason);
+    }
+
+    // 所有文件预检完毕后才允许写入，不在检查、测试或打包时隐式改资源。
+    const plans = Object.entries(modules).flatMap(
+        ([
+            name,
+            rule,
+        ]) => {
+            const files = (rule.files ?? ["Flow.json"]).map((path) => {
+                const file = new URL(`resource/pipeline/${name}/${path}`, assets);
+                return {name: `${name}/${path}`, file, source: readFileSync(file, "utf8")};
+            });
+            return expandModule(files, rule);
+        },
+    );
+    for (const {name, file, count, source, changed} of plans) {
+        console.log(`${name} 检查 ${count} 个等待节点，${write ? "展开" : "待展开"} ${changed.length} 个`, ...changed);
+        if (!changed.length) continue;
+        if (write) writeFileSync(file, source);
+        else process.exitCode = 1;
+    }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    try {
+        main(process.argv.slice(2));
+    } catch (error) {
+        console.error(error.message);
+        process.exitCode = 1;
+    }
+}
