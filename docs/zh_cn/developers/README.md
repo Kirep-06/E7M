@@ -39,6 +39,8 @@ E7M 复用 [MaaEnd 工程与文档](https://github.com/MaaEnd/MaaEnd/tree/261af4
 
 开发和审计优先采用用户或模块交接指定的版本。未指定时，按[独立审计指南](../../../.agents/skills/e7m-module-audit/SKILL.md#核对参考实现)查找同级源码，记录实际提交与本地差异。按[设计审批与独立审计](coding-standards.md#设计审批与独立审计)核对两个项目在各平台的可达路径、输入上限与异常恢复。缺少源码时列明缺口，不能用文档示例推断实际行为。
 
+其他 E7M 项目和 [Bria](https://github.com/Kirep-06/Bria) 用于[同游戏业务参考](coding-standards.md#同游戏业务参考)。例如，主线特殊剧情可参考 Bria 的连续帧判断。涉及战斗结束时，重点核对对应玩法的胜利与失败判定。即使 MaaEnd 没有对应玩法，也应查找已有的《第七史诗》实现，说明哪些行为已有依据、哪些设计仍需用户决定。
+
 - [英文开发者文档](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/en_us/developers/README.md)
 
 - [MaaEnd 开发者文档目录](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/README.md)包括场景导航、原游戏任务维护和贡献指南。
