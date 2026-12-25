@@ -1,6 +1,20 @@
 # E7M
 
-E7M 是基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 的《第七史诗》自动化项目。本分支用于开发 V2，支持 Windows 连接 ADB 和 Android 本机运行。已接入游戏启动和关闭任务。回到大厅、进入邮箱和进入秘密商店的入口用于验证场景导航，详见[任务配置](assets/tasks)。
+E7M 是基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 的《第七史诗》自动化工具。V2 支持在 Windows 上通过 ADB 连接设备，也支持在 Android 本机运行。`dev` 用于开发和集成测试。
+
+## 选择任务
+
+| 任务 | 主要行为 |
+| --- | --- |
+| [启动游戏](assets/tasks/AndroidOpenGame.json)与[关闭游戏](assets/tasks/CloseGame.json) | 启动后自动进入大厅。关闭任务退出所选客户端。 |
+| [秘密商店](assets/tasks/SecretShop.json) | 先检查当前货架，再按设置刷新和购买，可设置遇到 85 级红装时停刷。 |
+| [阿蒂娜的铁匠之路](assets/tasks/ArtenaForge.json) | 在活动内自动锻造、出售装备、领奖、升级和挑战突破。 |
+| [普通竞技场](assets/tasks/Arena.json) | 分别提供 NPC 对战和玩家对战，按设置选择对手和处理挑战旗不足。 |
+| [主线自动推图（简中）](assets/tasks/EpisodePush.json) | 默认预览，找到未通关关卡后停止。开启连续推进后使用当前队伍并消耗行动力。 |
+
+运行前请确认商店购买、刷新次数和竞技场购旗设置，这些操作可能消耗游戏内资源。遇到网络异常、日期变更或已知弹窗时，各任务会根据当前画面决定能否继续。
+
+开发版还保留[进入邮箱和秘密商店的导航测试](assets/tasks/SceneNavigationTest.json)，仅用于检查能否到达目标页面。Android 端另有虚拟屏单点连点器，可在工具页选取点击位置，不能与普通任务同时运行。
 
 ## 项目入口
 

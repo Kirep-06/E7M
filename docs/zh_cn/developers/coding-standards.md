@@ -49,7 +49,7 @@ MaaEnd 仍是首要架构参考。Bria 和其他 E7M 项目的架构、状态机
 
 ### 跨模块补点授权
 
-按[用户确认的方案](codex://threads/01a2aac9-426f-7520-a69f-3ae4be21bec0)「确认，就这样设计」，后续模块先核实 MaaEnd 对应平台的可达路径。原版有明确等价实现时优先沿用，包括单击。对原版未直接覆盖、符合下表用途的操作，可直接复用相应方案，无需逐模块重复请示。
+后续模块先核实 MaaEnd 对应平台的可达路径。原版有明确等价实现时优先沿用，包括单击。对原版未直接覆盖、符合下表用途的操作，可直接复用相应方案，无需逐模块重复请示。
 
 | 操作用途 | 原版公共组件 | 每次动作后的观察窗口 | 停止条件与后续处理 |
 | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ E7M 的基本框架是 _识别 -> 操作 -> 再识别_。`pre_wait_freezes` 适�
 
 ### 否定条件的选择
 
-按[用户确认的复用范围](codex://threads/01a2abde-b470-7482-88a7-7a562d735895)，以下四种用法可按需复用[公共场景识别节点](../../../assets/resource/pipeline/Interface/InScene/Overlay.json)，无需按新增 `NotMatched` 的条件重新论证。
+以下四种用法可按需复用[公共场景识别节点](../../../assets/resource/pipeline/Interface/InScene/Overlay.json)，无需按新增 `NotMatched` 的条件重新论证。
 
 - **独立使用 `InNetworkClear`**。网络菱形和网络提示均未命中时成立。例如 [`SceneWaitNetworkExit`](../../../assets/resource/pipeline/Interface/SceneNetwork.json) 用它判断网络遮挡是否已消失。
 - **独立使用 `InSceneClear`**。`InSceneOverlay` 列出的已知遮挡均未命中时成立，检查范围包括网络提示、签到、活动公告等。
@@ -216,7 +216,7 @@ E7M 的基本框架是 _识别 -> 操作 -> 再识别_。`pre_wait_freezes` 适�
 
 两个公共节点只表示当前截图未识别到对应遮挡。目标页面、按钮或操作结果仍需按业务条件确认。
 
-其他否定条件按[原有使用边界](codex://threads/01a2ab1d-18d0-7813-867a-66cf12dc47ca)，依次判断以下方案能否满足当前调用路径。
+其他否定条件依次判断以下方案能否满足当前调用路径。
 
 1. 独立判断某个标志是否消失，优先使用节点级 `inverse: true`。
 2. 需要先处理遮挡再继续时，优先沿用 MaaEnd 的 `next` 顺序和 `[JumpBack]`。确认返回后会重新识别原目标，且不会重新执行首击。

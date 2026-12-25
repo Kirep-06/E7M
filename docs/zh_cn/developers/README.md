@@ -1,6 +1,6 @@
 # E7M 开发者文档
 
-从 [interface.json](../../../assets/interface.json) 的 `import` 找到[任务文件](../../../assets/tasks/)，再按 `entry` 追踪到 [Pipeline](../../../assets/resource/pipeline/)。例如，启动任务从 `OpenGame` 开始，关闭任务从 `CloseGame` 开始。
+从 [interface.json](../../../assets/interface.json) 的 `import` 找到[任务文件](../../../assets/tasks/)，再按 `entry` 追踪到 [Pipeline](../../../assets/resource/pipeline/)。例如，[启动任务](../../../assets/tasks/AndroidOpenGame.json)从 [`OpenGameToHome`](../../../assets/resource/pipeline/OpenGame.json) 进入，依次执行 `OpenGame` 和 `SceneAnyEnterHome`。关闭任务从 `CloseGame` 开始。
 
 ## 参与开发
 
