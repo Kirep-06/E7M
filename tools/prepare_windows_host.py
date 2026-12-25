@@ -12,6 +12,29 @@ def replace(source: str, old: str, new: str, count: int = 1) -> str:
 
 def prepare(root: Path) -> None:
     helper = root / "MFAAvalonia/Helper"
+    # Include the Go Agent's log only when the user selects custom logs.
+    exporter = helper / "FileLogExporter.cs"
+    code = replace(
+        exporter.read_text(encoding="utf-8"),
+        "if (options.IncludeCustomLog)\n        {",
+        """if (options.IncludeCustomLog)
+        {
+            var goLog = Path.Combine(debugDir, "go-service.log");
+            if (File.Exists(goLog))
+                candidateFiles.Add(goLog);
+""",
+    )
+    # Without a framework log MFA falls back to all .log files under debug.
+    exporter.write_text(
+        replace(
+            code,
+            '&& !fileName.StartsWith("custom.log", StringComparison.OrdinalIgnoreCase)',
+            '''&& !fileName.Equals("go-service.log", StringComparison.OrdinalIgnoreCase)
+                   && !fileName.StartsWith("custom.log", StringComparison.OrdinalIgnoreCase)''',
+        ),
+        encoding="utf-8",
+    )
+
     urls = helper / "MFAUrls.cs"
     urls.write_text(
         replace(
