@@ -1,0 +1,209 @@
+{
+    "__ScenePrivateArenaNormal": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            367,
+            638,
+            206,
+            61
+        ],
+        "template": "Arena/Normal.png",
+        "threshold": 0.84,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaOpen": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1100,
+                    345,
+                    170,
+                    88
+                ],
+                "template": "Arena/Lobby.png",
+                "threshold": 0.82
+            },
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaHub",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateEnterNormal"
+        ]
+    },
+    "__ScenePrivateArenaViaHome": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "InArenaHub",
+            "InArenaList"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateEnterNormal": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateArenaNormal",
+            "InArenaHub"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaList",
+                "__ScenePrivateArenaRankClose",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__ScenePrivateArenaListWait"
+        ]
+    },
+    "__ScenePrivateArenaListWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "[JumpBack]__ScenePrivateArenaRankClose",
+            "InArenaList"
+        ]
+    },
+    "__ScenePrivateArenaRankClose": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    580,
+                    515,
+                    121,
+                    90
+                ],
+                "template": "Arena/RankClose.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    523,
+                    100,
+                    232,
+                    86
+                ],
+                "template": "Arena/Rank.png",
+                "threshold": 0.88
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ScenePrivateArenaRankClose"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaSelectNpc": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1040,
+                    180,
+                    153,
+                    74
+                ],
+                "template": "Arena/NpcTab.png",
+                "threshold": 0.88
+            },
+            "InArenaList"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaNpc",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "InArenaNpc"
+        ]
+    },
+    "__ScenePrivateArenaSelectPvp": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1040,
+                    80,
+                    153,
+                    74
+                ],
+                "template": "Arena/PvpTab.png",
+                "threshold": 0.88
+            },
+            "InArenaList"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaPvp",
+                "__ScenePrivateNetworkVisible"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "InArenaPvp"
+        ]
+    }
+}

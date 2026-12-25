@@ -5,6 +5,7 @@
     "properties": {
         "custom_recognition": {
             "enum": [
+                "CurrencyAmount",
                 "EveryNthHit",
                 "ExpendableRecognition",
                 "ExpressionRecognition",
@@ -31,6 +32,8 @@
                 "RunOnce",
                 "ScrollbarCompleteRecognition",
                 "ScrollbarRecognition",
+                "ArenaNewOpponents",
+                "ArenaRememberOpponents",
                 "SecretShopRememberRows",
                 "SecretShopStableBottom",
                 "SecretShopStableTop",

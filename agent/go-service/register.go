@@ -1,11 +1,13 @@
 package main
 
 import (
+	"e7m/agent/go-service/arena"
 	"e7m/agent/go-service/common/attachregex"
 	"e7m/agent/go-service/common/autoalt"
 	"e7m/agent/go-service/common/clearhitcount"
 	"e7m/agent/go-service/common/controllername"
 	"e7m/agent/go-service/common/countdown"
+	"e7m/agent/go-service/common/currency"
 	"e7m/agent/go-service/common/everynthhit"
 	"e7m/agent/go-service/common/expendable"
 	"e7m/agent/go-service/common/expressionrecognition"
@@ -63,6 +65,8 @@ func registerAll() {
 	processrunning.Register()
 
 	countdown.Register()
+	currency.Register()
+	arena.Register()
 	forge.Register()
 	secretshop.Register()
 	log.Info().

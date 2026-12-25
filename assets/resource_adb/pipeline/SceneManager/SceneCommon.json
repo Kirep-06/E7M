@@ -4,7 +4,9 @@
         "recognition": "Or",
         "any_of": [
             "__ScenePrivateSanctuaryExit",
-            "InSecretShop"
+            "InSecretShop",
+            "InArenaList",
+            "InArenaHub"
         ],
         "pre_delay": 0,
         "action": "Click"

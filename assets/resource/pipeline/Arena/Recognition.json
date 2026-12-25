@@ -1,0 +1,848 @@
+{
+    "__ArenaFight": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    785,
+                    621,
+                    134,
+                    74
+                ],
+                "template": "Arena/Fight.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    677,
+                    657,
+                    228,
+                    36
+                ],
+                "method": 40,
+                "lower": [
+                    40,
+                    90,
+                    65
+                ],
+                "upper": [
+                    80,
+                    255,
+                    255
+                ],
+                "count": 1000
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaQuick": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    785,
+                    621,
+                    134,
+                    74
+                ],
+                "template": "Arena/Quick.png",
+                "threshold": 0.88
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaNpcReward": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            790,
+            500,
+            157,
+            101
+        ],
+        "template": "Arena/NpcReward.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaChallenge": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    543,
+                    612,
+                    200,
+                    98
+                ],
+                "template": "Arena/Challenge.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    535,
+                    673,
+                    202,
+                    18
+                ],
+                "method": 40,
+                "lower": [
+                    40,
+                    95,
+                    76
+                ],
+                "upper": [
+                    82,
+                    255,
+                    255
+                ],
+                "count": 1200
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaField": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1216,
+            6,
+            55,
+            56
+        ],
+        "template": "Arena/Pause.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaAutoOff": {
+        "desc": "开场自动图标已出现但不可操作，等我方可操作技能栏的金色下缘和静止自动图标同时出现",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1096,
+                    6,
+                    64,
+                    56
+                ],
+                "template": "Arena/AutoOff.png",
+                "threshold": 0.92
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1173,
+                    700,
+                    86,
+                    13
+                ],
+                "method": 40,
+                "lower": [
+                    12,
+                    72,
+                    95
+                ],
+                "upper": [
+                    32,
+                    255,
+                    255
+                ],
+                "count": 108
+            },
+            "__ArenaField",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaResultButton": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1095,
+                    607,
+                    158,
+                    99
+                ],
+                "template": "Arena/ResultOK.png",
+                "threshold": 0.88
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaVictory": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            420,
+            176,
+            454,
+            165
+        ],
+        "template": "Arena/Victory.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaQuickResult": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    679,
+                    590,
+                    160,
+                    99
+                ],
+                "template": "Arena/QuickOK.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    445,
+                    91,
+                    400,
+                    152
+                ],
+                "template": "Arena/QuickVictory.png",
+                "threshold": 0.8
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaEquipmentWarning": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    559,
+                    510,
+                    166,
+                    90
+                ],
+                "template": "Arena/EquipYes.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    466,
+                    110,
+                    342,
+                    92
+                ],
+                "template": "Arena/Equip.png",
+                "threshold": 0.88
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaPoints1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            380,
+            228,
+            88,
+            48
+        ],
+        "template": "Arena/Points.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRed1": {
+        "desc": "三行均用 YCrCb 识别暗红底。HSV 红色跨越色相两端，分段计数会漏掉第三行",
+        "recognition": "ColorMatch",
+        "roi": [
+            920,
+            191,
+            54,
+            64
+        ],
+        "method": 36,
+        "lower": [
+            12,
+            139,
+            115
+        ],
+        "upper": [
+            65,
+            155,
+            129
+        ],
+        "count": 2350,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaAvailable1": {
+        "recognition": "ColorMatch",
+        "roi": [
+            920,
+            191,
+            54,
+            64
+        ],
+        "method": 40,
+        "lower": [
+            0,
+            0,
+            24
+        ],
+        "upper": [
+            180,
+            55,
+            103
+        ],
+        "count": 2250,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaSelected1": {
+        "recognition": "ColorMatch",
+        "roi": [
+            440,
+            261,
+            376,
+            17
+        ],
+        "method": 40,
+        "lower": [
+            15,
+            82,
+            162
+        ],
+        "upper": [
+            35,
+            255,
+            255
+        ],
+        "count": 2200,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaPoints2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            380,
+            356,
+            88,
+            48
+        ],
+        "template": "Arena/Points.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRed2": {
+        "recognition": "ColorMatch",
+        "roi": [
+            920,
+            319,
+            54,
+            64
+        ],
+        "method": 36,
+        "lower": [
+            12,
+            139,
+            115
+        ],
+        "upper": [
+            65,
+            155,
+            129
+        ],
+        "count": 2350,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaAvailable2": {
+        "recognition": "ColorMatch",
+        "roi": [
+            920,
+            319,
+            54,
+            64
+        ],
+        "method": 40,
+        "lower": [
+            0,
+            0,
+            24
+        ],
+        "upper": [
+            180,
+            55,
+            103
+        ],
+        "count": 2250,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaSelected2": {
+        "recognition": "ColorMatch",
+        "roi": [
+            440,
+            389,
+            376,
+            17
+        ],
+        "method": 40,
+        "lower": [
+            15,
+            82,
+            162
+        ],
+        "upper": [
+            35,
+            255,
+            255
+        ],
+        "count": 2200,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaPoints3": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            380,
+            484,
+            88,
+            48
+        ],
+        "template": "Arena/Points.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRed3": {
+        "recognition": "ColorMatch",
+        "roi": [
+            920,
+            447,
+            54,
+            64
+        ],
+        "method": 36,
+        "lower": [
+            12,
+            139,
+            115
+        ],
+        "upper": [
+            65,
+            155,
+            129
+        ],
+        "count": 2350,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaAvailable3": {
+        "recognition": "ColorMatch",
+        "roi": [
+            920,
+            447,
+            54,
+            64
+        ],
+        "method": 40,
+        "lower": [
+            0,
+            0,
+            24
+        ],
+        "upper": [
+            180,
+            55,
+            103
+        ],
+        "count": 2250,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaSelected3": {
+        "recognition": "ColorMatch",
+        "roi": [
+            440,
+            517,
+            376,
+            17
+        ],
+        "method": 40,
+        "lower": [
+            15,
+            82,
+            162
+        ],
+        "upper": [
+            35,
+            255,
+            255
+        ],
+        "count": 2200,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaFullList": {
+        "recognition": "And",
+        "all_of": [
+            "InArenaPvp",
+            "__ArenaRow1",
+            "__ArenaRow2",
+            "__ArenaRow3"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRefreshConfirm": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    759,
+                    461,
+                    105,
+                    71
+                ],
+                "template": "Arena/RefreshOK.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    502,
+                    167,
+                    280,
+                    81
+                ],
+                "template": "Arena/RefreshTitle.png",
+                "threshold": 0.88
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaFlagDialog": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaBuy",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    540,
+                    97,
+                    197,
+                    99
+                ],
+                "template": "Arena/FlagDialog.png",
+                "threshold": 0.88
+            },
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaFriendOffer": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    378,
+                    308,
+                    117,
+                    114
+                ],
+                "template": "Arena/Heart.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    509,
+                    304,
+                    111,
+                    129
+                ],
+                "template": "Arena/Five.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    377,
+                    303,
+                    237,
+                    13
+                ],
+                "method": 40,
+                "lower": [
+                    18,
+                    30,
+                    155
+                ],
+                "upper": [
+                    42,
+                    170,
+                    255
+                ],
+                "count": 210
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaSkyOffer": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    672,
+                    304,
+                    106,
+                    119
+                ],
+                "template": "Arena/Stone.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    794,
+                    304,
+                    111,
+                    129
+                ],
+                "template": "Arena/Five.png",
+                "threshold": 0.88
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaSkySelected": {
+        "recognition": "ColorMatch",
+        "roi": [
+            665,
+            303,
+            237,
+            13
+        ],
+        "method": 40,
+        "lower": [
+            18,
+            30,
+            155
+        ],
+        "upper": [
+            42,
+            170,
+            255
+        ],
+        "count": 210,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaBuy": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            670,
+            501,
+            155,
+            90
+        ],
+        "template": "Arena/Buy.png",
+        "threshold": 0.88,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRow1": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaPoints1",
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ArenaSelected1",
+                    "__ArenaChallenge"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRow2": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaPoints2",
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ArenaSelected2",
+                    "__ArenaChallenge"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRow3": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaPoints3",
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ArenaSelected3",
+                    "__ArenaChallenge"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaCanFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRow1",
+            "__ArenaAvailable1",
+            "__ArenaFullList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaCanSecond": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRow2",
+            "__ArenaAvailable2",
+            "__ArenaRed1",
+            "__ArenaFullList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaCanThird": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRow3",
+            "__ArenaAvailable3",
+            "__ArenaRed1",
+            "__ArenaRed2",
+            "__ArenaFullList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaCanRefresh": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    780,
+                    83,
+                    70,
+                    61
+                ],
+                "template": "Arena/Refresh.png",
+                "threshold": 0.8
+            },
+            "__ArenaRed1",
+            "__ArenaRed2",
+            "__ArenaRed3",
+            "__ArenaFullList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaBattleReport": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            914,
+            609,
+            164,
+            99
+        ],
+        "template": "Arena/Report.png",
+        "threshold": 0.85,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaDefeat": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            420,
+            176,
+            454,
+            165
+        ],
+        "template": "Arena/Defeat.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

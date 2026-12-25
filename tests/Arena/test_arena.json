@@ -1,0 +1,225 @@
+{
+    "configs": {
+        "name": "普通竞技场选敌、开战、结算与消费",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "Npc.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick"
+            ]
+        },
+        {
+            "image": "Selected.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ArenaNpcChallenge"
+            ]
+        },
+        {
+            "image": "OtherNpc.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick"
+            ]
+        },
+        {
+            "image": "Players.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanFirst",
+                "__ArenaPvpList"
+            ]
+        },
+        {
+            "image": "Red.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanSecond",
+                "__ArenaRed1",
+                "__ArenaPvpList"
+            ]
+        },
+        {
+            "image": "Quick.png",
+            "hits": [
+                "__ArenaQuickStart"
+            ]
+        },
+        {
+            "image": "Normal.png",
+            "hits": [
+                "__ArenaNpcStart",
+                "__ArenaToggleQuick"
+            ]
+        },
+        {
+            "image": "QuickWin.png",
+            "hits": [
+                "__ArenaQuickWon"
+            ]
+        },
+        {
+            "image": "Win.png",
+            "hits": [
+                "__ArenaWon"
+            ]
+        },
+        {
+            "image": "Friend.png",
+            "hits": [
+                "__ArenaFlagOffer",
+                "__ArenaBuyFriendship",
+                "__ArenaCancelFlags"
+            ]
+        },
+        {
+            "image": "Stone.png",
+            "hits": [
+                "__ArenaFlagOffer",
+                "__ArenaBuySky",
+                "__ArenaCancelFlags"
+            ]
+        },
+        {
+            "image": "Free.png",
+            "hits": [
+                "__ArenaRefreshFree",
+                "__ArenaCancelRefresh"
+            ]
+        },
+        {
+            "image": "Gold.png",
+            "hits": [
+                "__ArenaRefreshGold",
+                "__ArenaCancelRefresh"
+            ]
+        },
+        {
+            "image": "Gear.png",
+            "hits": [
+                "__ArenaEquipConfirm"
+            ]
+        },
+        {
+            "image": "Zero.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ArenaNpcChallenge"
+            ]
+        },
+        {
+            "image": "PlayerSelected.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanFirst",
+                "__ArenaCheckFirst",
+                "__ArenaPvpList"
+            ]
+        },
+        {
+            "image": "Intro.png",
+            "hits": [
+                "__ArenaField"
+            ]
+        },
+        {
+            "image": "Turn.png",
+            "hits": [
+                "__ArenaField",
+                "__ArenaEnableAuto"
+            ]
+        },
+        {
+            "image": "Auto.png",
+            "hits": [
+                "__ArenaField"
+            ]
+        },
+        {
+            "image": "Refilled.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanFirst",
+                "__ArenaPvpList"
+            ]
+        },
+        {
+            "image": "Rank.png",
+            "hits": [
+                "__ScenePrivateArenaRankClose"
+            ]
+        },
+        {
+            "image": "Hub.png",
+            "hits": [
+                "InArenaHub"
+            ]
+        },
+        {
+            "image": "Limited.png",
+            "hits": [
+                "__ArenaFlagOffer",
+                "__ArenaBuySky",
+                "__ArenaCancelFlags"
+            ]
+        },
+        {
+            "image": "Exhausted.png",
+            "hits": [
+                "__ArenaNpcStart"
+            ]
+        },
+        {
+            "image": "TwoLosses.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanThird",
+                "__ArenaRed1",
+                "__ArenaPvpList"
+            ]
+        },
+        {
+            "image": "ThreeLosses.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanRefresh",
+                "__ArenaRed1",
+                "__ArenaPvpList"
+            ]
+        },
+        {
+            "image": "Loss.png",
+            "hits": [
+                "__ArenaLost"
+            ]
+        },
+        {
+            "image": "RetryNpc.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ArenaNpcChallenge"
+            ]
+        },
+        {
+            "image": "Skill.png",
+            "hits": [
+                "__ArenaField",
+                "__ArenaEnableAuto"
+            ]
+        }
+    ]
+}

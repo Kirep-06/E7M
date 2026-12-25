@@ -1,0 +1,138 @@
+{
+    "task": [
+        {
+            "name": "ArenaNpc",
+            "label": "$task.ArenaNpc.label",
+            "entry": "ArenaNpc",
+            "default_check": false,
+            "description": "$task.ArenaNpc.description",
+            "controller": [
+                "ADB"
+            ],
+            "pipeline_override": {
+                "StuckRepairAction": {
+                    "enabled": false
+                }
+            },
+            "option": [
+                "ClientVersion",
+                "ArenaFriendship",
+                "ArenaSkystone"
+            ]
+        },
+        {
+            "name": "ArenaPvp",
+            "label": "$task.ArenaPvp.label",
+            "entry": "ArenaPvp",
+            "default_check": false,
+            "description": "$task.ArenaPvp.description",
+            "controller": [
+                "ADB"
+            ],
+            "pipeline_override": {
+                "StuckRepairAction": {
+                    "enabled": false
+                }
+            },
+            "option": [
+                "ClientVersion",
+                "ArenaFriendship",
+                "ArenaSkystone",
+                "ArenaGoldLimit"
+            ]
+        }
+    ],
+    "option": {
+        "ArenaFriendship": {
+            "type": "switch",
+            "label": "$option.ArenaFriendship.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "__ArenaBuyFriendship": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "__ArenaBuyFriendship": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ],
+            "default_case": "Yes"
+        },
+        "ArenaSkystone": {
+            "type": "switch",
+            "label": "$option.ArenaSkystone.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "option": [
+                        "ArenaSkyLimit"
+                    ],
+                    "pipeline_override": {
+                        "__ArenaSelectSky": {
+                            "enabled": true
+                        },
+                        "__ArenaSkyReady": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "__ArenaSelectSky": {
+                            "enabled": false
+                        },
+                        "__ArenaSkyReady": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ],
+            "default_case": "No"
+        },
+        "ArenaSkyLimit": {
+            "type": "input",
+            "label": "$option.ArenaSkyLimit.label",
+            "inputs": [
+                {
+                    "name": "Count",
+                    "label": "$option.ArenaSkyLimit.label",
+                    "default": "0",
+                    "pipeline_type": "int",
+                    "verify": "^[0-9]+$"
+                }
+            ],
+            "pipeline_override": {
+                "__ArenaBuySky": {
+                    "max_hit": "{Count}"
+                }
+            }
+        },
+        "ArenaGoldLimit": {
+            "type": "input",
+            "label": "$option.ArenaGoldLimit.label",
+            "inputs": [
+                {
+                    "name": "Count",
+                    "label": "$option.ArenaGoldLimit.label",
+                    "default": "10",
+                    "pipeline_type": "int",
+                    "verify": "^(?:[0-9]|[12][0-9]|30)$"
+                }
+            ],
+            "pipeline_override": {
+                "__ArenaRefreshGold": {
+                    "max_hit": "{Count}"
+                }
+            }
+        }
+    }
+}
