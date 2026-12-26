@@ -109,13 +109,6 @@
             "child_args": []
         }
     ],
-    "group": [
-        {
-            "name": "game_launch",
-            "label": "$group.game_launch.label",
-            "default_expand": true
-        }
-    ],
     "task": [],
     "import": [
         "tasks/AndroidOpenGame.json",

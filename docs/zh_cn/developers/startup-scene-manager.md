@@ -17,7 +17,7 @@
 
 ## 本地导航测试
 
-源码默认不加载手测任务。`dev` 的双端 CI 包和预发布包自动显示[邮箱和秘密商店导航测试](../../../assets/tasks/SceneNavigationTest.json)，独立回厅测试保持隐藏。完整范围见[发布前后](release-process.md#发布前后)。
+源码和双端 CI 包默认隐藏公共场景测试。开发者可在本地开启[邮箱和秘密商店导航测试](../../../assets/tasks/SceneNavigationTest.json)，独立回厅测试保持隐藏。打包检查见[发布前后](release-process.md#发布前后)。
 
 在开发短分支的独立工作区根目录运行 `node tools/pipeline-generate/scene-tests.mjs --enable`，再按常规流程构建或更新本地客户端。该命令会修改 `assets/interface.json`。测试结束后运行 `node tools/pipeline-generate/scene-tests.mjs --disable`，重新构建即可隐藏。提交前核对接口差异，勿提交临时导入。
 
@@ -135,7 +135,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 | 原版文件 | 关键职责及 E7M 对应 |
 | --- | --- |
-| `assets/tasks/AndroidOpenGame.json`、`assets/tasks/CloseGame.json` | `game_launch` 分组。`AndroidOpenGame` 经 `OpenGameToHome` 依次执行 `OpenGame` 和 `SceneAnyEnterHome`，独立关闭直接执行 `CloseGame`。所选渠道覆盖 `StartUpGame` 与 `CloseGame` 的动作。 |
+| `assets/tasks/AndroidOpenGame.json`、`assets/tasks/CloseGame.json` | MaaEnd 使用 `game_launch` 分组，E7M 暂不分组。`AndroidOpenGame` 经 `OpenGameToHome` 依次执行 `OpenGame` 和 `SceneAnyEnterHome`，独立关闭直接执行 `CloseGame`。所选渠道覆盖 `StartUpGame` 与 `CloseGame` 的动作。 |
 | `pipeline/OpenGame.json` | 先识别再拉起，区分已在游戏、可继续标题、加载中、资源初始化完成、卡死和首次拉起。详见下方启动链。 |
 | `pipeline/Interface/InScene/Region.json` | `InWorld`、`InDijiangWorld` 为纯识别。E7M 以 `InHome` 等实际场景替换，避免直接复用原游戏图标。 |
 | `pipeline/Interface/Scene.json`、`pipeline/Interface/Example/Scene.json` | `SceneAnyEnterWorld` 对应 `SceneAnyEnterHome`。业务先识别目标，再用 `[JumpBack]` 进入目标，返回后重认。示例还展示了 `SubTask` 与奖励后继锚点。 |
