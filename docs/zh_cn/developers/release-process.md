@@ -16,7 +16,7 @@ E7M 使用 `dev` 集成开发，`main` 承接正式发布。参考 [MaaEnd 发�
 
 ## 发布前后
 
-[项目接口](../../../assets/interface.json)默认只加载正式任务。Windows 和 Android 在打包前使用[同一脚本](../../../tools/pipeline-generate/scene-tests.mjs)选择手测入口。`dev` 构建、目标为 `dev` 的 PR 和 Alpha、Beta、RC 标签包自动加载邮箱和秘密商店导航测试。`main` 构建、目标为 `main` 的 PR、正式版和补丁版均不加载。判定依据是分支或 Tag，不能仅凭 Android 的 Debug 或 Release 包型判断。
+[项目接口](../../../assets/interface.json)默认只加载正式任务。Windows 和 Android 的所有 CI 构建（包括 `dev`、PR 和预发布包）都在打包前[检查测试入口](../../../tools/pipeline-generate/scene-tests.mjs)。若接口导入公共场景测试文件或直接注册这些测试任务，构建将失败。
 
 本地按需开启见[场景测试](startup-scene-manager.md#本地导航测试)。提交前关闭测试入口。[发布工作流](../../../.github/workflows/release.yml)仍会拦截正式版误导入的 `SceneHomeTest.json`、`SceneNavigationTest.json` 和直接注册的 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。
 

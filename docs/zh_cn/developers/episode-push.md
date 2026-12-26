@@ -6,7 +6,7 @@
 
 当前行为以本节为准。后文保留早期测试、素材来源和设计取舍，便于复查，不需要恢复旧工作区。
 
-- [接口](../../../assets/interface.json) → [主线自动推图（简中）](../../../assets/tasks/EpisodePush.json) → [EpisodePushStart → EpisodePush](../../../assets/resource/pipeline/EpisodePush/Push.json)。ADB、Default，任务默认不勾选。按「默认预览，找到未通关关卡即停，剧情也不点」，只有打开连续推进开关才启用剧情与备战入口，开启后消耗行动力。无关数上限。预览成功、缺体正常结束都不代表实际推进。
+- [接口](../../../assets/interface.json) → [主线自动推图](../../../assets/tasks/EpisodePush.json) → [EpisodePushStart → EpisodePush](../../../assets/resource/pipeline/EpisodePush/Push.json)。ADB、Default，任务默认不勾选。按「默认预览，找到未通关关卡即停，剧情也不点」，只有打开连续推进开关才启用剧情与备战入口，开启后消耗行动力。无关数上限。预览成功、缺体正常结束都不代表实际推进。
 - 首次启动经 [SceneTryWakeHome](../../../assets/resource/pipeline/Interface/Scene.json)。大厅、章节、教学等已知画面交给原导航。未知画面中心单击一次，可能误点未识别页面，七秒未见大厅则失败，不回厅、不重启。业务重入不重复唤醒。明确的日期变更可从首次入口恢复，普通未知画面仍无自动回厅或重启权限。
 - 沿用 WarEchoEntry 的严格 SubTask 调 [SceneEnterEpisode](../../../assets/resource/pipeline/Interface/SceneNavigation.json)。仅从无遮挡大厅或章节页开始，不重启。已就绪零点击。导航按公共授权沿用首次框，每 500 毫秒检查，单次含首击最多 3 次，每击等 6 秒，网络截停后只等目标。入口消失、动画或移位可能使首次框失效。超时或子任务失败向上传递。
 - 按「脚本不需要识别当前是多少号关卡」，章节标题只确认页面，选中行文本去掉序号前缀，只用关名核对停滞、备战和进度。绿勾与绿色标记一致上滑，锁定下滑，勾锁冲突不动，未通须亮圈及相应入口。沿用讨论的单轮最多 25 滑、连续两次不动或第二次反向不再滑，未命中目标等超时失败。允许游戏自动落到下一章，未实现主动切章、换时代或末章通关宣告。
