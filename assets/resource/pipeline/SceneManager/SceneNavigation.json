@@ -325,5 +325,96 @@
         "next": [
             "SceneEnterEpisode"
         ]
+    },
+    "__ScenePrivateSummonButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1171,
+            431,
+            77,
+            47
+        ],
+        "template": "SceneManager/SummonButton.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenSummon": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSummonButton",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InSummon",
+                "__ScenePrivateNetworkVisible",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateSummonWait"
+        ]
+    },
+    "__ScenePrivateSummonViaHome": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "__ScenePrivateSummonTitle"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateSummonWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "__ScenePrivateDateToSummon",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateLoginContinue",
+            "InSummon",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
+    },
+    "__ScenePrivateDateToSummon": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSummon"
+        ]
     }
 }
