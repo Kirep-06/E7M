@@ -31,7 +31,7 @@
         ]
     },
     "__ForestScan": {
-        "desc": "先处理成长回执。领取后须看见该栏倒计时或休息期才能继续。每项只允许进入一次补点动作，日切不重置。",
+        "desc": "先处理成长回执，再依次检查各栏领取和照料按钮。倒计时只用于确认任务结束。每项只允许进入一次补点动作，日切不重置。",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 1000,
@@ -142,8 +142,7 @@
         "max_hit": 1,
         "recognition": "And",
         "all_of": [
-            "__ForestFlowerReady",
-            "__ForestPenguinGrowing"
+            "__ForestFlowerReady"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -198,9 +197,7 @@
         "max_hit": 1,
         "recognition": "And",
         "all_of": [
-            "__ForestMolaReady",
-            "__ForestPenguinGrowing",
-            "__ForestFlowerGrowing"
+            "__ForestMolaReady"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -222,10 +219,7 @@
         "max_hit": 1,
         "recognition": "And",
         "all_of": [
-            "__ForestCareReady",
-            "__ForestPenguinGrowing",
-            "__ForestFlowerGrowing",
-            "__ForestMolaGrowing"
+            "__ForestCareReady"
         ],
         "pre_delay": 0,
         "action": "Custom",

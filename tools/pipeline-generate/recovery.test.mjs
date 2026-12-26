@@ -48,6 +48,26 @@ test("精灵之森启动先处理遗留回执，再尝试导航，关闭次数�
     }
 });
 
+test("精灵之森领取和照料独立判断，结束时才核对成长状态", () => {
+    const flow = JSON.parse(readFlow("Forest"));
+    for (const [action, ready] of [
+        ["__ForestClaimPenguin", "__ForestPenguinReady"],
+        ["__ForestClaimFlower", "__ForestFlowerReady"],
+        ["__ForestClaimMola", "__ForestMolaReady"],
+        ["__ForestCare", "__ForestCareReady"],
+    ]) {
+        assert.deepEqual(flow[action].all_of, [ready]);
+        assert.equal(flow[action].custom_action_param.wait_node, ready);
+    }
+    assert.deepEqual(flow.__ForestFinish.all_of, [
+        "InForest",
+        "InBusinessInputClear",
+        "__ForestPenguinGrowing",
+        "__ForestFlowerGrowing",
+        "__ForestMolaIdle",
+    ]);
+});
+
 test("模板仅演示导航，首次准备不重入，网络回跳、日切回业务入口", () => {
     const read = (name) => readFileSync(new URL(`./templates/business/${name}.json`, import.meta.url), "utf8");
     const {task} = JSON.parse(read("Task"));
