@@ -279,7 +279,7 @@ pnpm format:md     # Markdown 格式化（改了 md 文档时）
 uv run --group dev ruff check .  # Python 静态检查
 ```
 
-本项目通过 `pnpm check` 检查资源，通过 `pnpm test` 运行节点测试。[Windows 构建流程](../../../.github/workflows/install.yml)在构建两个 Agent 后运行节点测试。
+本项目通过 `pnpm check` 检查资源，通过 `pnpm test` 运行节点测试。[独立测试](../../../.github/workflows/test.yml)在 Linux 构建两个 Agent 后运行节点测试，发版保留 [Windows 构建流程](../../../.github/workflows/install.yml)中的节点测试。
 
 对应的 CI 入口见[资源检查](../../../.github/workflows/check.yml)、[格式检查](../../../.github/workflows/format.yml)、[Go 检查](../../../.github/workflows/go-check.yml)和 [Python 检查](../../../.github/workflows/lint.yml)。
 

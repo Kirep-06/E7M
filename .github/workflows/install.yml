@@ -116,14 +116,18 @@ jobs:
             Copy-Item -LiteralPath "deps/bin/$dll" -Destination install/agent -Force
           }
 
+      # PR 和分支推送由 test.yml 独立验证。保留发版和手动构建的 Windows 测试。
       - uses: pnpm/action-setup@v6
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
 
       - uses: actions/setup-node@v6
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
           node-version: 22
           cache: "pnpm"
 
       - name: Run node recognition tests
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         run: |
           pnpm install --frozen-lockfile
           pnpm test

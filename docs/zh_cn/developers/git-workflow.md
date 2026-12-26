@@ -63,6 +63,22 @@ Squash 时复核最终标题和正文。默认取 PR 标题和描述，任一处
 - 按[开发入门](getting-started.md#按改动验证)运行检查。提交前复核 `git diff --cached` 和 `git diff --cached --check`，另查未跟踪的资源、测试数据和本地配置。
 - PR 描述包含变更原因、影响、验证和未覆盖项。确认目标分支、相关 CI 结果和评审意见后合并。公共历史通过新提交修正，禁止强推或改写已发版 Tag。
 
+## 自动巡检
+
+当 `main` 包含这些工作流并设为默认分支后，GitHub 每天北京时间 07:15（UTC 前一天 23:15）从 `main` 调度以下三项，分别检出 `dev`。在 Actions 选择对应工作流，从 `main` 手动运行时默认只检查。取消 `dry_run` 后才会创建或更新 PR。定时运行和模板推送触发的优化会自动提出 PR。
+
+| 工作流 | 巡检范围 |
+| --- | --- |
+| [optimize-img](../../../.github/workflows/optimize-img.yml) | 仅处理 `assets/resource/image/` 下的 PNG，推送模板到 `dev` 时也会触发。使用 oxipng 压缩，尺寸与 RGBA 像素一致且文件变小时才保留结果。 |
+| [sync_maautils](../../../.github/workflows/sync_maautils.yml) | 核对 Windows 与 Android 构建中锁定的 MaaFramework 版本，按该版本的 `source/MaaUtils` 对齐子模块。模型和 Android 宿主由人工升级。 |
+| [sync_schema_files](../../../.github/workflows/sync_schema_files.yml) | 按同一锁定版本检查 interface、interface_config、interface_import 和 pipeline 四份通用 Schema。只更新与[上次上游基线](../../../tools/schema/maafw-revision.txt)一致的文件。有额外改动时停止并提示人工复核，保留自定义 Schema 和组件。 |
+
+仅向本仓库安装 GitHub App，授予 Contents 和 Pull requests 读写权限。仓库 Actions 变量 `E7M_BOT_APP_CLIENT_ID` 填 Client ID，密钥 `E7M_BOT_APP_PRIVATE_KEY` 填 PEM 私钥。巡检有差异且允许写入时才申请令牌。每项复用各自的 `bot/maintain-*` 分支向 `dev` 提 PR，等待 CI 和人工合并。请勿在机器人分支叠加人工提交。
+
+升级 MaaFramework 时，在同一 PR 更新 Windows 和 Android 的版本锁及对应的 MaaUtils 子模块。独立测试要求子模块和锁定版本完全一致，即使子模块超前也会停止。节点测试工具的 `maaVersion` 仍沿用 `latest`。
+
+[子模块检查](../../../.github/workflows/check-submodule.yml)要求改动 `.gitmodules` 或三个子模块指针的 PR 标题含 `子模块` 或 `submodule`。仓库内 `dev` 到 `main` 的发版 PR 沿用发版标题。手动运行检查 `dev` 最近一次提交。
+
 ## 仓库设置
 
 保留 `master` 作为 GitHub 默认分支。V2 的 `dev` 和 `main` 均要求通过 PR 合并，只允许 Squash 和合并提交，禁止删除和强推，不设管理员绕过。来源分支须包含目标分支最新提交，必需检查为 `check-title` 和 `format`。单人维护期间批准人数为 0。按路径触发的检查单独看结果，避免无关 PR 等待永远不会启动的任务。关闭自动删除来源分支，Squash 消息选择 PR 标题与正文。

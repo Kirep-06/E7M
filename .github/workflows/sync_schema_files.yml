@@ -1,0 +1,40 @@
+name: sync_schema_files
+
+on:
+  schedule:
+    - cron: "15 23 * * *" # 北京时间次日 07:15
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "仅检查，不创建或更新 PR"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync_schema_files-dev
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'Kirep-06/E7M' &&
+      (github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            .github/scripts
+      - uses: ./.github/actions/maintain-dev
+        with:
+          task: schema
+          title: "chore: 对齐锁定版本的 MaaFramework Schema"
+          dry-run: ${{ inputs.dry_run || false }}
+          client-id: ${{ vars.E7M_BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.E7M_BOT_APP_PRIVATE_KEY }}
