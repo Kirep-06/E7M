@@ -59,7 +59,7 @@ func TestConsumeOnce(t *testing.T) {
 }
 
 func TestBusinessTaskFeedback(t *testing.T) {
-	for _, entry := range []string{"ForestStart", "DailyFreeSummon"} {
+	for _, entry := range []string{"ForestStart", "DailyFreeSummon", "ShopEnergy"} {
 		for _, controller := range []string{"adb", "native_android"} {
 			for _, tc := range []struct {
 				reason string
