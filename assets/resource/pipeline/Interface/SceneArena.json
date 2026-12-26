@@ -22,6 +22,7 @@
             "InArenaList",
             "__ScenePrivateEnterNormal",
             "__ScenePrivateArenaOpen",
+            "__ScenePrivateArenaReturnToList",
             "[JumpBack]__ScenePrivateArenaViaHome"
         ]
     },

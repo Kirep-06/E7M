@@ -16,6 +16,33 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "InArenaTeamReady": {
+        "desc": "战前编队的竞技场标题和开战按钮，供两种对战入口共用",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    57,
+                    10,
+                    204,
+                    47
+                ],
+                "template": "Arena/Hub.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaFight",
+                    "__ArenaQuick"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ArenaFight": {
         "recognition": "And",
         "all_of": [
@@ -223,6 +250,20 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ArenaQuickVictory": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            445,
+            91,
+            400,
+            152
+        ],
+        "template": "Arena/QuickVictory.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ArenaQuickResult": {
         "recognition": "And",
         "all_of": [
@@ -237,17 +278,7 @@
                 "template": "Arena/QuickOK.png",
                 "threshold": 0.88
             },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    445,
-                    91,
-                    400,
-                    152
-                ],
-                "template": "Arena/QuickVictory.png",
-                "threshold": 0.8
-            },
+            "__ArenaQuickVictory",
             "InNetworkClear"
         ],
         "pre_delay": 0,
@@ -829,6 +860,50 @@
             "__ArenaRed2",
             "__ArenaRed3",
             "__ArenaFullList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaQuickWinVisible": {
+        "desc": "快速胜利的战斗结果在底部中央。首击仍由确认按钮定位，补点只观察原结算页及遮挡。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaQuickVictory",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    452,
+                    590,
+                    164,
+                    99
+                ],
+                "template": "Arena/Report.png",
+                "threshold": 0.85
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaWinVisible": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaVictory",
+            "__ArenaBattleReport",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaLossVisible": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaDefeat",
+            "__ArenaBattleReport",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,

@@ -74,6 +74,7 @@
         {
             "image": "MailboxLoaded.png",
             "hits": [
+                "__ScenePrivateAnyExit",
                 "InMailbox"
             ]
         },
@@ -119,7 +120,9 @@
         },
         {
             "image": "MailboxReady.png",
-            "hits": []
+            "hits": [
+                "__ScenePrivateAnyExit"
+            ]
         },
         {
             "image": "ShopRefreshDialog.png",

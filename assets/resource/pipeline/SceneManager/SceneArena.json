@@ -55,6 +55,21 @@
             "__ScenePrivateEnterNormal"
         ]
     },
+    "__ScenePrivateArenaReturnToList": {
+        "desc": "仅从战前编队单击返回。列表也有同位置的箭头，等待落点时不补点",
+        "recognition": "And",
+        "all_of": [
+            "InArenaTeamBack",
+            "InArenaTeamReady",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "next": [
+            "__ScenePrivateArenaListWait"
+        ]
+    },
     "__ScenePrivateArenaViaHome": {
         "recognition": "Or",
         "any_of": [

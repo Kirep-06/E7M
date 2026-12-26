@@ -35,7 +35,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 | 调用位置 | 交给父场景和留在本层的条件 |
 | --- | --- |
-| 回厅 | 负责标题登录、加载和已识别页面的退出。专有退出优先，ADB 公共退出最后尝试。 |
+| 回厅 | 负责标题登录、加载和页面退出。专有退出优先，ADB 公共退出最后尝试。 |
 | 登录观察 | 保留登录专属的 20 次网络处理预算和大厅连续 5 秒复核。交给普通回厅会丢失这些条件。 |
 | 邮箱入口 | 先处理可识别的前景，保留商店直达邮箱。若商店被弹窗覆盖时直接回厅，关闭后可能退出商店。其余无法直达的页面由父场景恢复。 |
 | 商店入口 | 已在商店时关闭遮挡后重认。从邮箱退出后可能直接回到商店，先检查实际落点，避免父场景再次退出商店。其他需要回厅的页面交给父场景。 |
@@ -99,7 +99,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 以下为整改后的实现与已确认的边界，实机由用户验收。
 
 1. [回厅](../../../assets/resource/pipeline/Interface/Scene.json)与[登录观察](../../../assets/resource/pipeline/SceneManager/SceneLogin.json)沿用父场景和 `JumpBack`。邮箱或商店点击后迟到的活动弹窗、签到和礼包，处理后回到目标页等待，避免误入只等待大厅的登录流程。没有全局弹窗扫描。
-2. `SceneAnyEnterHome` 与原版 `SceneAnyEnterWorld` 均在末尾接 `[JumpBack]__ScenePrivateAnyExit`。E7M 的 [ADB 退出](../../../assets/resource_adb/pipeline/SceneManager/SceneCommon.json)仅聚合有页面证据的入口。验证专有退出优先、前景遮挡和业务回执保护。
+2. `SceneAnyEnterHome` 与原版 `SceneAnyEnterWorld` 均在末尾接 `[JumpBack]__ScenePrivateAnyExit`。E7M 的 [ADB 退出](../../../assets/resource_adb/pipeline/SceneManager/SceneCommon.json)无需匹配页面名称。亮态返回箭头与 `InSceneClear` 同时命中时，点击箭头框一次，回跳后重新判断落点。`InSceneClear` 只排除已知遮挡。验证专有退出优先、战前编队回厅、战斗详情透出箭头和业务回执保护。
 3. 用户已确认保留登录后 5 秒大厅复核，防止迟到签到。验证中断后重认和大厅条件丢失时的行为。原版常驻特征计数仍缺 E7M 等价证据，不能拿单帧黑屏替代。
 4. MaaEnd 的 `__ScenePrivateCloseErrorDialog` 限制登录期间的错误弹窗处理次数。E7M 只在 `__ScenePrivateLoginObserve` 中限制网络错误，重试和断线关闭共用 20 次处理机会。命中可操作提示后计一次，再取新帧决定是否点击。若提示已变为倒计时则不点。次数耗尽后再出现可操作提示就失败。其他页面沿用原有网络处理。第 20 次后恢复成功和继续报错两条路径待实测。
 
