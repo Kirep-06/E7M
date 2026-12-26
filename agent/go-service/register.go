@@ -30,6 +30,7 @@ import (
 	"e7m/agent/go-service/secretshop"
 	"e7m/agent/go-service/taskersink/aspectratio"
 	"e7m/agent/go-service/taskersink/cursormove"
+	"e7m/agent/go-service/taskersink/userlog"
 	"e7m/agent/go-service/taskersink/windowhang"
 	"github.com/rs/zerolog/log"
 )
@@ -42,6 +43,7 @@ func registerAll() {
 	aspectratio.Register()
 	cursormove.Register()
 	windowhang.Register()
+	userlog.Register()
 
 	// General Custom
 	subtask.Register()

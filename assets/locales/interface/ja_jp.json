@@ -28,16 +28,22 @@
     "option.SecretShopTimes.label": "更新回数",
     "task.AndroidOpenGame.description": "先に端末を接続してください。ゲームを起動し、ロビーに到着すると完了します。ログイン画面が表示された場合は手動でログインしてください。",
     "task.AndroidOpenGame.label": "ゲーム起動（Android）",
+    "task.AndroidOpenGame.start": "ゲームを起動中",
     "task.ArenaNpc.description": "クイックバトルを優先し、回数を使い切ると自動戦闘に切り替えます。旗の補充は友情ポイントを優先します。",
     "task.ArenaNpc.label": "闘技場 NPC 戦",
+    "task.ArenaNpc.start": "闘技場 NPC 戦を開始します",
     "task.ArenaPvp.description": "旗を消費し、ポイントが変動します。同じ組で3敗すると無料更新を優先し、上限までゴールドを使います。",
     "task.ArenaPvp.label": "闘技場 プレイヤー戦",
+    "task.ArenaPvp.start": "闘技場 プレイヤー戦を開始します",
     "task.ArtenaForge.label": "アティナの鍛冶屋への道",
+    "task.ArtenaForge.start": "アティナの鍛冶屋への道を開始します",
     "task.CloseGame.description": "選択したクライアントを終了します。",
     "task.CloseGame.label": "ゲーム終了",
     "task.EpisodePush.label": "エピソード自動進行（簡体字）",
+    "task.EpisodePush.start": "エピソード自動進行（簡体字）を開始します",
     "task.SceneHomeTest.label": "共通シーンテスト－ロビーに戻る",
     "task.SceneMailboxTest.label": "共通シーンテスト－メールボックスを開く",
     "task.SceneSecretShopTest.label": "共通シーンテスト－秘密のショップを開く",
-    "task.SecretShop.label": "秘密のショップ"
+    "task.SecretShop.label": "秘密のショップ",
+    "task.SecretShop.start": "秘密のショップを開始します"
 }
