@@ -80,69 +80,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ShopEnergyItem": {
-        "recognition": "OCR",
-        "roi": [
-            326,
-            150,
-            158,
-            42
-        ],
-        "expected": [
-            "^40\\s*点行动力$"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__ShopEnergyFriendshipCard": {
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
-                    386,
-                    337,
-                    54,
-                    38
-                ],
-                "expected": [
-                    "^100$"
-                ],
-                "only_rec": true
-            },
-            "__ShopEnergyItem",
-            "__ShopEnergyGeneral",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__ShopEnergyConquestCard": {
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
-                    389,
-                    337,
-                    47,
-                    38
-                ],
-                "expected": [
-                    "^30$"
-                ],
-                "only_rec": true
-            },
-            "__ShopEnergyItem",
-            "__ShopEnergyExchange",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__ShopEnergyFriendshipBalance": {
         "desc": "按顶栏币种图标定位相邻余额，去掉千位分隔符供 ExpressionRecognition 比较",
         "recognition": "And",

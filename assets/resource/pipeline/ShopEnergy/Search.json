@@ -1,0 +1,785 @@
+{
+    "__ShopEnergyFindGeneral": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "PipelineOverride",
+        "custom_action_param": {
+            "patch": {
+                "__ShopEnergySideStart": {
+                    "attach": {
+                        "ready": false
+                    }
+                },
+                "__ShopEnergySideEnd": {
+                    "attach": {
+                        "ready": false
+                    }
+                }
+            }
+        },
+        "anchor": {
+            "ShopEnergyTarget": "__ShopEnergyToGeneral",
+            "ShopEnergyMissing": "__ShopEnergyMissingGeneral"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyResetSide"
+        ]
+    },
+    "__ShopEnergyFindExchange": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "PipelineOverride",
+        "custom_action_param": {
+            "patch": {
+                "__ShopEnergySideStart": {
+                    "attach": {
+                        "ready": false
+                    }
+                },
+                "__ShopEnergySideEnd": {
+                    "attach": {
+                        "ready": false
+                    }
+                }
+            }
+        },
+        "anchor": {
+            "ShopEnergyTarget": "__ShopEnergyToExchange",
+            "ShopEnergyMissing": "__ShopEnergyMissingExchange"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyResetSide"
+        ]
+    },
+    "__ShopEnergyFindFree": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyGeneral",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "PipelineOverride",
+        "custom_action_param": {
+            "patch": {
+                "__ShopEnergyShelfStart": {
+                    "attach": {
+                        "ready": false
+                    }
+                },
+                "__ShopEnergyShelfEnd": {
+                    "attach": {
+                        "ready": false
+                    }
+                }
+            }
+        },
+        "anchor": {
+            "ShopEnergyTarget": "__ShopEnergyFree",
+            "ShopEnergyMissing": "__ShopEnergyMissingFree",
+            "ShopEnergySold": "__ShopEnergyFreeSold"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyResetShelf"
+        ]
+    },
+    "__ShopEnergyFindFriendship": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyGeneral",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "PipelineOverride",
+        "custom_action_param": {
+            "patch": {
+                "__ShopEnergyShelfStart": {
+                    "attach": {
+                        "ready": false
+                    }
+                },
+                "__ShopEnergyShelfEnd": {
+                    "attach": {
+                        "ready": false
+                    }
+                }
+            }
+        },
+        "anchor": {
+            "ShopEnergyTarget": "__ShopEnergyFriendshipCard",
+            "ShopEnergyMissing": "__ShopEnergyMissingFriendship",
+            "ShopEnergySold": "__ShopEnergyFriendshipSold"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyResetShelf"
+        ]
+    },
+    "__ShopEnergyCheckFriendship": {
+        "desc": "仅查到账或本商品售罄，沿用原滑动剩余额度，不再进入购买节点",
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyGeneral",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "PipelineOverride",
+        "custom_action_param": {
+            "patch": {
+                "__ShopEnergyShelfStart": {
+                    "attach": {
+                        "ready": false
+                    }
+                },
+                "__ShopEnergyShelfEnd": {
+                    "attach": {
+                        "ready": false
+                    }
+                }
+            }
+        },
+        "anchor": {
+            "ShopEnergyTarget": "__ShopEnergyFriendshipReward",
+            "ShopEnergyMissing": "__ShopEnergyMissingFriendship",
+            "ShopEnergySold": "__ShopEnergyFriendshipSold"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyRewindShelf"
+        ]
+    },
+    "__ShopEnergyFindConquest": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyExchange",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "PipelineOverride",
+        "custom_action_param": {
+            "patch": {
+                "__ShopEnergyShelfStart": {
+                    "attach": {
+                        "ready": false
+                    }
+                },
+                "__ShopEnergyShelfEnd": {
+                    "attach": {
+                        "ready": false
+                    }
+                }
+            }
+        },
+        "anchor": {
+            "ShopEnergyTarget": "__ShopEnergyConquestCard",
+            "ShopEnergyMissing": "__ShopEnergyMissingConquest",
+            "ShopEnergySold": "__ShopEnergyConquestSold"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyResetShelf"
+        ]
+    },
+    "__ShopEnergyCheckConquest": {
+        "desc": "仅查到账或本商品售罄，沿用原滑动剩余额度，不再进入购买节点",
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyExchange",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "PipelineOverride",
+        "custom_action_param": {
+            "patch": {
+                "__ShopEnergyShelfStart": {
+                    "attach": {
+                        "ready": false
+                    }
+                },
+                "__ShopEnergyShelfEnd": {
+                    "attach": {
+                        "ready": false
+                    }
+                }
+            }
+        },
+        "anchor": {
+            "ShopEnergyTarget": "__ShopEnergyConquestReward",
+            "ShopEnergyMissing": "__ShopEnergyMissingConquest",
+            "ShopEnergySold": "__ShopEnergyConquestSold"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyRewindShelf"
+        ]
+    },
+    "__ShopEnergyMissingGeneral": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyFindExchange"
+        ]
+    },
+    "__ShopEnergyMissingExchange": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyMissingFree": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyGeneral",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyFindFriendship"
+        ]
+    },
+    "__ShopEnergyMissingFriendship": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyGeneral",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyFindExchange"
+        ]
+    },
+    "__ShopEnergyMissingConquest": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyExchange",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyResetSide": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward"
+            ],
+            "strict": true
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyRewindSide"
+        ]
+    },
+    "__ShopEnergyRewindSide": {
+        "desc": "当前屏优先，未找到则向列表起点查找。到头或额度耗尽后换方向",
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ShopEnergyTarget",
+            "__ShopEnergySideStart",
+            "[JumpBack]__ShopEnergySideBack",
+            "__ShopEnergyScanSide"
+        ]
+    },
+    "__ShopEnergySideStart": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ListCompleteRecognition",
+                "custom_recognition_param": {
+                    "threshold": 0.95
+                },
+                "roi": [
+                    58,
+                    122,
+                    134,
+                    573
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyScanSide"
+        ],
+        "attach": {
+            "ready": false
+        }
+    },
+    "__ShopEnergySideBack": {
+        "max_hit": 2,
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            115,
+            228
+        ],
+        "end": [
+            115,
+            559
+        ],
+        "duration": 480,
+        "post_wait_freezes": {
+            "time": 200,
+            "target": [
+                58,
+                122,
+                134,
+                573
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyScanSide": {
+        "desc": "逐屏查找，末端或滑动额度用尽后通知当前目标缺失",
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ShopEnergyTarget",
+            "__ShopEnergySideEnd",
+            "[JumpBack]__ShopEnergySideForward",
+            "[Anchor]ShopEnergyMissing"
+        ]
+    },
+    "__ShopEnergySideEnd": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ListCompleteRecognition",
+                "custom_recognition_param": {
+                    "threshold": 0.95
+                },
+                "roi": [
+                    58,
+                    122,
+                    134,
+                    573
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ShopEnergyMissing"
+        ],
+        "attach": {
+            "ready": false
+        }
+    },
+    "__ShopEnergySideForward": {
+        "max_hit": 2,
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            115,
+            559
+        ],
+        "end": [
+            115,
+            228
+        ],
+        "duration": 480,
+        "post_wait_freezes": {
+            "time": 200,
+            "target": [
+                58,
+                122,
+                134,
+                573
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyResetShelf": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ],
+            "strict": true
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyRewindShelf"
+        ]
+    },
+    "__ShopEnergyRewindShelf": {
+        "desc": "当前屏优先，未找到则向列表起点查找。到头或额度耗尽后换方向",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ShopEnergyTarget",
+            "[Anchor]ShopEnergySold",
+            "__ShopEnergyShelfStart",
+            "[JumpBack]__ShopEnergyShelfBack",
+            "__ShopEnergyScanShelf"
+        ]
+    },
+    "__ShopEnergyShelfStart": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ListCompleteRecognition",
+                "custom_recognition_param": {
+                    "threshold": 0.95
+                },
+                "roi": [
+                    323,
+                    150,
+                    926,
+                    472
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyScanShelf"
+        ],
+        "attach": {
+            "ready": false
+        }
+    },
+    "__ShopEnergyShelfBack": {
+        "max_hit": 3,
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            660,
+            392
+        ],
+        "end": [
+            1010,
+            392
+        ],
+        "duration": 760,
+        "post_wait_freezes": {
+            "time": 200,
+            "target": [
+                323,
+                150,
+                926,
+                472
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyScanShelf": {
+        "desc": "逐屏查找，末端或滑动额度用尽后通知当前目标缺失",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ShopEnergyTarget",
+            "[Anchor]ShopEnergySold",
+            "__ShopEnergyShelfEnd",
+            "[JumpBack]__ShopEnergyShelfForward",
+            "[Anchor]ShopEnergyMissing"
+        ]
+    },
+    "__ShopEnergyShelfEnd": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ListCompleteRecognition",
+                "custom_recognition_param": {
+                    "threshold": 0.95
+                },
+                "roi": [
+                    323,
+                    150,
+                    926,
+                    472
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ShopEnergyMissing"
+        ],
+        "attach": {
+            "ready": false
+        }
+    },
+    "__ShopEnergyShelfForward": {
+        "max_hit": 3,
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            1010,
+            392
+        ],
+        "end": [
+            660,
+            392
+        ],
+        "duration": 760,
+        "post_wait_freezes": {
+            "time": 200,
+            "target": [
+                323,
+                150,
+                926,
+                472
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

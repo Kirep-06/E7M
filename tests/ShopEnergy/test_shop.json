@@ -10,15 +10,10 @@
             "image": "Store.png",
             "name": "录屏 2.75s 商店首页，侧栏靠下",
             "hits": [
-                {
-                    "node": "__ShopEnergyToGeneral",
-                    "box": [
-                        46,
-                        599,
-                        70,
-                        36
-                    ]
-                }
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward"
             ]
         },
         {
@@ -28,14 +23,28 @@
                 {
                     "node": "__ShopEnergyFree",
                     "box": [
-                        384,
-                        345,
-                        35,
-                        24
+                        379,
+                        343,
+                        45,
+                        27
                     ]
                 },
                 "__ShopEnergyToGeneral",
-                "__ShopEnergyToExchange"
+                "__ShopEnergyToExchange",
+                "__ShopEnergyFriendshipCard",
+                {
+                    "node": "__ShopEnergyFriendship",
+                    "box": [
+                        391,
+                        589,
+                        35,
+                        26
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         },
         {
@@ -44,7 +53,13 @@
             "hits": [
                 "__ShopEnergyFree",
                 "__ShopEnergyToGeneral",
-                "__ShopEnergyToExchange"
+                "__ShopEnergyToExchange",
+                "__ShopEnergyFriendshipCard",
+                "__ShopEnergyFriendship",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         },
         {
@@ -69,23 +84,20 @@
                 {
                     "node": "__ShopEnergyFriendship",
                     "box": [
-                        386,
-                        337,
-                        54,
-                        38
+                        391,
+                        343,
+                        36,
+                        25
                     ]
                 },
                 "__ShopEnergyFriendshipCard",
-                {
-                    "node": "__ShopEnergyToExchange",
-                    "box": [
-                        66,
-                        684,
-                        79,
-                        26
-                    ]
-                },
-                "__ShopEnergyToGeneral"
+                "__ShopEnergyToExchange",
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         },
         {
@@ -108,10 +120,15 @@
             "image": "GeneralSold.png",
             "name": "录屏 13s 友情商品移走",
             "hits": [
-                "__ShopEnergyGeneralSold",
                 "__ShopEnergyFriendshipReward",
                 "__ShopEnergyToExchange",
-                "__ShopEnergyToGeneral"
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         },
         {
@@ -122,13 +139,18 @@
                 {
                     "node": "__ShopEnergyOpenThree",
                     "box": [
-                        389,
-                        337,
-                        47,
-                        38
+                        386,
+                        343,
+                        35,
+                        25
                     ]
                 },
-                "__ShopEnergyToGeneral"
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         },
         {
@@ -137,7 +159,12 @@
             "hits": [
                 "__ShopEnergyConquestCard",
                 "__ShopEnergyOpenThree",
-                "__ShopEnergyToGeneral"
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         },
         {
@@ -196,16 +223,151 @@
             "name": "录屏 18.45s 交易所行动力到账",
             "hits": [
                 "__ShopEnergyConquestReward",
-                "__ShopEnergyExchangeSold",
-                "__ShopEnergyToGeneral"
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyConquestSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         },
         {
             "image": "ExchangeSold.png",
             "name": "录屏 19.75s 交易所货架重排",
             "hits": [
-                "__ShopEnergyExchangeSold",
-                "__ShopEnergyToGeneral"
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyConquestSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "LeftBottom.png",
+            "name": "实机左栏上滑到底",
+            "hits": [
+                {
+                    "node": "__ShopEnergyToGeneral",
+                    "box": [
+                        49,
+                        508,
+                        68,
+                        36
+                    ]
+                },
+                {
+                    "node": "__ShopEnergyToExchange",
+                    "box": [
+                        52,
+                        590,
+                        84,
+                        29
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward"
+            ]
+        },
+        {
+            "image": "GeneralStart.png",
+            "name": "实机一般页上下两排商品售罄",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GeneralSlow.png",
+            "name": "实机一般页左滑 26 像素",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyFreeSold",
+                    "box": [
+                        911,
+                        344,
+                        135,
+                        25
+                    ]
+                },
+                {
+                    "node": "__ShopEnergyFriendshipSold",
+                    "box": [
+                        914,
+                        589,
+                        131,
+                        24
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeStart.png",
+            "name": "实机交易所右侧行动力卡片不完整",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyConquestSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeSlow.png",
+            "name": "实机交易所左滑一屏后识别限购",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyConquestSold",
+                    "box": [
+                        532,
+                        589,
+                        129,
+                        24
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeSlowEnd.png",
+            "name": "实机交易所末屏的行动力售罄",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyConquestSold",
+                    "box": [
+                        309,
+                        590,
+                        129,
+                        21
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
             ]
         }
     ]

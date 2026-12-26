@@ -245,6 +245,10 @@ export const modules = {
         },
     },
     ShopEnergy: {
+        files: [
+            "Flow.json",
+            "Search.json",
+        ],
         entry: "ShopEnergy",
         popup: true,
         date: "__ShopEnergyDate",
@@ -278,6 +282,25 @@ export const modules = {
                 ],
             },
             settle: {nodes: ["__ShopEnergyCloseReward"]},
+            search: {
+                nodes: [
+                    "__ShopEnergyFindGeneral",
+                    "__ShopEnergyFindExchange",
+                    "__ShopEnergyFindFree",
+                    "__ShopEnergyFindFriendship",
+                    "__ShopEnergyCheckFriendship",
+                    "__ShopEnergyFindConquest",
+                    "__ShopEnergyCheckConquest",
+                    "__ShopEnergyResetSide",
+                    "__ShopEnergyRewindSide",
+                    "__ShopEnergyScanSide",
+                    "__ShopEnergySideEnd",
+                    "__ShopEnergyResetShelf",
+                    "__ShopEnergyRewindShelf",
+                    "__ShopEnergyScanShelf",
+                    "__ShopEnergyShelfEnd",
+                ],
+            },
         },
     },
     ArtenaForge: {
