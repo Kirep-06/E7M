@@ -113,6 +113,7 @@
     "import": [
         "tasks/AndroidOpenGame.json",
         "tasks/CloseGame.json",
+        "tasks/DailyFreeSummon.json",
         "tasks/SecretShop.json",
         "tasks/Arena.json",
         "tasks/EpisodePush.json",
