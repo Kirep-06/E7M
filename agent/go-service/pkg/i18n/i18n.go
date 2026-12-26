@@ -30,6 +30,8 @@ const (
 )
 
 var htmlTemplates = map[string]string{
+	"userlog.report":                   "HTML/userlog-report.html",
+	"userlog.feedback_hint":            "HTML/userlog-feedback.html",
 	"tasker.aspect_ratio_warning":      "HTML/aspect-ratio-warning.html",
 	"tasker.task_failed_feedback_hint": "HTML/task-failed-feedback.html",
 	"tasker.window_hang_warning":       "HTML/window-hang-warning.html",
@@ -87,8 +89,11 @@ func Init() {
 }
 
 func NormalizeLang(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
+	// MaaFwApp sends BCP 47 tags ("en" or "zh-CN") instead of PI resource keys.
+	s = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), "-", "_")
 	switch s {
+	case "en":
+		return LangEnUS
 	case LangZhCN, LangZhTW, LangEnUS, LangJaJP, LangKoKR:
 		return s
 	default:

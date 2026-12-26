@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"e7m/agent/go-service/taskersink/userlog"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -87,6 +89,15 @@ func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 			log.Error().Err(err).Msg("记录铁匠铺画面失败")
 			return nil, false
 		}
+	}
+	// 未到时和不限时均返回未命中，也要检查是否到了进度提示时机。
+	if a.CustomRecognitionName == "ForgeTimeUp" && s.Started > 0 {
+		userlog.Update(ctx, a.TaskID, func(report userlog.Reporter) userlog.Message {
+			if r, ok := report.(*timeReport); ok {
+				return r.tick(s.Started, s.Minutes, time.Now().UnixMilli())
+			}
+			return nil
+		})
 	}
 	if !hit {
 		return nil, false

@@ -19,7 +19,7 @@ E7M 使用 `dev` 集成开发，`main` 承接正式发布。参考 [MaaEnd 发�
 正式版和补丁版打 Tag 前，从 `assets/interface.json` 移除 `SceneHomeTest.json` 和 `SceneNavigationTest.json` 的导入。若直接注册任务，也需移除 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。发布工作流在构建前检查这些入口。开发和预发布保留手测入口。
 
 1. 更新版本并检查变更范围。正式版用合并提交将 `dev` 合入 `main`，保留每个功能的标题。核对上个正式 Tag 至候选提交的差异、未回合修复和已知问题。
-2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。普通 Android 构建产出未签名 APK，需自行签名后验收。首次发布前特别核实实际可用的任务和说明。
+2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。[Android 工作流](../../../Android/README.md#linux-ci)在推送和 PR 检查中生成带调试签名的独立 Debug 包。Release 构建产出未签名 APK，安装前需签名。正式覆盖升级须使用原正式证书。首次发布前特别核实实际可用的任务和说明。
 3. 从远端核对目标分支和提交号，确保版本递增、同名 Tag 和 Release 不存在。获得发布授权后，按下例替换版本和已验收的提交号，只推送该 Tag。
 
 ```bash
@@ -40,7 +40,7 @@ git push origin refs/tags/v2.0.0
 
 - Alpha 只发 GitHub 内测包，不上传 Mirror 酱，也不同步日志。Android 宿主只支持 stable 和 beta，内测用户手动安装 Alpha。Beta、RC 上传到 beta，正式版和补丁版上传到 stable。
 - [版本预检](../../../.github/scripts/mirrorchyan.py)核对渠道内可见的既有 Tag。较高的开发预发布不阻塞正式版补丁。公开分发前再查 Windows 和 Android 的 Mirror 酱最新版本。目标版本必须更高，查询异常时停止。用户已安装较高测试版时，请等待更高版本，勿强行降级。
-- 仓库 Secret 为 `MirrorChyanUploadToken`、`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。普通构建只出未签名 APK。发布时缺少签名或证书不符会阻止创建 Release。
+- 仓库 Secret 为 `MirrorChyanUploadToken`、`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。Android 工作流的 Release 构建只出未签名 APK。发布时缺少签名或证书不符会阻止创建 Release。
 - [统一分发工作流](../../../.github/workflows/mirrorchyan_release.yml)按完整 Tag 校验 Release、预发布标记、双端安装包和两份宿主源码。自动模式仅补缺失平台。两端各自检查后独立上传，一个失败仍允许另一端完成。两端的公开版本都等于目标版本后才同步更新日志。
 - 使用官方 [上传 Action](https://github.com/MirrorChyan/uploading-action/tree/65d6a715a242c8c37216347e238b99a4928717f4) 和 [日志 Action](https://github.com/MirrorChyan/release-note-action/tree/5bf59f3b46948f2cfd10d55996110834c33cdee0)。预置同提交的官方脚本，启用 TLS 证书校验。安装包每端每次至多提交一次，仍保留官方服务端处理状态轮询。
 - 验收时检查实际 E7M 更新请求的 `user_agent` 及购买链接的 `source`。Windows 两项应为 `e7m_win`，平台为 `windows/amd64`。Android 两项应为 `e7m_android`，平台为 `android/arm64`。分别用 Mirror 酱和 GitHub 源验证检查、下载、安装及升级后再次检查。

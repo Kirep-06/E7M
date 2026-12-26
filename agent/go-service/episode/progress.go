@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"e7m/agent/go-service/taskersink/userlog"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -37,7 +39,7 @@ func text(ctx *maa.Context, img image.Image, node string) string {
 // Only the name is also visible on the preparation screen.
 func rowName(ctx *maa.Context, img image.Image) string {
 	title := text(ctx, img, "EpisodeRowTitle")
-	return strings.TrimLeft(title, "0123456789.．、")
+	return cleanTitle(title)
 }
 
 // Require a new capture with the same visible row before releasing the
@@ -161,6 +163,14 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 		if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": s}}); err != nil {
 			log.Error().Err(err).Msg("保存自动推图进度失败")
 			return nil, false
+		}
+		if s.Title != n.Attach.Title || s.Completed != n.Attach.Completed {
+			userlog.Update(ctx, a.TaskID, func(report userlog.Reporter) userlog.Message {
+				if r, ok := report.(*stageReport); ok {
+					return r.commit(s.Title, s.Completed)
+				}
+				return nil
+			})
 		}
 		if s.Completed > n.Attach.Completed {
 			log.Info().Int64("task_id", a.TaskID).Int("completed", s.Completed).Str("stage", n.Attach.Title).Msg("自动推图已推进")

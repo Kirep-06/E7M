@@ -1,3 +1,14 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -75,6 +75,7 @@
+             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+             android:exported="true"
+             android:launchMode="singleTop"
++            android:screenOrientation="portrait"
+             android:supportsPictureInPicture="true"
+             android:theme="@style/Theme.MaaFwApp.Starting"
+             android:windowSoftInputMode="adjustResize">
 diff --git a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
 --- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
 +++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl

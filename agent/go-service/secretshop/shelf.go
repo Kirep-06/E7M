@@ -152,5 +152,7 @@ func (s *stableShelf) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 		return nil, false
 	}
 	logger.Debug().Str("node", layout).Msg("货架稳定性校验通过")
+	// 货架判定到此已完成。两张原帧只供报告使用，读数缺失也返回原命中框。
+	observeBalances(ctx, arg.TaskID, t, arg.Img, img)
 	return &maa.CustomRecognitionResult{Box: d.Box}, true
 }

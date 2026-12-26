@@ -625,7 +625,7 @@ def check_environment(args: argparse.Namespace) -> int:
         problems.append((
             "MaaUtils submodule",
             "empty (only needed to build cpp-algo)",
-            "see docs/reuse-index.md",
+            "git submodule update --init --recursive",
         ))
 
     if problems:
@@ -690,7 +690,7 @@ def main() -> None:
 
     utils = ROOT / "agent" / "cpp-algo" / "MaaUtils" / "MaaUtils.cmake"
     if not utils.is_file():
-        die("agent/cpp-algo/MaaUtils is empty; run: see docs/reuse-index.md")
+        die("agent/cpp-algo/MaaUtils is empty; run: git submodule update --init --recursive")
 
     ndk = find_ndk(args.ndk)
     os.environ["ANDROID_NDK_ROOT"] = str(ndk)

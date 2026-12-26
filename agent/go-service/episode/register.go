@@ -2,12 +2,15 @@
 package episode
 
 import (
+	"e7m/agent/go-service/taskersink/userlog"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
 
 // Register registers the EP detectors.
 func Register() {
+	userlog.RegisterEntry("EpisodePushStart", func() userlog.Reporter { return &stageReport{} }, observePreview)
 	maa.AgentServerRegisterCustomAction("EpisodeResetView", &resetView{})
 	maa.AgentServerRegisterCustomRecognition("EpisodeCheckedProgress", &tracker{})
 	maa.AgentServerRegisterCustomRecognition("EpisodeAutoSwitch", &autoSwitch{})

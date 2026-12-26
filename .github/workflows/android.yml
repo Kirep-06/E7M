@@ -10,6 +10,7 @@ on:
       - "main"
     paths:
       - ".github/workflows/android.yml"
+      - ".github/scripts/resources.mjs"
       - "Android/**"
       - "agent/**"
       - "pyproject.toml"
@@ -18,17 +19,30 @@ on:
   pull_request:
     paths:
       - ".github/workflows/android.yml"
+      - ".github/scripts/resources.mjs"
       - "Android/**"
       - "agent/**"
       - "pyproject.toml"
       - "tools/*.py"
       - "assets/**"
   workflow_dispatch:
+    inputs:
+      assemble:
+        description: "Debug 真机包或 Release 三种架构包"
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
   workflow_call:
+    inputs:
+      assemble:
+        type: string
+        default: release
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   MAAFW_VERSION: v6.1.0-rc.1
@@ -36,28 +50,55 @@ env:
   BUILD_NDK_VERSION: "28.2.13676358"
 
 jobs:
-  agents:
+  # MaaEnd bd22e81 的 ABI / APK 矩阵。正式签名和发布仍由 release.yml 负责。
+  meta:
     runs-on: ubuntu-latest
+    outputs:
+      assemble: ${{ steps.mode.outputs.assemble }}
+      variants: ${{ steps.mode.outputs.variants }}
+      abis: ${{ steps.mode.outputs.abis }}
+    steps:
+      - id: mode
+        env:
+          ASSEMBLE: ${{ inputs.assemble || 'debug' }}
+        run: |
+          case "$ASSEMBLE" in
+            release)
+              echo 'variants=["universal","arm64-v8a","x86_64"]' >> "$GITHUB_OUTPUT"
+              echo 'abis=["arm64-v8a","x86_64"]' >> "$GITHUB_OUTPUT"
+              ;;
+            debug)
+              echo 'variants=["arm64-v8a"]' >> "$GITHUB_OUTPUT"
+              echo 'abis=["arm64-v8a"]' >> "$GITHUB_OUTPUT"
+              ;;
+            *) exit 1 ;;
+          esac
+          echo "assemble=$ASSEMBLE" >> "$GITHUB_OUTPUT"
+
+  agents:
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
+      fail-fast: false
       matrix:
-        abi: [arm64-v8a]
+        abi: ${{ fromJSON(needs.meta.outputs.abis) }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Start resource monitor
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs start
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
           cache-python: true
 
-      - name: Checkout MaaUtils
-        uses: actions/checkout@v6
-        with:
-          repository: MaaXYZ/MaaUtils
-          ref: a069aac39078e4d0312bfcffc55060ddf384fd74
-          path: agent/cpp-algo/MaaUtils
-          persist-credentials: false
+      - name: Initialize MaaUtils submodule
+        run: git submodule update --init --depth 1 agent/cpp-algo/MaaUtils
 
       - uses: actions/setup-go@v6
         with:
@@ -112,31 +153,41 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Summarize runner resources
+        if: always()
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs summary "Android Agent ${{ matrix.abi }}"
+
   apk:
-    needs: agents
+    needs: [meta, agents]
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.meta.outputs.variants) }}
     env:
-      ABIS: arm64-v8a
-      APK_PATH: Android/MaaFwApp/app/build/outputs/apk/release/app-release-unsigned.apk
+      ASSEMBLE: ${{ needs.meta.outputs.assemble }}
+      ABIS: ${{ matrix.variant == 'universal' && 'arm64-v8a,x86_64' || matrix.variant }}
     steps:
       - uses: actions/checkout@v6
         with:
-          submodules: true
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Start resource monitor
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs start
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
           cache-python: true
 
-      - name: Checkout MaaFwApp with version history
-        uses: actions/checkout@v6
-        with:
-          repository: Aliothmoon/MaaFwApp
-          ref: 66ba63ed6f7beb5bfaa712737f8a30715388c227
-          path: Android/MaaFwApp
-          fetch-depth: 0
-          persist-credentials: false
+      - name: Initialize MaaFwApp with version history and PI models
+        run: |
+          git submodule update --init --filter=blob:none Android/MaaFwApp
+          git submodule update --init --depth 1 assets/resource/model
 
       - uses: actions/setup-java@v5
         with:
@@ -160,8 +211,9 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: agent-dist-arm64-v8a
+          pattern: agent-dist-${{ matrix.variant == 'universal' && '*' || matrix.variant }}
           path: Android/agent-dist
+          merge-multiple: true
 
       - name: Prepare Android host and archive corresponding sources
         run: |
@@ -175,7 +227,7 @@ jobs:
           git ls-files --cached --others --exclude-standard -z | tar -czf ../../android-host.tar.gz --null -T -
 
       - uses: actions/upload-artifact@v6
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && matrix.variant == 'arm64-v8a'
         with:
           name: E7M-source-android
           path: android-host.tar.gz
@@ -186,7 +238,7 @@ jobs:
         working-directory: Android/MaaFwApp
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          FW_ABI: arm64-v8a
+          FW_ABI: ${{ matrix.variant == 'universal' && 'all' || matrix.variant }}
         run: |
           uv run scripts/setup_maa_framework.py \
             --abi "$FW_ABI" \
@@ -205,11 +257,17 @@ jobs:
           } > local.properties
           cat local.properties
 
-      - name: Build unsigned APK
+      - name: Build APK
         working-directory: Android/MaaFwApp
-        env:
-          PI_PROFILE: ${{ github.workspace }}/Android/profile.yaml
-        run: bash gradlew --no-daemon :app:packPiArchive :app:assembleRelease
+        run: |
+          if [[ "$ASSEMBLE" == release ]]; then
+            bash gradlew --no-daemon :app:assembleRelease
+            apk=app-release-unsigned.apk
+          else
+            bash gradlew --no-daemon :app:assembleDebug
+            apk=app-debug.apk
+          fi
+          echo "APK_PATH=Android/MaaFwApp/app/build/outputs/apk/$ASSEMBLE/$apk" >> "$GITHUB_ENV"
 
       - name: Check APK native libraries
         run: |
@@ -221,6 +279,7 @@ jobs:
           done
 
       - name: Check unsigned Release against inputs
+        if: env.ASSEMBLE == 'release'
         run: |
           package=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK_PATH" | grep '^package: ')
           [[ "$package" == "package: name='com.aliothmoon.maafw.e7m' versionCode='$E7M_VERSION_CODE' versionName='$E7M_VERSION_NAME'"* ]] || {
@@ -228,11 +287,26 @@ jobs:
             exit 1
           }
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK_PATH"
-          uv run --no-project --with pyyaml python tools/verify_android_release.py "$APK_PATH" . Android/MaaFwApp
+          uv run --no-project --with pyyaml python tools/verify_android_release.py "$APK_PATH" . Android/MaaFwApp --abis "$ABIS"
 
       - uses: actions/upload-artifact@v6
         with:
-          name: E7M-v2-android-arm64-v8a-unsigned
+          name: E7M-v2-android-${{ matrix.variant }}-${{ env.ASSEMBLE == 'release' && 'unsigned' || 'debug' }}
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
+          compression-level: 0
           retention-days: 7
+
+      - name: Upload R8 mapping
+        if: env.ASSEMBLE == 'release' && matrix.variant == 'universal'
+        uses: actions/upload-artifact@v6
+        with:
+          name: E7M-android-mapping
+          path: Android/MaaFwApp/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Summarize runner resources
+        if: always()
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs summary "Android APK"

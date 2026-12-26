@@ -11,7 +11,10 @@
         "post_delay": 0,
         "next": [
             "SecretShop"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.SecretShop.start"
+        }
     },
     "SecretShop": {
         "desc": "仅找红装时上屏命中即停。任一购买开关开启时改为标记红装，扫完本批再停",
