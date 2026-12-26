@@ -60,10 +60,13 @@ func TestShopGoldBounds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		img, err := png.Decode(f)
-		f.Close()
-		if err != nil {
-			t.Fatal(err)
+		img, decodeErr := png.Decode(f)
+		closeErr := f.Close()
+		if decodeErr != nil {
+			t.Fatal(decodeErr)
+		}
+		if closeErr != nil {
+			t.Fatal(closeErr)
 		}
 		r := maa.Rect{sample.left, 25, 882 - sample.left, 17}
 		if !wholeGold(img, r, sample.text, sample.digits) {

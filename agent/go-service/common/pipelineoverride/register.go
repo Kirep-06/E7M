@@ -1,13 +1,7 @@
 package pipelineoverride
 
-import (
-	maa "github.com/MaaXYZ/maa-framework-go/v4"
-	"github.com/rs/zerolog/log"
-)
+import "e7m/agent/go-service/pkg/maaregister"
 
 func Register() {
-	maa.AgentServerRegisterCustomAction("PipelineOverride", &PipelineOverrideAction{})
-	log.Info().
-		Str("component", "PipelineOverride").
-		Msg("registered custom action: PipelineOverride")
+	maaregister.Action("PipelineOverride", &PipelineOverrideAction{})
 }

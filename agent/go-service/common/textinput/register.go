@@ -1,9 +1,9 @@
 package textinput
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 func Register() {
-	maa.AgentServerRegisterCustomAction("TextInputInitAction", &InitAction{})
-	maa.AgentServerRegisterCustomAction("TextInputAction", &InputAction{})
-	maa.AgentServerRegisterCustomRecognition("TextInputExhaustedRecognition", &ExhaustedRecognition{})
+	maaregister.Action("TextInputInitAction", &InitAction{})
+	maaregister.Action("TextInputAction", &InputAction{})
+	maaregister.Recognition("TextInputExhaustedRecognition", &ExhaustedRecognition{})
 }

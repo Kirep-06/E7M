@@ -75,7 +75,9 @@ func (*AspectRatioChecker) OnTaskerTask(tasker *maa.Tasker, event maa.EventStatu
 		"CurrentResolution": fmt.Sprintf("%dx%d", width, height),
 		"FollowUpLines":     []string{requirement},
 	}))
-	tasker.PostStop()
+	if _, err := tasker.PostStop(); err != nil {
+		logger.Error().Err(err).Msg("failed to submit stop request after resolution check failed")
+	}
 }
 
 func displayController(name, controlType string) string {

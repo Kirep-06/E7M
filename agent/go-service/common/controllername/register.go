@@ -1,7 +1,7 @@
 package controllername
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 func Register() {
-	maa.AgentServerRegisterCustomRecognition("IsWin32FrontController", &IsWin32FrontControllerRecognition{})
+	maaregister.Recognition("IsWin32FrontController", &IsWin32FrontControllerRecognition{})
 }

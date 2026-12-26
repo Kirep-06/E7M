@@ -1,7 +1,7 @@
 package notmatched
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 func Register() {
-	maa.AgentServerRegisterCustomRecognition("NotMatched", &Recognition{})
+	maaregister.Recognition("NotMatched", &Recognition{})
 }

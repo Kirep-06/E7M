@@ -2,7 +2,9 @@
 package secretshop
 
 import (
+	"e7m/agent/go-service/pkg/maaregister"
 	"e7m/agent/go-service/taskersink/userlog"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -10,9 +12,9 @@ import (
 // Register registers the shop report and shelf checks.
 func Register() {
 	userlog.RegisterEntry("SecretShopStart", func() userlog.Reporter { return &report{} }, observeAction)
-	maa.AgentServerRegisterCustomRecognition("SecretShopRememberRows", &rememberRows{})
-	maa.AgentServerRegisterCustomRecognition("SecretShopStableTop", &stableShelf{})
-	maa.AgentServerRegisterCustomRecognition("SecretShopStableBottom", &stableShelf{bottom: true})
+	maaregister.Recognition("SecretShopRememberRows", &rememberRows{})
+	maaregister.Recognition("SecretShopStableTop", &stableShelf{})
+	maaregister.Recognition("SecretShopStableBottom", &stableShelf{bottom: true})
 }
 
 func observeAction(ctx *maa.Context, d maa.NodeActionDetail) {

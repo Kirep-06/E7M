@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"runtime/debug"
@@ -34,7 +35,12 @@ func main() {
 			Err(err).
 			Msg("Failed to initialize logger")
 	}
-	defer logFile.Close()
+	defer func() {
+		if err := logFile.Close(); err != nil {
+			// 日志输出本身依赖 logFile，关闭失败时只写标准错误。
+			fmt.Fprintf(os.Stderr, "Failed to close log file: %v\n", err)
+		}
+	}()
 
 	installDir, _ := fsutil.InstallDir()
 	userDataDir, _ := fsutil.UserDataDir()

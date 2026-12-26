@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,8 +26,7 @@ func redirectStderr() error {
 		return fmt.Errorf("open stderr log: %w", err)
 	}
 	if err := windows.SetStdHandle(windows.STD_ERROR_HANDLE, windows.Handle(stderrFile.Fd())); err != nil {
-		stderrFile.Close()
-		return fmt.Errorf("set stderr handle: %w", err)
+		return errors.Join(fmt.Errorf("set stderr handle: %w", err), stderrFile.Close())
 	}
 	os.Stderr = stderrFile
 	return nil

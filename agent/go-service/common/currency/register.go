@@ -1,9 +1,9 @@
 // Package currency reads the white digits next to a top-bar currency icon.
 package currency
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 // Register makes the numeric recognizer available to Pipeline.
 func Register() {
-	maa.AgentServerRegisterCustomRecognition("CurrencyAmount", &amount{})
+	maaregister.Recognition("CurrencyAmount", &amount{})
 }
