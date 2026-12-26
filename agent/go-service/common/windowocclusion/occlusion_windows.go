@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"unsafe"
 
+	"github.com/rs/zerolog/log"
 	"golang.org/x/sys/windows"
 )
 
@@ -114,7 +115,10 @@ func setDPIAware() func() {
 	old, _, _ := procSetThreadDpiAwarenessContext.Call(dpiAwarenessContextPerMonitorAwareV2)
 	return func() {
 		if old != 0 {
-			procSetThreadDpiAwarenessContext.Call(old)
+			// LazyProc.Call 的 lastErr 总是非空，返回值为零才表示失败。
+			if ret, _, err := procSetThreadDpiAwarenessContext.Call(old); ret == 0 {
+				log.Warn().Err(err).Msg("Failed to restore thread DPI awareness")
+			}
 		}
 	}
 }
@@ -161,7 +165,11 @@ func processName(pid uint32) string {
 	if err != nil {
 		return fmt.Sprintf("pid:%d", pid)
 	}
-	defer windows.CloseHandle(h)
+	defer func() {
+		if err := windows.CloseHandle(h); err != nil {
+			log.Warn().Err(err).Uint32("pid", pid).Msg("Failed to close process handle")
+		}
+	}()
 
 	buf := make([]uint16, windows.MAX_LONG_PATH)
 	size := uint32(len(buf))

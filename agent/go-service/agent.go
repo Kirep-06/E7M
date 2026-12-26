@@ -34,7 +34,11 @@ func runAgent(identifier string) {
 			Err(err).
 			Msg("Failed to initialize MAA framework")
 	}
-	defer maa.Release()
+	defer func() {
+		if err := maa.Release(); err != nil {
+			log.Error().Err(err).Msg("Failed to release MaaFramework")
+		}
+	}()
 	log.Info().
 		Msg("MAA framework initialized")
 

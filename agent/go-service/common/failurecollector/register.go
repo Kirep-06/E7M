@@ -1,9 +1,9 @@
 package failurecollector
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 func Register() {
-	maa.AgentServerRegisterCustomAction("FailureCollectorReset", &ResetAction{})
-	maa.AgentServerRegisterCustomAction("FailureCollectorRunTask", &RunTaskAction{})
-	maa.AgentServerRegisterCustomAction("FailureCollectorFinish", &FinishAction{})
+	maaregister.Action("FailureCollectorReset", &ResetAction{})
+	maaregister.Action("FailureCollectorRunTask", &RunTaskAction{})
+	maaregister.Action("FailureCollectorFinish", &FinishAction{})
 }

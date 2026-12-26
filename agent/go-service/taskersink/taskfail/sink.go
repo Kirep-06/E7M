@@ -3,6 +3,7 @@ package taskfail
 
 import (
 	"encoding/json"
+	"errors"
 	"runtime"
 	"sync"
 
@@ -40,7 +41,8 @@ func RecordSubTaskError(ctx *maa.Context, arg *maa.CustomActionArg, err error) {
 }
 
 func (s *sink) record(arg *maa.CustomActionArg, err error, getNode func(string) (*maa.Node, error), count func(string) (uint64, error)) {
-	if _, ok := err.(*json.UnmarshalTypeError); !ok || arg == nil ||
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) || arg == nil ||
 		arg.CurrentTaskName != launch || arg.CustomActionName != "SubTask" ||
 		arg.RecognitionDetail == nil || arg.RecognitionDetail.ID == 0 || arg.RecognitionDetail.Name != launch {
 		return

@@ -78,5 +78,5 @@ func registerAll() {
 	forge.Register()
 	secretshop.Register()
 	log.Info().
-		Msg("All custom components and sinks registered successfully")
+		Msg("Custom component and sink registration completed")
 }

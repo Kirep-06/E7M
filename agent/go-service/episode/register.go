@@ -2,6 +2,7 @@
 package episode
 
 import (
+	"e7m/agent/go-service/pkg/maaregister"
 	"e7m/agent/go-service/taskersink/userlog"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -11,21 +12,21 @@ import (
 // Register registers the EP detectors.
 func Register() {
 	userlog.RegisterEntry("EpisodePushStart", func() userlog.Reporter { return &stageReport{} }, observePreview)
-	maa.AgentServerRegisterCustomAction("EpisodeResetView", &resetView{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeCheckedProgress", &tracker{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeAutoSwitch", &autoSwitch{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeSpeedSwitch", &speedSwitch{})
+	maaregister.Action("EpisodeResetView", &resetView{})
+	maaregister.Recognition("EpisodeCheckedProgress", &tracker{})
+	maaregister.Recognition("EpisodeAutoSwitch", &autoSwitch{})
+	maaregister.Recognition("EpisodeSpeedSwitch", &speedSwitch{})
 	motion := &storyMotion{observations: make(map[int64]storyObservation)}
 	if maa.AgentServerAddContextSink(motion) == 0 || maa.AgentServerAddTaskerSink(motion) == 0 {
 		log.Error().Str("component", "EpisodeStoryMotion").Msg("failed to register story observation sinks")
 	} else if err := maa.AgentServerRegisterCustomRecognition("EpisodeStoryMotion", motion); err != nil {
 		log.Error().Err(err).Str("component", "EpisodeStoryMotion").Msg("failed to register story motion recognition")
 	}
-	maa.AgentServerRegisterCustomRecognition("EpisodeSeekUp", &tracker{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeSeekDown", &tracker{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeRemember", &tracker{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeProgress", &tracker{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeEnough", &tracker{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeShort", &tracker{})
-	maa.AgentServerRegisterCustomRecognition("EpisodeWarnOnce", &tracker{})
+	maaregister.Recognition("EpisodeSeekUp", &tracker{})
+	maaregister.Recognition("EpisodeSeekDown", &tracker{})
+	maaregister.Recognition("EpisodeRemember", &tracker{})
+	maaregister.Recognition("EpisodeProgress", &tracker{})
+	maaregister.Recognition("EpisodeEnough", &tracker{})
+	maaregister.Recognition("EpisodeShort", &tracker{})
+	maaregister.Recognition("EpisodeWarnOnce", &tracker{})
 }

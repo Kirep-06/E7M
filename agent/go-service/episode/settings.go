@@ -94,7 +94,7 @@ func (*autoSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	if ctrl == nil {
 		return nil, false
 	}
-	var frame image.Image = a.Img
+	frame := a.Img
 	for sample := 0; ; sample++ {
 		idle, err := ctx.RunRecognition("EpisodeAutoIdle", frame)
 		if err != nil || idle == nil || !idle.Hit || task.Stopping() {
