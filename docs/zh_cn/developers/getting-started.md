@@ -4,7 +4,7 @@
 
 ## 从克隆到首个 PR
 
-以下示例适用于可以推送短分支的贡献者。仓库默认展示旧版 `master`，示例直接检出 V2 的 `dev` 分支。已有工作区先查看 `git status --short --branch`，保留未完成的修改。
+以下示例适用于可以推送短分支的贡献者。无论默认分支是过渡期的 `master` 还是 V2 的 `main`，日常开发都从 `dev` 创建短分支。已有工作区先查看 `git status --short --branch`，保留未完成的修改。
 
 ```bash
 git clone --branch dev https://github.com/Kirep-06/E7M.git

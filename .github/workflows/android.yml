@@ -15,6 +15,7 @@ on:
       - "agent/**"
       - "pyproject.toml"
       - "tools/*.py"
+      - "tools/pipeline-generate/scene-tests.mjs"
       - "assets/**"
   pull_request:
     paths:
@@ -24,6 +25,7 @@ on:
       - "agent/**"
       - "pyproject.toml"
       - "tools/*.py"
+      - "tools/pipeline-generate/scene-tests.mjs"
       - "assets/**"
   workflow_dispatch:
     inputs:
@@ -214,6 +216,9 @@ jobs:
           pattern: agent-dist-${{ matrix.variant == 'universal' && '*' || matrix.variant }}
           path: Android/agent-dist
           merge-multiple: true
+
+      - name: Select scene test tasks for this build
+        run: node tools/pipeline-generate/scene-tests.mjs --ci
 
       - name: Prepare Android host and archive corresponding sources
         run: |
