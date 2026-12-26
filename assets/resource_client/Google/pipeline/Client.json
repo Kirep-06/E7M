@@ -1,0 +1,18 @@
+{
+    "StartUpGame": {
+        "action": {
+            "type": "StartApp",
+            "param": {
+                "package": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity"
+            }
+        }
+    },
+    "CloseGame": {
+        "action": {
+            "type": "StopApp",
+            "param": {
+                "package": "com.stove.epic7.google"
+            }
+        }
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "StartUpGame": {
+        "action": {
+            "type": "StartApp",
+            "param": {
+                "package": "com.zlongame.epicseven.nearme.gamecenter/kr.supercreative.epic7.AppActivity"
+            }
+        }
+    },
+    "CloseGame": {
+        "action": {
+            "type": "StopApp",
+            "param": {
+                "package": "com.zlongame.epicseven.nearme.gamecenter"
+            }
+        }
+    }
+}

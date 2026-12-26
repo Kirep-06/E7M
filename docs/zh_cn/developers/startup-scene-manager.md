@@ -71,7 +71,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 2. **补点次数是否严格受限？** 逐条计算首次输入、补点、组件内部重复和上层再次调用的总上限。大厅进邮箱、商店进邮箱、大厅进商店分别验证。同一导航请求含首次最多尝试三次，轮询命中目标就绪或网络提示后不得重发。另查登录标题和活动弹窗，不能把导航上限套到所有动作。
 3. **连续网络异常能否终止？** 分开追踪登录、回厅、导航及落页等待。检查重试与倒计时反复切换、重试转断线关闭、第 20 次后成功或继续失败。区分节点命中次数和实际输入次数，检查达到上限后是否绕路重入、空转或误报成功。查清登录外路径是否有独立退出条件，禁止擅自扩大限制。
 4. **`JumpBack` 重入会重置计数吗？** 核对命中计数、等待计时及调用上下文的作用范围。区分同一任务内回跳、普通跳转、嵌套 `SubTask` 和重新启动任务。给出框架证据及项目调用位置。另查即使计数不清零，重新进入首击节点能否绕过次数限制。
-5. **启动和关闭失败能否传给调用方？** 从 `ClientVersion` 覆盖后的真实动作追踪启动失败、独立关闭失败、修复中关闭失败、二次超时和重启次数耗尽。核对 `on_error`、`FalseAction`、`FailedNode` 与 `SubTask` 的返回，分别列是否继续输入、最终应用状态和任务结果。卡死常驻特征与计数清理缺口需单列，不能拿黑屏猜测。
+5. **启动和关闭失败能否传给调用方？** 从所选渠道资源覆盖后的真实动作追踪启动失败、独立关闭失败、修复中关闭失败、二次超时和重启次数耗尽。核对 `on_error`、`FalseAction`、`FailedNode` 与 `SubTask` 的返回，分别列是否继续输入、最终应用状态和任务结果。卡死常驻特征与计数清理缺口需单列，不能拿黑屏猜测。
 6. **连续出现多个异常能恢复吗？** 至少推演导航首击后活动弹窗再断网、倒计时转重试再退回标题、登录后迟到签到叠加礼包。逐步写明当前画面、谁先命中、点哪里、恢复后回到哪一步、如何结束。检查使用旧坐标、误关业务回执、丢失目标页或重复提交的可能性。
 
 ### 授权依据与交付
@@ -86,7 +86,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 | --- | --- |
 | 启动与关闭 | 内部 `OpenGame` 确认大厅或可继续的标题页后完成。独立启动任务随后由 `SceneAnyEnterHome` 处理登录和回厅。启动等待可关闭已识别的国服启动公告并处理补丁确认。超时复核仍有已知遮挡时失败，不关闭应用。关闭游戏使用独立任务。 |
 | 补丁下载 | 仅启动流程点击。正文和右侧“进行”同时命中且没有网络遮挡时点一次，随后等标题或大厅，90 秒超时失败不关游戏。下载进度页按用户要求暂缓。MaaEnd ADB 的 `EnterGameResourceInitializeComplete` 处理更新完成，下载确认参考 Linux `GameLauncherUpdateConfirm`，不移植启动器操作。 |
-| 客户端 | 沿用 `ClientVersion` 覆盖启动与关闭动作。首个有依据的客户端为 Google，包名 `com.stove.epic7.google`，启动组件 `com.stove.epic7.google/kr.supercreative.epic7.AppActivity`。 |
+| 客户端 | 双端通过「服务器」选择渠道，依次加载公共资源、`resource_client/<渠道>` 和 ADB 附加资源。各渠道只覆盖启动与关闭动作。Google Play 沿用内部资源名 `Default`，包名 `com.stove.epic7.google`，启动组件 `com.stove.epic7.google/kr.supercreative.epic7.AppActivity`。 |
 | 启动异常 | 按原版分开启动和等待，保留超时、卡死判定、关闭应用、清除对应计数、仅重新拉起一次的机制。等待时不反复拉起。 |
 | 标题与登录 | “轻触画面开始”由登录流程处理。断线退回该标题后允许自动重进。独立“登录”按钮页不处理，无论是否显示 `Not allowed ip`，均不点登录、不代认证、不判为可继续标题。 |
 | 签到、礼包和活动弹窗 | `InEventNotice` 和现有 `Notice*.png` 对应进入游戏后的活动弹窗，和增益、友情一样由场景导航处理。不要与国服启动公告混用关闭条件。登录签到统一确认，商业礼包统一关闭。关闭后重新观察，可能还有下一层。无需为签到另开邮箱，不点击购买或补签，不把骑士团签到等同于登录签到。 |
@@ -135,7 +135,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 | 原版文件 | 关键职责及 E7M 对应 |
 | --- | --- |
-| `assets/tasks/AndroidOpenGame.json`、`assets/tasks/CloseGame.json` | `game_launch` 分组，`AndroidOpenGame → OpenGame` 和 `CloseGame`。客户端选项覆盖 `StartUpGame` 与 `CloseGame`，计数选项覆盖 `EnterGameRecognition.max_hit`。只保留适用的控制器与选项。 |
+| `assets/tasks/AndroidOpenGame.json`、`assets/tasks/CloseGame.json` | `game_launch` 分组。`AndroidOpenGame` 经 `OpenGameToHome` 依次执行 `OpenGame` 和 `SceneAnyEnterHome`，独立关闭直接执行 `CloseGame`。所选渠道覆盖 `StartUpGame` 与 `CloseGame` 的动作。 |
 | `pipeline/OpenGame.json` | 先识别再拉起，区分已在游戏、可继续标题、加载中、资源初始化完成、卡死和首次拉起。详见下方启动链。 |
 | `pipeline/Interface/InScene/Region.json` | `InWorld`、`InDijiangWorld` 为纯识别。E7M 以 `InHome` 等实际场景替换，避免直接复用原游戏图标。 |
 | `pipeline/Interface/Scene.json`、`pipeline/Interface/Example/Scene.json` | `SceneAnyEnterWorld` 对应 `SceneAnyEnterHome`。业务先识别目标，再用 `[JumpBack]` 进入目标，返回后重认。示例还展示了 `SubTask` 与奖励后继锚点。 |
