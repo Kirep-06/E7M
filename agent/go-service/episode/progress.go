@@ -39,7 +39,7 @@ func text(ctx *maa.Context, img image.Image, node string) string {
 // Only the name is also visible on the preparation screen.
 func rowName(ctx *maa.Context, img image.Image) string {
 	title := text(ctx, img, "EpisodeRowTitle")
-	return strings.TrimLeft(title, "0123456789.．、")
+	return cleanTitle(title)
 }
 
 // Require a new capture with the same visible row before releasing the
@@ -158,7 +158,12 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 			return nil, false
 		}
 		if s.Title != n.Attach.Title || s.Completed != n.Attach.Completed {
-			userlog.Episode(ctx, a.TaskID, s.Title, s.Completed)
+			userlog.Update(ctx, a.TaskID, func(report userlog.Reporter) userlog.Message {
+				if r, ok := report.(*stageReport); ok {
+					return r.commit(s.Title, s.Completed)
+				}
+				return nil
+			})
 		}
 		if s.Completed > n.Attach.Completed {
 			log.Info().Int("completed", s.Completed).Str("stage", n.Attach.Title).Msg("自动推图已推进")
