@@ -49,21 +49,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          submodules: true
           persist-credentials: false
+
+      - name: Initialize Windows build dependencies
+        run: git submodule update --init --depth 1 assets/resource/model agent/cpp-algo/MaaUtils
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
           cache-python: true
-
-      - name: Checkout MaaUtils
-        uses: actions/checkout@v6
-        with:
-          repository: MaaXYZ/MaaUtils
-          ref: a069aac39078e4d0312bfcffc55060ddf384fd74
-          path: agent/cpp-algo/MaaUtils
-          persist-credentials: false
 
       - name: Setup Windows 10 SDK
         uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5

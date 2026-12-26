@@ -39,10 +39,17 @@ def prepare(host: Path) -> None:
     )
 
     # 沿用 E7M v1.3.4 android/maafwapp-build.patch 的版本覆盖和 PI 修订标记。
+    convention = gradle / "AndroidApplicationConventionPlugin.kt"
     replace(
-        gradle / "AndroidApplicationConventionPlugin.kt",
+        convention,
         "versionCode = gitVersionCode()",
         'versionCode = requireNotNull(textSetting("build.versionCode", "BUILD_VERSION_CODE")).toInt()',
+    )
+    # 调试签名不能覆盖正式版。只隔离 debug，保留 release 的升级路径。
+    replace(
+        convention,
+        'getByName("debug") {',
+        'getByName("debug") {\n                    applicationIdSuffix = ".debug"',
     )
     installer = app / "project/PiInstaller.kt"
     replace(
