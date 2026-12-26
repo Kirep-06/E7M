@@ -145,5 +145,7 @@ func (s *stableShelf) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 	if s.bottom && !overlap(ctx, img, first) {
 		return nil, false
 	}
+	// 货架判定到此已完成。两张原帧只供报告使用，读数缺失也返回原命中框。
+	observeBalances(ctx, arg.TaskID, t, arg.Img, img)
 	return &maa.CustomRecognitionResult{Box: d.Box}, true
 }
