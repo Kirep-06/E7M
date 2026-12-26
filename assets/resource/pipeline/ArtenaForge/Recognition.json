@@ -688,7 +688,7 @@
         "recognition": "And",
         "all_of": [
             "ForgeConditions",
-            "ForgeCloseHint"
+            "SceneTouchToClose"
         ],
         "pre_delay": 0,
         "post_delay": 0,

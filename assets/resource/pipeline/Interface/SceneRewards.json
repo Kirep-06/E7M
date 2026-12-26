@@ -75,5 +75,37 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "SceneCloseBondUnlock": {
+        "desc": "由需要处理解锁缘分的流程调用，单击 OK 后等待该弹窗消失。",
+        "recognition": "And",
+        "all_of": [
+            "InBondUnlock",
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "InNetworkDiamond",
+            "InNetworkPrompt",
+            "InDateChange",
+            "InCommonPopup",
+            "__ScenePrivateBondGone"
+        ]
+    },
+    "__ScenePrivateBondGone": {
+        "recognition": "Or",
+        "any_of": [
+            "InBondUnlock"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

@@ -62,7 +62,16 @@
                 "EpisodeMotionExcluded",
                 "InCommonPopup",
                 "SceneHandleCommonPopup",
-                "InBusinessInputBlocked"
+                "InBusinessInputBlocked",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        514,
+                        84,
+                        26
+                    ]
+                }
             ]
         },
         {
@@ -92,7 +101,16 @@
                 "EpisodeMotionExcluded",
                 "InCommonPopup",
                 "SceneHandleCommonPopup",
-                "InBusinessInputBlocked"
+                "InBusinessInputBlocked",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        514,
+                        84,
+                        26
+                    ]
+                }
             ]
         },
         {
@@ -129,7 +147,25 @@
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
-                "InBusinessInputClear"
+                "InBusinessInputClear",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        466,
+                        84,
+                        27
+                    ]
+                },
+                {
+                    "node": "SceneCloseStoryReward",
+                    "box": [
+                        598,
+                        466,
+                        84,
+                        27
+                    ]
+                }
             ]
         }
     ]

@@ -304,5 +304,19 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "InSkippableTutorial": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1030,
+            0,
+            250,
+            105
+        ],
+        "template": "SceneManager/SkipTutorial.png",
+        "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

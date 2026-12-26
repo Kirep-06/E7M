@@ -15,7 +15,7 @@
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
                 "custom_recognition_param": {
-                    "node": "InEpisodeTutorial"
+                    "node": "InSkippableTutorial"
                 }
             }
         ],
@@ -58,16 +58,5 @@
         ],
         "template": "EpisodePush/WatchMenu.png",
         "threshold": 0.92
-    },
-    "InEpisodeTutorial": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            1030,
-            0,
-            250,
-            105
-        ],
-        "template": "EpisodePush/GuestSkipGuide.png",
-        "threshold": 0.94
     }
 }

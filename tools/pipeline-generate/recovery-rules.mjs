@@ -133,12 +133,12 @@ export const modules = {
                     "EpisodePrepare",
                     "EpisodeContinueSupport",
                 ],
-                beforePopup: ["EpisodeTutorialStop"],
+                beforePopup: ["[JumpBack]SceneSkipTutorial"],
             },
             story: {
                 nodes: ["EpisodeReadStory"],
                 beforePopup: [
-                    "EpisodeTutorialStop",
+                    "[JumpBack]SceneSkipTutorial",
                     "EpisodeStoryObserved",
                 ],
                 date: "__EpisodeDateSubmitted",
@@ -147,7 +147,7 @@ export const modules = {
                 nodes: ["EpisodeWaitBattleResult"],
                 beforeDate: "[Anchor]EpisodeDatePending",
                 beforePopup: [
-                    "EpisodeTutorialStop",
+                    "[JumpBack]SceneSkipTutorial",
                     "EpisodeDefeatStop",
                     "EpisodeVictoryCandidate",
                 ],
@@ -165,12 +165,12 @@ export const modules = {
                     "EpisodeStoryReturn",
                 ],
                 beforeDate: "[Anchor]EpisodeDatePending",
-                beforePopup: ["EpisodeTutorialStop"],
+                beforePopup: ["[JumpBack]SceneSkipTutorial"],
                 date: "__EpisodeDateSubmitted",
             },
             verify: {
                 nodes: ["__EpisodeReconcile"],
-                beforePopup: ["EpisodeTutorialStop"],
+                beforePopup: ["[JumpBack]SceneSkipTutorial"],
                 date: "__EpisodeDateSubmitted",
             },
             child: {

@@ -8,7 +8,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "[Anchor]EpisodeDatePending",
             "__EpisodeDateSubmitted",
-            "EpisodeTutorialStop",
+            "[JumpBack]SceneSkipTutorial",
             "EpisodeDefeatStop",
             "EpisodeVictoryCandidate",
             "[JumpBack]SceneHandleCommonPopup",
@@ -113,7 +113,8 @@
         "all_of": [
             "EpisodeStoryConfirm",
             "EpisodeStoryPrompt",
-            "InSceneClear"
+            "InSceneClear",
+            "InBusinessInputClear"
         ],
         "box_index": 0,
         "pre_delay": 0,
@@ -137,21 +138,28 @@
         "post_delay": 0
     },
     "EpisodeSkipStory": {
+        "desc": "只在原跳过按钮仍可用时补点。确认框即使露出底层跳过文字，也必须交给确认节点。",
         "recognition": "And",
         "all_of": [
             "EpisodeStorySkip",
             "InSceneClear",
+            "InBusinessInputClear",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
                 "custom_recognition_param": {
-                    "node": "EpisodeStoryPrompt"
+                    "node": "EpisodeSkipBlocked"
                 }
             }
         ],
         "box_index": 0,
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "EpisodeSkipStory"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -165,7 +173,7 @@
     "EpisodeSkipGone": {
         "recognition": "Or",
         "any_of": [
-            "EpisodeStorySkip"
+            "EpisodeSkipStory"
         ],
         "inverse": true,
         "pre_delay": 0,
