@@ -472,6 +472,7 @@
         {
             "image": "MailboxReady.png",
             "hits": [
+                "__ScenePrivateAnyExit",
                 "__ScenePrivateArrow",
                 "__ScenePrivateMailboxTitle",
                 {
@@ -514,6 +515,7 @@
         {
             "image": "Forest.png",
             "hits": [
+                "__ScenePrivateAnyExit",
                 "__ScenePrivateArrow",
                 {
                     "node": "__ScenePrivateForestExit",
@@ -531,15 +533,6 @@
             "image": "Sanctuary.png",
             "hits": [
                 "__ScenePrivateArrow",
-                {
-                    "node": "__ScenePrivateSanctuaryExit",
-                    "box": [
-                        23,
-                        15,
-                        29,
-                        35
-                    ]
-                },
                 {
                     "node": "__ScenePrivateAnyExit",
                     "box": [

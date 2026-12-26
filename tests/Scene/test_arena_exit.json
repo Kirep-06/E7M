@@ -1,0 +1,74 @@
+{
+    "configs": {
+        "name": "竞技场公共回厅箭头",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "Hub.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateAnyExit",
+                    "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Npc.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateAnyExit",
+                    "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Players.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateAnyExit",
+                    "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "TeamBack.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateAnyExit",
+                    "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BuyFlagBack.png",
+            "hits": []
+        },
+        {
+            "image": "BattleBack.png",
+            "hits": []
+        }
+    ]
+}
