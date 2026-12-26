@@ -183,3 +183,56 @@ func TestPriceEvidence(t *testing.T) {
 		t.Fatal("verified button price missed")
 	}
 }
+
+func TestPriceHit(t *testing.T) {
+	best := &maa.RecognitionResult{}
+	price := &maa.RecognitionDetail{Results: &maa.RecognitionResults{Best: best}}
+	for _, name := range []string{"__SecretShopBookPay", "__SecretShopOpenRefresh"} {
+		q := priceFor(name)
+		group := &maa.RecognitionDetail{Name: q.node, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{price, nil}}
+		root := &maa.RecognitionDetail{Name: name, Hit: true, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{group}}
+		if q == &refresh {
+			if q.priceHit(root, name) != nil {
+				t.Fatal("refresh without bottom layout")
+			}
+			layout := &maa.RecognitionDetail{Name: "__SecretShopBottomLayout", CombinedResult: make([]*maa.RecognitionDetail, 5)}
+			root.CombinedResult[0] = layout
+			layout.CombinedResult[4] = group
+		}
+		if q.priceHit(root, name) != best || q.priceHit(root, "other") != nil {
+			t.Fatalf("%s: wrong action or price result", name)
+		}
+		group.CombinedResult[0] = nil
+		if q.priceHit(root, name) != nil {
+			t.Fatalf("%s: missing price accepted", name)
+		}
+		root.CombinedResult = nil
+		if q.priceHit(root, name) != nil {
+			t.Fatalf("%s: missing child accepted", name)
+		}
+	}
+}
+
+func TestPriceNode(t *testing.T) {
+	for _, q := range []*quote{&refresh, priceFor("__SecretShopBookPay")} {
+		p := maa.TemplateMatchParam{Template: []string{"SecretShop/" + q.file}, Method: maa.TemplateMatchMethodCCOEFF_NORMED}
+		wrong := maa.TemplateMatchMethodSQDIFF_NORMED_Inverted
+		if q == &refresh {
+			p.Method, wrong = wrong, p.Method
+		}
+		valid := func() bool {
+			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("other"))})
+		}
+		if !valid() {
+			t.Fatalf("%s: expected original configuration", q.node)
+		}
+		p.GreenMask = true
+		if valid() {
+			t.Fatalf("%s: green mask accepted", q.node)
+		}
+		p.GreenMask, p.Method = false, wrong
+		if valid() {
+			t.Fatalf("%s: wrong method accepted", q.node)
+		}
+	}
+}

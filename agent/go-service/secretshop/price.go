@@ -42,47 +42,64 @@ func (q *quote) match(ctx *maa.Context, action maa.NodeActionDetail) uint64 {
 		return 0
 	}
 	d, err := t.GetRecognitionDetail(action.RecognitionID)
-	if err != nil || d == nil || !d.Hit || d.Name != action.Name || d.Algorithm != "And" || len(d.CombinedResult) != 1 {
+	if err != nil {
 		return 0
 	}
-	sub := d.CombinedResult[0]
-	if q == &refresh {
-		if sub == nil || sub.Name != "__SecretShopBottomLayout" || len(sub.CombinedResult) != 5 {
-			return 0
-		}
-		sub = sub.CombinedResult[4]
-	}
-	if sub == nil || sub.Name != q.node || sub.Algorithm != "And" || len(sub.CombinedResult) != 2 {
+	best := q.priceHit(d, action.Name)
+	if best == nil {
 		return 0
 	}
-	price := sub.CombinedResult[0]
-	if price == nil || price.Results == nil || price.Results.Best == nil {
-		return 0
-	}
-	hit, ok := price.Results.Best.AsTemplateMatch()
+	hit, ok := best.AsTemplateMatch()
 	if !ok || hit == nil || !q.verifiedHit(*hit) {
 		return 0
 	}
 	node, err := ctx.GetNode(q.node)
-	if err != nil || node == nil || node.Recognition == nil {
+	if err != nil || !q.verifiedNode(node) || !q.verifiedFile() {
 		return 0
+	}
+	return q.price
+}
+
+// 从付款框或刷新底栏取出价格子识别，层级不符时不猜测其他位置。
+func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.RecognitionResult {
+	if d == nil || !d.Hit || d.Name != name || d.Algorithm != "And" || len(d.CombinedResult) != 1 {
+		return nil
+	}
+	sub := d.CombinedResult[0]
+	if q == &refresh {
+		if sub == nil || sub.Name != "__SecretShopBottomLayout" || len(sub.CombinedResult) != 5 {
+			return nil
+		}
+		sub = sub.CombinedResult[4]
+	}
+	if sub == nil || sub.Name != q.node || sub.Algorithm != "And" || len(sub.CombinedResult) != 2 {
+		return nil
+	}
+	price := sub.CombinedResult[0]
+	if price == nil || price.Results == nil {
+		return nil
+	}
+	return price.Results.Best
+}
+
+// 当前生效的节点可能被覆盖，核对价格模板和匹配方式后才能采用原单价。
+func (q *quote) verifiedNode(node *maa.Node) bool {
+	if node == nil || node.Recognition == nil {
+		return false
 	}
 	and, ok := node.Recognition.Param.(*maa.AndRecognitionParam)
 	if !ok || and == nil || len(and.AllOf) != 2 || and.AllOf[0].Inline == nil {
-		return 0
+		return false
 	}
 	match, ok := and.AllOf[0].Inline.Param.(*maa.TemplateMatchParam)
 	if !ok || match == nil || match.GreenMask || len(match.Template) != 1 || match.Template[0] != "SecretShop/"+q.file {
-		return 0
+		return false
 	}
 	method := maa.TemplateMatchMethodCCOEFF_NORMED
 	if q == &refresh {
 		method = maa.TemplateMatchMethodSQDIFF_NORMED_Inverted
 	}
-	if match.Method != method || !q.verifiedFile() {
-		return 0
-	}
-	return q.price
+	return match.Method == method
 }
 
 func (q *quote) verifiedHit(hit maa.TemplateMatchResult) bool {
