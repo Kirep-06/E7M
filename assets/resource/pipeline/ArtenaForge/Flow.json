@@ -163,11 +163,12 @@
     "__ForgeUnderLimit": {
         "recognition": "And",
         "all_of": [
-            "ForgeCloseHint",
             "ForgeBox",
+            "SceneTouchToClose",
             "InNetworkClear",
             "ForgeBelowThreshold"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -581,11 +582,12 @@
     "__ForgeLeaveGate": {
         "recognition": "And",
         "all_of": [
-            "ForgeCloseHint",
             "ForgeConditions",
+            "SceneTouchToClose",
             "ForgeIncomplete",
             "InNetworkClear"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",

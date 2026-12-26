@@ -565,7 +565,16 @@
             "image": "StoryReward.png",
             "hits": [
                 "__ScenePrivateArrow",
-                "__ScenePrivateHomeStartKnown"
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        466,
+                        84,
+                        27
+                    ]
+                }
             ]
         },
         {
@@ -602,15 +611,24 @@
                 {
                     "node": "__ScenePrivateFriendshipArrivalClose",
                     "box": [
-                        597,
-                        573,
-                        86,
-                        28
+                        596,
+                        569,
+                        88,
+                        29
                     ]
                 },
                 "__ScenePrivateLoginForeground",
                 "InSceneOverlay",
-                "__ScenePrivateHomeStartKnown"
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        596,
+                        569,
+                        88,
+                        29
+                    ]
+                }
             ]
         },
         {
@@ -618,7 +636,16 @@
             "hits": [
                 "__ScenePrivateArrow",
                 "__ScenePrivateMailboxTitle",
-                "__ScenePrivateHomeStartKnown"
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        597,
+                        514,
+                        85,
+                        26
+                    ]
+                }
             ]
         }
     ]

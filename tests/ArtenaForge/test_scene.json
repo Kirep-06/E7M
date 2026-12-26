@@ -28,14 +28,40 @@
                 "ForgeBox",
                 "ForgeBoxCloseable",
                 "__ForgeSell",
-                "__ScenePrivateHomeStartKnown"
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneTouchToClose",
+                    "box": [
+                        582,
+                        680,
+                        110,
+                        24
+                    ]
+                }
             ]
         },
         {
             "image": "Notice.png",
             "hits": [
-                "ForgeCloseLevel",
-                "__ScenePrivateHomeStartKnown"
+                {
+                    "node": "ForgeCloseLevel",
+                    "box": [
+                        583,
+                        682,
+                        108,
+                        21
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneTouchToClose",
+                    "box": [
+                        583,
+                        682,
+                        108,
+                        21
+                    ]
+                }
             ]
         },
         {
@@ -59,8 +85,25 @@
             "hits": [
                 "ForgeChallengePanel",
                 "ForgeGateCloseable",
-                "__ForgeLeaveGate",
-                "__ScenePrivateHomeStartKnown"
+                {
+                    "node": "__ForgeLeaveGate",
+                    "box": [
+                        585,
+                        682,
+                        105,
+                        21
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneTouchToClose",
+                    "box": [
+                        585,
+                        682,
+                        105,
+                        21
+                    ]
+                }
             ]
         }
     ]

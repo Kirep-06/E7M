@@ -91,5 +91,26 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "InBondUnlock": {
+        "recognition": "And",
+        "all_of": [
+            "SceneDialogOK",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    547,
+                    165,
+                    186,
+                    56
+                ],
+                "expected": [
+                    "^解锁缘分$"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

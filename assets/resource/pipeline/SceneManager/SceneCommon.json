@@ -163,20 +163,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ScenePrivateFriendshipCloseButton": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            589,
-            565,
-            102,
-            44
-        ],
-        "template": "SceneManager/FriendshipClose.png",
-        "threshold": 0.9,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__ScenePrivateBuffEffectsClose": {
         "recognition": "And",
         "all_of": [
@@ -206,9 +192,10 @@
     "__ScenePrivateFriendshipArrivalClose": {
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateFriendshipCloseButton",
-            "InFriendshipArrival"
+            "InFriendshipArrival",
+            "SceneDialogClickToClose"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Click",
         "target_method": "Center",

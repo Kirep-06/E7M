@@ -132,17 +132,6 @@
             {
                 "recognition": "TemplateMatch",
                 "roi": [
-                    580,
-                    515,
-                    121,
-                    90
-                ],
-                "template": "Arena/RankClose.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
                     523,
                     100,
                     232,
@@ -151,8 +140,9 @@
                 "template": "Arena/Rank.png",
                 "threshold": 0.88
             },
-            "InBusinessInputClear"
+            "InDialogCloseReady"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",

@@ -139,19 +139,6 @@
         ],
         "count": 270
     },
-    "EpisodeLoot": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            1110,
-            34,
-            110,
-            32
-        ],
-        "template": [
-            "EpisodePush/MvpLoot.png"
-        ],
-        "threshold": 0.92
-    },
     "EpisodeStorySkip": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -194,7 +181,7 @@
             "EpisodeMissionRight",
             "EpisodeFailedHome",
             "EpisodeFailedRetry",
-            "EpisodeLoot",
+            "InBattleLoot",
             "EpisodeHeroJoin",
             "EpisodeEnergyTitle",
             "EpisodeFightStage",
@@ -211,7 +198,7 @@
             "EpisodeSettlementVisible",
             "EpisodeSupportLoading",
             "EpisodeStageFocus",
-            "InEpisodeTutorial",
+            "InSkippableTutorial",
             "InBattleTeamWarning"
         ]
     },
@@ -236,5 +223,18 @@
         ],
         "template": "EpisodePush/Pause.png",
         "threshold": 0.9
+    },
+    "EpisodeSkipBlocked": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeStoryPrompt",
+            "EpisodeStoryConfirm",
+            "InSkippableTutorial",
+            "EpisodeVideoHint",
+            "EpisodeVideoDownload",
+            "InBattleTeamWarning",
+            "EpisodePowerWarning",
+            "EpisodeSettlementVisible"
+        ]
     }
 }

@@ -74,7 +74,7 @@
             "__ScenePrivateHomeStartKnown",
             "EpisodePrepareMenu",
             "EpisodeWatchMenu",
-            "InEpisodeTutorial",
+            "InSkippableTutorial",
             "InEpisodeChapter"
         ],
         "pre_delay": 0,
