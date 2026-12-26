@@ -1,6 +1,6 @@
 # 启动游戏与公共场景开发交接
 
-本文供 E7M-v2 开发主控接续 ADB 启动游戏和公共场景开发。更新于 2026-12-25。
+本文记录 ADB 启动游戏、登录恢复和公共场景的职责与验收范围。更新于 2026-12-26。
 
 ## 接手入口
 
@@ -8,7 +8,7 @@
 
 原分支 `refactor/adb-scenes` 从旧仓库 `8b9cee1` 开始开发。迁移后，`8b9cee1` 对应 `3d707ba`，`16d435f` 对应 `cdbafed`。下文的旧提交号和未提交状态用于追溯当时的现场。
 
-[项目接口](../../../assets/interface.json) 已引入回厅和导航测试任务，控制器为 `ADB`，资源为 `Default`，加载 `resource` 和 `resource_adb`。以下阶段是完整开发计划，补点对齐任务只执行下文限定的范围。
+[项目接口](../../../assets/interface.json)使用 `ADB` 和 `Default`，加载 `resource` 与 `resource_adb`。从 [启动游戏](../../../assets/tasks/AndroidOpenGame.json) 进入 [`OpenGameToHome`](../../../assets/resource/pipeline/OpenGame.json)，先执行 `OpenGame`，再调用 [`SceneAnyEnterHome`](../../../assets/resource/pipeline/Interface/Scene.json) 确认到厅。独立回厅测试已隐藏，开发版只保留[邮箱和秘密商店导航测试](../../../assets/tasks/SceneNavigationTest.json)。
 
 1. 收到开发指令后，先核对当前分支、工作区改动和接口现状。读 [AGENTS.md](../../../AGENTS.md)、[编码规范](coding-standards.md)、[Pipeline 指南](../../../.agents/skills/pipeline-guide/SKILL.md)、[截图测试指南](../../../.agents/skills/e7m-test-image/SKILL.md)及[节点测试手册](node-testing.md)。涉及 Go 时读 [Go 指南](../../../.agents/skills/go-service-guide/SKILL.md)。
 2. 先读下文列出的 MaaEnd 启动和场景入口，再对照 E7M 的实际截图。已有对应实现的架构、流程、异常处理和代码尽量原样复用，只改游戏差异。已确认事项无需再次询问。缺图只影响依赖该图的分支。
@@ -17,7 +17,7 @@
 
 ## 十项审计决策与适用范围
 
-按[用户最终选择](codex://threads/01a2ab14-d0e3-7f12-872d-7832bfe12ee3)执行。03 以 A 为准，04 以 C 为准。对照 MaaEnd `261af40c2`，以下选择只覆盖所列场景和行为。
+下表记录对照 MaaEnd `261af40c2` 时的场景决策。编号仅用于追溯，适用范围以表中的具体行为为准。
 
 | 决策 | 开发边界 |
 | --- | --- |
@@ -46,16 +46,16 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 ## 整改后实机验收
 
-[本轮授权](codex://threads/01a2aac9-426f-7520-a69f-3ae4be21bec0)允许适配 Go 公共组件及参数、消除重复导航链，并明确「批准 E7M 重启耗尽后明确返回失败」。下文只读复审和基线记录保留原审计范围。实机由用户验收，先退出旧版再打开新运行包。
+场景整改允许调整 Go 公共组件及参数、消除重复导航链。重启额度耗尽后必须返回失败。实机验收前退出旧版并确认新运行包和源码一致。
 
 1. 冷启动和已在前台各跑一次。已知遮挡持续 90 秒应失败并保持应用打开。独立登录页不输入。未知画面超时仅重启一次，再次失败应向上返回失败。独立关闭和修复中关闭失败不应继续启动。
 2. 从回厅入口验证持续加载超过 20 秒、登录后迟到签到与礼包、重回标题。登录大厅复核须在中断后重新观察 5 秒。只有标题文字与网络标志同帧可识别，或已进入登录观察时，才走登录错误预算。分别核对第 20 次恢复和之后再次报错。无标题证据的网络提示不据此判为登录。
 3. 分别从大厅进邮箱、商店进邮箱、大厅进秘密商店。目标已就绪时零输入，首次窗口内观察到目标就绪时只点一次。网络命中后停止补点，恢复后仍在大厅则等待原目标超时失败。记录持续超过 6 秒的黑屏、入口移位或普通弹窗是否发生旧位置误点。
-4. 对照活动弹窗移动、按钮迟到、业务回执覆盖时的点击位置和任务结果。保留连续帧核实卡死常驻特征与计数清理、真正启动公告、维护和协议等缺图分支，禁止只凭黑屏判卡死。
+4. 对照活动弹窗移动、按钮迟到、业务回执覆盖时的点击位置和任务结果。保留连续帧核实卡死常驻特征与计数清理、维护和协议等缺图分支，禁止只凭黑屏判卡死。
 
 ## 独立只读复审
 
-目标是查清当前还有哪些行为偏离 MaaEnd，特别是未经用户批准的架构变化。按 [AGENTS.md](../../../AGENTS.md) 和[模块审计指南](../../../.agents/skills/e7m-module-audit/SKILL.md)执行。复审从 E7M 当前任务入口追踪，场景迁移基线为 `cdbafed`，原版为 `D:\VMShare\MaaEnd` 的 `261af40c2`。先核对版本和工作区，纳入已跟踪和未跟踪的实现、ADB 覆盖、实际调用方与测试。只读，不改文件、不写 Git、不操作模拟器、不新建回放脚本。按本机 E7M V2 长期委派授权，主审可派发子代理并行只读核查。各子代理须独立核验任务范围、工作区和参考版本，主审须独立复核证据。
+目标是查清当前还有哪些行为偏离 MaaEnd，特别是未经用户批准的架构变化。按 [AGENTS.md](../../../AGENTS.md) 和[模块审计指南](../../../.agents/skills/e7m-module-audit/SKILL.md)执行。复审从 E7M 当前任务入口追踪，场景迁移基线为 `cdbafed`，原版为 MaaEnd `261af40c2`。先核对版本和工作区，纳入已跟踪和未跟踪的实现、ADB 覆盖、实际调用方与测试。只读，不改文件、不写 Git、不操作模拟器、不新建回放脚本。
 
 先读下文的源码对应关系。从启动、关闭、回厅、邮箱、秘密商店任务追到最终返回。核实实际版本的 MaaFramework 源码或随附协议及 Go 组件，不能仅凭节点名称、注释或前次 AI 结论判定。上轮 `pnpm check` 和 118 个截图用例通过，未实机验证。历史结果不能证明时序、输入次数和最终返回。
 
@@ -70,7 +70,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 ### 授权依据与交付
 
-核对 [原整改会话](codex://threads/01a2aab1-8910-72a2-8c73-ac5e30fda281) 中的用户原话「明确留5s复核」和[后续授权](codex://threads/01a2aae5-6d55-7780-9ccd-90274650b443)「1A，2A，3A，开始吧」。保留首次框和最多三次。用户随后批准「就这样，开始吧，让主对话编码」，下文三条导航的窗口和停止条件覆盖此前 3A。本次交接前用户最后明确选择「只限制登录时的网络错误，最多处理 20 次」，并澄清现有活动弹窗与增益、友情性质相同。刚打开游戏只等待，已知弹窗超时失败且不关游戏。后续实测中用户另行授权点击补丁下载框的“进行”。真正启动公告尚无对应素材。批准某个行为不代表批准实现它的任意架构。其他设计追溯原话，找不到就标明。
+登录后保留 5 秒大厅复核。仅登录阶段的网络错误限制为最多处理 20 次。补点保留首次识别框，含首击最多三次，窗口和停止条件见[场景补点对齐](#场景补点对齐)。整段观察没有可靠画面时停止补点。国服启动公告与进入游戏后的活动弹窗使用不同的识别条件。
 
 只在新会话回报。先列六项结论及证据强度，再按风险给出两边文件行号、最小触发路径、已有保护为何有效或失效、影响、最小修复和验收办法。单列待用户决策与待实机项。最后指出哪些偏离能在写代码前发现、现行 AI 规则还缺什么。不要把审计直接转为重构。
 
@@ -78,12 +78,12 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 | 场景 | 开发约定 |
 | --- | --- |
-| 启动与关闭 | 沿用 MaaEnd 的独立启动和关闭任务。确认已在游戏主场景或已到可继续的标题页即完成启动。任务开始时可关闭已核实的真正启动公告，目前缺对应素材，暂不点击。刚打开游戏后除已确认的补丁下载外只等待。超时复核仍有已知弹窗时失败，不关闭应用。点击标题、签到和礼包处理归场景导航负责。 |
+| 启动与关闭 | 内部 `OpenGame` 确认大厅或可继续的标题页后完成。独立启动任务随后由 `SceneAnyEnterHome` 处理登录和回厅。启动等待可关闭已识别的国服启动公告并处理补丁确认。超时复核仍有已知遮挡时失败，不关闭应用。关闭游戏使用独立任务。 |
 | 补丁下载 | 仅启动流程点击。正文和右侧“进行”同时命中且没有网络遮挡时点一次，随后等标题或大厅，90 秒超时失败不关游戏。下载进度页按用户要求暂缓。MaaEnd ADB 的 `EnterGameResourceInitializeComplete` 处理更新完成，下载确认参考 Linux `GameLauncherUpdateConfirm`，不移植启动器操作。 |
 | 客户端 | 沿用 `ClientVersion` 覆盖启动与关闭动作。首个有依据的客户端为 Google，包名 `com.stove.epic7.google`，启动组件 `com.stove.epic7.google/kr.supercreative.epic7.AppActivity`。 |
 | 启动异常 | 按原版分开启动和等待，保留超时、卡死判定、关闭应用、清除对应计数、仅重新拉起一次的机制。等待时不反复拉起。 |
 | 标题与登录 | “轻触画面开始”由登录流程处理。断线退回该标题后允许自动重进。独立“登录”按钮页不处理，无论是否显示 `Not allowed ip`，均不点登录、不代认证、不判为可继续标题。 |
-| 签到、礼包和活动弹窗 | `InEventNotice` 和现有 `Notice*.png` 对应进入游戏后的活动弹窗，和增益、友情一样由场景导航处理。启动任务只识别遮挡，不点击。登录签到统一确认，商业礼包统一关闭。关闭后重新观察，可能还有下一层。无需为签到另开邮箱，不点击购买或补签，不把骑士团签到等同于登录签到。 |
+| 签到、礼包和活动弹窗 | `InEventNotice` 和现有 `Notice*.png` 对应进入游戏后的活动弹窗，和增益、友情一样由场景导航处理。不要与国服启动公告混用关闭条件。登录签到统一确认，商业礼包统一关闭。关闭后重新观察，可能还有下一层。无需为签到另开邮箱，不点击购买或补签，不把骑士团签到等同于登录签到。 |
 | 网络异常 | 白色菱形、红色倒计时期间不输入。数字与“点击重试”并存时等待。倒计时结束后核对当前提示再点重试，重新出现倒计时则继续观察。断线提示的“点击关闭”允许自动操作，按新画面决定去向。 |
 | 恢复后的业务 | 恢复网络或回到大厅不证明上一笔操作成功，也不授权重发购买、刷新、领取等操作。由原任务核对业务回执。 |
 | 公共关闭 | 按 MaaEnd 的通用退出机制。只有当前流程需要退出且更具体的分支未命中时才走公共退出。业务可显式复用关闭识别。禁止全局持续扫描并关闭所有弹窗。 |
@@ -125,7 +125,7 @@ MaaEnd 的 `SceneEnterMenuEmail` 和 `SceneEnterMenuShop` 在无法直达时通�
 
 ## MaaEnd 源码对应关系
 
-原版根目录为 `D:\VMShare\MaaEnd`。下表中 `pipeline/` 相对 `assets/resource/`，其他路径相对原版根目录。先读 `docs/zh_cn/developers/scene-manager.md` 和 `assets/interface.json`，再以实际可达的节点及 ADB 覆盖为准。
+以下路径以 MaaEnd `261af40c2` 的仓库根目录为准。下表中 `pipeline/` 相对 `assets/resource/`，其他路径相对原版根目录。先读 `docs/zh_cn/developers/scene-manager.md` 和 `assets/interface.json`，再以实际可达的节点及 ADB 覆盖为准。
 
 | 原版文件 | 关键职责及 E7M 对应 |
 | --- | --- |
@@ -159,7 +159,7 @@ PC、PlayCover、CloudWeb 的启动由 `agent/go-service/pretask/pretask.go` 分
 
 “点击关闭”在成长祭坛、世界竞技场战斗详情、故事奖励、礼包和断线提示中均会出现。成长祭坛本身可为任务目标，战斗详情背后仍可见返回箭头。公共识别只返回按钮位置。业务读取回执后再关窗，可参考原版 `SceneNoticeRewardsConfirm` 先核实奖励页和按钮、记录奖励、再关闭的顺序。不能先关掉业务证据。
 
-## 拟建目录与节点职责
+## 场景迁移时的目录与节点职责
 
 以下为规划路径。只创建实际使用的文件，保留已有 `Common` 及公共组件。E7M 特有节点名可随已有接口调整。
 
@@ -180,7 +180,7 @@ PC、PlayCover、CloudWeb 的启动由 `agent/go-service/pretask/pretask.go` 分
 
 ### 源码与历史记录的差异
 
-以 `D:\AI\E7M` 为旧版根目录。旧版用于核实游戏机制、素材和已发生的问题。下列旧版实现均未直接接入 v2。
+以下路径相对于旧版 E7M 根目录，用于核实游戏机制、素材和历史问题。
 
 | 旧版相对路径 | 调研结论 |
 | --- | --- |
@@ -190,13 +190,13 @@ PC、PlayCover、CloudWeb 的启动由 `agent/go-service/pretask/pretask.go` 分
 | `assets/resource/pipeline/Interface/E7MScene.json`、`assets/resource/pipeline/SceneManager/E7M/` | 旧版有 55 个公开接口。参考进入和退出路径。旧版邮箱依赖 `MailboxNavigate`，`agent/go-service/scene_tap.go` 还限制任务入口，直接复制会影响普通业务的嵌套调用。 |
 | `assets/resource/pipeline/SceneManager/E7M/SceneSanctuary.json`、`assets/resource/pipeline/Mailbox.json` | 成长祭坛按页面与关闭控件组合判断，退出后确认精灵之森。邮箱按 `MailReceipt + MailClose` 关闭回执。 |
 
-另查 `D:\AI\E7M-episode\assets\resource\pipeline\Guest.json` 的 `GuestClose` 和 `GuestStoryReward`。前者是全文 OCR 识别，后者组合奖励标题、已发放回执和关闭按钮。历史 `Guest.Close` 有七张正例及 CLEAR、MVP 反例，不能据此推断所有页面都应点击。
+另查 旧版主线工作区中的 `assets/resource/pipeline/Guest.json` 的 `GuestClose` 和 `GuestStoryReward`。前者是全文 OCR 识别，后者组合奖励标题、已发放回执和关闭按钮。历史 `Guest.Close` 有七张正例及 CLEAR、MVP 反例，不能据此推断所有页面都应点击。
 
 ### 原图与场景目录
 
-先读 `D:\AI\E7M-materials\README.md`。在各业务 `index-*.csv` 按画面、来源、渠道和哈希检索，优先 `home`、`scenes`，再查 `guest`、`shop`、`mailbox`、`episode`、`forge` 等。调研时前两个目录合计 153 条 1280×720 原图记录、45 条参考记录。只用对应 `raw/` 无损原图制模，`reference/` 仅作参考。共享库禁止提交、上传或同步。
+如有本地共享素材库，先读库内的 `README.md`。在各业务 `index-*.csv` 按画面、来源、渠道和哈希检索，优先 `home`、`scenes`，再查 `guest`、`shop`、`mailbox`、`episode`、`forge` 等。调研时前两个目录合计 153 条 1280×720 原图记录、45 条参考记录。只用对应 `raw/` 无损原图制模，`reference/` 仅作参考。共享库禁止提交、上传或同步。
 
-场景目录为 `D:\AI\E7M-scenes\docs\scene-navigation\catalog`。从 `cases.json` 查案例及帧键，按 `frames.json` 中的 `path` 拼接素材库根目录并核对完整 SHA256。`pages.json` 提供 `parent`、`back`、`entry` 和 `items`，`anchors.json` 记录已有局部特征。下表是 SHA256 前缀，可在 CSV 或帧键中查找。前缀只用于定位。
+场景目录为 场景资料工作区的 `docs/scene-navigation/catalog`。从 `cases.json` 查案例及帧键，按 `frames.json` 中的 `path` 拼接素材库根目录并核对完整 SHA256。`pages.json` 提供 `parent`、`back`、`entry` 和 `items`，`anchors.json` 记录已有局部特征。下表是 SHA256 前缀，可在 CSV 或帧键中查找。前缀只用于定位。
 
 | 画面和案例 | 原图前缀 | 需要验证的差异 |
 | --- | --- | --- |
@@ -216,7 +216,7 @@ PC、PlayCover、CloudWeb 的启动由 `agent/go-service/pretask/pretask.go` 分
 
 ### 可复用模板与测试样本
 
-旧模板位于 `D:\AI\E7M\assets\resource\image`。以下为候选文件名，扩展名均为 `.png`。先核对对应旧节点的 ROI 和原图，再验证跨背景、渠道和遮挡反例。旧值不能直接作为 v2 验收结果。
+旧模板位于 旧版仓库的 `assets/resource/image`。以下为候选文件名，扩展名均为 `.png`。先核对对应旧节点的 ROI 和原图，再验证跨背景、渠道和遮挡反例。旧值不能直接作为 v2 验收结果。
 
 | 子目录 | 候选模板 |
 | --- | --- |
@@ -224,7 +224,7 @@ PC、PlayCover、CloudWeb 的启动由 `agent/go-service/pretask/pretask.go` 分
 | `Home/`、`Mailbox/` | `Hero`、`Sanctuary`，以及 `Envelope`、`Arrow`、`Title`、`Close`。 |
 | `Scene/` | 调研时 121 个文件，包括场景入口、标题、标签和选中态。按旧版同名节点回查。 |
 
-旧测试目录 `D:\AI\E7M\tests\frames\ADB\E7M` 有 `Home/positive`、`Home/negative`、`Mailbox`、`Shop`。另有 `D:\AI\E7M\tests\frames\AndroidNative\E7M` 手机样本。不能凭 Windows 宿主或画面猜控制器。核实来源后按截图指南逐张脱敏，原图留在库外部存储位置，不将 AndroidNative 样本直接标成 ADB。
+旧测试目录 `tests/frames/ADB/E7M` 有 `Home/positive`、`Home/negative`、`Mailbox`、`Shop`。另有 `tests/frames/AndroidNative/E7M` 手机样本。不能凭 Windows 宿主或画面猜控制器。核实来源后按截图指南逐张脱敏，原图留在库外部存储位置，不将 AndroidNative 样本直接标成 ADB。
 
 ## 待验证、缺失素材和待确认事项
 
@@ -240,7 +240,7 @@ PC、PlayCover、CloudWeb 的启动由 `agent/go-service/pretask/pretask.go` 分
 
 索图前再次查共享索引、原工作区、旧模板、旧测试帧和场景资料。仅列仍缺的界面、操作前后、渠道与分辨率，优先请求无标注的 1280×720 原始 PNG。不得凭空设计 ROI、阈值或点击位置。
 
-## 开发计划与验收
+## 分阶段验收
 
 ### 第一阶段：标题、大厅和遮挡识别
 
@@ -248,7 +248,7 @@ PC、PlayCover、CloudWeb 的启动由 `agent/go-service/pretask/pretask.go` 分
 
 ### 第二阶段：启动与关闭任务
 
-接入任务、选项、五种界面文案和 `OpenGame`。验证已在大厅不重复拉起，可继续标题直接完成且不点击，冷启动后仅等待，关闭目标包正确。分别验证启动动作失败、等待超时、计数耗尽、修复一次及再次失败的真实返回值。缺卡死证据时标明未验，不能用独立登录页充当卡死样本。
+分别验证启动子流程和独立任务。已在大厅时不重复拉起。进入可继续的标题页时，`OpenGame` 可结束，`OpenGameToHome` 仍须完成回厅。冷启动时核对国服公告、补丁确认和等待超时。验证关闭目标包、启动动作失败、修复一次及额度耗尽后的返回值。独立登录页不能充当卡死样本。
 
 ### 第三阶段：公共回厅与登录恢复
 

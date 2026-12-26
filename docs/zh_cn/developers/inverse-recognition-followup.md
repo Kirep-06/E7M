@@ -6,10 +6,10 @@
 
 在大厅截图上，识别器能找到大厅。邮箱导航的回厅条件是「既不在大厅，也没看到邮箱标题」，所以此时不应请求回厅。首次测试却报告回厅节点命中。要查清的是截图工具读到的 `hit` 代表「找到了大厅」还是「取反后允许回厅」。
 
-- [原开发会话](codex://threads/01a2ab14-d0e3-7f12-872d-7832bfe12ee3)记录了第一次 `pnpm test` 的结果，原有 121 个用例通过，新增 8 个全部失败。大厅图报 `should missed but hit`，圣域和标题图报 `should hit but missed`。这是历史现场，本次整理文档未重新运行。
+- 首次运行 `pnpm test` 时，原有 121 个用例通过，新增 8 个全部失败。大厅图报 `should missed but hit`，圣域和标题图报 `should hit but missed`。这是历史现场，本次整理文档未重新运行。
 - 环境为 Windows、ADB、Default，E7M 分支 `refactor/adb-scenes`，基线 `8b9cee1` 加未提交工作区。仅检出该提交无法还原现场。项目使用 `@nekosu/maa-tools@1.4.3`，当次输出显示 MaaFramework `6.1.0-rc.1`。[测试配置](../../../maatools.config.mts)使用 `latest`，复测时务必记录实际加载的版本。
 - 后来[同一组用例](../../../tests/Scene/test_parent.json)改测大厅、标题、入口与返回按钮等正向特征，129 个用例全部通过。原来的两项取反断言已移除。**129 个通过不能证明取反问题解决，也不能证明游戏错误地执行了回厅。**
-- 两个[回厅候选节点](../../../assets/resource/pipeline/SceneManager/SceneNavigation.json#L78)分别位于第 78、118 行，都是顶层 `Or` 加 `inverse: true`。它们的识别链只用大厅和页面标题，不依赖 `NotMatched`。组合识别内部能否继承子节点的 `inverse` 是另一个问题。
+- [导航实现](../../../assets/resource/pipeline/SceneManager/SceneNavigation.json)中的 `__ScenePrivateMailboxViaHome` 和 `__ScenePrivateSecretShopViaHome` 都是顶层 `Or` 加 `inverse: true`。它们的识别链只用大厅和页面标题，不依赖 `NotMatched`。组合识别内部能否继承子节点的 `inverse` 是另一个问题。
 
 ## 如何复现
 
