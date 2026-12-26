@@ -2,6 +2,7 @@
     "name": "E7M dev and main",
     "target": "branch",
     "enforcement": "active",
+    "bypass_actors": [],
     "conditions": {
         "ref_name": {
             "include": [
@@ -19,9 +20,11 @@
             "parameters": {
                 "dismiss_stale_reviews_on_push": false,
                 "require_code_owner_review": false,
+                "require_extra_approval_for_unattributed_changes": true,
                 "require_last_push_approval": false,
                 "required_approving_review_count": 0,
                 "required_review_thread_resolution": false,
+                "required_reviewers": [],
                 "allowed_merge_methods": [
                     "merge",
                     "squash"
@@ -32,6 +35,7 @@
             "type": "required_status_checks",
             "parameters": {
                 "strict_required_status_checks_policy": true,
+                "do_not_enforce_on_create": false,
                 "required_status_checks": [
                     {"context": "format"},
                     {"context": "check-title"}
