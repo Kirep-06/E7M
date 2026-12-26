@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"e7m/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/taskersink/taskfail"
 	"github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/bytedance/sonic"
 	"github.com/rs/zerolog/log"
@@ -50,6 +51,7 @@ func runAgent(identifier string) {
 	}
 
 	registerAll()
+	defer taskfail.Clear()
 
 	if err := maa.AgentServerStartUp(identifier); err != nil {
 		log.Fatal().
