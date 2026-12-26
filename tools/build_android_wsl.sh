@@ -80,7 +80,7 @@ extra=$(git -C "$host" ls-files --others --exclude-standard)
 [[ -z ${KEYSTORE_PATH:-} ]] || die "Unsigned APK only"
 mkdir -p "$work/input/Android" "$host/app/src/main/jniLibs"
 sync_inputs() {
-    rsync -rct "$@" "$root/Android/profile.yaml" "$work/input/Android/"
+    rsync -rct "$@" "$root/Android/profile.yaml" "$root/Android/E7M.png" "$work/input/Android/"
     rsync -rct "$@" "$src/.maafwversion" "$host/"
     rsync -rct --delete "$@" "$root/assets/" "$work/input/assets/"
     rsync -rct --delete "$@" "$root/Android/agent-dist/$abi/" "$work/input/Android/agent-dist/$abi/"
