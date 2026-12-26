@@ -17,6 +17,7 @@
             "image": "Conditions.png",
             "hits": [
                 "ForgeChallengePanel",
+                "ForgeGateCloseable",
                 "__ForgeLeaveGate"
             ]
         },
