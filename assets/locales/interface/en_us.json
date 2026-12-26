@@ -28,16 +28,22 @@
     "option.SecretShopTimes.label": "Refresh count",
     "task.AndroidOpenGame.description": "Connect your device first. The task finishes when you reach the lobby. Sign in manually if prompted.",
     "task.AndroidOpenGame.label": "Launch Game (Android)",
+    "task.AndroidOpenGame.start": "Starting the game",
     "task.ArenaNpc.description": "Use Quick Battle first, then auto battle. Refill flags as configured, using Friendship Points first.",
     "task.ArenaNpc.label": "Arena NPC battles",
+    "task.ArenaNpc.start": "Starting Arena NPC battles",
     "task.ArenaPvp.description": "Uses flags and affects your rating. After three losses in a group, refresh for free first, then use gold up to the limit.",
     "task.ArenaPvp.label": "Arena player battles",
+    "task.ArenaPvp.start": "Starting Arena player battles",
     "task.ArtenaForge.label": "Artena’s Blacksmith Journey",
+    "task.ArtenaForge.start": "Starting Artena’s Blacksmith Journey",
     "task.CloseGame.description": "Stop the selected game client.",
     "task.CloseGame.label": "Close Game",
     "task.EpisodePush.label": "Episode auto progression (Simplified Chinese)",
+    "task.EpisodePush.start": "Starting Episode auto progression (Simplified Chinese)",
     "task.SceneHomeTest.label": "Scene Test – Return to Lobby",
     "task.SceneMailboxTest.label": "Scene Test – Open Mailbox",
     "task.SceneSecretShopTest.label": "Scene Test – Open Secret Shop",
-    "task.SecretShop.label": "Secret Shop"
+    "task.SecretShop.label": "Secret Shop",
+    "task.SecretShop.start": "Starting Secret Shop"
 }

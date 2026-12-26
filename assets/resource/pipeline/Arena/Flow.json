@@ -11,7 +11,10 @@
         "post_delay": 0,
         "next": [
             "ArenaNpc"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.ArenaNpc.start"
+        }
     },
     "ArenaPvpStart": {
         "pre_delay": 0,
@@ -25,7 +28,10 @@
         "post_delay": 0,
         "next": [
             "ArenaPvp"
-        ]
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.ArenaPvp.start"
+        }
     },
     "ArenaNpc": {
         "pre_delay": 0,
