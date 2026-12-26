@@ -48,6 +48,7 @@ display:
 app:
   id: e7m
   label: E7M
+  icon: E7M.png
 
 update:
   mirrorchyanRid: E7M
