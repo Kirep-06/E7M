@@ -1,5 +1,6 @@
 """Adapt the pinned MFAAvalonia source checkout before publishing the Windows bundle."""
 
+import subprocess
 from pathlib import Path
 from shutil import copyfile
 from sys import argv
@@ -12,6 +13,16 @@ def replace(source: str, old: str, new: str, count: int = 1) -> str:
 
 
 def prepare(root: Path) -> None:
+    # CI checks out the pinned host. Also support extracted source archives.
+    revision = "8646e0c34fa1fc52cd32505bc2020bae7da9d76a"
+    if (root / ".git").exists():
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        if head != revision:
+            raise ValueError(f"Expected MFAAvalonia v2.16.6 ({revision}), got {head}")
+
+    patch = Path(__file__).resolve().parent / "patches/mfa-hourly-timer.patch"
+    subprocess.run(["git", "apply", "--no-index", str(patch)], cwd=root, check=True)
+
     # The desktop apphost and Avalonia's embedded fallback share this icon.
     copyfile(Path(__file__).with_name("E7M.ico"), root / "MFAAvalonia/Assets/logo.ico")
     helper = root / "MFAAvalonia/Helper"
