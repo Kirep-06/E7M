@@ -72,5 +72,18 @@
     "userlog.tutorial": "먼저 튜토리얼을 완료해 주세요.",
     "userlog.unlimited": "시간 제한 없이 시작합니다",
     "userlog.win": "전투 승리",
+    "userlog.worldBossAttempts": "남은 도전 횟수",
+    "userlog.worldBossBattle": "전투 결과",
+    "userlog.worldBossChests": "상자 보상",
+    "userlog.worldBossCount": "완료가 확인된 전투 %d회",
+    "userlog.worldBossDate": "날짜 변경 후 상태",
+    "userlog.worldBossFormation": "자동 편성 결과 또는 전투 시작 조건",
+    "userlog.worldBossNavigation": "기사단 또는 월드 보스 화면",
+    "userlog.worldBossPopup": "네트워크 또는 팝업 상태",
+    "userlog.worldBossReceipt": "도전 횟수 1회 차감",
+    "userlog.worldBossReturn": "기사단 복귀",
+    "userlog.worldBossSettlement": "전투 정산",
+    "userlog.worldBossStopped": "다음 항목을 확인할 수 없어 중지했습니다. %s",
+    "userlog.worldBossSupport": "지원 팀",
     "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">다음 프로그램의 창이 게임 화면을 가리고 있습니다: %s. 화면 인식에 영향을 줍니다. 해당 창을 닫거나 옮긴 후 다시 시도하세요.</span>"
 }

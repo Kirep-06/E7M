@@ -277,6 +277,46 @@ const readPipeline = (path) => JSON.parse(readFlow(path).replace(/^\uFEFF/, ""))
 const resource = (name) =>
     JSON.parse(readFileSync(new URL(`../../assets/resource/pipeline/${name}.json`, import.meta.url), "utf8"));
 
+test("世界首领战只补点跳过，耗尽后仍等待奖励，不重进开战或跳过", () => {
+    const flow = readPipeline("WorldBoss");
+    const skip = flow.__WorldBossSkip;
+    assert.equal(skip.custom_action, "RepeatUntilNotFoundAction");
+    assert.deepEqual(skip.custom_action_param, {
+        action: "Click",
+        wait_node: "__WorldBossSkip",
+        repeat_count: 3,
+        interval_ms: 3000,
+    });
+    assert.ok(skip.all_of.includes("InSceneClear") && skip.all_of.includes("InBusinessInputClear"));
+    assert.deepEqual(skip.next, ["__WorldBossWaitRewards"]);
+    assert.deepEqual(skip.on_error, ["__WorldBossSkipExhausted"]);
+    assert.deepEqual(flow.__WorldBossSkipExhausted.next, skip.next);
+    const wait = flow.__WorldBossWaitRewards;
+    assert.equal(flow.__WorldBossWaitBattle.timeout, 300000);
+    assert.equal(wait.timeout, 300000);
+    assert.ok(!wait.action && !wait.on_error && !flow.__WorldBossSkipExhausted.action);
+    assert.deepEqual(wait.next, [
+        "SceneLoginRequired",
+        "__WorldBossInterrupted",
+        "[JumpBack]__WorldBossLoading",
+        "__WorldBossDate",
+        "__WorldBossOpen",
+    ]);
+    assert.deepEqual(flow.__WorldBossWaitBattle.next, [
+        ...wait.next,
+        "__WorldBossSkip",
+    ]);
+    for (const name of [
+        "__WorldBossLaunch",
+        "__WorldBossOpen",
+        "__WorldBossLoot",
+        "__WorldBossSettle",
+    ]) {
+        assert.equal(flow[name].action, "Click");
+        assert.equal(flow[name].repeat ?? 1, 1);
+    }
+});
+
 test("竞技场双入口共用规则，确认操作只单击，失败也只等待回执", () => {
     const rule = modules.Arena;
     const flow = readPipeline("Arena");

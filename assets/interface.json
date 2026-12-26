@@ -116,6 +116,7 @@
         "tasks/DailyFreeSummon.json",
         "tasks/SecretShop.json",
         "tasks/Arena.json",
+        "tasks/WorldBoss.json",
         "tasks/EpisodePush.json",
         "tasks/ArtenaForge.json",
         "tasks/Forest.json"

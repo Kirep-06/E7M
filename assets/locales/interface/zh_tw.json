@@ -48,5 +48,8 @@
     "task.SceneMailboxTest.label": "公共場景測試－進入信箱",
     "task.SceneSecretShopTest.label": "公共場景測試－進入秘密商店",
     "task.SecretShop.label": "秘密商店",
-    "task.SecretShop.start": "開始執行秘密商店"
+    "task.SecretShop.start": "開始執行秘密商店",
+    "task.WorldBoss.description": "按剩餘次數出戰，最多兩場。每場自動配置並消耗 20 體力，不補充體力。",
+    "task.WorldBoss.label": "騎士團世界首領戰",
+    "task.WorldBoss.start": "開始執行騎士團世界首領戰"
 }

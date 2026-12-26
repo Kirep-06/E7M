@@ -59,6 +59,50 @@ export const modules = {
             },
         },
     },
+    // 世界首领战遇到明确异常即停，网络菱形只能等消失。提交失败和成功共用回执等待。
+    WorldBoss: {
+        entry: "WorldBossStart",
+        interrupt: "__WorldBossInterrupted",
+        network: "__WorldBossLoading",
+        date: "__WorldBossDate",
+        skip: [
+            "__WorldBossLoading",
+            "__WorldBossLaunch",
+            "__WorldBossSkip",
+            "__WorldBossSkipExhausted",
+            "__WorldBossOpen",
+            "__WorldBossRecheckLaunch",
+            "__WorldBossRecheckOpen",
+        ],
+        stages: {
+            navigate: {
+                nodes: [
+                    "WorldBossStart",
+                    "__WorldBossExit",
+                ],
+            },
+            prepare: {
+                nodes: [
+                    "__WorldBossChooseTwo",
+                    "__WorldBossChooseOne",
+                    "__WorldBossCompose",
+                    "__WorldBossConfigure",
+                ],
+            },
+            submit: {
+                nodes: [
+                    "__WorldBossFirst",
+                    "__WorldBossLast",
+                ],
+            },
+            settlement: {
+                nodes: [
+                    "__WorldBossLoot",
+                    "__WorldBossSettle",
+                ],
+            },
+        },
+    },
     // 双入口共享策略。重启、失败及无条件过渡不插入识别。
     // 提交节点成功和失败均转到同一回执等待，不允许从 on_error 重发。
     Arena: {
