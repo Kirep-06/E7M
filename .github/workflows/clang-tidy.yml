@@ -1,0 +1,121 @@
+name: clang-tidy
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths: &paths
+      - "agent/cpp-algo/**"
+      - "tools/maadeps-download.py"
+      - ".github/scripts/maintenance.py"
+      - ".github/workflows/install.yml"
+      - ".github/workflows/android.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/clang-tidy.yml"
+  push:
+    branches: [dev, main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: clang-tidy (Linux x64)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # 与 test.yml 的 Linux x64 Agent 使用相同的 SDK、MaaDeps 和 CMake 预设。
+      - name: Checkout MaaUtils
+        run: git submodule update --init --recursive --depth=1 agent/cpp-algo/MaaUtils
+
+      - uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Verify pinned MaaFramework and MaaUtils
+        id: maafw
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/maintenance.py verify
+
+      - name: Download MaaFramework SDK
+        uses: robinraju/release-downloader@v1
+        with:
+          repository: MaaXYZ/MaaFramework
+          fileName: "MAA-linux-x86_64-${{ steps.maafw.outputs.release }}.zip"
+          tag: ${{ steps.maafw.outputs.release }}
+          out-file-path: deps
+          extract: true
+          token: ${{ github.token }}
+
+      - name: Install C++ tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ninja-build cmake clang-tidy
+
+      - uses: actions/cache@v5
+        id: maadeps
+        with:
+          path: ./agent/cpp-algo/MaaUtils/MaaDeps
+          key: maadeps-linux-x86_64-${{ hashFiles('tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+
+      - name: Bootstrap MaaDeps
+        if: steps.maadeps.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run tools/maadeps-download.py x64-linux
+
+      - name: Generate compilation database
+        working-directory: agent/cpp-algo
+        run: |
+          cmake --preset "NinjaMulti Linux x64" \
+            -DMAADEPS_TRIPLET=maa-x64-linux \
+            -DRPATH_LIBRARY_INSTALL_DIR=maafw \
+            -DCMAKE_CONFIGURATION_TYPES=RelWithDebInfo \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Analyze C++ sources
+        working-directory: agent/cpp-algo
+        run: |
+          mapfile -d '' -t sources < <(git ls-files -z 'source/*.cpp')
+          test "${#sources[@]}" -gt 0
+          clang-tidy -p build --quiet \
+            --checks='-*,clang-analyzer-*,bugprone-*,performance-*' \
+            --header-filter='(^|/)source/.*' \
+            "${sources[@]}" > "$RUNNER_TEMP/clang-tidy.txt" 2>&1
+
+      - name: Summarize C++ findings
+        if: "!cancelled()"
+        run: |
+          if [[ -f "$RUNNER_TEMP/clang-tidy.txt" ]]; then
+            awk '
+              /: (warning|error|fatal error): / { if (++count <= 20) lines = lines "    " $0 "\n" }
+              END {
+                print "### clang-tidy · Linux x64"
+                print "共 " count+0 " 条诊断，仅报告。下列最多展示 20 条，完整输出见附件。\n"
+                printf "%s", lines
+              }
+            ' "$RUNNER_TEMP/clang-tidy.txt" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v6
+        if: "!cancelled()"
+        with:
+          name: clang-tidy-linux
+          path: ${{ runner.temp }}/clang-tidy.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - if: failure()
+        run: |
+          echo '::warning::C++ 扫描或报告生成未完成，请查看运行记录。'
+          echo '**C++ 报告不完整，请查看失败步骤。**' >> "$GITHUB_STEP_SUMMARY"
