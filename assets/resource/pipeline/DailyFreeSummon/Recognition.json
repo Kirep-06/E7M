@@ -1,0 +1,286 @@
+{
+    "__SummonTab": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            25,
+            80,
+            170,
+            640
+        ],
+        "template": "DailyFreeSummon/CovenantTab.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonSelected": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            41,
+            80,
+            190,
+            640
+        ],
+        "template": "DailyFreeSummon/CovenantSelected.png",
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonSingle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            875,
+            640,
+            119,
+            49
+        ],
+        "template": "DailyFreeSummon/Single.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonFreeLabel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            795,
+            640,
+            71,
+            45
+        ],
+        "template": "DailyFreeSummon/Free.png",
+        "threshold": 0.88,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonPrice": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            793,
+            636,
+            78,
+            54
+        ],
+        "template": "DailyFreeSummon/Price.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonEmptyWish": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            717,
+            532,
+            107,
+            52
+        ],
+        "template": "DailyFreeSummon/EmptyWish.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonWishEditor": {
+        "recognition": "OCR",
+        "roi": [
+            96,
+            40,
+            195,
+            60
+        ],
+        "expected": [
+            "^添加愿望单$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonCovenant": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonSelected",
+            "__SummonSingle",
+            "InSummon",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonBack": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            91,
+            624,
+            138,
+            70
+        ],
+        "template": "DailyFreeSummon/Back.png",
+        "threshold": 0.85,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonName": {
+        "recognition": "OCR",
+        "roi": [
+            24,
+            60,
+            570,
+            57
+        ],
+        "expected": [
+            "^.+$"
+        ],
+        "replace": [
+            [
+                "[★☆]+.*$",
+                ""
+            ]
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonHeroDetails": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            92,
+            180,
+            131,
+            49
+        ],
+        "template": "DailyFreeSummon/HeroDetails.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonArtifactGrade": {
+        "recognition": "OCR",
+        "roi": [
+            48,
+            16,
+            310,
+            44
+        ],
+        "expected": [
+            "^.*神器级别$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonVoice": {
+        "recognition": "OCR",
+        "roi": [
+            374,
+            503,
+            532,
+            57
+        ],
+        "expected": [
+            "^.+$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonHero": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonBack",
+            "__SummonHeroDetails",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonArtifact": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonBack",
+            "__SummonArtifactGrade",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonResult": {
+        "recognition": "Or",
+        "any_of": [
+            "__SummonHeroReady",
+            "__SummonArtifact"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonStopTap": {
+        "recognition": "Or",
+        "any_of": [
+            "__SummonBack",
+            "__SummonHeroDetails",
+            "__SummonArtifactGrade",
+            "InSummon",
+            "__SummonSingle",
+            "__SummonWishEditor",
+            "SceneDialogOK",
+            "InHomeEpisode",
+            "EnterGame",
+            "SceneWaitBlackScreenLoadingExit",
+            "InSceneOverlay",
+            "InBusinessInputBlocked"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonDrawBlocked": {
+        "recognition": "Or",
+        "any_of": [
+            "__SummonEmptyWish",
+            "__SummonPrice",
+            "SceneDialogOK",
+            "__SummonWishEditor"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonClear": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "__SummonDrawBlocked"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonVoiceGone": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "__SummonVoice"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonHeroReady": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonHero",
+            "__SummonVoiceGone"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

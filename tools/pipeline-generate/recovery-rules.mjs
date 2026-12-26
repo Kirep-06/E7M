@@ -11,6 +11,33 @@ export const sceneTestExceptions = {
 
 // 默认管理模块目录下的 Flow.json。普通识别等待自动继承，输入和特殊等待按阶段确认一次。
 export const modules = {
+    DailyFreeSummon: {
+        entry: "DailyFreeSummon",
+        date: "__SummonDate",
+        popup: true,
+        // 纯过渡和终止分支不展开，抽取与动画输入的 on_error 同样只进入等待。
+        skip: [
+            "__SummonPaid",
+            "__SummonSetup",
+            "__SummonWishPrompt",
+            "__SummonDraw",
+            "__SummonTap",
+            "__SummonExit",
+            "__SummonRecheckDraw",
+            "__SummonRecheckTap",
+        ],
+        stages: {
+            navigate: {nodes: ["DailyFreeSummon", "__SummonEnter", "__SummonChoose"]},
+            submitted: {
+                date: "__SummonUnconfirmedDate",
+                nodes: ["__SummonWait", "__SummonRecheck", "__SummonInterval"],
+            },
+            confirmed: {
+                date: "__SummonFinishDate",
+                nodes: ["__SummonLogArtifact", "__SummonLogHero", "__SummonDismissVoice", "__SummonReturn"],
+            },
+        },
+    },
     // 世界首领战遇到明确异常即停，网络菱形只能等消失。提交失败和成功共用回执等待。
     WorldBoss: {
         entry: "WorldBossStart",
