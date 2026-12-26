@@ -17,7 +17,8 @@
 
 处理分支、拆分提交、PR、合并或发版时读 [git-workflow](.agents/skills/git-workflow/SKILL.md)，按 [Git 协作规范](docs/zh_cn/developers/git-workflow.md)和[发版流程](docs/zh_cn/developers/release-process.md)执行。先区分已有改动与本次任务，只在授权范围内写入 Git 或 GitHub。准备 PR、检查发版条件均不代表授权发布。
 
-- **合入 dev**。用户明确要求将当前任务“合并到 dev”“合入 dev”或同义操作，即授权主控执行[完整 PR 流程](docs/zh_cn/developers/git-workflow.md#合入-dev)。可提交并推送本任务短分支、按模板编写并创建或复用 PR、等待 `check-title`、`format` 和 `ci-gate` 通过，按 [PR 检查](docs/zh_cn/developers/git-workflow.md#pr-检查)核对覆盖范围，在 GitHub 合并并核验结果，无需另行确认文案或逐步请示。普通短分支用 Squash，正式版修复回流保留合并提交。
+- **合入 dev**。用户明确要求将当前任务“合并到 dev”“合入 dev”或同义操作，即授权主控执行[完整 PR 流程](docs/zh_cn/developers/git-workflow.md#合入-dev)。可提交并推送本任务短分支、按模板编写并创建或复用 PR。等待必需检查通过，按 [PR 检查](docs/zh_cn/developers/git-workflow.md#pr-检查)核对覆盖范围，在 GitHub 合并并核验结果，无需另行确认文案或逐步请示。普通短分支用 Squash，正式版修复回流保留合并提交。
+- **分支保护**。按[仓库设置](docs/zh_cn/developers/git-workflow.md#仓库设置)核对目标分支。GitHub 对 `dev` 强制 `check-title`、`format` 和 GitHub Actions 的 `ci-gate`，对 `main` 强制 `check-title` 和 `format`。仍须复核实际触发的适用 CI。合入授权不包含修改线上规则。
 - **并行保护**。以远端 `dev` 为准，禁止直接向 `dev` 推送或在本地 `dev` 上集成改动。仅在用户明确指定只做本地合并时允许本地例外，仍不得推送。不要操作其他会话的提交、暂存区、工作区或 PR。
 - **授权边界**。遵守用户对本次操作的明确限制。只读审计、询问能否合入、准备 PR 均不触发合并。检查失败、冲突、审计或评审阻塞时不得绕过。合入 `dev` 不授权合入 `main`、打 Tag、发布、强推、删除分支或移除 worktree。
 
