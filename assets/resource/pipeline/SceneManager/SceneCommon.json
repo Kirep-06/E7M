@@ -1,0 +1,226 @@
+{
+    "__ScenePrivateGrowthTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            77,
+            141,
+            117,
+            37
+        ],
+        "template": "SceneManager/GrowthAltarTitle.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGrowthExit": {
+        "recognition": "And",
+        "all_of": [
+            "SceneClickToClose",
+            "__ScenePrivateGrowthTitle",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateNetworkVisible",
+            "__ScenePrivateGrowthGone"
+        ]
+    },
+    "__ScenePrivateGrowthGone": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateGrowthTitle"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArrow": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            16,
+            8,
+            43,
+            49
+        ],
+        "template": "SceneManager/Arrow.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArrowLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            23,
+            15,
+            29,
+            35
+        ],
+        "method": 6,
+        "lower": [
+            210
+        ],
+        "upper": [
+            255
+        ],
+        "count": 130,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateBackButton": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateArrow",
+            "__ScenePrivateArrowLit"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForestTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            64,
+            16,
+            113,
+            34
+        ],
+        "template": "SceneManager/ForestTitle.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForestExit": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateForestTitle",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateNetworkVisible",
+            "__ScenePrivateForestGone"
+        ]
+    },
+    "__ScenePrivateForestGone": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateForestTitle"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            62,
+            14,
+            62,
+            39
+        ],
+        "template": "SceneManager/MailboxTitle.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxExit": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateMailboxTitle",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateNetworkVisible",
+            "__ScenePrivateMailboxGone"
+        ]
+    },
+    "__ScenePrivateMailboxGone": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateMailboxTitle"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateBuffEffectsClose": {
+        "recognition": "And",
+        "all_of": [
+            "SceneClickToClose",
+            "InBuffEffects"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__ScenePrivateNetworkVisible",
+            "__ScenePrivateBuffEffectsGone"
+        ]
+    },
+    "__ScenePrivateBuffEffectsGone": {
+        "recognition": "And",
+        "all_of": [
+            "InBuffEffects"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateFriendshipArrivalClose": {
+        "recognition": "And",
+        "all_of": [
+            "InFriendshipArrival",
+            "SceneDialogClickToClose"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__ScenePrivateNetworkVisible",
+            "__ScenePrivateFriendshipArrivalGone"
+        ]
+    },
+    "__ScenePrivateFriendshipArrivalGone": {
+        "recognition": "And",
+        "all_of": [
+            "InFriendshipArrival"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateAnyExit": {
+        "desc": "退出当前场景，触屏入口由 ADB 资源覆盖",
+        "max_hit": 100,
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 3000
+    }
+}

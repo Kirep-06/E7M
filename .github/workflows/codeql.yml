@@ -1,0 +1,76 @@
+name: codeql
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      languages:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(inputs.languages || '["c-cpp","go","python"]') }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v6
+        if: matrix.language == 'go'
+        with:
+          go-version-file: agent/go-service/go.mod
+          cache-dependency-path: agent/go-service/go.sum
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'go' && 'manual' || 'none' }}
+          queries: security-and-quality
+
+      - name: Build Go service for analysis
+        if: matrix.language == 'go'
+        working-directory: agent/go-service
+        run: go build ./...
+
+      # 只保留本次运行的 SARIF，避免由 Code Scanning 另行生成 PR 检查。
+      - uses: github/codeql-action/analyze@v4
+        with:
+          upload: never
+          output: ${{ runner.temp }}/codeql-results
+
+      - name: Summarize CodeQL findings
+        run: |
+          jq -sr '
+            [.[].runs[].results[]?] |
+            "### CodeQL · ${{ matrix.language }}",
+            "共 \(length) 项，仅报告。下列最多展示 20 项，完整结果见 SARIF 附件。", "",
+            (.[:20][] | .locations[0].physicalLocation as $loc |
+              "    \($loc.artifactLocation.uri):\($loc.region.startLine) [\(.ruleId)] \(.message.text | gsub("[\\r\\n]"; " "))")
+          ' "$RUNNER_TEMP"/codeql-results/*.sarif >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: codeql-${{ matrix.language }}
+          path: ${{ runner.temp }}/codeql-results/*.sarif
+          if-no-files-found: error
+          retention-days: 7
+
+      - if: failure()
+        run: |
+          echo '::warning::CodeQL 扫描或报告生成未完成，请查看运行记录。'
+          echo '**CodeQL 报告不完整，请查看失败步骤。**' >> "$GITHUB_STEP_SUMMARY"

@@ -5,15 +5,49 @@
     "properties": {
         "custom_recognition": {
             "enum": [
+                "CurrencyAmount",
+                "EpisodeAutoSwitch",
+                "EpisodeCheckedProgress",
+                "EpisodeEnough",
+                "EpisodeProgress",
+                "EpisodeRemember",
+                "EpisodeSeekDown",
+                "EpisodeSeekUp",
+                "EpisodeShort",
+                "EpisodeSpeedSwitch",
+                "EpisodeStoryMotion",
+                "EpisodeWarnOnce",
                 "EveryNthHit",
                 "ExpendableRecognition",
                 "ExpressionRecognition",
+                "ForgeAdvanced",
+                "ForgeBelowThreshold",
+                "ForgeBoxDue",
+                "ForgeCanChallenge",
+                "ForgeChecked",
+                "ForgeClaimable",
+                "ForgeClaimed",
+                "ForgeFeverInterval",
+                "ForgeFreshHints",
+                "ForgeLost",
+                "ForgeProgress",
+                "ForgeSaleDue",
+                "ForgeSold",
+                "ForgeStableCards",
+                "ForgeTimeUp",
+                "ForgeUpgradeTarget",
                 "IsWin32FrontController",
                 "ListCompleteRecognition",
+                "NotMatched",
                 "ProcessRunningRecognition",
                 "RunOnce",
                 "ScrollbarCompleteRecognition",
                 "ScrollbarRecognition",
+                "ArenaNewOpponents",
+                "ArenaRememberOpponents",
+                "SecretShopRememberRows",
+                "SecretShopStableBottom",
+                "SecretShopStableTop",
                 "TextInputExhaustedRecognition",
                 "WindowOcclusion"
             ]
@@ -272,6 +306,41 @@
                 "properties": {
                     "custom_recognition_param": {
                         "type": "object",
+                        "additionalProperties": false
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "type": "object",
+                "required": [
+                    "custom_recognition"
+                ],
+                "properties": {
+                    "custom_recognition": {
+                        "const": "NotMatched"
+                    }
+                }
+            },
+            "then": {
+                "type": "object",
+                "required": [
+                    "custom_recognition_param"
+                ],
+                "properties": {
+                    "custom_recognition_param": {
+                        "type": "object",
+                        "required": [
+                            "node"
+                        ],
+                        "properties": {
+                            "node": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "Positive recognition node to exclude on the same frame."
+                            }
+                        },
                         "additionalProperties": false
                     }
                 }

@@ -1,0 +1,86 @@
+{
+    "configs": {
+        "name": "秘密商店货架和遮挡",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "SecretShop.png",
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopTop",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": [
+                {
+                    "node": "__SecretShopRefreshDialog",
+                    "box": [
+                        725,
+                        445,
+                        45,
+                        29
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "ShopRetry.png",
+            "hits": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "ShopBottom.png",
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopBottomVisible",
+                "__SecretShopBottomLayout",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__ScenePrivateHomeStartKnown"
+            ],
+            "image": "ShopShortSwipe.png"
+        },
+        {
+            "hits": [
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__ScenePrivateHomeStartKnown"
+            ],
+            "image": "ShopBottomFaded.png"
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Countdown.png",
+            "hits": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "VersionRetry.png",
+            "hits": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        }
+    ]
+}

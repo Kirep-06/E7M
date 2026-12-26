@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(e7m-next-cpp-agent)
+project(e7m-cpp-agent)
 
 if(APPLE)
     enable_language(OBJCXX)

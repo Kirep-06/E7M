@@ -1,0 +1,67 @@
+{
+    "configs": {
+        "name": "库存、领奖和狂热",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Forge"
+    },
+    "cases": [
+        {
+            "image": "Full.png",
+            "hits": [
+                "ForgeQuestGlow",
+                "ForgeClaimable",
+                "ForgeStock",
+                "ForgeFull",
+                "ForgeCharged"
+            ]
+        },
+        {
+            "image": "Low.png",
+            "hits": [
+                "ForgeStock",
+                "ForgeCharged"
+            ]
+        },
+        {
+            "image": "Charged.png",
+            "hits": [
+                "ForgeStock",
+                "ForgeCharged",
+                "ForgeFeverReady"
+            ]
+        },
+        {
+            "image": "Fever.png",
+            "hits": [
+                "ForgeStock",
+                "__ForgeFeverStarted"
+            ]
+        },
+        {
+            "image": "Storage.png",
+            "hits": [
+                "ForgeBoxCount"
+            ]
+        },
+        {
+            "image": "Notice.png",
+            "hits": []
+        },
+        {
+            "image": "SaleEarly.png",
+            "hits": [
+                "ForgeStock",
+                "ForgeFeverDim"
+            ]
+        },
+        {
+            "image": "SaleUpdated.png",
+            "hits": [
+                "ForgeQuestGlow",
+                "ForgeClaimable",
+                "ForgeCharged"
+            ]
+        }
+    ]
+}

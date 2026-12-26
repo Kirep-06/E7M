@@ -12,9 +12,9 @@ import (
 	"sync"
 	"text/template"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
-	"e7m-next/agent/go-service/pkg/jsonclean"
-	"e7m-next/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/jsonclean"
+	"e7m/agent/go-service/pkg/pienv"
 	"github.com/rs/zerolog/log"
 )
 
@@ -30,7 +30,11 @@ const (
 )
 
 var htmlTemplates = map[string]string{
-	"tasker.window_hang_warning": "HTML/window-hang-warning.html",
+	"userlog.report":                   "HTML/userlog-report.html",
+	"userlog.feedback_hint":            "HTML/userlog-feedback.html",
+	"tasker.aspect_ratio_warning":      "HTML/aspect-ratio-warning.html",
+	"tasker.task_failed_feedback_hint": "HTML/task-failed-feedback.html",
+	"tasker.window_hang_warning":       "HTML/window-hang-warning.html",
 }
 
 var (
@@ -85,8 +89,11 @@ func Init() {
 }
 
 func NormalizeLang(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
+	// MaaFwApp sends BCP 47 tags ("en" or "zh-CN") instead of PI resource keys.
+	s = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), "-", "_")
 	switch s {
+	case "en":
+		return LangEnUS
 	case LangZhCN, LangZhTW, LangEnUS, LangJaJP, LangKoKR:
 		return s
 	default:

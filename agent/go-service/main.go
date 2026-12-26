@@ -1,14 +1,15 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"runtime/debug"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
-	"e7m-next/agent/go-service/pkg/i18n"
-	"e7m-next/agent/go-service/pkg/parentwatch"
-	"e7m-next/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/i18n"
+	"e7m/agent/go-service/pkg/parentwatch"
+	"e7m/agent/go-service/pkg/pienv"
 	"github.com/rs/zerolog/log"
 )
 
@@ -34,7 +35,12 @@ func main() {
 			Err(err).
 			Msg("Failed to initialize logger")
 	}
-	defer logFile.Close()
+	defer func() {
+		if err := logFile.Close(); err != nil {
+			// 日志输出本身依赖 logFile，关闭失败时只写标准错误。
+			fmt.Fprintf(os.Stderr, "Failed to close log file: %v\n", err)
+		}
+	}()
 
 	installDir, _ := fsutil.InstallDir()
 	userDataDir, _ := fsutil.UserDataDir()
@@ -77,7 +83,7 @@ func main() {
 
 	log.Info().
 		Str("version", Version).
-		Msg("E7M-Next Agent Service")
+		Msg("E7M Agent Service")
 
 	// 父进程一旦退出立刻结束自己，避免 MXU/MFAA 崩溃后 go-service 残留。
 	parentwatch.Start()

@@ -1,0 +1,257 @@
+{
+    "configs": {
+        "imageRoot": "EpisodePush",
+        "name": "EP 关卡与战斗",
+        "resource": "Default",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "hits": [
+                "EpisodeFailed",
+                "EpisodeFailedHome",
+                "EpisodeFailedRetry",
+                "EpisodeMotionExcluded",
+                "EpisodeDefeatStop",
+                "EpisodeReturnHome"
+            ],
+            "image": "Failed.png"
+        },
+        {
+            "hits": [
+                "EpisodeReady",
+                "EpisodeMotionExcluded",
+                "EpisodeEnergy",
+                "EpisodeMission",
+                "EpisodeRowTitle"
+            ],
+            "image": "Ready.png"
+        },
+        {
+            "hits": [
+                "EpisodeStoryStage",
+                "EpisodeStageFocus",
+                "EpisodeMotionExcluded",
+                "InEpisode",
+                "EpisodeAvailable",
+                "EpisodeRowTitle",
+                "EpisodePreview"
+            ],
+            "image": "Story.png"
+        },
+        {
+            "hits": [
+                "EpisodeHeroJoin",
+                "EpisodeMotionExcluded"
+            ],
+            "image": "Join.png"
+        },
+        {
+            "hits": [
+                "EpisodeEnergyTitle",
+                "EpisodeMotionExcluded",
+                "EpisodeEnergy"
+            ],
+            "image": "Leaf.png"
+        },
+        {
+            "hits": [
+                "EpisodeEnergyTitle",
+                "EpisodeMotionExcluded",
+                "EpisodeEnergy"
+            ],
+            "image": "Stone.png"
+        },
+        {
+            "hits": [
+                "EpisodeMotionExcluded",
+                "EpisodeSupportLoading",
+                "EpisodeMission"
+            ],
+            "image": "Loading.png"
+        },
+        {
+            "hits": [
+                "EpisodeSupport",
+                "EpisodeMotionExcluded",
+                "EpisodeMission",
+                "EpisodeContinueSupport"
+            ],
+            "image": "Support.png"
+        },
+        {
+            "hits": [
+                "EpisodeFightStage",
+                "EpisodeStageFocus",
+                "EpisodeStageCheck",
+                "EpisodeMotionExcluded",
+                "InEpisode",
+                "EpisodeChecked",
+                "EpisodeRowTitle"
+            ],
+            "image": "Cleared.png"
+        },
+        {
+            "hits": [
+                "EpisodeStageFocus",
+                "EpisodeStageLock",
+                "EpisodeFightStage",
+                "EpisodeMotionExcluded",
+                "InEpisode",
+                "EpisodeLocked",
+                "EpisodeRowTitle"
+            ],
+            "image": "Locked.png"
+        },
+        {
+            "hits": [
+                "EpisodeFightStage",
+                "EpisodeStageFocus",
+                "EpisodeMotionExcluded",
+                "InEpisode",
+                "EpisodeAvailable",
+                "EpisodeRowTitle",
+                "EpisodePreview"
+            ],
+            "image": "Fight.png"
+        },
+        {
+            "hits": [
+                "EpisodeReady",
+                "EpisodeMotionExcluded",
+                "EpisodeEnergy",
+                "EpisodeMission",
+                "EpisodeRowTitle"
+            ],
+            "image": "Team.png"
+        },
+        {
+            "hits": [
+                "EpisodeMissionLeft",
+                "EpisodeMissionCenter",
+                "EpisodeMissionRight",
+                "EpisodeClear",
+                "EpisodeVictoryCandidate",
+                "EpisodeVictoryConfirmed",
+                "EpisodeMotionExcluded"
+            ],
+            "image": "Victory.png"
+        },
+        {
+            "hits": [
+                "EpisodeVideoHint",
+                "EpisodeVideoHold",
+                "EpisodeMotionExcluded"
+            ],
+            "image": "skip_hint.png"
+        },
+        {
+            "hits": [
+                "EpisodeVideoDownload",
+                "EpisodeVideoHold",
+                "EpisodeMotionExcluded"
+            ],
+            "image": "resource_loading.png"
+        },
+        {
+            "image": "Skip.png",
+            "hits": [
+                {
+                    "node": "EpisodeSkipStory",
+                    "box": [
+                        1185,
+                        24,
+                        70,
+                        26
+                    ]
+                },
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "Confirm.png",
+            "hits": [
+                "EpisodeConfirmStory",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "Combat.png",
+            "hits": [
+                "EpisodeCombatVisible",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "FailedMuMu.png",
+            "hits": [
+                "EpisodeFailed",
+                "EpisodeFailedHome",
+                "EpisodeFailedRetry",
+                "EpisodeMotionExcluded",
+                "EpisodeDefeatStop",
+                "EpisodeReturnHome"
+            ]
+        },
+        {
+            "image": "PowerWarning.png",
+            "hits": [
+                "EpisodePowerWarning",
+                "EpisodeMotionExcluded",
+                "EpisodeEnergy",
+                "EpisodeAcceptWarning"
+            ]
+        },
+        {
+            "image": "Tutorial.png",
+            "hits": [
+                "EpisodeTutorialStop",
+                "EpisodeMotionExcluded",
+                {
+                    "node": "InSkippableTutorial",
+                    "box": [
+                        1117,
+                        19,
+                        94,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "SkipHeld.png",
+            "hits": [
+                {
+                    "node": "EpisodeSkipStory",
+                    "box": [
+                        1185,
+                        24,
+                        70,
+                        26
+                    ]
+                },
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "hits": [
+                "EpisodeFightStage",
+                "EpisodeStageFocus",
+                "EpisodeMotionExcluded",
+                "InEpisode",
+                "EpisodeAvailable",
+                {
+                    "node": "EpisodeRowTitle",
+                    "box": [
+                        89,
+                        214,
+                        310,
+                        36
+                    ]
+                },
+                "EpisodePreview"
+            ],
+            "image": "LongStageTitle.png"
+        }
+    ]
+}

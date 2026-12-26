@@ -1,0 +1,173 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Verify tag and source branch
+        run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
+          [[ "$(jq -er .version assets/interface.json)" == "$tag" ]] || { echo "::error::Tag 与 interface.json 版本不一致"; exit 1; }
+          if [[ "$tag" == *-* ]]; then
+            git merge-base --is-ancestor HEAD origin/dev
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            git merge-base --is-ancestor HEAD origin/main
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check release order and both distribution targets
+        env:
+          TAG: ${{ github.ref_name }}
+          DISTRIBUTE: ${{ github.repository == 'Kirep-06/E7M' && github.event.repository.private == false }}
+        run: python .github/scripts/mirrorchyan.py prepare
+      - name: Reject scene test tasks in stable releases
+        if: steps.version.outputs.prerelease == 'false'
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+
+          interface = json.loads(Path("assets/interface.json").read_text(encoding="utf-8"))
+          imports = {Path(name).name for name in interface.get("import", [])}
+          tasks = {task["name"] for task in interface.get("task", [])}
+          blocked = imports & {"SceneHomeTest.json", "SceneNavigationTest.json"}
+          blocked |= tasks & {"SceneHomeTest", "SceneMailboxTest", "SceneSecretShopTest"}
+          if blocked:
+              raise SystemExit(f"::error file=assets/interface.json::正式版请移除测试入口 {', '.join(sorted(blocked))}")
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff@2.14.2
+      - name: Generate notes since the previous stable release
+        run: |
+          set -euo pipefail
+          previous=$(git tag --merged HEAD --sort=-version:refname |
+            awk -v current="$GITHUB_REF_NAME" '$0 != current && /^v[0-9]+\.[0-9]+\.[0-9]+$/ && !seen++ {print}')
+          range=()
+          if [[ -n "$previous" ]]; then
+            range=("$previous..HEAD")
+          fi
+          base="https://github.com/$GITHUB_REPOSITORY"
+          cat > notes.md <<EOF
+          Android 已使用 E7M 正式证书签名。升级前请备份配置，停用旧系统计划任务。V2 需重新配置任务与定时计划。
+
+          免费对应源码（无需 CDK）：
+          - [Windows 宿主 GPL-3.0]($base/releases/download/$GITHUB_REF_NAME/E7M-$GITHUB_REF_NAME-windows-host.tar.gz)
+          - [Android 宿主 AGPL-3.0]($base/releases/download/$GITHUB_REF_NAME/E7M-$GITHUB_REF_NAME-android-host.tar.gz)
+          - [E7M 源码]($base/tree/$GITHUB_REF_NAME) · [构建与许可证]($base/blob/$GITHUB_REF_NAME/docs/zh_cn/developers/release-process.md) · [MaaFramework](https://github.com/MaaXYZ/MaaFramework/tree/v6.1.0-rc.1)
+
+          EOF
+          git-cliff --offline --config .github/cliff.toml --tag-pattern '^$' "${range[@]}" >> notes.md
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-notes
+          path: notes.md
+
+  resources:
+    needs: prepare
+    uses: ./.github/workflows/check.yml
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/install.yml
+  android:
+    needs: prepare
+    uses: ./.github/workflows/android.yml
+
+  publish:
+    needs: [prepare, resources, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-notes
+      - uses: actions/download-artifact@v7
+        with:
+          name: E7M-v2-win-x64
+          path: windows
+      - uses: actions/download-artifact@v7
+        with:
+          name: E7M-v2-android-arm64-v8a-unsigned
+          path: android
+      - uses: actions/download-artifact@v7
+        with:
+          name: E7M-source-windows
+      - uses: actions/download-artifact@v7
+        with:
+          name: E7M-source-android
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "build-tools;36.0.0"
+
+      - name: Sign Android release and match the previous certificate
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out android/app-release.apk android/app-release-unsigned.apk
+          "$signer" verify --print-certs android/app-release.apk > signed.txt
+          # apksigner 36.0.0, v1.3.4 and v1.3.5-beta.1. See release-process.md.
+          expected=079644794e67c4ba3dfa088c26aa900a335361c17226c8adddf6c76f79a5aeee
+          actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' signed.txt)
+          [[ "$actual" == "$expected" ]] || { echo "::error::Unexpected Android signing certificate"; exit 1; }
+
+      - name: Publish binaries and corresponding sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
+          win="E7M-$tag-win-x64.zip"
+          apk="E7M-$tag-android-arm64-v8a.apk"
+          (cd windows && zip -qr "../$win" .)
+          cp android/app-release.apk "$apk"
+          sources=()
+          for platform in windows android; do
+            src="E7M-$tag-$platform-host.tar.gz"
+            mv "$platform-host.tar.gz" "$src"
+            tar -tzf "$src" > files.txt
+            grep -Ex '(\./)?LICENSE' files.txt
+            sources+=("$src")
+          done
+          flags=()
+          if [[ "$PRE" == true ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" --verify-tag --title "E7M $tag" --notes-file notes.md "${flags[@]}" "$win" "$apk" "${sources[@]}"
+
+  mirrorchyan:
+    needs: publish
+    if: github.repository == 'Kirep-06/E7M' && github.event.repository.private == false && !contains(github.ref_name, '-alpha.')
+    uses: ./.github/workflows/mirrorchyan_release.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      MirrorChyanUploadToken: ${{ secrets.MirrorChyanUploadToken }}

@@ -1,0 +1,307 @@
+{
+    "configs": {
+        "name": "邮箱与秘密商店导航",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeNavigation.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenMailbox",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSecretShop",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Home.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSecretShop",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomeTavern.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSecretShop",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomeLight.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSecretShop",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "MailboxLoaded.png",
+            "hits": [
+                "__ScenePrivateAnyExit",
+                "InMailbox"
+            ]
+        },
+        {
+            "image": "SecretShop.png",
+            "hits": [
+                "InSecretShop",
+                {
+                    "node": "__ScenePrivateShopOpenMailbox",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateAnyExit",
+                    "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomeLowRank.png",
+            "hits": []
+        },
+        {
+            "image": "HomeEarly.png",
+            "hits": []
+        },
+        {
+            "image": "HomePartial.png",
+            "hits": []
+        },
+        {
+            "image": "Mailbox.png",
+            "hits": []
+        },
+        {
+            "image": "MailboxReady.png",
+            "hits": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": []
+        },
+        {
+            "image": "ShopRetry.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "DiamondMotion.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "Retry.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "Countdown.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "Notice.png",
+            "hits": [
+                "__ScenePrivateLoginForeground"
+            ]
+        },
+        {
+            "image": "Pack.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivatePackClose",
+                    "box": [
+                        594,
+                        686,
+                        94,
+                        21
+                    ]
+                },
+                "__ScenePrivateLoginForeground"
+            ]
+        },
+        {
+            "image": "Novice.png",
+            "hits": [
+                "__ScenePrivateLoginForeground"
+            ]
+        },
+        {
+            "image": "Sanctuary.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateAnyExit",
+                    "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Growth.png",
+            "hits": []
+        },
+        {
+            "image": "BattleDetails.png",
+            "hits": []
+        },
+        {
+            "image": "StoryReward.png",
+            "hits": []
+        },
+        {
+            "image": "Menu.png",
+            "hits": []
+        },
+        {
+            "image": "View.png",
+            "hits": []
+        },
+        {
+            "image": "Title.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateLoginContinue"
+            ]
+        },
+        {
+            "image": "Login.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "SceneLoginRequired"
+            ]
+        },
+        {
+            "image": "BuffEffects.png",
+            "hits": [
+                "__ScenePrivateLoginForeground"
+            ]
+        },
+        {
+            "image": "FriendshipArrival.png",
+            "hits": [
+                "__ScenePrivateLoginForeground"
+            ]
+        },
+        {
+            "image": "MailboxReceipt.png",
+            "hits": []
+        },
+        {
+            "image": "Black.png",
+            "hits": []
+        },
+        {
+            "image": "TitleFade.png",
+            "hits": []
+        },
+        {
+            "image": "LoginError.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "SceneLoginRequired"
+            ]
+        },
+        {
+            "image": "Meru.png",
+            "hits": [
+                "__ScenePrivateLoginForeground"
+            ]
+        },
+        {
+            "image": "Interrupted.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "CountdownThree.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "VersionCountdown.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        },
+        {
+            "image": "ReturnTitle.png",
+            "hits": [
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateNetworkVisible"
+            ]
+        }
+    ]
+}

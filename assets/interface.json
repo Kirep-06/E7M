@@ -8,8 +8,13 @@
         "ko_kr": "locales/interface/ko_kr.json"
     },
     "name": "E7M-v2",
-    "version": "v0.1.0",
+    "mirrorchyan_rid": "E7M",
+    "mirrorchyan_multiplatform": true,
+    "github": "https://github.com/Kirep-06/E7M",
+    "version": "v2.0.0",
+    "contact": "$contact.text",
     "license": "locales/LICENSE_SHORT.md",
+    "welcome": "https://e7m.kirep.top/anno.md",
     "controller": [
         {
             "name": "ADB",
@@ -38,5 +43,20 @@
             "child_args": []
         }
     ],
-    "task": []
+    "group": [
+        {
+            "name": "game_launch",
+            "label": "$group.game_launch.label",
+            "default_expand": true
+        }
+    ],
+    "task": [],
+    "import": [
+        "tasks/AndroidOpenGame.json",
+        "tasks/CloseGame.json",
+        "tasks/SecretShop.json",
+        "tasks/Arena.json",
+        "tasks/EpisodePush.json",
+        "tasks/ArtenaForge.json"
+    ]
 }

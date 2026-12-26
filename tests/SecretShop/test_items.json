@@ -1,0 +1,136 @@
+{
+    "configs": {
+        "name": "秘密商店商品与购买弹窗",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "ShopBook.png",
+            "hits": [
+                {
+                    "node": "__SecretShopBookOffer",
+                    "box": [
+                        1170,
+                        585,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopBookSold.png",
+            "hits": []
+        },
+        {
+            "image": "ShopMedal.png",
+            "hits": [
+                {
+                    "node": "__SecretShopMedalOffer",
+                    "box": [
+                        1170,
+                        658,
+                        48,
+                        25
+                    ]
+                },
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        513,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopRed.png",
+            "hits": [
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        585,
+                        48,
+                        25
+                    ]
+                },
+                "__SecretShopRedAbove",
+                "__SecretShopRed",
+                "__SecretShopStopRed"
+            ]
+        },
+        {
+            "image": "ShopBookDialog.png",
+            "hits": [
+                {
+                    "node": "__SecretShopBookDialog",
+                    "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopMedalDialog.png",
+            "hits": [
+                {
+                    "node": "__SecretShopMedalDialog",
+                    "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopPointsDialog.png",
+            "hits": [
+                {
+                    "node": "__SecretShopPointsDialog",
+                    "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopBottomFaded.png",
+            "hits": [
+                {
+                    "node": "__SecretShopBookOffer",
+                    "box": [
+                        1170,
+                        658,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopShortSwipe.png",
+            "hits": []
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": []
+        },
+        {
+            "image": "ShopRetry.png",
+            "hits": []
+        }
+    ]
+}

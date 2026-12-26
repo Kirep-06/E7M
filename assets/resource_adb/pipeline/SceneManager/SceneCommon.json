@@ -1,0 +1,12 @@
+{
+    "__ScenePrivateAnyExit": {
+        "desc": "回厅末位兜底。无已知遮挡时点击亮态返回箭头，回跳后重认当前画面",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click"
+    }
+}

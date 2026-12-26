@@ -1,0 +1,172 @@
+{
+    "configs": {
+        "name": "账号升级与星星奖励关闭位置",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "AccountRankUp.png",
+            "hits": [
+                {
+                    "node": "InAccountRankUp",
+                    "box": [
+                        596,
+                        209,
+                        88,
+                        23
+                    ]
+                },
+                {
+                    "node": "SceneCloseAccountRankUp",
+                    "box": [
+                        596,
+                        209,
+                        88,
+                        23
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                "InCommonPopup",
+                "SceneHandleCommonPopup",
+                "InBusinessInputBlocked"
+            ]
+        },
+        {
+            "image": "RewardPopup.png",
+            "hits": [
+                "InRewardPopup",
+                {
+                    "node": "SceneRewardClickToClose",
+                    "box": [
+                        599,
+                        516,
+                        82,
+                        24
+                    ]
+                },
+                {
+                    "node": "SceneCloseRewardPopup",
+                    "box": [
+                        599,
+                        516,
+                        82,
+                        24
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                "InCommonPopup",
+                "SceneHandleCommonPopup",
+                "InBusinessInputBlocked",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        514,
+                        84,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "RewardPopupStars.png",
+            "hits": [
+                "InRewardPopup",
+                {
+                    "node": "SceneRewardClickToClose",
+                    "box": [
+                        599,
+                        516,
+                        82,
+                        24
+                    ]
+                },
+                {
+                    "node": "SceneCloseRewardPopup",
+                    "box": [
+                        599,
+                        516,
+                        82,
+                        24
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                "InCommonPopup",
+                "SceneHandleCommonPopup",
+                "InBusinessInputBlocked",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        514,
+                        84,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Home.png",
+            "hits": [
+                "EpisodeMotionExcluded",
+                "InBusinessInputClear"
+            ]
+        },
+        {
+            "image": "Pack.png",
+            "hits": [
+                "EpisodeMotionExcluded",
+                "InBusinessInputClear"
+            ]
+        },
+        {
+            "image": "BuffEffects.png",
+            "hits": [
+                "EpisodeMotionExcluded",
+                "InBusinessInputClear"
+            ]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "EpisodeMotionExcluded",
+                "InBusinessInputBlocked"
+            ]
+        },
+        {
+            "image": "StoryReward.png",
+            "hits": [
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                "InBusinessInputClear",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        466,
+                        84,
+                        27
+                    ]
+                },
+                {
+                    "node": "SceneCloseStoryReward",
+                    "box": [
+                        598,
+                        466,
+                        84,
+                        27
+                    ]
+                }
+            ]
+        }
+    ]
+}

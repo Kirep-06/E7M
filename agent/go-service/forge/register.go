@@ -1,0 +1,28 @@
+package forge
+
+import (
+	"e7m/agent/go-service/pkg/maaregister"
+	"e7m/agent/go-service/taskersink/userlog"
+)
+
+// Register 注册铁匠铺跨帧识别和画面缓存重置，页面操作与跳转由 Pipeline 执行。
+func Register() {
+	userlog.RegisterEntry("ArtenaForgeStart", func() userlog.Reporter { return &timeReport{} }, nil)
+	maaregister.Action("ForgeResetView", &resetView{})
+	maaregister.Recognition("ForgeAdvanced", &recognition{})
+	maaregister.Recognition("ForgeBelowThreshold", &recognition{})
+	maaregister.Recognition("ForgeBoxDue", &recognition{})
+	maaregister.Recognition("ForgeCanChallenge", &recognition{})
+	maaregister.Recognition("ForgeChecked", &recognition{})
+	maaregister.Recognition("ForgeClaimable", &recognition{})
+	maaregister.Recognition("ForgeClaimed", &recognition{})
+	maaregister.Recognition("ForgeFeverInterval", &recognition{})
+	maaregister.Recognition("ForgeFreshHints", &recognition{})
+	maaregister.Recognition("ForgeLost", &recognition{})
+	maaregister.Recognition("ForgeProgress", &recognition{})
+	maaregister.Recognition("ForgeSaleDue", &recognition{})
+	maaregister.Recognition("ForgeSold", &recognition{})
+	maaregister.Recognition("ForgeStableCards", &recognition{})
+	maaregister.Recognition("ForgeTimeUp", &recognition{})
+	maaregister.Recognition("ForgeUpgradeTarget", &recognition{})
+}

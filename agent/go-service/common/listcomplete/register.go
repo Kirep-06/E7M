@@ -1,9 +1,9 @@
 package listcomplete
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 func Register() {
-	maa.AgentServerRegisterCustomRecognition("ListCompleteRecognition", &Recognition{})
-	maa.AgentServerRegisterCustomRecognition("ScrollbarRecognition", &ScrollbarRecognition{})
-	maa.AgentServerRegisterCustomRecognition("ScrollbarCompleteRecognition", &ScrollbarCompleteRecognition{})
+	maaregister.Recognition("ListCompleteRecognition", &Recognition{})
+	maaregister.Recognition("ScrollbarRecognition", &ScrollbarRecognition{})
+	maaregister.Recognition("ScrollbarCompleteRecognition", &ScrollbarCompleteRecognition{})
 }

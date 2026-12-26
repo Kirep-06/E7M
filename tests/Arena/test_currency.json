@@ -1,0 +1,46 @@
+{
+    "configs": {
+        "name": "顶栏货币数量",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Currency"
+    },
+    "cases": [
+        {
+            "image": "Long.png",
+            "hits": [
+                "CommonConquestAmount",
+                "CommonGoldAmount",
+                "CommonSkystoneAmount"
+            ]
+        },
+        {
+            "image": "Short.png",
+            "hits": [
+                "CommonConquestAmount",
+                "CommonGoldAmount",
+                "CommonSkystoneAmount"
+            ]
+        },
+        {
+            "image": "Changed.png",
+            "hits": [
+                "CommonConquestAmount",
+                "CommonGoldAmount",
+                "CommonSkystoneAmount"
+            ]
+        },
+        {
+            "image": "WithZero.png",
+            "hits": [
+                "CommonConquestAmount",
+                "CommonGoldAmount",
+                "CommonSkystoneAmount"
+            ]
+        },
+        {
+            "image": "Dimmed.png",
+            "hits": []
+        }
+    ]
+}

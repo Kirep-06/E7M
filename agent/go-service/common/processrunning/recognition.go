@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"e7m-next/agent/go-service/pkg/processutil"
+	"e7m/agent/go-service/pkg/processutil"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )

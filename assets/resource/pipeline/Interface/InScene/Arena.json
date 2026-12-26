@@ -1,0 +1,146 @@
+{
+    "InArenaHub": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    57,
+                    10,
+                    106,
+                    47
+                ],
+                "template": "Arena/Hub.png",
+                "threshold": 0.88
+            },
+            "__ScenePrivateArenaNormal",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InArenaList": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1045,
+                    577,
+                    156,
+                    65
+                ],
+                "template": "Arena/Tabs.png",
+                "threshold": 0.88
+            },
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InArenaDisconnected": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateDisconnectClose"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InArenaNpc": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    285,
+                    80,
+                    216,
+                    64
+                ],
+                "template": "Arena/NpcHeading.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1003,
+                    181,
+                    12,
+                    69
+                ],
+                "method": 40,
+                "lower": [
+                    92,
+                    130,
+                    205
+                ],
+                "upper": [
+                    106,
+                    255,
+                    255
+                ],
+                "count": 58
+            },
+            "InArenaList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InArenaPvp": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    780,
+                    83,
+                    70,
+                    61
+                ],
+                "template": "Arena/Refresh.png",
+                "threshold": 0.8
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1003,
+                    82,
+                    12,
+                    69
+                ],
+                "method": 40,
+                "lower": [
+                    92,
+                    130,
+                    205
+                ],
+                "upper": [
+                    106,
+                    255,
+                    255
+                ],
+                "count": 58
+            },
+            "InArenaList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InArenaTeamBack": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

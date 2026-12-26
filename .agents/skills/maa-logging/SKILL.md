@@ -1,6 +1,6 @@
 ---
 name: maa-logging
-description: MaaFramework 日志宏用法指南，适用于 MaaEnd cpp-algo。Use when writing logging code, using LogInfo/LogError/LogWarn/LogDebug/LogTrace, outputting containers or custom types to logs, or when the user asks about logging best practices in agent/cpp-algo/.
+description: MaaFramework 日志宏用法指南，适用于 E7M cpp-algo。Use when writing logging code, using LogInfo/LogError/LogWarn/LogDebug/LogTrace, outputting containers or custom types to logs, or when the user asks about logging best practices in agent/cpp-algo/.
 ---
 
 # MaaFramework 日志宏用法

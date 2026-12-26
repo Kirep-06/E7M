@@ -1,0 +1,17 @@
+{
+    "configs": {
+        "name": "基础节点",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Common"
+    },
+    "cases": [
+        {
+            "name": "空节点直接命中",
+            "image": "blank.png",
+            "hits": [
+                "EmptyNode"
+            ]
+        }
+    ]
+}

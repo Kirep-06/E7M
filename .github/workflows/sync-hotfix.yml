@@ -1,0 +1,37 @@
+name: sync-hotfix
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: startsWith(github.event.head_commit.message, 'fix:') || startsWith(github.event.head_commit.message, 'fix(')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Prepare a merge into dev
+        run: |
+          set -euo pipefail
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/dev; then
+            echo "dev 已包含该修复" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="sync/main-$GITHUB_SHA"
+          git switch -c "$branch" origin/dev
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git merge --no-ff "$GITHUB_SHA" -m "chore: 同步正式版修复 [skip changelog]"; then
+            echo "::error::合并冲突，请从 dev 建分支手动合并对应 main 提交"
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+          if ! git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          echo "[创建同步 PR]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/dev...$branch?expand=1&title=chore%3A%20sync%20main%20into%20dev)。请选择 Create a merge commit。" >> "$GITHUB_STEP_SUMMARY"

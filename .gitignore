@@ -494,5 +494,3 @@ Android/agent-dist/
 *.jks.b64
 
 .venv/
-agent/cpp-algo/MaaUtils/
-Android/MaaFwApp/

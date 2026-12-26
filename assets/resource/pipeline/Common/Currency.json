@@ -1,0 +1,101 @@
+{
+    "CommonConquestAmount": {
+        "desc": "以图标右侧首组数字为准，识别结果 detail 为去掉千位分隔符的十进制数量",
+        "recognition": "And",
+        "all_of": [
+            {
+                "sub_name": "icon",
+                "recognition": "TemplateMatch",
+                "roi": [
+                    300,
+                    0,
+                    800,
+                    60
+                ],
+                "template": "Common/Conquest.png",
+                "threshold": 0.86
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "CurrencyAmount",
+                "roi": "icon",
+                "roi_offset": [
+                    32,
+                    6,
+                    153,
+                    -10
+                ]
+            }
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "CommonGoldAmount": {
+        "desc": "以图标右侧首组数字为准，识别结果 detail 为去掉千位分隔符的十进制数量",
+        "recognition": "And",
+        "all_of": [
+            {
+                "sub_name": "icon",
+                "recognition": "TemplateMatch",
+                "roi": [
+                    300,
+                    0,
+                    800,
+                    60
+                ],
+                "template": "Common/Gold.png",
+                "threshold": 0.86
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "CurrencyAmount",
+                "roi": "icon",
+                "roi_offset": [
+                    31,
+                    6,
+                    153,
+                    -10
+                ]
+            }
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "CommonSkystoneAmount": {
+        "desc": "以图标右侧首组数字为准，识别结果 detail 为去掉千位分隔符的十进制数量",
+        "recognition": "And",
+        "all_of": [
+            {
+                "sub_name": "icon",
+                "recognition": "TemplateMatch",
+                "roi": [
+                    300,
+                    0,
+                    800,
+                    60
+                ],
+                "template": "Common/Skystone.png",
+                "threshold": 0.86
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "CurrencyAmount",
+                "roi": "icon",
+                "roi_offset": [
+                    26,
+                    8,
+                    162,
+                    -15
+                ]
+            }
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

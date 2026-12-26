@@ -1,0 +1,158 @@
+{
+    "__ScenePrivateAnyEnterHomeSuccess": {
+        "recognition": "And",
+        "all_of": [
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeNotReady": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "InHome"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeStartKnown": {
+        "recognition": "Or",
+        "any_of": [
+            "InHomeEpisode",
+            "__ScenePrivateHomeHero",
+            "__ScenePrivateArrow",
+            "InLogin",
+            "__ScenePrivateTitle",
+            "SceneWaitBlackScreenLoadingExit",
+            "InSceneOverlay",
+            "InCommonPopup",
+            "__ScenePrivateArenaRankClose",
+            "InArenaDisconnected",
+            "InArenaActivity",
+            "InForgeLevel",
+            "SceneClickToClose",
+            "__ScenePrivateMailboxTitle",
+            "__ScenePrivateSecretShopTitle",
+            "__ScenePrivateForgeTitle",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    470,
+                    350,
+                    336,
+                    114
+                ],
+                "template": [
+                    "SceneManager/Startup.png",
+                    "SceneManager/TitleLoading.png"
+                ],
+                "threshold": 0.8
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1160,
+                    324,
+                    82,
+                    86
+                ],
+                "template": "SceneManager/Menu.png",
+                "threshold": 0.85
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "__ScenePrivateHomeTryWakeKnown": {
+        "desc": "保留章节页及教学，页面是否可用由严格导航复核",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateHomeStartKnown",
+            "EpisodePrepareMenu",
+            "EpisodeWatchMenu",
+            "InSkippableTutorial",
+            "InEpisodeChapter"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "__ScenePrivateHomeTryWake": {
+        "desc": "中心点击后只观察一轮七秒。已识别遮挡立即结束唤醒，交导航处理，不回跳、不重新计时。",
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            640,
+            360,
+            1,
+            1
+        ],
+        "post_delay": 0,
+        "timeout": 7000,
+        "rate_limit": 250,
+        "next": [
+            "SceneLoginRequired",
+            "InSceneOverlay",
+            "InCommonPopup",
+            "EnterGame",
+            "InHome"
+        ]
+    },
+    "__ScenePrivateHomeWake": {
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            640,
+            360,
+            1,
+            1
+        ],
+        "post_delay": 0,
+        "next": [
+            "__ScenePrivateHomeWakeWait"
+        ]
+    },
+    "__ScenePrivateHomeWakeWait": {
+        "desc": "中心点击后只观察一轮七秒。已识别遮挡立即结束唤醒，交导航处理，不回跳、不重新计时。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 7000,
+        "rate_limit": 250,
+        "next": [
+            "SceneLoginRequired",
+            "InSceneOverlay",
+            "InCommonPopup",
+            "EnterGame",
+            "InHome"
+        ],
+        "on_error": [
+            "__ScenePrivateHomeWakeRecheck"
+        ]
+    },
+    "__ScenePrivateHomeWakeRestart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneCloseForRestart",
+                "OpenGame",
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0
+    },
+    "__ScenePrivateHomeWakeRecheck": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateHomeStartKnown",
+            "__ScenePrivateHomeWakeRestart"
+        ]
+    }
+}

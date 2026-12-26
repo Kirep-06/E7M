@@ -1,9 +1,9 @@
 package runonce
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 // Register 注册 RunOnce 识别与 RunOnceReset 重置动作。
 func Register() {
-	maa.AgentServerRegisterCustomRecognition(recognitionName, &RunOnce{})
-	maa.AgentServerRegisterCustomAction(actionName, &RunOnceReset{})
+	maaregister.Recognition(recognitionName, &RunOnce{})
+	maaregister.Action(actionName, &RunOnceReset{})
 }

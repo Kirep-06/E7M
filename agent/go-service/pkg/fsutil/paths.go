@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"e7m-next/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/pkg/pienv"
 )
 
 var installDir, installDirErr = os.Getwd()

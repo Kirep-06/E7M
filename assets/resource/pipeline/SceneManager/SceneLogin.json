@@ -1,0 +1,281 @@
+{
+    "__ScenePrivateLoginNetworkForeground": {
+        "desc": "标题文字与网络遮挡同帧出现才直接进入登录观察，遮挡时不要求标题亮态",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateNetworkVisible",
+            "__ScenePrivateTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateLoginObserve"
+        ]
+    },
+    "__ScenePrivateLoginContinue": {
+        "max_hit": 60,
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 500,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]__ScenePrivateDiamond",
+            "__ScenePrivateLoginPrompt",
+            "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ScenePrivateLoginContinueGone",
+            "__ScenePrivateLoginContinue"
+        ]
+    },
+    "__ScenePrivateLoginPrompt": {
+        "desc": "网络提示打断进入过程，交给登录流程恢复，允许断线后重新进入标题",
+        "recognition": "And",
+        "all_of": [
+            "InNetworkPrompt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateLoginObserve"
+        ]
+    },
+    "__ScenePrivateLoginContinueGone": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateLoginObserve"
+        ]
+    },
+    "__ScenePrivateLoginNetworkError": {
+        "desc": "仅在登录观察中限制网络错误处理次数。点击前重新确认当前按钮，倒计时期间只等待",
+        "max_hit": 20,
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateNetworkReady"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateDiamond",
+            "__ScenePrivateRetry",
+            "__ScenePrivateDisconnectClose",
+            "__ScenePrivateNetworkWait",
+            "__ScenePrivatePromptGone"
+        ]
+    },
+    "__ScenePrivateLoginNetworkExhausted": {
+        "desc": "前一节点次数用尽且仍需操作，结束登录，避免反复进入网络等待",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateNetworkReady"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateCloseEventPopup": {
+        "desc": "沿用首次亮态关闭框，网络遮挡或活动工具栏消失时交回上层",
+        "recognition": "And",
+        "all_of": [
+            "InEventNotice",
+            "__ScenePrivateNoticeLit",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ScenePrivateCloseEventPopup"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSignInConfirm": {
+        "desc": "同一任务只进入一次签到确认。沿用首次确认框，轮询签到、按钮和网络遮挡。",
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSignInButton",
+            "InLoginSignIn",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ScenePrivateSignInConfirm"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSignInButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1010,
+            600,
+            100,
+            90
+        ],
+        "template": "SceneManager/SignInConfirm.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivatePackClose": {
+        "desc": "仅关闭商业礼包。沿用首次底部关闭框，礼包消失或网络遮挡时交回父场景",
+        "recognition": "And",
+        "all_of": [
+            "SceneClickToClose",
+            "InStarterPack",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ScenePrivatePackClose"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginObserve": {
+        "desc": "登录期间按秒观察，重回标题时在同一登录流程内重新进入",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateLoginNetworkError",
+            "__ScenePrivateLoginNetworkExhausted",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]__ScenePrivateDateClose",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseStartupNotice",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "__ScenePrivateLoginContinue",
+            "__ScenePrivateLoginHomeStable",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
+    },
+    "__ScenePrivateLoginHomeStable": {
+        "desc": "仅登录后观察完整大厅，连续五秒未出现中断才复核",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateAnyEnterHomeSuccess"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 5000,
+        "rate_limit": 500,
+        "next": [
+            "__ScenePrivateLoginForeground",
+            "__ScenePrivateLoginHomeLost"
+        ],
+        "on_error": [
+            "__ScenePrivateLoginHomeRecheck"
+        ]
+    },
+    "__ScenePrivateLoginForeground": {
+        "desc": "登录后大厅复核期间出现遮挡或回到标题时，重新观察登录流程",
+        "recognition": "Or",
+        "any_of": [
+            "InSceneOverlay",
+            "InLogin",
+            "EnterGame",
+            "InCommonPopup"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateLoginObserve"
+        ]
+    },
+    "__ScenePrivateLoginHomeLost": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateAnyEnterHomeSuccess"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateLoginObserve"
+        ]
+    },
+    "__ScenePrivateLoginHomeRecheck": {
+        "desc": "观察窗口结束后用新帧先查前景，再确认大厅，否则重新观察",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateLoginForeground",
+            "__ScenePrivateAnyEnterHomeSuccess",
+            "__ScenePrivateLoginObserve"
+        ]
+    },
+    "__ScenePrivateNoticeLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            1211,
+            51,
+            41,
+            41
+        ],
+        "method": 6,
+        "lower": [
+            195
+        ],
+        "upper": [
+            255
+        ],
+        "count": 70,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateClose": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ScenePrivateDateClose"
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    }
+}

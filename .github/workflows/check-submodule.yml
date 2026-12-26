@@ -1,0 +1,33 @@
+# Adapted from MaaEnd/MaaEnd@bd22e81 .github/workflows/check-submodule.yml (AGPL-3.0).
+name: check-submodule
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - ".gitmodules"
+      - "agent/cpp-algo/MaaUtils"
+      - "assets/resource/model"
+      - "Android/MaaFwApp"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-submodule-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-submodule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'dev' || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check submodule update title
+        env:
+          BASE: ${{ github.event.before }}
+        run: bash .github/scripts/check_submodule.sh

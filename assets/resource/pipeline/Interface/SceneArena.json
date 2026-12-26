@@ -1,0 +1,76 @@
+{
+    "SceneEnterArena": {
+        "desc": "从大厅进入普通竞技场，保留游戏记住的页签",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]__ScenePrivateArenaRankClose",
+            "InArenaList",
+            "__ScenePrivateEnterNormal",
+            "__ScenePrivateArenaOpen",
+            "__ScenePrivateArenaReturnToList",
+            "[JumpBack]__ScenePrivateArenaViaHome"
+        ]
+    },
+    "SceneEnterArenaNpc": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "InArenaNpc",
+            "__ScenePrivateArenaSelectNpc",
+            "[JumpBack]SceneEnterArena"
+        ]
+    },
+    "SceneEnterArenaPvp": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "InArenaPvp",
+            "__ScenePrivateArenaSelectPvp",
+            "[JumpBack]SceneEnterArena"
+        ]
+    },
+    "SceneArenaWaitNetworkExit": {
+        "desc": "倒计时转断线关闭时交回竞技场决定是否重启",
+        "recognition": "Or",
+        "any_of": [
+            "InNetworkDiamond",
+            "InNetworkPrompt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "__ScenePrivateRetry",
+            "InNetworkClear"
+        ]
+    }
+}

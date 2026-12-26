@@ -1,0 +1,187 @@
+{
+    "OpenGameToHome": {
+        "desc": "仅供独立启动任务使用，确认进入大厅后完成",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "OpenGame",
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "focus": {
+            "Node.Action.Starting": "$task.AndroidOpenGame.start"
+        }
+    },
+    "OpenGame": {
+        "desc": "先检查当前界面，再决定是否拉起",
+        "next": [
+            "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
+            "OpenGamePatchDownload",
+            "[JumpBack]SceneHandleCommonPopup",
+            "OpenGameInGame",
+            "OpenGameTitle",
+            "OpenGameWaiting",
+            "StartUpGame"
+        ]
+    },
+    "OpenGameLoginRequired": {
+        "desc": "独立登录需要人工处理，禁止点击或重启",
+        "recognition": "And",
+        "all_of": [
+            "InLogin"
+        ],
+        "action": "Custom",
+        "custom_action": "FalseAction"
+    },
+    "OpenGameInGame": {
+        "recognition": "And",
+        "all_of": [
+            "InHome",
+            "InSceneClear"
+        ]
+    },
+    "OpenGameTitle": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InSceneClear"
+        ]
+    },
+    "OpenGameWaiting": {
+        "desc": "已在前台，等待游戏加载，不重复拉起",
+        "recognition": "Or",
+        "any_of": [
+            "InHomeEpisode",
+            "InSceneOverlay"
+        ],
+        "next": [
+            "StartUpGameWait"
+        ]
+    },
+    "StartUpGame": {
+        "desc": "由 ClientVersion 覆盖启动组件",
+        "next": [
+            "StartUpGameWait"
+        ]
+    },
+    "StartUpGameWait": {
+        "timeout": 90000,
+        "next": [
+            "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseStartupNotice",
+            "OpenGamePatchDownload",
+            "OpenGameInGame",
+            "OpenGameTitle"
+        ],
+        "on_error": [
+            "OpenGameRecheck"
+        ]
+    },
+    "StuckRepairAction": {
+        "desc": "启动等待超时，关闭后只重新拉起一次",
+        "max_hit": 1,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SubTask",
+                "custom_action_param": {
+                    "sub": [
+                        "SceneCloseForRestart"
+                    ]
+                }
+            }
+        },
+        "next": [
+            "StartUpGame"
+        ]
+    },
+    "CloseGame": {
+        "desc": "由 ClientVersion 覆盖关闭包名"
+    },
+    "OpenGameBlocked": {
+        "desc": "已知遮挡不作为卡死依据，超时后停止，不关闭应用",
+        "recognition": "And",
+        "all_of": [
+            "InSceneOverlay"
+        ],
+        "action": "Custom",
+        "custom_action": "FalseAction"
+    },
+    "OpenGameRecheck": {
+        "desc": "等待超时后重新确认当前画面再决定是否关闭应用",
+        "next": [
+            "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
+            "OpenGamePatchDownload",
+            "[JumpBack]SceneHandleCommonPopup",
+            "OpenGameInGame",
+            "OpenGameTitle",
+            "OpenGameBlocked",
+            "StuckRepairAction",
+            "FailedNode"
+        ]
+    },
+    "OpenGamePatchDownload": {
+        "desc": "仅点击补丁下载框右侧的进行，之后等待标题或大厅。下载超时不强关游戏。",
+        "recognition": "And",
+        "all_of": [
+            "InPatchDownload",
+            "OpenGamePatchProceed",
+            "InNetworkClear"
+        ],
+        "box_index": 1,
+        "action": "Click",
+        "timeout": 90000,
+        "next": [
+            "OpenGameLoginRequired",
+            "SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseStartupNotice",
+            "OpenGameInGame",
+            "OpenGameTitle"
+        ]
+    },
+    "OpenGamePatchProceed": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            719,
+            515,
+            108,
+            60
+        ],
+        "template": [
+            "SceneManager/PatchProceed.png",
+            "SceneManager/PatchProceedCN.png"
+        ],
+        "threshold": 0.7
+    },
+    "SceneCloseForRestart": {
+        "desc": "首次唤醒、启动修复和业务恢复共用当前任务的关闭额度。耗尽即失败，独立关闭任务不计入。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__RestartClose",
+            "FailedNode"
+        ]
+    },
+    "__RestartClose": {
+        "max_hit": 3,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "CloseGame"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

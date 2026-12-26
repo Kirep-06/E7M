@@ -1,0 +1,39 @@
+{
+    "configs": {
+        "name": "网络与标题不进入铁匠铺",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Retry.png",
+            "hits": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "image": "InterruptedRetry.png",
+            "hits": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "image": "ReturnTitle.png",
+            "hits": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "image": "Title.png",
+            "hits": []
+        },
+        {
+            "image": "Home.png",
+            "hits": [
+                "InHome",
+                "__ScenePrivateOpenForge"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,873 @@
+{
+    "ForgeAuto": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1118,
+            658,
+            117,
+            42
+        ],
+        "template": "ArtenaForge/Auto.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeFull": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            883,
+            568,
+            89,
+            38
+        ],
+        "template": "ArtenaForge/Full.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeStorageButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            810,
+            610,
+            39,
+            32
+        ],
+        "template": "ArtenaForge/StorageButton.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeStorageTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            594,
+            83,
+            91,
+            35
+        ],
+        "template": "ArtenaForge/StorageTitle.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeSellButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            586,
+            602,
+            108,
+            39
+        ],
+        "template": "ArtenaForge/SellButton.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeSkillButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            40,
+            433,
+            52,
+            52
+        ],
+        "template": "ArtenaForge/SkillButton.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeSkillTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            599,
+            268,
+            66,
+            38
+        ],
+        "template": "ArtenaForge/SkillTitle.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeSkillFrame": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            20,
+            259,
+            57,
+            60
+        ],
+        "template": "ArtenaForge/SkillFrame.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeSkillOutside": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            799,
+            156,
+            55,
+            49
+        ],
+        "template": "ArtenaForge/SkillOutside.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeCharged": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            992,
+            647,
+            77,
+            37
+        ],
+        "template": "ArtenaForge/Charged.png",
+        "threshold": 0.91,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeAwake": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            319,
+            488,
+            54,
+            31
+        ],
+        "template": "ArtenaForge/Awake.png",
+        "threshold": 0.87,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeChallengeButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            612,
+            113,
+            56,
+            34
+        ],
+        "template": "ArtenaForge/ChallengeButton.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeConditions": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            550,
+            333,
+            127,
+            34
+        ],
+        "template": "ArtenaForge/Conditions.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeStock": {
+        "recognition": "OCR",
+        "roi": [
+            838,
+            610,
+            128,
+            34
+        ],
+        "expected": [
+            "^[0-9]{1,6}/[1-9][0-9]{0,5}$"
+        ],
+        "only_rec": true,
+        "threshold": 0.95,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeBoxCount": {
+        "recognition": "OCR",
+        "roi": [
+            550,
+            123,
+            181,
+            41
+        ],
+        "expected": [
+            "^[0-9]{1,6}/[1-9][0-9]{0,5}$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeQuest": {
+        "recognition": "OCR",
+        "roi": [
+            1050,
+            68,
+            109,
+            28
+        ],
+        "expected": [
+            "^任务\\s*[0-9]+$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeQuestCount": {
+        "recognition": "OCR",
+        "roi": [
+            1040,
+            142,
+            158,
+            44
+        ],
+        "expected": [
+            "^[0-9]+/[1-9][0-9]*$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeRequirements": {
+        "recognition": "OCR",
+        "roi": [
+            480,
+            324,
+            315,
+            46
+        ],
+        "expected": [
+            "^升级挑战条件\\s*[(（]4/4[)）]$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeStartButton": {
+        "recognition": "OCR",
+        "roi": [
+            582,
+            607,
+            115,
+            48
+        ],
+        "expected": [
+            "^\\+?挑战\\+?$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeVictory": {
+        "recognition": "OCR",
+        "roi": [
+            466,
+            164,
+            349,
+            78
+        ],
+        "expected": [
+            "升级挑战成功"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeDefeat": {
+        "recognition": "OCR",
+        "roi": [
+            466,
+            164,
+            349,
+            78
+        ],
+        "expected": [
+            "升级挑战失败"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeReturn": {
+        "recognition": "OCR",
+        "roi": [
+            530,
+            535,
+            100,
+            40
+        ],
+        "expected": [
+            "返回"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeConfirm": {
+        "recognition": "OCR",
+        "roi": [
+            597,
+            492,
+            87,
+            49
+        ],
+        "expected": [
+            "确认"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeQuestGlow": {
+        "recognition": "ColorMatch",
+        "roi": [
+            998,
+            64,
+            233,
+            3
+        ],
+        "method": 40,
+        "lower": [
+            10,
+            60,
+            162
+        ],
+        "upper": [
+            36,
+            205,
+            255
+        ],
+        "count": 225,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeStamina": {
+        "recognition": "ColorMatch",
+        "roi": [
+            384,
+            497,
+            14,
+            38
+        ],
+        "method": 40,
+        "lower": [
+            80,
+            60,
+            180
+        ],
+        "upper": [
+            103,
+            255,
+            255
+        ],
+        "count": 92,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeFeverLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            992,
+            678,
+            78,
+            19
+        ],
+        "method": 40,
+        "lower": [
+            12,
+            90,
+            216
+        ],
+        "upper": [
+            34,
+            255,
+            255
+        ],
+        "count": 400,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeFeverDim": {
+        "recognition": "ColorMatch",
+        "roi": [
+            992,
+            678,
+            78,
+            19
+        ],
+        "method": 40,
+        "lower": [
+            5,
+            85,
+            100
+        ],
+        "upper": [
+            32,
+            255,
+            185
+        ],
+        "count": 540,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeEnabledStart": {
+        "recognition": "ColorMatch",
+        "roi": [
+            530,
+            612,
+            60,
+            38
+        ],
+        "method": 40,
+        "lower": [
+            5,
+            40,
+            40
+        ],
+        "upper": [
+            26,
+            210,
+            139
+        ],
+        "count": 1500,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeFlame": {
+        "recognition": "ColorMatch",
+        "roi": [
+            310,
+            408,
+            74,
+            49
+        ],
+        "method": 40,
+        "lower": [
+            0,
+            170,
+            222
+        ],
+        "upper": [
+            30,
+            255,
+            255
+        ],
+        "count": 300,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeUpgradeArrow": {
+        "recognition": "ColorMatch",
+        "roi": [
+            79,
+            398,
+            27,
+            39
+        ],
+        "method": 40,
+        "lower": [
+            5,
+            96,
+            215
+        ],
+        "upper": [
+            19,
+            255,
+            255
+        ],
+        "count": 80,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeUpgradeNew": {
+        "recognition": "ColorMatch",
+        "roi": [
+            20,
+            419,
+            27,
+            26
+        ],
+        "method": 40,
+        "lower": [
+            3,
+            134,
+            175
+        ],
+        "upper": [
+            23,
+            255,
+            255
+        ],
+        "count": 35,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeCheck1": {
+        "recognition": "ColorMatch",
+        "roi": [
+            595,
+            145,
+            16,
+            16
+        ],
+        "method": 40,
+        "lower": [
+            34,
+            90,
+            100
+        ],
+        "upper": [
+            89,
+            255,
+            255
+        ],
+        "count": 45,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeCheck2": {
+        "recognition": "ColorMatch",
+        "roi": [
+            619,
+            145,
+            16,
+            16
+        ],
+        "method": 40,
+        "lower": [
+            34,
+            90,
+            100
+        ],
+        "upper": [
+            89,
+            255,
+            255
+        ],
+        "count": 45,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeCheck3": {
+        "recognition": "ColorMatch",
+        "roi": [
+            644,
+            145,
+            16,
+            16
+        ],
+        "method": 40,
+        "lower": [
+            34,
+            90,
+            100
+        ],
+        "upper": [
+            89,
+            255,
+            255
+        ],
+        "count": 45,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeCheck4": {
+        "recognition": "ColorMatch",
+        "roi": [
+            668,
+            145,
+            16,
+            16
+        ],
+        "method": 40,
+        "lower": [
+            34,
+            90,
+            100
+        ],
+        "upper": [
+            89,
+            255,
+            255
+        ],
+        "count": 45,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeGate": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeCheck1",
+            "ForgeCheck2",
+            "ForgeCheck3",
+            "ForgeCheck4"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgePanel": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillTitle",
+            "ForgeSkillFrame"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeBox": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStorageTitle",
+            "ForgeSellButton"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeReady": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeAuto",
+            "InForge"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeFeverReady": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeCharged",
+            "ForgeAwake",
+            "ForgeStamina",
+            "ForgeFeverLit"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeChallengePanel": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeConditions",
+            "SceneTouchToClose"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeTimeUp": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeTimeUp",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeProgress": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeProgress",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeSaleDue": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeSaleDue",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeBelowThreshold": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeBelowThreshold",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeBoxDue": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeBoxDue",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeSold": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeSold",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeClaimable": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeClaimable",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeClaimed": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeClaimed",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeFeverInterval": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeFeverInterval",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeFreshHints": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeFreshHints",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeStableCards": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeStableCards",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeUpgradeTarget": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeUpgradeTarget",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeAdvanced": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeAdvanced",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeChecked": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeChecked",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeCanChallenge": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeCanChallenge",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeLost": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeLost",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgePanelCloseable": {
+        "desc": "首击由面板外的点击区域定位，补点只观察技能标题、面板边框及遮挡。",
+        "recognition": "And",
+        "all_of": [
+            "ForgePanel",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeBoxCloseable": {
+        "desc": "保管箱标题和出售按钮共同确认原面板，关闭提示只定位首击。",
+        "recognition": "And",
+        "all_of": [
+            "ForgeBox",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeGateCloseable": {
+        "desc": "仅在升级挑战条件仍未达标时补点关闭，避免依赖底部关闭提示。",
+        "recognition": "And",
+        "all_of": [
+            "ForgeConditions",
+            "ForgeIncomplete",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeIncomplete": {
+        "recognition": "OCR",
+        "roi": [
+            480,
+            324,
+            315,
+            46
+        ],
+        "expected": [
+            "^升级挑战条件\\s*[(（][0-3]/4[)）]$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ForgeExtraReward": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            817,
+            290,
+            141,
+            55
+        ],
+        "template": "ArtenaForge/ExtraReward.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

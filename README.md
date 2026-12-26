@@ -1,13 +1,59 @@
-# E7M-v2
+# E7M
 
-基于 MaaFramework 的《第七史诗》自动化项目。当前仅提供基础设施，任务列表为空。
+✨ 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 的《第七史诗》自动化助手，帮你解放双手（持续开发中~）
 
-## 构建与调试
+[![E7M V2](https://img.shields.io/badge/E7M-V2-238636)](https://github.com/Kirep-06/E7M/releases)
+[![Windows 和 Android](https://img.shields.io/badge/platform-Windows%20%7C%20Android-2468b1)](#-快速开始)
+[![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7250aa)](LICENSE)
+[![基于 MaaFramework](https://img.shields.io/badge/powered%20by-MaaFramework-94611c)](https://github.com/MaaXYZ/MaaFramework)
 
-- [桌面装配](docs/zh_cn/developers/tools-and-debug.md#桌面装配)使用 MFAAvalonia v2.16.6。客户端和双 Agent 使用同一 MaaFramework v6.1.0-rc.1 SDK。
-- [安卓构建](docs/zh_cn/developers/android-build-env.md)使用 MaaFwApp `66ba63e`，应用 ID 为 `com.aliothmoon.maafw.e7mv2`。
-- [开发者文档](docs/zh_cn/developers/README.md)和 [AI 编码指南](AGENTS.md)。
+[📦 下载 E7M](https://github.com/Kirep-06/E7M/releases) · [📖 使用教程](docs/zh_cn/users/README.md) · [常见问题](docs/zh_cn/users/README.md#常见问题) · [反馈与交流](#-加入社区) · [参与开发](#-开发者指南)
 
-## 来源
+## 🚀 快速开始
 
-基础设施来自 E7M-Next `39d55c0`，沿用 Go 模块路径 `e7m-next/agent/go-service`。工程规范和六个技能以 [MaaEnd 261af40c2](https://github.com/MaaEnd/MaaEnd/tree/261af40c2ae70b96550f8def86d6a6da6d6c28cd) 为基础，按项目目录、宿主和实际组件适配。见 [LICENSE](LICENSE)。
+**E7M 免费开源，请勿付费购买。** 在 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 的 **V2 正式版** 下展开 **Assets**，按后缀选择安装包。也可使用 [Mirror 酱](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_readme) 付费加速下载。
+
+| 使用平台 | 安装包后缀 | 准备工作 |
+| --- | --- | --- |
+| [Windows 电脑模拟器](docs/zh_cn/users/README.md#windows) | `-win-x64.zip` | 完整解压，运行 `E7M.exe`，通过 ADB 连接模拟器。 |
+| [安卓手机](docs/zh_cn/users/README.md#android) | `-android-arm64-v8a.apk` | 在装有游戏的手机上安装 E7M，按提示完成设置。 |
+
+**iOS 用户**可尝试通过红手指等云手机服务，在云端安卓设备上安装游戏和 E7M 安卓版。
+
+首次运行时，**只勾选「启动游戏」**，选择与已安装游戏**对应**的客户端。确认进入大厅且任务完成后，再添加其他任务。
+
+## ✨ 功能一览
+
+| 任务与教程 | 功能 |
+| --- | --- |
+| [启动与关闭游戏](docs/zh_cn/users/README.md#启动与关闭游戏) | 启动所选客户端并进入大厅，或关闭游戏。 |
+| [秘密商店](docs/zh_cn/users/README.md#秘密商店) | 自动刷新和购买，可在遇到 85 级红装时停止刷新。可在日志中查看刷新结果。 |
+| [阿蒂娜的铁匠之路](docs/zh_cn/users/README.md#阿蒂娜的铁匠之路) | 锻造、出售装备、领奖、升级和挑战突破，可设置出售件数和挂机时长。 |
+| [竞技场](docs/zh_cn/users/README.md#普通竞技场) | 支持 PVE 与 PVP。 |
+| [主线自动推图（简中）](docs/zh_cn/users/README.md#主线自动推图) | 部分新手关卡尚未适配。进入 EP 后，请确认当前章节是你要推进的章节。 |
+| [连点器](docs/zh_cn/users/README.md#虚拟屏单点连点器) | 手机支持，可用于过月光剧场。 |
+
+## 🗺️ 后续计划
+
+- [ ] 完善每日日常
+- [ ] 优化智能寻址
+- [ ] 次元调查
+
+## 💬 加入社区
+
+- 官方 QQ 群　`1076889910`
+- 反馈前请先搜索[已有 Issue](https://github.com/Kirep-06/E7M/issues)，再按[反馈指南](CONTRIBUTING.md#报告问题)提交。上传截图或日志前请移除个人信息。
+
+## 🔧 开发者指南
+
+[贡献指南](CONTRIBUTING.md) · [开发入门](docs/zh_cn/developers/getting-started.md) · [开发者文档](docs/zh_cn/developers/README.md) · [Windows 构建](.github/workflows/install.yml) · [Android 构建](Android/README.md)
+
+[Pipeline 资源](assets/resource/pipeline) · [Go Service](agent/go-service) · [C++ Agent](agent/cpp-algo) · [公共场景测试](docs/zh_cn/developers/startup-scene-manager.md#本地导航测试)
+
+## 🙏 致谢与许可
+
+感谢 [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 提供自动化框架，感谢 [MFAAvalonia](https://github.com/MaaXYZ/MFAAvalonia) 和 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp) 分别提供 Windows 和 Android 客户端。
+
+E7M 复用了 [MaaEnd 的工程代码与技术文档](https://github.com/MaaEnd/MaaEnd/tree/261af40c2ae70b96550f8def86d6a6da6d6c28cd)，并针对《第七史诗》进行了适配，感谢所有贡献者。详见[参考版本与适配说明](https://github.com/Kirep-06/E7M/blob/dev/docs/zh_cn/developers/README.md#%E4%B8%8A%E6%B8%B8%E5%8F%82%E8%80%83)。
+
+E7M 采用 [GNU AGPL v3.0](LICENSE) 许可。

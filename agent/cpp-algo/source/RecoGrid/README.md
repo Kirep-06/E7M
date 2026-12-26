@@ -1,8 +1,8 @@
 # RecoGrid
 
-RecoGrid builds one grid frame from a screenshot and caller-supplied geometry. RecoGrid projects their rectangles back to the screenshot, evaluates occupancy, and samples color tiles for GridTracker.
+RecoGrid builds one grid frame from a screenshot and caller-supplied geometry. `EssenceGridScan/InventoryLayout` locates the inventory cards; RecoGrid projects their rectangles back to the screenshot, evaluates occupancy, and samples color tiles for GridTracker.
 
-RecoGrid does not locate rows and columns itself, remember previous frames, classify items, or control Pipeline nodes.
+RecoGrid does not locate rows and columns itself, remember previous frames, classify Essence quality, or control Pipeline nodes.
 
 ## Public API
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math/rand"
 
+	"e7m/agent/go-service/taskersink/taskfail"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -28,9 +29,10 @@ func (a *SubTaskAction) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 
 	var params subTaskParam
 	if err := json.Unmarshal([]byte(arg.CustomActionParam), &params); err != nil {
+		taskfail.RecordSubTaskError(ctx, arg, err)
 		log.Error().
 			Err(err).
-			Str("param", arg.CustomActionParam).
+			Str("node", arg.CurrentTaskName).
 			Msg("SubTask failed to parse custom_action_param")
 		return false
 	}

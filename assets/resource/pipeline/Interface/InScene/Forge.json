@@ -1,0 +1,28 @@
+{
+    "InForge": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateForgeTitle",
+            "__ScenePrivateForgeOrder",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InForgeLevel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            556,
+            128,
+            166,
+            51
+        ],
+        "template": "SceneManager/ForgeLevel.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

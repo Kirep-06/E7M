@@ -1,0 +1,12 @@
+{
+    "configs": {
+        "name": "邮箱已就绪",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {"image": "MailboxLoaded.png", "hits": ["__MailboxExampleReady"]},
+        {"image": "Mailbox.png", "hits": []}
+    ]
+}

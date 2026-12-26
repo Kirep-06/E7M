@@ -1,18 +1,25 @@
 ---
 name: pipeline-guide
-description: MaaEnd Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协议，提供节点命名、识别算法、动作类型、流程控制、可复用节点等编码规范与模式参考。在编写、修改或审查 Pipeline JSON、设计节点流程、使用 TemplateMatch/OCR/Custom 识别或 Click/Swipe 动作时使用。
+description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协议，提供节点命名、识别算法、动作类型、流程控制、可复用节点等编码规范与模式参考。在编写、修改或审查 Pipeline JSON、设计节点流程、使用 TemplateMatch/OCR/Custom 识别或 Click/Swipe 动作时使用。
 ---
 
-# MaaEnd Pipeline 编写指南
+# E7M Pipeline 编写指南
 
-协议字段和默认值查 [field-reference.md](field-reference.md) 或 [PipelineProtocol](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/3.1-PipelineProtocol.md)。本文只写 MaaEnd 自己的约定，完整理由见 `docs/zh_cn/developers/coding-standards.md`。
+协议字段和默认值查 [field-reference.md](field-reference.md) 或 [PipelineProtocol](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/3.1-PipelineProtocol.md)。本文只写 E7M 自己的约定，完整理由见 `docs/zh_cn/developers/coding-standards.md`。
 
 ## 流程
+
+改动流程先执行[设计审批与独立审计](../../../docs/zh_cn/developers/coding-standards.md#设计审批与独立审计)。核实当前框架对普通跳转、`JumpBack`、`on_error` 和 `SubTask` 的处理，逐条检查返回后是否重进首击节点。改完交独立复审。
 
 - 每次点击都基于识别结果，点击后用识别确认画面变了，不假设操作后的状态。
 - `next` 覆盖这一步有证据的正常去向和可处理的阻塞画面（弹窗、加载），力争一次截图命中；不预加不相关的全局兜底。
 - 不用 `pre_delay` / `post_delay` / `timeout` 换稳定，不靠重复点击、重试或 `max_hit` 掩盖识别问题。
-- 仅在已确定无需等待时显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：移植时保留原版实际生效的时序。协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
+- 原版按识别结果停止的补点属于既有流程。核对 [RepeatUntil 组件](../../../docs/zh_cn/developers/custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction) 的等待条件、次数、窗口和失败去向，不擅自删减或改成单击等待。补点沿用首次识别框，轮询只判断是否停止。逐项核对调用点的停止条件与成功条件。原版明确对应的路径优先。其他页面导航和弹窗关闭按[跨模块补点授权](../../../docs/zh_cn/developers/coding-standards.md#跨模块补点授权)选择方案，禁止自行给可能重复提交的操作增加补点。
+- 不需要等待的节点显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
+
+## 业务恢复
+
+按[入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)选择首次唤醒、导航回厅和重启权限。用[业务模板](../../../tools/pipeline-generate/templates/business/)起步，在 [recovery-rules.mjs](../../../tools/pipeline-generate/recovery-rules.mjs) 登记任务、流程文件和例外。同目录多入口用 `entries`。核对 `interrupt`、`popup` 与阶段优先级，检查提交后等待和 `on_error` 是否可能重发。自动重启经 `SceneCloseForRestart` 共用整项额度。运行 `pnpm recovery:write` 并复核展开结果，再跑 `pnpm check` 和适用的节点测试。禁止为通过检查将业务整组排除。
 
 ## wait_freezes
 
@@ -45,10 +52,16 @@ description: MaaEnd Pipeline JSON 编写指南。基于 MaaFramework Pipeline �
 
 ## 先复用
 
-写新节点前先查 `components-guide.md`。本节提到的文档都在 `docs/zh_cn/developers/`。
+按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)，可独立使用 `InNetworkClear` 或 `InSceneClear`，可将 `InNetworkClear` 与正向识别组合，也可在不同业务步骤重新截图后复核遮挡。上述复用无需按新增 `NotMatched` 的条件重新论证。
 
-- **Custom**：`SubTask`、`ClearHitCount`、`ExpressionRecognition` 等，见 `custom.md`。
+其他否定条件先核对节点级 `inverse` 和[参考实现](../../../docs/zh_cn/developers/README.md#上游参考)的 `next` 优先级、`[JumpBack]`。只有必须同帧排除且原版流程无法等价保护时，才使用 [NotMatched](../../../docs/zh_cn/developers/custom.md#notmatched)。`And`、`Or` 子识别不继承节点级 `inverse`，点击框取自正向条件。
 
-上游的通用按钮和 SceneManager 依赖原游戏资源，本项目尚未接入。
+写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)，再核对控制器覆盖和实际注册的组件。业务节点只调用 [Interface](../../../assets/resource/pipeline/Interface/) 下的公共场景接口，禁止直接引用 `__ScenePrivate*`。
 
-新增任务同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json` 和 `Android/profile.yaml` 的 `tasks/**`。识别验证见 `node-testing.md`。
+- 回到大厅用 `SceneAnyEnterHome`，等待加载结束用 `SceneWaitLoadingExit`，见 [Scene.json](../../../assets/resource/pipeline/Interface/Scene.json)。
+- 进入邮箱用 `SceneEnterMailbox`，进入秘密商店用 `SceneEnterSecretShop`，见 [SceneNavigation.json](../../../assets/resource/pipeline/Interface/SceneNavigation.json)。导航成功只表明到达目标页面。
+- [通用按钮示例](../../../docs/zh_cn/developers/common-buttons.md)和 [MaaEnd 场景管理](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/scene-manager.md)供对照设计。使用 [Custom 组件](../../../docs/zh_cn/developers/custom.md)前核对本地注册与参数。
+
+例如，[邮箱导航测试](../../../assets/tasks/SceneNavigationTest.json)直接把 `entry` 设为 `SceneEnterMailbox`。排查导航失败时，从这个节点的 `next` 顺序检查前景处理、目标页识别和回厅路径。
+
+新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。改动识别节点后运行 `pnpm test`，用例写法见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。

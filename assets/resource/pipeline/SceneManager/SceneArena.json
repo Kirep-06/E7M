@@ -1,0 +1,298 @@
+{
+    "__ScenePrivateArenaNormal": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            367,
+            638,
+            206,
+            61
+        ],
+        "template": "Arena/Normal.png",
+        "threshold": 0.84,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaOpen": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1100,
+                    345,
+                    170,
+                    88
+                ],
+                "template": "Arena/Lobby.png",
+                "threshold": 0.82
+            },
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaHub",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ScenePrivateEnterNormal"
+        ]
+    },
+    "__ScenePrivateArenaReturnToList": {
+        "desc": "仅从战前编队单击返回。列表也有同位置的箭头，等待落点时不补点",
+        "recognition": "And",
+        "all_of": [
+            "InArenaTeamBack",
+            "InArenaTeamReady",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "next": [
+            "__ScenePrivateArenaListWait"
+        ]
+    },
+    "__ScenePrivateArenaViaHome": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "InArenaHub",
+            "InArenaList"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateEnterNormal": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateArenaNormal",
+            "InArenaHub"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaList",
+                "__ScenePrivateArenaRankClose",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__ScenePrivateArenaListWait"
+        ]
+    },
+    "__ScenePrivateArenaListWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateArenaRankClose",
+            "InArenaList"
+        ]
+    },
+    "__ScenePrivateArenaRankClose": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    523,
+                    100,
+                    232,
+                    86
+                ],
+                "template": "Arena/Rank.png",
+                "threshold": 0.88
+            },
+            "InDialogCloseReady"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ScenePrivateArenaRankClose"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaSelectNpc": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1040,
+                    180,
+                    153,
+                    74
+                ],
+                "template": "Arena/NpcTab.png",
+                "threshold": 0.88
+            },
+            "InArenaList"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaNpc",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArenaNpc",
+            "[JumpBack]SceneHandleCommonPopup",
+            "InArenaNpc"
+        ]
+    },
+    "__ScenePrivateArenaSelectPvp": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1040,
+                    80,
+                    153,
+                    74
+                ],
+                "template": "Arena/PvpTab.png",
+                "threshold": 0.88
+            },
+            "InArenaList"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InArenaPvp",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArenaPvp",
+            "[JumpBack]SceneHandleCommonPopup",
+            "InArenaPvp"
+        ]
+    },
+    "__ScenePrivateDateToArena": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArena"
+        ]
+    },
+    "__ScenePrivateDateToArenaNpc": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArenaNpc"
+        ]
+    },
+    "__ScenePrivateDateToArenaPvp": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArenaPvp"
+        ]
+    }
+}

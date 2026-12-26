@@ -1,0 +1,369 @@
+{
+    "configs": {
+        "name": "普通竞技场选敌、开战、结算与消费",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "Npc.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Selected.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ArenaNpcChallenge",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "OtherNpc.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Players.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanFirst",
+                "__ArenaPvpList",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Red.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanSecond",
+                "__ArenaRed1",
+                "__ArenaPvpList",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "PlayerQuick.png",
+            "hits": [
+                {
+                    "node": "__ArenaDisableQuick",
+                    "box": [
+                        932,
+                        640,
+                        42,
+                        42
+                    ]
+                },
+                "__ArenaQuickStillOn",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Quick.png",
+            "hits": [
+                {
+                    "node": "__ArenaDisableQuick",
+                    "box": [
+                        932,
+                        640,
+                        42,
+                        42
+                    ]
+                },
+                "__ArenaQuickStillOn",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Normal.png",
+            "hits": [
+                "__ArenaNpcStart",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "QuickWin.png",
+            "hits": [
+                "__ArenaQuickWon",
+                "__ArenaQuickWinVisible",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Win.png",
+            "hits": [
+                "__ArenaWon",
+                "__ArenaWinVisible",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Friend.png",
+            "hits": [
+                "__ArenaFlagOffer",
+                "__ArenaBuyFriendship",
+                "__ArenaCancelFlags",
+                "__ArenaFlagDialogVisible",
+                "__ScenePrivateHomeStartKnown",
+                "__ArenaFlagStillVisible"
+            ]
+        },
+        {
+            "image": "Stone.png",
+            "hits": [
+                "__ArenaFlagOffer",
+                "__ArenaBuySky",
+                "__ArenaCancelFlags",
+                "__ArenaFlagDialogVisible",
+                "__ScenePrivateHomeStartKnown",
+                "__ArenaFlagStillVisible"
+            ]
+        },
+        {
+            "image": "Free.png",
+            "hits": [
+                "__ArenaRefreshFree",
+                "__ArenaCancelRefresh",
+                "__ArenaRefreshDialogVisible",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Gold.png",
+            "hits": [
+                "__ArenaRefreshGold",
+                "__ArenaCancelRefresh",
+                "__ArenaRefreshDialogVisible",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "MissingHero.png",
+            "hits": [
+                {
+                    "node": "InBattleMissingHero",
+                    "box": [
+                        610,
+                        517,
+                        55,
+                        32
+                    ]
+                },
+                "InBattleTeamWarning",
+                {
+                    "node": "__ArenaMissingHeroConfirm",
+                    "box": [
+                        610,
+                        517,
+                        55,
+                        32
+                    ]
+                },
+                {
+                    "node": "EpisodeConfirmMissingHero",
+                    "box": [
+                        610,
+                        517,
+                        55,
+                        32
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Gear.png",
+            "hits": [
+                {
+                    "node": "InBattleUnequippedHero",
+                    "box": [
+                        612,
+                        540,
+                        55,
+                        32
+                    ]
+                },
+                "InBattleTeamWarning",
+                {
+                    "node": "__ArenaEquipConfirm",
+                    "box": [
+                        612,
+                        540,
+                        55,
+                        32
+                    ]
+                },
+                {
+                    "node": "EpisodeConfirmEquipment",
+                    "box": [
+                        612,
+                        540,
+                        55,
+                        32
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Zero.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ArenaNpcChallenge",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "PlayerSelected.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanFirst",
+                "__ArenaCheckFirst",
+                "__ArenaPvpList",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Intro.png",
+            "hits": [
+                "__ArenaField",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Turn.png",
+            "hits": [
+                "__ArenaField",
+                "__ArenaAutoOff",
+                "__ArenaEnableAuto",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Auto.png",
+            "hits": [
+                "__ArenaField",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Refilled.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanFirst",
+                "__ArenaPvpList",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Rank.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateArenaRankClose",
+                    "box": [
+                        597,
+                        538,
+                        86,
+                        26
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        597,
+                        538,
+                        86,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Hub.png",
+            "hits": [
+                "InArenaHub",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Limited.png",
+            "hits": [
+                "__ArenaFlagOffer",
+                "__ArenaBuySky",
+                "__ArenaCancelFlags",
+                "__ArenaFlagDialogVisible",
+                "__ScenePrivateHomeStartKnown",
+                "__ArenaFlagStillVisible"
+            ]
+        },
+        {
+            "image": "Exhausted.png",
+            "hits": [
+                "__ArenaNpcStart",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "TwoLosses.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanThird",
+                "__ArenaRed1",
+                "__ArenaPvpList",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "ThreeLosses.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaFullList",
+                "__ArenaCanRefresh",
+                "__ArenaRed1",
+                "__ArenaPvpList",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Loss.png",
+            "hits": [
+                "__ArenaLost",
+                "__ArenaLossVisible",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "RetryNpc.png",
+            "hits": [
+                "InArenaNpc",
+                "__ArenaNpcPick",
+                "__ArenaNpcChallenge",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Skill.png",
+            "hits": [
+                "__ArenaField",
+                "__ArenaAutoOff",
+                "__ArenaEnableAuto",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        }
+    ]
+}

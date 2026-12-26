@@ -1,5 +1,7 @@
 # 开发手册 - Custom 动作与识别参考
 
+本文保留 MaaEnd 的组件示例。E7M 的实际注册见 [Go 注册入口](../../../agent/go-service/register.go)和 [C++ 入口](../../../agent/cpp-algo/source/main.cpp)。
+
 `Custom` 用于在 Pipeline 中调用项目侧注册的自定义逻辑，分为两类：
 
 - `Custom Action`：执行动作逻辑，如子任务调度、状态清理、复杂交互。
@@ -10,11 +12,26 @@
 - `maa.AgentServerRegisterCustomAction(...)`
 - `maa.AgentServerRegisterCustomRecognition(...)`
 
-完成注册。查看 [registerAll](../../../agent/go-service/register.go)。只保留既有参数及失败行为，未迁入任何任务。
+完成注册。
 
 ---
 
 ## Custom Action
+
+Action 节点用于执行自定义动作。常见写法如下：
+
+```json
+{
+    "action": "Custom",
+    "custom_action": "SomeAction",
+    "custom_action_param": {
+        "foo": "bar"
+    }
+}
+```
+
+- `custom_action`：注册名。
+- `custom_action_param`：任意 JSON 值，由框架序列化后传给实现侧。
 
 ### SubTask
 
@@ -27,6 +44,8 @@
     - `random_choice?: int`：若指定且大于 `0`，则先将 `sub` 列表随机打乱，再从中挑选不超过该数量的子任务执行；超过列表长度时按列表长度处理。默认不随机，按原顺序执行全部子任务。
 
     执行前会先剔除 `sub` 中无法解析或 `enabled` 为 `false` 的子任务节点（未显式声明 `enabled` 的节点视为启用），随后才进行随机挑选与执行。若过滤后没有可执行的子任务，当前 Action 记录一条 error 日志并返回失败。
+
+示例文件：[`SubTask.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/SubTask.json)
 
 ### FailureCollector
 
@@ -49,6 +68,8 @@
     - `FailureCollectorFinish`：
         - `key: string`：收集标识，必填。
 
+示例文件：[`AutoCollect.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/AutoCollect.json)
+
 ### ClearHitCount
 
 `ClearHitCount` 实现位于 `agent/go-service/common/clearhitcount`，用于清除指定节点的命中计数。
@@ -56,6 +77,8 @@
 - 参数：
     - `nodes: string[]`：要清理的节点名列表，必填。
     - `strict?: bool`：任一节点清理失败时当前 Action 是否返回失败，默认 `false`。
+
+示例文件：[`ClearHitCount.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/ClearHitCount.json)
 
 ### FalseAction
 
@@ -70,14 +93,33 @@
 参数：
 
 - `node: string`：必填。Pipeline 识别节点名（OCR，或 `And` 且 `box_index` 指向 OCR）。
-- `focus: string`：可选。`maafocus` 文案，`%s` 为 OCR 文本，例如 `当前数值 %s`。省略则输出原文。
+- `focus: string`：可选。`maafocus` 文案，`%s` 为 OCR 文本，例如 `当前理智 %s`。省略则输出原文。
+
+示例文件：[`FocusOCRAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/FocusOCRAction.json)
+
+```json
+{
+    "action": {
+        "type": "Custom",
+        "param": {
+            "custom_action": "FocusOCRAction",
+            "custom_action_param": {
+                "node": "CommonSanityText",
+                "focus": "当前理智 %s"
+            }
+        }
+    }
+}
+```
+
+节点自身的 recognition 仍由 Pipeline 负责分流；本 Action 只在命中后截图、识别并播报。
 
 ### RepeatUntilFoundAction / RepeatUntilNotFoundAction
 
-[runRepeatUntil](../../../agent/go-service/common/repeataction/action.go) 沿用 MaaEnd 的循环。`repeat_count` 包含首次操作。每次先执行动作，再在 `interval_ms` 窗口内轮询等待节点，最后一次也检查。满足条件即返回成功，窗口结束仍未满足才进入下一次，耗尽则返回失败。
+二者实现均位于 `agent/go-service/common/repeataction`，用于反复执行一次内置或自定义动作，每次执行后在等待窗口内轮询识别；条件满足即成功，耗尽次数仍不满足则失败。
 
 - `RepeatUntilFoundAction`：`wait_nodes` 中**任一命中**即成功。
-- `RepeatUntilNotFoundAction` 在 `wait_node` 未命中时返回成功。当前实现对识别报错或返回空详情也作相同处理，不能仅据此断言目标已消失。
+- `RepeatUntilNotFoundAction`：`wait_node` **未命中**即成功。
 
 - 公共参数：
     - `action: string`：内置动作类型（如 `Click`），与 `custom_action` 二选一。
@@ -90,9 +132,29 @@
 - `RepeatUntilNotFoundAction` 额外参数：
     - `wait_node: string`：等待消失的 Pipeline 节点名，必填；一次只支持一个节点。
 
-每次向 `RunAction` 传入触发本组件时的 `arg.Box`（可由外层 `target` / `target_offset` 调整）。轮询检查的是动作结果，不会更新点击框。上游[抽牌](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/ArenaOfGames/ArenaOfGames.json#L51-L81)等待成功标志出现，[修复交互](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/AutoDailyMission/EmergencyRepairs.json#L491-L505)等待提示消失。是否沿用原框见[点击与重试](../../../.agents/skills/pipeline-guide/SKILL.md)。
+每次动作沿用首次识别框。轮询不更新坐标，控件移动但仍可识别时可能误点旧位置。动作调用报错或详情显示失败时记录警告，仍用新帧复核页面。截图提交或执行失败时跳过本轮，不读取旧缓存。识别报错或无详情不能证明目标消失。Found 任一明确命中仍成功，但只有同帧所有目标明确未命中才有补点依据。NotFound 以正常未命中为成功，明确命中才有补点依据。每击独立计时，仅当窗口末次观察明确支持补点时才允许下一击。末次失败或未知时返回失败，不沿用窗口早期结果。检测到任务停止或耗尽仍未满足条件时返回失败。
 
-内层动作报错后仍进入观察窗口。读取缓存图像失败或图像为空时跳过本轮识别。动作前和轮询中检查到 `Stopping()` 时返回失败。
+示例文件：[`RepeatUntilFoundAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/RepeatUntilFoundAction.json)
+
+### CharacterSearchAction
+
+`CharacterSearchAction` 实现位于 `agent/go-service/common/charactercontroller`，用于找不到交互点时按固定 WASD 绕圈路径微调位置并识别目标节点。详细参数与路径说明见 [CharacterController 参考文档](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/character-controller.md#action-charactersearchaction)。
+
+示例文件：[`CharacterController.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/CharacterController.json)
+
+### CameraScanAction
+
+`CameraScanAction` 实现位于 `agent/go-service/common/camerascan`，用于在拍照模式中分步移动镜头并识别目标。动作从中心按 5 × 5 螺旋扫描前方区域，每个机位相差一个方向节点的一步（半格，约 22.5°）；仍未命中时，摇回中心并按中、上、下三档俯仰分别转一圈（每圈 8 次转动、每次 2 步，合计约一整圈）。每个机位移动后只识别一次（一步可能连续移动多格，中间不识别），摇回中心那一步不识别；任一目标命中即成功，完整扫描后仍未命中则失败。
+
+- `wait_nodes: string[]`：每个机位移动后检查的 Pipeline 识别节点，必填；任一节点命中即成功。摇回中心那一步不检查。
+- `aim_target?: bool`：命中后是否从屏幕中心滑向该识别结果的 `Box` 中心，默认 `false`。
+- `move_up?: string`：上移镜头节点，默认 `__CameraScanMoveUp`。
+- `move_down?: string`：下移镜头节点，默认 `__CameraScanMoveDown`。
+- `move_left?: string`：左移镜头节点，默认 `__CameraScanMoveLeft`。
+- `move_right?: string`：右移镜头节点，默认 `__CameraScanMoveRight`。
+- `fallback_yaw_steps?: int`：fallback 每档俯仰绕圈的离散步数，默认 `8`（每步 2 个方向节点步，8 步约一整圈），范围 `[4, 72]`。
+
+镜头移动通过 `ctx.RunTask` 执行对应方向节点（默认节点见 `Common/Private/CameraScan/Action.json`）。方向节点默认带 `post_wait_freezes`（`time` 40ms、`timeout` 200ms、阈值 0.95、`rate_limit` 40ms）：滑屏结束后等画面静止再返回，避免拿镜头还在转的那一帧去做识别。比较区域写的是拍照停止节点 `__TakePhotoShutter` 的搜索范围并集 `[0, 100, 1174, 580]`，不是全屏——全屏会把界面动画一起算进去，导致每格都等满 `timeout`。换用别的 `wait_nodes` 时，把这几个方向节点的 `target` 改成对应节点的 `roi`，或改用自定义方向节点。每格都等一次，嫌慢可以调小 `timeout`。对准目标时仍使用私有节点 `__CameraScanAimSwipe`。
 
 ### PipelineOverride
 
@@ -112,6 +174,8 @@
 - 排障时可结合额外日志节点或截图节点一起使用。
 - 运行时日志只记录节点数量、节点名、参数长度等非敏感元数据，不会输出完整 `custom_action_param` 或 patch 内容；这些负载里可能包含凭证、token 等敏感信息。
 
+示例文件：[`PipelineOverride.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/PipelineOverride.json)
+
 ### AttachToExpectedRegexAction
 
 `AttachToExpectedRegexAction` 实现位于 `agent/go-service/common/attachregex`，用于通用地读取目标节点自身 `attach` 中的关键词，并把合并后的白名单正则写回该目标 OCR 节点的 `expected`。
@@ -126,41 +190,25 @@
 - `attach` 内支持 `string` 或 `string[]` 两种值类型；会自动去空白、去重和正则转义。
 - 当关键词列表为空时，生成 `a^`（等价于“永不匹配”）。
 - 最终通过 `OverridePipeline` 覆盖目标节点的 `expected`。
+
+示例：
+
+```json
+{
+    "action": "Custom",
+    "custom_action": "AttachToExpectedRegexAction",
+    "custom_action_param": {
+        "target": "Priority2OCR"
+    }
+}
+```
+
+兼容性说明：
+
+- 信用点商店已切换为直接使用 `AttachToExpectedRegexAction`。
 - 需要覆盖多个目标节点时，用 `targets` 一次处理。
 - 若多个节点需要相同白名单，应在任务配置中分别把同一份 `attach` 写入各自节点。
 - 其他任务也建议优先使用通用名，避免与具体业务耦合。
-
-### CountDownAction
-
-`CountDownAction` 实现位于 `agent/go-service/common/countdown`。等待一段时间，并在运行日志输出倒计时。
-
-剩余时间按总时长分档输出：总时长不超过 10 秒时只输出开始和结束；不超过 5 分钟时每 30 秒输出一次；超过 5 分钟时每 60 秒输出一次。
-
-参数：
-
-- `useOCRResult: bool`：可选，默认 `false`。是否使用当前节点的 OCR 识别结果作为等待时长。启用后忽略 `duration`，仍按 `duration_type` 解析 OCR 文本。
-- `duration: int | string`：`useOCRResult` 为 `false` 时必填。本次等待时长，具体格式和单位由 `duration_type` 决定，解析后的时长必须大于零且不超过 24 小时。
-- `duration_type: int`：可选，默认 `0`。等待时长的格式和单位：
-    - `0`：毫秒，使用整数，例如 `3000` 表示 3 秒。
-    - `1`：秒，使用整数，例如 `60` 表示 1 分钟。
-    - `2`：分钟，使用整数，例如 `20` 表示 20 分钟。
-    - `10`：Go duration 字符串，例如 `"1h20m30s"`。`h`、`m`、`s` 分别表示小时、分钟和秒，各部分可以省略，例如 `"20m"`、`"1h30s"`。
-    - `11`：`hh:mm:ss` 或 `mm:ss` 字符串，例如 `"01:20:30"`、`"20:30"`，支持中文冒号 `：`。
-- `duration_format_hms: string`：可选，默认 `countdown.format.hms`。剩余时间达到或超过 1 小时时使用的 i18n 键。
-- `duration_format_ms: string`：可选，默认 `countdown.format.ms`。剩余时间达到 1 分钟但不足 1 小时时使用的 i18n 键。
-- `duration_format_s: string`：可选，默认 `countdown.format.s`。剩余时间不足 1 分钟时使用的 i18n 键。
-    - `duration_format_s`中可以使用`{ss}`代表有前导0的秒数，`3`会被格式化为`03`；`{s}`则代表无前导0的秒数，`3`会原样输出。
-    - `duration_format_ms`中除了`{ss}`和`{s}`之外，还可以使用`{mm}`代表有前导0的分钟数，`{m}`代表无前导0的分钟数。
-    - `duration_format_hms`中除了`{mm}`、`{m}`、`{ss}`和`{s}`之外，还可以使用`{hh}`代表有前导0的小时数，`{h}`代表无前导0的小时数。
-- `step_message: string`：可选，默认 `countdown.message.step`。倒计时更新时输出的日志文案，填写 i18n 键。对应文案必须包含一个 `%s`，用于接收格式化后的剩余时间。
-- `done_message: string`：可选，默认 `countdown.message.done`。倒计时正常结束时输出的日志文案，填写 i18n 键。对应文案可以包含一个 `%s`，用于接收格式化后的本次等待时长。
-- `stop_message: string`：可选，默认 `countdown.message.stop`。倒计时因任务停止而提前结束时输出的日志文案，填写 i18n 键。
-- `complex_conf: object`：可选。复杂模式配置，用于设置累计等待时长上限和单次最大等待时长：
-    - `complex_mode: int`：可选，默认 `0`。`0` 表示关闭复杂模式；`1` 表示等待时长超过累计等待时长上限时直接跳过；`2` 表示等待时长超过累计等待时长上限时，按该上限等待。
-    - `long_duration_max: int | string`：可选。累计等待时长上限，按 `long_duration_type` 解析。复杂模式启用时必填，必须大于零且不超过 24 小时的值。
-    - `long_duration_type: int`：可选，默认 `0`。累计等待时长上限的格式和单位，取值与 `duration_type` 相同：`0` 为毫秒整数，`1` 为秒整数，`2` 为分钟整数，`10` 为 Go duration 字符串，`11` 为 `hh:mm:ss` 或 `mm:ss` 字符串。
-    - `long_duration_step_max: int`：可选，默认 `1200`。单次最大等待时长，单位为秒，即默认每次最多等待 20 分钟。
-    - `reset_start_time: bool`：可选，默认 `false`。复杂模式下，是否重新开始累计时间的计时，在预期的一批倒计时的第一次调用时，建议使用true，后续必须使用false。
 
 ### PostStop
 
@@ -217,6 +265,8 @@ PC 上悬停滑动从画面中心移到当前识别框，等待 200 毫秒后点
 
 对应 `key` 还没有计数时同样直接返回成功；`key` 为空或 `custom_action_param` 不是合法 JSON 时记录 error 日志并返回失败。
 
+示例文件：[`EveryNthHit.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/EveryNthHit.json)
+
 ### RunOnceReset
 
 `RunOnceReset` 实现位于 `agent/go-service/common/runonce`，用于重置 `RunOnce` 节点，让它下一次被评估时再命中一次。
@@ -230,9 +280,35 @@ PC 上悬停滑动从画面中心移到当前识别框，等待 200 毫秒后点
 
 ## Custom Recognition
 
-### ExpressionRecognition
+Recognition 节点用于执行自定义识别。常见写法如下：
 
-查找“识别数字并判断条件”时，先读 [Run](../../../agent/go-service/common/expressionrecognition/recognition.go) 和 [Register](../../../agent/go-service/common/expressionrecognition/register.go)。上游 `assets/resource/pipeline/AutoStockStaple/Wuling.json:37` 的 `AutoStockTargetCompareWuling` 传入 `240000>= {AutoStockCurrentStockBill}`。占位符通过 `recogtarget.SelectDetail` 与 `ocrnum.Extract` 取数，`boolexpr.ResolvePlaceholders` 和 `Evaluate` 负责求值。参数错误、未识别、非布尔、条件假或取框失败均未命中。只有命中才返回结果框。OCR 模型和游戏节点未迁入。
+```json
+{
+    "recognition": {
+        "type": "Custom",
+        "param": {
+            "custom_recognition": "SomeRecognition",
+            "custom_recognition_param": {
+                "foo": "bar"
+            }
+        }
+    }
+}
+```
+
+- `custom_recognition`：注册名。
+- `custom_recognition_param`：任意 JSON 值，由框架序列化后传给实现侧。
+- 返回 `true` 表示命中；返回 `false` 表示未命中。
+
+### NotMatched
+
+使用前按[否定条件的选择](./coding-standards.md#否定条件的选择)核对原生能力和 MaaEnd 流程。框架的 `And`、`Or` 子识别不继承节点级 `inverse`。`NotMatched` 用于必须在同一帧中排除某个条件的组合识别。
+
+例如，[签到确认](../../../assets/resource/pipeline/SceneManager/SceneLogin.json)使用 `RepeatUntilNotFoundAction` 轮询签到按钮、签到页面和 `InNetworkClear`。首击后若出现网络提示，后台的签到按钮可能仍能识别。此时外层 `next` 尚未接管。轮询识别到网络提示后，`InNetworkClear` 不成立，组件停止补点，交回父场景重新判断。
+
+`custom_recognition_param.node` 指定要排除的正向节点，禁止直接或间接引用自身。仅在同帧识别调用成功且未命中时成立。用作附加条件，点击位置取自其他正向子识别。
+
+### ExpressionRecognition
 
 `ExpressionRecognition` 实现位于 `agent/go-service/common/expressionrecognition`，用于计算由数字识别节点组成的布尔表达式。底层复用 `pkg/recogtarget`（And 解包）、`pkg/ocrnum`（OCR→整数）、`pkg/boolexpr`（占位符与求值），详见 [Go Service `pkg/` 公共包](./go-service-pkg.md)。
 
@@ -256,6 +332,29 @@ PC 上悬停滑动从画面中心移到当前识别框，等待 200 毫秒后点
 - 逻辑：`&&` `||` `!`
 - 分组：`(...)`
 
+示例：
+
+```json
+{
+    "recognition": {
+        "type": "Custom",
+        "param": {
+            "custom_recognition": "ExpressionRecognition",
+            "custom_recognition_param": {
+                "expression": "{CreditShoppingReserveCreditOCRInternal}<300",
+                "box_node": "CreditShoppingReserveCreditOCRInternal"
+            }
+        }
+    }
+}
+```
+
+再例如：
+
+- `{CurrentCredit}<300`
+- `{CurrentCredit}-{RefreshCost}<400`
+- `({NodeA}+{NodeB})>=100 && {NodeC}==1`
+
 注意事项：
 
 - 表达式结果必须是布尔值，否则识别失败。
@@ -263,6 +362,7 @@ PC 上悬停滑动从画面中心移到当前识别框，等待 200 毫秒后点
 - 对 `And` 节点，沿 `box_index` 最终选中的子识别结果当前需要包含可解析的 OCR 数值结果。
 - 表达式中的整数字面量，以及 OCR 换算后的数值，若超出当前平台 `int` 可表示范围，会自动钳制到 `int` 最大值或最小值（正溢出取最大值，负溢出取最小值），并输出警告日志；表达式会继续求值，而不是直接失败。
 - 该识别器只负责表达式求值，不负责业务语义本身，业务侧应在 Pipeline 中自行组织节点与阈值。
+- 若要对 **IMS 缓存物品数量**做同类布尔表达式，请用 IMS R1 `ItemQuantitySatisfied`（占位符为 `{物品ID}`，见 [IMS 文档](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/components/ims.md#r1itemquantitysatisfied)），不要对本识别器传入物品 ID。
 
 ### ListCompleteRecognition
 
@@ -284,6 +384,43 @@ PC 上悬停滑动从画面中心移到当前识别框，等待 200 毫秒后点
 5. 相似度低于阈值：重新截取并 `OverrideImage`，返回**未命中**（仍应继续滑动）。
 
 Pipeline 组织：把本识别放在滑动节点**之前**；命中走「到底」分支，未命中再落到滑动节点。滑动节点须配置 `post_wait_freezes`。
+
+示例文件：[`ListCompleteRecognition.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/ListCompleteRecognition.json)
+
+```json
+{
+    "ExampleScan": {
+        "next": [
+            "ExampleComplete",
+            "[JumpBack]ExampleScroll"
+        ]
+    },
+    "ExampleComplete": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "ListCompleteRecognition",
+                "custom_recognition_param": {
+                    "threshold": 0.9
+                },
+                "roi": [480, 160, 320, 400]
+            }
+        },
+        "action": "DoNothing",
+        "attach": {
+            "ready": false
+        },
+        "next": ["ExampleDone"]
+    },
+    "ExampleScroll": {
+        "recognition": "DirectHit",
+        "action": "Swipe",
+        "begin": [650, 470],
+        "end": [650, 150],
+        "post_wait_freezes": 200
+    }
+}
+```
 
 注意事项：
 
@@ -308,7 +445,34 @@ Pipeline 组织：把本识别放在滑动节点**之前**；命中走「到底�
 - `Box`：滑块的绝对 720p 区域 `[roi.x, roi.y + top, roi.width, length]`，可直接作为后续动作或识别的目标。
 - `Detail`：JSON 对象，其中 `top`、`bottom` 是相对 ROI 顶部的边界，`length = bottom - top + 1`。
 
+```json
+{
+    "top": 9,
+    "bottom": 31,
+    "length": 23
+}
+```
+
 检测算法由两个滚动条 Recognition 共享：对 ROI 每一行取最亮 3 个像素的 `min(R, G, B)` 均值，与 ROI 左右各 3px 背景的中位数比较，归一化增亮比例 `>= 0.45` 的行记为滑块行；填补最长 2 行的内部断点后，从长度至少 5px 的连续段中选择累计对比度最高的一段。
+
+```json
+{
+    "ExampleScrollbar": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "ScrollbarRecognition",
+                "roi": [
+                    1119,
+                    220,
+                    5,
+                    255
+                ]
+            }
+        }
+    }
+}
+```
 
 ### ScrollbarCompleteRecognition
 
@@ -329,6 +493,31 @@ Pipeline 组织：把本识别放在滑动节点**之前**；命中走「到底�
 4. 首次未找到有效连续白条时记录 `attach.scrollbar_missing = true` 并返回**未命中**，让 Pipeline 做一次确认滚动；连续第二次仍未找到时返回**命中**，将列表视为不可滚动。之后重新检测到有效滑块会清除缺失状态。
 
 Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动节点之前；命中走“已到边界”分支，未命中落到滚动节点。滚动节点必须配置 `post_wait_freezes`，保证下一次识别发生在画面静止后。
+
+```json
+{
+    "ExampleScrollbarComplete": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "ScrollbarCompleteRecognition",
+                "custom_recognition_param": {
+                    "position_tolerance": 2
+                },
+                "roi": [
+                    1119,
+                    220,
+                    5,
+                    255
+                ]
+            }
+        },
+        "attach": {
+            "ready": false
+        }
+    }
+}
+```
 
 注意事项：
 
@@ -356,6 +545,26 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 
 候选结构、点击目标、备注优先（多项 `expected` + `order_by: Expected`，或拆成两个消费节点 + 共享 `visited_node`），以及 OCR 文案如何收成 key，均由 Pipeline 配置。
 
+示例文件：[`ExpendableRecognition.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/ExpendableRecognition.json)
+
+```json
+{
+    "recognition": {
+        "type": "Custom",
+        "param": {
+            "custom_recognition": "ExpendableRecognition",
+            "custom_recognition_param": {
+                "candidate": "SomeCandidateAnd",
+                "key_regex": ".*?[)）]"
+            }
+        }
+    },
+    "attach": {
+        "visited": []
+    }
+}
+```
+
 注意事项：
 
 - 状态保存在 `visited_node`（默认当前 Custom 节点）的 `attach.visited`。
@@ -363,6 +572,70 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 - 发现到的 key OCR 上的 `expected` 会被整表覆盖为「基模板 + visited 黑名单」；基模板来自覆盖前节点（会剥掉上一轮注入的负向前缀）。
 - key OCR 必须是**命名节点引用**（`And.box_index` 不能指向内联 OCR）。
 - `key_regex` 只执行调用方声明的截取规则；通用模块不内置具体游戏文案。
+
+### ScheduleRecognition
+
+`ScheduleRecognition` 实现位于 `agent/go-service/common/schedule`，用于按星期几判断当前任务是否应继续执行（按游戏日计算，本地时间每天 04:00 前算作前一天）。它只返回识别是否命中，不在 Go 中直接运行子任务；后续流程应通过 Pipeline 的 `next` 组织。
+
+- 参数：无。
+- `attach` 字段（写在当前识别节点中，可以在任务配置中合并）：
+    - `monday: bool` — 周一是否执行。
+    - `tuesday: bool` — 周二是否执行。
+    - `wednesday: bool` — 周三是否执行。
+    - `thursday: bool` — 周四是否执行。
+    - `friday: bool` — 周五是否执行。
+    - `saturday: bool` — 周六是否执行。
+    - `sunday: bool` — 周日是否执行。
+
+省略某个工作日标志时，默认视为 `false`（当天不执行）。若当天不在调度范围内，该 Recognition 会通过 `maafocus` 输出本地化提示（`schedule.skip_today`）并返回未命中。
+
+### CountDownAction
+
+`CountDownAction` 实现位于 `agent/go-service/common/countdown`。等待一段时间，并在运行日志输出倒计时。
+
+剩余时间按总时长分档输出：总时长不超过 10 秒时只输出开始和结束；不超过 5 分钟时每 30 秒输出一次；超过 5 分钟时每 60 秒输出一次。
+
+参数：
+
+- `useOCRResult: bool`：可选，默认 `false`。是否使用当前节点的 OCR 识别结果作为等待时长。启用后忽略 `duration`，仍按 `duration_type` 解析 OCR 文本。
+- `duration: int | string`：`useOCRResult` 为 `false` 时必填。本次等待时长，具体格式和单位由 `duration_type` 决定，解析后的时长必须大于零且不超过 24 小时。
+- `duration_type: int`：可选，默认 `0`。等待时长的格式和单位：
+    - `0`：毫秒，使用整数，例如 `3000` 表示 3 秒。
+    - `1`：秒，使用整数，例如 `60` 表示 1 分钟。
+    - `2`：分钟，使用整数，例如 `20` 表示 20 分钟。
+    - `10`：Go duration 字符串，例如 `"1h20m30s"`。`h`、`m`、`s` 分别表示小时、分钟和秒，各部分可以省略，例如 `"20m"`、`"1h30s"`。
+    - `11`：`hh:mm:ss` 或 `mm:ss` 字符串，例如 `"01:20:30"`、`"20:30"`，支持中文冒号 `：`。
+- `duration_format_hms: string`：可选，默认 `countdown.format.hms`。剩余时间达到或超过 1 小时时使用的 i18n 键。
+- `duration_format_ms: string`：可选，默认 `countdown.format.ms`。剩余时间达到 1 分钟但不足 1 小时时使用的 i18n 键。
+- `duration_format_s: string`：可选，默认 `countdown.format.s`。剩余时间不足 1 分钟时使用的 i18n 键。
+    - `duration_format_s`中可以使用`{ss}`代表有前导0的秒数，`3`会被格式化为`03`；`{s}`则代表无前导0的秒数，`3`会原样输出。
+    - `duration_format_ms`中除了`{ss}`和`{s}`之外，还可以使用`{mm}`代表有前导0的分钟数，`{m}`代表无前导0的分钟数。
+    - `duration_format_hms`中除了`{mm}`、`{m}`、`{ss}`和`{s}`之外，还可以使用`{hh}`代表有前导0的小时数，`{h}`代表无前导0的小时数。
+- `step_message: string`：可选，默认 `countdown.message.step`。倒计时更新时输出的日志文案，填写 i18n 键。对应文案必须包含一个 `%s`，用于接收格式化后的剩余时间。
+- `done_message: string`：可选，默认 `countdown.message.done`。倒计时正常结束时输出的日志文案，填写 i18n 键。对应文案可以包含一个 `%s`，用于接收格式化后的本次等待时长。
+- `stop_message: string`：可选，默认 `countdown.message.stop`。倒计时因任务停止而提前结束时输出的日志文案，填写 i18n 键。
+- `complex_conf: object`：可选。复杂模式配置，用于设置累计等待时长上限和单次最大等待时长：
+    - `complex_mode: int`：可选，默认 `0`。`0` 表示关闭复杂模式；`1` 表示等待时长超过累计等待时长上限时直接跳过；`2` 表示等待时长超过累计等待时长上限时，按该上限等待。
+    - `long_duration_max: int | string`：可选。累计等待时长上限，按 `long_duration_type` 解析。复杂模式启用时必填，必须大于零且不超过 24 小时的值。
+    - `long_duration_type: int`：可选，默认 `0`。累计等待时长上限的格式和单位，取值与 `duration_type` 相同：`0` 为毫秒整数，`1` 为秒整数，`2` 为分钟整数，`10` 为 Go duration 字符串，`11` 为 `hh:mm:ss` 或 `mm:ss` 字符串。
+    - `long_duration_step_max: int`：可选，默认 `1200`。单次最大等待时长，单位为秒，即默认每次最多等待 20 分钟。
+    - `reset_start_time: bool`：可选，默认 `false`。复杂模式下，是否重新开始累计时间的计时，在预期的一批倒计时的第一次调用时，建议使用true，后续必须使用false。
+
+示例：
+
+```json
+{
+    "action": {
+        "type": "Custom",
+        "param": {
+            "custom_action": "CountDownAction",
+            "custom_action_param": {
+                "duration": 3000
+            }
+        }
+    }
+}
+```
 
 ### EveryNthHit
 
@@ -385,6 +658,8 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 
 注意：计数只随「评估」增长，节点被主循环反复轮询同样会消耗计数；只希望在真正走到该节点时计数，应把它放在明确的流程分支上。`key` 为空或 `custom_recognition_param` 不是合法 JSON 时记录 error 日志并返回未命中，不会 panic。
 
+示例文件：[`EveryNthHit.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/EveryNthHit.json)
+
 ### RunOnce
 
 `RunOnce` 实现位于 `agent/go-service/common/runonce`，用于「整个运行只做一次」的门控：以所在节点名为标识，本次运行中第一次被评估时命中，之后都不命中。
@@ -395,7 +670,7 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 
 行为：
 
-1. 记录保存在 go-service 进程内。跨任务是否重启取决于宿主，不能假定会清零。
+1. 记录保存在 go-service 进程内。上游 MXU 每次开始执行任务都会重新启动 agent，所以作用范围就是一次运行。E7M 的作用范围取决于宿主启动的 Agent 进程生命周期。
 2. 以节点名区分，不同节点互不影响。要单独定义成节点，在 `And` / `Or` 里按节点名引用；内联写法拿不到节点名，会记录 error 日志并返回未命中。
 3. 命中时以原生 `roi` 作为 `Box` 返回。
 4. 需要再做一次时，用 `RunOnceReset` 重置同一个节点名。
@@ -414,7 +689,36 @@ Pipeline 布局与 `ListCompleteRecognition` 相同：将本识别放在滚动�
 
 命中时以原生 `roi` 作为 `Box` 返回。参数缺失、非法 JSON 或枚举进程失败时记录 error 日志并返回未命中。
 
-### 文本队列及控制器
+## 小结
 
-- `TextInputInitAction` 将 `texts` 按标点、空白拆分成队列。`TextInputAction` 向已聚焦的输入框输入下一项，队列耗尽由 `TextInputExhaustedRecognition` 判断。调用方负责聚焦与提交。具体失败返回见 [textinput.go](../../../agent/go-service/common/textinput/textinput.go)。
-- `IsWin32FrontController` 只比较 `PI_CONTROLLER` 的名称，等于 `Win32-Front` 时返回 1×1 框。`WindowOcclusion` 检查窗口遮挡并可提示，非 Windows 桩不提供遮挡命中。当前 ADB 与手机原生控制器均不能当作 Win32 使用。
+写 Pipeline 时，内置的 `TemplateMatch` / `OCR` / `Click` / `Swipe` 能解决绝大多数需求。遇到它们搞不定的——比如要比较两个 OCR 数值、运行时动态调参数、批量跑子任务——再来查这篇，看有没有现成的 Custom 能用。
+
+| 场景 | 用什么 |
+| ----------------------------- | ----------------------------- |
+| 按顺序跑一组子任务 | `SubTask` |
+| 清零某节点的命中计数 | `ClearHitCount` |
+| 强制让 Action 失败 | `FalseAction` |
+| 截图后播报 Pipeline OCR | `FocusOCRAction` |
+| 重复动作直到节点出现 | `RepeatUntilFoundAction` |
+| 重复动作直到节点消失 | `RepeatUntilNotFoundAction` |
+| 主动停止当前任务 | `PostStop` |
+| 运行时改节点参数 | `PipelineOverride` |
+| 把关键词拼成正则写回 OCR 节点 | `AttachToExpectedRegexAction` |
+| 计算 OCR 数值表达式 | `ExpressionRecognition` |
+| 通过区域模板判断列表是否已到底 | `ListCompleteRecognition` |
+| 检测指定进程是否正在运行 | `ProcessRunningRecognition` |
+| 获取滚动条滑块的位置和长度 | `ScrollbarRecognition` |
+| 通过滚动条位置判断列表是否已到顶或到底 | `ScrollbarCompleteRecognition` |
+| 消费性点选（visited 排除） | `ExpendableRecognition` |
+| 按星期几门控后续节点 | `ScheduleRecognition` |
+| 在指定位置 Alt + 点击 | `AutoAltClickAction` |
+| 在指定位置 Ctrl + 点击 | `AutoCtrlClickAction` |
+| Alt + 滑动 | `AutoAltSwipeAction` |
+| 从画面中心悬停到识别框后再点击 | `AutoSwipeClickAction` |
+| 阻塞倒计时等待 | `CountDownAction` |
+| 每评估 N 次命中一次 | `EveryNthHit` |
+| 清零 EveryNthHit 的计数 | `EveryNthHitReset` |
+| 整个运行只命中一次 | `RunOnce` |
+| 重置 RunOnce，让它再命中一次 | `RunOnceReset` |
+
+所有 Custom 的 Go 代码实现在 `agent/go-service/` 下，Pipeline 作者不需要关心，照文档参数写 JSON 就行。

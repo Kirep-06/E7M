@@ -233,8 +233,7 @@ func ParseIntLiteral(raw string) (int, error) {
 		return value, nil
 	}
 
-	var numErr *strconv.NumError
-	if errors.As(err, &numErr) && numErr.Err == strconv.ErrRange {
+	if errors.Is(err, strconv.ErrRange) {
 		clamped := IntMax
 		if strings.HasPrefix(strings.TrimSpace(raw), "-") {
 			clamped = IntMin

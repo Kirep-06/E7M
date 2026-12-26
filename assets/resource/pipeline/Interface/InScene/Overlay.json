@@ -1,0 +1,322 @@
+{
+    "InStartupOverlay": {
+        "recognition": "Or",
+        "any_of": [
+            "InNetworkDiamond",
+            "InNetworkPrompt",
+            "InDateChange",
+            "InLoginSignIn",
+            "InStarterPack",
+            "InPatchDownload",
+            "InStartupNotice"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InNetworkDiamond": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateDiamondTop",
+            "__ScenePrivateDiamondBase"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDiamondTop": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            626,
+            305,
+            29,
+            25
+        ],
+        "template": "SceneManager/DiamondTop.png",
+        "threshold": 0.77,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDiamondBase": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            627,
+            388,
+            27,
+            24
+        ],
+        "template": "SceneManager/DiamondBase.png",
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InNetworkPrompt": {
+        "desc": "网络提示正文，仅作遮挡判断，含倒计时和返回初始界面",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateNetwork",
+            "__ScenePrivateInterrupted",
+            "__ScenePrivateVersion",
+            "__ScenePrivateReturnTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNetwork": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            513,
+            308,
+            254,
+            30
+        ],
+        "template": "SceneManager/Network.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateInterrupted": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            534,
+            308,
+            213,
+            30
+        ],
+        "template": "SceneManager/Interrupted.png",
+        "threshold": 0.85,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateVersion": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            472,
+            147,
+            337,
+            46
+        ],
+        "template": "SceneManager/Version.png",
+        "threshold": 0.87,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateReturnTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            522,
+            288,
+            236,
+            72
+        ],
+        "template": "SceneManager/ReturnTitle.png",
+        "threshold": 0.88,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSceneOverlay": {
+        "desc": "启动超时复核和场景导航共用的前景遮挡",
+        "recognition": "Or",
+        "any_of": [
+            "InStartupOverlay",
+            "InEventNotice",
+            "InBuffEffects",
+            "InFriendshipArrival"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSceneClear": {
+        "desc": "当前未识别到已知场景遮挡，须另行确认目标页面",
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "InSceneOverlay"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBuffEffects": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            180,
+            108,
+            128,
+            48
+        ],
+        "template": "SceneManager/BuffTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InFriendshipArrival": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            474,
+            90,
+            332,
+            56
+        ],
+        "template": "SceneManager/FriendshipTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InPatchDownload": {
+        "desc": "检测到新的补丁，要进行下载吗？仅匹配下载前的两行正文，不含变化的补丁大小。",
+        "recognition": "TemplateMatch",
+        "roi": [
+            520,
+            206,
+            240,
+            102
+        ],
+        "template": [
+            "SceneManager/PatchDownloadPrompt.png",
+            "SceneManager/PatchDownloadPromptCN.png"
+        ],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InNetworkClear": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "__ScenePrivateNetworkVisible"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateChangeTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            572,
+            194,
+            138,
+            46
+        ],
+        "template": "SceneManager/DateChangeTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateChangeMessage": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            533,
+            341,
+            215,
+            34
+        ],
+        "template": "SceneManager/DateChangeMessage.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateChangeClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            594,
+            462,
+            93,
+            34
+        ],
+        "template": "SceneManager/DateChangeClose.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InDateChange": {
+        "desc": "同帧核对“变更日期”“日期变更，将前往大厅。”和“点击关闭”，返回关闭文字位置",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateDateChangeTitle",
+            "__ScenePrivateDateChangeMessage",
+            "__ScenePrivateDateChangeClose"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InDateChangeClear": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "InDateChange"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InStartupNotice": {
+        "desc": "国服启动公告，核对右上角叉号和顶部固定栏目，返回叉号位置",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateStartupNoticeClose",
+            "__ScenePrivateStartupNoticeTabs"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateStartupNoticeClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1104,
+            42,
+            70,
+            70
+        ],
+        "template": "SceneManager/StartupNoticeClose.png",
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateStartupNoticeTabs": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            498,
+            52,
+            320,
+            82
+        ],
+        "template": "SceneManager/StartupNoticeTabs.png",
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSkippableTutorial": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1030,
+            0,
+            250,
+            105
+        ],
+        "template": "SceneManager/SkipTutorial.png",
+        "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

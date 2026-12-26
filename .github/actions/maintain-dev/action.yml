@@ -1,0 +1,90 @@
+name: Maintain E7M dev
+description: Inspect dev and propose one reviewed change per maintenance task
+inputs:
+  task:
+    description: images, maautils or schema
+    required: true
+  title:
+    description: PR and commit title
+    required: true
+  dry-run:
+    description: Check without publishing
+    required: true
+  client-id:
+    description: E7M GitHub App client ID
+    required: false
+  private-key:
+    description: E7M GitHub App private key
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v6
+      with:
+        ref: dev
+        path: source
+        persist-credentials: false
+
+    - uses: baptiste0928/cargo-install@v3
+      if: inputs.task == 'images'
+      with:
+        crate: oxipng
+        version: "10.2.1"
+    - uses: astral-sh/setup-uv@v10.3.0
+      if: inputs.task == 'images'
+    - uses: actions/cache@v5
+      if: inputs.task == 'images'
+      with:
+        path: .cache/optimized
+        key: png-v1-${{ hashFiles('.github/scripts/maintenance.py', 'source/assets/resource/image/**/*.png') }}
+        restore-keys: png-v1-
+
+    - name: Inspect dev with the triggering branch's maintenance code
+      id: inspect
+      shell: bash
+      working-directory: source
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TASK: ${{ inputs.task }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        args=("$TASK")
+        if [[ "$DRY_RUN" == false ]]; then args+=(--apply); fi
+        if [[ "$TASK" == images ]]; then
+          uv run --no-project --with pillow python ../.github/scripts/maintenance.py "${args[@]}" --cache ../.cache/optimized
+        else
+          python3 ../.github/scripts/maintenance.py "${args[@]}"
+        fi
+
+    - uses: actions/create-github-app-token@v3
+      id: app
+      if: inputs.dry-run == 'false' && steps.inspect.outputs.changed == 'true'
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        permission-contents: write
+        permission-pull-requests: write
+
+    - uses: peter-evans/create-pull-request@v7
+      if: inputs.dry-run == 'false' && steps.inspect.outputs.changed == 'true'
+      with:
+        path: source
+        token: ${{ steps.app.outputs.token }}
+        base: dev
+        branch: bot/maintain-${{ inputs.task }}
+        add-paths: ${{ steps.inspect.outputs.paths }}
+        title: ${{ inputs.title }}
+        commit-message: ${{ inputs.title }}
+        body: |
+          ## 原因与改动
+
+          ${{ steps.inspect.outputs.summary }}
+
+          ## 验证
+
+          [巡检记录](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})。请复核差异和本 PR 的 CI 结果，未做实机验收。
+
+          ## 合并前核对
+
+          - [ ] 确认改动范围、版本兼容性和检查结果，人工合入 dev。

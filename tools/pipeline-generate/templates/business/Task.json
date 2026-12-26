@@ -1,0 +1,11 @@
+{
+    "task": [
+        {
+            "name": "MailboxExample",
+            "label": "$task.MailboxExample.label",
+            "entry": "MailboxExampleStart",
+            "default_check": false,
+            "controller": ["ADB"]
+        }
+    ]
+}

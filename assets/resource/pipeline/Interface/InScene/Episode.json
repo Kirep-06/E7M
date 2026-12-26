@@ -1,0 +1,62 @@
+{
+    "InEpisode": {
+        "recognition": "And",
+        "all_of": [
+            "InEpisodeChapter",
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "EpisodePrepareMenu",
+                    "EpisodeWatchMenu"
+                ]
+            },
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InSkippableTutorial"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InEpisodeChapter": {
+        "recognition": "OCR",
+        "roi": [
+            51,
+            96,
+            240,
+            29
+        ],
+        "expected": [
+            "^第[1-9][0-9]*章.*$"
+        ],
+        "only_rec": true,
+        "threshold": 0.9
+    },
+    "EpisodePrepareMenu": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1215,
+            32,
+            45,
+            19
+        ],
+        "template": "EpisodePush/PrepareMenu.png",
+        "threshold": 0.92
+    },
+    "EpisodeWatchMenu": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1215,
+            32,
+            45,
+            19
+        ],
+        "template": "EpisodePush/WatchMenu.png",
+        "threshold": 0.92
+    }
+}

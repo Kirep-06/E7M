@@ -1,0 +1,110 @@
+{
+    "configs": {
+        "name": "铁匠铺入口与弹窗",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Forge"
+    },
+    "cases": [
+        {
+            "image": "Lobby.png",
+            "hits": [
+                "__ScenePrivateOpenForge",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Full.png",
+            "hits": [
+                "InForge",
+                "ForgeReady",
+                "__ForgeOpenFull",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Storage.png",
+            "hits": [
+                "ForgeBox",
+                "ForgeBoxCloseable",
+                "__ForgeSell",
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneTouchToClose",
+                    "box": [
+                        582,
+                        680,
+                        110,
+                        24
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Notice.png",
+            "hits": [
+                {
+                    "node": "ForgeCloseLevel",
+                    "box": [
+                        583,
+                        682,
+                        108,
+                        21
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneTouchToClose",
+                    "box": [
+                        583,
+                        682,
+                        108,
+                        21
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Skills.png",
+            "hits": [
+                "ForgePanel",
+                "ForgePanelCloseable",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Locked.png",
+            "hits": [
+                "ForgePanel",
+                "ForgePanelCloseable",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Conditions.png",
+            "hits": [
+                "ForgeChallengePanel",
+                "ForgeGateCloseable",
+                {
+                    "node": "__ForgeLeaveGate",
+                    "box": [
+                        585,
+                        682,
+                        105,
+                        21
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneTouchToClose",
+                    "box": [
+                        585,
+                        682,
+                        105,
+                        21
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -3,11 +3,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/fsutil"
 	"golang.org/x/sys/windows"
 )
 
@@ -25,8 +26,7 @@ func redirectStderr() error {
 		return fmt.Errorf("open stderr log: %w", err)
 	}
 	if err := windows.SetStdHandle(windows.STD_ERROR_HANDLE, windows.Handle(stderrFile.Fd())); err != nil {
-		stderrFile.Close()
-		return fmt.Errorf("set stderr handle: %w", err)
+		return errors.Join(fmt.Errorf("set stderr handle: %w", err), stderrFile.Close())
 	}
 	os.Stderr = stderrFile
 	return nil

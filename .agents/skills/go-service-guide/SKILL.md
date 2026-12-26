@@ -1,13 +1,13 @@
 ---
 name: go-service-guide
-description: MaaEnd go-service 编写指南。为 agent/go-service/ 下的 Go 代码提供架构、注册、命名、日志、注释等编码规范和模式参考。在编写、修改或审查 Go 自定义识别器、动作、EventSink，或需要了解 go-service 项目结构与 MaaFramework Go 集成方式时使用。
+description: E7M go-service 编写指南。为 agent/go-service/ 下的 Go 代码提供架构、注册、命名、日志、注释等编码规范和模式参考。在编写、修改或审查 Go 自定义识别器、动作、EventSink，或需要了解 go-service 项目结构与 MaaFramework Go 集成方式时使用。
 ---
 
-# MaaEnd Go Service 编写指南
+# E7M Go Service 编写指南
 
 ## 架构定位
 
-Go Service 仅处理 Pipeline 无法覆盖的复杂逻辑（图像算法、状态机、外部数据等）。禁止在 Go 中编写大规模业务流程——流程控制由 Pipeline JSON 负责。
+Go Service 仅处理 Pipeline 无法覆盖的复杂逻辑（图像算法、外部数据等）。流程控制由 Pipeline JSON 负责，禁止在 Go 中编写大规模业务流程。涉及流程或状态归属变更时，按[设计审批与独立审计](../../../docs/zh_cn/developers/coding-standards.md#设计审批与独立审计)核对组件内外的重复输入、上下文和失败返回，不得擅加状态机。
 
 所有坐标与图像以 **720p (1280×720)** 为基准。
 
@@ -23,7 +23,7 @@ agent/go-service/
 │                               # i18n / maafocus / resource / control / …
 ├── common/                     # 通用 Custom 组件（subtask、clearhitcount 等）
 ├── taskersink/                 # TaskerEventSink / ContextEventSink 实现
-└── <business>/                 # 业务子包（上游示例 resell、essencefilter、autofight）
+└── <business>/                 # 上游业务示例（resell、essencefilter、autofight 等）
     ├── register.go             # Register() —— 本包所有组件注册
     └── *.go                    # 按职责拆分的实现文件
 ```
@@ -32,7 +32,7 @@ agent/go-service/
 
 ### 子包 Register()
 
-countdown 沿用 `registry.go`。新注册子包必须有 `register.go`，只暴露一个 `Register()` 函数，在其中完成本包所有组件注册。
+countdown 沿用 `registry.go`，其他注册子包必须有 `register.go`，只暴露一个 `Register()` 函数，在其中完成本包所有组件注册。
 
 ```go
 package mypkg

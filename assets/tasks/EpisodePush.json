@@ -1,0 +1,65 @@
+{
+    "task": [
+        {
+            "name": "EpisodePush",
+            "label": "$task.EpisodePush.label",
+            "entry": "EpisodePushStart",
+            "default_check": false,
+            "controller": [
+                "ADB"
+            ],
+            "option": [
+                "EpisodeAdvance"
+            ]
+        }
+    ],
+    "option": {
+        "EpisodeAdvance": {
+            "type": "switch",
+            "label": "$option.EpisodeAdvance.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "EpisodePreview": {
+                            "enabled": false
+                        },
+                        "EpisodeReadStory": {
+                            "enabled": true
+                        },
+                        "EpisodePrepare": {
+                            "enabled": true
+                        },
+                        "SceneSkipTutorial": {
+                            "enabled": true
+                        },
+                        "EpisodeTutorialStop": {
+                            "enabled": false
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "EpisodePreview": {
+                            "enabled": true
+                        },
+                        "EpisodeReadStory": {
+                            "enabled": false
+                        },
+                        "EpisodePrepare": {
+                            "enabled": false
+                        },
+                        "SceneSkipTutorial": {
+                            "enabled": false
+                        },
+                        "EpisodeTutorialStop": {
+                            "enabled": true
+                        }
+                    }
+                }
+            ],
+            "default_case": "No"
+        }
+    }
+}

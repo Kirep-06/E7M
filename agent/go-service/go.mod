@@ -1,4 +1,4 @@
-module e7m-next/agent/go-service
+module e7m/agent/go-service
 
 go 1.25.6
 

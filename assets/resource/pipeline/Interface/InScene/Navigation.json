@@ -1,0 +1,68 @@
+{
+    "InMailbox": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateMailboxTitle",
+            "__ScenePrivateMailboxCapacity",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxCapacity": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            800,
+            651,
+            164,
+            37
+        ],
+        "template": "SceneManager/MailboxCapacity.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSecretShop": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateSecretShopTitle",
+            "__ScenePrivateSecretShopCoin",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSecretShopTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            64,
+            16,
+            103,
+            34
+        ],
+        "template": "SceneManager/SecretShopTitle.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSecretShopCoin": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1063,
+            72,
+            49,
+            642
+        ],
+        "template": "SceneManager/SecretShopCoin.png",
+        "threshold": 0.84,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

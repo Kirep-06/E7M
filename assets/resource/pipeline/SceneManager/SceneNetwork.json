@@ -1,0 +1,276 @@
+{
+    "__ScenePrivateNetworkVisible": {
+        "recognition": "Or",
+        "any_of": [
+            "InNetworkDiamond",
+            "InNetworkPrompt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDiamond": {
+        "recognition": "And",
+        "all_of": [
+            "InNetworkDiamond"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateDiamondGone"
+        ]
+    },
+    "__ScenePrivateDiamondGone": {
+        "recognition": "And",
+        "all_of": [
+            "InNetworkDiamond"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNetworkWait": {
+        "desc": "倒计时或按钮未就绪时只观察，条件改变后交回上层重新截图",
+        "recognition": "And",
+        "all_of": [
+            "InNetworkPrompt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateNetworkReady",
+            "__ScenePrivatePromptGone"
+        ]
+    },
+    "__ScenePrivateNetworkReady": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateRetry",
+            "__ScenePrivateDisconnectClose"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivatePromptGone": {
+        "recognition": "And",
+        "all_of": [
+            "InNetworkPrompt"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateRetry": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateRegularRetry",
+            "__ScenePrivateVersionRetry"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateRetryGone"
+        ]
+    },
+    "__ScenePrivateRetryGone": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateRetry"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateRegularRetry": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateRetryButton",
+            "__ScenePrivateRegularMessage",
+            "__ScenePrivateRegularClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateRegularMessage": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateNetwork",
+            "__ScenePrivateInterrupted"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateRetryButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            594,
+            429,
+            92,
+            30
+        ],
+        "template": "SceneManager/Retry.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateRegularClear": {
+        "desc": "倒计时区域须全部为蓝色底板，数字与重试文字可同时出现",
+        "recognition": "ColorMatch",
+        "roi": [
+            625,
+            340,
+            31,
+            24
+        ],
+        "method": 40,
+        "lower": [
+            100,
+            0,
+            0
+        ],
+        "upper": [
+            115,
+            255,
+            255
+        ],
+        "count": 744,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateVersionRetry": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateVersionRetryButton",
+            "__ScenePrivateVersion",
+            "__ScenePrivateVersionClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateVersionRetryButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            594,
+            524,
+            92,
+            30
+        ],
+        "template": "SceneManager/VersionRetry.png",
+        "threshold": 0.85,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateVersionClear": {
+        "desc": "倒计时区域须全部为蓝色底板，数字与重试文字可同时出现",
+        "recognition": "ColorMatch",
+        "roi": [
+            625,
+            505,
+            31,
+            24
+        ],
+        "method": 40,
+        "lower": [
+            100,
+            0,
+            0
+        ],
+        "upper": [
+            115,
+            255,
+            255
+        ],
+        "count": 744,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDisconnectClose": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateDisconnectButton",
+            "__ScenePrivateDisconnectMessage",
+            "__ScenePrivateDisconnectClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "__ScenePrivateDisconnectGone"
+        ]
+    },
+    "__ScenePrivateDisconnectClear": {
+        "desc": "返回初始界面的正文延伸到数字区，正文亮度最高 180，倒计时数字峰值至少 248",
+        "recognition": "ColorMatch",
+        "roi": [
+            625,
+            340,
+            31,
+            24
+        ],
+        "method": 40,
+        "lower": [
+            0,
+            0,
+            0
+        ],
+        "upper": [
+            180,
+            255,
+            200
+        ],
+        "count": 744,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDisconnectMessage": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateInterrupted",
+            "__ScenePrivateReturnTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDisconnectButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            590,
+            426,
+            100,
+            37
+        ],
+        "template": "SceneManager/DisconnectClose.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDisconnectGone": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateDisconnectClose"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

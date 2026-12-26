@@ -1,0 +1,539 @@
+{
+    "configs": {
+        "name": "启动与大厅前景",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Title.png",
+            "hits": [
+                "OpenGameTitle",
+                {
+                    "node": "EnterGame",
+                    "box": [
+                        582,
+                        585,
+                        116,
+                        22
+                    ]
+                },
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "TitleMotion.png",
+            "hits": [
+                "OpenGameTitle",
+                {
+                    "node": "EnterGame",
+                    "box": [
+                        582,
+                        585,
+                        116,
+                        22
+                    ]
+                },
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "TitleSky.png",
+            "hits": [
+                "OpenGameTitle",
+                {
+                    "node": "EnterGame",
+                    "box": [
+                        582,
+                        585,
+                        116,
+                        22
+                    ]
+                },
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "TitleLoading.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "TitleFade.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Startup.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Black.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "LoginError.png",
+            "hits": [
+                {
+                    "node": "InLogin",
+                    "box": [
+                        615,
+                        581,
+                        50,
+                        26
+                    ]
+                },
+                "OpenGameLoginRequired",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Login.png",
+            "hits": [
+                {
+                    "node": "InLogin",
+                    "box": [
+                        615,
+                        581,
+                        50,
+                        26
+                    ]
+                },
+                "OpenGameLoginRequired",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "HomeEarly.png",
+            "hits": [
+                "InHomeEpisode",
+                "OpenGameWaiting",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "HomePartial.png",
+            "hits": [
+                "InHomeEpisode",
+                "OpenGameWaiting",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Home.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        963,
+                        628,
+                        40,
+                        37
+                    ]
+                },
+                "__ScenePrivateHomeHero",
+                "InHomeEpisode",
+                "OpenGameInGame",
+                "OpenGameWaiting",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "HomeLowRank.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        963,
+                        628,
+                        40,
+                        37
+                    ]
+                },
+                "__ScenePrivateHomeHero",
+                "InHomeEpisode",
+                "OpenGameInGame",
+                "OpenGameWaiting",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "HomeLight.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        963,
+                        628,
+                        40,
+                        37
+                    ]
+                },
+                "__ScenePrivateHomeHero",
+                "InHomeEpisode",
+                "OpenGameInGame",
+                "OpenGameWaiting",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "HomeTavern.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        963,
+                        628,
+                        40,
+                        37
+                    ]
+                },
+                "__ScenePrivateHomeHero",
+                "InHomeEpisode",
+                "OpenGameInGame",
+                "OpenGameWaiting",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "View.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Menu.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "NoticeLoading.png",
+            "hits": [
+                {
+                    "node": "InEventNotice",
+                    "box": [
+                        1211,
+                        51,
+                        41,
+                        41
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Notice.png",
+            "hits": [
+                {
+                    "node": "InEventNotice",
+                    "box": [
+                        1211,
+                        51,
+                        41,
+                        41
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "NoticeTraditional.png",
+            "hits": [
+                {
+                    "node": "InEventNotice",
+                    "box": [
+                        1211,
+                        51,
+                        41,
+                        41
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Novice.png",
+            "hits": [
+                {
+                    "node": "InLoginSignIn",
+                    "box": [
+                        109,
+                        45,
+                        278,
+                        38
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "NoviceLevelLocked.png",
+            "hits": [
+                {
+                    "node": "InLoginSignIn",
+                    "box": [
+                        109,
+                        45,
+                        278,
+                        38
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Meru.png",
+            "hits": [
+                {
+                    "node": "InLoginSignIn",
+                    "box": [
+                        245,
+                        50,
+                        407,
+                        37
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Pack.png",
+            "hits": [
+                {
+                    "node": "InStarterPack",
+                    "box": [
+                        176,
+                        164,
+                        273,
+                        89
+                    ]
+                },
+                "InHomeEpisode",
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                {
+                    "node": "InNetworkDiamond",
+                    "box": [
+                        629,
+                        308,
+                        23,
+                        19
+                    ]
+                },
+                "__ScenePrivateHomeHero",
+                "InHomeEpisode",
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "DiamondMotion.png",
+            "hits": [
+                {
+                    "node": "InNetworkDiamond",
+                    "box": [
+                        629,
+                        308,
+                        23,
+                        19
+                    ]
+                },
+                "__ScenePrivateHomeHero",
+                "InHomeEpisode",
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Retry.png",
+            "hits": [
+                {
+                    "node": "InNetworkPrompt",
+                    "box": [
+                        516,
+                        311,
+                        248,
+                        24
+                    ]
+                },
+                "__ScenePrivateHomeHero",
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Countdown.png",
+            "hits": [
+                {
+                    "node": "InNetworkPrompt",
+                    "box": [
+                        516,
+                        311,
+                        248,
+                        24
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "VersionCountdown.png",
+            "hits": [
+                {
+                    "node": "InNetworkPrompt",
+                    "box": [
+                        475,
+                        150,
+                        331,
+                        40
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "VersionRetry.png",
+            "hits": [
+                {
+                    "node": "InNetworkPrompt",
+                    "box": [
+                        475,
+                        150,
+                        331,
+                        40
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "Interrupted.png",
+            "hits": [
+                {
+                    "node": "InNetworkPrompt",
+                    "box": [
+                        537,
+                        311,
+                        207,
+                        24
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "InterruptedRetry.png",
+            "hits": [
+                {
+                    "node": "InNetworkPrompt",
+                    "box": [
+                        537,
+                        311,
+                        207,
+                        24
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "BuffEffects.png",
+            "hits": [
+                "InHomeEpisode",
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "FriendshipArrival.png",
+            "hits": [
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "ReturnTitle.png",
+            "hits": [
+                {
+                    "node": "InNetworkPrompt",
+                    "box": [
+                        540,
+                        299,
+                        200,
+                        48
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "PatchDownload.png",
+            "hits": [
+                {
+                    "node": "InPatchDownload",
+                    "box": [
+                        540,
+                        226,
+                        200,
+                        62
+                    ]
+                },
+                {
+                    "node": "OpenGamePatchDownload",
+                    "box": [
+                        747,
+                        530,
+                        51,
+                        30
+                    ]
+                },
+                "OpenGameWaiting",
+                "OpenGameBlocked",
+                "InDateChangeClear"
+            ]
+        }
+    ]
+}

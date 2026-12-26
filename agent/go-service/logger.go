@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/fsutil"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 )

@@ -1,0 +1,15 @@
+{
+    "configs": {
+        "name": "EP 章节和教学页面禁止唤醒点击",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "EpisodePush"
+    },
+    "cases": [
+        {"image": "Story.png", "hits": ["__ScenePrivateHomeTryWakeKnown"]},
+        {"image": "Cleared.png", "hits": ["__ScenePrivateHomeTryWakeKnown"]},
+        {"image": "Locked.png", "hits": ["__ScenePrivateHomeTryWakeKnown"]},
+        {"image": "Fight.png", "hits": ["__ScenePrivateHomeTryWakeKnown"]},
+        {"image": "Tutorial.png", "hits": ["__ScenePrivateHomeTryWakeKnown"]}
+    ]
+}

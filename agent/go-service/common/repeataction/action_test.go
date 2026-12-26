@@ -1,0 +1,78 @@
+package repeataction
+
+import (
+	"errors"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	maa "github.com/MaaXYZ/maa-framework-go/v4"
+)
+
+func TestCheckTargets(t *testing.T) {
+	recognize := func(node string) (*maa.RecognitionDetail, error) {
+		switch node {
+		case "error":
+			return nil, errors.New("recognition failed")
+		case "nil":
+			return nil, nil
+		}
+		return &maa.RecognitionDetail{Hit: node == "hit"}, nil
+	}
+	for _, tc := range []struct {
+		found bool
+		nodes []string
+		want  observation
+	}{
+		{false, []string{"miss"}, satisfied},
+		{false, []string{"hit"}, unsatisfied},
+		{false, []string{"error"}, unknown},
+		{false, []string{"nil"}, unknown},
+		{true, []string{"error", "hit"}, satisfied},
+		{true, []string{"miss", "error"}, unknown},
+		{true, []string{"nil", "miss"}, unknown},
+		{true, []string{"miss", "miss"}, unsatisfied},
+	} {
+		if got := checkTargets(tc.nodes, tc.found, recognize); got != tc.want {
+			t.Errorf("found=%v nodes=%v: got %d, want %d", tc.found, tc.nodes, got, tc.want)
+		}
+	}
+}
+
+func TestRepeatWindows(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		frames          []observation
+		failedAction    bool
+		want            bool
+		attempts, polls int
+	}{
+		{"no frames", []observation{unknown}, false, false, 1, 6},
+		{"last frame lost", []observation{unsatisfied, unknown}, false, false, 1, 6},
+		{"new window needs new evidence", []observation{unknown, unknown, unknown, unknown, unknown, unsatisfied, unknown}, false, false, 2, 12},
+		{"last poll success", []observation{unknown, unknown, unknown, unknown, unknown, satisfied}, false, true, 1, 6},
+		{"normal exhaustion", []observation{unsatisfied}, false, false, 3, 18},
+		{"recovers in window", []observation{unknown, satisfied}, false, true, 1, 2},
+		{"failed action but target reached", []observation{satisfied}, true, true, 1, 1},
+		{"failed action and no evidence", []observation{unknown}, true, false, 1, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				attempts, polls := 0, 0
+				act := func() (*maa.ActionDetail, error) {
+					attempts++
+					return &maa.ActionDetail{Success: !tc.failedAction}, nil
+				}
+				observe := func() observation {
+					polls++
+					return tc.frames[min(polls, len(tc.frames))-1]
+				}
+				start := time.Now()
+				got := repeat("test", defaultRepeatCount, defaultIntervalMs*time.Millisecond, func() bool { return false }, act, observe)
+				if got != tc.want || attempts != tc.attempts || polls != tc.polls || time.Since(start) != time.Duration(tc.polls)*500*time.Millisecond {
+					t.Fatalf("result=%v attempts=%d polls=%d elapsed=%s", got, attempts, polls, time.Since(start))
+				}
+			})
+		})
+	}
+}

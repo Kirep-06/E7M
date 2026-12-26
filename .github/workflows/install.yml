@@ -4,31 +4,11 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches:
-      - "dev"
-      - "main"
-    paths:
-      - ".github/workflows/install.yml"
-      - "assets/**"
-      - "agent/**"
-      - "pyproject.toml"
-      - "tools/**"
-
-  pull_request:
-    branches:
-      - "**"
-    paths:
-      - ".github/workflows/install.yml"
-      - "assets/**"
-      - "agent/**"
-      - "pyproject.toml"
-      - "tools/**"
-
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: install-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -42,18 +22,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Start resource monitor
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs start
+
+      - name: Initialize Windows build dependencies
+        run: git submodule update --init --depth 1 assets/resource/model agent/cpp-algo/MaaUtils
+
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
           cache-python: true
-
-      - name: Checkout MaaUtils
-        uses: actions/checkout@v6
-        with:
-          repository: MaaXYZ/MaaUtils
-          ref: a069aac39078e4d0312bfcffc55060ddf384fd74
-          path: agent/cpp-algo/MaaUtils
-          persist-credentials: false
 
       - name: Setup Windows 10 SDK
         uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5
@@ -92,35 +71,85 @@ jobs:
           extract: true
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Select scene test tasks for this build
+        run: node tools/pipeline-generate/scene-tests.mjs --ci
+
       - name: Install resources and both agents
-        run: uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64
-
-      - name: Download MFAAvalonia
-        uses: robinraju/release-downloader@v1
-        with:
-          repository: MaaXYZ/MFAAvalonia
-          fileName: "MFAAvalonia-v2.16.6-win-x64.zip"
-          tag: v2.16.6
-          out-file-path: "mfa"
-          extract: true
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Assemble MFAAvalonia and matching agent runtimes
         shell: pwsh
         run: |
-          $hostExe = @(Get-ChildItem mfa -Recurse -File -Filter MFAAvalonia.exe)
-          if ($hostExe.Count -ne 1) { throw "Expected one MFAAvalonia.exe" }
-          Get-ChildItem -LiteralPath $hostExe[0].Directory.FullName -Force |
-            Where-Object { $_.Extension -ne '.zip' } |
-            Copy-Item -Destination install -Recurse -Force
-          $native = 'install/runtimes/win-x64/native'
-          Move-Item -LiteralPath $native -Destination original-native
-          Copy-Item -LiteralPath deps/bin -Destination $native -Recurse
+          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
+          uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
+
+      - name: Prepare agent runtimes for tests and packaging
+        shell: pwsh
+        run: |
           Copy-Item deps/bin/* install/maafw -Recurse -Force
           foreach ($dll in 'MaaAgentServer.dll','MaaUtils.dll','opencv_world4_maa.dll') {
             Copy-Item -LiteralPath "deps/bin/$dll" -Destination install/agent -Force
           }
-          foreach ($file in 'MFAAvalonia.exe','interface.json','agent/go-service.exe','agent/cpp-algo.exe','maafw/MaaFramework.dll','runtimes/win-x64/native/MaaFramework.dll') {
+
+      # PR 和分支推送由 test.yml 独立验证。保留发版和手动构建的 Windows 测试。
+      - uses: pnpm/action-setup@v6
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+
+      - uses: actions/setup-node@v6
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Run node recognition tests
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - name: Checkout MFAAvalonia v2.16.6
+        uses: actions/checkout@v6
+        with:
+          repository: MaaXYZ/MFAAvalonia
+          ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a
+          path: mfa
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Prepare E7M Windows host
+        run: python tools/prepare_windows_host.py mfa
+
+      - name: Archive corresponding Windows host source
+        if: github.ref_type == 'tag'
+        run: tar --exclude=.git -czf windows-host.tar.gz -C mfa .
+
+      - uses: actions/upload-artifact@v6
+        if: github.ref_type == 'tag'
+        with:
+          name: E7M-source-windows
+          path: windows-host.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build MFAAvalonia with E7M updates
+        working-directory: mfa
+        run: dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-x64
+
+      - name: Assemble MFAAvalonia and matching host runtime
+        shell: pwsh
+        run: |
+          Get-ChildItem -LiteralPath mfa/bin/AnyCPU/Release/win-x64/publish -Force |
+            Where-Object { $_.Extension -ne '.zip' } |
+            Copy-Item -Destination install -Recurse -Force
+          Rename-Item -LiteralPath install/MFAAvalonia.exe -NewName E7M.exe
+          # Older MFA clients look for the new launcher beside MFAAvalonia.dll.
+          $otherLaunchers = Get-ChildItem install -File -Filter *.exe |
+            Where-Object { $_.Name -notin 'E7M.exe','MFAUpdater.exe','createdump.exe' }
+          if ($otherLaunchers) { throw "Ambiguous update entry: $otherLaunchers" }
+          $native = 'install/runtimes/win-x64/native'
+          Move-Item -LiteralPath $native -Destination original-native
+          Copy-Item -LiteralPath deps/bin -Destination $native -Recurse
+          foreach ($file in 'E7M.exe','MFAAvalonia.dll','MFAAvalonia.runtimeconfig.json','interface.json','agent/go-service.exe','agent/cpp-algo.exe','maafw/MaaFramework.dll','runtimes/win-x64/native/MaaFramework.dll') {
             if (!(Test-Path -LiteralPath "install/$file" -PathType Leaf)) { throw "Missing $file" }
           }
 
@@ -130,3 +159,8 @@ jobs:
           path: install/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Summarize runner resources
+        if: always()
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs summary "Windows x64"

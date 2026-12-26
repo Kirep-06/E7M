@@ -1,0 +1,48 @@
+{
+    "SceneEnterForge": {
+        "desc": "仅从大厅铁砧或铁匠铺进入，缺少活动入口时不点击其他菜单",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "[JumpBack]ForgeCloseLevel",
+            "InForge",
+            "__ScenePrivateOpenForge"
+        ]
+    },
+    "ForgeCloseLevel": {
+        "recognition": "And",
+        "all_of": [
+            "InForgeLevel",
+            "InTouchCloseReady"
+        ],
+        "box_index": 1,
+        "pre_wait_freezes": {
+            "time": 300,
+            "target": [
+                280,
+                202,
+                725,
+                340
+            ]
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "ForgeCloseLevel"
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    }
+}

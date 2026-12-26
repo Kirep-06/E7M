@@ -1,0 +1,131 @@
+package episode
+
+import (
+	"image"
+	"sync"
+
+	maa "github.com/MaaXYZ/maa-framework-go/v4"
+	"github.com/rs/zerolog/log"
+)
+
+type storyObservation struct {
+	previous *image.RGBA
+	changes  int
+}
+
+type storyMotion struct {
+	mu           sync.Mutex
+	observations map[int64]storyObservation
+}
+
+var (
+	_ maa.CustomRecognitionRunner = &storyMotion{}
+	_ maa.ContextEventSink        = &storyMotion{}
+	_ maa.TaskerEventSink         = &storyMotion{}
+)
+
+// Story motion follows Bria 02ac0f2ac app/flows/story_fallback.py.
+// Compare RGB only. MaaFramework adds an opaque alpha channel on decode.
+func changed(a, b *image.RGBA) bool {
+	if a.Rect != b.Rect || a.Rect.Empty() {
+		return false
+	}
+	const meanThreshold = 2
+	width, height := a.Rect.Dx(), a.Rect.Dy()
+	threshold := meanThreshold * 3 * width * height
+	sum := 0
+	for y := 0; y < height; y++ {
+		left, right := a.Pix[y*a.Stride:], b.Pix[y*b.Stride:]
+		for x := 0; x < width*4; x += 4 {
+			for channel := range 3 {
+				d := int(left[x+channel]) - int(right[x+channel])
+				if d < 0 {
+					d = -d
+				}
+				sum += d
+			}
+		}
+		if sum >= threshold {
+			return true
+		}
+	}
+	return false
+}
+
+// Like Bria 02ac0f2ac, compare each unknown frame with the previous round's
+// frame. A still frame resets the count and becomes the new baseline.
+func (s *storyMotion) observe(taskID int64, frame *image.RGBA) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	observation := s.observations[taskID]
+	if observation.previous != nil && changed(observation.previous, frame) {
+		observation.changes++
+	} else {
+		observation.changes = 0
+	}
+	if observation.changes == 3 {
+		delete(s.observations, taskID)
+		return true
+	}
+	// The Go binding gives the recognizer an owned copy of the image.
+	observation.previous = frame
+	s.observations[taskID] = observation
+	return false
+}
+
+func (s *storyMotion) reset(taskID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.observations, taskID)
+}
+
+func (s *storyMotion) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	if ctx == nil || arg == nil || arg.TaskID <= 0 {
+		return nil, false
+	}
+	frame, ok := arg.Img.(*image.RGBA)
+	if !ok || frame == nil || frame.Rect.Empty() {
+		s.reset(arg.TaskID)
+		return nil, false
+	}
+	task := ctx.GetTasker()
+	if task == nil || task.Stopping() {
+		s.reset(arg.TaskID)
+		return nil, false
+	}
+	detail, err := ctx.RunRecognition("EpisodeMotionExcluded", frame)
+	if err != nil || detail == nil {
+		log.Warn().Err(err).Str("component", "EpisodeStoryMotion").Msg("failed to check story exclusions")
+		s.reset(arg.TaskID)
+		return nil, false
+	}
+	if detail.Hit || task.Stopping() {
+		s.reset(arg.TaskID)
+		return nil, false
+	}
+	if !s.observe(arg.TaskID, frame) {
+		return nil, false
+	}
+	return &maa.CustomRecognitionResult{Box: arg.Roi}, true
+}
+
+// A normal match can bypass the motion recognizer entirely. Keep the sample
+// only across ordinary candidate misses, not a selection or cancellation.
+func (s *storyMotion) OnNodeNextList(_ *maa.Context, status maa.EventStatus, detail maa.NodeNextListDetail) {
+	if status == maa.EventStatusSucceeded || status == maa.EventStatusCancelled ||
+		(status == maa.EventStatusFailed && detail.Reason != "no_candidate_selected") {
+		s.reset(detail.TaskID)
+	}
+}
+
+func (s *storyMotion) OnTaskerTask(_ *maa.Tasker, _ maa.EventStatus, detail maa.TaskerTaskDetail) {
+	s.reset(detail.TaskID)
+}
+
+func (*storyMotion) OnNodePipelineNode(*maa.Context, maa.EventStatus, maa.NodePipelineNodeDetail) {}
+func (*storyMotion) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecognitionNodeDetail) {
+}
+func (*storyMotion) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail) {}
+func (*storyMotion) OnNodeRecognition(*maa.Context, maa.EventStatus, maa.NodeRecognitionDetail) {
+}
+func (*storyMotion) OnNodeAction(*maa.Context, maa.EventStatus, maa.NodeActionDetail) {}

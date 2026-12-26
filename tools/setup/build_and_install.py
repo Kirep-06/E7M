@@ -142,7 +142,14 @@ def copy_directory(src: Path, dst: Path) -> bool:
     """复制目录（替换）"""
     if dst.exists():
         remove_directory_or_link(dst)
-    shutil.copytree(src, dst)
+
+    # MaaEnd-AI 同时包含其他游戏的地图与检测模型。保留 OCR、来源与许可证。
+    def ignore_models(directory: str, names: list[str]) -> set[str]:
+        if Path(directory) == src / "model" and src.name == "resource":
+            return set(names) - {"ocr", "LICENSE", "README.md"}
+        return set()
+
+    shutil.copytree(src, dst, ignore=ignore_models)
     return True
 
 
@@ -901,6 +908,7 @@ def main() -> None:
             print(f"  {t('maafw_download_url')}")
         if (
             not (install_dir / "MFAAvalonia").exists()
+            and not (install_dir / "E7M.exe").exists()
             and not (install_dir / "MFAAvalonia.exe").exists()
         ):
             print()

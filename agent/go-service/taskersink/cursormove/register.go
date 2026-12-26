@@ -1,7 +1,7 @@
 package cursormove
 
 import (
-	"e7m-next/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/pkg/pienv"
 	"github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )

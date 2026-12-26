@@ -3,7 +3,8 @@ package main
 import (
 	"os"
 
-	"e7m-next/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/pkg/fsutil"
+	"e7m/agent/go-service/taskersink/taskfail"
 	"github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/bytedance/sonic"
 	"github.com/rs/zerolog/log"
@@ -33,7 +34,11 @@ func runAgent(identifier string) {
 			Err(err).
 			Msg("Failed to initialize MAA framework")
 	}
-	defer maa.Release()
+	defer func() {
+		if err := maa.Release(); err != nil {
+			log.Error().Err(err).Msg("Failed to release MaaFramework")
+		}
+	}()
 	log.Info().
 		Msg("MAA framework initialized")
 
@@ -50,6 +55,7 @@ func runAgent(identifier string) {
 	}
 
 	registerAll()
+	defer taskfail.Clear()
 
 	if err := maa.AgentServerStartUp(identifier); err != nil {
 		log.Fatal().

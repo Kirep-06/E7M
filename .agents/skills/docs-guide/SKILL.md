@@ -1,15 +1,22 @@
 ---
 name: docs-guide
-description: 用于维护 MaaEnd 中英配对的文档或 README，以及排查 Markdown 渲染、markdownlint 和自动格式化问题。仅改内部 skill 的普通文字，不需要加载整套文档流程。
+description: 用于维护 E7M 中英配对的文档或 README，以及排查 Markdown 渲染、markdownlint 和自动格式化问题。仅改内部 skill 的普通文字，不需要加载整套文档流程。
 ---
 
-# MaaEnd 文档编写指南
+# E7M 文档编写指南
 
 配对文档改动看「中英文同步」；渲染、lint 或格式化故障只读相关章节。内部 skill 的文字修改不做双语镜像，仍按仓库 Markdown 格式检查。
 
 ## 中英文同步
 
-本项目维护中文文档。有英文配对时同步修改，保持结构和标识符一致。新文档登记到同目录 README。
+E7M 当前维护中文文档。以下同步说明适用于已有中英文配对的文档。
+
+- 新增、修改、删除文档时，在同一个改动里把中英文两份都改好；修错字、链接、格式这类小改动也一样。根目录的 `README.md` 与 `README.en.md` 同理。
+- 新增开发者文档时，中英文 `developers/README.md` 的文档索引都要登记。
+- 英文版与中文版逐一对应：标题、段落、列表、表格、代码块、提示块的数量和顺序都一致，不多不少。
+- 翻译正文、标题、表格和代码块里的注释；代码、节点名、字段、路径、命令，以及游戏内文字（OCR 的 `expected`、物品名、截图文件名等）保持原样。任务名、选项名用 `assets/locales/interface/en_us.json` 里的官方英文。
+- 只有中文界面的工具（如 MapNavigator 网页工具）：英文文档里的按钮、标签写界面上的中文原文，后面括号里给英文释义，如 `` `复制路径` (Copy Path) ``；标题里不放中文，以免改变锚点。
+- en_us 里的链接指向 en_us 的对应文档，`#锚点` 按英文标题生成（见下节）；只有中文版的文件（如 `.agents/skills/**`）保留中文锚点。有英文版的中文外链换成英文版，如 `conventionalcommits.org/zh-hans/` 换成 `/en/`。
 
 ## 写作约定
 
@@ -51,15 +58,14 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 ## 格式化与检查
 
 - Markdown 只由 markdownlint 处理而非 Prettier：`pnpm format:md` 自动修复，`pnpm format:md:check` 只检查，保持 0 条。
-- 本项目的 `format.yml` 只检查格式。提交前先跑 `pnpm format:md`，再看 diff。
+- 本项目的 [format.yml](../../../.github/workflows/format.yml) 执行格式检查，不自动提交。
 - `--fix` 不只改空白，下面几条会改变显示：
     - MD060 把表格压成紧凑格式，单元格里没转义的 `|` 会被当成分列符；
     - MD031 给列表里的代码块前后补空行，整个列表随之变松散，条目间距变大；
     - MD049、MD050 按文件里第一次出现的符号统一斜体、粗体；
     - MD038 删掉行内代码首尾的空格；
     - MD051 只修正锚点的大小写，写错的锚点不会帮你改。
-- `assets/locales/LICENSE_SHORT.md` 和 `assets/locales/interface/DESCRIPTION/*.md` 由 MXU 客户端显示，不在 lint 范围内；客户端里单个换行就显示为换行。DESCRIPTION 有多种语言，各语言一起改。
-- `.github/` 下的文件也不在 lint 范围内；issue 模板里行尾的两个空格是硬换行，不要删。
+- Markdown 检查排除项见 [.markdownlintignore](../../../.markdownlintignore)。
 
 ### 抑制报错
 
@@ -83,7 +89,7 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 2. 跑 `pnpm format:md`，用 `git diff` 看它改了什么。
 3. `pnpm format:md:check` 为 0 条。
 4. 只调格式的改动，在 GitHub 上（PR 的 rich diff 或文件页面）确认显示没变；提示块、锚点也在那里确认。
-5. 只改文档时不需要跑 `pnpm check`、`pnpm test`。
+5. 只改文档时不需要跑 `pnpm check`。
 
 文档改动的提交用 `docs:`，skill 和 AI 提示词用 `ai:`。
 
@@ -91,4 +97,4 @@ lint 只检查同一文件内的锚点（MD051），跨文件的 `xxx.md#锚点`
 
 - 放在 `.agents/skills/<name>/SKILL.md`。frontmatter 写 `name`（与目录名一致）和 `description`（用中文写清做什么、什么时候用，AI 靠它决定是否加载）。
 - skill 主要给 AI 读，结构清楚、指令明确优先；同样受 markdownlint 约束。
-- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里。
+- 给 AI 套用的输出模板放在外层 4 个反引号的 `markdown` 代码块里，以便在模板内嵌套三反引号代码块。格式示例见 [MaaEnd 日志分析指南](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/.agents/skills/maaend-issue-log-analysis/SKILL.md)。

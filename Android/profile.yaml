@@ -5,9 +5,17 @@ assets: ../assets
 
 include:
   - interface.json
+  - tasks/**
   - resource/**
   - resource_adb/**
   - locales/**
+
+exclude:
+  - resource/model/.git
+  - resource/model/.git/**
+  - resource/model/.gitignore
+  - resource/model/detect/**
+  - resource/model/map/**
 
 # 出 agent（仓库根）：
 #   uv run tools/build_android_agents.py
@@ -38,5 +46,9 @@ display:
       dpi: 240
 
 app:
-  id: e7mv2
-  label: E7M-v2
+  id: e7m
+  label: E7M
+  icon: E7M.png
+
+update:
+  mirrorchyanRid: E7M
