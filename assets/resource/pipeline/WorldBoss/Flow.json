@@ -292,7 +292,7 @@
         ]
     },
     "__WorldBossSkip": {
-        "desc": "跳过文字和右上暂停图标共同出现才单击，之后只等战斗级别奖励。",
+        "desc": "仅在战斗暂停图标和跳过文字仍可见且无遮挡时补点。含首击最多 3 次，停止或耗尽后只等战斗级别奖励。",
         "recognition": "And",
         "all_of": [
             {
@@ -325,10 +325,32 @@
                 ],
                 "count": 275
             },
+            "InSceneClear",
             "InBusinessInputClear"
         ],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__WorldBossSkip",
+            "repeat_count": 3,
+            "interval_ms": 3000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": ["__WorldBossWaitRewards"],
+        "on_error": ["__WorldBossSkipExhausted"]
+    },
+    "__WorldBossSkipExhausted": {
+        "desc": "补点耗尽或观察失败时不重进跳过，交回战斗结算等待。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": ["__WorldBossWaitRewards"]
+    },
+    "__WorldBossWaitRewards": {
+        "pre_delay": 0,
         "post_delay": 0,
         "timeout": 300000,
         "rate_limit": 500,

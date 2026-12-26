@@ -20,6 +20,8 @@ export const modules = {
         skip: [
             "__WorldBossLoading",
             "__WorldBossLaunch",
+            "__WorldBossSkip",
+            "__WorldBossSkipExhausted",
             "__WorldBossOpen",
             "__WorldBossRecheckLaunch",
             "__WorldBossRecheckOpen",
@@ -43,7 +45,6 @@ export const modules = {
                 nodes: [
                     "__WorldBossFirst",
                     "__WorldBossLast",
-                    "__WorldBossSkip",
                 ],
             },
             settlement: {
