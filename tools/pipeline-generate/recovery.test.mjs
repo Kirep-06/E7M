@@ -3,20 +3,18 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import {checkTasks, expandModule} from "./recovery.mjs";
 import {modules} from "./recovery-rules.mjs";
-import {includeSceneTests} from "./scene-tests.mjs";
+import {checkSceneTests, sceneTestImport} from "./scene-tests.mjs";
 
-test("双端构建按目标分支或预发布标签启用手测，正式版和补丁版保持关闭", () => {
-    const branch = (ref, base) => includeSceneTests({GITHUB_REF: ref, GITHUB_BASE_REF: base});
-    assert.equal(branch("refs/heads/dev"), true);
-    assert.equal(branch("refs/pull/1/merge", "dev"), true);
-    assert.equal(branch("refs/pull/2/merge", "main"), false);
-    assert.equal(branch("refs/heads/main"), false);
-    for (const stage of ["alpha", "beta", "rc"]) {
-        assert.equal(branch(`refs/tags/v2.0.0-${stage}.1`), true);
+test("双端 CI 拒绝导入或直接注册公共场景测试，本地仍可显式开启导航测试", () => {
+    const config = JSON.parse(readFileSync(new URL("../../assets/interface.json", import.meta.url), "utf8"));
+    const imports = config.import.filter((file) => file !== sceneTestImport);
+    checkSceneTests({...config, import: imports});
+    for (const file of [sceneTestImport, "tasks/SceneHomeTest.json"]) {
+        assert.throws(() => checkSceneTests({...config, import: [...imports, file]}), /公共场景测试/);
     }
-    assert.equal(branch("refs/tags/v2.0.0"), false);
-    assert.equal(branch("refs/tags/v2.0.1"), false);
-    assert.equal(branch("refs/heads/feat/test"), false);
+    for (const name of ["SceneHomeTest", "SceneMailboxTest", "SceneSecretShopTest"]) {
+        assert.throws(() => checkSceneTests({import: imports, task: [{name}]}), /公共场景测试/);
+    }
 });
 
 const expand = (source, rule) => expandModule([{name: "Flow.json", source}], rule)[0];

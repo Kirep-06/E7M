@@ -5,9 +5,6 @@
             "label": "$task.AndroidOpenGame.label",
             "entry": "OpenGameToHome",
             "description": "$task.AndroidOpenGame.description",
-            "group": [
-                "game_launch"
-            ],
             "controller": [
                 "ADB"
             ],

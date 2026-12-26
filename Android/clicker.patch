@@ -1132,6 +1132,42 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt b/ap
 
      /** 定时编辑；strategyId 取 "new" 表示新建，省略也按新建处理 */
      const val SCHEDULE_EDIT_NEW = "schedule_edit?strategyId=new"
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt
+@@ -153,6 +153,7 @@
+             val toggleTask: (String, Boolean) -> Unit = { taskName, checked ->
+                 selected.setPresent(taskName, checked)
+             }
++            val flatCatalog = catalog.singleOrNull()?.isUngrouped == true
+             when {
+                 filteredCatalog.isEmpty() -> Box(
+                     modifier = Modifier
+@@ -167,16 +168,18 @@
+                     )
+                 }
+
+-                query.isNotBlank() -> LazyColumn(
++                flatCatalog || query.isNotBlank() -> LazyColumn(
+                     modifier = Modifier.weight(1f),
+                     verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.sm),
+                 ) {
+                     filteredCatalog.forEach { group ->
+-                        item(key = "group-${group.groupName}") {
+-                            GroupHeader(
+-                                group = group,
+-                                tone = toneByGroup[group.groupName] ?: MaaTheme.palette.neutral,
+-                            )
++                        if (!flatCatalog) {
++                            item(key = "group-${group.groupName}") {
++                                GroupHeader(
++                                    group = group,
++                                    tone = toneByGroup[group.groupName] ?: MaaTheme.palette.neutral,
++                                )
++                            }
+                         }
+                         items(group.tasks, key = { "${group.groupName}/${it.taskName}" }) { item ->
+                             CatalogRow(
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt
 new file mode 100644
 --- /dev/null
