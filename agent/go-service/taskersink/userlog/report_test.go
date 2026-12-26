@@ -1,10 +1,10 @@
 package userlog
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
@@ -19,138 +19,118 @@ func TestMilestones(t *testing.T) {
 		{100, 100, []uint64{10, 20, 30, 40, 50, 60, 70, 80, 90}},
 		{0, 24, []uint64{10, 20}},
 	} {
-		var r report
+		var m Milestone
 		var got []uint64
 		for n := uint64(0); n <= tc.until; n++ {
-			if r.milestone(n, tc.limit) {
+			if m.Reached(n, tc.limit) {
 				got = append(got, n)
 			}
-			if r.milestone(n, tc.limit) {
-				t.Fatal("duplicate threshold", n)
+			if m.Reached(n, tc.limit) {
+				t.Fatal("duplicate", n)
 			}
 		}
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("limit %d: %v", tc.limit, got)
 		}
 	}
-}
-
-func TestShopReceipts(t *testing.T) {
-	r := report{name: "SecretShop", limit: 5}
-	r.confirmed("__SecretShopFresh")
-	r.confirmed("__SecretShopConfirmRefresh")
-	r.confirmed("__SecretShopFresh")
-	r.confirmed("__SecretShopFresh")
-	r.confirmed("__SecretShopBookPay")
-	r.starting("__SecretShopDateExitPurchase")
-	r.confirmed("__SecretShopPurchased")
-	for _, item := range products {
-		r.confirmed(item.payment)
-		r.confirmed("__SecretShopPurchased")
-		r.confirmed("__SecretShopPurchased")
-	}
-	if r.items != [3]int{5, 50, 50} || r.refreshed != 1 {
-		t.Fatalf("unexpected totals %+v", r)
-	}
-	if strings.Count(r.summary(true, false, time.Now()), "data:image/png;base64,") != 3 {
-		t.Error("missing product icons")
-	}
-}
-
-func TestArenaResults(t *testing.T) {
-	var r report
-	r.starting("__ArenaQuickStart")
-	r.starting("__ArenaQuickWon")
-	r.starting("__ArenaQuickWon")
-	r.starting("__ArenaPvpStart")
-	r.starting("__ArenaEnableAuto")
-	r.starting("__ArenaChanged")
-	r.starting("__ArenaPvpStart")
-	if r.starting("__ArenaEnableAuto") == "" {
-		t.Error("missing new battle")
-	}
-	r.starting("__ArenaLost")
-	r.starting("__ArenaAfterFirst")
-	if r.wins != 1 || r.losses != 1 {
-		t.Errorf("unexpected results %+v", r)
-	}
-}
-
-func TestArenaFlagOffer(t *testing.T) {
-	for _, name := range []string{"__ArenaBuyFriendship", "__ArenaBuySky"} {
-		var r report
-		r.starting(name)
-		if r.wins+r.losses != 0 {
-			t.Fatal("ticket purchase counted as battle")
-		}
-		r.starting("__ArenaWon")
-		r.starting("__ArenaWon")
-		if r.wins != 1 || r.losses != 0 {
-			t.Fatal(name, r)
-		}
+	var m Milestone
+	if !m.Reached(42, 100) || m.Reached(43, 100) || !m.Reached(99, 100) || m.Reached(100, 100) {
+		t.Fatal("skipped thresholds")
 	}
 }
 
 func TestRecovery(t *testing.T) {
-	r := report{stage: "old"}
-	r.starting("SceneWaitNetworkExit")
-	if r.confirmed("__ScenePrivateRetryGone") != "" || !r.network {
-		t.Error("premature recovery")
+	var nested recovery
+	if nested.action("__ScenePrivateLoginNetworkForeground", true) == nil || nested.action("__ScenePrivateRetry", true) != nil ||
+		nested.action("__ScenePrivateRetryGone", false) != nil || nested.action("__ScenePrivateDateClose", true) == nil ||
+		len(nested.action("__ScenePrivateAnyEnterHomeSuccess", false)) != 2 {
+		t.Fatal("nested login recovery")
 	}
-	if r.confirmed("__ForgeHome") == "" || r.network {
-		t.Error("missing recovery")
+	var r recovery
+	if r.action("SceneWaitNetworkExit", true) == nil || r.action("SceneArenaWaitNetworkExit", true) != nil || r.action("__ScenePrivateRetryGone", false) != nil || !r.network {
+		t.Fatal("duplicate or premature recovery")
 	}
-	if r.starting("SceneWaitNetworkExit") == "" {
-		t.Error("missing second warning")
+	if r.action("__ForgeHome", false) == nil || r.network || r.action("InNetworkClear", false) != nil {
+		t.Fatal("missing or repeated recovery")
 	}
-	r.confirmed("__EpisodeDateSeek")
-	if r.stage != "" {
-		t.Error("stale stage")
+	if r.action("SceneWaitNetworkExit", true) == nil || r.action("InNetworkClear", false) == nil {
+		t.Fatal("second interruption lost")
+	}
+	if r.action("SceneRecoverDateChange", true) == nil || r.action("SceneWaitDateHome", true) != nil || r.action("__ScenePrivateAnyEnterHomeSuccess", false) == nil || r.date {
+		t.Fatal("date recovery")
+	}
+	for _, name := range []string{"OpenGameBlocked", "OpenGameLoginRequired"} {
+		if r.action(name, true) == nil || r.action(name, true) != nil {
+			t.Fatal("warning deduplication", name)
+		}
 	}
 }
 
-func TestTaskOwnership(t *testing.T) {
-	s := sink{tasks: make(map[int64]*report)}
-	s.OnTaskerTask(nil, maa.EventStatusStarting, maa.TaskerTaskDetail{TaskID: 1, Entry: "OpenGameToHome"})
+type counter struct{ n int }
+
+func (*counter) Action(string, bool) Message { return nil }
+func (r *counter) Finish(name string, ok bool) Message {
+	if name != "Leaf" || !ok {
+		return nil
+	}
+	r.n++
+	return Message{{Text: "one"}}
+}
+
+func TestOwnershipAndSingleExit(t *testing.T) {
+	const name = "RootTest"
+	RegisterEntry(name, func() Reporter { return &counter{} }, nil)
+	defer delete(entries, name)
+	s := sink{tasks: map[int64]*run{}}
+	start := maa.TaskerTaskDetail{TaskID: 1, Entry: name}
+	s.OnTaskerTask(nil, maa.EventStatusStarting, start)
+	first := s.tasks[1].business.(*counter)
 	child := maa.ContextTaskDetail{TaskID: 2, ContextEventDetail: maa.ContextEventDetail{ParentTaskID: 1}}
 	s.OnContextTask(nil, maa.EventStatusStarting, child)
-	if s.tasks[2] == nil || s.tasks[2] != s.tasks[1] {
-		t.Fatal("missing parent")
+	if s.tasks[2] != s.tasks[1] {
+		t.Fatal("wrong root")
+	}
+	d := maa.NodePipelineNodeDetail{TaskID: 2, Name: "Parent", NodeDetails: json.RawMessage(`{"name":"Leaf"}`)}
+	s.OnNodePipelineNode(nil, maa.EventStatusSucceeded, d)
+	if first.n != 0 {
+		t.Fatal("child settled root")
 	}
 	s.OnContextTask(nil, maa.EventStatusSucceeded, child)
-	if s.tasks[2] != nil || s.tasks[1].summary(true, false, time.Now()) != text("lobby") {
-		t.Fatal("wrong startup result")
+	d.TaskID = 1
+	s.OnNodePipelineNode(nil, maa.EventStatusSucceeded, d)
+	s.OnNodePipelineNode(nil, maa.EventStatusSucceeded, d)
+	s.OnTaskerTask(nil, maa.EventStatusSucceeded, start)
+	if first.n != 1 || len(s.tasks) != 0 {
+		t.Fatal("duplicate or retained result")
 	}
-	if s.tasks[1].summary(true, true, time.Now()) == text("lobby") {
-		t.Fatal("cancelled task reported success")
+	s.OnTaskerTask(nil, maa.EventStatusStarting, start)
+	s.OnContextTask(nil, maa.EventStatusStarting, child)
+	s.OnTaskerTask(nil, maa.EventStatusCancelled, start)
+	s.OnNodePipelineNode(nil, maa.EventStatusSucceeded, d)
+	if len(s.tasks) != 0 || first.n != 1 {
+		t.Fatal("cancel or reuse leaked state")
 	}
 }
 
-func TestSummaryLeaves(t *testing.T) {
-	for _, tc := range []struct {
-		task, node string
-		end        bool
-	}{
-		{"AndroidOpenGame", "OpenGameToHome", true},
-		{"AndroidOpenGame", "CloseGame", false},
-		{"CloseGame", "CloseGame", true},
-		{"SecretShop", "__SecretShopPurchased", false},
-		{"SecretShop", "__SecretShopMarkRed", false},
-		{"SecretShop", "__SecretShopRedAbove", true},
-		{"SecretShop", "__SecretShopStopRed", true},
-		{"SecretShop", "__SecretShopFinish", true},
-		{"ArenaNpc", "__ArenaWon", false},
-		{"ArenaNpc", "__ArenaFinish", true},
-		{"ArenaPvp", "__ArenaDateFinish", true},
-		{"ArtenaForge", "__ForgeFinishSkills", false},
-		{"ArtenaForge", "__ForgeFinish", true},
-		{"EpisodePush", "EpisodePreview", true},
-		{"EpisodePush", "EpisodeNoEnergy", true},
-		{"EpisodePush", "EpisodeDefeatStop", false},
-	} {
-		r := report{name: tc.task}
-		if r.endsAt(tc.node) != tc.end {
-			t.Errorf("%s: unexpected summary decision at %s", tc.task, tc.node)
-		}
+func TestFallbackBeforeDispatch(t *testing.T) {
+	msg := Message{{Text: "<stage & title>", Icon: "missing"}, {Text: "book ×5"}}
+	if got := render(msg); strings.Contains(got, "<stage") || !strings.Contains(got, "book ×5") || strings.Contains(got, "img") {
+		t.Fatal(got)
+	}
+}
+
+func TestPipelineOwner(t *testing.T) {
+	d := maa.NodePipelineNodeDetail{Name: "SecretShop"}
+	d.Reason = "recognition_timeout"
+	if hitName(d, false) != "SecretShop" || hitName(d, true) != "" {
+		t.Fatal("wrong timeout owner")
+	}
+	d.Reason = "action_failed"
+	if hitName(d, false) != "" {
+		t.Fatal("missing action evidence")
+	}
+	d.NodeDetails = json.RawMessage(`{"name":"__SecretShopPurchased"}`)
+	if hitName(d, true) != "__SecretShopPurchased" {
+		t.Fatal("jump back mistaken for parent")
 	}
 }

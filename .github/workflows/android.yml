@@ -10,6 +10,7 @@ on:
       - "main"
     paths:
       - ".github/workflows/android.yml"
+      - ".github/scripts/resources.mjs"
       - "Android/**"
       - "agent/**"
       - "pyproject.toml"
@@ -18,6 +19,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/android.yml"
+      - ".github/scripts/resources.mjs"
       - "Android/**"
       - "agent/**"
       - "pyproject.toml"
@@ -86,6 +88,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Start resource monitor
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs start
+
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
@@ -147,6 +153,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Summarize runner resources
+        if: always()
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs summary "Android Agent ${{ matrix.abi }}"
+
   apk:
     needs: [meta, agents]
     runs-on: ubuntu-latest
@@ -163,6 +174,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Start resource monitor
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs start
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
@@ -290,3 +305,8 @@ jobs:
           path: Android/MaaFwApp/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
           retention-days: 7
+
+      - name: Summarize runner resources
+        if: always()
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs summary "Android APK"

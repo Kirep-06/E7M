@@ -92,7 +92,12 @@ func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 	}
 	// 未到时和不限时均返回未命中，也要检查是否到了进度提示时机。
 	if a.CustomRecognitionName == "ForgeTimeUp" && s.Started > 0 {
-		userlog.Forge(ctx, a.TaskID, s.Started, s.Minutes)
+		userlog.Update(ctx, a.TaskID, func(report userlog.Reporter) userlog.Message {
+			if r, ok := report.(*timeReport); ok {
+				return r.tick(s.Started, s.Minutes, time.Now().UnixMilli())
+			}
+			return nil
+		})
 	}
 	if !hit {
 		return nil, false
