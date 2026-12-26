@@ -74,17 +74,6 @@
         ],
         "box_index": 1
     },
-    "EpisodeJoinOK": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            599,
-            499,
-            82,
-            32
-        ],
-        "template": "EpisodePush/JoinOK.png",
-        "threshold": 0.95
-    },
     "EpisodeJoinHero": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -110,7 +99,7 @@
     "EpisodeHeroJoin": {
         "recognition": "And",
         "all_of": [
-            "EpisodeJoinOK",
+            "SceneDialogOK",
             "EpisodeJoinHero",
             "EpisodeJoinReceipt"
         ]
@@ -387,7 +376,7 @@
         "roi": [
             89,
             214,
-            282,
+            310,
             36
         ],
         "expected": [

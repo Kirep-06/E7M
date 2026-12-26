@@ -74,7 +74,6 @@
             "hits": [
                 "EpisodeSupport",
                 "EpisodeMotionExcluded",
-                "EpisodeRowTitle",
                 "EpisodeMission",
                 "EpisodeContinueSupport"
             ],
@@ -157,7 +156,15 @@
         {
             "image": "Skip.png",
             "hits": [
-                "EpisodeSkipStory",
+                {
+                    "node": "EpisodeSkipStory",
+                    "box": [
+                        1185,
+                        24,
+                        70,
+                        26
+                    ]
+                },
                 "EpisodeMotionExcluded"
             ]
         },
@@ -199,8 +206,52 @@
             "image": "Tutorial.png",
             "hits": [
                 "EpisodeTutorialStop",
+                "EpisodeMotionExcluded",
+                {
+                    "node": "InSkippableTutorial",
+                    "box": [
+                        1117,
+                        19,
+                        94,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "SkipHeld.png",
+            "hits": [
+                {
+                    "node": "EpisodeSkipStory",
+                    "box": [
+                        1185,
+                        24,
+                        70,
+                        26
+                    ]
+                },
                 "EpisodeMotionExcluded"
             ]
+        },
+        {
+            "hits": [
+                "EpisodeFightStage",
+                "EpisodeStageFocus",
+                "EpisodeMotionExcluded",
+                "InEpisode",
+                "EpisodeAvailable",
+                {
+                    "node": "EpisodeRowTitle",
+                    "box": [
+                        89,
+                        214,
+                        310,
+                        36
+                    ]
+                },
+                "EpisodePreview"
+            ],
+            "image": "LongStageTitle.png"
         }
     ]
 }

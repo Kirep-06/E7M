@@ -91,21 +91,6 @@
             "EmptyNode"
         ]
     },
-    "SceneClickToClose": {
-        "desc": "只返回底部关闭位置，具体页面决定是否关闭",
-        "recognition": "TemplateMatch",
-        "roi": [
-            580,
-            675,
-            121,
-            43
-        ],
-        "template": "SceneManager/PackClose.png",
-        "threshold": 0.9,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "SceneRecoverDateChange": {
         "desc": "日切强制回厅。只处理前景和加载，避免对过渡期间的原页面发送返回键",
         "recognition": "And",

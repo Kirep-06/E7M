@@ -35,24 +35,6 @@
             "EpisodeSettlement"
         ]
     },
-    "EpisodeMvpConfirm": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            1100,
-            640,
-            135,
-            42
-        ],
-        "template": "EpisodePush/MvpConfirm.png",
-        "threshold": 0.92
-    },
-    "EpisodeMvpBackdrop": {
-        "recognition": "And",
-        "all_of": [
-            "EpisodeMvpConfirm",
-            "EpisodeLoot"
-        ]
-    },
     "EpisodeMvpLit": {
         "recognition": "ColorMatch",
         "roi": [
@@ -69,47 +51,6 @@
             255
         ],
         "count": 180
-    },
-    "EpisodeFriendshipTitle": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            604,
-            136,
-            306,
-            52
-        ],
-        "template": "EpisodePush/FriendshipTitle.png",
-        "threshold": 0.94
-    },
-    "EpisodeFriendshipClose": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            696,
-            539,
-            122,
-            40
-        ],
-        "template": "EpisodePush/FriendshipClose.png",
-        "threshold": 0.92
-    },
-    "EpisodeCloseFriendship": {
-        "recognition": "And",
-        "all_of": [
-            "EpisodeFriendshipClose",
-            "EpisodeFriendshipTitle",
-            "EpisodeMvpBackdrop",
-            "InSceneClear",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "RepeatUntilNotFoundAction",
-        "custom_action_param": {
-            "action": "Click",
-            "wait_node": "EpisodeCloseFriendship"
-        },
-        "post_delay": 0,
-        "rate_limit": 0
     },
     "EpisodeSupporterTitle": {
         "recognition": "TemplateMatch",
@@ -173,7 +114,7 @@
         "desc": "亲密度弹窗下仍可看到确认按钮，要求按钮亮起。",
         "recognition": "And",
         "all_of": [
-            "EpisodeMvpBackdrop",
+            "InBattleMvpBackdrop",
             "EpisodeMvpLit",
             "InSceneClear",
             {
@@ -200,7 +141,7 @@
     "__EpisodeMvpGone": {
         "recognition": "Or",
         "any_of": [
-            "EpisodeMvpBackdrop"
+            "InBattleMvpBackdrop"
         ],
         "inverse": true,
         "pre_delay": 0,
@@ -235,68 +176,19 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "EpisodeStoryRewardTitle": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            578,
-            159,
-            125,
-            30
-        ],
-        "template": "EpisodePush/StoryRewardTitle.png",
-        "threshold": 0.95
-    },
-    "EpisodeStoryRewardReceipt": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            525,
-            240,
-            230,
-            30
-        ],
-        "template": "EpisodePush/StoryRewardReceipt.png",
-        "threshold": 0.95
-    },
-    "EpisodeStoryRewardClose": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            600,
-            467,
-            80,
-            28
-        ],
-        "template": "EpisodePush/StoryRewardClose.png",
-        "threshold": 0.95
-    },
-    "EpisodeCloseStoryReward": {
-        "recognition": "And",
-        "all_of": [
-            "EpisodeStoryRewardClose",
-            "EpisodeStoryRewardTitle",
-            "EpisodeStoryRewardReceipt",
-            "InSceneClear",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "RepeatUntilNotFoundAction",
-        "custom_action_param": {
-            "action": "Click",
-            "wait_node": "EpisodeCloseStoryReward"
-        },
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "EpisodeSettlementVisible": {
         "recognition": "Or",
         "any_of": [
             "InAccountRankUp",
             "InRewardPopup",
-            "EpisodeLoot",
-            "EpisodeFriendshipTitle",
+            "InBattleLoot",
+            "InBattleFriendshipTitle",
             "EpisodeHeroJoin",
-            "EpisodeStoryRewardTitle",
-            "EpisodeSupporterTitle"
+            "InStoryRewardTitle",
+            "EpisodeSupporterTitle",
+            "InSanctuaryHeartNotice",
+            "InFeatureUnlockNotice",
+            "InBondUnlock"
         ]
     }
 }

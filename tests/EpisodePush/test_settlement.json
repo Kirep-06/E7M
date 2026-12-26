@@ -7,6 +7,33 @@
     },
     "cases": [
         {
+            "image": "CatalystUnlock.png",
+            "hits": [
+                "InFeatureUnlockNotice",
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                {
+                    "node": "SceneCloseClickNotice",
+                    "box": [
+                        599,
+                        508,
+                        83,
+                        26
+                    ]
+                },
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        599,
+                        508,
+                        83,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
             "image": "Victory.png",
             "hits": [
                 "EpisodeDismissVictory",
@@ -31,23 +58,49 @@
                 "EpisodeConfirmJoin",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
-                "EpisodeMotionExcluded"
+                "EpisodeMotionExcluded",
+                {
+                    "node": "SceneDialogOK",
+                    "box": [
+                        599,
+                        499,
+                        82,
+                        32
+                    ]
+                }
             ]
         },
         {
             "image": "Friendship.png",
             "hits": [
-                "EpisodeCloseFriendship",
-                "EpisodeMvpBackdrop",
+                {
+                    "node": "SceneCloseTouchFriendship",
+                    "box": [
+                        704,
+                        545,
+                        104,
+                        25
+                    ]
+                },
+                "InBattleMvpBackdrop",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
-                "EpisodeMotionExcluded"
+                "EpisodeMotionExcluded",
+                {
+                    "node": "SceneTouchToClose",
+                    "box": [
+                        704,
+                        545,
+                        104,
+                        25
+                    ]
+                }
             ]
         },
         {
             "image": "Mvp.png",
             "hits": [
-                "EpisodeMvpBackdrop",
+                "InBattleMvpBackdrop",
                 "EpisodeConfirmMvp",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
@@ -57,10 +110,27 @@
         {
             "image": "StoryReward.png",
             "hits": [
-                "EpisodeCloseStoryReward",
+                {
+                    "node": "SceneCloseStoryReward",
+                    "box": [
+                        598,
+                        466,
+                        84,
+                        27
+                    ]
+                },
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
-                "EpisodeMotionExcluded"
+                "EpisodeMotionExcluded",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        598,
+                        466,
+                        84,
+                        27
+                    ]
+                }
             ]
         },
         {
@@ -76,10 +146,139 @@
                         32
                     ]
                 },
-                "EpisodeMvpBackdrop",
+                "InBattleMvpBackdrop",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "SanctuaryHeart.png",
+            "hits": [
+                "InSanctuaryHeartNotice",
+                {
+                    "node": "SceneCloseSanctuaryHeart",
+                    "box": [
+                        599,
+                        508,
+                        83,
+                        26
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        599,
+                        508,
+                        83,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Tutorial.png",
+            "hits": [
+                "EpisodeMotionExcluded",
+                "EpisodeTutorialStop",
+                {
+                    "node": "InSkippableTutorial",
+                    "box": [
+                        1117,
+                        19,
+                        94,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BondStory.png",
+            "hits": [
+                {
+                    "node": "SceneDialogOK",
+                    "box": [
+                        599,
+                        499,
+                        82,
+                        32
+                    ]
+                },
+                {
+                    "node": "InBondUnlock",
+                    "box": [
+                        599,
+                        499,
+                        82,
+                        32
+                    ]
+                },
+                {
+                    "node": "SceneCloseBondUnlock",
+                    "box": [
+                        599,
+                        499,
+                        82,
+                        32
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "BondBattle.png",
+            "hits": [
+                {
+                    "node": "SceneDialogOK",
+                    "box": [
+                        599,
+                        499,
+                        82,
+                        32
+                    ]
+                },
+                {
+                    "node": "InBondUnlock",
+                    "box": [
+                        599,
+                        499,
+                        82,
+                        32
+                    ]
+                },
+                {
+                    "node": "SceneCloseBondUnlock",
+                    "box": [
+                        599,
+                        499,
+                        82,
+                        32
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "TutorialChapter.png",
+            "hits": [
+                "EpisodeMotionExcluded",
+                "EpisodeTutorialStop",
+                {
+                    "node": "InSkippableTutorial",
+                    "box": [
+                        1117,
+                        19,
+                        94,
+                        29
+                    ]
+                }
             ]
         }
     ]

@@ -264,7 +264,7 @@
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
                 "custom_recognition_param": {
-                    "node": "InEpisodeTutorial"
+                    "node": "InSkippableTutorial"
                 }
             }
         ],
@@ -275,6 +275,7 @@
             "action": "Click",
             "wait_nodes": [
                 "InEpisode",
+                "InSkippableTutorial",
                 "__ScenePrivateNetworkVisible",
                 "InCommonPopup",
                 "InLogin",
@@ -301,6 +302,7 @@
             "[JumpBack]__ScenePrivateNetworkWait",
             "__ScenePrivateDateToEpisode",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneSkipTutorial",
             "InEpisode"
         ]
     },

@@ -1,0 +1,245 @@
+{
+    "SceneClickToClose": {
+        "desc": "只返回底部关闭位置，具体页面决定是否关闭",
+        "recognition": "TemplateMatch",
+        "roi": [
+            580,
+            675,
+            121,
+            43
+        ],
+        "template": "SceneManager/PackClose.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneDialogClickToClose": {
+        "desc": "仅定位弹窗内的「点击关闭」。标题、回执和操作由调用方判断。",
+        "recognition": "OCR",
+        "roi": [
+            560,
+            450,
+            160,
+            169
+        ],
+        "expected": [
+            "^点击关闭$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneTouchToClose": {
+        "desc": "仅定位右侧或底部的「轻触后关闭」，由调用方核对场景。",
+        "recognition": "OCR",
+        "roi": [
+            565,
+            527,
+            270,
+            193
+        ],
+        "expected": [
+            "轻触后关闭$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InDialogCloseReady": {
+        "recognition": "And",
+        "all_of": [
+            "SceneDialogClickToClose",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InTouchCloseReady": {
+        "recognition": "And",
+        "all_of": [
+            "SceneTouchToClose",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InFeatureUnlockNotice": {
+        "desc": "功能名随解锁内容变化，匹配完整的开放通知首句。",
+        "recognition": "OCR",
+        "roi": [
+            320,
+            373,
+            640,
+            66
+        ],
+        "expected": ["^.+现已开放[。.]?$"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseClickNotice": {
+        "desc": "业务确认处于可关闭通知的阶段后用 JumpBack 调用。不同通知可共用文案，单击后回父流程重新识别。",
+        "recognition": "And",
+        "all_of": [
+            "InFeatureUnlockNotice",
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSanctuaryHeartNotice": {
+        "recognition": "OCR",
+        "roi": [
+            483,
+            157,
+            315,
+            55
+        ],
+        "expected": [
+            "^圣域[：:]欧勒毕斯之心$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseSanctuaryHeart": {
+        "recognition": "And",
+        "all_of": [
+            "InSanctuaryHeartNotice",
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "SceneCloseSanctuaryHeart"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBattleLoot": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1110,
+            34,
+            110,
+            32
+        ],
+        "template": "EpisodePush/MvpLoot.png",
+        "threshold": 0.92
+    },
+    "InBattleMvpConfirm": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1100,
+            640,
+            135,
+            42
+        ],
+        "template": "EpisodePush/MvpConfirm.png",
+        "threshold": 0.92
+    },
+    "InBattleMvpBackdrop": {
+        "recognition": "And",
+        "all_of": [
+            "InBattleMvpConfirm",
+            "InBattleLoot"
+        ]
+    },
+    "InBattleFriendshipTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            604,
+            136,
+            306,
+            52
+        ],
+        "template": "EpisodePush/FriendshipTitle.png",
+        "threshold": 0.94
+    },
+    "SceneCloseTouchFriendship": {
+        "desc": "战后亲密度弹窗，补点前重验标题、MVP 背景和轻触提示。",
+        "recognition": "And",
+        "all_of": [
+            "InBattleFriendshipTitle",
+            "InBattleMvpBackdrop",
+            "InTouchCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "SceneCloseTouchFriendship"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InStoryRewardTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            578,
+            159,
+            125,
+            30
+        ],
+        "template": "EpisodePush/StoryRewardTitle.png",
+        "threshold": 0.95
+    },
+    "InStoryRewardReceipt": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            525,
+            240,
+            230,
+            30
+        ],
+        "template": "EpisodePush/StoryRewardReceipt.png",
+        "threshold": 0.95
+    },
+    "SceneCloseStoryReward": {
+        "recognition": "And",
+        "all_of": [
+            "InStoryRewardTitle",
+            "InStoryRewardReceipt",
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "SceneCloseStoryReward"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneDialogOK": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            599,
+            499,
+            82,
+            32
+        ],
+        "template": "SceneManager/DialogOK.png",
+        "threshold": 0.95,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

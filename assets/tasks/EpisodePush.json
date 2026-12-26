@@ -29,6 +29,12 @@
                         },
                         "EpisodePrepare": {
                             "enabled": true
+                        },
+                        "SceneSkipTutorial": {
+                            "enabled": true
+                        },
+                        "EpisodeTutorialStop": {
+                            "enabled": false
                         }
                     }
                 },
@@ -43,6 +49,12 @@
                         },
                         "EpisodePrepare": {
                             "enabled": false
+                        },
+                        "SceneSkipTutorial": {
+                            "enabled": false
+                        },
+                        "EpisodeTutorialStop": {
+                            "enabled": true
                         }
                     }
                 }

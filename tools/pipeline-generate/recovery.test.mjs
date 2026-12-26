@@ -307,6 +307,64 @@ test("战前提示每次开战各确认一次，失败仍只等待回执，不�
     }
 });
 
+test("主线仅连续推进跳过教学，剧情补点不重复确认，缘分只在剧情或战后处理", () => {
+    const option = JSON.parse(readFileSync(new URL("../../assets/tasks/EpisodePush.json", import.meta.url), "utf8"))
+        .option.EpisodeAdvance;
+    const nav = resource("Interface/SceneNavigation");
+    const push = resource("EpisodePush/Push");
+    const battle = resource("EpisodePush/Battle");
+    assert.equal(option.default_case, "No");
+    assert.equal(nav.SceneSkipTutorial.enabled, false);
+    for (const c of option.cases) {
+        assert.equal(c.pipeline_override.SceneSkipTutorial.enabled, c.name === "Yes");
+        assert.equal(c.pipeline_override.EpisodeTutorialStop.enabled, c.name === "No");
+    }
+    assert.ok(nav.SceneEnterEpisode.next.includes("[JumpBack]SceneSkipTutorial"));
+    assert.ok(
+        resource("SceneManager/SceneNavigation").__ScenePrivateOpenEpisode.custom_action_param.wait_nodes.includes(
+            "InSkippableTutorial",
+        ),
+    );
+    assert.equal(battle.EpisodeSkipStory.custom_action, "RepeatUntilNotFoundAction");
+    assert.deepEqual(battle.EpisodeSkipStory.custom_action_param, {action: "Click", wait_node: "EpisodeSkipStory"});
+    assert.equal(battle.EpisodeConfirmStory.action, "Click");
+    assert.equal(resource("Interface/SceneRewards").SceneCloseBondUnlock.action, "Click");
+    for (const key of [
+        "EpisodeStoryReturn",
+        "EpisodeSettlement",
+    ]) {
+        assert.ok(push[key].next.includes("[JumpBack]SceneCloseBondUnlock"));
+    }
+    assert.ok(!resource("Interface/InScene/Rewards").InCommonPopup.any_of.includes("InBondUnlock"));
+});
+
+test("主线先处理回执再单击开放通知，补点只复核各自的原弹窗", () => {
+    const push = resource("EpisodePush/Push");
+    const close = resource("Interface/ClosePrompt");
+    assert.equal(close.SceneCloseClickNotice.action, "Click");
+    assert.equal(close.SceneCloseClickNotice.next, undefined);
+    for (const name of [
+        "SceneCloseStoryReward",
+        "SceneCloseSanctuaryHeart",
+        "SceneCloseTouchFriendship",
+    ]) {
+        assert.equal(close[name].custom_action, "RepeatUntilNotFoundAction");
+        assert.deepEqual(close[name].custom_action_param, {action: "Click", wait_node: name});
+        assert.ok(push.EpisodeSettlement.next.includes("[JumpBack]" + name));
+    }
+    for (const stage of [
+        push.EpisodeStoryReturn,
+        push.EpisodeSettlement,
+    ]) {
+        const notice = stage.next.indexOf("[JumpBack]SceneCloseClickNotice");
+        const receipt = stage.next.indexOf("[JumpBack]SceneCloseStoryReward");
+        const popup = stage.next.indexOf("[JumpBack]SceneHandleCommonPopup");
+        assert.ok(popup >= 0 && popup < receipt && receipt < notice && notice < stage.next.indexOf("EpisodeAdvanced"));
+    }
+    assert.deepEqual(push.EpisodeAdvanced.next, ["EpisodeSeek"]);
+    assert.ok(!resource("Interface/InScene/Rewards").InCommonPopup.any_of.includes("InFeatureUnlockNotice"));
+});
+
 test("主线嵌套回跳优先交还日切，战败与提交后核验均不回到首击", () => {
     const rule = modules.EpisodePush;
     const files = rule.files.map((name) => ({

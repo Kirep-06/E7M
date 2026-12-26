@@ -271,8 +271,25 @@
         {
             "image": "Rank.png",
             "hits": [
-                "__ScenePrivateArenaRankClose",
-                "__ScenePrivateHomeStartKnown"
+                {
+                    "node": "__ScenePrivateArenaRankClose",
+                    "box": [
+                        597,
+                        538,
+                        86,
+                        26
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown",
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        597,
+                        538,
+                        86,
+                        26
+                    ]
+                }
             ]
         },
         {
