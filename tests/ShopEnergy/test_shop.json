@@ -23,9 +23,9 @@
                 {
                     "node": "__ShopEnergyFree",
                     "box": [
-                        379,
+                        373,
                         343,
-                        45,
+                        54,
                         27
                     ]
                 },
@@ -35,10 +35,10 @@
                 {
                     "node": "__ShopEnergyFriendship",
                     "box": [
-                        391,
-                        589,
-                        35,
-                        26
+                        383,
+                        587,
+                        50,
+                        28
                     ]
                 },
                 "__ShopEnergySideBack",
@@ -84,10 +84,10 @@
                 {
                     "node": "__ShopEnergyFriendship",
                     "box": [
-                        391,
+                        383,
                         343,
-                        36,
-                        25
+                        50,
+                        27
                     ]
                 },
                 "__ShopEnergyFriendshipCard",
@@ -139,10 +139,10 @@
                 {
                     "node": "__ShopEnergyOpenThree",
                     "box": [
-                        386,
-                        343,
-                        35,
-                        25
+                        383,
+                        341,
+                        45,
+                        30
                     ]
                 },
                 "__ShopEnergyToGeneral",
@@ -304,9 +304,9 @@
                     "node": "__ShopEnergyFriendshipSold",
                     "box": [
                         914,
-                        589,
-                        131,
-                        24
+                        590,
+                        130,
+                        21
                     ]
                 },
                 "__ShopEnergySideBack",
@@ -321,7 +321,15 @@
             "hits": [
                 "__ShopEnergyToGeneral",
                 "__ShopEnergyToExchange",
-                "__ShopEnergyConquestSold",
+                {
+                    "node": "__ShopEnergyConquestSold",
+                    "box": [
+                        1143,
+                        589,
+                        130,
+                        24
+                    ]
+                },
                 "__ShopEnergySideBack",
                 "__ShopEnergySideForward",
                 "__ShopEnergyShelfBack",
@@ -358,12 +366,116 @@
                 {
                     "node": "__ShopEnergyConquestSold",
                     "box": [
-                        309,
+                        308,
                         590,
-                        129,
+                        131,
                         21
                     ]
                 },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridGeneral.png",
+            "name": "亚服 2 一般页 40 和 80 点行动力共用图标，友情点仅 80",
+            "hits": [
+                {
+                    "node": "__ShopEnergyFree",
+                    "box": [
+                        377,
+                        346,
+                        47,
+                        22
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyFriendshipCard",
+                    "box": [
+                        383,
+                        588,
+                        50,
+                        27
+                    ]
+                },
+                "__ShopEnergyFriendshipShort",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridGeneralShift.png",
+            "name": "亚服 2 一般页横滑后第一列左边框被裁切，友情点仅 80",
+            "hits": [
+                {
+                    "node": "__ShopEnergyFree",
+                    "box": [
+                        346,
+                        343,
+                        53,
+                        27
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyFriendshipCard",
+                    "box": [
+                        356,
+                        588,
+                        50,
+                        27
+                    ]
+                },
+                "__ShopEnergyFriendshipShort",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridExchange.png",
+            "name": "亚服 2 竞技场下排行动力和上排其他商品同价",
+            "hits": [
+                {
+                    "node": "__ShopEnergyConquestCard",
+                    "box": [
+                        383,
+                        587,
+                        43,
+                        29
+                    ]
+                },
+                {
+                    "node": "__ShopEnergyOpenThree",
+                    "box": [
+                        383,
+                        587,
+                        43,
+                        29
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridExchangeShift.png",
+            "name": "亚服 2 竞技场横滑后仅有其他商品",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
                 "__ShopEnergySideBack",
                 "__ShopEnergySideForward",
                 "__ShopEnergyShelfBack",

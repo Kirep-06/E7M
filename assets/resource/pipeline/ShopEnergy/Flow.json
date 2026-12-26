@@ -140,13 +140,19 @@
                 ]
             },
             {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
                 "recognition": "OCR",
-                "roi": "title",
+                "roi": "card",
                 "roi_offset": [
-                    23,
-                    170,
-                    -46,
-                    28
+                    33,
+                    178,
+                    -66,
+                    -183
                 ],
                 "expected": [
                     "^免费$"
@@ -155,7 +161,7 @@
             "__ShopEnergyGeneral",
             "InBusinessInputClear"
         ],
-        "box_index": 1,
+        "box_index": 2,
         "pre_delay": 0,
         "action": "Click",
         "target_method": "Center",
@@ -807,13 +813,19 @@
                 ]
             },
             {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
                 "recognition": "OCR",
-                "roi": "title",
+                "roi": "card",
                 "roi_offset": [
-                    -6,
-                    170,
-                    12,
-                    28
+                    4,
+                    177,
+                    -8,
+                    -182
                 ],
                 "expected": [
                     "^[0-9]+(?:小时|分钟|秒)后可购买$"
@@ -822,7 +834,7 @@
             "__ShopEnergyGeneral",
             "InBusinessInputClear"
         ],
-        "box_index": 1,
+        "box_index": 2,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -851,13 +863,19 @@
                 ]
             },
             {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
                 "recognition": "OCR",
-                "roi": "title",
+                "roi": "card",
                 "roi_offset": [
-                    27,
-                    171,
-                    -24,
-                    25
+                    52,
+                    178,
+                    -73,
+                    -183
                 ],
                 "expected": [
                     "^100$"
@@ -866,7 +884,7 @@
             "__ShopEnergyGeneral",
             "InBusinessInputClear"
         ],
-        "box_index": 1,
+        "box_index": 2,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -897,13 +915,19 @@
                 ]
             },
             {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
                 "recognition": "OCR",
-                "roi": "title",
+                "roi": "card",
                 "roi_offset": [
-                    -24,
-                    170,
-                    48,
-                    28
+                    4,
+                    177,
+                    -8,
+                    -182
                 ],
                 "expected": [
                     "^[0-9]+(?:小时|分钟|秒)后可购买$"
@@ -912,7 +936,7 @@
             "__ShopEnergyGeneral",
             "InBusinessInputClear"
         ],
-        "box_index": 1,
+        "box_index": 2,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -941,13 +965,19 @@
                 ]
             },
             {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
                 "recognition": "OCR",
-                "roi": "title",
+                "roi": "card",
                 "roi_offset": [
-                    27,
-                    171,
-                    -24,
-                    25
+                    52,
+                    178,
+                    -73,
+                    -183
                 ],
                 "expected": [
                     "^30$"
@@ -956,7 +986,7 @@
             "__ShopEnergyExchange",
             "InBusinessInputClear"
         ],
-        "box_index": 1,
+        "box_index": 2,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -989,13 +1019,19 @@
                 ]
             },
             {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
                 "recognition": "OCR",
-                "roi": "title",
+                "roi": "card",
                 "roi_offset": [
-                    -24,
-                    170,
-                    48,
-                    28
+                    4,
+                    177,
+                    -8,
+                    -182
                 ],
                 "expected": [
                     "^[0-9]+(?:小时|分钟|秒)后可购买$"
@@ -1004,7 +1040,7 @@
             "__ShopEnergyExchange",
             "InBusinessInputClear"
         ],
-        "box_index": 1,
+        "box_index": 2,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
