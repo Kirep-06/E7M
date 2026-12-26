@@ -67,23 +67,24 @@ func observeBalances(ctx *maa.Context, id int64, task *maa.Tasker, first, second
 		return
 	}
 	// 只传原图顶部 60 像素，保留 Common/Currency.json 的绝对坐标。
-	a, b := topBar(first), topBar(second)
+	a, b := barFrame{img: topBar(first)}, barFrame{img: topBar(second)}
 	read := func(node string) amount {
-		if a == nil || b == nil || task.Stopping() {
+		if a.img == nil || b.img == nil || task.Stopping() {
 			return amount{}
 		}
-		v := readAmount(ctx, node, a)
-		if !v.known || task.Stopping() || readAmount(ctx, node, b) != v {
+		v := a.readAmount(ctx, task, node)
+		if !v.known || task.Stopping() || b.readAmount(ctx, task, node) != v {
 			return amount{}
 		}
 		return v
 	}
 	var gold, sky amount
-	if wantGold {
-		gold = read("CommonGoldAmount")
-	}
+	// 同帧已经识别过天空石时，金币只复用其图标框，不依赖天空石数值。
 	if wantSky {
 		sky = read("CommonSkystoneAmount")
+	}
+	if wantGold {
+		gold = read("CommonGoldAmount")
 	}
 	userlog.Update(ctx, id, func(owner userlog.Reporter) userlog.Message {
 		if r, ok := owner.(*report); ok {
@@ -109,15 +110,35 @@ func topBar(img image.Image) image.Image {
 	return nil
 }
 
+type barFrame struct {
+	img        image.Image
+	skyChecked bool
+	skyIcon    maa.Rect
+}
+
 // 沿用 MaaEnd bd22e81 ims/sync_item_data.go 的定点识别与 box_index 选择。
 // 只读取当前节点的 CurrencyAmount，不进入 SyncItemData 或持久化路径。
-func readAmount(ctx *maa.Context, node string, img image.Image) amount {
-	d, err := ctx.RunRecognition(node, img)
+func (f *barFrame) readAmount(ctx *maa.Context, task *maa.Tasker, node string) amount {
+	if node == "CommonSkystoneAmount" {
+		f.skyChecked = true
+	}
+	d, err := ctx.RunRecognition(node, f.img)
 	if err != nil {
 		log.Warn().Err(err).Str("node", node).Msg("cannot read shop balance")
 		return amount{}
 	}
-	if d == nil || !d.Hit || d.Algorithm != "And" || len(d.CombinedResult) != 2 {
+	if d == nil || d.Algorithm != "And" || d.Name != node {
+		return amount{}
+	}
+	if node == "CommonGoldAmount" && missedGoldIcon(d) {
+		return f.colorGold(ctx, task)
+	}
+	if node == "CommonSkystoneAmount" && len(d.CombinedResult) > 0 {
+		if icon := d.CombinedResult[0]; icon != nil && icon.Algorithm == "TemplateMatch" && icon.Name == "icon" {
+			f.skyIcon = icon.Box
+		}
+	}
+	if !d.Hit || len(d.CombinedResult) != 2 {
 		return amount{}
 	}
 	// v4.1 的组合子结果没有填充 Hit。图标必须有实际命中框。
