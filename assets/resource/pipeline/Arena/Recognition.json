@@ -84,6 +84,39 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ArenaQuickStillOff": {
+        "desc": "闪电模板定位首击。补点仍须是 NPC 普通战斗且闪电区域为灰色，排除已开启、次数耗尽和玩家备战。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    931,
+                    639,
+                    47,
+                    47
+                ],
+                "method": 40,
+                "lower": [
+                    0,
+                    0,
+                    47
+                ],
+                "upper": [
+                    180,
+                    30,
+                    169
+                ],
+                "count": 300
+            },
+            "__ArenaFight",
+            "__ArenaNpcReward",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ArenaQuick": {
         "recognition": "And",
         "all_of": [
@@ -174,7 +207,7 @@
         "rate_limit": 0
     },
     "__ArenaAutoOff": {
-        "desc": "开场自动图标已出现但不可操作，等我方可操作技能栏的金色下缘和静止自动图标同时出现",
+        "desc": "暂停图标仅供首击确认战场。补点仍须同时看到静止的自动图标和可操作技能栏金边，防止误关已开启的自动战斗。",
         "recognition": "And",
         "all_of": [
             {
@@ -209,8 +242,8 @@
                 ],
                 "count": 108
             },
-            "__ArenaField",
-            "InNetworkClear"
+            "InNetworkClear",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -587,6 +620,17 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ArenaRefreshDialogVisible": {
+        "desc": "取消刷新后观察原弹窗标题和确认按钮，取消按钮只定位首击。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRefreshConfirm",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ArenaRefreshConfirm": {
         "recognition": "And",
         "all_of": [
@@ -613,6 +657,17 @@
                 "threshold": 0.88
             },
             "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaFlagDialogVisible": {
+        "desc": "取消购旗后观察原弹窗标题和购买按钮，取消按钮只定位首击。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaFlagDialog",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,

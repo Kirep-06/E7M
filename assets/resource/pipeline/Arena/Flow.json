@@ -354,37 +354,14 @@
                 "template": "Arena/Bolt.png",
                 "threshold": 0.82
             },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
-                    931,
-                    639,
-                    47,
-                    47
-                ],
-                "method": 40,
-                "lower": [
-                    0,
-                    0,
-                    47
-                ],
-                "upper": [
-                    180,
-                    30,
-                    169
-                ],
-                "count": 300
-            },
-            "__ArenaFight",
-            "__ArenaNpcReward",
-            "InBusinessInputClear"
+            "__ArenaQuickStillOff"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaToggleQuick"
+            "wait_node": "__ArenaQuickStillOff"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -480,14 +457,14 @@
         "recognition": "And",
         "all_of": [
             "__ArenaAutoOff",
-            "InBusinessInputClear"
+            "__ArenaField"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaEnableAuto"
+            "wait_node": "__ArenaAutoOff"
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -1032,7 +1009,7 @@
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaCancelRefresh"
+            "wait_node": "__ArenaRefreshDialogVisible"
         },
         "anchor": {
             "ArenaPending": "__ArenaFinish"
@@ -1209,7 +1186,7 @@
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaCancelFlags"
+            "wait_node": "__ArenaFlagDialogVisible"
         },
         "anchor": {
             "ArenaPending": "__ArenaFinish"

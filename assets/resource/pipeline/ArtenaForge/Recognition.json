@@ -807,10 +807,10 @@
         "rate_limit": 0
     },
     "ForgePanelCloseable": {
+        "desc": "首击由面板外的点击区域定位，补点只观察技能标题、面板边框及遮挡。",
         "recognition": "And",
         "all_of": [
             "ForgePanel",
-            "ForgeSkillOutside",
             "InBusinessInputClear"
         ],
         "pre_delay": 0,
@@ -818,10 +818,10 @@
         "rate_limit": 0
     },
     "ForgeBoxCloseable": {
+        "desc": "保管箱标题和出售按钮共同确认原面板，关闭提示只定位首击。",
         "recognition": "And",
         "all_of": [
             "ForgeBox",
-            "ForgeCloseHint",
             "InBusinessInputClear"
         ],
         "pre_delay": 0,
@@ -829,9 +829,11 @@
         "rate_limit": 0
     },
     "ForgeGateCloseable": {
+        "desc": "仅在升级挑战条件仍未达标时补点关闭，避免依赖底部关闭提示。",
         "recognition": "And",
         "all_of": [
-            "ForgeChallengePanel",
+            "ForgeConditions",
+            "ForgeIncomplete",
             "InBusinessInputClear"
         ],
         "pre_delay": 0,
