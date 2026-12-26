@@ -54,7 +54,7 @@ ai: 补充多会话提交检查
 python .github/scripts/check_pr_title.py --title "fix(adb): 连接超时后停止点击"
 ```
 
-Squash 时复核最终标题和正文。默认取 PR 标题和描述，任一处出现 `[skip changelog]` 都会跳过整条记录。仅在重复记录或明确无需展示的内部改动中使用。不要在 PR 模板、示例说明或自动摘要里无意带入完整标记。
+Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标题和正文。任一处出现 `[skip changelog]` 都会跳过整条记录。仅在重复记录或明确无需展示的内部改动中使用。不要在 PR 模板、示例说明或自动摘要里无意带入完整标记。
 
 ## 拆分与检查
 
@@ -65,7 +65,7 @@ Squash 时复核最终标题和正文。默认取 PR 标题和描述，任一处
 
 ## PR 检查
 
-向 `dev` 或 `main` 提 PR 时，[CI 入口](../../../.github/workflows/ci.yml)用[分流脚本](../../../.github/scripts/ci_scope.py)比较共同祖先与来源提交。混合改动执行各项检查的并集，移动文件同时检查新旧路径。下表列出常见情况。
+以下说明适用于包含 `ci.yml` 的 PR。向 `dev` 或 `main` 提 PR 时，[CI 入口](../../../.github/workflows/ci.yml)用[分流脚本](../../../.github/scripts/ci_scope.py)比较共同祖先与来源提交。混合改动执行各项检查的并集，移动文件同时检查新旧路径。下表列出常见情况。
 
 | 改动 | PR 中的检查 | 合入后 |
 | --- | --- | --- |
@@ -79,11 +79,11 @@ Squash 时复核最终标题和正文。默认取 PR 标题和描述，任一处
 
 普通 PR 的 Android 构建生成 arm64-v8a Debug 包。Release 专用验证只在 Release 构建执行。提交 Tag 的[发布流程](release-process.md)独立运行。纯资源 PR 可能到合入后才暴露打包问题，合入后要查看 `dev` 对应提交的集成结果。
 
-合并前核对以下三项，表中每类 PR 都适用。
+合并前按[目标分支的保护规则](#仓库设置)核实 GitHub 必需检查，并查看本次实际触发的 CI。
 
 1. `check-title` 校验标题及子模块声明。只编辑标题会重新检查声明。
 2. `format` 检查仓库格式。
-3. `ci-gate` 核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得合并。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
+3. `ci-gate` 仅在 PR 上运行，合入后的推送会跳过。它核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得合并。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
 
 CodeQL 按改动语言生成报告。修改分流入口或 CodeQL 工作流、发版 PR 和手动运行 CodeQL 时扫描全部三种语言。CodeQL、clang-tidy 和 golangci-lint 仅提供报告，不参与 `ci-gate` 判定。
 
@@ -105,13 +105,25 @@ CodeQL 按改动语言生成报告。修改分流入口或 CodeQL 工作流、�
 
 ## 仓库设置
 
-默认分支切换须按[发版流程](release-process.md#失败恢复与默认分支过渡)单独授权。V2 的 `dev` 和 `main` 均要求通过 PR 合并，只允许 Squash 和合并提交，禁止删除和强推，不设管理员绕过。来源分支须包含目标分支最新提交，必需检查为 `check-title` 和 `format`。单人维护期间批准人数为 0。合并流程还要求 `ci-gate` 通过。将它加入 GitHub 必需检查须单独确认，先核对目标分支已包含该工作流。不要把按路径跳过的子任务逐个设为必需检查。关闭自动删除来源分支，Squash 消息选择 PR 标题与正文。
+GitHub 同时启用两套分支规则。[共享规则](../../../.github/branch-rules.json)覆盖 `dev` 和 `main`。[附加规则](../../../.github/branch-rules-dev.json)只覆盖 `dev`，要求 `ci-gate` 由 GitHub Actions（应用 ID `15368`）报告。
 
-私有仓库若套餐不支持[分支规则集](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)，由维护者按上述流程把关。公开或升级后，在 Settings → Rules → Rulesets 核对并启用规则，检查实际 PR 是否拦截失败检查。公开前复核历史中的素材授权、日志和个人信息。
+| PR 目标 | 生效规则集 | GitHub 必需检查 |
+| --- | --- | --- |
+| `dev` | [E7M dev and main](https://github.com/Kirep-06/E7M/rules/30528315) 和 [E7M dev ci-gate](https://github.com/Kirep-06/E7M/rules/30549355) | `check-title`、`format`、`ci-gate` |
+| `main` | E7M dev and main | `check-title`、`format` |
 
-管理员可在仓库根目录用 GitHub CLI 查看已有规则。确认无同名或重叠规则后，第二条命令会创建并立即启用[分支保护配置](../../../.github/branch-rules.json)，请勿重复创建。
+两个分支均须通过 PR 合并，来源分支须包含目标分支最新提交。只允许 Squash 和合并提交，禁止删除和强推，无绕过名单。单人维护期间要求的批准人数为 0。向 `main` 提 PR 时，若未产生 `ci-gate`，无需等待该项。若已运行，仍须按 [PR 检查](#pr-检查)核对结果。发版前的完整验证见[发版流程](release-process.md)。
+
+在 PR 来源分支的工作区运行以下只读命令，分别查看两个分支的生效规则与当前 PR 的必需检查。
 
 ```bash
-gh api repos/Kirep-06/E7M/rulesets
-gh api --method POST repos/Kirep-06/E7M/rulesets --input .github/branch-rules.json
+gh api repos/Kirep-06/E7M/rules/branches/dev
+gh api repos/Kirep-06/E7M/rules/branches/main
+gh pr checks --required
 ```
+
+两份 JSON 记录各规则集的配置。合并文件不会更改 GitHub 设置。调整线上规则须单独授权，修改后核对两个分支的实际结果，并同步配置、本文和 AI 操作指南。不要重复创建已有规则集，也不要将按路径跳过的子任务逐个设为必需检查。
+
+仓库已关闭合并后自动删除来源分支。Squash 的默认标题取自提交或 PR，默认正文取自提交消息。合并前按[提交与 PR 标题](#提交与-pr-标题)复核。默认分支切换须按[发版流程](release-process.md#失败恢复与默认分支过渡)单独授权。
+
+私有仓库若套餐不支持[分支规则集](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)，由维护者按上述流程把关。公开或升级后，在 Settings → Rules → Rulesets 核对并启用规则，检查实际 PR 是否拦截失败检查。公开前复核历史中的素材授权、日志和个人信息。
