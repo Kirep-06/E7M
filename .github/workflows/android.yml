@@ -14,6 +14,11 @@ on:
           - release
         default: debug
   workflow_call:
+    secrets:
+      E7M_DEBUG_KEYSTORE_BASE64:
+        required: false
+      E7M_DEBUG_KEYSTORE_PASSWORD:
+        required: false
     inputs:
       assemble:
         type: string
@@ -259,6 +264,31 @@ jobs:
               unzip -l "$APK_PATH" | grep -q "lib/$abi/$lib" || { echo "::error::$APK_PATH 缺少 lib/$abi/$lib"; exit 1; }
             done
           done
+
+      # 仅给 dev/main 分发的测试包重签。PR 和其他分支仍用 Gradle 临时签名。
+      - name: Sign and verify distributable Debug APK
+        if: env.ASSEMBLE == 'debug' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.E7M_DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.E7M_DEBUG_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing E7M_DEBUG_KEYSTORE_BASE64}"
+          : "${KEYSTORE_PASSWORD:?Missing E7M_DEBUG_KEYSTORE_PASSWORD}"
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          signed="$RUNNER_TEMP/app-debug.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias e7m-debug \
+            --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out "$signed" "$APK_PATH"
+          certs=$("$tools/apksigner" verify --print-certs "$signed")
+          actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' <<< "$certs")
+          expected=3aba2f76be372efbfac8faa11a93f9d59ac7f33d385888285e354f3899301f71
+          [[ "$actual" == "$expected" ]] || { echo "::error::Unexpected Debug signing certificate"; exit 1; }
+          "$tools/zipalign" -c -P 16 4 "$signed"
+          mv "$signed" "$APK_PATH"
 
       - name: Check unsigned Release against inputs
         if: env.ASSEMBLE == 'release'
