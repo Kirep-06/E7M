@@ -1,4 +1,4 @@
-// Package taskfail offers feedback only for a proven, terminal configuration error.
+// Package taskfail offers feedback once per failed formal task.
 package taskfail
 
 import (

@@ -26,19 +26,20 @@ func TestConsumeOnce(t *testing.T) {
 		event                           maa.EventStatus
 		status                          maa.Status
 		want                            int64
+		wantFailed                      bool
 	}{
-		{"adb", launch, "adb", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 42},
-		{"native", launch, "native_android", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 42},
-		{"different entry", "CloseGame", "adb", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 0},
-		{"unsupported", launch, "playcover", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 0},
-		{"unknown", launch, "", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 0},
-		{"cancelled status", launch, "adb", "action_failed", maa.EventStatusFailed, maa.StatusCancelled, 0},
-		{"cancelled reason", launch, "adb", "cancelled", maa.EventStatusFailed, maa.StatusFailure, 0},
-		{"cancelled event", launch, "adb", "cancelled", maa.EventStatusCancelled, maa.StatusCancelled, 0},
-		{"success", launch, "adb", "completed", maa.EventStatusSucceeded, maa.StatusSuccess, 0},
-		{"conflict", launch, "adb", "action_failed", maa.EventStatusSucceeded, maa.StatusFailure, 0},
-		{"timeout", launch, "adb", "recognition_timeout", maa.EventStatusFailed, maa.StatusFailure, 0},
-		{"missing reason", launch, "adb", "", maa.EventStatusFailed, maa.StatusFailure, 0},
+		{"adb", launch, "adb", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 42, true},
+		{"native", launch, "native_android", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 42, true},
+		{"different entry", "CloseGame", "adb", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 0, false},
+		{"unsupported", launch, "playcover", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 0, false},
+		{"unknown", launch, "", "action_failed", maa.EventStatusFailed, maa.StatusFailure, 0, false},
+		{"cancelled status", launch, "adb", "action_failed", maa.EventStatusFailed, maa.StatusCancelled, 0, false},
+		{"cancelled reason", launch, "adb", "cancelled", maa.EventStatusFailed, maa.StatusFailure, 0, false},
+		{"cancelled event", launch, "adb", "cancelled", maa.EventStatusCancelled, maa.StatusCancelled, 0, false},
+		{"success", launch, "adb", "completed", maa.EventStatusSucceeded, maa.StatusSuccess, 0, false},
+		{"conflict", launch, "adb", "action_failed", maa.EventStatusSucceeded, maa.StatusFailure, 0, false},
+		{"timeout", launch, "adb", "recognition_timeout", maa.EventStatusFailed, maa.StatusFailure, 0, true},
+		{"missing reason", launch, "adb", "", maa.EventStatusFailed, maa.StatusFailure, 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &sink{roots: make(map[int64]root)}
@@ -46,10 +47,10 @@ func TestConsumeOnce(t *testing.T) {
 			s.consume(maa.EventStatusStarting, maa.TaskerTaskDetail{TaskID: arg.TaskID, Entry: launch}, tc.controller)
 			s.record(arg, err, func(string) (*maa.Node, error) { return &maa.Node{}, nil }, firstHit)
 			d := maa.TaskerTaskDetail{TaskID: arg.TaskID, Entry: tc.entry, Reason: tc.reason, Status: tc.status}
-			if got := s.consume(tc.event, d, tc.controller); got != tc.want || len(s.roots) != 0 {
-				t.Fatalf("got %d, want %d, roots %v", got, tc.want, s.roots)
+			if got, failed := s.consume(tc.event, d, tc.controller); got != tc.want || failed != tc.wantFailed || len(s.roots) != 0 {
+				t.Fatalf("got (%d, %t), want (%d, %t), roots %v", got, failed, tc.want, tc.wantFailed, s.roots)
 			}
-			if s.consume(tc.event, d, tc.controller) != 0 {
+			if got, failed := s.consume(tc.event, d, tc.controller); got != 0 || failed {
 				t.Fatal("terminal event consumed twice")
 			}
 		})
@@ -85,17 +86,17 @@ func TestAttribution(t *testing.T) {
 	child = *arg
 	child.CustomActionName = "_GO_SERVICE_FOCUS_"
 	s.record(&child, err, lookup, firstHit)
-	if s.consume(maa.EventStatusFailed, d, "adb") != 0 || len(s.roots) != 0 {
+	if got, _ := s.consume(maa.EventStatusFailed, d, "adb"); got != 0 || len(s.roots) != 0 {
 		t.Fatal("accepted untrusted evidence")
 	}
 	s.consume(maa.EventStatusStarting, d, "adb")
 	s.record(arg, err, lookup, firstHit)
 	other := d
 	other.TaskID++
-	if s.consume(maa.EventStatusFailed, other, "adb") != 0 {
+	if got, _ := s.consume(maa.EventStatusFailed, other, "adb"); got != 0 {
 		t.Fatal("wrong task consumed evidence")
 	}
-	if s.consume(maa.EventStatusFailed, d, "adb") != arg.RecognitionDetail.ID {
+	if got, _ := s.consume(maa.EventStatusFailed, d, "adb"); got != arg.RecognitionDetail.ID {
 		t.Fatal("root evidence lost")
 	}
 }
@@ -106,8 +107,8 @@ func TestUnrelatedRoots(t *testing.T) {
 		d := maa.TaskerTaskDetail{TaskID: arg.TaskID, Entry: entry, Status: maa.StatusFailure, Reason: "action_failed"}
 		s.consume(maa.EventStatusStarting, d, "adb")
 		s.record(arg, err, func(string) (*maa.Node, error) { return &maa.Node{}, nil }, firstHit)
-		if s.consume(maa.EventStatusFailed, d, "adb") != 0 {
-			t.Errorf("attributed child error to %s", entry)
+		if got, failed := s.consume(maa.EventStatusFailed, d, "adb"); got != 0 || failed != (entry == "SecretShopStart") {
+			t.Errorf("unexpected feedback for %s: (%d, %t)", entry, got, failed)
 		}
 	}
 }

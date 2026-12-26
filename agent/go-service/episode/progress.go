@@ -122,13 +122,20 @@ func (s *progress) accept(ctx *maa.Context, a *maa.CustomRecognitionArg) bool {
 		*s = progress{Completed: s.Completed + 1}
 		return true
 	case "EpisodeEnough", "EpisodeShort":
+		event := log.Debug().Int64("task_id", a.TaskID).Str("component", a.CustomRecognitionName)
 		if s.Title == "" || text(ctx, a.Img, "EpisodeMission") != s.Title {
+			event.Msg("关卡未确认，跳过体力判断")
 			return false
 		}
 		cost, balance, ok := strings.Cut(text(ctx, a.Img, "EpisodeEnergy"), "/")
 		required, e1 := strconv.Atoi(cost)
 		left, e2 := strconv.Atoi(balance)
-		return ok && e1 == nil && e2 == nil && required > 0 && left >= 0 && (left >= required) == (a.CustomRecognitionName == "EpisodeEnough")
+		if !ok || e1 != nil || e2 != nil || required <= 0 || left < 0 {
+			event.Msg("体力读数无效")
+			return false
+		}
+		event.Int("required", required).Int("remaining", left).Bool("enough", left >= required).Msg("推图体力判断")
+		return (left >= required) == (a.CustomRecognitionName == "EpisodeEnough")
 	case "EpisodeWarnOnce":
 		if s.Warned {
 			return false
@@ -166,7 +173,7 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 			})
 		}
 		if s.Completed > n.Attach.Completed {
-			log.Info().Int("completed", s.Completed).Str("stage", n.Attach.Title).Msg("自动推图已推进")
+			log.Info().Int64("task_id", a.TaskID).Int("completed", s.Completed).Str("stage", n.Attach.Title).Msg("自动推图已推进")
 		}
 		if s.Warned && !n.Attach.Warned {
 			log.Warn().Str("stage", s.Title).Msg("敌方战斗力较高，选择今日不再显示并继续战斗")

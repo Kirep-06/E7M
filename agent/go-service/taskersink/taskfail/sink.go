@@ -1,13 +1,16 @@
+// Adapted from MaaEnd/MaaEnd bd22e81afa, agent/go-service/taskersink/taskfail (AGPL-3.0).
 package taskfail
 
 import (
 	"encoding/json"
+	"runtime"
 	"sync"
 
 	"e7m/agent/go-service/pkg/i18n"
 	"e7m/agent/go-service/pkg/maafocus"
 	"e7m/agent/go-service/pkg/pienv"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
+	"github.com/rs/zerolog/log"
 )
 
 const (
@@ -66,7 +69,7 @@ func (s *sink) record(arg *maa.CustomActionArg, err error, getNode func(string) 
 // Like MaaEnd bd22e81 taskersink/taskfail, listen only to Tasker roots.
 // Every terminal notification consumes the evidence, including cancellations
 // delivered under the Failed or Succeeded event name.
-func (s *sink) consume(event maa.EventStatus, d maa.TaskerTaskDetail, controller string) int64 {
+func (s *sink) consume(event maa.EventStatus, d maa.TaskerTaskDetail, controller string) (typeErrorID int64, failed bool) {
 	s.Lock()
 	defer s.Unlock()
 	if event == maa.EventStatusStarting {
@@ -77,26 +80,61 @@ func (s *sink) consume(event maa.EventStatus, d maa.TaskerTaskDetail, controller
 				s.roots[d.TaskID] = root{entry: d.Entry}
 			}
 		}
-		return 0
+		return 0, false
 	}
 	r := s.roots[d.TaskID]
 	delete(s.roots, d.TaskID)
-	if event != maa.EventStatusFailed || !d.Status.Failure() || d.Reason != "action_failed" ||
+	if event != maa.EventStatusFailed || !d.Status.Failure() || d.Reason == "cancelled" || r.entry == "" ||
 		r.entry != d.Entry || (controller != pienv.ControllerKindAdb && controller != pienv.ControllerKindNativeAndroid) {
-		return 0
+		return 0, false
 	}
-	return r.typeErrorRecoID
+	if d.Reason == "action_failed" {
+		return r.typeErrorRecoID, true
+	}
+	return 0, true
 }
 
 // OnTaskerTask relies only on terminal fields. A reverse task query from
 // this notification can block the agent connection.
 func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTaskDetail) {
-	if s.consume(event, d, pienv.ControllerKind()) == 0 {
+	// PI_CONTROLLER 可缺省。当前桌面接口仅提供 ADB，Android 本机使用原生控制器。
+	kind := pienv.ControllerKind()
+	if pienv.Get().ControllerRaw == "" {
+		if runtime.GOOS == "android" {
+			kind = pienv.ControllerKindNativeAndroid
+		} else {
+			kind = pienv.ControllerKindAdb
+		}
+	}
+	if pienv.ControllerType() == "" && pienv.ControllerName() == "ADB" {
+		kind = pienv.ControllerKindAdb
+	}
+	id, failed := s.consume(event, d, kind)
+	if !failed {
+		if event == maa.EventStatusFailed && d.Status.Failure() && d.Reason != "cancelled" {
+			log.Debug().Int64("task_id", d.TaskID).Str("entry", d.Entry).Str("controller", kind).Msg("No eligible root task or unsupported controller, skip feedback hint")
+		}
 		return
 	}
-	if line := feedback(pienv.ClientName()); line != "" {
-		maafocus.PrintLargeContentTrimNewline(line)
+	log.Info().Int64("task_id", d.TaskID).Str("entry", d.Entry).Str("controller", kind).Msg("Task failed, showing feedback hint")
+	// Preserve the specific configuration error without a second generic hint.
+	if id != 0 {
+		if line := feedback(pienv.ClientName()); line != "" {
+			maafocus.PrintLargeContentTrimNewline(line)
+			return
+		}
 	}
+	const key = "tasker.task_failed_feedback_hint"
+
+	// MFA 只将带级别前缀的 Agent 输出作为 Markdown 显示在任务日志中。
+	if kind == pienv.ControllerKindAdb && pienv.ClientName() == "MFAAvalonia" {
+		maafocus.PrintLargeContentTrimNewline("info: " + i18n.T(key+".before_link") +
+			"[" + i18n.T(key+".link_text") + "](" + issuesURL + ")" + i18n.T(key+".after_link"))
+		return
+	}
+	maafocus.PrintLargeContentTrimNewline(i18n.RenderHTML(key, map[string]any{
+		"IssuesURL": issuesURL,
+	}))
 }
 
 func feedback(client string) string {
