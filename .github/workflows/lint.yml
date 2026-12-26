@@ -4,30 +4,12 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches:
-      - "dev"
-      - "main"
-    paths:
-      - "**/*.py"
-      - ".github/workflows/lint.yml"
-      - ".python-version"
-      - "pyproject.toml"
-
-  pull_request:
-    branches:
-      - "**"
-    paths:
-      - "**/*.py"
-      - ".github/workflows/lint.yml"
-      - ".python-version"
-      - "pyproject.toml"
-
   workflow_dispatch:
+  workflow_call:
 
 # 同一 PR / 分支再次推送时取消上一次运行，旧提交的验证不必跑完
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: lint-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

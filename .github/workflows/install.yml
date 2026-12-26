@@ -4,37 +4,6 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches:
-      - "dev"
-      - "main"
-    paths:
-      - ".github/workflows/install.yml"
-      - ".github/scripts/resources.mjs"
-      - "tests/**"
-      - "maatools.config.mts"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "assets/**"
-      - "agent/**"
-      - "pyproject.toml"
-      - "tools/**"
-
-  pull_request:
-    branches:
-      - "**"
-    paths:
-      - ".github/workflows/install.yml"
-      - ".github/scripts/resources.mjs"
-      - "tests/**"
-      - "maatools.config.mts"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "assets/**"
-      - "agent/**"
-      - "pyproject.toml"
-      - "tools/**"
-
   workflow_dispatch:
   workflow_call:
 

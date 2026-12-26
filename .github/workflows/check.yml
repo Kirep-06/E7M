@@ -4,41 +4,6 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches:
-      - "dev"
-      - "main"
-    paths:
-      - ".github/workflows/check.yml"
-      - "Android/profile.yaml"
-      - "tools/check_android_profile.py"
-      - "tools/validate_schema.py"
-      - "assets/**"
-      - "tools/schema/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "maatools.config.mts"
-      - "pyproject.toml"
-      - "tools/parser/**"
-      - "tools/pipeline-generate/**"
-
-  pull_request:
-    branches:
-      - "**"
-    paths:
-      - ".github/workflows/check.yml"
-      - "Android/profile.yaml"
-      - "tools/check_android_profile.py"
-      - "tools/validate_schema.py"
-      - "assets/**"
-      - "tools/schema/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "maatools.config.mts"
-      - "pyproject.toml"
-      - "tools/parser/**"
-      - "tools/pipeline-generate/**"
-
   workflow_dispatch:
   workflow_call:
 
@@ -71,6 +36,17 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm run check
+
+      - name: Reject resource directories omitted by Android packaging
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for root in Path("assets").glob("resource*"):
+              for path in root.rglob("_*"):
+                  if path.is_dir():
+                      raise SystemExit(f"Android packaging skips {path!r}")
+          PY
 
       - name: Check Android profile
         run: uv run tools/check_android_profile.py
