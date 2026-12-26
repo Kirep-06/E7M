@@ -47,7 +47,8 @@
             "ArenaPick": "__ArenaNpcList",
             "ArenaPrepare": "__ArenaNpcPrepare",
             "ArenaAfterWin": "__ArenaNpcList",
-            "ArenaDefeat": "__ArenaNpcList"
+            "ArenaDefeat": "__ArenaNpcList",
+            "ArenaStart": "__ArenaNpcStart"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -73,8 +74,9 @@
         "anchor": {
             "ArenaResume": "ArenaPvp",
             "ArenaPick": "__ArenaPvpList",
-            "ArenaPrepare": "__ArenaPvpStart",
-            "ArenaAfterWin": "__ArenaChanged"
+            "ArenaPrepare": "__ArenaPvpPrepare",
+            "ArenaAfterWin": "__ArenaChanged",
+            "ArenaStart": "__ArenaPvpStart"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -157,7 +159,9 @@
         "pre_delay": 0,
         "anchor": {
             "ArenaPending": "",
-            "ArenaCheckLoss": ""
+            "ArenaCheckLoss": "",
+            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
+            "ArenaEquipment": "__ArenaEquipConfirm"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -334,13 +338,30 @@
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaQuickStart",
-            "__ArenaToggleQuick",
+            "__ArenaDisableQuick",
             "__ArenaNpcStart"
         ]
     },
-    "__ArenaToggleQuick": {
-        "desc": "只切换灰色闪电。快速次数用完后的橙色加号不能点击",
+    "__ArenaPvpPrepare": {
+        "recognition": "And",
+        "all_of": [
+            "InArenaTeamReady"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaDisableQuick",
+            "__ArenaPvpStart"
+        ]
+    },
+    "__ArenaDisableQuick": {
+        "desc": "只关闭已开启的白色闪电，等到普通开战按钮再提交。",
         "recognition": "And",
         "all_of": [
             {
@@ -351,17 +372,17 @@
                     69,
                     79
                 ],
-                "template": "Arena/Bolt.png",
-                "threshold": 0.82
+                "template": "Arena/QuickOn.png",
+                "threshold": 0.88
             },
-            "__ArenaQuickStillOff"
+            "__ArenaQuickStillOn"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaQuickStillOff"
+            "wait_node": "__ArenaQuickStillOn"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -371,40 +392,22 @@
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaQuickStart",
-            "__ArenaNpcStart"
-        ]
-    },
-    "__ArenaQuickStart": {
-        "recognition": "And",
-        "all_of": [
-            "__ArenaQuick",
-            "__ArenaNpcReward"
-        ],
-        "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle"
-        },
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaWaitLaunch"
-        ],
-        "on_error": [
-            "__ArenaRecheckLaunch"
+            "[Anchor]ArenaStart"
         ]
     },
     "__ArenaNpcStart": {
         "recognition": "And",
         "all_of": [
             "__ArenaFight",
-            "__ArenaNpcReward"
+            "__ArenaNpcReward",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Click",
         "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle"
+            "ArenaPending": "__ArenaVerifyBattle",
+            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
+            "ArenaEquipment": "__ArenaEquipConfirm"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -418,12 +421,36 @@
     "__ArenaPvpStart": {
         "recognition": "And",
         "all_of": [
-            "__ArenaFight"
+            "__ArenaFight",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Click",
         "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle"
+            "ArenaPending": "__ArenaVerifyBattle",
+            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
+            "ArenaEquipment": "__ArenaEquipConfirm"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__ArenaWaitLaunch"
+        ],
+        "on_error": [
+            "__ArenaRecheckLaunch"
+        ]
+    },
+    "__ArenaMissingHeroConfirm": {
+        "recognition": "And",
+        "all_of": [
+            "InBattleMissingHero",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "anchor": {
+            "ArenaPending": "__ArenaVerifyBattle",
+            "ArenaMissingHero": ""
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -437,20 +464,22 @@
     "__ArenaEquipConfirm": {
         "recognition": "And",
         "all_of": [
-            "__ArenaEquipmentWarning"
+            "InBattleUnequippedHero",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "action": "Click",
         "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle"
+            "ArenaPending": "__ArenaVerifyBattle",
+            "ArenaEquipment": ""
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
-            "__ArenaWaitEquipment"
+            "__ArenaWaitLaunch"
         ],
         "on_error": [
-            "__ArenaRecheckEquipment"
+            "__ArenaRecheckLaunch"
         ]
     },
     "__ArenaEnableAuto": {
@@ -576,7 +605,9 @@
         "anchor": {
             "ArenaPending": "",
             "ArenaCheckLoss": "",
-            "ArenaDefeat": ""
+            "ArenaDefeat": "",
+            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
+            "ArenaEquipment": "__ArenaEquipConfirm"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -640,7 +671,7 @@
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaFight",
+                "InArenaTeamReady",
                 "__ArenaFlagDialog",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
@@ -732,7 +763,7 @@
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaFight",
+                "InArenaTeamReady",
                 "__ArenaFlagDialog",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
@@ -824,7 +855,7 @@
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaFight",
+                "InArenaTeamReady",
                 "__ArenaFlagDialog",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
@@ -1410,7 +1441,7 @@
         ]
     },
     "__ArenaWaitLaunch": {
-        "desc": "开战只提交一次。控制器报告失败仍检查实际画面，超时不重新提交或直接重启。",
+        "desc": "开战和战前确认均只单击。每次新提交允许各确认一次，动作失败也清除对应锚点，只等回执。",
         "pre_delay": 0,
         "post_delay": 0,
         "timeout": 300000,
@@ -1422,25 +1453,8 @@
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaFlagOffer",
-            "__ArenaEquipConfirm",
-            "__ArenaEnableAuto",
-            "__ArenaQuickWon",
-            "__ArenaWon",
-            "__ArenaLost"
-        ]
-    },
-    "__ArenaWaitEquipment": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "timeout": 300000,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaFlagOffer",
+            "[Anchor]ArenaMissingHero",
+            "[Anchor]ArenaEquipment",
             "__ArenaEnableAuto",
             "__ArenaQuickWon",
             "__ArenaWon",
@@ -1474,7 +1488,8 @@
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaFlagStillVisible",
-            "__ArenaEquipConfirm",
+            "[Anchor]ArenaMissingHero",
+            "[Anchor]ArenaEquipment",
             "__ArenaEnableAuto",
             "__ArenaQuickWon",
             "__ArenaWon",
@@ -1519,14 +1534,6 @@
         "rate_limit": 0,
         "next": [
             "__ArenaWaitLaunch"
-        ]
-    },
-    "__ArenaRecheckEquipment": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__ArenaWaitEquipment"
         ]
     },
     "__ArenaCheckRecovery": {

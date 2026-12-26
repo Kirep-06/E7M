@@ -229,9 +229,9 @@ test("竞技场双入口共用规则，确认操作只单击，失败也只等�
         "BuySky",
         "RefreshFree",
         "RefreshGold",
-        "QuickStart",
         "NpcStart",
         "PvpStart",
+        "MissingHeroConfirm",
         "EquipConfirm",
     ]) {
         const submit = flow["__Arena" + name];
@@ -248,6 +248,63 @@ test("竞技场双入口共用规则，确认操作只单击，失败也只等�
     assert.deepEqual(JSON.parse(expand(JSON.stringify(flow), rule).source).__ArenaWaitLaunch.next.slice(0, 5), prefix);
     first.splice(2, 0, rule.interrupt);
     assert.throws(() => expand(JSON.stringify(flow), rule), /冲突/);
+});
+
+test("战前提示每次开战各确认一次，失败仍只等待回执，不影响另一类提示", () => {
+    const arena = readPipeline("Arena");
+    const episode = {...resource("EpisodePush/Push"), ...resource("EpisodePush/Battle")};
+    for (const [
+        flow,
+        starts,
+        waits,
+        keys,
+    ] of [
+        [
+            arena,
+            [
+                "__ArenaNpcStart",
+                "__ArenaPvpStart",
+            ],
+            [
+                "__ArenaWaitLaunch",
+                "__ArenaWaitPurchase",
+            ],
+            [
+                "ArenaMissingHero",
+                "ArenaEquipment",
+            ],
+        ],
+        [
+            episode,
+            ["EpisodeStart"],
+            ["EpisodeWaitBattleResult"],
+            [
+                "EpisodeMissingHero",
+                "EpisodeEquipment",
+            ],
+        ],
+    ]) {
+        for (const [
+            index,
+            key,
+        ] of keys.entries()) {
+            const target = flow[starts[0]].anchor[key];
+            for (const start of starts) assert.equal(flow[start].anchor[key], target);
+            for (const wait of waits) {
+                assert.ok(flow[wait].next.includes("[Anchor]" + key));
+                assert.ok(!flow[wait].next.includes(target));
+                assert.equal(flow[wait].anchor?.[key], undefined);
+            }
+            const confirm = flow[target];
+            assert.equal(confirm.all_of[0], index === 0 ? "InBattleMissingHero" : "InBattleUnequippedHero");
+            assert.ok(confirm.all_of.includes("InBusinessInputClear"));
+            assert.equal(confirm.action, "Click");
+            assert.equal(confirm.anchor[key], "");
+            assert.equal(confirm.anchor[keys[1 - index]], undefined);
+            assert.deepEqual(confirm.next, [waits[0]]);
+            assert.deepEqual(flow[confirm.on_error[0]].next, confirm.next);
+        }
+    }
 });
 
 test("主线嵌套回跳优先交还日切，战败与提交后核验均不回到首击", () => {

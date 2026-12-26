@@ -62,6 +62,25 @@
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded"
             ]
+        },
+        {
+            "image": "Supporter.png",
+            "hits": [
+                "EpisodeSupporterTitle",
+                {
+                    "node": "EpisodeCancelSupporter",
+                    "box": [
+                        504,
+                        511,
+                        56,
+                        32
+                    ]
+                },
+                "EpisodeMvpBackdrop",
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
         }
     ]
 }
