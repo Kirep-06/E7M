@@ -71,6 +71,7 @@
             "image": "QuickWin.png",
             "hits": [
                 "__ArenaQuickWon",
+                "__ArenaQuickWinVisible",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -78,6 +79,7 @@
             "image": "Win.png",
             "hits": [
                 "__ArenaWon",
+                "__ArenaWinVisible",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -233,6 +235,7 @@
             "image": "Loss.png",
             "hits": [
                 "__ArenaLost",
+                "__ArenaLossVisible",
                 "__ScenePrivateHomeStartKnown"
             ]
         },

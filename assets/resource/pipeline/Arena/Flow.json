@@ -517,7 +517,7 @@
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaQuickWon"
+            "wait_node": "__ArenaQuickWinVisible"
         },
         "anchor": {
             "ArenaPending": "__ArenaVerifyWin",
@@ -559,7 +559,7 @@
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaWon"
+            "wait_node": "__ArenaWinVisible"
         },
         "anchor": {
             "ArenaPending": "__ArenaVerifyWin",
@@ -1290,7 +1290,7 @@
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaLost"
+            "wait_node": "__ArenaLossVisible"
         },
         "anchor": {
             "ArenaPending": "__ArenaVerifyLoss",
