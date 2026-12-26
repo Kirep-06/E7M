@@ -36,15 +36,9 @@ RESOURCE = {
 
 
 def checks(path, push):
-    if path.startswith("docs/img/"):
-        return {"windows"}
-    if path.endswith(".md") or path.startswith(("docs/", ".agents/", ".vscode/")):
-        return set()
-    if path.startswith("tests/"):
-        return {"test"}
     if path.startswith("assets/"):
         # Only ordinary data changes can defer packaging to the integration build.
-        data = path.startswith(
+        data = path == "assets/resource/default_pipeline.json" or path.startswith(
             (
                 "assets/resource/pipeline/",
                 "assets/resource_adb/pipeline/",
@@ -54,6 +48,12 @@ def checks(path, push):
             )
         )
         return {"resource", "test"} | (BUILD if push or not data else set())
+    if path.startswith("docs/img/"):
+        return {"windows"}
+    if path.endswith(".md") or path.startswith(("docs/", ".agents/", ".vscode/")):
+        return set()
+    if path.startswith("tests/"):
+        return {"test"}
     if path.startswith("agent/go-service/"):
         return BUILD | {"test", "go"}
     if path.startswith("agent/cpp-algo/"):
@@ -90,6 +90,8 @@ def select(paths, *, push=False, release=False):
     languages = LANGUAGES.copy() if release else set()
     for path in paths:
         jobs.update(checks(path, push))
+        if path.endswith(".md"):
+            continue
         if path.startswith("agent/go-service/") or path.endswith(".go"):
             languages.add("go")
         if path.startswith("agent/cpp-algo/") or path.endswith((".cpp", ".cc", ".c", ".h", ".hpp")):
