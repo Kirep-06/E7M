@@ -1,0 +1,149 @@
+{
+    "configs": {
+        "name": "每日免费召唤",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DailyFreeSummon"
+    },
+    "cases": [
+        {
+            "image": "Featured.png",
+            "hits": [
+                "InSummon",
+                {
+                    "node": "__SummonChoose",
+                    "box": [
+                        50,
+                        435,
+                        116,
+                        35
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "GuestFeatured.png",
+            "hits": [
+                "InSummon",
+                {
+                    "node": "__SummonChoose",
+                    "box": [
+                        50,
+                        614,
+                        116,
+                        35
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Free.png",
+            "hits": [
+                "InSummon",
+                {
+                    "node": "__SummonDraw",
+                    "box": [
+                        888,
+                        648,
+                        89,
+                        30
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "GuestFree.png",
+            "hits": [
+                "InSummon",
+                {
+                    "node": "__SummonDraw",
+                    "box": [
+                        888,
+                        648,
+                        89,
+                        30
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Paid.png",
+            "hits": [
+                "InSummon",
+                "__SummonPaid",
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "GuestPaid.png",
+            "hits": [
+                "InSummon",
+                "__SummonPaid",
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Hero.png",
+            "hits": [
+                "__SummonLogHero",
+                {
+                    "node": "__SummonReturn",
+                    "box": [
+                        125,
+                        643,
+                        66,
+                        34
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "HeroVoice.png",
+            "hits": [
+                "__SummonLogHero",
+                "__SummonDismissVoice",
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Artifact.png",
+            "hits": [
+                "__SummonLogArtifact",
+                {
+                    "node": "__SummonReturn",
+                    "box": [
+                        125,
+                        643,
+                        66,
+                        34
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "EmptyWish.png",
+            "hits": [
+                "InSummon",
+                "__SummonSetup",
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Wishlist.png",
+            "hits": [
+                "__SummonWishPrompt",
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Animation.png",
+            "hits": []
+        }
+    ]
+}

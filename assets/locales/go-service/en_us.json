@@ -78,5 +78,18 @@
     "userlog.tutorial": "Complete the tutorial first.",
     "userlog.unlimited": "Starting with no time limit",
     "userlog.win": "Victory",
+    "userlog.worldBossAttempts": "remaining attempts",
+    "userlog.worldBossBattle": "the battle result",
+    "userlog.worldBossChests": "chest rewards",
+    "userlog.worldBossCount": "Confirmed battles completed: %d",
+    "userlog.worldBossDate": "the state after the daily reset",
+    "userlog.worldBossFormation": "auto-formation or battle requirements",
+    "userlog.worldBossNavigation": "the guild or World Boss screen",
+    "userlog.worldBossPopup": "the network or pop-up state",
+    "userlog.worldBossReceipt": "a decrease of one attempt",
+    "userlog.worldBossReturn": "the return to the guild",
+    "userlog.worldBossSettlement": "battle settlement",
+    "userlog.worldBossStopped": "Stopped. Could not verify %s.",
+    "userlog.worldBossSupport": "the support team",
     "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">Windows from the following programs are covering the game: %s. This will interfere with recognition. Please close or move them away and try again.</span>"
 }

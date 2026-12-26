@@ -1,0 +1,14 @@
+{
+    "task": [
+        {
+            "name": "WorldBoss",
+            "label": "$task.WorldBoss.label",
+            "entry": "WorldBossStart",
+            "default_check": false,
+            "description": "$task.WorldBoss.description",
+            "controller": [
+                "ADB"
+            ]
+        }
+    ]
+}

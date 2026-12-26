@@ -35,6 +35,7 @@ import (
 	"e7m/agent/go-service/taskersink/taskfail"
 	"e7m/agent/go-service/taskersink/userlog"
 	"e7m/agent/go-service/taskersink/windowhang"
+	"e7m/agent/go-service/worldboss"
 	"github.com/rs/zerolog/log"
 )
 
@@ -79,6 +80,7 @@ func registerAll() {
 	forge.Register()
 	secretshop.Register()
 	shopenergy.Register()
+	worldboss.Register()
 	log.Info().
 		Msg("Custom component and sink registration completed")
 }

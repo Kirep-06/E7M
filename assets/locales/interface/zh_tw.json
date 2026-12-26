@@ -38,8 +38,12 @@
     "task.ArtenaForge.start": "開始執行阿蒂娜的鐵匠之路",
     "task.CloseGame.description": "關閉所選用戶端。",
     "task.CloseGame.label": "關閉遊戲",
+    "task.DailyFreeSummon.label": "每日免費召喚",
+    "task.DailyFreeSummon.paid": "聖約召喚單抽需 5 張書籤，已略過。",
+    "task.DailyFreeSummon.wishlist": "請先手動設定聖約召喚願望單。",
     "task.EpisodePush.label": "主線自動推圖",
     "task.EpisodePush.start": "開始執行主線自動推圖",
+    "task.Forest.label": "精靈之森",
     "task.SceneHomeTest.label": "公共場景測試－返回大廳",
     "task.SceneMailboxTest.label": "公共場景測試－進入信箱",
     "task.SceneSecretShopTest.label": "公共場景測試－進入秘密商店",
@@ -47,5 +51,8 @@
     "task.SecretShop.start": "開始執行秘密商店",
     "task.ShopEnergy.conquestShort": "征服點數不足 30，跳過剩餘的征服點數行動力",
     "task.ShopEnergy.friendshipShort": "友情點數不足 100，跳過友情點數行動力",
-    "task.ShopEnergy.label": "商店-購買體力"
+    "task.ShopEnergy.label": "商店-購買體力",
+    "task.WorldBoss.description": "按剩餘次數出戰，最多兩場。每場自動配置並消耗 20 體力，不補充體力。",
+    "task.WorldBoss.label": "騎士團世界首領戰",
+    "task.WorldBoss.start": "開始執行騎士團世界首領戰"
 }

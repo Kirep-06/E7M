@@ -78,5 +78,18 @@
     "userlog.tutorial": "請先完成新手教學",
     "userlog.unlimited": "開始掛機，不限時",
     "userlog.win": "戰鬥勝利",
+    "userlog.worldBossAttempts": "剩餘次數",
+    "userlog.worldBossBattle": "戰鬥結果",
+    "userlog.worldBossChests": "開箱結果",
+    "userlog.worldBossCount": "已確認完成 %d 場",
+    "userlog.worldBossDate": "日期變更後的狀態",
+    "userlog.worldBossFormation": "自動配置結果或開戰條件",
+    "userlog.worldBossNavigation": "騎士團或首領頁",
+    "userlog.worldBossPopup": "網路或彈窗狀態",
+    "userlog.worldBossReceipt": "剩餘次數減一",
+    "userlog.worldBossReturn": "返回騎士團",
+    "userlog.worldBossSettlement": "戰鬥結算",
+    "userlog.worldBossStopped": "無法確認%s，已停止",
+    "userlog.worldBossSupport": "輔助隊伍",
     "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">偵測到以下程式的視窗遮擋了遊戲畫面：%s，會影響辨識，請關閉或移開該視窗後重試</span>"
 }

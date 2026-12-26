@@ -1,0 +1,60 @@
+{
+    "configs": {
+        "name": "圣域与精灵之森",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeNavigation.png",
+            "hits": [
+                "__ScenePrivateOpenSanctuary",
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeLowRank.png",
+            "hits": [
+                "InHome"
+            ]
+        },
+        {
+            "image": "Sanctuary.png",
+            "hits": [
+                "InSanctuary",
+                "__ScenePrivateOpenForest"
+            ]
+        },
+        {
+            "image": "Forest.png",
+            "hits": [
+                "InForest",
+                "__ForestPenguinReady",
+                "__ForestPending",
+                "__ForestCareReady",
+                "__ForestClaimPenguin",
+                "__ForestCare",
+                "__ScenePrivateForestTitle"
+            ]
+        },
+        {
+            "image": "Growth.png",
+            "hits": [
+                "__ScenePrivateGrowthExit"
+            ]
+        },
+        {
+            "image": "Black.png",
+            "hits": []
+        },
+        {
+            "image": "Retry.png",
+            "hits": []
+        },
+        {
+            "image": "MailboxReceipt.png",
+            "hits": []
+        }
+    ]
+}

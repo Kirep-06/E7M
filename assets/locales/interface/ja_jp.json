@@ -38,8 +38,12 @@
     "task.ArtenaForge.start": "アティナの鍛冶屋への道を開始します",
     "task.CloseGame.description": "選択したクライアントを終了します。",
     "task.CloseGame.label": "ゲーム終了",
+    "task.DailyFreeSummon.label": "毎日無料召喚",
+    "task.DailyFreeSummon.paid": "聖約召喚に聖約の栞が5枚必要なため、スキップしました。",
+    "task.DailyFreeSummon.wishlist": "聖約召喚のウィッシュリストを手動で設定してください。",
     "task.EpisodePush.label": "エピソード自動進行",
     "task.EpisodePush.start": "エピソード自動進行を開始します",
+    "task.Forest.label": "精霊の森",
     "task.SceneHomeTest.label": "共通シーンテスト－ロビーに戻る",
     "task.SceneMailboxTest.label": "共通シーンテスト－メールボックスを開く",
     "task.SceneSecretShopTest.label": "共通シーンテスト－秘密のショップを開く",
@@ -47,5 +51,8 @@
     "task.SecretShop.start": "秘密のショップを開始します",
     "task.ShopEnergy.conquestShort": "征服ポイントが30未満のため、残りの征服ポイントでの行動力購入をスキップします。",
     "task.ShopEnergy.friendshipShort": "友情ポイントが100未満のため、友情ポイントでの行動力購入をスキップします。",
-    "task.ShopEnergy.label": "ショップ - 行動力購入"
+    "task.ShopEnergy.label": "ショップ - 行動力購入",
+    "task.WorldBoss.description": "残り回数に応じて最大2回挑戦します。毎回自動編成し、スタミナを20消費します。スタミナは補充しません。",
+    "task.WorldBoss.label": "騎士団ワールドボス",
+    "task.WorldBoss.start": "騎士団ワールドボスを開始します"
 }

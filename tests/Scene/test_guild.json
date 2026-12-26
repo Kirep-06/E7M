@@ -1,0 +1,76 @@
+{
+    "configs": {
+        "name": "骑士团导航与首领入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "GuildLobby.png",
+            "hits": [
+                "__ScenePrivateToGuild",
+                {
+                    "node": "__ScenePrivateGuildMenu",
+                    "box": [
+                        1225,
+                        18,
+                        30,
+                        30
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "GuildMenu.png",
+            "hits": [
+                "__ScenePrivateToGuild",
+                {
+                    "node": "__ScenePrivateOpenGuild",
+                    "box": [
+                        1060,
+                        359,
+                        39,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "GuildHall.png",
+            "hits": [
+                "InGuild",
+                "__WorldBossDone",
+                {
+                    "node": "__ScenePrivateOpenWorldBoss",
+                    "box": [
+                        269,
+                        404,
+                        43,
+                        37
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Menu.png",
+            "hits": []
+        },
+        {
+            "image": "HomeNavigation.png",
+            "hits": ["__ScenePrivateToGuild"]
+        },
+        {
+            "image": "GuildSupport.png",
+            "hits": ["__ScenePrivateGuildBlocked"]
+        },
+        {
+            "image": "GuildSignIn.png",
+            "hits": ["__ScenePrivateGuildBlocked"]
+        },
+        {
+            "image": "Black.png",
+            "hits": []
+        }
+    ]
+}
