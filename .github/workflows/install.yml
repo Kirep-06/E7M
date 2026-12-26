@@ -165,10 +165,15 @@ jobs:
           Get-ChildItem -LiteralPath mfa/bin/AnyCPU/Release/win-x64/publish -Force |
             Where-Object { $_.Extension -ne '.zip' } |
             Copy-Item -Destination install -Recurse -Force
+          Rename-Item -LiteralPath install/MFAAvalonia.exe -NewName E7M.exe
+          # Older MFA clients look for the new launcher beside MFAAvalonia.dll.
+          $otherLaunchers = Get-ChildItem install -File -Filter *.exe |
+            Where-Object { $_.Name -notin 'E7M.exe','MFAUpdater.exe','createdump.exe' }
+          if ($otherLaunchers) { throw "Ambiguous update entry: $otherLaunchers" }
           $native = 'install/runtimes/win-x64/native'
           Move-Item -LiteralPath $native -Destination original-native
           Copy-Item -LiteralPath deps/bin -Destination $native -Recurse
-          foreach ($file in 'MFAAvalonia.exe','interface.json','agent/go-service.exe','agent/cpp-algo.exe','maafw/MaaFramework.dll','runtimes/win-x64/native/MaaFramework.dll') {
+          foreach ($file in 'E7M.exe','MFAAvalonia.dll','MFAAvalonia.runtimeconfig.json','interface.json','agent/go-service.exe','agent/cpp-algo.exe','maafw/MaaFramework.dll','runtimes/win-x64/native/MaaFramework.dll') {
             if (!(Test-Path -LiteralPath "install/$file" -PathType Leaf)) { throw "Missing $file" }
           }
 
