@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"e7m/agent/go-service/taskersink/userlog"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -154,6 +156,9 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 		if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": s}}); err != nil {
 			log.Error().Err(err).Msg("保存自动推图进度失败")
 			return nil, false
+		}
+		if s.Title != n.Attach.Title || s.Completed != n.Attach.Completed {
+			userlog.Episode(ctx, a.TaskID, s.Title, s.Completed)
 		}
 		if s.Completed > n.Attach.Completed {
 			log.Info().Int("completed", s.Completed).Str("stage", n.Attach.Title).Msg("自动推图已推进")

@@ -10,7 +10,10 @@
                 "SceneAnyEnterHome"
             ]
         },
-        "post_delay": 0
+        "post_delay": 0,
+        "focus": {
+            "Node.Action.Starting": "$task.AndroidOpenGame.start"
+        }
     },
     "OpenGame": {
         "desc": "先检查当前界面，再决定是否拉起",
