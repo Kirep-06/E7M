@@ -12,7 +12,7 @@
 ## 📖 使用须知
 
 > [!NOTE]
-> **E7M 免费开源，请勿付费购买。** 你可以从 GitHub 免费下载，也可以选用 [Mirror 酱](https://mirrorchyan.com/zh/projects?rid=E7M) 的付费下载加速服务。
+> **E7M 免费开源，请勿付费购买。** 你可以从 GitHub 免费下载，也可以选用 [Mirror 酱](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_readme) 的付费下载加速服务。
 
 运行前请检查商店购买选项、刷新次数和竞技场购旗设置。这些操作可能消耗金币、天空石或友情点。竞技场玩家对战还会影响积分。
 
