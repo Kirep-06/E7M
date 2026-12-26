@@ -60,6 +60,9 @@ jobs:
     uses: ./.github/workflows/android.yml
     with:
       assemble: ${{ needs.scope.outputs.assemble }}
+    secrets:
+      E7M_DEBUG_KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.E7M_DEBUG_KEYSTORE_BASE64 || '' }}
+      E7M_DEBUG_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.E7M_DEBUG_KEYSTORE_PASSWORD || '' }}
 
   codeql:
     needs: scope
