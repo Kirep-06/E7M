@@ -67,3 +67,36 @@ jobs:
     uses: ./.github/workflows/codeql.yml
     with:
       languages: ${{ needs.scope.outputs.languages }}
+
+  ci-gate:
+    if: always() && github.event_name == 'pull_request'
+    needs: [scope, resource, test, go, lint, windows, android]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify selected checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python
+        run: |
+          import json
+          import os
+          import sys
+
+          results = json.loads(os.environ["RESULTS"])
+          scope = results.pop("scope")
+          if scope["result"] != "success":
+              sys.exit("CI scope did not succeed")
+          selected = json.loads(scope["outputs"]["jobs"])
+          if not isinstance(selected, list):
+              sys.exit("Invalid CI scope")
+
+          # An empty selection is valid for docs. A missing selected job is not.
+          failed = False
+          for name in sorted(set(selected) | results.keys()):
+              expected = "success" if name in selected else "skipped"
+              actual = results.get(name, {}).get("result", "missing")
+              print(f"{name}: {actual} (expected {expected})")
+              if actual != expected:
+                  failed = True
+          sys.exit(int(failed))
