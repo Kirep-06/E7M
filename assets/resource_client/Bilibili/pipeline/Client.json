@@ -1,0 +1,18 @@
+{
+    "StartUpGame": {
+        "action": {
+            "type": "StartApp",
+            "param": {
+                "package": "com.zlongame.cn.epicseven.bilibili/com.zlongame.sdk.platform.impl.ChannelSplashActivity"
+            }
+        }
+    },
+    "CloseGame": {
+        "action": {
+            "type": "StopApp",
+            "param": {
+                "package": "com.zlongame.cn.epicseven.bilibili"
+            }
+        }
+    }
+}

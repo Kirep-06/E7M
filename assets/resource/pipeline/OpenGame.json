@@ -63,7 +63,7 @@
         ]
     },
     "StartUpGame": {
-        "desc": "由 ClientVersion 覆盖启动组件",
+        "desc": "由所选渠道资源提供启动组件",
         "next": [
             "StartUpGameWait"
         ]
@@ -102,7 +102,7 @@
         ]
     },
     "CloseGame": {
-        "desc": "由 ClientVersion 覆盖关闭包名"
+        "desc": "由所选渠道资源提供关闭包名"
     },
     "OpenGameBlocked": {
         "desc": "已知遮挡不作为卡死依据，超时后停止，不关闭应用",

@@ -29,8 +29,74 @@
     "resource": [
         {
             "name": "Default",
+            "label": "$resource.Google.label",
             "path": [
-                "./resource"
+                "./resource",
+                "./resource_client/Google"
+            ]
+        },
+        {
+            "name": "CN",
+            "label": "$resource.CN.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN"
+            ]
+        },
+        {
+            "name": "Bilibili",
+            "label": "$resource.Bilibili.label",
+            "path": [
+                "./resource",
+                "./resource_client/Bilibili"
+            ]
+        },
+        {
+            "name": "Xiaomi",
+            "label": "$resource.Xiaomi.label",
+            "path": [
+                "./resource",
+                "./resource_client/Xiaomi"
+            ]
+        },
+        {
+            "name": "Huawei",
+            "label": "$resource.Huawei.label",
+            "path": [
+                "./resource",
+                "./resource_client/Huawei"
+            ]
+        },
+        {
+            "name": "Vivo",
+            "label": "$resource.Vivo.label",
+            "path": [
+                "./resource",
+                "./resource_client/Vivo"
+            ]
+        },
+        {
+            "name": "OPPO",
+            "label": "$resource.OPPO.label",
+            "path": [
+                "./resource",
+                "./resource_client/OPPO"
+            ]
+        },
+        {
+            "name": "HuaweiCN",
+            "label": "$resource.HuaweiCN.label",
+            "path": [
+                "./resource",
+                "./resource_client/HuaweiCN"
+            ]
+        },
+        {
+            "name": "Honor",
+            "label": "$resource.Honor.label",
+            "path": [
+                "./resource",
+                "./resource_client/Honor"
             ]
         }
     ],

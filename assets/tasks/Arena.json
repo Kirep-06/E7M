@@ -15,7 +15,6 @@
                 }
             },
             "option": [
-                "ClientVersion",
                 "ArenaFriendship",
                 "ArenaSkystone"
             ]
@@ -35,7 +34,6 @@
                 }
             },
             "option": [
-                "ClientVersion",
                 "ArenaFriendship",
                 "ArenaSkystone",
                 "ArenaGoldLimit"
