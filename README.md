@@ -11,11 +11,11 @@
 
 ## 🚀 快速开始
 
-**E7M 免费开源，请勿付费购买。** 在 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 的 **V2 正式版** 下展开 **Assets**，按后缀选择安装包。也可使用 [Mirror 酱](https://mirrorchyan.com/zh/projects?rid=E7M) 付费加速下载。
+**E7M 免费开源，请勿付费购买。** 在 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 的 **V2 正式版** 下展开 **Assets**，按后缀选择安装包。也可使用 [Mirror 酱](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_readme) 付费加速下载。
 
 | 使用平台 | 安装包后缀 | 准备工作 |
 | --- | --- | --- |
-| [Windows 电脑模拟器](docs/zh_cn/users/README.md#windows) | `-win-x64.zip` | 完整解压，运行 `MFAAvalonia.exe`，通过 ADB 连接模拟器。 |
+| [Windows 电脑模拟器](docs/zh_cn/users/README.md#windows) | `-win-x64.zip` | 完整解压，运行 `E7M.exe`，通过 ADB 连接模拟器。 |
 | [安卓手机](docs/zh_cn/users/README.md#android) | `-android-arm64-v8a.apk` | 在装有游戏的手机上安装 E7M，按提示完成设置。 |
 
 **iOS 用户**可尝试通过红手指等云手机服务，在云端安卓设备上安装游戏和 E7M 安卓版。

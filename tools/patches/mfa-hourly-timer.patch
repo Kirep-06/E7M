@@ -1,0 +1,181 @@
+E7M Windows hourly start timers for MaaXYZ/MFAAvalonia v2.16.6
+Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
+
+--- a/MFAAvalonia/Configuration/GlobalConfiguration.cs
++++ b/MFAAvalonia/Configuration/GlobalConfiguration.cs
+@@ -162,4 +162,14 @@
+     }
+
++    public static bool GetTimerHourly(int i)
++    {
++        return GetValue($"Timer.Timer{i + 1}.Hourly", bool.FalseString) == bool.TrueString;
++    }
++
++    public static void SetTimerHourly(int i, bool value)
++    {
++        SetValue($"Timer.Timer{i + 1}.Hourly", value.ToString());
++    }
++
+     public static string GetTimerConfig(int i, string defaultValue)
+     {
+@@ -228,4 +238,5 @@
+         SetValue($"Timer.Timer{i + 1}", string.Empty);
+         SetValue($"Timer.Timer{i + 1}Time", string.Empty);
++        SetValue($"Timer.Timer{i + 1}.Hourly", string.Empty);
+         SetValue($"Timer.Timer{i + 1}.Config", string.Empty);
+         SetValue($"Timer.Timer{i + 1}.Schedule", string.Empty);
+--- a/MFAAvalonia/ViewModels/Other/TimerModel.cs
++++ b/MFAAvalonia/ViewModels/Other/TimerModel.cs
+@@ -171,5 +171,6 @@
+
+             // 到达定时时间：执行任务
+-            if (currentTime.Hour == scheduledTime.Hour && currentTime.Minute == scheduledTime.Minute)
++            var hourly = timer.TimerAction == TimerActionType.StartTask && timer.IsHourly;
++            if (currentTime.Minute == scheduledTime.Minute && (hourly || currentTime.Hour == scheduledTime.Hour))
+             {
+                 // 防止同一分钟内重复触发
+@@ -218,5 +219,5 @@
+
+         timer.LastTriggered = scheduledTime;
+-        ExecuteTimerTask(timer);
++        ExecuteTimerTask(timer, startOnly: scheduledTime.Hour != timer.Time.Hours);
+     }
+
+@@ -226,5 +227,5 @@
+     /// - 否则按原有逻辑执行单个实例
+     /// </summary>
+-    private async void ExecuteTimerTask(TimerProperties timer)
++    private async void ExecuteTimerTask(TimerProperties timer, bool startOnly)
+     {
+         var manager = MaaProcessorManager.Instance;
+@@ -253,5 +254,5 @@
+             await Task.Delay(5000);
+
+-            DispatcherHelper.RunOnMainThread(() => ExecuteAction(timer, vm));
++            DispatcherHelper.RunOnMainThread(() => ExecuteAction(timer, vm, startOnly));
+         }
+         else
+@@ -260,5 +261,5 @@
+             if (vm == null) return;
+
+-            DispatcherHelper.RunOnMainThread(() => ExecuteAction(timer, vm));
++            DispatcherHelper.RunOnMainThread(() => ExecuteAction(timer, vm, startOnly));
+         }
+     }
+@@ -269,9 +270,10 @@
+     }
+
+-    private void ExecuteAction(TimerProperties timer, TaskQueueViewModel vm)
++    private void ExecuteAction(TimerProperties timer, TaskQueueViewModel vm, bool startOnly)
+     {
+         if (timer.TimerAction == TimerActionType.StopTask)
+         {
+-            if (!vm.IsRunning) return;
++            // The action may have changed while switching instances. An extra hourly tick cannot stop tasks.
++            if (startOnly || !vm.IsRunning) return;
+
+             if (timer.StopConnectedProcess && timer.StopMFA)
+@@ -331,4 +333,5 @@
+             var timeStr = GlobalConfiguration.GetTimerTime(timeId, $"{(timeId * 3) % 24}:0");
+             _time = TimeSpan.TryParse(timeStr, out var parsed) ? parsed : TimeSpan.Zero;
++            _isHourly = GlobalConfiguration.GetTimerHourly(timeId);
+             _timerConfig = GlobalConfiguration.GetTimerConfig(timeId, string.Empty);
+             var actionStr = GlobalConfiguration.GetTimerAction(timeId, "0");
+@@ -369,4 +372,15 @@
+         }
+
++        private bool _isHourly;
++        public bool IsHourly
++        {
++            get => _isHourly;
++            set
++            {
++                if (!SetProperty(ref _isHourly, value)) return;
++                GlobalConfiguration.SetTimerHourly(TimerId, value);
++            }
++        }
++
+         private TimeSpan _time;
+         public TimeSpan Time
+@@ -414,5 +428,6 @@
+             set
+             {
+-                SetProperty(ref _timerAction, value);
++                if (!SetProperty(ref _timerAction, value)) return;
++                OnPropertyChanged(nameof(TimerActionIndex));
+                 GlobalConfiguration.SetTimerAction(TimerId, ((int)value).ToString());
+             }
+@@ -466,4 +481,5 @@
+             TimerName = $"{LangKeys.Timer.ToLocalization()} {TimerId + 1}";
+             GlobalConfiguration.SetTimer(TimerId, _isOn.ToString());
++            GlobalConfiguration.SetTimerHourly(TimerId, _isHourly);
+             GlobalConfiguration.SetTimerTime(TimerId, _time.ToString(@"h\:mm"));
+             GlobalConfiguration.SetTimerConfig(TimerId, _timerConfig ?? string.Empty);
+--- a/MFAAvalonia/Views/UserControls/Settings/TimerSettingsUserControl.axaml
++++ b/MFAAvalonia/Views/UserControls/Settings/TimerSettingsUserControl.axaml
+@@ -144,4 +144,15 @@
+                                     </StackPanel>
+                                 </DockPanel>
++                                <DockPanel IsVisible="{calcBinding:Binding 'TimerActionIndex == 0'}">
++                                    <ToggleSwitch
++                                        Classes="Switch"
++                                        DockPanel.Dock="Right"
++                                        IsChecked="{Binding IsHourly, Mode=TwoWay}"
++                                        VerticalAlignment="Center" />
++                                    <TextBlock
++                                        FontSize="15"
++                                        Text="{markup:I18n TimerHourly}"
++                                        VerticalAlignment="Center" />
++                                </DockPanel>
+                                 <DockPanel>
+                                     <userControls:SchedulePicker
+--- a/MFAAvalonia/Assets/Localization/Strings.resx
++++ b/MFAAvalonia/Assets/Localization/Strings.resx
+@@ -1167,4 +1167,7 @@
+     <data name="CreateFromCurrent" xml:space="preserve">
+         <value>基于当前配置创建新模板</value>
++    </data>
++    <data name="TimerHourly" xml:space="preserve">
++        <value>每小时执行（仅使用分钟）</value>
+     </data>
+     <data name="TriggerTime" xml:space="preserve">
+--- a/MFAAvalonia/Assets/Localization/Strings.zh-Hant.resx
++++ b/MFAAvalonia/Assets/Localization/Strings.zh-Hant.resx
+@@ -1158,4 +1158,7 @@
+     <data name="CreateFromCurrent" xml:space="preserve">
+         <value>基於當前配置創建新範本</value>
++    </data>
++    <data name="TimerHourly" xml:space="preserve">
++        <value>每小時執行（僅使用分鐘）</value>
+     </data>
+     <data name="TriggerTime" xml:space="preserve">
+--- a/MFAAvalonia/Assets/Localization/Strings.en-US.resx
++++ b/MFAAvalonia/Assets/Localization/Strings.en-US.resx
+@@ -1158,4 +1158,7 @@
+     <data name="CreateFromCurrent" xml:space="preserve">
+         <value>Create New Template from Current Configuration</value>
++    </data>
++    <data name="TimerHourly" xml:space="preserve">
++        <value>Run hourly (minutes only)</value>
+     </data>
+     <data name="TriggerTime" xml:space="preserve">
+--- a/MFAAvalonia/Assets/Localization/Strings.ko-KR.resx
++++ b/MFAAvalonia/Assets/Localization/Strings.ko-KR.resx
+@@ -1167,4 +1167,7 @@
+     <data name="CreateFromCurrent" xml:space="preserve">
+         <value>현재 프로필을 기반으로 새 템플릿 만들기</value>
++    </data>
++    <data name="TimerHourly" xml:space="preserve">
++        <value>매시간 실행 (분만 사용)</value>
+     </data>
+     <data name="TriggerTime" xml:space="preserve">
+--- a/MFAAvalonia/Assets/Localization/Strings.ja-JP.resx
++++ b/MFAAvalonia/Assets/Localization/Strings.ja-JP.resx
+@@ -1528,4 +1528,7 @@
+   <data name="CreateFromCurrent" xml:space="preserve">
+         <value>現在の構成から新しいテンプレートを作成</value>
++    </data>
++  <data name="TimerHourly" xml:space="preserve">
++        <value>毎時実行（分のみ使用）</value>
+     </data>
+   <data name="TriggerTime" xml:space="preserve">
