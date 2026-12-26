@@ -8,12 +8,18 @@
 
 原分支 `refactor/adb-scenes` 从旧仓库 `8b9cee1` 开始开发。迁移后，`8b9cee1` 对应 `3d707ba`，`16d435f` 对应 `cdbafed`。下文的旧提交号和未提交状态用于追溯当时的现场。
 
-[项目接口](../../../assets/interface.json)使用 `ADB` 和 `Default`，加载 `resource` 与 `resource_adb`。从 [启动游戏](../../../assets/tasks/AndroidOpenGame.json) 进入 [`OpenGameToHome`](../../../assets/resource/pipeline/OpenGame.json)，先执行 `OpenGame`，再调用 [`SceneAnyEnterHome`](../../../assets/resource/pipeline/Interface/Scene.json) 确认到厅。独立回厅测试已隐藏，开发版只保留[邮箱和秘密商店导航测试](../../../assets/tasks/SceneNavigationTest.json)。
+[项目接口](../../../assets/interface.json)使用 `ADB` 和 `Default`，加载 `resource` 与 `resource_adb`。从 [启动游戏](../../../assets/tasks/AndroidOpenGame.json) 进入 [`OpenGameToHome`](../../../assets/resource/pipeline/OpenGame.json)，先执行 `OpenGame`，再调用 [`SceneAnyEnterHome`](../../../assets/resource/pipeline/Interface/Scene.json) 确认到厅。
 
 1. 收到开发指令后，先核对当前分支、工作区改动和接口现状。读 [AGENTS.md](../../../AGENTS.md)、[编码规范](coding-standards.md)、[Pipeline 指南](../../../.agents/skills/pipeline-guide/SKILL.md)、[截图测试指南](../../../.agents/skills/e7m-test-image/SKILL.md)及[节点测试手册](node-testing.md)。涉及 Go 时读 [Go 指南](../../../.agents/skills/go-service-guide/SKILL.md)。
 2. 先读下文列出的 MaaEnd 启动和场景入口，再对照 E7M 的实际截图。已有对应实现的架构、流程、异常处理和代码尽量原样复用，只改游戏差异。已确认事项无需再次询问。缺图只影响依赖该图的分支。
 3. 接到核查任务时只执行[独立只读复审](#独立只读复审)。下文开发计划和修复建议供对照，不授权改动。
 4. 参考仓库和本机共享素材保持只读。当前交接不授权提交、推送或修改共享资料。完成各阶段后在开发会话中回报变更、证据、未验项及下一步。
+
+## 本地导航测试
+
+源码默认不加载手测任务。`dev` 的双端 CI 包和预发布包自动显示[邮箱和秘密商店导航测试](../../../assets/tasks/SceneNavigationTest.json)，独立回厅测试保持隐藏。完整范围见[发布前后](release-process.md#发布前后)。
+
+在开发短分支的独立工作区根目录运行 `node tools/pipeline-generate/scene-tests.mjs --enable`，再按常规流程构建或更新本地客户端。该命令会修改 `assets/interface.json`。测试结束后运行 `node tools/pipeline-generate/scene-tests.mjs --disable`，重新构建即可隐藏。提交前核对接口差异，勿提交临时导入。
 
 ## 十项审计决策与适用范围
 

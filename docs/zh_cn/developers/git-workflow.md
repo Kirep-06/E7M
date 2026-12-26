@@ -1,6 +1,6 @@
 # Git 协作规范
 
-GitHub 默认分支 `master` 用于展示旧版。V2 在 `dev` 集成开发，`main` 保存 V2 正式版的发布历史。先看问题影响的版本，再选 PR 目标。E7M 沿用 MaaEnd 的[约定式提交和日志分组](https://github.com/MaaEnd/MaaEnd/blob/bd22e81/docs/zh_cn/developers/getting-started.md)，用两个长期分支维护当前版本。
+过渡期 GitHub 默认分支为旧版 `master`，V2 接管后使用 `main` 作为默认分支。V2 在 `dev` 集成开发，`main` 保存正式版发布历史。先看问题影响的版本，再选 PR 目标。E7M 沿用 MaaEnd 的[约定式提交和日志分组](https://github.com/MaaEnd/MaaEnd/blob/bd22e81/docs/zh_cn/developers/getting-started.md)，用两个长期分支维护当前版本。
 
 ## 选择分支和合并方式
 
@@ -81,7 +81,7 @@ Squash 时复核最终标题和正文。默认取 PR 标题和描述，任一处
 
 ## 仓库设置
 
-保留 `master` 作为 GitHub 默认分支。V2 的 `dev` 和 `main` 均要求通过 PR 合并，只允许 Squash 和合并提交，禁止删除和强推，不设管理员绕过。来源分支须包含目标分支最新提交，必需检查为 `check-title` 和 `format`。单人维护期间批准人数为 0。按路径触发的检查单独看结果，避免无关 PR 等待永远不会启动的任务。关闭自动删除来源分支，Squash 消息选择 PR 标题与正文。
+默认分支切换须按[发版流程](release-process.md#失败恢复与默认分支过渡)单独授权。V2 的 `dev` 和 `main` 均要求通过 PR 合并，只允许 Squash 和合并提交，禁止删除和强推，不设管理员绕过。来源分支须包含目标分支最新提交，必需检查为 `check-title` 和 `format`。单人维护期间批准人数为 0。按路径触发的检查单独看结果，避免无关 PR 等待永远不会启动的任务。关闭自动删除来源分支，Squash 消息选择 PR 标题与正文。
 
 私有仓库若套餐不支持[分支规则集](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)，由维护者按上述流程把关。公开或升级后，在 Settings → Rules → Rulesets 核对并启用规则，检查实际 PR 是否拦截失败检查。公开前复核历史中的素材授权、日志和个人信息。
 

@@ -48,7 +48,7 @@
 
 [贡献指南](CONTRIBUTING.md) · [开发入门](docs/zh_cn/developers/getting-started.md) · [开发者文档](docs/zh_cn/developers/README.md) · [Windows 构建](.github/workflows/install.yml) · [Android 构建](Android/README.md)
 
-[Pipeline 资源](assets/resource/pipeline) · [Go Service](agent/go-service) · [C++ Agent](agent/cpp-algo) · [公共场景测试（仅 dev）](assets/tasks/SceneNavigationTest.json)
+[Pipeline 资源](assets/resource/pipeline) · [Go Service](agent/go-service) · [C++ Agent](agent/cpp-algo) · [公共场景测试](docs/zh_cn/developers/startup-scene-manager.md#本地导航测试)
 
 ## 🙏 致谢与许可
 

@@ -16,7 +16,9 @@ E7M 使用 `dev` 集成开发，`main` 承接正式发布。参考 [MaaEnd 发�
 
 ## 发布前后
 
-正式版和补丁版打 Tag 前，从 `assets/interface.json` 移除 `SceneHomeTest.json` 和 `SceneNavigationTest.json` 的导入。若直接注册任务，也需移除 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。发布工作流在构建前检查这些入口。开发和预发布保留手测入口。
+[项目接口](../../../assets/interface.json)默认只加载正式任务。Windows 和 Android 在打包前使用[同一脚本](../../../tools/pipeline-generate/scene-tests.mjs)选择手测入口。`dev` 构建、目标为 `dev` 的 PR 和 Alpha、Beta、RC 标签包自动加载邮箱和秘密商店导航测试。`main` 构建、目标为 `main` 的 PR、正式版和补丁版均不加载。判定依据是分支或 Tag，不能仅凭 Android 的 Debug 或 Release 包型判断。
+
+本地按需开启见[场景测试](startup-scene-manager.md#本地导航测试)。提交前关闭测试入口。[发布工作流](../../../.github/workflows/release.yml)仍会拦截正式版误导入的 `SceneHomeTest.json`、`SceneNavigationTest.json` 和直接注册的 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。
 
 1. 更新版本并检查变更范围。正式版用合并提交将 `dev` 合入 `main`，保留每个功能的标题。核对上个正式 Tag 至候选提交的差异、未回合修复和已知问题。
 2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。[Android 工作流](../../../Android/README.md#linux-ci)在推送和 PR 检查中生成带调试签名的独立 Debug 包。Release 构建产出未签名 APK，安装前需签名。正式覆盖升级须使用原正式证书。首次发布前特别核实实际可用的任务和说明。
@@ -64,7 +66,7 @@ GitHub 原运行的重跑不会再次提交缺失包。后台确认没有同版�
 gh workflow run mirrorchyan_release.yml --ref dev -f tag=v2.0.0 -f mode=notes
 ```
 
-若过渡期需要消除旧工作流报错，须另行获准在默认分支让旧编辑监听只处理旧版。V2 正式接管后再单独授权切换默认分支至 `dev`，核对 V2 Release 编辑只触发日志同步。保留旧版历史和附件。
+若过渡期需要消除旧工作流报错，须另行获准在默认分支让旧编辑监听只处理旧版。V2 工作流合入 `main` 后，另行授权将默认分支从 `master` 切换至 `main`。核对 V2 Release 编辑只触发日志同步，并确认[自动巡检](git-workflow.md#自动巡检)从 `main` 调度、检查 `dev`、向 `dev` 提 PR。保留旧版历史和附件。
 
 ### 升级验收与证书
 
