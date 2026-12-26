@@ -58,6 +58,39 @@ func TestConsumeOnce(t *testing.T) {
 	}
 }
 
+func TestBusinessTaskFeedback(t *testing.T) {
+	for _, entry := range []string{"ForestStart", "DailyFreeSummon"} {
+		for _, controller := range []string{"adb", "native_android"} {
+			for _, tc := range []struct {
+				reason string
+				event  maa.EventStatus
+				status maa.Status
+				want   bool
+			}{
+				{"action_failed", maa.EventStatusFailed, maa.StatusFailure, true},
+				{"recognition_timeout", maa.EventStatusFailed, maa.StatusFailure, true},
+				{"cancelled", maa.EventStatusFailed, maa.StatusFailure, false},
+				{"action_failed", maa.EventStatusFailed, maa.StatusCancelled, false},
+				{"completed", maa.EventStatusSucceeded, maa.StatusSuccess, false},
+			} {
+				t.Run(fmt.Sprintf("%s/%s/%s/%v", entry, controller, tc.reason, tc.status), func(t *testing.T) {
+					s := &sink{roots: make(map[int64]root)}
+					d := maa.TaskerTaskDetail{TaskID: 1, Entry: entry}
+					s.consume(maa.EventStatusStarting, d, controller)
+					d.Status, d.Reason = tc.status, tc.reason
+					if id, hint := s.consume(tc.event, d, controller); id != 0 || hint != tc.want {
+						t.Fatalf("got (%d, %t), want (0, %t)", id, hint, tc.want)
+					}
+					d.Status, d.Reason = maa.StatusFailure, "action_failed"
+					if _, hint := s.consume(maa.EventStatusFailed, d, controller); hint {
+						t.Fatal("late failure triggered feedback after a terminal event")
+					}
+				})
+			}
+		}
+	}
+}
+
 func TestAttribution(t *testing.T) {
 	s := &sink{roots: make(map[int64]root)}
 	arg, err := launchError()
