@@ -4,29 +4,6 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches:
-      - "dev"
-      - "main"
-    paths:
-      - ".github/workflows/android.yml"
-      - ".github/scripts/resources.mjs"
-      - "Android/**"
-      - "agent/**"
-      - "pyproject.toml"
-      - "tools/*.py"
-      - "tools/pipeline-generate/scene-tests.mjs"
-      - "assets/**"
-  pull_request:
-    paths:
-      - ".github/workflows/android.yml"
-      - ".github/scripts/resources.mjs"
-      - "Android/**"
-      - "agent/**"
-      - "pyproject.toml"
-      - "tools/*.py"
-      - "tools/pipeline-generate/scene-tests.mjs"
-      - "assets/**"
   workflow_dispatch:
     inputs:
       assemble:

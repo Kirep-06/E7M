@@ -1,0 +1,69 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.scope.outputs.jobs }}
+      languages: ${{ steps.scope.outputs.languages }}
+      assemble: ${{ steps.scope.outputs.assemble }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          sparse-checkout: .github
+          persist-credentials: false
+      - id: scope
+        run: python3 .github/scripts/ci_scope.py
+
+  resource:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'resource')
+    uses: ./.github/workflows/check.yml
+
+  test:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'test')
+    uses: ./.github/workflows/test.yml
+
+  go:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'go')
+    uses: ./.github/workflows/go-check.yml
+
+  lint:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'lint')
+    uses: ./.github/workflows/lint.yml
+
+  windows:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'windows')
+    uses: ./.github/workflows/install.yml
+
+  android:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'android')
+    uses: ./.github/workflows/android.yml
+    with:
+      assemble: ${{ needs.scope.outputs.assemble }}
+
+  codeql:
+    needs: scope
+    if: needs.scope.outputs.languages != '[]'
+    uses: ./.github/workflows/codeql.yml
+    with:
+      languages: ${{ needs.scope.outputs.languages }}
