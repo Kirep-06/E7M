@@ -12,6 +12,7 @@
     "mirrorchyan_multiplatform": true,
     "github": "https://github.com/Kirep-06/E7M",
     "version": "v2.0.0",
+    "contact": "$contact.text",
     "license": "locales/LICENSE_SHORT.md",
     "controller": [
         {

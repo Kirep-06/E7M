@@ -14,7 +14,7 @@
     "tasker.aspect_ratio_warning.requirement_label": "Required:",
     "tasker.aspect_ratio_warning.stopped": "🚫 Task has been force-stopped",
     "tasker.aspect_ratio_warning.title": "🚨 Warning: Resolution requirement not met! 🚨",
-    "tasker.task_failed_feedback_hint.after_link": " and attach logs with personal information removed.",
+    "tasker.task_failed_feedback_hint.after_link": " or join our user group via Settings → About → Contact. Please remove personal information from your logs before attaching them.",
     "tasker.task_failed_feedback_hint.before_link": "Task failed. To report it, visit ",
     "tasker.task_failed_feedback_hint.link_text": "E7M Issues",
     "tasker.window_hang_warning.desc": "In the %d seconds before the task failed, the game window stalled as listed below, so clicks may not have taken effect:",
