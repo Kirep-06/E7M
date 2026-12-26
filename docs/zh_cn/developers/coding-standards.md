@@ -107,6 +107,8 @@ AI 不得自行给购买、刷新、消耗、领取等可能重复提交的操�
 
 ### 业务入口与恢复候选
 
+新增正式任务或修改入口名时，将 `assets/tasks/` 中实际的 `entry` 同步到[公共失败反馈](../../../agent/go-service/taskersink/taskfail/sink.go)的 `consume`，并补充[入口测试](../../../agent/go-service/taskersink/taskfail/sink_test.go)。核对 ADB 和原生 Android 上每次正式任务最终失败只提示一次，成功、取消和重复通知均不触发新提示。不要登记内部子任务和场景测试入口。
+
 从[标准模板](../../../tools/pipeline-generate/templates/business/)复制任务、流程、识别和用例到相应目录，改名并替换实际页面和素材。示例只演示邮箱导航，不注册任务或领取邮件。同步 `assets/interface.json`、各语言文案和[恢复规则](../../../tools/pipeline-generate/recovery-rules.mjs)。按任务名登记正式入口，启动、关闭或待迁移任务在 `exceptions` 写明入口和原因。[导航测试](startup-scene-manager.md#本地导航测试)单独登记在 `sceneTestExceptions`，默认不导入。新任务不得借用旧例外。
 
 - 仅在首次入口选择准备动作。严格入口直接导航，`SceneTryWakeHome` 对未知画面中心单击一次，七秒未唤醒则失败，`ScenePrepareHomeStart` 允许超时重启。分别核对已在目标页、误点、导航回厅和应用重启权限。业务重入跳过首次准备。
