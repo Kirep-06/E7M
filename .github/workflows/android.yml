@@ -258,10 +258,15 @@ jobs:
 
       - name: Check APK native libraries
         run: |
+          entries=$(unzip -Z1 "$APK_PATH")
+          if grep -Eq '^lib/[^/]+/libtracing_perfetto\.so$' <<< "$entries"; then
+            echo "::error::$APK_PATH 含 libtracing_perfetto.so，会与 Android 16 系统库冲突"
+            exit 1
+          fi
           IFS=, read -ra abis <<< "$ABIS"
           for abi in "${abis[@]}"; do
             for lib in libcpp-algo.so libgo-service.so libMaaFramework.so libMaaAgentServer.so; do
-              unzip -l "$APK_PATH" | grep -q "lib/$abi/$lib" || { echo "::error::$APK_PATH 缺少 lib/$abi/$lib"; exit 1; }
+              grep -Fxq "lib/$abi/$lib" <<< "$entries" || { echo "::error::$APK_PATH 缺少 lib/$abi/$lib"; exit 1; }
             done
           done
 

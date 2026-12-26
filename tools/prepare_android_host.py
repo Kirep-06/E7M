@@ -31,6 +31,8 @@ def prepare(host: Path) -> None:
     subprocess.run(["git", "apply", str(patch)], cwd=host, check=True)
     app = host / "app/src/main/java/com/aliothmoon/maafw"
     gradle = host / "build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle"
+    # Agent 从 APK 目录加载动态库，避免同名调试库遮蔽 Android 16 的系统 Perfetto。
+    replace(host / "app/build.gradle.kts", "    debugImplementation(libs.androidx.tracing.perfetto.binary)\n", "")
     replace(app / "constant/MiscConstants.kt", 'const val UA = "MaaFwApp"', 'const val UA = "e7m_android"')
     replace(
         app / "ui/home/UpdateSection.kt",
