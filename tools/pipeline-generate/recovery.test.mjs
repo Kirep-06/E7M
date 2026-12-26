@@ -24,6 +24,64 @@ const shop = modules.SecretShop;
 const readFlow = (name) =>
     readFileSync(new URL(`../../assets/resource/pipeline/${name}/Flow.json`, import.meta.url), "utf8");
 
+test("精灵之森启动先处理遗留回执，再尝试导航，关闭次数与业务扫描共用", () => {
+    const flow = JSON.parse(readFlow("Forest"));
+    const start = flow[modules.Forest.entry];
+    const receipts = ["__ForestClosePenguin", "__ForestCloseFlower", "__ForestCloseMola"];
+    assert.equal(start.action ?? "DoNothing", "DoNothing");
+    assert.deepEqual(start.next, [
+        "SceneLoginRequired",
+        network,
+        modules.Forest.date,
+        "[JumpBack]SceneHandleCommonPopup",
+        ...receipts,
+        "__ForestNavigate",
+    ]);
+    const navigate = flow.__ForestNavigate;
+    assert.equal(navigate.custom_action, "SubTask");
+    assert.deepEqual(navigate.custom_action_param.sub, ["SceneEnterForest"]);
+    assert.deepEqual(navigate.next, ["__ForestScan"]);
+    for (const name of receipts) {
+        assert.ok(flow.__ForestScan.next.includes(name));
+        assert.equal(flow[name].max_hit, 1);
+        assert.deepEqual(flow[name].next, navigate.next);
+    }
+});
+
+test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅", () => {
+    const flow = JSON.parse(readFlow("Forest"));
+    const recognition = JSON.parse(
+        readFileSync(new URL("../../assets/resource/pipeline/Forest/Recognition.json", import.meta.url), "utf8"),
+    );
+    const pending = recognition.__ForestPending.any_of;
+    for (const [action, ready] of [
+        ["__ForestClaimPenguin", "__ForestPenguinReady"],
+        ["__ForestClaimFlower", "__ForestFlowerReady"],
+        ["__ForestClaimMola", "__ForestMolaReady"],
+        ["__ForestCare", "__ForestCareReady"],
+    ]) {
+        assert.deepEqual(flow[action].all_of, [ready]);
+        assert.equal(flow[action].custom_action_param.wait_node, ready);
+        assert.ok(pending.includes(ready));
+    }
+    for (const kind of ["Penguin", "Flower", "Mola"]) {
+        const title = flow[`__ForestClose${kind}`].all_of[0];
+        assert.equal(recognition[title].recognition, "OCR");
+        assert.ok(pending.includes(title));
+    }
+    assert.deepEqual(flow.__ForestFinish.all_of, [
+        "InForest",
+        "InBusinessInputClear",
+        {
+            recognition: "Custom",
+            custom_recognition: "NotMatched",
+            custom_recognition_param: {node: "__ForestPending"},
+        },
+    ]);
+    assert.equal(flow.__ForestScan.next.at(-1), "__ForestFinish");
+    assert.deepEqual(flow.__ForestFinish.custom_action_param.sub, ["SceneAnyEnterHome"]);
+});
+
 test("模板仅演示导航，首次准备不重入，网络回跳、日切回业务入口", () => {
     const read = (name) => readFileSync(new URL(`./templates/business/${name}.json`, import.meta.url), "utf8");
     const {task} = JSON.parse(read("Task"));

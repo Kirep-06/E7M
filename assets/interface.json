@@ -118,6 +118,7 @@
         "tasks/Arena.json",
         "tasks/WorldBoss.json",
         "tasks/EpisodePush.json",
-        "tasks/ArtenaForge.json"
+        "tasks/ArtenaForge.json",
+        "tasks/Forest.json"
     ]
 }

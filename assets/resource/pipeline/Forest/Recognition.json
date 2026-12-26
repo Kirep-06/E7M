@@ -1,0 +1,173 @@
+{
+    "__ForestPenguinReady": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    968,
+                    248,
+                    143,
+                    31
+                ],
+                "expected": [
+                    "领取奖励"
+                ]
+            },
+            "InForest",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestFlowerReady": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    968,
+                    364,
+                    143,
+                    31
+                ],
+                "expected": [
+                    "领取奖励"
+                ]
+            },
+            "InForest",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCareReady": {
+        "desc": "只看照料按钮左半部的绿色底，右侧次数文字在冷却时仍为绿色。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1112,
+                    534,
+                    133,
+                    45
+                ],
+                "expected": [
+                    "照料[（(]\\s*[012]\\s*/\\s*3[)）]"
+                ]
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1080,
+                    554,
+                    80,
+                    18
+                ],
+                "method": 40,
+                "lower": [
+                    35,
+                    100,
+                    60
+                ],
+                "upper": [
+                    85,
+                    255,
+                    255
+                ],
+                "count": 480
+            },
+            "InForest",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestMolaReady": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    968,
+                    480,
+                    143,
+                    31
+                ],
+                "expected": [
+                    "领取奖励"
+                ]
+            },
+            "InForest",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestPenguinReceiptTitle": {
+        "recognition": "OCR",
+        "roi": [
+            400,
+            128,
+            480,
+            78
+        ],
+        "expected": [
+            "^企鹅成长完成[！!]?$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestFlowerReceiptTitle": {
+        "recognition": "OCR",
+        "roi": [
+            400,
+            128,
+            480,
+            78
+        ],
+        "expected": [
+            "^下级精灵之花成长完成[！!]?$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestMolaReceiptTitle": {
+        "recognition": "OCR",
+        "roi": [
+            400,
+            128,
+            480,
+            78
+        ],
+        "expected": [
+            "^魔罗戈拉成长完成[！!]?$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestPending": {
+        "desc": "直接检查可用按钮和回执标题。动作额度耗尽或关闭提示尚未出现时，仍不能回厅。",
+        "recognition": "Or",
+        "any_of": [
+            "__ForestPenguinReady",
+            "__ForestFlowerReady",
+            "__ForestMolaReady",
+            "__ForestCareReady",
+            "__ForestPenguinReceiptTitle",
+            "__ForestFlowerReceiptTitle",
+            "__ForestMolaReceiptTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

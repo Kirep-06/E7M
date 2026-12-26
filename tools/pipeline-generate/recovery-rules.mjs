@@ -11,6 +11,27 @@ export const sceneTestExceptions = {
 
 // 默认管理模块目录下的 Flow.json。普通识别等待自动继承，输入和特殊等待按阶段确认一次。
 export const modules = {
+    Forest: {
+        entry: "ForestStart",
+        date: "__ForestDateResume",
+        popup: true,
+        // 导航和每次动作的出口都直接进入同一复核节点，动作失败也不能重新提交。
+        skip: [
+            "__ForestNavigate",
+            "__ForestRecheck",
+            "__ForestClosePenguin",
+            "__ForestClaimPenguin",
+            "__ForestCloseFlower",
+            "__ForestClaimFlower",
+            "__ForestCloseMola",
+            "__ForestClaimMola",
+            "__ForestCare",
+        ],
+        stages: {
+            navigate: {nodes: ["ForestStart"]},
+            verify: {nodes: ["__ForestScan"]},
+        },
+    },
     DailyFreeSummon: {
         entry: "DailyFreeSummon",
         date: "__SummonDate",
