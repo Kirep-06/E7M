@@ -16,6 +16,33 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "InArenaTeamReady": {
+        "desc": "战前编队的竞技场标题和开战按钮，供两种对战入口共用",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    57,
+                    10,
+                    204,
+                    47
+                ],
+                "template": "Arena/Hub.png",
+                "threshold": 0.88
+            },
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaFight",
+                    "__ArenaQuick"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ArenaFight": {
         "recognition": "And",
         "all_of": [

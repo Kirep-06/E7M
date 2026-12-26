@@ -1,6 +1,6 @@
 {
     "configs": {
-        "name": "竞技场公共回厅箭头",
+        "name": "竞技场公共回厅与编队返回列表",
         "controller": "ADB",
         "resource": "Default",
         "imageRoot": "Arena"
@@ -51,6 +51,12 @@
         {
             "image": "TeamBack.png",
             "hits": [
+                {"node": "__ScenePrivateArenaReturnToList", "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]},
                 {
                     "node": "__ScenePrivateAnyExit",
                     "box": [
@@ -60,6 +66,40 @@
                         35
                     ]
                 }
+            ]
+        },
+        {
+            "image": "PvpTeamBack.png",
+            "hits": [
+                {"node": "__ScenePrivateArenaReturnToList", "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]},
+                {"node": "__ScenePrivateAnyExit", "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]}
+            ]
+        },
+        {
+            "image": "QuickTeamBack.png",
+            "hits": [
+                {"node": "__ScenePrivateArenaReturnToList", "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]},
+                {"node": "__ScenePrivateAnyExit", "box": [
+                        23,
+                        15,
+                        29,
+                        35
+                    ]}
             ]
         },
         {
