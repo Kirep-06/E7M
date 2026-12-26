@@ -1,8 +1,8 @@
 package repeataction
 
-import maa "github.com/MaaXYZ/maa-framework-go/v4"
+import "e7m/agent/go-service/pkg/maaregister"
 
 func Register() {
-	maa.AgentServerRegisterCustomAction("RepeatUntilFoundAction", &RepeatUntilFoundAction{})
-	maa.AgentServerRegisterCustomAction("RepeatUntilNotFoundAction", &RepeatUntilNotFoundAction{})
+	maaregister.Action("RepeatUntilFoundAction", &RepeatUntilFoundAction{})
+	maaregister.Action("RepeatUntilNotFoundAction", &RepeatUntilNotFoundAction{})
 }

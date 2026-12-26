@@ -149,7 +149,7 @@ func (action *Action) parseParams(arg *maa.CustomActionArg) (*params, error) {
 		mu.RLock()
 		// 本次时长不能比总最大时长的剩余时长长
 		st := startTimes[arg.CurrentTaskName]
-		diff := max(st.Add(p.ComplexConf.longDurationMax).Sub(time.Now()), 0)
+		diff := max(time.Until(st.Add(p.ComplexConf.longDurationMax)), 0)
 		mu.RUnlock()
 		// 本次时长不能比单次最大时长长
 		p.duration = min(p.duration, p.ComplexConf.longDurationStepMax, diff)

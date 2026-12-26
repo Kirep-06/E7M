@@ -2,6 +2,7 @@ package taskfail
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -90,7 +91,7 @@ func TestAttribution(t *testing.T) {
 		t.Fatal("accepted untrusted evidence")
 	}
 	s.consume(maa.EventStatusStarting, d, "adb")
-	s.record(arg, err, lookup, firstHit)
+	s.record(arg, fmt.Errorf("parse SubTask params: %w", err), lookup, firstHit)
 	other := d
 	other.TaskID++
 	if got, _ := s.consume(maa.EventStatusFailed, other, "adb"); got != 0 {
