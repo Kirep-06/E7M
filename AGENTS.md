@@ -43,7 +43,7 @@
 
 - 坐标、ROI、图片以 1280×720 为基准。
 - OCR `expected` 写完整文本；只有完整文本识别不稳定时才截断，并在数组上方注释保留原文。
-- 新增任务时同步 `assets/interface.json` 和 `assets/locales/` 各语言文案；通过工具改了 `install/interface.json` 要手动同步回 `assets/`。
+- 新增任务时同步 `assets/interface.json` 和 `assets/locales/` 各语言文案。新增正式任务或修改入口名时，按[业务入口与恢复候选](docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)登记公共失败反馈并补测试。通过工具改了 `install/interface.json` 要手动同步回 `assets/`。
 - 新增、重命名或删除 Custom 组件时，同步子包 `register.go`（countdown 沿用 `registry.go`）（新子包接入 `registerAll()`）或 `agent/cpp-algo/source/main.cpp`，以及 `tools/schema/custom.*.schema.json`。
 - 资源目录下的文件夹名不能以 `_` 开头：Android 打包会漏掉这些目录。节点名不受此限。
 

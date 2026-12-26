@@ -64,4 +64,4 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 例如，[邮箱导航测试](../../../assets/tasks/SceneNavigationTest.json)直接把 `entry` 设为 `SceneEnterMailbox`。排查导航失败时，从这个节点的 `next` 顺序检查前景处理、目标页识别和回厅路径。
 
-新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。改动识别节点后运行 `pnpm test`，用例写法见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。
+新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。新增正式任务或修改入口名时，按[业务入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)将实际 `entry` 登记到公共失败反馈并补测试。改动识别节点后运行 `pnpm test`，用例写法见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。
