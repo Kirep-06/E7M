@@ -44,5 +44,8 @@
     "task.SceneMailboxTest.label": "共通シーンテスト－メールボックスを開く",
     "task.SceneSecretShopTest.label": "共通シーンテスト－秘密のショップを開く",
     "task.SecretShop.label": "秘密のショップ",
-    "task.SecretShop.start": "秘密のショップを開始します"
+    "task.SecretShop.start": "秘密のショップを開始します",
+    "task.ShopEnergy.conquestShort": "征服ポイントが30未満のため、残りの征服ポイントでの行動力購入をスキップします。",
+    "task.ShopEnergy.friendshipShort": "友情ポイントが100未満のため、友情ポイントでの行動力購入をスキップします。",
+    "task.ShopEnergy.label": "ショップ - 行動力購入"
 }

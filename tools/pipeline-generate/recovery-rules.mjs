@@ -244,6 +244,42 @@ export const modules = {
             },
         },
     },
+    ShopEnergy: {
+        entry: "ShopEnergy",
+        popup: true,
+        date: "__ShopEnergyDate",
+        stages: {
+            navigate: {
+                nodes: [
+                    "ShopEnergy",
+                    "__ShopEnergyOpen",
+                    "__ShopEnergyToGeneral",
+                    "__ShopEnergyToExchange",
+                ],
+            },
+            select: {
+                nodes: [
+                    "__ShopEnergyFriendship",
+                    "__ShopEnergyOpenThree",
+                    "__ShopEnergyOpenTwo",
+                    "__ShopEnergyOpenOne",
+                    "__ShopEnergyMax",
+                    "__ShopEnergyPlus",
+                ],
+            },
+            purchase: {
+                nodes: [
+                    "__ShopEnergyFree",
+                    "__ShopEnergyBuyFriendship",
+                    "__ShopEnergyBuySingle",
+                    "__ShopEnergyBuyOne",
+                    "__ShopEnergyBuyTwo",
+                    "__ShopEnergyBuyMax",
+                ],
+            },
+            settle: {nodes: ["__ShopEnergyCloseReward"]},
+        },
+    },
     ArtenaForge: {
         popup: true,
         entry: "ArtenaForgeStart",

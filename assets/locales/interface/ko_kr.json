@@ -44,5 +44,8 @@
     "task.SceneMailboxTest.label": "공통 장면 테스트－우편함 열기",
     "task.SceneSecretShopTest.label": "공통 장면 테스트－비밀 상점 열기",
     "task.SecretShop.label": "비밀 상점",
-    "task.SecretShop.start": "비밀 상점 시작"
+    "task.SecretShop.start": "비밀 상점 시작",
+    "task.ShopEnergy.conquestShort": "정복 점수가 30 미만이므로 남은 정복 점수로 행동력 구매를 건너뜁니다.",
+    "task.ShopEnergy.friendshipShort": "우정 포인트가 100 미만이므로 우정 포인트로 행동력 구매를 건너뜁니다.",
+    "task.ShopEnergy.label": "상점 - 행동력 구매"
 }

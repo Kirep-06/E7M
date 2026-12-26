@@ -44,5 +44,8 @@
     "task.SceneMailboxTest.label": "公共場景測試－進入信箱",
     "task.SceneSecretShopTest.label": "公共場景測試－進入秘密商店",
     "task.SecretShop.label": "秘密商店",
-    "task.SecretShop.start": "開始執行秘密商店"
+    "task.SecretShop.start": "開始執行秘密商店",
+    "task.ShopEnergy.conquestShort": "征服點數不足 30，跳過剩餘的征服點數行動力",
+    "task.ShopEnergy.friendshipShort": "友情點數不足 100，跳過友情點數行動力",
+    "task.ShopEnergy.label": "商店-購買體力"
 }

@@ -1,0 +1,429 @@
+{
+    "__ShopEnergyShop": {
+        "desc": "顶栏商店标题和亮态返回箭头，排除购买弹窗后的暗色货架",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    54,
+                    7,
+                    85,
+                    52
+                ],
+                "expected": [
+                    "^商店$"
+                ]
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    23,
+                    15,
+                    29,
+                    35
+                ],
+                "method": 6,
+                "lower": [
+                    210
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 130
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyGeneral": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    369,
+                    91,
+                    63,
+                    36
+                ],
+                "expected": [
+                    "^一般$"
+                ],
+                "only_rec": true
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyExchange": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    338,
+                    83,
+                    134,
+                    48
+                ],
+                "expected": [
+                    "^竞技场$"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyItem": {
+        "recognition": "OCR",
+        "roi": [
+            326,
+            150,
+            158,
+            42
+        ],
+        "expected": [
+            "^40\\s*点行动力$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyFriendshipCard": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    386,
+                    337,
+                    54,
+                    38
+                ],
+                "expected": [
+                    "^100$"
+                ],
+                "only_rec": true
+            },
+            "__ShopEnergyItem",
+            "__ShopEnergyGeneral",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyConquestCard": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    389,
+                    337,
+                    47,
+                    38
+                ],
+                "expected": [
+                    "^30$"
+                ],
+                "only_rec": true
+            },
+            "__ShopEnergyItem",
+            "__ShopEnergyExchange",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyFriendshipBalance": {
+        "desc": "按顶栏币种图标定位相邻余额，去掉千位分隔符供 ExpressionRecognition 比较",
+        "recognition": "And",
+        "all_of": [
+            {
+                "sub_name": "icon",
+                "recognition": "TemplateMatch",
+                "roi": [
+                    303,
+                    6,
+                    234,
+                    51
+                ],
+                "template": "ShopEnergy/Friendship.png",
+                "threshold": 0.86
+            },
+            {
+                "recognition": "OCR",
+                "roi": "icon",
+                "roi_offset": [
+                    30,
+                    -2,
+                    70,
+                    5
+                ],
+                "expected": [
+                    "^[0-9]+$"
+                ],
+                "replace": [
+                    [
+                        "[,，\\s]",
+                        ""
+                    ]
+                ],
+                "order_by": "Horizontal"
+            }
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyConquestBalance": {
+        "desc": "按顶栏币种图标定位相邻余额，去掉千位分隔符供 ExpressionRecognition 比较",
+        "recognition": "And",
+        "all_of": [
+            {
+                "sub_name": "icon",
+                "recognition": "TemplateMatch",
+                "roi": [
+                    459,
+                    6,
+                    271,
+                    51
+                ],
+                "template": "Common/Conquest.png",
+                "threshold": 0.86
+            },
+            {
+                "recognition": "OCR",
+                "roi": "icon",
+                "roi_offset": [
+                    30,
+                    -2,
+                    70,
+                    5
+                ],
+                "expected": [
+                    "^[0-9]+$"
+                ],
+                "replace": [
+                    [
+                        "[,，\\s]",
+                        ""
+                    ]
+                ],
+                "order_by": "Horizontal"
+            }
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyReward": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    554,
+                    123,
+                    184,
+                    88
+                ],
+                "expected": [
+                    "^获得奖励$"
+                ]
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    441,
+                    210,
+                    403,
+                    58
+                ],
+                "expected": [
+                    "^成功购买商品，已获得以下道具。$"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergySmallDialog": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    763,
+                    470,
+                    114,
+                    70
+                ],
+                "expected": [
+                    "^购买$"
+                ]
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    527,
+                    114,
+                    227,
+                    85
+                ],
+                "expected": [
+                    "^购买商品$"
+                ]
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    614,
+                    325,
+                    244,
+                    49
+                ],
+                "expected": [
+                    "^40\\s*点行动力$"
+                ]
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyLargeDialog": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    784,
+                    554,
+                    111,
+                    64
+                ],
+                "expected": [
+                    "^购买$"
+                ]
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    528,
+                    86,
+                    216,
+                    73
+                ],
+                "expected": [
+                    "^购买商品$"
+                ]
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    622,
+                    290,
+                    235,
+                    42
+                ],
+                "expected": [
+                    "^40\\s*点行动力$"
+                ]
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    587,
+                    563,
+                    57,
+                    50
+                ],
+                "method": 40,
+                "lower": [
+                    0,
+                    110,
+                    123
+                ],
+                "upper": [
+                    24,
+                    255,
+                    255
+                ],
+                "count": 100
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergySingle": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyLargeDialog",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    656,
+                    563,
+                    72,
+                    51
+                ],
+                "expected": [
+                    "^30$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    562,
+                    393,
+                    155,
+                    61
+                ],
+                "expected": [
+                    "^1/[123]$"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyActionReward": {
+        "desc": "购买后顶部短暂显示行动力，错过提示时按重新排列的货架判断",
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    630,
+                    88,
+                    163,
+                    52
+                ],
+                "expected": [
+                    "^行动力$"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

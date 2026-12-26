@@ -114,6 +114,7 @@
         "tasks/AndroidOpenGame.json",
         "tasks/CloseGame.json",
         "tasks/SecretShop.json",
+        "tasks/ShopEnergy.json",
         "tasks/Arena.json",
         "tasks/EpisodePush.json",
         "tasks/ArtenaForge.json"
