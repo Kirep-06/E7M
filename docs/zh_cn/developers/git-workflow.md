@@ -54,7 +54,7 @@ ai: 补充多会话提交检查
 python .github/scripts/check_pr_title.py --title "fix(adb): 连接超时后停止点击"
 ```
 
-Squash 时复核最终标题和正文。默认取 PR 标题和描述，任一处出现 `[skip changelog]` 都会跳过整条记录。仅在重复记录或明确无需展示的内部改动中使用。不要在 PR 模板、示例说明或自动摘要里无意带入完整标记。
+Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标题和正文。任一处出现 `[skip changelog]` 都会跳过整条记录。仅在重复记录或明确无需展示的内部改动中使用。不要在 PR 模板、示例说明或自动摘要里无意带入完整标记。
 
 ## 拆分与检查
 
@@ -124,6 +124,6 @@ gh pr checks --required
 
 两份 JSON 记录各规则集的配置。合并文件不会更改 GitHub 设置。调整线上规则须单独授权，修改后核对两个分支的实际结果，并同步配置、本文和 AI 操作指南。不要重复创建已有规则集，也不要将按路径跳过的子任务逐个设为必需检查。
 
-关闭自动删除来源分支，Squash 消息选择 PR 标题与正文。默认分支切换须按[发版流程](release-process.md#失败恢复与默认分支过渡)单独授权。
+仓库已关闭合并后自动删除来源分支。Squash 的默认标题取自提交或 PR，默认正文取自提交消息。合并前按[提交与 PR 标题](#提交与-pr-标题)复核。默认分支切换须按[发版流程](release-process.md#失败恢复与默认分支过渡)单独授权。
 
 私有仓库若套餐不支持[分支规则集](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)，由维护者按上述流程把关。公开或升级后，在 Settings → Rules → Rulesets 核对并启用规则，检查实际 PR 是否拦截失败检查。公开前复核历史中的素材授权、日志和个人信息。
