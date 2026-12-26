@@ -24,6 +24,30 @@ const shop = modules.SecretShop;
 const readFlow = (name) =>
     readFileSync(new URL(`../../assets/resource/pipeline/${name}/Flow.json`, import.meta.url), "utf8");
 
+test("精灵之森启动先处理遗留回执，再尝试导航，关闭次数与业务扫描共用", () => {
+    const flow = JSON.parse(readFlow("Forest"));
+    const start = flow[modules.Forest.entry];
+    const receipts = ["__ForestClosePenguin", "__ForestCloseFlower", "__ForestCloseMola"];
+    assert.equal(start.action ?? "DoNothing", "DoNothing");
+    assert.deepEqual(start.next, [
+        "SceneLoginRequired",
+        network,
+        modules.Forest.date,
+        "[JumpBack]SceneHandleCommonPopup",
+        ...receipts,
+        "__ForestNavigate",
+    ]);
+    const navigate = flow.__ForestNavigate;
+    assert.equal(navigate.custom_action, "SubTask");
+    assert.deepEqual(navigate.custom_action_param.sub, ["SceneEnterForest"]);
+    assert.deepEqual(navigate.next, ["__ForestScan"]);
+    for (const name of receipts) {
+        assert.ok(flow.__ForestScan.next.includes(name));
+        assert.equal(flow[name].max_hit, 1);
+        assert.deepEqual(flow[name].next, navigate.next);
+    }
+});
+
 test("模板仅演示导航，首次准备不重入，网络回跳、日切回业务入口", () => {
     const read = (name) => readFileSync(new URL(`./templates/business/${name}.json`, import.meta.url), "utf8");
     const {task} = JSON.parse(read("Task"));

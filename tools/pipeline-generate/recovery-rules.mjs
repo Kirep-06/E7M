@@ -17,7 +17,7 @@ export const modules = {
         popup: true,
         // 导航和每次动作的出口都直接进入同一复核节点，动作失败也不能重新提交。
         skip: [
-            "ForestStart",
+            "__ForestNavigate",
             "__ForestRecheck",
             "__ForestClosePenguin",
             "__ForestClaimPenguin",
@@ -27,7 +27,10 @@ export const modules = {
             "__ForestClaimMola",
             "__ForestCare",
         ],
-        stages: {verify: {nodes: ["__ForestScan"]}},
+        stages: {
+            navigate: {nodes: ["ForestStart"]},
+            verify: {nodes: ["__ForestScan"]},
+        },
     },
     // 双入口共享策略。重启、失败及无条件过渡不插入识别。
     // 提交节点成功和失败均转到同一回执等待，不允许从 on_error 重发。

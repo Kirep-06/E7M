@@ -1,5 +1,21 @@
 {
     "ForestStart": {
+        "desc": "遗留的成长回执会遮暗森林返回箭头。先复用业务关闭节点，无回执时再导航。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestClosePenguin",
+            "__ForestCloseFlower",
+            "__ForestCloseMola",
+            "__ForestNavigate"
+        ]
+    },
+    "__ForestNavigate": {
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
