@@ -1,0 +1,486 @@
+{
+    "configs": {
+        "name": "商店购买体力",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "ShopEnergy"
+    },
+    "cases": [
+        {
+            "image": "Store.png",
+            "name": "录屏 2.75s 商店首页，侧栏靠下",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward"
+            ]
+        },
+        {
+            "image": "General.png",
+            "name": "录屏 5.25s 免费商品，行动力仍在下排",
+            "hits": [
+                {
+                    "node": "__ShopEnergyFree",
+                    "box": [
+                        373,
+                        343,
+                        54,
+                        27
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyFriendshipCard",
+                {
+                    "node": "__ShopEnergyFriendship",
+                    "box": [
+                        383,
+                        587,
+                        50,
+                        28
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GeneralAlt.png",
+            "name": "无损一般页 D9074E04，侧栏上移",
+            "hits": [
+                "__ShopEnergyFree",
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyFriendshipCard",
+                "__ShopEnergyFriendship",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "Reward.png",
+            "name": "录屏 7.25s 免费奖励遮挡货架",
+            "hits": [
+                {
+                    "node": "__ShopEnergyCloseReward",
+                    "box": [
+                        597,
+                        513,
+                        85,
+                        27
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Friendship.png",
+            "name": "录屏 8.5s 友情点 40 点行动力移至左上",
+            "hits": [
+                {
+                    "node": "__ShopEnergyFriendship",
+                    "box": [
+                        383,
+                        343,
+                        50,
+                        27
+                    ]
+                },
+                "__ShopEnergyFriendshipCard",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "FriendshipDialog.png",
+            "name": "录屏 10.5s 友情点确认",
+            "hits": [
+                {
+                    "node": "__ShopEnergyBuyFriendship",
+                    "box": [
+                        794,
+                        494,
+                        46,
+                        29
+                    ]
+                },
+                "__ShopEnergySmallDialog"
+            ]
+        },
+        {
+            "image": "GeneralSold.png",
+            "name": "录屏 13s 友情商品移走",
+            "hits": [
+                "__ShopEnergyFriendshipReward",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "Exchange.png",
+            "name": "录屏 14.5s 征服点足够买三份",
+            "hits": [
+                "__ShopEnergyConquestCard",
+                {
+                    "node": "__ShopEnergyOpenThree",
+                    "box": [
+                        383,
+                        341,
+                        45,
+                        30
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeAlt.png",
+            "name": "无损交易所 C838DF1E，余额位置不同",
+            "hits": [
+                "__ShopEnergyConquestCard",
+                "__ShopEnergyOpenThree",
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "Quantity.png",
+            "name": "录屏 15.75s 默认 1/3，不能按三份确认",
+            "hits": [
+                {
+                    "node": "__ShopEnergyMax",
+                    "box": [
+                        882,
+                        453,
+                        51,
+                        35
+                    ]
+                },
+                {
+                    "node": "__ShopEnergyPlus",
+                    "box": [
+                        817,
+                        457,
+                        31,
+                        31
+                    ]
+                },
+                "__ShopEnergySingle",
+                {
+                    "node": "__ShopEnergyBuyOne",
+                    "box": [
+                        807,
+                        572,
+                        54,
+                        32
+                    ]
+                },
+                "__ShopEnergyLargeDialog"
+            ]
+        },
+        {
+            "image": "Maximum.png",
+            "name": "录屏 16.65s 3/3 共 90 点",
+            "hits": [
+                {
+                    "node": "__ShopEnergyBuyMax",
+                    "box": [
+                        808,
+                        574,
+                        52,
+                        30
+                    ]
+                },
+                "__ShopEnergyLargeDialog"
+            ]
+        },
+        {
+            "image": "ConquestReward.png",
+            "name": "录屏 18.45s 交易所行动力到账",
+            "hits": [
+                "__ShopEnergyConquestReward",
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyConquestSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeSold.png",
+            "name": "录屏 19.75s 交易所货架重排",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyConquestSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "LeftBottom.png",
+            "name": "实机左栏上滑到底",
+            "hits": [
+                {
+                    "node": "__ShopEnergyToGeneral",
+                    "box": [
+                        49,
+                        508,
+                        68,
+                        36
+                    ]
+                },
+                {
+                    "node": "__ShopEnergyToExchange",
+                    "box": [
+                        52,
+                        590,
+                        84,
+                        29
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward"
+            ]
+        },
+        {
+            "image": "GeneralStart.png",
+            "name": "实机一般页上下两排商品售罄",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GeneralSlow.png",
+            "name": "实机一般页左滑 26 像素",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyFreeSold",
+                    "box": [
+                        911,
+                        344,
+                        135,
+                        25
+                    ]
+                },
+                {
+                    "node": "__ShopEnergyFriendshipSold",
+                    "box": [
+                        914,
+                        590,
+                        130,
+                        21
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeStart.png",
+            "name": "实机交易所右侧行动力卡片不完整",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyConquestSold",
+                    "box": [
+                        1143,
+                        589,
+                        130,
+                        24
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeSlow.png",
+            "name": "实机交易所左滑一屏后识别限购",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyConquestSold",
+                    "box": [
+                        532,
+                        589,
+                        129,
+                        24
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "ExchangeSlowEnd.png",
+            "name": "实机交易所末屏的行动力售罄",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyConquestSold",
+                    "box": [
+                        308,
+                        590,
+                        131,
+                        21
+                    ]
+                },
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridGeneral.png",
+            "name": "亚服 2 一般页 40 和 80 点行动力共用图标，友情点仅 80",
+            "hits": [
+                {
+                    "node": "__ShopEnergyFree",
+                    "box": [
+                        377,
+                        346,
+                        47,
+                        22
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyFriendshipCard",
+                    "box": [
+                        383,
+                        588,
+                        50,
+                        27
+                    ]
+                },
+                "__ShopEnergyFriendshipShort",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridGeneralShift.png",
+            "name": "亚服 2 一般页横滑后第一列左边框被裁切，友情点仅 80",
+            "hits": [
+                {
+                    "node": "__ShopEnergyFree",
+                    "box": [
+                        346,
+                        343,
+                        53,
+                        27
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                {
+                    "node": "__ShopEnergyFriendshipCard",
+                    "box": [
+                        356,
+                        588,
+                        50,
+                        27
+                    ]
+                },
+                "__ShopEnergyFriendshipShort",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridExchange.png",
+            "name": "亚服 2 竞技场下排行动力和上排其他商品同价",
+            "hits": [
+                {
+                    "node": "__ShopEnergyConquestCard",
+                    "box": [
+                        383,
+                        587,
+                        43,
+                        29
+                    ]
+                },
+                {
+                    "node": "__ShopEnergyOpenThree",
+                    "box": [
+                        383,
+                        587,
+                        43,
+                        29
+                    ]
+                },
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        },
+        {
+            "image": "GridExchangeShift.png",
+            "name": "亚服 2 竞技场横滑后仅有其他商品",
+            "hits": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyShelfBack",
+                "__ShopEnergyShelfForward"
+            ]
+        }
+    ]
+}

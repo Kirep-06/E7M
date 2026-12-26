@@ -336,6 +336,65 @@ export const modules = {
             },
         },
     },
+    ShopEnergy: {
+        files: [
+            "Flow.json",
+            "Search.json",
+        ],
+        entry: "ShopEnergy",
+        popup: true,
+        date: "__ShopEnergyDate",
+        stages: {
+            navigate: {
+                nodes: [
+                    "ShopEnergy",
+                    "__ShopEnergyOpen",
+                    "__ShopEnergyToGeneral",
+                    "__ShopEnergyToExchange",
+                ],
+            },
+            select: {
+                nodes: [
+                    "__ShopEnergyFriendship",
+                    "__ShopEnergyOpenThree",
+                    "__ShopEnergyOpenTwo",
+                    "__ShopEnergyOpenOne",
+                    "__ShopEnergyMax",
+                    "__ShopEnergyPlus",
+                ],
+            },
+            purchase: {
+                nodes: [
+                    "__ShopEnergyFree",
+                    "__ShopEnergyBuyFriendship",
+                    "__ShopEnergyBuySingle",
+                    "__ShopEnergyBuyOne",
+                    "__ShopEnergyBuyTwo",
+                    "__ShopEnergyBuyMax",
+                ],
+            },
+            settle: {nodes: ["__ShopEnergyCloseReward"]},
+            search: {
+                nodes: [
+                    "__ShopEnergyFindGeneral",
+                    "__ShopEnergyFindExchange",
+                    "__ShopEnergyFindFree",
+                    "__ShopEnergyFindFriendship",
+                    "__ShopEnergyCheckFriendship",
+                    "__ShopEnergyFindConquest",
+                    "__ShopEnergyCheckConquest",
+                    "__ShopEnergyResetSide",
+                    "__ShopEnergyRewindSide",
+                    "__ShopEnergyScanSide",
+                    "__ShopEnergySideEnd",
+                    "__ShopEnergyResetShelf",
+                    "__ShopEnergyRewindShelf",
+                    "__ShopEnergyScanShelf",
+                    "__ShopEnergyShelfEnd",
+                ],
+            },
+        },
+    },
     ArtenaForge: {
         popup: true,
         entry: "ArtenaForgeStart",

@@ -18,6 +18,7 @@
 #include "Common/ParentProcessWatcher.h"
 #include "Common/SystemMonitor.h"
 #include "Common/paths.h"
+#include "ShopGrid/ShopGrid.h"
 #include "utils.h"
 
 namespace
@@ -109,6 +110,10 @@ int main(int argc, char** argv)
     }
 
     if (!initialize_logging()) {
+        return -1;
+    }
+    if (!MaaAgentServerRegisterCustomRecognition("ShopGrid", shopgrid::Recognize, nullptr)) {
+        std::cerr << "Failed to register ShopGrid" << std::endl;
         return -1;
     }
 

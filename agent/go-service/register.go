@@ -28,6 +28,7 @@ import (
 	"e7m/agent/go-service/forge"
 	"e7m/agent/go-service/pkg/resource"
 	"e7m/agent/go-service/secretshop"
+	"e7m/agent/go-service/shopenergy"
 	"e7m/agent/go-service/taskersink/aspectratio"
 	"e7m/agent/go-service/taskersink/cursormove"
 	"e7m/agent/go-service/taskersink/game"
@@ -78,6 +79,7 @@ func registerAll() {
 	episode.Register()
 	forge.Register()
 	secretshop.Register()
+	shopenergy.Register()
 	worldboss.Register()
 	log.Info().
 		Msg("Custom component and sink registration completed")

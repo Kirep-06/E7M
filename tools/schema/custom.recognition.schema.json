@@ -48,6 +48,7 @@
                 "SecretShopRememberRows",
                 "SecretShopStableBottom",
                 "SecretShopStableTop",
+                "ShopGrid",
                 "TextInputExhaustedRecognition",
                 "WindowOcclusion"
             ]

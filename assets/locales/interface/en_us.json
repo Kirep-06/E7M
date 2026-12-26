@@ -49,6 +49,9 @@
     "task.SceneSecretShopTest.label": "Scene Test – Open Secret Shop",
     "task.SecretShop.label": "Secret Shop",
     "task.SecretShop.start": "Starting Secret Shop",
+    "task.ShopEnergy.conquestShort": "Fewer than 30 Conquest Points. Skipping remaining Conquest Energy purchases.",
+    "task.ShopEnergy.friendshipShort": "Fewer than 100 Friendship Points. Skipping the Friendship Energy purchase.",
+    "task.ShopEnergy.label": "Shop - Buy Energy",
     "task.WorldBoss.description": "Use up to two remaining attempts. Each battle uses auto-formation and 20 Energy. No Energy refills.",
     "task.WorldBoss.label": "Guild World Boss",
     "task.WorldBoss.start": "Starting Guild World Boss"

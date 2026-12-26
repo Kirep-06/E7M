@@ -1,0 +1,22 @@
+{
+    "configs": {
+        "name": "商店入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeNavigation.png",
+            "name": "大厅右侧商店",
+            "hits": [
+                "__ShopEnergyOpen"
+            ]
+        },
+        {
+            "image": "SecretShop.png",
+            "name": "秘密商店无普通商店入口",
+            "hits": []
+        }
+    ]
+}
