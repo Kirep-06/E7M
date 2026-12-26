@@ -44,5 +44,8 @@
     "task.SceneMailboxTest.label": "共通シーンテスト－メールボックスを開く",
     "task.SceneSecretShopTest.label": "共通シーンテスト－秘密のショップを開く",
     "task.SecretShop.label": "秘密のショップ",
-    "task.SecretShop.start": "秘密のショップを開始します"
+    "task.SecretShop.start": "秘密のショップを開始します",
+    "task.WorldBoss.description": "残り回数に応じて最大2回挑戦します。毎回自動編成し、スタミナを20消費します。スタミナは補充しません。",
+    "task.WorldBoss.label": "騎士団ワールドボス",
+    "task.WorldBoss.start": "騎士団ワールドボスを開始します"
 }

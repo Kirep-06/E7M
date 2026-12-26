@@ -72,5 +72,18 @@
     "userlog.tutorial": "先にチュートリアルを完了してください。",
     "userlog.unlimited": "時間制限なしで開始します",
     "userlog.win": "戦闘勝利",
+    "userlog.worldBossAttempts": "残り回数",
+    "userlog.worldBossBattle": "戦闘結果",
+    "userlog.worldBossChests": "宝箱の報酬",
+    "userlog.worldBossCount": "完了を確認した戦闘は%d回です",
+    "userlog.worldBossDate": "日付変更後の状態",
+    "userlog.worldBossFormation": "自動編成の結果または戦闘開始条件",
+    "userlog.worldBossNavigation": "騎士団またはワールドボス画面",
+    "userlog.worldBossPopup": "通信またはポップアップの状態",
+    "userlog.worldBossReceipt": "残り回数が1減ったこと",
+    "userlog.worldBossReturn": "騎士団に戻ったこと",
+    "userlog.worldBossSettlement": "戦闘の精算",
+    "userlog.worldBossStopped": "%sを確認できないため停止しました",
+    "userlog.worldBossSupport": "サポートチーム",
     "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">次のプログラムのウィンドウがゲーム画面を覆っています：%s。画面認識に影響します。そのウィンドウを閉じるか移動してから、再度お試しください。</span>"
 }

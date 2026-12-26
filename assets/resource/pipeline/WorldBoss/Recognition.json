@@ -1,0 +1,570 @@
+{
+    "__WorldBossTwoLeft": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1137,
+                    646,
+                    104,
+                    41
+                ],
+                "expected": [
+                    "^选择队伍$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1052,
+                    650,
+                    51,
+                    35
+                ],
+                "expected": [
+                    "^2/2$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1120,
+                    646,
+                    130,
+                    43
+                ],
+                "method": 6,
+                "lower": [
+                    185
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 280
+            },
+            "InWorldBoss"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossOneLeft": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1137,
+                    646,
+                    104,
+                    41
+                ],
+                "expected": [
+                    "^选择队伍$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1052,
+                    650,
+                    51,
+                    35
+                ],
+                "expected": [
+                    "^1/2$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1120,
+                    646,
+                    130,
+                    43
+                ],
+                "method": 6,
+                "lower": [
+                    185
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 280
+            },
+            "InWorldBoss"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossEmpty": {
+        "desc": "同时核对 0/2 和选择队伍按钮上沿的暗态，不能只看按钮文字。",
+        "recognition": "And",
+        "all_of": [
+            "InWorldBoss",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1052,
+                    650,
+                    51,
+                    35
+                ],
+                "expected": [
+                    "^0/2$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1137,
+                    646,
+                    104,
+                    41
+                ],
+                "expected": [
+                    "^选择队伍$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1145,
+                    638,
+                    90,
+                    15
+                ],
+                "method": 6,
+                "lower": [
+                    0
+                ],
+                "upper": [
+                    30
+                ],
+                "count": 1100
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossAssist": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    23,
+                    79,
+                    212,
+                    49
+                ],
+                "expected": [
+                    "^选择辅助队伍$"
+                ],
+                "only_rec": true
+            },
+            "InWorldBossTitle",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossSelected": {
+        "desc": "默认辅助队伍首行的左侧和底部金色边框，列表尚未加载时不点组成。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    19,
+                    165,
+                    15,
+                    149
+                ],
+                "method": 40,
+                "lower": [
+                    15,
+                    40,
+                    170
+                ],
+                "upper": [
+                    36,
+                    255,
+                    255
+                ],
+                "count": 100
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    54,
+                    324,
+                    786,
+                    8
+                ],
+                "method": 40,
+                "lower": [
+                    15,
+                    40,
+                    170
+                ],
+                "upper": [
+                    36,
+                    255,
+                    255
+                ],
+                "count": 600
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossFormation": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    111,
+                    636,
+                    105,
+                    39
+                ],
+                "expected": [
+                    "^自动配置$"
+                ],
+                "only_rec": true
+            },
+            "InWorldBossTitle",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossFull": {
+        "desc": "三队各四人的星级标记。即使空队，战斗开始也会亮起。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    79,
+                    349,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    158,
+                    303,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    167,
+                    392,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    242,
+                    338,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    394,
+                    349,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    473,
+                    303,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    482,
+                    392,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    557,
+                    338,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    709,
+                    349,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    788,
+                    303,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    797,
+                    392,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    872,
+                    338,
+                    69,
+                    17
+                ],
+                "method": 40,
+                "lower": [
+                    10,
+                    115,
+                    165
+                ],
+                "upper": [
+                    34,
+                    255,
+                    255
+                ],
+                "count": 45
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossReady": {
+        "desc": "本场需要 20 体力，同时确认余额至少为 20。不以体力余额推算剩余出战次数。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    868,
+                    634,
+                    101,
+                    43
+                ],
+                "expected": [
+                    "^战斗开始$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    757,
+                    638,
+                    99,
+                    35
+                ],
+                "expected": [
+                    "^20/(?:[2-9][0-9]|[1-9][0-9]{2,})$"
+                ],
+                "only_rec": true
+            },
+            "__WorldBossFull",
+            "__WorldBossFormation"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossRewardTitle": {
+        "recognition": "OCR",
+        "roi": [
+            538,
+            72,
+            205,
+            54
+        ],
+        "expected": [
+            "^战斗级别奖励$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

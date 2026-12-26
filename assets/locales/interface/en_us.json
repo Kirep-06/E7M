@@ -44,5 +44,8 @@
     "task.SceneMailboxTest.label": "Scene Test – Open Mailbox",
     "task.SceneSecretShopTest.label": "Scene Test – Open Secret Shop",
     "task.SecretShop.label": "Secret Shop",
-    "task.SecretShop.start": "Starting Secret Shop"
+    "task.SecretShop.start": "Starting Secret Shop",
+    "task.WorldBoss.description": "Use up to two remaining attempts. Each battle uses auto-formation and 20 Energy. No Energy refills.",
+    "task.WorldBoss.label": "Guild World Boss",
+    "task.WorldBoss.start": "Starting Guild World Boss"
 }

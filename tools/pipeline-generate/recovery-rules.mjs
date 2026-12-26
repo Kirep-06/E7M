@@ -11,6 +11,49 @@ export const sceneTestExceptions = {
 
 // 默认管理模块目录下的 Flow.json。普通识别等待自动继承，输入和特殊等待按阶段确认一次。
 export const modules = {
+    // 世界首领战遇到明确异常即停，网络菱形只能等消失。提交失败和成功共用回执等待。
+    WorldBoss: {
+        entry: "WorldBossStart",
+        interrupt: "__WorldBossInterrupted",
+        network: "__WorldBossLoading",
+        date: "__WorldBossDate",
+        skip: [
+            "__WorldBossLoading",
+            "__WorldBossLaunch",
+            "__WorldBossOpen",
+            "__WorldBossRecheckLaunch",
+            "__WorldBossRecheckOpen",
+        ],
+        stages: {
+            navigate: {
+                nodes: [
+                    "WorldBossStart",
+                    "__WorldBossExit",
+                ],
+            },
+            prepare: {
+                nodes: [
+                    "__WorldBossChooseTwo",
+                    "__WorldBossChooseOne",
+                    "__WorldBossCompose",
+                    "__WorldBossConfigure",
+                ],
+            },
+            submit: {
+                nodes: [
+                    "__WorldBossFirst",
+                    "__WorldBossLast",
+                    "__WorldBossSkip",
+                ],
+            },
+            settlement: {
+                nodes: [
+                    "__WorldBossLoot",
+                    "__WorldBossSettle",
+                ],
+            },
+        },
+    },
     // 双入口共享策略。重启、失败及无条件过渡不插入识别。
     // 提交节点成功和失败均转到同一回执等待，不允许从 on_error 重发。
     Arena: {

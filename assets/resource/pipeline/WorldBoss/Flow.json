@@ -1,0 +1,525 @@
+{
+    "WorldBossStart": {
+        "desc": "严格入口。主任务只走 2→1→0、1→0 或 0，不向初始分支回跳。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterWorldBoss"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossExit",
+            "__WorldBossChooseTwo",
+            "__WorldBossChooseOne"
+        ]
+    },
+    "__WorldBossChooseTwo": {
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossTwoLeft"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossFirst"
+        ]
+    },
+    "__WorldBossFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossAssist"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "WorldBossRound"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossFirstReceipt"
+        ]
+    },
+    "__WorldBossFirstReceipt": {
+        "desc": "第一场须实际回到 1/2，重新截图复核再选队。",
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossOneLeft"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossChooseOne"
+        ]
+    },
+    "__WorldBossChooseOne": {
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossOneLeft"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossLast"
+        ]
+    },
+    "__WorldBossLast": {
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossAssist"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "WorldBossRound"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossLastReceipt"
+        ]
+    },
+    "__WorldBossLastReceipt": {
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossEmpty"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossExit"
+        ]
+    },
+    "__WorldBossExit": {
+        "desc": "只在 0/2 时点击一次返回箭头，失败不补点。",
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossEmpty"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossDone"
+        ]
+    },
+    "__WorldBossDone": {
+        "recognition": "And",
+        "all_of": [
+            "InGuild"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "WorldBossRound": {
+        "desc": "两个分支共用，入口本身不发送输入。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossCompose"
+        ]
+    },
+    "__WorldBossCompose": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1016,
+                    636,
+                    143,
+                    46
+                ],
+                "expected": [
+                    "^组成战斗队伍$"
+                ],
+                "only_rec": true
+            },
+            "__WorldBossSelected",
+            "__WorldBossAssist"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossConfigure"
+        ]
+    },
+    "__WorldBossConfigure": {
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossFormation"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossFilled"
+        ]
+    },
+    "__WorldBossFilled": {
+        "desc": "头像填满后战力仍在变化，等三队战力区域稳定，再重新识别开战条件。",
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossFull",
+            "__WorldBossFormation"
+        ],
+        "pre_wait_freezes": {
+            "time": 200,
+            "target": [
+                24,
+                454,
+                806,
+                54
+            ],
+            "threshold": 0.99,
+            "rate_limit": 100
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossLaunch"
+        ]
+    },
+    "__WorldBossLaunch": {
+        "desc": "开战只提交一次。动作报告失败也仅观察战斗或奖励画面。",
+        "recognition": "And",
+        "all_of": [
+            "__WorldBossReady"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__WorldBossWaitBattle"
+        ],
+        "on_error": [
+            "__WorldBossRecheckLaunch"
+        ]
+    },
+    "__WorldBossRecheckLaunch": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__WorldBossWaitBattle"
+        ]
+    },
+    "__WorldBossWaitBattle": {
+        "desc": "只观察跳过或战斗级别奖励，沿用竞技场战斗等待上限，不重发开战。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 300000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossOpen",
+            "__WorldBossSkip"
+        ]
+    },
+    "__WorldBossSkip": {
+        "desc": "跳过文字和右上暂停图标共同出现才单击，之后只等战斗级别奖励。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1045,
+                    14,
+                    60,
+                    40
+                ],
+                "expected": [
+                    "^跳过$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1222,
+                    14,
+                    40,
+                    38
+                ],
+                "method": 6,
+                "lower": [
+                    202
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 275
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "timeout": 300000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossOpen"
+        ]
+    },
+    "__WorldBossOpen": {
+        "desc": "全部开启只点一次，动作失败不重新开箱。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    585,
+                    604,
+                    110,
+                    44
+                ],
+                "expected": [
+                    "^全部开启$"
+                ],
+                "only_rec": true
+            },
+            "__WorldBossRewardTitle",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__WorldBossWaitLoot"
+        ],
+        "on_error": [
+            "__WorldBossRecheckOpen"
+        ]
+    },
+    "__WorldBossRecheckOpen": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__WorldBossWaitLoot"
+        ]
+    },
+    "__WorldBossWaitLoot": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossLoot"
+        ]
+    },
+    "__WorldBossLoot": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    585,
+                    604,
+                    110,
+                    44
+                ],
+                "expected": [
+                    "^确认$"
+                ],
+                "only_rec": true
+            },
+            "__WorldBossRewardTitle",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "__WorldBossSettle"
+        ]
+    },
+    "__WorldBossSettle": {
+        "desc": "仅在开箱确认后且结算标题恢复亮态时点右下确认。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1121,
+                    639,
+                    65,
+                    42
+                ],
+                "expected": [
+                    "^确认$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1047,
+                    21,
+                    101,
+                    39
+                ],
+                "expected": [
+                    "^战斗结果$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1030,
+                    17,
+                    140,
+                    40
+                ],
+                "method": 6,
+                "lower": [
+                    190
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 250
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "[JumpBack]__WorldBossLoading",
+            "__WorldBossDate",
+            "InWorldBoss"
+        ]
+    },
+    "__WorldBossInterrupted": {
+        "recognition": "Or",
+        "any_of": [
+            "InNetworkPrompt",
+            "InCommonPopup"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossDate": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossLoading": {
+        "desc": "网络菱形仅等消失，不点网络重试。异常返回失败。",
+        "recognition": "And",
+        "all_of": [
+            "InNetworkDiamond"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__WorldBossInterrupted",
+            "__WorldBossDate",
+            "InNetworkClear"
+        ]
+    }
+}
