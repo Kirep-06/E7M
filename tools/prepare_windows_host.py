@@ -1,6 +1,7 @@
 """Adapt the pinned MFAAvalonia source checkout before publishing the Windows bundle."""
 
 from pathlib import Path
+from shutil import copyfile
 from sys import argv
 
 
@@ -11,6 +12,8 @@ def replace(source: str, old: str, new: str, count: int = 1) -> str:
 
 
 def prepare(root: Path) -> None:
+    # The desktop apphost and Avalonia's embedded fallback share this icon.
+    copyfile(Path(__file__).with_name("E7M.ico"), root / "MFAAvalonia/Assets/logo.ico")
     helper = root / "MFAAvalonia/Helper"
     # MFA can load the interface before the settings singleton exists. Reuse
     # its About loader on first construction without resolving the singleton recursively.

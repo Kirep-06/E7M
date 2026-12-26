@@ -908,6 +908,7 @@ def main() -> None:
             print(f"  {t('maafw_download_url')}")
         if (
             not (install_dir / "MFAAvalonia").exists()
+            and not (install_dir / "E7M.exe").exists()
             and not (install_dir / "MFAAvalonia.exe").exists()
         ):
             print()

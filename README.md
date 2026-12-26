@@ -22,7 +22,7 @@
 
 | 运行平台 | 安装包后缀 | 首次使用 |
 | --- | --- | --- |
-| [Windows](docs/zh_cn/users/README.md#windows) | `-win-x64.zip` | 完整解压后运行 `MFAAvalonia.exe`，通过 ADB 连接安卓模拟器或手机。 |
+| [Windows](docs/zh_cn/users/README.md#windows) | `-win-x64.zip` | 完整解压后运行 `E7M.exe`，通过 ADB 连接安卓模拟器或手机。 |
 | [Android](docs/zh_cn/users/README.md#android) | `-android-arm64-v8a.apk` | 在手机上安装并打开 E7M，按应用提示完成本机设置。 |
 
 **第一次运行，先试试进入大厅。**
