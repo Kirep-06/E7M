@@ -1,0 +1,109 @@
+{
+    "configs": {
+        "name": "大厅召唤入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Home.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSummon",
+                    "box": [
+                        1177,
+                        437,
+                        65,
+                        35
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "HomeLowRank.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSummon",
+                    "box": [
+                        1177,
+                        437,
+                        65,
+                        35
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "HomePartial.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Interrupted.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "HomeNavigation.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSummon",
+                    "box": [
+                        1177,
+                        437,
+                        65,
+                        35
+                    ]
+                },
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Title.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "TitleMotion.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "TitleSky.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Login.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "RewardPopup.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        },
+        {
+            "image": "Black.png",
+            "hits": [
+                "__SummonStopTap"
+            ]
+        }
+    ]
+}

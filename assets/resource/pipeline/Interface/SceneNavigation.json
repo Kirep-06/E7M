@@ -99,5 +99,29 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "SceneEnterSummon": {
+        "desc": "已到召唤页时直接返回。大厅入口暂缺时留在原页等待。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "InSummon",
+            "__ScenePrivateOpenSummon",
+            "[JumpBack]__ScenePrivateSummonViaHome"
+        ]
     }
 }

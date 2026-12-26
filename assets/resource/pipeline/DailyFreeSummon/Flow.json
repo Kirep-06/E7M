@@ -1,0 +1,386 @@
+{
+    "DailyFreeSummon": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonWishPrompt",
+            "__SummonEnter"
+        ]
+    },
+    "__SummonEnter": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterSummon"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonWishPrompt",
+            "__SummonPaid",
+            "__SummonSetup",
+            "__SummonDraw",
+            "__SummonChoose"
+        ]
+    },
+    "__SummonChoose": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonTab",
+            "InSummon",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "__SummonSelected",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup",
+                "__SummonWishEditor"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonWishPrompt",
+            "__SummonPaid",
+            "__SummonSetup",
+            "__SummonDraw"
+        ]
+    },
+    "__SummonPaid": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonPrice",
+            "__SummonCovenant"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.DailyFreeSummon.paid"
+        }
+    },
+    "__SummonSetup": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonEmptyWish",
+            "__SummonCovenant"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.DailyFreeSummon.wishlist"
+        }
+    },
+    "__SummonWishPrompt": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonWishEditor"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.DailyFreeSummon.wishlist"
+        }
+    },
+    "__SummonDraw": {
+        "desc": "只提交一次。点击返回失败也可能已经抽取，统一等结算。",
+        "recognition": "And",
+        "all_of": [
+            "__SummonSingle",
+            "__SummonFreeLabel",
+            "__SummonCovenant",
+            "__SummonClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__SummonWait"
+        ],
+        "on_error": [
+            "__SummonRecheckDraw"
+        ]
+    },
+    "__SummonWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 6000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonLogArtifact",
+            "__SummonLogHero",
+            "__SummonWishPrompt"
+        ],
+        "on_error": [
+            "__SummonRecheck"
+        ]
+    },
+    "__SummonRecheck": {
+        "desc": "等候超时后用新帧复核。七次耗尽或仍有阻挡时失败，不返回抽取入口。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonLogArtifact",
+            "__SummonLogHero",
+            "__SummonWishPrompt",
+            "__SummonTap",
+            "FailedNode"
+        ]
+    },
+    "__SummonTap": {
+        "desc": "仅单抽提交后的动画推进，避开下方单抽和十连按钮。",
+        "max_hit": 7,
+        "recognition": "Or",
+        "any_of": [
+            "__SummonStopTap"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            620,
+            330,
+            40,
+            40
+        ],
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__SummonInterval"
+        ],
+        "on_error": [
+            "__SummonRecheckTap"
+        ]
+    },
+    "__SummonInterval": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 2000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonLogArtifact",
+            "__SummonLogHero",
+            "__SummonWishPrompt"
+        ],
+        "on_error": [
+            "__SummonRecheck"
+        ]
+    },
+    "__SummonLogArtifact": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonArtifact",
+            "__SummonName"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FocusOCRAction",
+        "custom_action_param": {
+            "node": "__SummonLogArtifact",
+            "focus": "每日免费召唤获得神器「%s」"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonReturn"
+        ]
+    },
+    "__SummonLogHero": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonHero",
+            "__SummonName"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FocusOCRAction",
+        "custom_action_param": {
+            "node": "__SummonLogHero",
+            "focus": "每日免费召唤获得英雄「%s」"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonDismissVoice",
+            "__SummonReturn"
+        ]
+    },
+    "__SummonDismissVoice": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonVoice",
+            "__SummonHero"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonReturn"
+        ]
+    },
+    "__SummonReturn": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonBack",
+            "__SummonResult"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonExit"
+        ]
+    },
+    "__SummonExit": {
+        "recognition": "Or",
+        "any_of": [
+            "InSummon",
+            "InHome"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__SummonDate": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "DailyFreeSummon"
+        ]
+    },
+    "__SummonUnconfirmedDate": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
+    },
+    "__SummonFinishDate": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneWaitDateHome"
+        ]
+    },
+    "__SummonRecheckDraw": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__SummonWait"
+        ]
+    },
+    "__SummonRecheckTap": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__SummonInterval"
+        ]
+    }
+}
