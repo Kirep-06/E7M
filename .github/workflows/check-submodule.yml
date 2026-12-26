@@ -2,14 +2,6 @@
 name: check-submodule
 
 on:
-  pull_request:
-    types: [opened, edited, reopened, synchronize]
-    branches: [dev, main]
-    paths:
-      - ".gitmodules"
-      - "agent/cpp-algo/MaaUtils"
-      - "assets/resource/model"
-      - "Android/MaaFwApp"
   push:
     branches: [dev]
     paths:
@@ -28,31 +20,14 @@ concurrency:
 
 jobs:
   check-submodule:
-    # dev → main 的发版 PR 汇集已检查的改动，沿用发版标题。
-    if: >-
-      !(github.base_ref == 'main' && github.head_ref == 'dev' &&
-        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && 'dev' || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'dev' || github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - name: Check submodule update title
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            BASE=$(git merge-base "$BASE" HEAD)
-          else
-            if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=HEAD^; fi
-            TITLE=$(git log --format=%s "$BASE..HEAD")
-          fi
-          changed=$(git diff --name-only "$BASE" HEAD -- .gitmodules agent/cpp-algo/MaaUtils assets/resource/model Android/MaaFwApp)
-          if [[ -z "$changed" ]]; then exit 0; fi
-          if ! grep -qiE 'submodule|子模块' <<< "$TITLE"; then
-            echo "::error::更新子模块时，请在标题中加上 submodule 或 子模块。"
-            exit 1
-          fi
+          BASE: ${{ github.event.before }}
+        run: bash .github/scripts/check_submodule.sh

@@ -23,9 +23,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          # git-cliff 只需要一个提交和 .github/cliff.toml
-          fetch-depth: 1
+          fetch-depth: 0
           sparse-checkout: .github
+          persist-credentials: false
+
+      # 只改标题时重新检查子模块声明，无需重跑构建。发版 PR 使用发版标题。
+      - name: Check submodule update title
+        if: >-
+          (github.base_ref == 'dev' || github.base_ref == 'main') &&
+          !(github.base_ref == 'main' && github.head_ref == 'dev' &&
+            github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/check_submodule.sh
 
       # 版本须与 orhun/git-cliff-action 的默认版本一致，否则判定期与发版期的行为可能不同
       - uses: taiki-e/install-action@v2
