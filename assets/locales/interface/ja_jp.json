@@ -40,6 +40,7 @@
     "task.CloseGame.label": "ゲーム終了",
     "task.EpisodePush.label": "エピソード自動進行",
     "task.EpisodePush.start": "エピソード自動進行を開始します",
+    "task.Forest.label": "精霊の森",
     "task.SceneHomeTest.label": "共通シーンテスト－ロビーに戻る",
     "task.SceneMailboxTest.label": "共通シーンテスト－メールボックスを開く",
     "task.SceneSecretShopTest.label": "共通シーンテスト－秘密のショップを開く",

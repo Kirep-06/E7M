@@ -1,0 +1,47 @@
+{
+    "InSanctuary": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    59,
+                    7,
+                    95,
+                    52
+                ],
+                "expected": [
+                    "^圣域$"
+                ]
+            },
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InForest": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateForestTitle",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    956,
+                    617,
+                    269,
+                    66
+                ],
+                "expected": [
+                    "^成长祭坛$"
+                ]
+            },
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

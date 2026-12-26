@@ -40,6 +40,7 @@
     "task.CloseGame.label": "게임 종료",
     "task.EpisodePush.label": "에피소드 자동 진행",
     "task.EpisodePush.start": "에피소드 자동 진행 시작",
+    "task.Forest.label": "정령의 숲",
     "task.SceneHomeTest.label": "공통 장면 테스트－로비로 돌아가기",
     "task.SceneMailboxTest.label": "공통 장면 테스트－우편함 열기",
     "task.SceneSecretShopTest.label": "공통 장면 테스트－비밀 상점 열기",

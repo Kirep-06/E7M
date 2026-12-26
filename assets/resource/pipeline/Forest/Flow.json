@@ -1,0 +1,280 @@
+{
+    "ForestStart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterForest"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestScan": {
+        "desc": "先处理成长回执。领取后须看见该栏倒计时或休息期才能继续。每项只允许进入一次补点动作，日切不重置。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestClosePenguin",
+            "__ForestCloseFlower",
+            "__ForestCloseMola",
+            "__ForestClaimPenguin",
+            "__ForestClaimFlower",
+            "__ForestClaimMola",
+            "__ForestCare",
+            "__ForestFinish"
+        ]
+    },
+    "__ForestClosePenguin": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    400,
+                    128,
+                    480,
+                    78
+                ],
+                "expected": [
+                    "^企鹅成长完成[！!]?$"
+                ]
+            },
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ForestClosePenguin"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestClaimPenguin": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            "__ForestPenguinReady"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ForestPenguinReady"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ],
+        "on_error": [
+            "__ForestRecheck"
+        ]
+    },
+    "__ForestCloseFlower": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    400,
+                    128,
+                    480,
+                    78
+                ],
+                "expected": [
+                    "^下级精灵之花成长完成[！!]?$"
+                ]
+            },
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ForestCloseFlower"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestClaimFlower": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            "__ForestFlowerReady",
+            "__ForestPenguinGrowing"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ForestFlowerReady"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ],
+        "on_error": [
+            "__ForestRecheck"
+        ]
+    },
+    "__ForestCloseMola": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    400,
+                    128,
+                    480,
+                    78
+                ],
+                "expected": [
+                    "^魔罗戈拉成长完成[！!]?$"
+                ]
+            },
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ForestCloseMola"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestClaimMola": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            "__ForestMolaReady",
+            "__ForestPenguinGrowing",
+            "__ForestFlowerGrowing"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ForestMolaReady"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ],
+        "on_error": [
+            "__ForestRecheck"
+        ]
+    },
+    "__ForestCare": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            "__ForestCareReady",
+            "__ForestPenguinGrowing",
+            "__ForestFlowerGrowing",
+            "__ForestMolaGrowing"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ForestCareReady"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ],
+        "on_error": [
+            "__ForestRecheck"
+        ]
+    },
+    "__ForestFinish": {
+        "recognition": "And",
+        "all_of": [
+            "InForest",
+            "InBusinessInputClear",
+            "__ForestPenguinGrowing",
+            "__ForestFlowerGrowing",
+            "__ForestMolaIdle"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestDateResume": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome",
+                "SceneEnterForest"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestRecheck": {
+        "desc": "控制器报错或补点耗尽后仅复核当前结果，不重置各项领取和照料的命中次数。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    }
+}

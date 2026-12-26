@@ -40,6 +40,7 @@
     "task.CloseGame.label": "关闭游戏",
     "task.EpisodePush.label": "主线自动推图",
     "task.EpisodePush.start": "开始执行主线自动推图",
+    "task.Forest.label": "精灵之森",
     "task.SceneHomeTest.label": "公共场景测试－返回大厅",
     "task.SceneMailboxTest.label": "公共场景测试－进入邮箱",
     "task.SceneSecretShopTest.label": "公共场景测试－进入秘密商店",
