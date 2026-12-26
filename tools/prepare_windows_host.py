@@ -12,6 +12,47 @@ def replace(source: str, old: str, new: str, count: int = 1) -> str:
 
 def prepare(root: Path) -> None:
     helper = root / "MFAAvalonia/Helper"
+    # MFA can load the interface before the settings singleton exists. Reuse
+    # its About loader on first construction without resolving the singleton recursively.
+    processor = root / "MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs"
+    code = replace(
+        processor.read_text(encoding="utf-8"),
+        "_ = LoadContactAndDescriptionAsync(value);",
+        """if (Instances.IsResolved<SettingsViewModel>())
+                    _ = LoadContactAndDescriptionAsync(value, Instances.SettingsViewModel);""",
+    )
+    processor.write_text(
+        replace(
+            code,
+            """async private static Task LoadContactAndDescriptionAsync(MaaInterface maaInterface)
+    {
+        var projectDir = AppPaths.DataRoot;
+
+        if (!Instances.IsResolved<SettingsViewModel>())
+        {
+            return;
+        }
+
+        var settingsViewModel = Instances.SettingsViewModel;""",
+            """internal static async Task LoadContactAndDescriptionAsync(
+        MaaInterface maaInterface, SettingsViewModel settingsViewModel)
+    {
+        var projectDir = AppPaths.DataRoot;""",
+        ),
+        encoding="utf-8",
+    )
+    view_model = root / "MFAAvalonia/ViewModels/Pages/SettingsViewModel.cs"
+    view_model.write_text(
+        replace(
+            view_model.read_text(encoding="utf-8"),
+            "ApplyInterfaceMetadata(MaaProcessor.Interface);",
+            """ApplyInterfaceMetadata(MaaProcessor.Interface);
+        if (MaaProcessor.Interface is { } current)
+            _ = MaaProcessor.LoadContactAndDescriptionAsync(current, this);""",
+        ),
+        encoding="utf-8",
+    )
+
     # Include the Go Agent's log only when the user selects custom logs.
     exporter = helper / "FileLogExporter.cs"
     code = replace(
