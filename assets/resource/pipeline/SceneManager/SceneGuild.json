@@ -1,0 +1,213 @@
+{
+    "__ScenePrivateGuildBlocked": {
+        "recognition": "Or",
+        "any_of": [
+            "InNetworkPrompt",
+            "InDateChange",
+            "InCommonPopup",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    470,
+                    139,
+                    339,
+                    59
+                ],
+                "expected": [
+                    "^领取支援物品$",
+                    "^骑士团签到达成度奖励$"
+                ],
+                "only_rec": true
+            }
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGuildTitle": {
+        "recognition": "OCR",
+        "roi": [
+            59,
+            11,
+            96,
+            43
+        ],
+        "expected": [
+            "^骑士团$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGuildEntry": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            259,
+            393,
+            63,
+            59
+        ],
+        "template": "SceneManager/GuildWorldBoss.png",
+        "threshold": 0.86,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGuildMenuReady": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1052,
+                    351,
+                    55,
+                    48
+                ],
+                "template": "SceneManager/GuildShield.png",
+                "threshold": 0.86
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1212,
+                    3,
+                    57,
+                    57
+                ],
+                "template": "SceneManager/GuildMenuClose.png",
+                "threshold": 0.86
+            },
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGuildMenu": {
+        "desc": "仅从就绪大厅打开快捷菜单。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1214,
+                    8,
+                    54,
+                    50
+                ],
+                "template": "SceneManager/HomeQuickMenu.png",
+                "threshold": 0.86
+            },
+            "InHome",
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "__ScenePrivateGuildMenuReady",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateGuildBlocked",
+            "__ScenePrivateOpenGuild"
+        ]
+    },
+    "__ScenePrivateOpenGuild": {
+        "desc": "点击盾牌图标。骑士团标题出现即停止补点，仍须确认无遮挡的骑士团。",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateGuildMenuReady"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "__ScenePrivateGuildTitle",
+                "__ScenePrivateGuildBlocked",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateGuildBlocked",
+            "InGuild"
+        ]
+    },
+    "__ScenePrivateToGuild": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "__ScenePrivateGuildMenuReady"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterGuild"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateGuildBlocked",
+            "__ScenePrivateOpenWorldBoss"
+        ]
+    },
+    "__ScenePrivateOpenWorldBoss": {
+        "desc": "首领战入口只负责导航。",
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateGuildEntry",
+            "InGuild"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InWorldBossTitle",
+                "__ScenePrivateGuildBlocked",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateGuildBlocked",
+            "InWorldBoss"
+        ]
+    }
+}

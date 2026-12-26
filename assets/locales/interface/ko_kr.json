@@ -47,5 +47,8 @@
     "task.SceneMailboxTest.label": "공통 장면 테스트－우편함 열기",
     "task.SceneSecretShopTest.label": "공통 장면 테스트－비밀 상점 열기",
     "task.SecretShop.label": "비밀 상점",
-    "task.SecretShop.start": "비밀 상점 시작"
+    "task.SecretShop.start": "비밀 상점 시작",
+    "task.WorldBoss.description": "남은 횟수만큼 최대 2회 도전합니다. 매번 자동 편성 후 행동력 20을 소모하며 행동력을 충전하지 않습니다.",
+    "task.WorldBoss.label": "기사단 월드 보스",
+    "task.WorldBoss.start": "기사단 월드 보스를 시작합니다"
 }

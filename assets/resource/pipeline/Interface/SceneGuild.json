@@ -1,0 +1,28 @@
+{
+    "SceneEnterGuild": {
+        "desc": "仅从大厅、快捷菜单或骑士团开始。支援和签到提示不代领。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateGuildBlocked",
+            "InGuild",
+            "__ScenePrivateOpenGuild",
+            "__ScenePrivateGuildMenu"
+        ]
+    },
+    "SceneEnterWorldBoss": {
+        "desc": "首领页就绪即返回，不触碰选择队伍或管理辅助队伍。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ScenePrivateGuildBlocked",
+            "InWorldBoss",
+            "__ScenePrivateOpenWorldBoss",
+            "__ScenePrivateToGuild"
+        ]
+    }
+}

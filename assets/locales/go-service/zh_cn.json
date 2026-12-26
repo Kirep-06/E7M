@@ -72,5 +72,18 @@
     "userlog.tutorial": "请先完成新手教学",
     "userlog.unlimited": "开始挂机，不限时",
     "userlog.win": "战斗胜利",
+    "userlog.worldBossAttempts": "剩余次数",
+    "userlog.worldBossBattle": "战斗结果",
+    "userlog.worldBossChests": "开箱结果",
+    "userlog.worldBossCount": "已确认完成 %d 场",
+    "userlog.worldBossDate": "日期变更后的状态",
+    "userlog.worldBossFormation": "自动配置结果或开战条件",
+    "userlog.worldBossNavigation": "骑士团或首领页",
+    "userlog.worldBossPopup": "网络或弹窗状态",
+    "userlog.worldBossReceipt": "次数减一",
+    "userlog.worldBossReturn": "返回骑士团",
+    "userlog.worldBossSettlement": "战斗结算",
+    "userlog.worldBossStopped": "%s未能确认，已停止",
+    "userlog.worldBossSupport": "辅助队伍",
     "windowocclusion.detected": "<span style=\"color: red; font-weight: bold;\">检测到以下程序的窗口遮挡了游戏画面：%s，会影响识别，请关闭或移开该窗口后重试</span>"
 }

@@ -47,5 +47,8 @@
     "task.SceneMailboxTest.label": "公共场景测试－进入邮箱",
     "task.SceneSecretShopTest.label": "公共场景测试－进入秘密商店",
     "task.SecretShop.label": "秘密商店",
-    "task.SecretShop.start": "开始执行秘密商店"
+    "task.SecretShop.start": "开始执行秘密商店",
+    "task.WorldBoss.description": "按剩余次数出战，最多两场。每场自动配置并消耗 20 体力，不补充体力。",
+    "task.WorldBoss.label": "骑士团世界首领战",
+    "task.WorldBoss.start": "开始执行骑士团世界首领战"
 }
