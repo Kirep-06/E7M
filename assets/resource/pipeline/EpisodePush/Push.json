@@ -257,6 +257,60 @@
         "box_index": 0,
         "pre_delay": 0,
         "action": "Click",
+        "anchor": {
+            "EpisodeMissingHero": "EpisodeConfirmMissingHero",
+            "EpisodeEquipment": "EpisodeConfirmEquipment"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "EpisodeConfirmMissingHero": {
+        "recognition": "And",
+        "all_of": [
+            "InBattleMissingHero",
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "anchor": {
+            "EpisodeMissingHero": ""
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ],
+        "on_error": [
+            "__EpisodeRecheckWarning"
+        ]
+    },
+    "EpisodeConfirmEquipment": {
+        "recognition": "And",
+        "all_of": [
+            "InBattleUnequippedHero",
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Click",
+        "anchor": {
+            "EpisodeEquipment": ""
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ],
+        "on_error": [
+            "__EpisodeRecheckWarning"
+        ]
+    },
+    "__EpisodeRecheckWarning": {
+        "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -293,6 +347,7 @@
             "__EpisodeDateSubmitted",
             "EpisodeTutorialStop",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]EpisodeCancelSupporter",
             "[JumpBack]EpisodeCloseFriendship",
             "[JumpBack]EpisodeConfirmJoin",
             "[JumpBack]EpisodeConfirmMvp",

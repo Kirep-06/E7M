@@ -8,7 +8,7 @@
             "__ArenaField",
             "__ArenaResultButton",
             "__ArenaQuickResult",
-            "__ArenaEquipmentWarning",
+            "InBattleTeamWarning",
             "__ArenaRefreshConfirm",
             "__ArenaFlagDialog"
         ],
@@ -84,33 +84,18 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ArenaQuickStillOff": {
-        "desc": "闪电模板定位首击。补点仍须是 NPC 普通战斗且闪电区域为灰色，排除已开启、次数耗尽和玩家备战。",
+    "__ArenaQuickStillOn": {
+        "desc": "补点前须仍在快战备战页，关闭后或出现遮挡时停止。",
         "recognition": "And",
         "all_of": [
+            "__ArenaQuick",
             {
-                "recognition": "ColorMatch",
-                "roi": [
-                    931,
-                    639,
-                    47,
-                    47
-                ],
-                "method": 40,
-                "lower": [
-                    0,
-                    0,
-                    47
-                ],
-                "upper": [
-                    180,
-                    30,
-                    169
-                ],
-                "count": 300
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaNpcReward",
+                    "InArenaTeamReady"
+                ]
             },
-            "__ArenaFight",
-            "__ArenaNpcReward",
             "InBusinessInputClear"
         ],
         "pre_delay": 0,
@@ -312,37 +297,6 @@
                 "threshold": 0.88
             },
             "__ArenaQuickVictory",
-            "InNetworkClear"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__ArenaEquipmentWarning": {
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    559,
-                    510,
-                    166,
-                    90
-                ],
-                "template": "Arena/EquipYes.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    466,
-                    110,
-                    342,
-                    92
-                ],
-                "template": "Arena/Equip.png",
-                "threshold": 0.88
-            },
             "InNetworkClear"
         ],
         "pre_delay": 0,

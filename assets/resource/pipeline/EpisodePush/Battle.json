@@ -1,6 +1,6 @@
 {
     "EpisodeWaitBattleResult": {
-        "desc": "开战提交后不再回到备战。先判战果，再处理战力警告、剧情和战斗开关",
+        "desc": "开战后先判战果。缺员和装备提示各确认一次，战力警告仍按原选项处理。",
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
@@ -12,6 +12,8 @@
             "EpisodeDefeatStop",
             "EpisodeVictoryCandidate",
             "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]EpisodeMissingHero",
+            "[Anchor]EpisodeEquipment",
             "EpisodeAcceptWarning",
             "[JumpBack]EpisodeVideoHold",
             "[JumpBack]EpisodeConfirmStory",

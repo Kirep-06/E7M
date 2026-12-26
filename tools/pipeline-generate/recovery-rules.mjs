@@ -22,9 +22,9 @@ export const modules = {
             "__ArenaInterrupted",
             "__ArenaRecover",
             "__ArenaBlockedResult",
-            "__ArenaQuickStart",
             "__ArenaNpcStart",
             "__ArenaPvpStart",
+            "__ArenaMissingHeroConfirm",
             "__ArenaEquipConfirm",
             "__ArenaBuyFriendship",
             "__ArenaBuySky",
@@ -35,7 +35,6 @@ export const modules = {
             "__ArenaRecheckLaunch",
             "__ArenaRecheckRefresh",
             "__ArenaRecheckPurchase",
-            "__ArenaRecheckEquipment",
         ],
         stages: {
             navigate: {
@@ -44,7 +43,8 @@ export const modules = {
                     "ArenaPvp",
                     "__ArenaNpcPick",
                     "__ArenaNpcChallenge",
-                    "__ArenaToggleQuick",
+                    "__ArenaDisableQuick",
+                    "__ArenaPvpPrepare",
                     "__ArenaFirst",
                     "__ArenaCheckFirst",
                     "__ArenaSecond",
@@ -58,7 +58,6 @@ export const modules = {
             submit: {
                 nodes: [
                     "__ArenaWaitLaunch",
-                    "__ArenaWaitEquipment",
                     "__ArenaWaitPurchase",
                     "__ArenaWaitRefresh",
                     "__ArenaFlagStillVisible",
@@ -110,6 +109,9 @@ export const modules = {
             "EpisodeUp",
             "EpisodeDown",
             "EpisodeStart",
+            "EpisodeConfirmMissingHero",
+            "EpisodeConfirmEquipment",
+            "__EpisodeRecheckWarning",
             "EpisodeAcceptWarning",
             "EpisodeAdvanced",
             "EpisodeTutorialStop",
@@ -175,6 +177,7 @@ export const modules = {
                 nodes: [
                     "EpisodeConfirmStory",
                     "EpisodeSkipStory",
+                    "EpisodeCancelSupporter",
                     "EpisodeConfirmMvp",
                     "EpisodeConfirmJoin",
                 ],

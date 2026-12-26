@@ -240,6 +240,13 @@
                 "custom_recognition_param": {
                     "node": "EpisodePowerWarning"
                 }
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InBattleTeamWarning"
+                }
             }
         ]
     },
