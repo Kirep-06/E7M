@@ -102,6 +102,9 @@ jobs:
           extract: true
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Select scene test tasks for this build
+        run: node tools/pipeline-generate/scene-tests.mjs --ci
+
       - name: Install resources and both agents
         shell: pwsh
         run: |

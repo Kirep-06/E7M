@@ -2,6 +2,9 @@
 export const exceptions = {
     AndroidOpenGame: {entry: "OpenGameToHome", reason: "启动游戏并进入大厅"},
     CloseGame: {entry: "CloseGame", reason: "应用关闭"},
+};
+
+export const sceneTestExceptions = {
     SceneMailboxTest: {entry: "SceneEnterMailbox", reason: "导航测试"},
     SceneSecretShopTest: {entry: "SceneEnterSecretShop", reason: "导航测试"},
 };

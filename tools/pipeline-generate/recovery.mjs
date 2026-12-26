@@ -4,7 +4,8 @@ import {readFileSync, writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {getNodeValue, parseTree, printParseErrorCode} from "jsonc-parser";
 
-import {modules, exceptions} from "./recovery-rules.mjs";
+import {modules, exceptions, sceneTestExceptions} from "./recovery-rules.mjs";
+import {sceneTestImport} from "./scene-tests.mjs";
 
 const defaultNetwork = "SceneWaitNetworkExit";
 
@@ -281,7 +282,12 @@ function main(args) {
         for (const child of data.import ?? []) loadTasks(child);
     }
     loadTasks("interface.json");
-    checkTasks(tasks);
+    // 正式任务必须独立通过。未开启手测时也检查开发任务，防止入口改名或与正式任务重名。
+    if (!seen.has(sceneTestImport)) {
+        checkTasks(tasks);
+        loadTasks(sceneTestImport);
+    }
+    checkTasks(tasks, modules, {...exceptions, ...sceneTestExceptions});
     for (const [
         name,
         rule,

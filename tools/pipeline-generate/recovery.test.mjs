@@ -3,6 +3,21 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import {checkTasks, expandModule} from "./recovery.mjs";
 import {modules} from "./recovery-rules.mjs";
+import {includeSceneTests} from "./scene-tests.mjs";
+
+test("双端构建按目标分支或预发布标签启用手测，正式版和补丁版保持关闭", () => {
+    const branch = (ref, base) => includeSceneTests({GITHUB_REF: ref, GITHUB_BASE_REF: base});
+    assert.equal(branch("refs/heads/dev"), true);
+    assert.equal(branch("refs/pull/1/merge", "dev"), true);
+    assert.equal(branch("refs/pull/2/merge", "main"), false);
+    assert.equal(branch("refs/heads/main"), false);
+    for (const stage of ["alpha", "beta", "rc"]) {
+        assert.equal(branch(`refs/tags/v2.0.0-${stage}.1`), true);
+    }
+    assert.equal(branch("refs/tags/v2.0.0"), false);
+    assert.equal(branch("refs/tags/v2.0.1"), false);
+    assert.equal(branch("refs/heads/feat/test"), false);
+});
 
 const expand = (source, rule) => expandModule([{name: "Flow.json", source}], rule)[0];
 

@@ -107,7 +107,7 @@ AI 不得自行给购买、刷新、消耗、领取等可能重复提交的操�
 
 ### 业务入口与恢复候选
 
-从[标准模板](../../../tools/pipeline-generate/templates/business/)复制任务、流程、识别和用例到相应目录，改名并替换实际页面和素材。示例只演示邮箱导航，不注册任务或领取邮件。同步 `assets/interface.json`、各语言文案和[恢复规则](../../../tools/pipeline-generate/recovery-rules.mjs)。按任务名登记正式入口，启动、关闭、测试或待迁移任务在 `exceptions` 写明入口和原因。新任务不得借用旧例外。
+从[标准模板](../../../tools/pipeline-generate/templates/business/)复制任务、流程、识别和用例到相应目录，改名并替换实际页面和素材。示例只演示邮箱导航，不注册任务或领取邮件。同步 `assets/interface.json`、各语言文案和[恢复规则](../../../tools/pipeline-generate/recovery-rules.mjs)。按任务名登记正式入口，启动、关闭或待迁移任务在 `exceptions` 写明入口和原因。[导航测试](startup-scene-manager.md#本地导航测试)单独登记在 `sceneTestExceptions`，默认不导入。新任务不得借用旧例外。
 
 - 仅在首次入口选择准备动作。严格入口直接导航，`SceneTryWakeHome` 对未知画面中心单击一次，七秒未唤醒则失败，`ScenePrepareHomeStart` 允许超时重启。分别核对已在目标页、误点、导航回厅和应用重启权限。业务重入跳过首次准备。
 - 复用场景接口。参考 MaaEnd `261af40c2` 的 `DailyEmailStart → SubTask(SceneEnterMenuEmail)`，E7M 的 `SceneEnterMailbox` 已在导航中处理日切，必要时会回厅。进入业务后，按提交前、已尝试提交、已确认结果区分等待和退出。只有下一步允许的操作相同才合并等待。
