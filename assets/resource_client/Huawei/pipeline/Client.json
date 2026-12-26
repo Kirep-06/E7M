@@ -1,0 +1,18 @@
+{
+    "StartUpGame": {
+        "action": {
+            "type": "StartApp",
+            "param": {
+                "package": "com.stove.epic7.huawei"
+            }
+        }
+    },
+    "CloseGame": {
+        "action": {
+            "type": "StopApp",
+            "param": {
+                "package": "com.stove.epic7.huawei"
+            }
+        }
+    }
+}
