@@ -10,6 +10,7 @@ on:
       - "main"
     paths:
       - ".github/workflows/install.yml"
+      - ".github/scripts/resources.mjs"
       - "tests/**"
       - "maatools.config.mts"
       - "package.json"
@@ -24,6 +25,7 @@ on:
       - "**"
     paths:
       - ".github/workflows/install.yml"
+      - ".github/scripts/resources.mjs"
       - "tests/**"
       - "maatools.config.mts"
       - "package.json"
@@ -49,21 +51,19 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          submodules: true
           persist-credentials: false
+
+      - name: Start resource monitor
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs start
+
+      - name: Initialize Windows build dependencies
+        run: git submodule update --init --depth 1 assets/resource/model agent/cpp-algo/MaaUtils
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
           cache-python: true
-
-      - name: Checkout MaaUtils
-        uses: actions/checkout@v6
-        with:
-          repository: MaaXYZ/MaaUtils
-          ref: a069aac39078e4d0312bfcffc55060ddf384fd74
-          path: agent/cpp-algo/MaaUtils
-          persist-credentials: false
 
       - name: Setup Windows 10 SDK
         uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5
@@ -178,3 +178,8 @@ jobs:
           path: install/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Summarize runner resources
+        if: always()
+        continue-on-error: true
+        run: node .github/scripts/resources.mjs summary "Windows x64"

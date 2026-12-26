@@ -4,7 +4,7 @@
 >
 > 你第一次要编 Android 客户端，或者 `uv run tools/build_android_agents.py --check-env` 报了一堆 MISS。
 >
-> 本页介绍依赖与环境变量。E7M 的打包步骤见 [Android 工作流](../../../.github/workflows/android.yml)和[本地 WSL 构建脚本](../../../tools/build_android_wsl.sh)。
+> 本页介绍依赖与环境变量。Windows 原生编译、安装调试和出包见 [Android 客户端](../../../Android/README.md)，Linux CI 见 [Android 工作流](../../../.github/workflows/android.yml)。日常开发无需 WSL 或 Android Studio。
 
 ---
 
@@ -16,7 +16,7 @@
 2. 配好 Android SDK 路径 → [第 2 节](#2-配-android-sdk-路径)
 3. 跑一次体检 → [第 3 节](#3-跑一次体检)
 
-**照着命令抄就不会出错。** 万一报错，去 [第 4 节](#4-装依赖时的报错) 对号入座。
+依赖安装报错时，去 [第 4 节](#4-装依赖时的报错) 对号入座。
 
 配完**务必重开终端**，已经开着的窗口读不到新变量。
 
@@ -28,7 +28,7 @@
 | ---------------- | -------------------------------- | ----------------------------------------------------------------------------------- |
 | JDK 17 及以上 | 编译 App，Gradle 要用 | Windows `winget install Microsoft.OpenJDK.21`；macOS `brew install openjdk@21`，再把 `$(brew --prefix openjdk@21)/bin` 加到 `PATH` 最前面（brew 不会自动加） |
 | Android SDK | 提供各种 Android 打包工具 | [1.1](#11-装-android-sdk) |
-| Android NDK | 交叉编译 C++ agent（cpp-algo），go-service 的 cgo 也用它的 clang | `sdkmanager --install "ndk;29.0.13599879"` |
+| Android NDK | Agent 和 MaaFwApp 分别使用自己的工具链 | 按 [1.1](#11-装-android-sdk) 并排安装两个版本 |
 | CMake ≥ 3.28 | 配置并构建 cpp-algo | [1.2](#12-选一份-cmake) |
 | Go 1.25.6+ | 交叉编译 go-service | [超基础入门](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/super-basic-introduction.md) 2.6 |
 | uv | 跑仓库里的 Python 脚本 | [快速开始](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/getting-started.md) |
@@ -47,19 +47,19 @@
 
 ```bash
 sdkmanager --licenses
-sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
-sdkmanager --install "ndk;29.0.13599879"
+sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0"
+sdkmanager --install "ndk;29.0.13599879" "ndk;28.2.13676358" "cmake;3.22.1" "cmake;3.31.6"
 ```
 
 > [!NOTE]
 >
 > **版本号里的那个点不能省：是 `platforms;android-37.0`。** API 36 以前是整数版本（`android-35`、`android-36`），从 36.1 起改成"主版本.次版本"（`android-36.1`、`android-37.0`、`android-37.1`），所以按"下一个整数"猜会猜错。写成 `android-37` 报的是 `Failed to find package`，别误判成网络问题。
 >
-> 版本号来自 MaaFwApp 的 `build-logic/` 中的 `COMPILE_SDK`（当前 37）。[CI](../../../.github/workflows/android.yml) 将宿主检出到 `Android/MaaFwApp`，[本地 WSL 脚本](../../../tools/build_android_wsl.sh)从 `.cache/MaaFwApp` 读取宿主。
+> 版本号来自 MaaFwApp 的 `build-logic/` 中的 `COMPILE_SDK`（当前 37）。本地和 CI 都从 `Android/MaaFwApp` 子模块构建宿主，验包使用 Build Tools 36.0.0。
 
 > [!NOTE]
 >
-> **NDK 版本跟 CI 保持一致**：上面写的 `29.0.13599879` 就是 CI 用的那个（见 `.github/workflows/android.yml` 的 `AGENT_NDK_VERSION`）。版本不同一般也能编过，但本地出问题时，先换回 CI 的版本排除干扰。
+> **NDK 版本跟 CI 保持一致。** Agent 用 `29.0.13599879`，宿主和验包脚本用 `28.2.13676358`。分别对应工作流中的 `AGENT_NDK_VERSION` 和 `BUILD_NDK_VERSION`。
 
 ### 1.2 选一份 CMake
 
@@ -85,7 +85,7 @@ sdkmanager --install "ndk;29.0.13599879"
 uv run tools/build_android_agents.py --check-env
 ```
 
-看到 `OK  environment ready` 后可按 [Android 工作流](../../../.github/workflows/android.yml)构建。
+看到 `OK  environment ready` 后按 [Android 客户端](../../../Android/README.md)构建。首次检出需先初始化子模块，见下文。
 
 > [!TIP]
 >
@@ -95,11 +95,21 @@ uv run tools/build_android_agents.py --check-env
 
 ## 2. 配 Android SDK 路径
 
-**只有 SDK 路径是必须的**，另两个设了更稳：
+Windows PowerShell 示例使用当前终端的环境变量。按实际安装位置修改 SDK 和 JDK 路径。确认可用后可在 Windows 用户环境变量中保存，重开终端生效。
+
+```powershell
+$env:ANDROID_HOME = "$HOME\Android\Sdk"
+$env:ANDROID_NDK_ROOT = "$env:ANDROID_HOME\ndk\29.0.13599879"
+$env:JAVA_HOME = Split-Path (Split-Path (Get-Command java.exe).Source)
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:Path"
+& "$env:JAVA_HOME\bin\javac.exe" -version
+```
+
+若 `java.exe` 来自版本管理器或快捷路径，直接将 `JAVA_HOME` 设为含有 `bin/javac.exe` 的 JDK 17 及以上目录。
 
 | 环境变量 | 必需？ | 指向 | 说明 |
 | ---------------------------------------- | ---------------- | --------------------------------------------- | -------------------------------------------------- |
-| `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` | **必需**（二选一） | Android SDK 根目录 | 脚本靠它找 NDK / CMake / Ninja |
+| `ANDROID_HOME` | **必需** | Android SDK 根目录 | Windows 构建示例和验包脚本读取它。仅做 Agent 体检时也可使用 `ANDROID_SDK_ROOT` |
 | `ANDROID_NDK_ROOT` | 推荐 | NDK 根目录（例如 `.../ndk/29.0.13599879`） | 没设时脚本自己挑 `<SDK>/ndk` 里最新的 |
 | `JAVA_HOME` | 推荐 | JDK 根目录 | 没设时用 `PATH` 上的 `java`；装了多个 JDK 时建议设 |
 
@@ -112,10 +122,11 @@ uv run tools/build_android_agents.py --check-env
 ## 3. 跑一次体检
 
 ```bash
+git submodule update --init --recursive
 uv run tools/build_android_agents.py --check-env
 ```
 
-它只报告、不安装，也不会去扫描磁盘找依赖；Go 只检查 `PATH` 上有没有，不核对版本。全绿就可以开始构建；有 MISS 就照着提示逐条修，每条都写了现状和修法。
+`--check-env` 只报告 Agent 编译环境。它不安装依赖，也不检查宿主补丁、Gradle 缓存、APK 或设备。Go 只检查 `PATH` 上有没有，不核对版本。
 
 <details>
 <summary>体检过了应该长什么样</summary>
@@ -166,6 +177,6 @@ run: uv run tools/build_android_agents.py
 
 ## 相关
 
-- [MaaEnd Android 构建说明](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/Android/README.md) —— 上游参考
+- [MaaEnd Android 构建说明](https://github.com/MaaEnd/MaaEnd/blob/bd22e81/Android/README.md) —— 构建基线
 - [MaaEnd 快速开始](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/getting-started.md) —— 上游桌面端环境准备与 Pipeline 开发
 - [MaaEnd 超基础入门](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/docs/zh_cn/developers/super-basic-introduction.md) —— Git、终端、Node、Go 从零装起

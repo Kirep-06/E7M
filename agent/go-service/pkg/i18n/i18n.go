@@ -30,10 +30,11 @@ const (
 )
 
 var htmlTemplates = map[string]string{
-	"userlog.report":              "HTML/userlog-report.html",
-	"userlog.feedback_hint":       "HTML/userlog-feedback.html",
-	"tasker.aspect_ratio_warning": "HTML/aspect-ratio-warning.html",
-	"tasker.window_hang_warning":  "HTML/window-hang-warning.html",
+	"userlog.report":                   "HTML/userlog-report.html",
+	"userlog.feedback_hint":            "HTML/userlog-feedback.html",
+	"tasker.aspect_ratio_warning":      "HTML/aspect-ratio-warning.html",
+	"tasker.task_failed_feedback_hint": "HTML/task-failed-feedback.html",
+	"tasker.window_hang_warning":       "HTML/window-hang-warning.html",
 }
 
 var (

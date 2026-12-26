@@ -118,12 +118,15 @@ func (s *stableShelf) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 	if ctrl == nil {
 		return nil, false
 	}
+	logger := log.With().Int64("task_id", arg.TaskID).Str("component", arg.CustomRecognitionName).Logger()
 	job, err := ctrl.PostScreencap()
 	if err != nil || job == nil || !job.Wait().Success() || t.Stopping() {
+		logger.Debug().Err(err).Msg("货架复核截图未完成")
 		return nil, false
 	}
 	img, err := ctrl.CacheImage()
 	if err != nil || img == nil {
+		logger.Debug().Err(err).Msg("货架复核截图不可用")
 		return nil, false
 	}
 	layout := "__SecretShopTop"
@@ -132,6 +135,7 @@ func (s *stableShelf) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 	}
 	d, err := ctx.RunRecognition(layout, img)
 	if err != nil || d == nil || !d.Hit {
+		logger.Debug().Err(err).Str("node", layout).Msg("货架复核布局未命中")
 		return nil, false
 	}
 	first := int(d.Box[1])
@@ -139,12 +143,15 @@ func (s *stableShelf) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 		y := first + i*145
 		rect := image.Rect(1122, y, 1234, y+30)
 		if !similar(ink(arg.Img, rect), ink(img, rect), 96) {
+			logger.Debug().Int("row", i+1).Msg("货架价格区域尚未稳定")
 			return nil, false
 		}
 	}
 	if s.bottom && !overlap(ctx, img, first) {
+		logger.Debug().Msg("货架底部重叠行未通过校验")
 		return nil, false
 	}
+	logger.Debug().Str("node", layout).Msg("货架稳定性校验通过")
 	// 货架判定到此已完成。两张原帧只供报告使用，读数缺失也返回原命中框。
 	observeBalances(ctx, arg.TaskID, t, arg.Img, img)
 	return &maa.CustomRecognitionResult{Box: d.Box}, true

@@ -44,12 +44,12 @@ func readNames(img image.Image) (names, bool) {
 	return rows, true
 }
 
-func changed(before, after names) bool {
+func changedRows(before, after names) (int, bool) {
 	different := 0
 	for i, a := range before {
 		b := after[i]
 		if len(a) == 0 || len(a) != len(b) {
-			return false
+			return 0, false
 		}
 		total, both := 0, 0
 		for j, v := range a {
@@ -60,8 +60,7 @@ func changed(before, after names) bool {
 			different++
 		}
 	}
-	// 允许一位重复出现，单行闪光或变化不足以判定换组。
-	return different >= 2
+	return different, true
 }
 
 func (o *opponents) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
@@ -84,7 +83,16 @@ func (o *opponents) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.C
 			log.Error().Err(err).Msg("解析竞技场对手列表失败")
 			return nil, false
 		}
-		if !changed(saved.Attach.Rows, rows) {
+		// 允许一位重复出现，单行闪光或变化不足以判定换组。
+		const required = 2
+		count, valid := changedRows(saved.Attach.Rows, rows)
+		event := log.Debug().Int64("task_id", arg.TaskID).Str("component", arg.CustomRecognitionName)
+		if !valid {
+			event.Msg("对手列表样本不可比较")
+			return nil, false
+		}
+		event.Int("changed_rows", count).Int("required", required).Bool("matched", count >= required).Msg("竞技场换组判断")
+		if count < required {
 			return nil, false
 		}
 	} else if err := ctx.OverridePipeline(map[string]any{node: map[string]any{"attach": map[string]any{"rows": rows}}}); err != nil {

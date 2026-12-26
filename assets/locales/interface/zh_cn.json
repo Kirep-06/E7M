@@ -1,4 +1,5 @@
 {
+    "contact.text": "# E7M\n\n本软件完全免费且开源，请勿付费购买！\n\n如您通过付费渠道获取本软件，请警惕诈骗。\n\nMirror 酱为可选的第三方付费下载加速服务，与本软件收费无关。\n\n官方 QQ 群：1076889910",
     "controller.ADB.description": "支持安卓模拟器和实体安卓设备",
     "controller.ADB.label": "安卓端",
     "group.game_launch.label": "启动/关闭游戏",
