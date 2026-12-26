@@ -48,8 +48,12 @@ test("精灵之森启动先处理遗留回执，再尝试导航，关闭次数�
     }
 });
 
-test("精灵之森领取和照料独立判断，结束时才核对成长状态", () => {
+test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅", () => {
     const flow = JSON.parse(readFlow("Forest"));
+    const recognition = JSON.parse(
+        readFileSync(new URL("../../assets/resource/pipeline/Forest/Recognition.json", import.meta.url), "utf8"),
+    );
+    const pending = recognition.__ForestPending.any_of;
     for (const [action, ready] of [
         ["__ForestClaimPenguin", "__ForestPenguinReady"],
         ["__ForestClaimFlower", "__ForestFlowerReady"],
@@ -58,14 +62,24 @@ test("精灵之森领取和照料独立判断，结束时才核对成长状态",
     ]) {
         assert.deepEqual(flow[action].all_of, [ready]);
         assert.equal(flow[action].custom_action_param.wait_node, ready);
+        assert.ok(pending.includes(ready));
+    }
+    for (const kind of ["Penguin", "Flower", "Mola"]) {
+        const title = flow[`__ForestClose${kind}`].all_of[0];
+        assert.equal(recognition[title].recognition, "OCR");
+        assert.ok(pending.includes(title));
     }
     assert.deepEqual(flow.__ForestFinish.all_of, [
         "InForest",
         "InBusinessInputClear",
-        "__ForestPenguinGrowing",
-        "__ForestFlowerGrowing",
-        "__ForestMolaIdle",
+        {
+            recognition: "Custom",
+            custom_recognition: "NotMatched",
+            custom_recognition_param: {node: "__ForestPending"},
+        },
     ]);
+    assert.equal(flow.__ForestScan.next.at(-1), "__ForestFinish");
+    assert.deepEqual(flow.__ForestFinish.custom_action_param.sub, ["SceneAnyEnterHome"]);
 });
 
 test("模板仅演示导航，首次准备不重入，网络回跳、日切回业务入口", () => {
