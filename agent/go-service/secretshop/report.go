@@ -15,11 +15,11 @@ var products = [...]struct {
 	quote
 }{
 	{"__SecretShopBookBuy", "__SecretShopBookPay", "book", 5,
-		quote{"__SecretShopBookDialog", "PayBook.png", 184000, "e1479134132b42061f5c89cc7369d60a3c892fe0caff2f8f2dd1e534d557ab43"}},
+		quote{"__SecretShopBookDialog", "PayBook.png", 184000, "f1d9ac4192087ba739d39a5afa4a1774165dc70d2c85f84d7ffff22037b8bc79"}},
 	{"__SecretShopMedalBuy", "__SecretShopMedalPay", "medal", 50,
-		quote{"__SecretShopMedalDialog", "PayMedal.png", 280000, "8fbcfba2d48f2063f66d2ab6bbcf5f5348250da0a56190886436993135c9d84c"}},
+		quote{"__SecretShopMedalDialog", "PayMedal.png", 280000, "fe727b1f6f002d8870912cf74e345c2f65aa97978f64c28ae73de34fff78e196"}},
 	{"__SecretShopPointsBuy", "__SecretShopPointsPay", "points", 50,
-		quote{"__SecretShopPointsDialog", "PayPoints.png", 18000, "af4f6df491249c0e3b744cc3a61de21e4b60ffb8e5f9afbc0cb6ba55f7710143"}},
+		quote{"__SecretShopPointsDialog", "PayPoints.png", 18000, "170e16f1114621d3f6563397cdb09fdf32261b780f61514e1b775754c880af10"}},
 }
 
 type report struct {
