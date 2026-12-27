@@ -13,10 +13,10 @@ description: 排查 E7M 用户反馈、Issue、日志包中的任务卡住、误
 
 ## 按需截取证据
 
-所有日志、目录和 ZIP 先用物理截断工具。以下 PowerShell 示例中 `$path` 是实际路径，`$entry` 取自第一次输出。单文件省略 `--entry`。
+所有日志、目录和 ZIP 先用物理截断工具。以下示例假设已将兼容的 `log_peek.py` 路径设为环境变量 `E7M_LOG_PEEK`。该脚本需自行提供。PowerShell 示例中 `$path` 是实际路径，`$entry` 取自第一次输出。单文件省略 `--entry`。
 
 ```powershell
-$peek = 'D:\AI\Scrpit\log_peek.py'
+$peek = $env:E7M_LOG_PEEK
 python $peek "$path"
 python $peek "$path" --entry "$entry" --tail 30
 python $peek "$path" --entry "$entry" --grep 'Node.Recognition.Failed|Node.Action.Failed|Tasker.Task.Failed' -C 2

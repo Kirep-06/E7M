@@ -74,3 +74,9 @@ pnpm test --controller ADB --resource Default
 - 断言失败时按终端中的文件、行号、图片和节点核对实际命中。区分漏识别、误识别和框偏差。先看原图与识别配置，再决定是否改预期。
 - 框架准备失败时检查网络和本地缓存。Agent 连接失败时先核对产物路径、运行库及版本。未执行的用例不能计作通过。
 - 错误明细路径为 `tests/maatools/error_details.json`，每轮日志位于 `tests/maatools/maa-tools-run-<编号>/`。日志按项目规则先用 `log_peek.py` 截取。工具输出已由 Git 忽略。
+
+## 带 `inverse` 的节点
+
+在 MaaFramework `v6.1.0-rc.1` 和 `@nekosu/maa-tools@1.4.3` 的组合下，截图断言读取的 `detail.hit` 可能是取反前的识别结果。以大厅回程为例，在大厅图上能识别到大厅，但 `inverse: true` 会使回程条件失效。
+
+截图用例分别验证大厅、目标页标题和入口等正向特征。验证分支时，再核对同一次识别的 `node_details.completed` 和实际路由。升级依赖后可用相同图片分别打开和关闭 `inverse` 复测。详见 [MaaFramework #1720](https://github.com/MaaXYZ/MaaFramework/issues/1720)。

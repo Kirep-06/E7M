@@ -14,7 +14,7 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 - 每次点击都基于识别结果，点击后用识别确认画面变了，不假设操作后的状态。
 - `next` 覆盖这一步有证据的正常去向和可处理的阻塞画面（弹窗、加载），力争一次截图命中；不预加不相关的全局兜底。
 - 不用 `pre_delay` / `post_delay` / `timeout` 换稳定，不靠重复点击、重试或 `max_hit` 掩盖识别问题。
-- 原版按识别结果停止的补点属于既有流程。核对 [RepeatUntil 组件](../../../docs/zh_cn/developers/custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction) 的等待条件、次数、窗口和失败去向，不擅自删减或改成单击等待。补点沿用首次识别框，轮询只判断是否停止。逐项核对调用点的停止条件与成功条件。原版明确对应的路径优先。其他页面导航和弹窗关闭按[跨模块补点授权](../../../docs/zh_cn/developers/coding-standards.md#跨模块补点授权)选择方案，禁止自行给可能重复提交的操作增加补点。
+- 原版按识别结果停止的补点属于既有流程。核对 [RepeatUntil 组件](../../../docs/zh_cn/developers/custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction) 的等待条件、次数、窗口和失败去向，不擅自删减或改成单击等待。补点沿用首次识别框，轮询只判断是否停止。逐项核对调用点的停止条件与成功条件。原版明确对应的路径优先。其他页面导航和弹窗关闭按[补点条件与上限](../../../docs/zh_cn/developers/coding-standards.md#补点条件与上限)选择方案，禁止自行给可能重复提交的操作增加补点。
 - 不需要等待的节点显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
 
 ## 业务恢复
