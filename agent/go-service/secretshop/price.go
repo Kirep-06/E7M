@@ -18,7 +18,7 @@ type quote struct {
 }
 
 // 单价在开窗这一帧的货架按钮上，确认框只问是否刷新。
-var refresh = quote{"__SecretShopShelf", "Refresh.png", 3, "872e244861ed099dd52e975f6d4d1295c6c049b7cc63e499e549c3bfdcee13ca"}
+var refresh = quote{"__SecretShopShelf", "Refresh.png", 3, "254207d5fb0d857adb5e9e1156a56e184df9fd0a901e7c01c819f39795b9b546"}
 
 func priceFor(name string) *quote {
 	if name == "__SecretShopOpenRefresh" {
