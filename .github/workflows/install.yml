@@ -21,6 +21,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/E7MTestset/
+            ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && '/tests/E7MTestset/' || '' }}
 
       - name: Start resource monitor
         continue-on-error: true
