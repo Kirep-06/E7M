@@ -271,6 +271,17 @@ jobs:
         if: matrix.suite == 'flow'
         uses: astral-sh/setup-uv@v10.3.0
 
+      - name: Install isolated flow dependencies
+        if: matrix.suite == 'flow'
+        timeout-minutes: 4
+        env:
+          MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
+          UV_HTTP_TIMEOUT: 30
+          UV_HTTP_RETRIES: 2
+        run: |
+          uv venv --python 3.14 "$RUNNER_TEMP/flow-venv"
+          uv pip install --python "$RUNNER_TEMP/flow-venv/bin/python" "maafw==${MAAFW_VERSION#v}" "pillow>=11,<13" json5
+
       - name: Run offline task flows
         id: flow
         if: matrix.suite == 'flow'
@@ -278,7 +289,8 @@ jobs:
         env:
           MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
           EXPECTED_FLOW: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(inputs.proofs || '{}')[format('{0}', matrix.index)] || '' }}
-        run: uv run --no-project --python 3.14 --with "maafw==${MAAFW_VERSION#v}" --with "pillow>=11,<13" --with json5 python -B .github/scripts/ci_flow.py ${{ matrix.index }} ${{ matrix.total }}
+        run: |
+          "$RUNNER_TEMP/flow-venv/bin/python" -B .github/scripts/ci_flow.py ${{ matrix.index }} ${{ matrix.total }}
 
       - name: Record successful flow
         if: github.event_name == 'pull_request' && github.base_ref == 'dev' && steps.flow.outputs.fingerprint != ''
