@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -105,6 +106,18 @@ class Events(ContextEventSink):
             return self.device.index if self.device.reads else None
 
 
+def exit_status(code):
+    if os.name == "nt":
+        return f"exit code {code} (0x{code & 0xFFFFFFFF:08X})"
+    if code < 0:
+        try:
+            signame = signal.Signals(-code).name
+        except ValueError:
+            signame = f"signal {-code}"
+        return f"return code {code} ({signame})"
+    return f"exit code {code}"
+
+
 @contextmanager
 def agent(name, resource, device, tasker, env):
     client = AgentClient("flow-" + uuid.uuid4().hex)
@@ -116,13 +129,16 @@ def agent(name, resource, device, tasker, env):
     process = subprocess.Popen(
         [str(exe), client.identifier], cwd=INSTALL, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
     )
+    label = f"{Path(env['PI_USER_DATA_DIR']).name}: worker pid={os.getpid()} {name} pid={process.pid}"
     try:
         require(client.connect(), f"{name} connection failed")
         yield client
         require(process.poll() is None, f"{name} exited during task")
     finally:
         try:
-            client.disconnect()
+            print(f"{label} disconnect begin", file=sys.stderr, flush=True)
+            result = client.disconnect()
+            print(f"{label} disconnect returned {result!r}", file=sys.stderr, flush=True)
         finally:
             try:
                 status = process.wait(timeout=5)
@@ -130,7 +146,7 @@ def agent(name, resource, device, tasker, env):
                 process.kill()
                 process.wait(timeout=5)
                 raise
-            require(status == 0, f"{name} exited with {status}")
+            require(status == 0, f"{label} {exit_status(status)}")
 
 
 def check_equipment_unlisted(interface):
@@ -564,10 +580,12 @@ def main():
     failed = []
     for name in queue:
         try:
-            result = subprocess.run([sys.executable, "-B", __file__, "--worker", name], timeout=100)
+            command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--worker", name]
+            result = subprocess.run(command, timeout=100)
             if not result.returncode:
                 print("PASS", name, flush=True)
                 continue
+            print(f"{name}: worker {exit_status(result.returncode)}", file=sys.stderr, flush=True)
         except subprocess.TimeoutExpired:
             print(f"{name} exceeded 100s", file=sys.stderr)
         failed.append(name)
