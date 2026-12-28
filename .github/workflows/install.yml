@@ -17,8 +17,13 @@ env:
 jobs:
   build_and_install:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -32,7 +37,10 @@ jobs:
         run: node .github/scripts/resources.mjs start
 
       - name: Initialize Windows build dependencies
-        run: git submodule update --init --depth 1 assets/resource/model agent/cpp-algo/MaaUtils
+        run: python .github/scripts/ci_git.py submodule update --init --depth 1 agent/cpp-algo/MaaUtils
+
+      - uses: ./.github/actions/model
+        timeout-minutes: 6
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
@@ -40,6 +48,7 @@ jobs:
           cache-python: true
 
       - name: Setup Windows 10 SDK
+        timeout-minutes: 5
         uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5
         with:
           sdk-version: 26100
@@ -56,10 +65,11 @@ jobs:
         uses: actions/cache@v5
         with:
           path: agent/cpp-algo/MaaUtils/MaaDeps
-          key: maadeps-win-x64-${{ hashFiles('tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+          key: maadeps-v2-win-x64-${{ hashFiles('.gitmodules', 'tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
         id: cache-maadeps
 
       - name: Bootstrap MaaDeps
+        timeout-minutes: 5
         if: steps.cache-maadeps.outputs.cache-hit != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -67,6 +77,7 @@ jobs:
           uv run tools/maadeps-download.py x64-windows
 
       - name: Download MaaFramework
+        timeout-minutes: 4
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
@@ -82,6 +93,10 @@ jobs:
       # Drop this backport when upstream synchronizes Transceiver::poll and set_timeout.
       - name: Checkout matching MaaAgentClient source
         uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           repository: MaaXYZ/MaaFramework
           ref: 166dad1d067860fc83b380cba1b2bfc8e226ee56
@@ -90,6 +105,10 @@ jobs:
 
       - name: Checkout MFAAvalonia v2.16.6
         uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           repository: MaaXYZ/MFAAvalonia
           ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a

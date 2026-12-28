@@ -80,7 +80,7 @@ def checks(path, push):
         return {"resource", "test"}
     if path.startswith(".github/workflows/"):
         return WORKFLOWS.get(Path(path).stem, set())
-    if path == ".github/scripts/ci_scope.py":
+    if path in {".github/scripts/ci_scope.py", ".github/scripts/ci_git.py"} or path.startswith(".github/actions/"):
         return ALL
     if path.startswith(".github/scripts/"):
         if path == ".github/scripts/maintenance.py":

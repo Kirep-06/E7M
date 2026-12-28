@@ -27,6 +27,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -36,7 +40,7 @@ jobs:
 
       # 构建只依赖 MaaUtils；不拉取 testset / model 等测试资源子模块。
       - name: Checkout MaaUtils submodule
-        run: git submodule update --init --recursive --depth=1 agent/cpp-algo/MaaUtils
+        run: python .github/scripts/ci_git.py submodule update --init --recursive --depth=1 agent/cpp-algo/MaaUtils
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v10.3.0
@@ -45,12 +49,14 @@ jobs:
           cache-python: true
 
       - name: Verify pinned MaaFramework and MaaUtils
+        timeout-minutes: 5
         id: maafw
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/maintenance.py verify
 
       - name: Download MaaFramework SDK
+        timeout-minutes: 4
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
@@ -61,6 +67,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install C++ build tools
+        timeout-minutes: 5
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ninja-build cmake ccache
@@ -70,9 +77,10 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ./agent/cpp-algo/MaaUtils/MaaDeps
-          key: maadeps-linux-x86_64-${{ hashFiles('tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+          key: maadeps-v2-linux-x86_64-${{ hashFiles('.gitmodules', 'tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
 
       - name: Bootstrap MaaDeps
+        timeout-minutes: 5
         if: steps.maadeps.outputs.cache-hit != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -123,6 +131,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -134,7 +146,9 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: agent/go-service/go.mod
-          cache-dependency-path: agent/go-service/go.sum
+          cache-dependency-path: |
+            agent/go-service/go.mod
+            agent/go-service/go.sum
 
       - name: Build go-service
         working-directory: agent/go-service
@@ -154,6 +168,10 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+
+      - name: Warm model cache before matrix fan-out
+        uses: ./.github/actions/model
+        timeout-minutes: 6
 
       - name: Plan complete test matrix
         id: plan
@@ -178,24 +196,30 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.build-go-agent.outputs.shards) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
 
-      # 测试只需要截图集与模型子模块。
-      - name: Checkout test submodules
-        run: git submodule update --init --recursive --depth=1 assets/resource/model
+      - uses: ./.github/actions/model
+        timeout-minutes: 6
 
       # custom 识别用例由 install/ 下的 AgentServer 提供；纯内置识别用例不会启动 agent。
       - name: Download C++ agent
+        timeout-minutes: 4
         uses: actions/download-artifact@v7
         with:
           name: e7m-cpp-algo-linux-x86_64
           path: install
 
       - name: Download Go agent
+        timeout-minutes: 4
         uses: actions/download-artifact@v7
         with:
           name: e7m-go-service-linux-x86_64
@@ -220,6 +244,7 @@ jobs:
           cache: "pnpm"
 
       - name: Install dependencies
+        timeout-minutes: 5
         if: matrix.suite == 'nodes'
         run: pnpm install --frozen-lockfile
 

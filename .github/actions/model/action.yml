@@ -1,0 +1,37 @@
+name: Load pinned PI model
+description: Cache only Git objects, verify before checkout and fetch the pinned commit on a miss.
+runs:
+  using: composite
+  steps:
+    - id: pin
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "sha=$(git rev-parse HEAD:assets/resource/model)" >> "$GITHUB_OUTPUT"
+        git init -q --bare .cache/model.git
+    - uses: actions/cache@v5
+      with:
+        path: |
+          .cache/model.git/objects
+          .cache/model.git/shallow
+        key: pi-model-v1-${{ steps.pin.outputs.sha }}
+      env:
+        SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1
+    - shell: bash
+      env:
+        PIN: ${{ steps.pin.outputs.sha }}
+      run: |
+        set -euo pipefail
+        model=assets/resource/model
+        url=$(git config -f .gitmodules --get submodule.$model.url)
+        repo=.cache/model.git
+        if ! git --git-dir="$repo" cat-file -e "$PIN^{commit}" 2>/dev/null; then
+          python .github/scripts/ci_git.py --git-dir="$repo" fetch --depth=1 --no-tags "$url" "$PIN"
+        fi
+        git --git-dir="$repo" fsck --no-dangling "$PIN"
+        mkdir -p "$model"
+        git -C "$model" --git-dir="../../../$repo" --work-tree=. checkout -q -f "$PIN" -- .
+        if [[ -f "$model/.gitmodules" ]]; then
+          echo 'Nested model dependencies require recursive checkout' >&2
+          exit 1
+        fi
