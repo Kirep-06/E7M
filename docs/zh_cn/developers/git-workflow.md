@@ -64,12 +64,15 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 | 改动 | PR 中的检查 | 合入后 |
 | --- | --- | --- |
 | 普通文档、说明、AI 指令 | 标题、格式、范围识别与汇总 | 不打包 |
+| 根目录的 Markdownlint、Prettier 配置，或仅调整 GitHub 语言统计的 `.gitattributes` | 标题、格式、范围识别与汇总 | 不打包 |
 | Pipeline、模板、任务、语言资源 | 资源检查、Linux 节点测试 | 加跑 Windows 和 Android 构建 |
 | 节点测试用例和截图 | Linux 节点测试 | 不单独触发打包 |
 | 公共 Go 或 C++ Agent | 节点测试、双端构建，Go 变更另跑 `go vet` 和单元测试 | 保留对应检查 |
 | 宿主补丁、平台专用构建脚本 | 构建对应平台，Python 文件另跑 Ruff 和配置测试 | 保留对应检查 |
 | `assets/interface.json`、模型指针 | 资源检查、节点测试、双端构建 | 保留对应检查 |
 | 同仓 `dev` 到 `main` 的发版 PR | 全部六项检查，Android 构建未签名的多架构 Release 包 | 按实际变更运行集成检查 |
+
+根目录 `.gitattributes` 的新增行和删除行都要符合语言统计规则、注释或空行的条件。涉及换行符、二进制、过滤器或无法识别的规则时，仍执行全部六项检查。
 
 普通 PR 的 Android 构建生成 arm64-v8a Debug 包。Release 专用验证只在 Release 构建执行。提交 Tag 的[发布流程](release-process.md)独立运行。纯资源 PR 可能到合入后才暴露打包问题，合入后要查看 `dev` 对应提交的集成结果。
 
