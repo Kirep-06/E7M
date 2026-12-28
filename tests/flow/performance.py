@@ -6,7 +6,6 @@ The elapsed baseline (ms) only emits warnings because CI runner speed varies.
 
 from collections import Counter
 
-
 # (maximum screenshots, maximum OCR evaluations, reference elapsed ms)
 ENERGY = {
     "ShopEnergy": (1, 0, 16),
