@@ -155,7 +155,7 @@ def main():
     if page.count(anchor) != 1:
         raise ValueError("Unknown report layout")
     script = Path(__file__).with_suffix(".js").read_text(encoding="utf8")
-    report = dict(version=version, base=checkout.as_uri() + "/", changed=changed, results=results)
+    report = {"version": version, "base": checkout.as_uri() + "/", "changed": changed, "results": results}
     payload = json.dumps(report, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     if script.count("/*RESULTS*/ {}") != 1:
         raise ValueError("Missing recognition result placeholder")
