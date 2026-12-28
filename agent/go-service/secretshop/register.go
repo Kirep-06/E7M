@@ -12,7 +12,9 @@ import (
 // Register registers the shop report and shelf checks.
 func Register() {
 	userlog.RegisterEntry("SecretShopStart", func() userlog.Reporter { return &report{} }, observeAction)
-	maaregister.Recognition("SecretShopRememberRows", &rememberRows{})
+	maaregister.Recognition("SecretShopRememberRows", &shopScroll{remember: true})
+	maaregister.Recognition("SecretShopScroll", &shopScroll{})
+	maaregister.Recognition("SecretShopSameBottom", &sameBottom{})
 	maaregister.Recognition("SecretShopStableTop", &stableShelf{})
 	maaregister.Recognition("SecretShopStableBottom", &stableShelf{bottom: true})
 }

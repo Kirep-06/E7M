@@ -5,6 +5,7 @@
     "properties": {
         "custom_action": {
             "enum": [
+                "ExploreVerify",
                 "AttachToExpectedRegexAction",
                 "AutoAltClickAction",
                 "AutoAltSwipeAction",
@@ -25,6 +26,7 @@
                 "RepeatUntilFoundAction",
                 "RepeatUntilNotFoundAction",
                 "RunOnceReset",
+                "SceneInput",
                 "SubTask",
                 "TextInputAction",
                 "TextInputInitAction"
@@ -32,6 +34,15 @@
         }
     },
     "allOf": [
+        {
+            "if": {"properties": {"custom_action": {"const": "SceneInput"}}, "required": ["custom_action"]},
+            "then": {
+                "properties": {
+                    "custom_action_param": {"$ref": "./components/repeat_action.schema.json#/$defs/SceneInputParam"}
+                },
+                "required": ["custom_action_param"]
+            }
+        },
         {
             "if": {
                 "properties": {

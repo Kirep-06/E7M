@@ -10,8 +10,8 @@
             "image": "HomeNavigation.png",
             "hits": [
                 "InHome",
-                "__ScenePrivateOpenMailbox",
-                "__ScenePrivateOpenSecretShop"
+                "__ScenePrivateOpenMailboxSource",
+                "__ScenePrivateOpenSecretShopSource"
             ]
         },
         {
@@ -29,7 +29,7 @@
         {
             "image": "MailboxReady.png",
             "hits": [
-                "__ScenePrivateMailboxExit",
+                "__ScenePrivateMailboxExitSource",
                 "__ScenePrivateMailboxTitle"
             ]
         },
@@ -37,7 +37,7 @@
             "image": "MailboxLoaded.png",
             "hits": [
                 "InMailbox",
-                "__ScenePrivateMailboxExit",
+                "__ScenePrivateMailboxExitSource",
                 "__ScenePrivateMailboxTitle"
             ]
         },
@@ -45,7 +45,7 @@
             "image": "SecretShop.png",
             "hits": [
                 "InSecretShop",
-                "__ScenePrivateShopOpenMailbox",
+                "__ScenePrivateShopOpenMailboxSource",
                 "__ScenePrivateSecretShopTitle"
             ]
         },

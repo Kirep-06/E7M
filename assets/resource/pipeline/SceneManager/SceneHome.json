@@ -2,10 +2,22 @@
     "__ScenePrivateAnyEnterHomeSuccess": {
         "recognition": "And",
         "all_of": [
-            "InHome",
-            "InSceneClear"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateAnyEnterHomeSuccessSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "__ScenePrivateLoginContinue"
+            ],
+            "strict": true
+        },
         "post_delay": 0,
         "rate_limit": 0
     },
@@ -27,10 +39,10 @@
             "__ScenePrivateArrow",
             "InLogin",
             "__ScenePrivateTitle",
-            "SceneWaitBlackScreenLoadingExit",
+            "SceneWaitBlackScreenLoadingExitSource",
             "InSceneOverlay",
             "InCommonPopup",
-            "__ScenePrivateArenaRankClose",
+            "__ScenePrivateArenaRankCloseSource",
             "InArenaDisconnected",
             "InArenaActivity",
             "InForgeLevel",
@@ -154,5 +166,15 @@
             "__ScenePrivateHomeStartKnown",
             "__ScenePrivateHomeWakeRestart"
         ]
+    },
+    "__ScenePrivateAnyEnterHomeSuccessSource": {
+        "recognition": "And",
+        "all_of": [
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

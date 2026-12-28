@@ -9,10 +9,8 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-type rememberRows struct{}
 type stableShelf struct{ bottom bool }
 
-var _ maa.CustomRecognitionRunner = &rememberRows{}
 var _ maa.CustomRecognitionRunner = &stableShelf{}
 
 // 沿用 E7M 6fcb737f2 shop_run.go 的亮字轮廓与 Dice 相似度。
@@ -69,23 +67,6 @@ func similar(a, b []byte, percent int) bool {
 
 func title(img image.Image, y int) []byte {
 	return ink(img, image.Rect(690, y+28, 985, y+58))
-}
-
-// 只在首次上滑前覆盖任务内的两行轮廓。补滑不能把半屏当作新的顶部。
-func (*rememberRows) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
-	if arg == nil {
-		return nil, false
-	}
-	a, b := title(arg.Img, 385), title(arg.Img, 530)
-	if a == nil || b == nil {
-		return nil, false
-	}
-	rows := append(a, b...)
-	if err := ctx.OverridePipeline(map[string]any{"__SecretShopRows": map[string]any{"attach": map[string]any{"rows": rows}}}); err != nil {
-		log.Error().Err(err).Msg("保存秘密商店重叠行失败")
-		return nil, false
-	}
-	return &maa.CustomRecognitionResult{Box: arg.Roi}, true
 }
 
 func overlap(ctx *maa.Context, img image.Image, first int) bool {

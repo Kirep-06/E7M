@@ -2,7 +2,11 @@ package repeataction
 
 import (
 	"encoding/json"
+	"errors"
+	"image"
 	"time"
+
+	"e7m/agent/go-service/pkg/recogtarget"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
@@ -17,6 +21,8 @@ const (
 )
 
 type repeatUntilFoundParam struct {
+	inputPolicy
+	PositionRisk string `json:"position_risk"`
 	// Action is a built-in action type (e.g. "Click"). Mutually exclusive
 	// with CustomAction; exactly one of them must be provided.
 	Action string `json:"action"`
@@ -25,15 +31,19 @@ type repeatUntilFoundParam struct {
 	// CustomActionParam is forwarded to the custom action as-is.
 	CustomActionParam json.RawMessage `json:"custom_action_param,omitempty"`
 	WaitNodes         []string        `json:"wait_nodes"`
+	RetryNode         string          `json:"retry_node,omitempty"`
 	RepeatCount       int             `json:"repeat_count,omitempty"`
 	IntervalMs        int64           `json:"interval_ms,omitempty"`
 }
 
 type repeatUntilNotFoundParam struct {
+	inputPolicy
+	PositionRisk      string          `json:"position_risk"`
 	Action            string          `json:"action"`
 	CustomAction      string          `json:"custom_action,omitempty"`
 	CustomActionParam json.RawMessage `json:"custom_action_param,omitempty"`
 	WaitNode          string          `json:"wait_node"`
+	RetryNode         string          `json:"retry_node,omitempty"`
 	RepeatCount       int             `json:"repeat_count,omitempty"`
 	IntervalMs        int64           `json:"interval_ms,omitempty"`
 }
@@ -57,7 +67,7 @@ func (a *RepeatUntilFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionArg)
 		log.Error().Str("component", "RepeatUntilFoundAction").Msg("either action or custom_action is required")
 		return false
 	}
-	return runRepeatUntil(ctx, arg, "RepeatUntilFoundAction", actionNode, p.WaitNodes, p.RepeatCount, p.IntervalMs, true)
+	return runRepeatUntil(ctx, arg, "RepeatUntilFoundAction", actionNode, p.WaitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, true)
 }
 
 // RepeatUntilNotFoundAction repeats a built-in or custom action until the wait node misses.
@@ -83,7 +93,7 @@ func (a *RepeatUntilNotFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionA
 		log.Error().Str("component", "RepeatUntilNotFoundAction").Msg("either action or custom_action is required")
 		return false
 	}
-	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.RepeatCount, p.IntervalMs, false)
+	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, false)
 }
 
 // buildActionNode constructs the v2 action override for the inner node. When
@@ -108,17 +118,50 @@ func buildActionNode(action, customAction string, customActionParam json.RawMess
 	return nil, false
 }
 
+func capture(task *maa.Tasker) image.Image {
+	ctrl := task.GetController()
+	if ctrl == nil {
+		return nil
+	}
+	job, err := ctrl.PostScreencap()
+	if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
+		// 截图失败时控制器可能仍保留上次的缓存。
+		return nil
+	}
+	img, err := ctrl.CacheImage()
+	if err != nil {
+		return nil
+	}
+	return img
+}
+
+func runInput(ctx *maa.Context, box maa.Rect, actionNode map[string]any) (*maa.ActionDetail, error) {
+	return ctx.RunAction(innerActionEntry, box, "", map[string]any{
+		innerActionEntry: map[string]any{
+			// 临时节点只执行一次动作，显式清零 Framework 的节点级默认等待，
+			// 使 intervalMs 成为动作完成后、轮询识别前唯一的主动等待窗口。
+			"pre_delay":  0,
+			"post_delay": 0,
+			"rate_limit": 0,
+			"action":     actionNode,
+		},
+	})
+}
+
 func runRepeatUntil(
 	ctx *maa.Context,
 	arg *maa.CustomActionArg,
 	component string,
 	actionNode map[string]any,
 	waitNodes []string,
+	retryNode string,
+	risk recogtarget.Risk,
+	policy inputPolicy,
 	repeatCount int,
 	intervalMs int64,
 	untilFound bool,
 ) bool {
-	if len(waitNodes) == 0 || intervalMs < 0 {
+	if len(waitNodes) == 0 || intervalMs < 0 || risk == 0 {
 		log.Error().
 			Str("component", component).
 			Int("wait_nodes", len(waitNodes)).
@@ -127,9 +170,6 @@ func runRepeatUntil(
 		return false
 	}
 
-	if repeatCount <= 0 {
-		repeatCount = defaultRepeatCount
-	}
 	if intervalMs == 0 {
 		intervalMs = defaultIntervalMs
 	}
@@ -141,38 +181,179 @@ func runRepeatUntil(
 	if task == nil || task.Stopping() {
 		return false
 	}
-	ctrl := task.GetController()
-	if ctrl == nil {
+	if task.GetController() == nil {
 		return false
 	}
-	act := func() (*maa.ActionDetail, error) {
-		return ctx.RunAction(innerActionEntry, arg.Box, "", map[string]any{
-			innerActionEntry: map[string]any{
-				// 临时节点只执行一次动作，显式清零 Framework 的节点级默认等待，
-				// 使 intervalMs 成为动作完成后、轮询识别前唯一的主动等待窗口。
-				"pre_delay":  0,
-				"post_delay": 0,
-				"rate_limit": 0,
-				"action":     actionNode,
-			},
-		})
+	// 还原原始末拍，保留当前动作名及同帧子树。等待和补点不得再启动前置复拍。
+	firstDetail, err := recogtarget.Unwrap(ctx, arg.RecognitionDetail)
+	if err != nil || firstDetail.Name != arg.CurrentTaskName || firstDetail.Box != arg.Box {
+		return false
 	}
+	current := *arg
+	current.RecognitionDetail = firstDetail
+	arg = &current
+	sources := make(map[string]string)
+	for _, name := range append([]string{retryNode}, waitNodes...) {
+		if name == "" || sources[name] != "" {
+			continue
+		}
+		b, err := recogtarget.Resolve(ctx, name)
+		if err != nil || name == arg.CurrentTaskName && b.PositionRisk != "" && repeatRisk(b.PositionRisk) != risk {
+			return false
+		}
+		sources[name] = b.Source
+	}
+	// 只有明确提供了只读复核来源的原生 Click 才允许补点。
+	repeatCount = attemptLimit(actionNode, retryNode, repeatCount)
+	window := time.Duration(intervalMs) * time.Millisecond
+	samples := retrySamples{risk: risk}
+	sent := 0
+	var resumeUntil, until time.Time
+	var source retryIdentity
+	if repeatCount > 1 && (policy.After != nil || retryNode == arg.CurrentTaskName) {
+		source = retrySource(arg.RecognitionDetail, retryNode, matchedText)
+	}
+	var initial *inputUsage
+	if policy.After != nil && repeatCount > 1 {
+		usage := policy.usage(ctx, arg.CurrentTaskName, repeatCount, true)
+		if usage == nil {
+			return false
+		}
+		initial = usage
+		sent = usage.Sent[""]
+		if sent > 0 {
+			resumeUntil, samples.changed = usage.resume(source, window)
+			if sent >= repeatCount || resumeUntil.IsZero() {
+				return false
+			}
+		}
+	}
+	reached := false
 	observe := func() observation {
-		job, err := ctrl.PostScreencap()
-		if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
-			// 截图失败时控制器可能仍保留上次的缓存。
+		f := retryFrame{started: time.Now(), source: retryNode}
+		img := capture(task)
+		if img == nil || img.Bounds().Empty() || task.Stopping() {
+			samples.reset()
 			return unknown
 		}
-		img, err := ctrl.CacheImage()
-		if err != nil || img == nil || img.Bounds().Empty() {
+		f.bounds = img.Bounds()
+		f.recognize = func(node string) (*maa.RecognitionDetail, error) {
+			d, err := ctx.RunRecognition(sources[node], img)
+			if err == nil && d != nil {
+				if d.Name != sources[node] {
+					return nil, errUnsafeRetry
+				}
+				d.Name = node
+			}
+			// Found 的首项是目标；命中过目标时不再允许沿旧入口续点。
+			if untilFound && node == waitNodes[0] && err == nil && d != nil && d.Hit {
+				reached = true
+			}
+			return d, err
+		}
+		// 先核结果和中断。最后一次发出后只看结果，不再运行补点来源。
+		state := checkTargets(waitNodes, untilFound, f.lookup)
+		if state != unsatisfied || sent >= repeatCount || task.Stopping() {
+			samples.reset()
+			return state
+		}
+		if samples.changed {
 			return unknown
 		}
-		return checkTargets(waitNodes, untilFound, func(node string) (*maa.RecognitionDetail, error) {
-			return ctx.RunRecognition(node, img)
-		})
+		_, ok := f.target(arg)
+		if !ok || time.Since(f.started) >= window || task.Stopping() {
+			// 失帧和位移可以重新观察。有效变值后即使恢复原读数，也只核原回执。
+			var current retryIdentity
+			if !ok && source.Path != "" && f.detail != nil && inside(f.detail.Box, f.bounds) {
+				current = retrySource(f.detail, retryNode, matchedText)
+			}
+			samples.reject(source, current)
+			return unknown
+		}
+		if !samples.record(&f) {
+			return unknown
+		}
+		return unsatisfied
 	}
-	return repeat(component, repeatCount, time.Duration(intervalMs)*time.Millisecond, task.Stopping, act, observe)
+	act := func() (*maa.ActionDetail, error) {
+		first := sent == 0
+		box := arg.Box
+		if !first {
+			node, err := ctx.GetNode(arg.CurrentTaskName)
+			if err != nil || !selfTarget(node) || !samples.fresh(window) {
+				return nil, errUnsafeRetry
+			}
+			// 框架同帧选择的子结果必须与最终动作框严格一致。
+			target, err := recogtarget.SelectDetail(ctx, sources[retryNode], samples.last)
+			if err != nil || target == nil || target.Box != samples.last.Box {
+				return nil, errUnsafeRetry
+			}
+			box = samples.last.Box
+		}
+		if task.Stopping() {
+			return nil, errUnsafeRetry
+		}
+		if policy.After != nil {
+			usage := initial
+			if !first || usage == nil {
+				usage = policy.usage(ctx, arg.CurrentTaskName, repeatCount, first)
+			}
+			if usage == nil || usage.Sent[""] != sent || task.Stopping() {
+				return nil, errUnsafeRetry
+			}
+			// 原截止点用于安排末拍。发送前核对同一笔记录和末拍的新框，
+			// 不能再要求当前时间早于已经等满的截止点。
+			if !resumeUntil.IsZero() && !usage.matchesWindow(source, resumeUntil, samples.started) {
+				return nil, errUnsafeRetry
+			}
+			if !usage.reserve(ctx, "", repeatCount) {
+				return nil, errUnsafeRetry
+			}
+		}
+		// 锚点跨进程读写也会耗时，发送前复查，已记录的次数不回滚。
+		if task.Stopping() || (!first && !samples.fresh(window)) {
+			return nil, errUnsafeRetry
+		}
+		samples.reset()
+		sent++
+		resumeUntil = time.Time{}
+		detail, err := runInput(ctx, box, actionNode)
+		until = time.Now().Add(window)
+		return detail, err
+	}
+	if sent > 0 {
+		state := resumeObservation(resumeUntil, task.Stopping, observe, func() bool { return samples.fresh(window) })
+		if state != unsatisfied {
+			// 恢复中已经到页或见过变值，旧窗口不再允许再次补发。
+			if reached || samples.changed {
+				u := policy.usage(ctx, arg.CurrentTaskName, repeatCount, false)
+				if u == nil || u.Sent[""] != sent {
+					return false
+				}
+				if !u.closeWindow(ctx) {
+					return false
+				}
+			}
+			return state == satisfied && !task.Stopping()
+		}
+	}
+	if !repeat(component, repeatCount-sent, window, task.Stopping, act, observe) {
+		return false
+	}
+	if policy.After != nil && source.Exact != "" && sent < repeatCount && !reached && !samples.changed && time.Now().Before(until) {
+		u := policy.usage(ctx, arg.CurrentTaskName, repeatCount, false)
+		if u == nil || u.Sent[""] != sent {
+			return false
+		}
+		u.Pending = &pendingRetry{Source: source, Until: until.UnixNano()}
+		if !u.save(ctx) {
+			return false
+		}
+	}
+	return !task.Stopping()
 }
+
+var errUnsafeRetry = errors.New("没有可确认的补点目标")
 
 type observation uint8
 
@@ -201,43 +382,54 @@ func checkTargets(nodes []string, untilFound bool, recognize func(string) (*maa.
 func repeat(component string, count int, window time.Duration, stopping func() bool,
 	act func() (*maa.ActionDetail, error), observe func() observation,
 ) bool {
-	for i := 0; i < count; i++ {
+	for i := 0; i < min(count, defaultRepeatCount); i++ {
 		if stopping() {
 			return false
 		}
 		// 控制器报告失败时页面也可能已切换，仍需用新帧确认，不能立即重发。
-		if detail, err := act(); err != nil || detail == nil || !detail.Success {
+		if detail, err := act(); err == errUnsafeRetry {
+			log.Warn().Str("component", component).Int("attempt", i+1).Msg("补点目标不明或任务停止，取消输入")
+			return false
+		} else if err != nil || detail == nil || !detail.Success {
 			log.Warn().Err(err).Str("component", component).Int("attempt", i+1).Msg("inner action failed")
 		}
-		last := unknown
-		deadline := time.Now().Add(window)
-		for {
-			if stopping() {
-				return false
-			}
-
-			remaining := time.Until(deadline)
-			if remaining <= 0 {
-				break
-			}
-
-			// 保持原有轮询节奏，窗口末尾也检查一次。
-			time.Sleep(min(pollIntervalMs*time.Millisecond, remaining))
-
-			if stopping() {
-				return false
-			}
-
-			last = observe()
-			if last == satisfied {
-				return !stopping()
-			}
-		}
-		// 早先的有效帧不能授权在失去画面后再次点击原框。
-		if last != unsatisfied {
-			log.Warn().Str("component", component).Int("attempt", i+1).Msg("last observation in retry window unreliable")
+		switch observeWindow(time.Now().Add(window), unknown, stopping, observe) {
+		case satisfied:
+			return true
+		case unknown:
+			log.Warn().Str("component", component).Int("attempt", i+1).Msg("insufficient consecutive observations")
 			return false
 		}
 	}
 	return false
+}
+
+// observeWindow 在截止点重新取末帧。常规窗口从首次轮询开始，
+// 父级重入可带入刚复核的结果，但两条路径均只允许提前结束等待，不提前补点。
+func observeWindow(deadline time.Time, last observation, stopping func() bool, observe func() observation) observation {
+	for !stopping() {
+		if remaining := time.Until(deadline); remaining > 0 {
+			time.Sleep(min(pollIntervalMs*time.Millisecond, remaining))
+		}
+		if stopping() {
+			return unknown
+		}
+		// 识别耗时可能跨过截止时间。截止前拍到的画面不能替代窗口末帧。
+		final := !time.Now().Before(deadline)
+		previous := last
+		last = observe()
+		if last == satisfied {
+			if stopping() {
+				return unknown
+			}
+			return satisfied
+		}
+		if final {
+			if previous == unsatisfied && last == unsatisfied {
+				return unsatisfied
+			}
+			return unknown
+		}
+	}
+	return unknown
 }

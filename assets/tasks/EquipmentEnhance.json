@@ -1,0 +1,94 @@
+{
+    "task": [
+        {
+            "name": "EquipmentEnhance",
+            "label": "$task.EquipmentEnhance.label",
+            "entry": "EquipmentEnhanceStart",
+            "default_check": false,
+            "controller": [
+                "ADB"
+            ],
+            "option": [
+                "EquipmentLimit",
+                "EquipmentContinue",
+                "EquipmentSell"
+            ]
+        }
+    ],
+    "option": {
+        "EquipmentLimit": {
+            "type": "input",
+            "label": "$option.EquipmentLimit.label",
+            "inputs": [
+                {
+                    "name": "Limit",
+                    "label": "$option.EquipmentLimit.label",
+                    "default": "50",
+                    "pipeline_type": "int",
+                    "verify": "^[1-9][0-9]{0,2}$"
+                }
+            ],
+            "pipeline_override": {
+                "EquipmentEnhanceStart": {
+                    "attach": {
+                        "Limit": "{Limit}"
+                    }
+                }
+            }
+        },
+        "EquipmentContinue": {
+            "type": "switch",
+            "label": "$option.EquipmentContinue.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "EquipmentEnhanceStart": {
+                            "attach": {
+                                "Continue": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "EquipmentEnhanceStart": {
+                            "attach": {
+                                "Continue": false
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "No"
+        },
+        "EquipmentSell": {
+            "type": "switch",
+            "label": "$option.EquipmentSell.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "EquipmentEnhanceStart": {
+                            "attach": {
+                                "Sell": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "EquipmentEnhanceStart": {
+                            "attach": {
+                                "Sell": false
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "No"
+        }
+    }
+}

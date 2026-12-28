@@ -39,6 +39,20 @@ func TestMilestones(t *testing.T) {
 	}
 }
 
+func TestNetworkClearReached(t *testing.T) {
+	for _, name := range []string{"InNetworkClear", "__ScenePrivateNetworkClearReached"} {
+		var r recovery
+		r.action("SceneWaitNetworkExit", true)
+		if r.action("__ScenePrivateRetryGone", false) != nil || r.action(name, true) != nil || !r.network {
+			t.Fatalf("%s: premature recovery", name)
+		}
+		msg := r.action(name, false)
+		if len(msg) != 1 || msg[0].Text != Text("online") || r.network || r.action("InNetworkClear", false) != nil || r.action("__ScenePrivateNetworkClearReached", false) != nil {
+			t.Fatalf("%s: missing or repeated recovery", name)
+		}
+	}
+}
+
 func TestRecovery(t *testing.T) {
 	var nested recovery
 	if nested.action("__ScenePrivateLoginNetworkForeground", true) == nil || nested.action("__ScenePrivateRetry", true) != nil ||

@@ -57,7 +57,7 @@ func TestLostTarget(t *testing.T) {
 		}
 	}
 	for _, interrupt := range []string{"__SecretShopDateExitPurchase", "__SecretShopDateChange", "SecretShop",
-		"__SecretShopReenter", "__SecretShopRestart", "__SecretShopTopReady", products[1].buy, products[1].pay} {
+		"__SecretShopUnconfirmedDate", "__SecretShopTopReady", products[1].buy, products[1].pay} {
 		var r report
 		action(&r, products[0].buy)
 		r.price = products[0].price
@@ -89,7 +89,7 @@ func TestRefreshReceipt(t *testing.T) {
 		r.refreshed != 1 || r.sky.spent != 3 || r.sky.balance != (amount{7, true}) {
 		t.Fatalf("bad refresh receipt: %+v", r)
 	}
-	for _, interrupt := range []string{"__SecretShopDateChange", "__SecretShopReenter", "__SecretShopRestart"} {
+	for _, interrupt := range []string{"__SecretShopDateChange", "__SecretShopUnconfirmedDate"} {
 		r.price = refresh.price
 		action(&r, "__SecretShopOpenRefresh")
 		action(&r, "__SecretShopConfirmRefresh")
@@ -151,7 +151,7 @@ func TestBalances(t *testing.T) {
 
 func TestShopExits(t *testing.T) {
 	r := report{limit: 13, refreshed: 2}
-	for _, name := range []string{"__SecretShopPurchased", "__SecretShopMarkRed", "__SecretShopBookPay", "__SecretShopSlide", "__SecretShopFresh"} {
+	for _, name := range []string{"__SecretShopPurchased", "__SecretShopMarkRed", "__SecretShopBookPay", "__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide", "__SecretShopFresh"} {
 		if r.Finish(name, true) != nil || r.Finish(name, false) != nil {
 			t.Errorf("premature exit %s", name)
 		}
@@ -161,8 +161,40 @@ func TestShopExits(t *testing.T) {
 			t.Errorf("red stop %s: %+v", name, msg)
 		}
 	}
-	if msg := r.Finish("__SecretShopFinish", false); len(msg) != 2 || msg[0].Style != "failure" {
-		t.Fatal("return-home failure presented as success")
+	for _, name := range []string{"__SecretShopPrepare", "__SecretShopFinish"} {
+		if msg := r.Finish(name, false); len(msg) != 2 || msg[0].Style != "failure" {
+			t.Errorf("missing failure summary for %s: %+v", name, msg)
+		}
+	}
+}
+
+func TestUnconfirmedExit(t *testing.T) {
+	for _, name := range []string{"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate", "FailedNode"} {
+		r := report{limit: 5, refreshed: 1}
+		action(&r, products[0].buy)
+		r.price = products[0].price
+		action(&r, products[0].pay)
+		action(&r, "__SecretShopPurchased")
+		action(&r, "__SecretShopOpenRefresh")
+		r.price = refresh.price
+		action(&r, "__SecretShopConfirmRefresh")
+		r.freshSky = amount{7, true}
+		if name != "FailedNode" {
+			if action(&r, name) != nil || r.pending != "" || r.price != 0 || r.freshSky.known {
+				t.Fatalf("%s retained an unconfirmed refresh", name)
+			}
+		}
+		if r.Finish(name, true) != nil {
+			t.Fatalf("%s reported success", name)
+		}
+		msg := r.Finish(name, false)
+		if len(msg) != 5 || msg[0].Style != "failure" || msg[3].Icon != "book" ||
+			r.pending != "" || r.price != 0 || r.freshSky.known || r.gold.spent != products[0].price {
+			t.Fatalf("%s lost confirmed totals or retained a pending request: %+v", name, msg)
+		}
+		if action(&r, "__SecretShopFresh") != nil || r.refreshed != 1 || r.sky.spent != 0 {
+			t.Fatalf("%s counted a late refresh", name)
+		}
 	}
 }
 

@@ -14,7 +14,7 @@
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
                 {
-                    "node": "SceneCloseClickNotice",
+                    "node": "__ScenePrivateNoticeReady",
                     "box": [
                         599,
                         508,
@@ -36,7 +36,7 @@
         {
             "image": "Victory.png",
             "hits": [
-                "EpisodeDismissVictory",
+                "__EpisodeDismissVictorySource",
                 "EpisodeMotionExcluded"
             ]
         },
@@ -55,7 +55,7 @@
         {
             "image": "Join.png",
             "hits": [
-                "EpisodeConfirmJoin",
+                "__EpisodeConfirmJoinSource",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
@@ -74,7 +74,7 @@
             "image": "Friendship.png",
             "hits": [
                 {
-                    "node": "SceneCloseTouchFriendship",
+                    "node": "SceneCloseTouchFriendshipSource",
                     "box": [
                         704,
                         545,
@@ -101,7 +101,7 @@
             "image": "Mvp.png",
             "hits": [
                 "InBattleMvpBackdrop",
-                "EpisodeConfirmMvp",
+                "__EpisodeConfirmMvpSource",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded"
@@ -111,7 +111,7 @@
             "image": "StoryReward.png",
             "hits": [
                 {
-                    "node": "SceneCloseStoryReward",
+                    "node": "SceneCloseStoryRewardSource",
                     "box": [
                         598,
                         466,
@@ -138,7 +138,7 @@
             "hits": [
                 "EpisodeSupporterTitle",
                 {
-                    "node": "EpisodeCancelSupporter",
+                    "node": "__EpisodeCancelSupporterSource",
                     "box": [
                         504,
                         511,
@@ -155,9 +155,17 @@
         {
             "image": "SanctuaryHeart.png",
             "hits": [
-                "InSanctuaryHeartNotice",
                 {
-                    "node": "SceneCloseSanctuaryHeart",
+                    "node": "__ScenePrivateGeneralReady",
+                    "box": [
+                        599,
+                        508,
+                        83,
+                        26
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateGeneralNotice",
                     "box": [
                         599,
                         508,
@@ -217,12 +225,12 @@
                     ]
                 },
                 {
-                    "node": "SceneCloseBondUnlock",
+                    "node": "SceneCloseBondUnlockSource",
                     "box": [
-                        599,
-                        499,
-                        82,
-                        32
+                        626,
+                        505,
+                        28,
+                        21
                     ]
                 },
                 "EpisodeSettlementVisible",
@@ -252,12 +260,12 @@
                     ]
                 },
                 {
-                    "node": "SceneCloseBondUnlock",
+                    "node": "SceneCloseBondUnlockSource",
                     "box": [
-                        599,
-                        499,
-                        82,
-                        32
+                        626,
+                        505,
+                        28,
+                        21
                     ]
                 },
                 "EpisodeSettlementVisible",

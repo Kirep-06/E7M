@@ -9,7 +9,7 @@
         {
             "image": "HomeNavigation.png",
             "hits": [
-                "__ScenePrivateOpenSanctuary",
+                "__ScenePrivateOpenSanctuarySource",
                 "InHome"
             ]
         },
@@ -23,7 +23,7 @@
             "image": "Sanctuary.png",
             "hits": [
                 "InSanctuary",
-                "__ScenePrivateOpenForest"
+                "__ScenePrivateOpenForestSource"
             ]
         },
         {
@@ -33,15 +33,15 @@
                 "__ForestPenguinReady",
                 "__ForestPending",
                 "__ForestCareReady",
-                "__ForestClaimPenguin",
-                "__ForestCare",
+                "__ForestClaimPenguinSource",
+                "__ForestCareSource",
                 "__ScenePrivateForestTitle"
             ]
         },
         {
             "image": "Growth.png",
             "hits": [
-                "__ScenePrivateGrowthExit"
+                "__ScenePrivateGrowthExitSource"
             ]
         },
         {

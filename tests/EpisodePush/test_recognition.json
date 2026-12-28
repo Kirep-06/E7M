@@ -12,8 +12,8 @@
                 "EpisodeFailedHome",
                 "EpisodeFailedRetry",
                 "EpisodeMotionExcluded",
-                "EpisodeDefeatStop",
-                "EpisodeReturnHome"
+                "__EpisodeDefeatStopSource",
+                "__EpisodeReturnHomeSource"
             ],
             "image": "Failed.png"
         },
@@ -21,9 +21,7 @@
             "hits": [
                 "EpisodeReady",
                 "EpisodeMotionExcluded",
-                "EpisodeEnergy",
-                "EpisodeMission",
-                "EpisodeRowTitle"
+                "EpisodeEnergy"
             ],
             "image": "Ready.png"
         },
@@ -34,7 +32,6 @@
                 "EpisodeMotionExcluded",
                 "InEpisode",
                 "EpisodeAvailable",
-                "EpisodeRowTitle",
                 "EpisodePreview"
             ],
             "image": "Story.png"
@@ -65,8 +62,7 @@
         {
             "hits": [
                 "EpisodeMotionExcluded",
-                "EpisodeSupportLoading",
-                "EpisodeMission"
+                "EpisodeSupportLoading"
             ],
             "image": "Loading.png"
         },
@@ -74,8 +70,7 @@
             "hits": [
                 "EpisodeSupport",
                 "EpisodeMotionExcluded",
-                "EpisodeMission",
-                "EpisodeContinueSupport"
+                "__EpisodeContinueSupportSource"
             ],
             "image": "Support.png"
         },
@@ -86,8 +81,7 @@
                 "EpisodeStageCheck",
                 "EpisodeMotionExcluded",
                 "InEpisode",
-                "EpisodeChecked",
-                "EpisodeRowTitle"
+                "EpisodeChecked"
             ],
             "image": "Cleared.png"
         },
@@ -98,8 +92,7 @@
                 "EpisodeFightStage",
                 "EpisodeMotionExcluded",
                 "InEpisode",
-                "EpisodeLocked",
-                "EpisodeRowTitle"
+                "EpisodeLocked"
             ],
             "image": "Locked.png"
         },
@@ -110,7 +103,6 @@
                 "EpisodeMotionExcluded",
                 "InEpisode",
                 "EpisodeAvailable",
-                "EpisodeRowTitle",
                 "EpisodePreview"
             ],
             "image": "Fight.png"
@@ -119,9 +111,7 @@
             "hits": [
                 "EpisodeReady",
                 "EpisodeMotionExcluded",
-                "EpisodeEnergy",
-                "EpisodeMission",
-                "EpisodeRowTitle"
+                "EpisodeEnergy"
             ],
             "image": "Team.png"
         },
@@ -131,7 +121,7 @@
                 "EpisodeMissionCenter",
                 "EpisodeMissionRight",
                 "EpisodeClear",
-                "EpisodeVictoryCandidate",
+                "__EpisodeVictoryCandidateSource",
                 "EpisodeVictoryConfirmed",
                 "EpisodeMotionExcluded"
             ],
@@ -140,7 +130,7 @@
         {
             "hits": [
                 "EpisodeVideoHint",
-                "EpisodeVideoHold",
+                "__EpisodeVideoHoldSource",
                 "EpisodeMotionExcluded"
             ],
             "image": "skip_hint.png"
@@ -148,7 +138,7 @@
         {
             "hits": [
                 "EpisodeVideoDownload",
-                "EpisodeVideoHold",
+                "__EpisodeVideoHoldSource",
                 "EpisodeMotionExcluded"
             ],
             "image": "resource_loading.png"
@@ -157,12 +147,21 @@
             "image": "Skip.png",
             "hits": [
                 {
-                    "node": "EpisodeSkipStory",
+                    "node": "__EpisodeSkipStoryVisible",
                     "box": [
                         1185,
                         24,
                         70,
                         26
+                    ]
+                },
+                {
+                    "node": "__EpisodeSkipStorySource",
+                    "box": [
+                        1189,
+                        29,
+                        38,
+                        17
                     ]
                 },
                 "EpisodeMotionExcluded"
@@ -171,7 +170,7 @@
         {
             "image": "Confirm.png",
             "hits": [
-                "EpisodeConfirmStory",
+                "__EpisodeConfirmStorySource",
                 "EpisodeMotionExcluded"
             ]
         },
@@ -189,8 +188,8 @@
                 "EpisodeFailedHome",
                 "EpisodeFailedRetry",
                 "EpisodeMotionExcluded",
-                "EpisodeDefeatStop",
-                "EpisodeReturnHome"
+                "__EpisodeDefeatStopSource",
+                "__EpisodeReturnHomeSource"
             ]
         },
         {
@@ -199,7 +198,7 @@
                 "EpisodePowerWarning",
                 "EpisodeMotionExcluded",
                 "EpisodeEnergy",
-                "EpisodeAcceptWarning"
+                "__EpisodeAcceptWarningReady"
             ]
         },
         {
@@ -222,12 +221,21 @@
             "image": "SkipHeld.png",
             "hits": [
                 {
-                    "node": "EpisodeSkipStory",
+                    "node": "__EpisodeSkipStoryVisible",
                     "box": [
                         1185,
                         24,
                         70,
                         26
+                    ]
+                },
+                {
+                    "node": "__EpisodeSkipStorySource",
+                    "box": [
+                        1189,
+                        29,
+                        38,
+                        17
                     ]
                 },
                 "EpisodeMotionExcluded"
@@ -236,22 +244,44 @@
         {
             "hits": [
                 "EpisodeFightStage",
-                "EpisodeStageFocus",
+                {
+                    "node": "EpisodeStageFocus",
+                    "box": [
+                        39,
+                        217,
+                        30,
+                        29
+                    ]
+                },
                 "EpisodeMotionExcluded",
                 "InEpisode",
                 "EpisodeAvailable",
-                {
-                    "node": "EpisodeRowTitle",
-                    "box": [
-                        89,
-                        214,
-                        310,
-                        36
-                    ]
-                },
                 "EpisodePreview"
             ],
             "image": "LongStageTitle.png"
+        },
+        {
+            "image": "SkipBehindConfirm.png",
+            "hits": [
+                "__EpisodeConfirmStorySource",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "SkipGuards.png",
+            "hits": [
+                "__EpisodeSkipStoryVisible",
+                "__EpisodeSkipStorySource",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
+            "image": "SkipBright.png",
+            "hits": [
+                "__EpisodeSkipStoryVisible",
+                "__EpisodeSkipStorySource",
+                "EpisodeMotionExcluded"
+            ]
         }
     ]
 }

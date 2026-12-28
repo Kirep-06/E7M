@@ -77,8 +77,8 @@ func (s *sink) consume(event maa.EventStatus, d maa.TaskerTaskDetail, controller
 	if event == maa.EventStatusStarting {
 		delete(s.roots, d.TaskID)
 		switch d.Entry {
-		case launch, "CloseGame", "SecretShopStart", "ShopEnergy", "ArenaNpcStart", "ArenaPvpStart",
-			"EpisodePushStart", "ArtenaForgeStart", "WorldBossStart", "ForestStart", "DailyFreeSummon":
+		case launch, "CloseGame", "MailboxClaimAll", "SecretShopStart", "ShopEnergy", "ArenaNpcStart", "ArenaPvpStart",
+			"EpisodePushStart", "ArtenaForgeStart", "EquipmentEnhanceStart", "WorldBossStart", "ForestStart", "DailyFreeSummon", "DimensionalExplorationStart":
 			if d.TaskID != 0 {
 				s.roots[d.TaskID] = root{entry: d.Entry}
 			}

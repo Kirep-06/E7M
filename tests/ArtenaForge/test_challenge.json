@@ -9,7 +9,7 @@
         {
             "image": "ReadyChallenge.png",
             "hits": [
-                "__ForgeStartBattle",
+                "__ForgeStartBattleSource",
                 "ForgeChallengePanel"
             ]
         },
@@ -18,7 +18,7 @@
             "hits": [
                 "ForgeChallengePanel",
                 "ForgeGateCloseable",
-                "__ForgeLeaveGate"
+                "__ForgeLeaveGateSource"
             ]
         },
         {
@@ -33,7 +33,7 @@
             "hits": [
                 "ForgeConfirm",
                 "ForgeVictory",
-                "__ForgeWin"
+                "__ForgeWinSource"
             ]
         },
         {

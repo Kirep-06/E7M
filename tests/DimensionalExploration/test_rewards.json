@@ -1,0 +1,86 @@
+{
+    "configs": {
+        "name": "DimensionalExploration rewards",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "RankOpening.png",
+            "hits": [
+                "__ExploreCloseCard"
+            ]
+        },
+        {
+            "image": "RankReady.png",
+            "hits": [
+                "__ExploreCloseCard",
+                "__ExploreRankResult",
+                "__ExploreCloseRank"
+            ]
+        },
+        {
+            "image": "AllTicket.png",
+            "hits": [
+                "__ExploreTicketClassAll",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton",
+                "__ExploreEventContinue",
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "ThiefTicket.png",
+            "hits": [
+                "__ExploreTicketClassThief",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton",
+                "__ExploreEventContinue",
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "Explore00628.png",
+            "hits": [
+                "__ExploreTicketClassMage",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton",
+                "__ExploreEventContinue",
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "Explore03066.png",
+            "hits": [
+                "__ExploreTicketClassKnight",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton"
+            ]
+        },
+        {
+            "image": "ThiefDiscard.png",
+            "hits": [
+                "__ExploreDiscardPrompt"
+            ]
+        },
+        {
+            "image": "Explore03072.png",
+            "hits": [
+                "__ExploreDiscardPrompt"
+            ]
+        },
+        {
+            "image": "Explore00080.png",
+            "hits": []
+        },
+        {
+            "image": "Explore00863.png",
+            "hits": []
+        },
+        {
+            "image": "Explore04800.png",
+            "hits": []
+        }
+    ]
+}

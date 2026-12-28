@@ -9,7 +9,7 @@
         {
             "image": "Title.png",
             "hits": [
-                "OpenGameTitle",
+                "OpenGameTitleSource",
                 {
                     "node": "EnterGame",
                     "box": [
@@ -25,7 +25,7 @@
         {
             "image": "TitleMotion.png",
             "hits": [
-                "OpenGameTitle",
+                "OpenGameTitleSource",
                 {
                     "node": "EnterGame",
                     "box": [
@@ -41,7 +41,7 @@
         {
             "image": "TitleSky.png",
             "hits": [
-                "OpenGameTitle",
+                "OpenGameTitleSource",
                 {
                     "node": "EnterGame",
                     "box": [
@@ -114,7 +114,7 @@
             "image": "HomeEarly.png",
             "hits": [
                 "InHomeEpisode",
-                "OpenGameWaiting",
+                "OpenGameWaitingSource",
                 "InDateChangeClear"
             ]
         },
@@ -122,7 +122,7 @@
             "image": "HomePartial.png",
             "hits": [
                 "InHomeEpisode",
-                "OpenGameWaiting",
+                "OpenGameWaitingSource",
                 "InDateChangeClear"
             ]
         },
@@ -140,8 +140,8 @@
                 },
                 "__ScenePrivateHomeHero",
                 "InHomeEpisode",
-                "OpenGameInGame",
-                "OpenGameWaiting",
+                "OpenGameInGameSource",
+                "OpenGameWaitingSource",
                 "InDateChangeClear"
             ]
         },
@@ -159,8 +159,8 @@
                 },
                 "__ScenePrivateHomeHero",
                 "InHomeEpisode",
-                "OpenGameInGame",
-                "OpenGameWaiting",
+                "OpenGameInGameSource",
+                "OpenGameWaitingSource",
                 "InDateChangeClear"
             ]
         },
@@ -178,8 +178,8 @@
                 },
                 "__ScenePrivateHomeHero",
                 "InHomeEpisode",
-                "OpenGameInGame",
-                "OpenGameWaiting",
+                "OpenGameInGameSource",
+                "OpenGameWaitingSource",
                 "InDateChangeClear"
             ]
         },
@@ -197,8 +197,8 @@
                 },
                 "__ScenePrivateHomeHero",
                 "InHomeEpisode",
-                "OpenGameInGame",
-                "OpenGameWaiting",
+                "OpenGameInGameSource",
+                "OpenGameWaitingSource",
                 "InDateChangeClear"
             ]
         },
@@ -226,8 +226,8 @@
                         41
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -243,8 +243,8 @@
                         41
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -260,8 +260,8 @@
                         41
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -277,8 +277,8 @@
                         38
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -294,8 +294,8 @@
                         38
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -311,8 +311,8 @@
                         37
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -329,8 +329,8 @@
                     ]
                 },
                 "InHomeEpisode",
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -348,8 +348,8 @@
                 },
                 "__ScenePrivateHomeHero",
                 "InHomeEpisode",
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -367,8 +367,8 @@
                 },
                 "__ScenePrivateHomeHero",
                 "InHomeEpisode",
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -385,8 +385,8 @@
                     ]
                 },
                 "__ScenePrivateHomeHero",
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -402,8 +402,8 @@
                         24
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -419,8 +419,8 @@
                         40
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -436,8 +436,8 @@
                         40
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -453,8 +453,8 @@
                         24
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -470,8 +470,8 @@
                         24
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -479,16 +479,16 @@
             "image": "BuffEffects.png",
             "hits": [
                 "InHomeEpisode",
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
         {
             "image": "FriendshipArrival.png",
             "hits": [
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -504,8 +504,8 @@
                         48
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         },
@@ -522,7 +522,7 @@
                     ]
                 },
                 {
-                    "node": "OpenGamePatchDownload",
+                    "node": "OpenGamePatchDownloadSource",
                     "box": [
                         747,
                         530,
@@ -530,8 +530,8 @@
                         30
                     ]
                 },
-                "OpenGameWaiting",
-                "OpenGameBlocked",
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource",
                 "InDateChangeClear"
             ]
         }

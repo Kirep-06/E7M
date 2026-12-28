@@ -75,13 +75,14 @@
             640,
             66
         ],
-        "expected": ["^.+现已开放[。.]?$"],
+        "expected": [
+            "^.+现已开放[。.]?$"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
-    "SceneCloseClickNotice": {
-        "desc": "业务确认处于可关闭通知的阶段后用 JumpBack 调用。不同通知可共用文案，单击后回父流程重新识别。",
+    "__ScenePrivateNoticeReady": {
         "recognition": "And",
         "all_of": [
             "InFeatureUnlockNotice",
@@ -90,39 +91,19 @@
         ],
         "box_index": 1,
         "pre_delay": 0,
-        "action": "Click",
         "post_delay": 0,
         "rate_limit": 0
     },
-    "InSanctuaryHeartNotice": {
-        "recognition": "OCR",
-        "roi": [
-            483,
-            157,
-            315,
-            55
-        ],
-        "expected": [
-            "^圣域[：:]欧勒毕斯之心$"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "SceneCloseSanctuaryHeart": {
-        "recognition": "And",
-        "all_of": [
-            "InSanctuaryHeartNotice",
-            "InDialogCloseReady",
-            "InSceneClear"
-        ],
-        "box_index": 1,
+    "SceneCloseClickNotice": {
+        "desc": "同一开放通知连续两帧可关才使用新框。转场时留在父级识别轮内。",
+        "recognition": "Custom",
+        "custom_recognition": "SceneNoticeStable",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action": "SceneInput",
         "custom_action_param": {
-            "action": "Click",
-            "wait_node": "SceneCloseSanctuaryHeart"
+            "mode": "notice",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0
@@ -169,19 +150,22 @@
     },
     "SceneCloseTouchFriendship": {
         "desc": "战后亲密度弹窗，补点前重验标题、MVP 背景和轻触提示。",
-        "recognition": "And",
-        "all_of": [
-            "InBattleFriendshipTitle",
-            "InBattleMvpBackdrop",
-            "InTouchCloseReady",
-            "InSceneClear"
-        ],
-        "box_index": 2,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "SceneCloseTouchFriendshipSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "SceneCloseTouchFriendship",
             "wait_node": "SceneCloseTouchFriendship"
         },
         "post_delay": 0,
@@ -210,19 +194,22 @@
         "threshold": 0.95
     },
     "SceneCloseStoryReward": {
-        "recognition": "And",
-        "all_of": [
-            "InStoryRewardTitle",
-            "InStoryRewardReceipt",
-            "InDialogCloseReady",
-            "InSceneClear"
-        ],
-        "box_index": 2,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "SceneCloseStoryRewardSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "SceneCloseStoryReward",
             "wait_node": "SceneCloseStoryReward"
         },
         "post_delay": 0,
@@ -241,5 +228,183 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "SceneCloseTouchFriendshipSource": {
+        "recognition": "And",
+        "all_of": [
+            "InBattleFriendshipTitle",
+            "InBattleMvpBackdrop",
+            "InTouchCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseStoryRewardSource": {
+        "recognition": "And",
+        "all_of": [
+            "InStoryRewardTitle",
+            "InStoryRewardReceipt",
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InKromcruz": {
+        "recognition": "OCR",
+        "roi": [
+            25,
+            56,
+            262,
+            65
+        ],
+        "expected": [
+            "^克隆可鲁斯$"
+        ],
+        "only_rec": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SceneAdvanceKromcruzSource": {
+        "recognition": "And",
+        "all_of": [
+            "InKromcruz",
+            {
+                "recognition": "OCR",
+                "roi": [
+                    490,
+                    582,
+                    300,
+                    49
+                ],
+                "expected": [
+                    "^我会守护你[，,]直到最后[。.]$"
+                ],
+                "only_rec": true
+            },
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "box_index": 1
+    },
+    "SceneAdvanceKromcruz": {
+        "desc": "主线战后首次展示。对白遮住确认按钮时只点一次底部箭头。",
+        "max_hit": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SceneAdvanceKromcruzSource",
+            "position_risk": "irreversible"
+        },
+        "pre_delay": 0,
+        "action": "Click",
+        "target": [
+            640,
+            694
+        ],
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SceneConfirmKromcruzSource": {
+        "recognition": "And",
+        "all_of": [
+            "InKromcruz",
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1040,
+                    631,
+                    185,
+                    54
+                ],
+                "method": 6,
+                "lower": [
+                    185
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 180
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1089,
+                    638,
+                    92,
+                    45
+                ],
+                "expected": [
+                    "^确认$"
+                ],
+                "only_rec": true
+            },
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "box_index": 2
+    },
+    "SceneConfirmKromcruz": {
+        "max_hit": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SceneConfirmKromcruzSource",
+            "position_risk": "irreversible"
+        },
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNoticeText": {
+        "recognition": "OCR",
+        "roi": [
+            320,
+            373,
+            640,
+            66
+        ],
+        "expected": [
+            ".+"
+        ],
+        "only_rec": true
+    },
+    "__ScenePrivateGeneralNotice": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateGeneralReady",
+            "__ScenePrivateNoticeText"
+        ],
+        "box_index": 0
+    },
+    "__ScenePrivateGeneralReady": {
+        "recognition": "And",
+        "all_of": [
+            "InDialogCloseReady",
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivateSpecificNotice"
+                }
+            }
+        ],
+        "box_index": 0
+    },
+    "__ScenePrivateSpecificNotice": {
+        "recognition": "Or",
+        "any_of": [
+            "InStoryRewardTitle",
+            "InFeatureUnlockNotice"
+        ]
     }
 }

@@ -1,0 +1,60 @@
+{
+    "configs": {
+        "name": "低等级和酒馆大厅的铁砧入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeLowRank.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateForgeAnvil",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomeTavern.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateForgeAnvil",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Black.png",
+            "hits": []
+        }
+    ]
+}

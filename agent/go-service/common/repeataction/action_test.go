@@ -14,6 +14,8 @@ func TestCheckTargets(t *testing.T) {
 		switch node {
 		case "error":
 			return nil, errors.New("recognition failed")
+		case "partial":
+			return &maa.RecognitionDetail{Hit: true}, errors.New("incomplete result")
 		case "nil":
 			return nil, nil
 		}
@@ -28,6 +30,9 @@ func TestCheckTargets(t *testing.T) {
 		{false, []string{"hit"}, unsatisfied},
 		{false, []string{"error"}, unknown},
 		{false, []string{"nil"}, unknown},
+		{false, []string{"partial"}, unknown},
+		{true, []string{"partial", "miss"}, unknown},
+		{true, []string{"miss", "hit"}, satisfied},
 		{true, []string{"error", "hit"}, satisfied},
 		{true, []string{"miss", "error"}, unknown},
 		{true, []string{"nil", "miss"}, unknown},
@@ -49,7 +54,11 @@ func TestRepeatWindows(t *testing.T) {
 	}{
 		{"no frames", []observation{unknown}, false, false, 1, 6},
 		{"last frame lost", []observation{unsatisfied, unknown}, false, false, 1, 6},
-		{"new window needs new evidence", []observation{unknown, unknown, unknown, unknown, unknown, unsatisfied, unknown}, false, false, 2, 12},
+		{"only final poll lost", []observation{unsatisfied, unsatisfied, unsatisfied, unsatisfied, unsatisfied, unknown}, false, false, 1, 6},
+		{"target reached immediately", []observation{satisfied}, false, true, 1, 1},
+		{"only last poll valid", []observation{unknown, unknown, unknown, unknown, unknown, unsatisfied, unknown}, false, false, 1, 6},
+		{"interrupted before last", []observation{unsatisfied, unsatisfied, unsatisfied, unsatisfied, unknown, unsatisfied}, false, false, 1, 6},
+		{"new window needs new evidence", []observation{unknown, unknown, unknown, unknown, unsatisfied, unsatisfied, unknown, unknown, unknown, unknown, unknown, unsatisfied}, false, false, 2, 12},
 		{"last poll success", []observation{unknown, unknown, unknown, unknown, unknown, satisfied}, false, true, 1, 6},
 		{"normal exhaustion", []observation{unsatisfied}, false, false, 3, 18},
 		{"recovers in window", []observation{unknown, satisfied}, false, true, 1, 2},
@@ -75,4 +84,54 @@ func TestRepeatWindows(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestRepeatStops(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		stopAt          time.Duration
+		attempts, polls int
+	}{
+		{"before first input", 0, 0, 0},
+		{"during first wait", 250 * time.Millisecond, 1, 0},
+		{"before last poll", 3 * time.Second, 1, 5},
+		{"during second wait", 3250 * time.Millisecond, 2, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				stopping := func() bool { return time.Since(start) >= tc.stopAt }
+				attempts, polls := 0, 0
+				act := func() (*maa.ActionDetail, error) {
+					attempts++
+					return &maa.ActionDetail{Success: true}, nil
+				}
+				observe := func() observation {
+					polls++
+					return unsatisfied
+				}
+				if repeat("test", 3, 3*time.Second, stopping, act, observe) || attempts != tc.attempts || polls != tc.polls {
+					t.Fatalf("attempts=%d polls=%d, want %d and %d before cancellation", attempts, polls, tc.attempts, tc.polls)
+				}
+			})
+		})
+	}
+}
+
+func TestRepeatStopDuringRecognition(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stopped := false
+		attempts := 0
+		act := func() (*maa.ActionDetail, error) {
+			attempts++
+			return &maa.ActionDetail{Success: true}, nil
+		}
+		observe := func() observation {
+			stopped = true
+			return satisfied
+		}
+		if repeat("test", 3, 3*time.Second, func() bool { return stopped }, act, observe) || !stopped || attempts != 1 {
+			t.Fatalf("stopped=%v attempts=%d, expected cancellation even with a matching frame", stopped, attempts)
+		}
+	})
 }

@@ -1,0 +1,2497 @@
+{
+    "__ExploreMapFooter": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            308,
+            634,
+            58,
+            55
+        ],
+        "template": "DimensionalExploration/MapFooter.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreArrow": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            50,
+            1280,
+            550
+        ],
+        "template": "DimensionalExploration/Arrow.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreArrowBoss": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            50,
+            1280,
+            550
+        ],
+        "template": "DimensionalExploration/ArrowBoss.png",
+        "method": 5,
+        "threshold": 0.87
+    },
+    "__ExploreNodeBattle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            1280,
+            560
+        ],
+        "template": "DimensionalExploration/NodeBattle.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreNodeElite": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            1280,
+            560
+        ],
+        "template": "DimensionalExploration/NodeElite.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreNodeRest": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            1280,
+            560
+        ],
+        "template": "DimensionalExploration/NodeRest.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreNodeSupply": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            1280,
+            560
+        ],
+        "template": "DimensionalExploration/NodeSupply.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreNodeEvent": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            1280,
+            560
+        ],
+        "template": "DimensionalExploration/NodeEvent.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreNodeShop": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            1280,
+            560
+        ],
+        "template": "DimensionalExploration/NodeShop.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreNodeBoss": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            1280,
+            560
+        ],
+        "template": "DimensionalExploration/NodeBoss.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreDetailBattle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            85,
+            70,
+            65
+        ],
+        "template": "DimensionalExploration/DetailBattle.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEliteDetail": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            85,
+            70,
+            65
+        ],
+        "template": "DimensionalExploration/EliteDetail.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBossDetail": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            85,
+            70,
+            65
+        ],
+        "template": "DimensionalExploration/BossDetail.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreRestDetail": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            85,
+            70,
+            65
+        ],
+        "template": "DimensionalExploration/RestDetail.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSupplyDetail": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            85,
+            70,
+            65
+        ],
+        "template": "DimensionalExploration/SupplyDetail.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreShopDetail": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            85,
+            70,
+            65
+        ],
+        "template": "DimensionalExploration/ShopDetail.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEventDetail": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1200,
+            85,
+            70,
+            65
+        ],
+        "template": "DimensionalExploration/EventDetail.png",
+        "method": 5,
+        "threshold": 0.92
+    },
+    "__ExploreEntrySymbol": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            950,
+            480,
+            90,
+            80
+        ],
+        "template": "DimensionalExploration/EntrySymbol.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSetupManageSymbol": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            42,
+            616,
+            66,
+            56
+        ],
+        "template": "DimensionalExploration/SetupManageSymbol.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSetupCpSymbol": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            208,
+            618,
+            48,
+            48
+        ],
+        "template": "DimensionalExploration/SetupCpSymbol.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreDefeatOrnament": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            466,
+            138,
+            100,
+            136
+        ],
+        "template": "DimensionalExploration/DefeatOrnament.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreVictory": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            450,
+            0,
+            400,
+            110
+        ],
+        "template": "DimensionalExploration/Victory.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBattleUi": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1215,
+            0,
+            65,
+            75
+        ],
+        "template": "DimensionalExploration/BattleUi.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreAutoControls": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            970,
+            610,
+            75,
+            80
+        ],
+        "template": "DimensionalExploration/AutoControls.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreStoryHistory": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1035,
+            9,
+            58,
+            59
+        ],
+        "template": "DimensionalExploration/StoryHistory.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSkip": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1228,
+            12,
+            40,
+            48
+        ],
+        "template": "DimensionalExploration/Skip.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSummaryClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            570,
+            670,
+            170,
+            45
+        ],
+        "template": "DimensionalExploration/SummaryClose.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreExpeditionSummary": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            724,
+            142,
+            96,
+            110
+        ],
+        "template": "DimensionalExploration/ExpeditionSummary.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSummaryNodesIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            522,
+            148,
+            96,
+            96
+        ],
+        "template": "DimensionalExploration/SummaryNodesIcon.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSummaryLootIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1122,
+            148,
+            96,
+            96
+        ],
+        "template": "DimensionalExploration/SummaryLootIcon.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSummaryFragmentsIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            925,
+            150,
+            84,
+            88
+        ],
+        "template": "DimensionalExploration/SummaryFragmentsIcon.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEventCardLeft": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            35,
+            640,
+            1210,
+            65
+        ],
+        "template": "DimensionalExploration/EventCardLeft.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreEventCardRight": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            35,
+            535,
+            1210,
+            165
+        ],
+        "template": "DimensionalExploration/EventCardRight.png",
+        "method": 5,
+        "threshold": 0.82
+    },
+    "__ExploreEventIntroPanel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            612,
+            429,
+            56,
+            23
+        ],
+        "template": "DimensionalExploration/EventIntroPanel.png",
+        "method": 5,
+        "threshold": 0.94
+    },
+    "__ExploreEventAdvance": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            600,
+            670,
+            80,
+            45
+        ],
+        "template": "DimensionalExploration/EventAdvance.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEventLootClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            550,
+            665,
+            180,
+            50
+        ],
+        "template": "DimensionalExploration/EventLootClose.png",
+        "method": 5,
+        "threshold": 0.92
+    },
+    "__ExploreRestStaticRoof": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            700,
+            230,
+            80,
+            50
+        ],
+        "template": "DimensionalExploration/RestStaticRoof.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreRestStaticLeft": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            250,
+            235,
+            90,
+            65
+        ],
+        "template": "DimensionalExploration/RestStaticLeft.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreRestDone": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1140,
+            140,
+            110,
+            100
+        ],
+        "template": "DimensionalExploration/RestDone.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreSupplyChestClosed": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            575,
+            505,
+            155,
+            60
+        ],
+        "template": "DimensionalExploration/SupplyChestClosed.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSupplyChestOpen": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            575,
+            505,
+            155,
+            60
+        ],
+        "template": "DimensionalExploration/SupplyChestOpen.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreLootReroll": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            180,
+            530,
+            930,
+            55
+        ],
+        "template": "DimensionalExploration/LootReroll.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreLootSelectedEdge": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            175,
+            275,
+            920,
+            145
+        ],
+        "template": "DimensionalExploration/LootSelectedEdge.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreLevelClose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            590,
+            635,
+            100,
+            65
+        ],
+        "template": "DimensionalExploration/LevelClose.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRankResultArrow": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            710,
+            205,
+            320,
+            50
+        ],
+        "template": "DimensionalExploration/RankResultArrow.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRankResultMark": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            710,
+            205,
+            320,
+            50
+        ],
+        "template": "DimensionalExploration/RankResultMark.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreShopFrame": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            375,
+            73,
+            60,
+            100
+        ],
+        "template": "DimensionalExploration/ShopFrame.png",
+        "method": 5,
+        "threshold": 0.95
+    },
+    "__ExploreShopDisplayBase": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            375,
+            560,
+            40,
+            55
+        ],
+        "template": "DimensionalExploration/ShopDisplayBase.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreShopInvestmentConfirmItem": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            490,
+            298,
+            266,
+            105
+        ],
+        "template": "DimensionalExploration/ShopInvestmentConfirmItem.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBattleLootIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            240,
+            205,
+            800,
+            95
+        ],
+        "template": "DimensionalExploration/BattleLootIcon.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBattleRankIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            240,
+            205,
+            800,
+            95
+        ],
+        "template": "DimensionalExploration/BattleRankIcon.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEventHeroRankMark": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            345,
+            120,
+            55,
+            480
+        ],
+        "template": "DimensionalExploration/EventHeroRankMark.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreEventLootConsumeSelectedSlot": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            650,
+            500,
+            490,
+            110
+        ],
+        "template": "DimensionalExploration/EventLootConsumeSelectedSlot.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreForbidden0": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            0,
+            1280,
+            720
+        ],
+        "template": [
+            "DimensionalExploration/Forbidden0.png",
+            "DimensionalExploration/Forbidden0x50.png",
+            "DimensionalExploration/Forbidden0x60.png",
+            "DimensionalExploration/Forbidden0x70.png",
+            "DimensionalExploration/Forbidden0x80.png",
+            "DimensionalExploration/Forbidden0x85.png",
+            "DimensionalExploration/Forbidden0x90.png",
+            "DimensionalExploration/Forbidden0x110.png",
+            "DimensionalExploration/Forbidden0x85.png"
+        ],
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreForbidden1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            0,
+            1280,
+            720
+        ],
+        "template": [
+            "DimensionalExploration/Forbidden1.png",
+            "DimensionalExploration/Forbidden1x50.png",
+            "DimensionalExploration/Forbidden1x60.png",
+            "DimensionalExploration/Forbidden1x70.png",
+            "DimensionalExploration/Forbidden1x80.png",
+            "DimensionalExploration/Forbidden1x85.png",
+            "DimensionalExploration/Forbidden1x90.png",
+            "DimensionalExploration/Forbidden1x110.png",
+            "DimensionalExploration/Forbidden1x72.png"
+        ],
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreForbidden2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            0,
+            1280,
+            720
+        ],
+        "template": [
+            "DimensionalExploration/Forbidden2.png",
+            "DimensionalExploration/Forbidden2x50.png",
+            "DimensionalExploration/Forbidden2x60.png",
+            "DimensionalExploration/Forbidden2x70.png",
+            "DimensionalExploration/Forbidden2x80.png",
+            "DimensionalExploration/Forbidden2x85.png",
+            "DimensionalExploration/Forbidden2x90.png",
+            "DimensionalExploration/Forbidden2x110.png",
+            "DimensionalExploration/Forbidden2x79.png"
+        ],
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            59,
+            9,
+            105,
+            46
+        ],
+        "template": "DimensionalExploration/Title.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreStartButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1012,
+            631,
+            150,
+            56
+        ],
+        "template": "DimensionalExploration/StartButton.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreDifficulty": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            918,
+            566,
+            51,
+            45
+        ],
+        "template": "DimensionalExploration/Difficulty.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEnter": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1015,
+            627,
+            147,
+            64
+        ],
+        "template": "DimensionalExploration/Enter.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreStartFight": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1015,
+            627,
+            147,
+            64
+        ],
+        "template": "DimensionalExploration/StartFight.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreLeave": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1015,
+            627,
+            147,
+            64
+        ],
+        "template": "DimensionalExploration/Leave.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreContinue": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            572,
+            629,
+            137,
+            58
+        ],
+        "template": "DimensionalExploration/Continue.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEventContinue": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            578,
+            624,
+            123,
+            51
+        ],
+        "template": "DimensionalExploration/EventContinue.png",
+        "method": 10001,
+        "threshold": 0.94
+    },
+    "__ExploreClaimed": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            175,
+            485,
+            932,
+            74
+        ],
+        "template": [
+            "DimensionalExploration/Claimed.png",
+            "DimensionalExploration/ClaimedBattle.png"
+        ],
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreUpgrade": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            919,
+            169,
+            133,
+            52
+        ],
+        "template": "DimensionalExploration/Upgrade.png",
+        "method": 10001,
+        "threshold": 0.93
+    },
+    "__ExploreSupply": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            916,
+            382,
+            150,
+            61
+        ],
+        "template": "DimensionalExploration/Supply.png",
+        "method": 10001,
+        "threshold": 0.93
+    },
+    "__ExploreRecruitButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1015,
+            627,
+            147,
+            64
+        ],
+        "template": "DimensionalExploration/RecruitButton.png",
+        "method": 10001,
+        "threshold": 0.93
+    },
+    "__ExploreRankButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1015,
+            627,
+            147,
+            64
+        ],
+        "template": "DimensionalExploration/RankButton.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreRankTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            56,
+            7,
+            118,
+            52
+        ],
+        "template": "DimensionalExploration/RankTitle.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreContract": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            87,
+            151,
+            142,
+            158
+        ],
+        "template": "DimensionalExploration/Contract.png",
+        "method": 10001,
+        "threshold": 0.93
+    },
+    "__ExploreSelectedContract": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            85,
+            142,
+            147,
+            185
+        ],
+        "template": "DimensionalExploration/SelectedContract.png",
+        "method": 10001,
+        "threshold": 0.93
+    },
+    "__ExploreChoose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1018,
+            632,
+            132,
+            60
+        ],
+        "template": "DimensionalExploration/Choose.png",
+        "method": 10001,
+        "threshold": 0.93
+    },
+    "__ExploreTeamEntry": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1016,
+            632,
+            149,
+            60
+        ],
+        "template": "DimensionalExploration/TeamEntry.png",
+        "method": 10001,
+        "threshold": 0.93
+    },
+    "__ExploreTeamBack": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            746,
+            630,
+            104,
+            60
+        ],
+        "template": "DimensionalExploration/TeamBack.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreFilter": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            690,
+            6,
+            84,
+            46
+        ],
+        "template": "DimensionalExploration/Filter.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreCloseCard": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            581,
+            674,
+            124,
+            40
+        ],
+        "template": "DimensionalExploration/CloseCard.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreLevel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            594,
+            101,
+            93,
+            54
+        ],
+        "template": "DimensionalExploration/Level.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreLootChoice": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            564,
+            630,
+            157,
+            58
+        ],
+        "template": "DimensionalExploration/LootChoice.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBuyTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            564,
+            124,
+            154,
+            59
+        ],
+        "template": "DimensionalExploration/BuyTitle.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBuyCancel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            427,
+            476,
+            77,
+            60
+        ],
+        "template": "DimensionalExploration/BuyCancel.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBuyControl": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            780,
+            476,
+            85,
+            58
+        ],
+        "template": "DimensionalExploration/BuyButton.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBuyName": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            627,
+            308,
+            116,
+            67
+        ],
+        "template": "DimensionalExploration/BuyName.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreExitText": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            532,
+            284,
+            226,
+            75
+        ],
+        "template": "DimensionalExploration/ExitText.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreDiscardText": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            503,
+            284,
+            279,
+            74
+        ],
+        "template": "DimensionalExploration/DiscardText.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreCancel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            498,
+            434,
+            76,
+            54
+        ],
+        "template": "DimensionalExploration/Cancel.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreConfirm": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            710,
+            433,
+            78,
+            54
+        ],
+        "template": "DimensionalExploration/Confirm.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreLeftBorder": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            425,
+            424,
+            70,
+            71
+        ],
+        "template": "DimensionalExploration/LeftBorder.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreRightBorder": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            780,
+            424,
+            71,
+            71
+        ],
+        "template": "DimensionalExploration/RightBorder.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreBuyBorder": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            395,
+            468,
+            54,
+            81
+        ],
+        "template": "DimensionalExploration/BuyBorder.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreShopIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            377,
+            80,
+            780,
+            505
+        ],
+        "template": "DimensionalExploration/ShopIcon.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreShopName": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            377,
+            80,
+            780,
+            505
+        ],
+        "template": "DimensionalExploration/ShopName.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreShopPrice": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            377,
+            80,
+            780,
+            520
+        ],
+        "template": "DimensionalExploration/ShopPrice.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSelectedPrice": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            673,
+            484,
+            52,
+            47
+        ],
+        "template": "DimensionalExploration/SelectedPrice.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTicket": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            586,
+            157,
+            109,
+            98
+        ],
+        "template": "DimensionalExploration/Ticket.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSummaryLabel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            32,
+            221,
+            123,
+            52
+        ],
+        "template": "DimensionalExploration/SummaryLabel.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEventSide": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            70,
+            122,
+            73
+        ],
+        "template": "DimensionalExploration/EventSide.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreOpenLoot": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            175,
+            480,
+            932,
+            83
+        ],
+        "template": "DimensionalExploration/OpenLoot.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreExtraHero": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            175,
+            480,
+            932,
+            83
+        ],
+        "template": "DimensionalExploration/ExtraHero.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSlot0": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            156,
+            156,
+            131,
+            137
+        ],
+        "template": "DimensionalExploration/Slot0.png",
+        "method": 5,
+        "threshold": 0.84
+    },
+    "__ExploreDone0": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            157,
+            412,
+            137,
+            67
+        ],
+        "template": "DimensionalExploration/Done0.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRehire0": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            151,
+            552,
+            147,
+            58
+        ],
+        "template": "DimensionalExploration/Rehire0.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreSlot1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            436,
+            156,
+            131,
+            137
+        ],
+        "template": "DimensionalExploration/Slot1.png",
+        "method": 5,
+        "threshold": 0.84
+    },
+    "__ExploreDone1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            437,
+            412,
+            137,
+            67
+        ],
+        "template": "DimensionalExploration/Done1.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRehire1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            431,
+            552,
+            147,
+            58
+        ],
+        "template": "DimensionalExploration/Rehire1.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreSlot2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            716,
+            156,
+            131,
+            137
+        ],
+        "template": "DimensionalExploration/Slot2.png",
+        "method": 5,
+        "threshold": 0.84
+    },
+    "__ExploreDone2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            717,
+            412,
+            137,
+            67
+        ],
+        "template": "DimensionalExploration/Done2.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRehire2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            711,
+            552,
+            147,
+            58
+        ],
+        "template": "DimensionalExploration/Rehire2.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreSlot3": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            996,
+            156,
+            131,
+            137
+        ],
+        "template": "DimensionalExploration/Slot3.png",
+        "method": 5,
+        "threshold": 0.84
+    },
+    "__ExploreDone3": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            997,
+            412,
+            137,
+            67
+        ],
+        "template": "DimensionalExploration/Done3.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRehire3": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            991,
+            552,
+            147,
+            58
+        ],
+        "template": "DimensionalExploration/Rehire3.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRecruitCard": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            85,
+            456,
+            1110,
+            91
+        ],
+        "template": "DimensionalExploration/RecruitCard.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreHeroShadowRose": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": [
+            "DimensionalExploration/HeroShadowRose.png",
+            "DimensionalExploration/HeroShadowRose0.png"
+        ],
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroWukong": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroWukong.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroDestina": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": [
+            "DimensionalExploration/HeroDestina.png",
+            "DimensionalExploration/HeroDestina0.png"
+        ],
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroLisette": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroLisette.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroSaviorAdin": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroSaviorAdin.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroJenua": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroJenua.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroRhiannaLuciella": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroRhiannaLuciella.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroRas": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroRas.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroArowell": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroArowell.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreClassKnight": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            340,
+            75,
+            86,
+            525
+        ],
+        "template": "DimensionalExploration/ClassKnight.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExploreListKnight": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            345,
+            80,
+            935,
+            515
+        ],
+        "template": "DimensionalExploration/ListKnight.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreClassWarrior": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            340,
+            75,
+            86,
+            525
+        ],
+        "template": "DimensionalExploration/ClassWarrior.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExploreListWarrior": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            345,
+            80,
+            935,
+            515
+        ],
+        "template": "DimensionalExploration/ListWarrior.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreClassSoulWeaver": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            340,
+            75,
+            86,
+            525
+        ],
+        "template": "DimensionalExploration/ClassSoulWeaver.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExploreListSoulWeaver": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            345,
+            80,
+            935,
+            515
+        ],
+        "template": "DimensionalExploration/ListSoulWeaver.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreClassThief": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            340,
+            75,
+            86,
+            525
+        ],
+        "template": "DimensionalExploration/ClassThief.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExploreListThief": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            345,
+            80,
+            935,
+            515
+        ],
+        "template": "DimensionalExploration/ListThief.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreDark1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Dark1.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreDark2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Dark2.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreForest1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Forest1.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreForest2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Forest2.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreFire1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Fire1.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreFire2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Fire2.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreLight1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Light1.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreLight2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Light2.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreFilterPanel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            77,
+            74,
+            177,
+            105
+        ],
+        "template": "DimensionalExploration/FilterPanel.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreFilterCorner": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            422,
+            315,
+            264,
+            59
+        ],
+        "template": "DimensionalExploration/FilterCorner.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreAutoOff": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1100,
+            4,
+            60,
+            59
+        ],
+        "template": "DimensionalExploration/AutoOff.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreTray": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1107,
+            65,
+            60,
+            75
+        ],
+        "template": "DimensionalExploration/Tray.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEmptySlot": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            650,
+            510,
+            490,
+            100
+        ],
+        "template": "DimensionalExploration/EmptySlot.png",
+        "method": 5,
+        "threshold": 0.84
+    },
+    "__ExploreDeparture": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            60,
+            47,
+            100
+        ],
+        "template": "DimensionalExploration/Departure.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBossCount": {
+        "recognition": "OCR",
+        "roi": [
+            268,
+            236,
+            29,
+            29
+        ],
+        "expected": [
+            "^[0-3]$"
+        ],
+        "only_rec": true
+    },
+    "__ExploreBalance": {
+        "recognition": "OCR",
+        "roi": [
+            922,
+            18,
+            56,
+            32
+        ],
+        "expected": [
+            "^[0-9]+$"
+        ],
+        "only_rec": true
+    },
+    "__ExploreOfferCost": {
+        "recognition": "OCR",
+        "roi": [
+            470,
+            286,
+            38,
+            34
+        ],
+        "expected": [
+            "^50$"
+        ],
+        "only_rec": true
+    },
+    "__ExplorePayCost": {
+        "recognition": "OCR",
+        "roi": [
+            680,
+            489,
+            48,
+            34
+        ],
+        "expected": [
+            "^50$"
+        ],
+        "only_rec": true
+    },
+    "__ExploreRankReward": {
+        "recognition": "OCR",
+        "roi": [
+            180,
+            465,
+            910,
+            90
+        ],
+        "expected": [
+            "英雄升阶"
+        ],
+        "only_rec": false
+    },
+    "__ExploreHome": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreTitle",
+            "__ExploreEntrySymbol",
+            "__ExploreStartButton",
+            "__ExploreDifficulty"
+        ]
+    },
+    "__ExploreSetup": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreSetupManageSymbol",
+            "__ExploreSetupCpSymbol",
+            "__ExploreStartFight"
+        ]
+    },
+    "__ExploreSummary": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreSummaryNodesIcon",
+            "__ExploreExpeditionSummary",
+            "__ExploreSummaryFragmentsIcon",
+            "__ExploreSummaryLootIcon",
+            "__ExploreSummaryLabel",
+            "__ExploreSummaryClose"
+        ]
+    },
+    "__ExploreBuyButton": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreBuyControl",
+            "__ExploreBuyName",
+            "__ExploreShopInvestmentConfirmItem",
+            "__ExploreSelectedPrice"
+        ],
+        "box_index": 0
+    },
+    "__ExploreInvestment": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreBuyTitle",
+            "__ExploreBuyButton",
+            "__ExploreBuyCancel"
+        ]
+    },
+    "__ExploreExitPrompt": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreCancel",
+            "__ExploreConfirm",
+            "__ExploreExitText"
+        ]
+    },
+    "__ExploreDiscardPrompt": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreCancel",
+            "__ExploreConfirm",
+            "__ExploreDiscardText"
+        ]
+    },
+    "__ExploreModal": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreLeftBorder",
+            "__ExploreRightBorder",
+            "__ExploreCancel",
+            "__ExploreConfirm",
+            "__ExploreBuyTitle",
+            "__ExploreBuyBorder",
+            "__ExploreBuyControl",
+            "__ExploreBuyCancel"
+        ]
+    },
+    "__ExploreAnyDetail": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreDetailBattle",
+            "__ExploreEliteDetail",
+            "__ExploreBossDetail",
+            "__ExploreRestDetail",
+            "__ExploreSupplyDetail",
+            "__ExploreShopDetail",
+            "__ExploreEventDetail"
+        ]
+    },
+    "__ExploreShop": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreShopFrame",
+            "__ExploreShopDisplayBase",
+            "__ExploreLeave"
+        ]
+    },
+    "__ExploreRest": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreRestStaticLeft",
+            "__ExploreRestStaticRoof",
+            "__ExploreLeave"
+        ]
+    },
+    "__ExploreVictoryPage": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreVictory",
+            "__ExploreContinue"
+        ]
+    },
+    "__ExploreDefeated": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreDefeatMark",
+            "__ExploreDefeatOrnament"
+        ]
+    },
+    "__ExploreStory": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreSkip",
+            "__ExploreStoryHistory"
+        ]
+    },
+    "__ExploreLevelPopup": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreLevel",
+            "__ExploreLevelClose"
+        ]
+    },
+    "__ExploreRankResult": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreRankResultArrow",
+            "__ExploreRankResultMark",
+            "__ExploreCloseCard"
+        ]
+    },
+    "__ExploreFilterOpen": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreFilterPanel",
+            "__ExploreFilterCorner"
+        ]
+    },
+    "__ExploreTicketClassKnight": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            145,
+            115,
+            110
+        ],
+        "template": [
+            "DimensionalExploration/TicketClassKnight.png",
+            "DimensionalExploration/TicketClassKnightx95.png"
+        ],
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTicketClassWarrior": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            145,
+            115,
+            110
+        ],
+        "template": "DimensionalExploration/TicketClassWarrior.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTicketClassThief": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            145,
+            115,
+            110
+        ],
+        "template": [
+            "DimensionalExploration/TicketClassThief.png",
+            "DimensionalExploration/TicketClassThiefx95.png"
+        ],
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTicketClassSoulWeaver": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            145,
+            115,
+            110
+        ],
+        "template": [
+            "DimensionalExploration/TicketClassSoulWeaver.png",
+            "DimensionalExploration/TicketClassSoulWeaverx95.png"
+        ],
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTicketClassRanger": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            145,
+            115,
+            110
+        ],
+        "template": "DimensionalExploration/TicketClassRanger.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTicketClassMage": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            145,
+            115,
+            110
+        ],
+        "template": [
+            "DimensionalExploration/TicketClassMage.png",
+            "DimensionalExploration/TicketClassMagex262p5.png"
+        ],
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTicketClassAll": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            585,
+            145,
+            115,
+            110
+        ],
+        "template": "DimensionalExploration/TicketClassAll.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreRecruitBack": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            0,
+            5,
+            59,
+            56
+        ],
+        "template": "DimensionalExploration/RecruitBack.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreRewardEdge": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            210,
+            485,
+            868,
+            82
+        ],
+        "template": "DimensionalExploration/RewardEdge.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreTicketButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            578,
+            443,
+            124,
+            61
+        ],
+        "template": "DimensionalExploration/TicketButton.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreEventArrow": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            600,
+            670,
+            80,
+            45
+        ],
+        "template": "DimensionalExploration/EventArrow.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreRankCard": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            590,
+            145,
+            110,
+            105
+        ],
+        "template": "DimensionalExploration/RankCard.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreIce2": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Ice2.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreTrayButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            463,
+            634,
+            62,
+            73
+        ],
+        "template": "DimensionalExploration/TrayButton.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreInventoryEdge": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            650,
+            145,
+            490,
+            325
+        ],
+        "template": "DimensionalExploration/InventoryEdge.png",
+        "method": 5,
+        "threshold": 0.83
+    },
+    "__ExploreRankDigit": {
+        "recognition": "OCR",
+        "roi": [
+            370,
+            128,
+            17,
+            26
+        ],
+        "expected": [
+            "^[1-5]$"
+        ],
+        "only_rec": true
+    },
+    "__ExploreSupplyMenu": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreSupply",
+            "__ExploreLeave"
+        ]
+    },
+    "__ExploreTicketIcon": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreTicket",
+            "__ExploreTicketClassKnight",
+            "__ExploreTicketClassWarrior",
+            "__ExploreTicketClassThief",
+            "__ExploreTicketClassSoulWeaver",
+            "__ExploreTicketClassRanger",
+            "__ExploreTicketClassMage",
+            "__ExploreTicketClassAll"
+        ]
+    },
+    "__ExploreStoryPrompt": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            550,
+            310,
+            180,
+            26
+        ],
+        "template": "EpisodePush/StoryPrompt.png",
+        "threshold": 0.95
+    },
+    "__ExploreSkipQuestion": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreConfirm",
+            "__ExploreCancel",
+            "__ExploreStoryPrompt"
+        ]
+    },
+    "__ExploreMapBlocked": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreAnyDetail",
+            "__ExploreEnter",
+            "__ExploreEventSide",
+            "__ExploreEventCardLeft",
+            "__ExploreEventCardRight",
+            "__ExploreModal",
+            "__ExploreLeave",
+            "__ExploreRankTitle",
+            "__ExploreTray",
+            "__ExploreCloseCard",
+            "__ExploreEventContinue",
+            "__ExploreVictory",
+            "__ExploreDefeated",
+            "__ExploreSummary"
+        ]
+    },
+    "__ExploreBattleOverlay": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreModal",
+            "__ExploreVictory",
+            "__ExploreDefeated",
+            "__ExploreSummary",
+            "__ExploreLevelPopup",
+            "__ExploreStory",
+            "__ExploreEventSide"
+        ]
+    },
+    "__ExploreAdvance": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreEventAdvance",
+            "__ExploreEventArrow"
+        ]
+    },
+    "__ExploreEventRankMark": {
+        "recognition": "OCR",
+        "roi": [
+            515,
+            443,
+            252,
+            81
+        ],
+        "expected": [
+            "英雄升阶"
+        ],
+        "only_rec": false
+    },
+    "__ExploreDefeatMark": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            538,
+            40,
+            208,
+            240
+        ],
+        "template": "DimensionalExploration/Defeat.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreChooseDim": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1018,
+            632,
+            132,
+            60
+        ],
+        "template": "DimensionalExploration/ChooseDim.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreTeamDim": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1016,
+            632,
+            149,
+            60
+        ],
+        "template": "DimensionalExploration/TeamDim.png",
+        "method": 10001,
+        "threshold": 0.95
+    },
+    "__ExploreRecruitActive": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1030,
+            636,
+            122,
+            49
+        ],
+        "template": "DimensionalExploration/RecruitActive.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreRankLabel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1024,
+            631,
+            132,
+            59
+        ],
+        "template": "DimensionalExploration/RankLabel.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreSupplyDone": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1140,
+            365,
+            100,
+            100
+        ],
+        "template": "DimensionalExploration/SupplyDone.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExploreSupplyKind": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreSupplyChestClosed",
+            "__ExploreSupplyChestOpen"
+        ]
+    },
+    "__ExploreTrayActive": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            463,
+            634,
+            62,
+            73
+        ],
+        "template": "DimensionalExploration/TrayActive.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreTrayControls": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreTrayButton",
+            "__ExploreTrayActive"
+        ]
+    },
+    "__ExploreDepartureAction": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            936,
+            626,
+            39,
+            65
+        ],
+        "template": "DimensionalExploration/DepartureAction.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreDeparturePage": {
+        "recognition": "And",
+        "all_of": [
+            "__ExploreDeparture",
+            "__ExploreEventHeroRankMark",
+            "__ExploreDepartureAction",
+            "__ExploreNotRank"
+        ]
+    },
+    "__ExploreNotRank": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "__ExploreRankTitle"
+        }
+    },
+    "__ExploreHeroHelga": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroHelga.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreIce1": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            495,
+            110,
+            345,
+            60
+        ],
+        "template": "DimensionalExploration/Ice1.png",
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExploreHeroMontmorancy": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroMontmorancy.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreHeroColi": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            330,
+            70,
+            950,
+            535
+        ],
+        "template": "DimensionalExploration/HeroColi.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExploreBattleRankCompleteKnight": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            704,
+            532,
+            48,
+            48
+        ],
+        "template": "DimensionalExploration/BattleRankCompleteKnight.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBattleRankCompleteWarrior": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            704,
+            532,
+            48,
+            48
+        ],
+        "template": "DimensionalExploration/BattleRankCompleteWarrior.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBattleRankCompleteThief": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            704,
+            532,
+            48,
+            48
+        ],
+        "template": "DimensionalExploration/BattleRankCompleteThief.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreBattleRankCompleteSoulWeaver": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            704,
+            532,
+            48,
+            48
+        ],
+        "template": "DimensionalExploration/BattleRankCompleteSoulWeaver.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExploreClassMage": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            340,
+            75,
+            86,
+            525
+        ],
+        "template": "DimensionalExploration/ClassMage.png",
+        "method": 5,
+        "threshold": 0.88
+    }
+}

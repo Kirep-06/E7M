@@ -45,7 +45,7 @@
     "InArenaDisconnected": {
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateDisconnectClose"
+            "__ScenePrivateDisconnectCloseSource"
         ],
         "pre_delay": 0,
         "post_delay": 0,

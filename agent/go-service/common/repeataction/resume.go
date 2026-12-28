@@ -1,0 +1,152 @@
+package repeataction
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
+	"time"
+	"unicode"
+
+	maa "github.com/MaaXYZ/maa-framework-go/v4"
+)
+
+// pendingRetry 只允许恢复本次操作的原观察窗口，不把父级重入当作新首击。
+// 摘要只防来源或文字换项，不替代业务自身的页面、目标与回执判断。
+type pendingRetry struct {
+	Source retryIdentity
+	Until  int64
+}
+
+// Exact 沿用严格复认。Path、Value 只用于排除已见变值的重发，
+// 不允许用宽松的文字比较证明目标相同。任务锚不保存原文。
+type retryIdentity struct {
+	Exact string
+	Path  string `json:"Path,omitempty"`
+	Value string `json:"Value,omitempty"`
+}
+
+func (first retryIdentity) changed(next retryIdentity) bool {
+	return first.Path != "" && first.Path == next.Path && first.Value != "" && next.Value != "" && first.Value != next.Value
+}
+
+func retrySource(first *maa.RecognitionDetail, source string, read func(*maa.RecognitionDetail) string) retryIdentity {
+	if first == nil || !first.Hit || first.Name == "" || source == "" {
+		return retryIdentity{}
+	}
+	h := sha256.New()
+	var texts []string
+	fmt.Fprintf(h, "%q", source)
+	var visit func(*maa.RecognitionDetail) bool
+	visit = func(d *maa.RecognitionDetail) bool {
+		if d == nil {
+			return false
+		}
+		fmt.Fprintf(h, "(%q,%q,%d)", d.Name, d.Algorithm, len(d.CombinedResult))
+		switch maa.RecognitionType(d.Algorithm) {
+		case maa.RecognitionTypeOCR:
+			text := read(d)
+			if text == "" {
+				return false
+			}
+			texts = append(texts, text)
+		case maa.RecognitionTypeOr:
+			last := len(d.CombinedResult) - 1
+			return last >= 0 && visit(d.CombinedResult[last])
+		}
+		for _, c := range d.CombinedResult {
+			if !visit(c) {
+				return false
+			}
+		}
+		return true
+	}
+	if !visit(first) {
+		return retryIdentity{}
+	}
+	var id retryIdentity
+	if first.Name == source && len(texts) > 0 {
+		id.Path = fmt.Sprintf("%x", h.Sum(nil))
+		values := sha256.New()
+		for _, text := range texts {
+			// 固定提示可有空格、全角括号或可选句号。仅排版变化不锁死重试。
+			value := strings.Map(func(r rune) rune {
+				switch r {
+				case '（':
+					return '('
+				case '）':
+					return ')'
+				}
+				if unicode.IsSpace(r) {
+					return -1
+				}
+				return r
+			}, text)
+			fmt.Fprintf(values, "%q", strings.TrimRight(value, "。.！!·："))
+		}
+		id.Value = fmt.Sprintf("%x", values.Sum(nil))
+	}
+	for _, text := range texts {
+		fmt.Fprintf(h, "%q", text)
+	}
+	id.Exact = fmt.Sprintf("%x", h.Sum(nil))
+	return id
+}
+
+// 已有同笔记录时，重入首拍本身也可能看到读数变化。
+// 变值后仍可在原期限内等结果，不能将这次重入当成新的首击。
+func (u *inputUsage) resume(source retryIdentity, window time.Duration) (time.Time, bool) {
+	changed := u.Pending != nil && u.Pending.Source.changed(source)
+	if changed {
+		source = u.Pending.Source
+	}
+	return u.remaining(source, window), changed
+}
+
+func (u *inputUsage) remaining(source retryIdentity, window time.Duration) time.Time {
+	if source.Exact == "" || u.Pending == nil || u.Pending.Source != source {
+		return time.Time{}
+	}
+	now := time.Now()
+	remaining := time.Unix(0, u.Pending.Until).Sub(now)
+	if remaining <= 0 || remaining > window {
+		return time.Time{}
+	}
+	return now.Add(remaining)
+}
+
+func (u *inputUsage) closeWindow(ctx inputContext) bool {
+	u.Pending = nil
+	return u.save(ctx)
+}
+
+func (u *inputUsage) matchesWindow(source retryIdentity, deadline, captured time.Time) bool {
+	return u.Pending != nil && u.Pending.Source == source && u.Pending.Until == deadline.UnixNano() &&
+		!captured.Before(deadline)
+}
+
+// 立即复核原结果，再沿原节拍等到末拍。余期不足一次轮询时仍可确认
+// 迟到结果，但不能把相距过近的两张图当作已稳定的补点依据。
+func resumeObservation(deadline time.Time, stopping func() bool, observe func() observation, stable func() bool) observation {
+	if stopping() {
+		return unknown
+	}
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		return unknown
+	}
+	first := observe()
+	if stopping() {
+		return unknown
+	}
+	if first == satisfied {
+		return satisfied
+	}
+	if remaining < pollIntervalMs*time.Millisecond {
+		first = unknown
+	}
+	state := observeWindow(deadline, first, stopping, observe)
+	if stopping() || (state == unsatisfied && !stable()) {
+		return unknown
+	}
+	return state
+}

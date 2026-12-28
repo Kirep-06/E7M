@@ -1,0 +1,647 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "start": {
+            "image": "DimensionalExploration/Explore00062.png",
+            "click": [
+                1042,
+                647,
+                89,
+                27
+            ],
+            "actions": [
+                "__ExploreStart"
+            ]
+        },
+        "contract": {
+            "image": "DimensionalExploration/Explore00070.png",
+            "click": [
+                87,
+                151,
+                142,
+                158
+            ],
+            "actions": [
+                "__ExploreContractCard"
+            ]
+        },
+        "choose": {
+            "image": "DimensionalExploration/Explore00073.png",
+            "click": [
+                1063,
+                646,
+                50,
+                29
+            ],
+            "actions": [
+                "__ExploreChooseTheme"
+            ]
+        },
+        "knight": {
+            "image": "DimensionalExploration/Explore00080.png",
+            "click": [
+                178,
+                500,
+                90,
+                27
+            ],
+            "actions": [
+                "__ExploreOpenSlot"
+            ]
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "pending": {
+            "image": "DimensionalExploration/Explore00062.png",
+            "stopAfter": 3
+        },
+        "lobby": {
+            "image": "Scene/Home.png",
+            "click": [
+                1186,
+                311,
+                50,
+                25
+            ],
+            "actions": [
+                "__ExploreOpenBattle"
+            ]
+        },
+        "shopMap": {
+            "image": "050610-250410-8-__ExploreLeaveSupply-6.png",
+            "click": [
+                898,
+                146,
+                89,
+                89
+            ],
+            "actions": [
+                "__ExploreResumeMap"
+            ]
+        },
+        "shopDetail": {
+            "image": "050613-893881-9-__ExploreMap-0.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreEnterShop"
+            ]
+        },
+        "offer": {
+            "image": "050624-692425-10-__ExploreEnterShop-8.png",
+            "click": [
+                472,
+                300,
+                4,
+                4
+            ],
+            "actions": [
+                "__ExploreOpenOffer"
+            ]
+        },
+        "payment": {
+            "image": "050631-568047-11-__ExploreOpenOffer-6.png",
+            "click": [
+                786,
+                482,
+                73,
+                46
+            ],
+            "actions": [
+                "__ExploreBuy"
+            ]
+        },
+        "paid": {
+            "image": "050634-074595-12-__ExploreBuy-1.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreCheckBalance",
+                "__ExploreExitBought"
+            ]
+        },
+        "payAgain": {
+            "retry": "payment",
+            "actions": [
+                "__ExploreBuy"
+            ]
+        },
+        "reconnect": {
+            "image": "Scene/ShopRetry.png",
+            "click": [
+                594,
+                429,
+                92,
+                30
+            ]
+        },
+        "otherOffer": {
+            "image": "DimensionalExploration/Explore01806.png",
+            "click": [
+                427,
+                476,
+                77,
+                60
+            ],
+            "actions": [
+                "__ExploreCancelPurchase"
+            ]
+        },
+        "leaveShelf": {
+            "image": "050624-692425-10-__ExploreEnterShop-8.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreExitShop"
+            ]
+        },
+        "cancelAgain": {
+            "retry": "otherOffer",
+            "actions": [
+                "__ExploreCancelPurchase"
+            ]
+        },
+        "confirmShopExit": {
+            "image": "DimensionalExploration/Explore00863.png",
+            "click": [
+                716,
+                439,
+                66,
+                42
+            ],
+            "actions": [
+                "__ExploreConfirmExit"
+            ]
+        },
+        "afterShop": {
+            "image": "050648-761936-15-__ExploreConfirmExit-8.png",
+            "click": [
+                896,
+                151,
+                90,
+                86
+            ],
+            "actions": [
+                "__ExploreMap"
+            ]
+        },
+        "partial": {
+            "image": "Scene/HomePartial.png",
+            "stopAfter": 3
+        },
+        "card": {
+            "image": "DimensionalExploration/Explore00007.png",
+            "click": [
+                79,
+                189,
+                91,
+                25
+            ],
+            "actions": [
+                "__ExploreOpenCard"
+            ]
+        },
+        "portal": {
+            "image": "DimensionalExploration/Explore00014.png",
+            "click": [
+                1042,
+                647,
+                89,
+                27
+            ],
+            "actions": [
+                "__ExploreOpenPortal"
+            ]
+        },
+        "resume": {
+            "image": "DimensionalExploration/ContinueRun.png",
+            "click": [
+                1062,
+                646,
+                47,
+                27
+            ],
+            "actions": [
+                "__ExploreResumeRun"
+            ]
+        },
+        "stage8": {
+            "image": "DimensionalExploration/Explore00022.png",
+            "click": [
+                1210,
+                579,
+                25,
+                24
+            ],
+            "actions": [
+                "__ExploreOpenStages"
+            ]
+        },
+        "scrollStage": {
+            "image": "DimensionalExploration/Explore00034.png",
+            "swipe": [
+                [
+                    902,
+                    122,
+                    1,
+                    1
+                ],
+                [
+                    902,
+                    535,
+                    1,
+                    1
+                ]
+            ],
+            "actions": [
+                "__ExploreScrollStages"
+            ]
+        },
+        "first": {
+            "image": "DimensionalExploration/Explore00044.png",
+            "click": [
+                563,
+                49,
+                56,
+                53
+            ],
+            "actions": [
+                "__ExplorePickFirst"
+            ]
+        },
+        "confirmFirst": {
+            "image": "DimensionalExploration/Explore00056.png",
+            "click": [
+                614,
+                641,
+                51,
+                28
+            ],
+            "actions": [
+                "__ExploreConfirmStage"
+            ]
+        },
+        "waitCard": {
+            "retry": "lobby"
+        },
+        "noMap": {
+            "image": "DimensionalExploration/Explore00062.png",
+            "hold": 4
+        },
+        "staleStage": {
+            "image": "DimensionalExploration/Explore00022.png",
+            "hold": 3
+        }
+    },
+    "cases": [
+        {
+            "name": "explore-recruit-login",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "start",
+                "contract",
+                "choose",
+                "knight",
+                "login"
+            ],
+            "options": {
+                "ExploreTarget": 2,
+                "ExploreKnight": "Ras",
+                "ExploreWarrior": "Helga",
+                "ExploreSoulWeaver": "Montmorancy",
+                "ExploreThief": "Coli",
+                "ExploreFallback": "No",
+                "ExploreShop": "No"
+            },
+            "attach": {
+                "DimensionalExplorationStart": {
+                    "Target": 2,
+                    "Knight": "Ras",
+                    "KnightRank": 3,
+                    "Warrior": "Helga",
+                    "WarriorRank": 1,
+                    "SoulWeaver": "Montmorancy",
+                    "SoulWeaverRank": 0,
+                    "Thief": "Coli",
+                    "ThiefRank": 2,
+                    "Fallback": false,
+                    "Shop": false
+                }
+            },
+            "result": "failure"
+        },
+        {
+            "name": "explore-start-stop",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "start",
+                "pending"
+            ],
+            "attach": {
+                "DimensionalExplorationStart": {
+                    "Target": 1,
+                    "Knight": "ShadowRose",
+                    "KnightRank": 3,
+                    "Warrior": "Wukong",
+                    "WarriorRank": 1,
+                    "SoulWeaver": "Destina",
+                    "SoulWeaverRank": 0,
+                    "Thief": "SaviorAdin",
+                    "ThiefRank": 2,
+                    "Fallback": true,
+                    "Shop": true
+                }
+            },
+            "result": "stop"
+        },
+        {
+            "name": "explore-partial-lobby-stop",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "partial"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "DimensionalExplorationStart"
+            ]
+        },
+        {
+            "name": "explore-investment-paid",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "shopMap",
+                "shopDetail",
+                "offer",
+                "payment",
+                "paid",
+                "confirmShopExit",
+                "afterShop",
+                "login"
+            ],
+            "result": "failure",
+            "local": true,
+            "attach": {
+                "DimensionalExplorationStart": {
+                    "Target": 1,
+                    "Knight": "ShadowRose",
+                    "KnightRank": 3,
+                    "Warrior": "Wukong",
+                    "WarriorRank": 1,
+                    "SoulWeaver": "Destina",
+                    "SoulWeaverRank": 0,
+                    "Thief": "SaviorAdin",
+                    "ThiefRank": 2,
+                    "Fallback": true,
+                    "Shop": true
+                }
+            }
+        },
+        {
+            "name": "explore-investment-retry",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "shopMap",
+                "shopDetail",
+                "offer",
+                "payment",
+                "payAgain",
+                "payAgain",
+                "paid",
+                "confirmShopExit",
+                "afterShop",
+                "login"
+            ],
+            "result": "failure",
+            "local": true,
+            "attach": {
+                "DimensionalExplorationStart": {
+                    "Target": 1,
+                    "Knight": "ShadowRose",
+                    "KnightRank": 3,
+                    "Warrior": "Wukong",
+                    "WarriorRank": 1,
+                    "SoulWeaver": "Destina",
+                    "SoulWeaverRank": 0,
+                    "Thief": "SaviorAdin",
+                    "ThiefRank": 2,
+                    "Fallback": true,
+                    "Shop": true
+                }
+            }
+        },
+        {
+            "name": "explore-investment-network",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "shopMap",
+                "shopDetail",
+                "offer",
+                "payment",
+                "reconnect",
+                "paid",
+                "confirmShopExit",
+                "afterShop",
+                "login"
+            ],
+            "result": "failure",
+            "local": true,
+            "attach": {
+                "DimensionalExplorationStart": {
+                    "Target": 1,
+                    "Knight": "ShadowRose",
+                    "KnightRank": 3,
+                    "Warrior": "Wukong",
+                    "WarriorRank": 1,
+                    "SoulWeaver": "Destina",
+                    "SoulWeaverRank": 0,
+                    "Thief": "SaviorAdin",
+                    "ThiefRank": 2,
+                    "Fallback": true,
+                    "Shop": true
+                }
+            }
+        },
+        {
+            "name": "explore-investment-mismatch",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "shopMap",
+                "shopDetail",
+                "offer",
+                "otherOffer",
+                "leaveShelf",
+                "confirmShopExit",
+                "afterShop",
+                "login"
+            ],
+            "result": "failure",
+            "local": true,
+            "attach": {
+                "DimensionalExplorationStart": {
+                    "Target": 1,
+                    "Knight": "ShadowRose",
+                    "KnightRank": 3,
+                    "Warrior": "Wukong",
+                    "WarriorRank": 1,
+                    "SoulWeaver": "Destina",
+                    "SoulWeaverRank": 0,
+                    "Thief": "SaviorAdin",
+                    "ThiefRank": 2,
+                    "Fallback": true,
+                    "Shop": true
+                }
+            }
+        },
+        {
+            "name": "explore-investment-cancel-retry",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "shopMap",
+                "shopDetail",
+                "offer",
+                "otherOffer",
+                "cancelAgain",
+                "cancelAgain",
+                "leaveShelf",
+                "confirmShopExit",
+                "afterShop",
+                "login"
+            ],
+            "result": "failure",
+            "local": true,
+            "attach": {
+                "DimensionalExplorationStart": {
+                    "Target": 1,
+                    "Knight": "ShadowRose",
+                    "KnightRank": 3,
+                    "Warrior": "Wukong",
+                    "WarriorRank": 1,
+                    "SoulWeaver": "Destina",
+                    "SoulWeaverRank": 0,
+                    "Thief": "SaviorAdin",
+                    "ThiefRank": 2,
+                    "Fallback": true,
+                    "Shop": true
+                }
+            }
+        },
+        {
+            "name": "explore-lobby-first",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "start",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-lobby-change",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "stage8",
+                "scrollStage",
+                "first",
+                "confirmFirst",
+                "start",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-lobby-resume",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "shopMap",
+                "login"
+            ],
+            "result": "failure",
+            "local": true
+        },
+        {
+            "name": "explore-lobby-no-restart",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "noMap",
+                "login"
+            ],
+            "result": "failure",
+            "expectedNodes": [
+                "__ExploreResumeRun"
+            ]
+        },
+        {
+            "name": "explore-lobby-retry",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "waitCard",
+                "waitCard",
+                "card",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-lobby-network",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "reconnect",
+                "card",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-lobby-stage-not-applied",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "stage8",
+                "scrollStage",
+                "first",
+                "confirmFirst",
+                "staleStage",
+                "login"
+            ],
+            "result": "failure"
+        }
+    ],
+    "local": {
+        "050613-893881-9-__ExploreMap-0.png": "6525eaac3f7d98e48cee054f7be07e081e8fa07b360fc82ded042f25f43064e6",
+        "050624-692425-10-__ExploreEnterShop-8.png": "42dbdbe0c1aceccf5b4b9f35cc74bb125a6974900510cf1f736aa5517a8b7a16",
+        "050631-568047-11-__ExploreOpenOffer-6.png": "16c31adadf60840d65cebbb09032e0e749043066b758407bbe28f59ebf45a237",
+        "050634-074595-12-__ExploreBuy-1.png": "2c271644fd8f0946561d30ff7d866ee628b02884eec0922d06d82275a54c18e8",
+        "050610-250410-8-__ExploreLeaveSupply-6.png": "cbe48e90763069b6ff9371edc6a51551a422624c14dbcca2dc68bf9ca547e9e4",
+        "050648-761936-15-__ExploreConfirmExit-8.png": "6fac9e9476873a494f5b0a5982283dd492b54e82459d08f8aded726fb08fa9b9"
+    }
+}

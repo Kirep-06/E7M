@@ -3,9 +3,42 @@
     "title": "RepeatUntil Action Schema",
     "description": "RepeatUntilFoundAction / RepeatUntilNotFoundAction parameter definitions. Referenced by custom.action.schema.json.",
     "$defs": {
+        "Progress": {
+            "description": "Positive stage recognition nodes that prove progress for a new request. An empty list shares the limit throughout the root task.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1}
+        },
+        "SceneInputParam": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "mode",
+                "input_after"
+            ],
+            "properties": {
+                "mode": {"enum": [
+                        "click",
+                        "center",
+                        "escape",
+                        "back",
+                        "notice"
+                    ]},
+                "input_after": {"$ref": "#/$defs/Progress"}
+            }
+        },
         "CommonRepeatParam": {
             "type": "object",
+            "required": ["position_risk"],
             "properties": {
+                "position_risk": {
+                    "description": "Risk of the actual operation. Normal, selection and irreversible actions allow at most 5, 3 and 2 pixels of total drift per axis. Position alone never authorizes input.",
+                    "enum": [
+                        "normal",
+                        "selection",
+                        "irreversible"
+                    ]
+                },
                 "action": {
                     "title": "Built-in Action",
                     "description": "Built-in action type to repeat (e.g. Click). Mutually exclusive with custom_action.",
@@ -23,10 +56,19 @@
                     "description": "Forwarded to the nested custom action as its custom_action_param.",
                     "type": "object"
                 },
+                "input_after": {"$ref": "#/$defs/Progress"},
+                "input_peer": {"type": "string", "minLength": 1},
+                "retry_node": {
+                    "title": "Retry Node",
+                    "description": "Read-only recognition proving the same target is still actionable, unobstructed and unfinished. For purchases verify the item, price and quantity. Only a native Click on Self without offsets may use the new box. Omit to wait after the first action without retrying.",
+                    "type": "string",
+                    "minLength": 1
+                },
                 "repeat_count": {
                     "title": "Repeat Count",
-                    "description": "Max attempts. Omit or <= 0 defaults to 3.",
-                    "type": "integer"
+                    "description": "Maximum attempts including the first action. With retry_node, omitted or nonpositive values default to 3.",
+                    "type": "integer",
+                    "maximum": 3
                 },
                 "interval_ms": {
                     "title": "Interval Ms",
@@ -52,6 +94,10 @@
                         "custom_action": true,
                         "custom_action_param": true,
                         "repeat_count": true,
+                        "input_after": true,
+                        "input_peer": true,
+                        "retry_node": true,
+                        "position_risk": true,
                         "interval_ms": true,
                         "wait_nodes": {
                             "title": "Wait Nodes",
@@ -97,6 +143,10 @@
                         "custom_action": true,
                         "custom_action_param": true,
                         "repeat_count": true,
+                        "input_after": true,
+                        "input_peer": true,
+                        "retry_node": true,
+                        "position_risk": true,
                         "interval_ms": true,
                         "wait_node": {
                             "title": "Wait Node",

@@ -1,0 +1,349 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "home": {
+            "image": "Scene/Home.png"
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "open": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                1177,
+                437,
+                65,
+                35
+            ]
+        },
+        "featured": {
+            "image": "DailyFreeSummon/Featured.png",
+            "click": [
+                50,
+                435,
+                116,
+                35
+            ]
+        },
+        "free": {
+            "image": "DailyFreeSummon/Free.png",
+            "click": [
+                888,
+                648,
+                89,
+                30
+            ],
+            "actions": [
+                "__SummonDraw"
+            ]
+        },
+        "wait": {
+            "image": "DailyFreeSummon/Free.png",
+            "hold": 2
+        },
+        "hero": {
+            "image": "DailyFreeSummon/Hero.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogHero",
+                "__SummonReturn"
+            ]
+        },
+        "paid": {
+            "image": "DailyFreeSummon/Paid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__SummonPaid"
+            ]
+        },
+        "guest": {
+            "image": "DailyFreeSummon/GuestFeatured.png",
+            "click": [
+                50,
+                614,
+                116,
+                35
+            ]
+        },
+        "guestFree": {
+            "image": "DailyFreeSummon/GuestFree.png",
+            "click": [
+                888,
+                648,
+                89,
+                30
+            ],
+            "actions": [
+                "__SummonDraw"
+            ]
+        },
+        "artifact": {
+            "image": "DailyFreeSummon/Artifact.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogArtifact",
+                "__SummonReturn"
+            ]
+        },
+        "guestPaid": {
+            "image": "DailyFreeSummon/GuestPaid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ]
+        },
+        "empty": {
+            "image": "DailyFreeSummon/EmptyWish.png"
+        },
+        "wish": {
+            "image": "DailyFreeSummon/Wishlist.png"
+        },
+        "after": {
+            "image": "DailyFreeSummon/Paid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ]
+        },
+        "voice": {
+            "image": "DailyFreeSummon/HeroVoice.png",
+            "click": [
+                374,
+                503,
+                532,
+                57
+            ],
+            "actions": [
+                "__SummonLogHero",
+                "__SummonDismissVoice"
+            ]
+        },
+        "dismissed": {
+            "image": "DailyFreeSummon/Hero.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonReturn"
+            ]
+        },
+        "animation": {
+            "image": "DailyFreeSummon/Animation.png",
+            "stopAfter": 3
+        },
+        "longAnimation": {
+            "image": "DailyFreeSummon/Animation.png",
+            "hold": 16
+        },
+        "lateHero": {
+            "image": "DailyFreeSummon/Hero.png",
+            "minDelay": 6.5,
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogHero",
+                "__SummonReturn"
+            ]
+        },
+        "network": {
+            "image": "Scene/Diamond.png",
+            "hold": 3
+        },
+        "black": {
+            "image": "Scene/Black.png",
+            "hold": 3
+        }
+    },
+    "cases": [
+        {
+            "name": "summon-hero",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "featured",
+                "free",
+                "wait",
+                "hero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-artifact",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "guest",
+                "guestFree",
+                "artifact",
+                "guestPaid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-paid",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-empty",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "empty"
+            ],
+            "expectedNodes": [
+                "__SummonSetup"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "summon-wish",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "wish"
+            ],
+            "expectedNodes": [
+                "__SummonWishPrompt"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "summon-login",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "summon-voice",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "voice",
+                "dismissed",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-stop",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "animation"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "summon-late-hero",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "longAnimation",
+                "lateHero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-network-artifact",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "guestFree",
+                "network",
+                "artifact",
+                "guestPaid",
+                "home"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait",
+                "SceneWaitNetworkExit",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-pending-login",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "wait",
+                "black",
+                "login"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
+        },
+        {
+            "name": "summon-late-stop",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "longAnimation",
+                "animation"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait"
+            ],
+            "result": "stop"
+        }
+    ]
+}

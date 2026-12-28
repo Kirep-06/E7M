@@ -1,0 +1,41 @@
+{
+    "configs": {
+        "name": "DimensionalExploration dialog",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Explore00852.png",
+            "hits": [
+                "__ExploreInvestment",
+                "__ExplorePayCost",
+                "__ExploreBuyButton",
+                "__ExploreBuyControl"
+            ]
+        },
+        {
+            "image": "Explore01806.png",
+            "hits": [
+                "__ExploreBuyControl"
+            ]
+        },
+        {
+            "image": "Explore00863.png",
+            "hits": [
+                "__ExploreExitPrompt"
+            ]
+        },
+        {
+            "image": "Explore03072.png",
+            "hits": [
+                "__ExploreDiscardPrompt"
+            ]
+        },
+        {
+            "image": "Explore04800.png",
+            "hits": []
+        }
+    ]
+}

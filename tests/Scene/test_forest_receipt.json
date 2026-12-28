@@ -1,0 +1,32 @@
+{
+    "configs": {
+        "name": "精灵之森照料和魔罗领取后的本栏状态",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Forest"
+    },
+    "cases": [
+        {
+            "image": "Care.png",
+            "hits": ["__ForestCareReady"]
+        },
+        {
+            "image": "PenguinReward.png",
+            "hits": []
+        },
+        {
+            "image": "Mola.png",
+            "hits": [
+                "__ForestCareDisabled",
+                "__ForestMolaReady"
+            ]
+        },
+        {
+            "image": "Finished.png",
+            "hits": [
+                "__ForestCareDisabled",
+                "__ForestMolaRestText"
+            ]
+        }
+    ]
+}

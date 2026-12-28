@@ -18,6 +18,7 @@
 #include "Common/ParentProcessWatcher.h"
 #include "Common/SystemMonitor.h"
 #include "Common/paths.h"
+#include "EquipmentGrid/EquipmentGrid.h"
 #include "ShopGrid/ShopGrid.h"
 #include "utils.h"
 
@@ -114,6 +115,10 @@ int main(int argc, char** argv)
     }
     if (!MaaAgentServerRegisterCustomRecognition("ShopGrid", shopgrid::Recognize, nullptr)) {
         std::cerr << "Failed to register ShopGrid" << std::endl;
+        return -1;
+    }
+    if (!MaaAgentServerRegisterCustomRecognition("EquipmentGridRecognition", equipmentgrid::Recognize, nullptr)) {
+        std::cerr << "Failed to register EquipmentGridRecognition" << std::endl;
         return -1;
     }
 

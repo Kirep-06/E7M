@@ -39,6 +39,7 @@
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateLoginContinue",
+            "__ScenePrivateLoginContinueExhausted",
             "__ScenePrivateAnyEnterHomeSuccess",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]__ScenePrivateGrowthExit",
@@ -52,10 +53,13 @@
         "desc": "Episode 出现后等待底栏就绪，前景变化时交回上层",
         "recognition": "And",
         "all_of": [
-            "InHomeEpisode",
-            "__ScenePrivateHomeNotReady",
-            "InSceneClear"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "SceneWaitLoadingExitSource"
         ],
+        "box_index": 1,
         "next": [
             "SceneLoginRequired",
             "InCommonPopup",
@@ -65,21 +69,15 @@
     },
     "SceneWaitBlackScreenLoadingExit": {
         "desc": "等待渐暗标题或黑屏消失，不凭单帧黑屏重启",
-        "recognition": "ColorMatch",
-        "roi": [
-            540,
-            260,
-            200,
-            200
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "SceneWaitBlackScreenLoadingExitSource"
         ],
-        "method": 6,
-        "lower": [
-            0
-        ],
-        "upper": [
-            10
-        ],
-        "count": 40000,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 500,
         "rate_limit": 1000,
@@ -95,9 +93,13 @@
         "desc": "日切强制回厅。只处理前景和加载，避免对过渡期间的原页面发送返回键",
         "recognition": "And",
         "all_of": [
-            "InDateChange",
-            "InNetworkClear"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "SceneRecoverDateChangeSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -107,16 +109,22 @@
     },
     "SceneCloseStartupNotice": {
         "desc": "关闭启动公告，网络或日切遮挡时停止补点，交回原流程重新识别",
-        "recognition": "And",
-        "all_of": [
-            "InStartupNotice",
-            "InBusinessInputClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "SceneCloseStartupNoticeSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "SceneCloseStartupNotice",
             "wait_node": "SceneCloseStartupNotice"
         },
         "post_delay": 0,
@@ -154,9 +162,71 @@
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateLoginContinue",
+            "__ScenePrivateLoginContinueExhausted",
             "__ScenePrivateAnyEnterHomeSuccess",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
+        ]
+    },
+    "SceneWaitLoadingExitSource": {
+        "recognition": "And",
+        "all_of": [
+            "InHomeEpisode",
+            "__ScenePrivateHomeNotReady",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneWaitBlackScreenLoadingExitSource": {
+        "recognition": "ColorMatch",
+        "roi": [
+            540,
+            260,
+            200,
+            200
+        ],
+        "method": 6,
+        "lower": [
+            0
+        ],
+        "upper": [
+            10
+        ],
+        "count": 40000,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneRecoverDateChangeSource": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseStartupNoticeSource": {
+        "recognition": "And",
+        "all_of": [
+            "InStartupNotice",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "ScenePrepareEpisodeStart": {
+        "desc": "连续推图首次唤醒保留章节与教学，未知画面使用公共七秒观察、复核与重启额度。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "InHomeWakeKnown",
+            "__ScenePrivateHomeWake"
         ]
     }
 }

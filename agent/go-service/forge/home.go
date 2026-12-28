@@ -25,10 +25,14 @@ type memory struct {
 	Started, FeverAt              int64
 	StockMask, WorkMask           uint64
 	Stock, Capacity, Last         int
+	SaleStock, SaleCapacity       int
+	SaleReady                     bool
 	Quest                         string
 	NewSeen, Gate, Verified, Lost bool
+	Arrow                         bool
 	FeverDim, AfterSale           bool
 	Stable, Changed               page
+	UpgradeInterrupts             [3]uint64
 }
 
 func loadMemory(ctx *maa.Context) (memory, bool) {
@@ -69,6 +73,23 @@ func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	return true
 }
 
+// 只比较两次回执观察之间的中断。保留原价签和已发出的升级，不重开操作。
+func (s *memory) resumeUpgrade(hits func(string) (uint64, error)) bool {
+	var current [3]uint64
+	for i, node := range []string{"SceneWaitNetworkExit", "SceneHandleCommonPopup", "ForgeCloseLevel"} {
+		n, err := hits(node)
+		if err != nil {
+			return false
+		}
+		current[i] = n
+	}
+	if current != s.UpgradeInterrupts {
+		s.Changed = page{}
+		s.UpgradeInterrupts = current
+	}
+	return true
+}
+
 func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	if ctx == nil || a == nil || a.Img == nil || !image.Rect(0, 0, 1280, 720).In(a.Img.Bounds()) {
 		return nil, false
@@ -78,7 +99,22 @@ func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 		return nil, false
 	}
 	s := before
-	b, hit := s.check(ctx, a)
+	if a.CustomRecognitionName == "ForgeAdvanced" && !s.resumeUpgrade(ctx.GetHitCount) {
+		return nil, false
+	}
+	valid := true
+	b, hit := s.check(a, func(node string) string {
+		value, ok := readFrame(ctx, a.Img, node)
+		valid = valid && ok
+		return value
+	})
+	if !valid || !s.save(ctx, a, before) || !hit {
+		return nil, false
+	}
+	return &maa.CustomRecognitionResult{Box: b}, true
+}
+
+func (s memory) save(ctx *maa.Context, a *maa.CustomRecognitionArg, before memory) bool {
 	if s != before {
 		overrides := map[string]any{"ArtenaForge": map[string]any{"attach": s}}
 		// FEVER 只在出售时增加。跳过已确认未满的识别，不给每张截图增加一次 Go 调用。
@@ -87,7 +123,7 @@ func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 		}
 		if err := ctx.OverridePipeline(overrides); err != nil {
 			log.Error().Err(err).Msg("记录铁匠铺画面失败")
-			return nil, false
+			return false
 		}
 	}
 	// 未到时和不限时均返回未命中，也要检查是否到了进度提示时机。
@@ -99,27 +135,28 @@ func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 			return nil
 		})
 	}
-	if !hit {
-		return nil, false
-	}
-	return &maa.CustomRecognitionResult{Box: b}, true
+	return true
 }
 
-func read(ctx *maa.Context, img image.Image, node string) string {
+// 反向条件需要区分正常未命中与框架读取失败。
+func readFrame(ctx *maa.Context, img image.Image, node string) (string, bool) {
 	d, err := ctx.RunRecognition(node, img)
-	if err != nil || d == nil {
+	if err != nil || d == nil || d.Name != node {
 		log.Error().Err(err).Str("node", node).Msg("铁匠铺识别失败")
-		return ""
+		return "", false
 	}
 	if !d.Hit {
-		return ""
+		return "", true
 	}
 	if d.Results != nil && d.Results.Best != nil {
 		if o, ok := d.Results.Best.AsOCR(); ok {
-			return strings.TrimSpace(o.Text)
+			return strings.TrimSpace(o.Text), true
 		}
 	}
-	return node
+	if maa.RecognitionType(d.Algorithm) == maa.RecognitionTypeOCR {
+		return "", false
+	}
+	return node, true
 }
 
 func fraction(text string) (int, int) {
@@ -137,9 +174,8 @@ func (s *memory) due(x, capacity int) bool {
 	return x > 0 && (x == capacity || s.Count > 0 && x >= s.Count)
 }
 
-func (s *memory) check(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa.Rect, bool) {
+func (s *memory) check(a *maa.CustomRecognitionArg, text func(string) string) (maa.Rect, bool) {
 	img, b := a.Img, a.Roi
-	text := func(node string) string { return read(ctx, img, node) }
 	switch a.CustomRecognitionName {
 	case "ForgeTimeUp":
 		if s.Started == 0 {
@@ -160,10 +196,9 @@ func (s *memory) check(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa.Rect,
 	case "ForgeBoxDue", "ForgeBelowThreshold":
 		return b, s.boxDue(a, text)
 	case "ForgeSold":
-		// 上游已确认从保管箱返回自动锻造首页。补产可能快于首张可读截图。
-		s.Verified, s.Gate, s.Capacity = false, false, 0
-		s.FeverDim, s.AfterSale, s.Last = false, true, -1
-		return b, true
+		return b, s.sold(text("ForgeStock"))
+	case "ForgeSaleReady", "ForgeSameHints", "ForgeSamePanel":
+		return b, s.retryCheck(a.CustomRecognitionName, img, text)
 	case "ForgeProgress":
 		return b, s.progress(img, text)
 	case "ForgeClaimable", "ForgeClaimed":
@@ -191,21 +226,51 @@ func (s *memory) saleDue(a *maa.CustomRecognitionArg, text func(string) string) 
 	return hit
 }
 
-// 保管箱读数同时用于出售和低于阈值时关闭面板，读数无效时两者都不命中。
+// 仅供独立箱页判定。已从首页确认达标的本批不能再因箱内数字而关闭。
 func (s *memory) boxDue(a *maa.CustomRecognitionArg, text func(string) string) bool {
+	if s.SaleReady {
+		return a.CustomRecognitionName == "ForgeBoxDue"
+	}
 	x, y := fraction(text("ForgeBoxCount"))
 	due := s.due(x, y)
 	log.Debug().Int64("task_id", a.TaskID).Str("component", a.CustomRecognitionName).
 		Int("stock", x).Int("capacity", y).Int("threshold", s.Count).Bool("valid", y > 0).
 		Bool("due", due).Msg("保管箱库存复核")
-	if a.CustomRecognitionName == "ForgeBoxDue" {
-		return due
-	}
-	if y == 0 || due {
+	if y == 0 {
 		return false
+	}
+	// 关箱和补点只读本帧，不能把无效库存当成低于阈值。
+	if a.CustomRecognitionName == "ForgeBelowThreshold" {
+		return !due
+	}
+	if due {
+		s.SaleStock, s.SaleCapacity = x, y
+		return true
 	}
 	// 银币浮字可能遮住首页数字。以保管箱实数为准，等待库存字形变化后再读。
 	s.Stock, s.Capacity = x, y
+	return false
+}
+
+// 本批资格只用一次。箱内有效读数优先作为售后基线，不能再拿它审一次出售阈值。
+// 缺少箱内读数时保留首页记录。满箱标记本身没有件数，不能伪造售后成功。
+func (s *memory) submitSale(stock string) {
+	s.SaleReady = false
+	if x, y := fraction(stock); y > 0 {
+		s.SaleStock, s.SaleCapacity = x, y
+	}
+}
+
+func (s *memory) sold(stock string) bool {
+	x, y := fraction(stock)
+	// 生产可能已恢复。仅回到首页、箱满未变或容量不符都不能确认上一批售出。
+	if y == 0 || y != s.SaleCapacity || x >= s.SaleStock {
+		return false
+	}
+	s.SaleStock, s.SaleCapacity = 0, 0
+	s.SaleReady = false
+	s.Verified, s.Gate, s.Capacity = false, false, 0
+	s.FeverDim, s.AfterSale, s.Last = false, true, -1
 	return true
 }
 
