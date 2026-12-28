@@ -275,6 +275,9 @@ def stop_task(tasker):
     deadline = time.monotonic() + 5
     while not stop.done and time.monotonic() < deadline:
         time.sleep(0.02)
+    # The stop request runs after the cancelled task and has its own terminal callbacks.
+    require(stop.done, "stop timed out")
+    stop.wait()
     require(stop.succeeded, "stop failed or timed out")
 
 
@@ -377,6 +380,9 @@ def run(suite, case, steps, images, directory):
                 stopped = True
                 break
             time.sleep(0.02)
+        else:
+            # The terminal status is visible before callbacks finish. Drain them before disconnecting the Agent.
+            job.wait()
         print(f"{case['name']}: inputs={device.inputs} receipts={events.scores or events.gains}", flush=True)
         require(not device.error, device.error)
         require(device.pressed is None, "touch not released")
