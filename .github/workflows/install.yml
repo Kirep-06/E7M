@@ -80,6 +80,26 @@ jobs:
           $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
           uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
 
+      # Drop this backport when upstream synchronizes Transceiver::poll and set_timeout.
+      - name: Checkout matching MaaAgentClient source
+        uses: actions/checkout@v6
+        with:
+          repository: MaaXYZ/MaaFramework
+          ref: 166dad1d067860fc83b380cba1b2bfc8e226ee56
+          path: framework
+          persist-credentials: false
+
+      - name: Build Windows client with atomic Agent cancellation
+        shell: pwsh
+        run: |
+          if ($env:MAAFW_VERSION -ne 'v6.1.0-rc.1') { throw 'Review the MaaAgentClient timeout backport before upgrading' }
+          $build = "$env:RUNNER_TEMP/agent-client"
+          cmake -S tools/patches/mfa-agent-client -B $build -A x64 "-DMAA_HASH_VERSION=$env:MAAFW_VERSION"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build $build --config RelWithDebInfo --target MaaAgentClient
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item "$build/bin/RelWithDebInfo/MaaAgentClient.dll" deps/bin/MaaAgentClient.dll -Force
+
       - name: Prepare agent runtimes for tests and packaging
         shell: pwsh
         run: |
@@ -121,7 +141,8 @@ jobs:
 
       - name: Archive corresponding Windows host source
         if: github.ref_type == 'tag'
-        run: tar --exclude=.git -czf windows-host.tar.gz -C mfa .
+        run: |
+          tar --exclude=.git -czf windows-host.tar.gz -C mfa . -C "$env:GITHUB_WORKSPACE" framework tools/patches/mfa-agent-client
 
       - uses: actions/upload-artifact@v6
         if: github.ref_type == 'tag'
@@ -149,6 +170,10 @@ jobs:
           $native = 'install/runtimes/win-x64/native'
           Move-Item -LiteralPath $native -Destination original-native
           Copy-Item -LiteralPath deps/bin -Destination $native -Recurse
+          $client = (Get-FileHash "$env:RUNNER_TEMP/agent-client/bin/RelWithDebInfo/MaaAgentClient.dll").Hash
+          foreach ($dir in 'install/maafw', $native) {
+            if ((Get-FileHash "$dir/MaaAgentClient.dll").Hash -ne $client) { throw "Wrong MaaAgentClient in $dir" }
+          }
           foreach ($file in 'E7M.exe','MFAAvalonia.dll','MFAAvalonia.runtimeconfig.json','interface.json','agent/go-service.exe','agent/cpp-algo.exe','maafw/MaaFramework.dll','runtimes/win-x64/native/MaaFramework.dll') {
             if (!(Test-Path -LiteralPath "install/$file" -PathType Leaf)) { throw "Missing $file" }
           }

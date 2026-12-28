@@ -27,8 +27,9 @@ def replace(path: Path, old: str, new: str) -> None:
 
 
 def prepare(host: Path) -> None:
-    patch = Path(__file__).resolve().parents[1] / "Android/clicker.patch"
-    subprocess.run(["git", "apply", str(patch)], cwd=host, check=True)
+    patches = Path(__file__).resolve().parents[1] / "Android"
+    for name in ("clicker.patch", "host-wait.patch"):
+        subprocess.run(["git", "apply", str(patches / name)], cwd=host, check=True)
     app = host / "app/src/main/java/com/aliothmoon/maafw"
     gradle = host / "build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle"
     # Agent 从 APK 目录加载动态库，避免同名调试库遮蔽 Android 16 的系统 Perfetto。
