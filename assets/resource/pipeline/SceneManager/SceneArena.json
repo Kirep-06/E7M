@@ -29,6 +29,7 @@
                 "__ScenePrivateArenaListReached"
             ],
             "action": "Click",
+            "fast_first_poll": true,
             "position_risk": "normal",
             "retry_node": "__ScenePrivateArenaOpen",
             "wait_nodes": [
@@ -112,6 +113,7 @@
                 "__ScenePrivateArenaListReached"
             ],
             "action": "Click",
+            "fast_first_poll": true,
             "position_risk": "normal",
             "retry_node": "__ScenePrivateEnterNormal",
             "wait_nodes": [
@@ -128,7 +130,13 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
-            "__ScenePrivateArenaListWait"
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateArenaRankClose",
+            "__ScenePrivateArenaListReached"
         ]
     },
     "__ScenePrivateArenaListWait": {
@@ -182,6 +190,7 @@
                 "InArenaNpc"
             ],
             "action": "Click",
+            "fast_first_poll": true,
             "position_risk": "normal",
             "retry_node": "__ScenePrivateArenaSelectNpc",
             "wait_nodes": [
@@ -220,6 +229,7 @@
                 "InArenaPvp"
             ],
             "action": "Click",
+            "fast_first_poll": true,
             "position_risk": "normal",
             "retry_node": "__ScenePrivateArenaSelectPvp",
             "wait_nodes": [

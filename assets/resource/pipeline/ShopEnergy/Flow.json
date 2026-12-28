@@ -51,6 +51,7 @@
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
             "action": "Click",
+            "fast_first_poll": true,
             "position_risk": "normal",
             "wait_nodes": [
                 "__ShopEnergyShop",
@@ -62,6 +63,7 @@
             ],
             "interval_ms": 6000,
             "input_after": [
+                "__ShopEnergyToGeneral",
                 "__ShopEnergyFindGeneral"
             ],
             "retry_node": "__ShopEnergyOpen",
@@ -73,6 +75,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyToGeneral",
             "__ShopEnergyFindGeneral"
         ]
     },
@@ -88,6 +91,7 @@
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
             "action": "Click",
+            "fast_first_poll": true,
             "position_risk": "normal",
             "wait_nodes": [
                 "__ShopEnergyGeneral",
@@ -99,6 +103,7 @@
             ],
             "interval_ms": 6000,
             "input_after": [
+                "__ShopEnergyFree",
                 "__ShopEnergyFindFree"
             ],
             "retry_node": "__ShopEnergyToGeneral",
@@ -110,6 +115,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyFree",
             "__ShopEnergyFindFree"
         ]
     },
@@ -198,21 +204,23 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyFriendshipCard",
             "__ShopEnergyFindFriendship"
         ]
     },
     "__ShopEnergyFriendshipShort": {
         "recognition": "And",
         "all_of": [
-            "__ShopEnergyFriendshipCard",
             {
                 "recognition": "Custom",
                 "custom_recognition": "ExpressionRecognition",
                 "custom_recognition_param": {
                     "expression": "{__ShopEnergyFriendshipBalance} < 100"
                 }
-            }
+            },
+            "__ShopEnergyFriendshipCard"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
@@ -220,6 +228,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyToExchange",
             "__ShopEnergyFindExchange"
         ],
         "focus": {
@@ -284,6 +293,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyToExchange",
             "__ShopEnergyFindExchange"
         ]
     },
@@ -299,6 +309,7 @@
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
             "action": "Click",
+            "fast_first_poll": true,
             "position_risk": "normal",
             "wait_nodes": [
                 "__ShopEnergyExchange",
@@ -310,6 +321,7 @@
             ],
             "interval_ms": 6000,
             "input_after": [
+                "__ShopEnergyConquestCard",
                 "__ShopEnergyFindConquest"
             ],
             "retry_node": "__ShopEnergyToExchange",
@@ -321,6 +333,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyConquestCard",
             "__ShopEnergyFindConquest"
         ]
     },
@@ -328,15 +341,16 @@
         "desc": "购买前余额不足一份，结束购物并回厅",
         "recognition": "And",
         "all_of": [
-            "__ShopEnergyConquestCard",
             {
                 "recognition": "Custom",
                 "custom_recognition": "ExpressionRecognition",
                 "custom_recognition_param": {
                     "expression": "{__ShopEnergyConquestBalance} < 30"
                 }
-            }
+            },
+            "__ShopEnergyConquestCard"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -590,6 +604,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyFriendshipCard",
             "__ShopEnergyFindFriendship"
         ]
     },
@@ -663,6 +678,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ShopEnergyToExchange",
             "__ShopEnergyFindExchange"
         ]
     },

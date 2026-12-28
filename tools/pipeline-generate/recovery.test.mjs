@@ -303,6 +303,10 @@ function checkRepeat(node, name, wait, source = name, box = 0, after, peer, resu
     assert.equal(node.box_index ?? 0, box, name);
     assert.equal(node.repeat ?? 1, 1, name);
     const result = found ? {wait_nodes: wait, interval_ms: 6000} : {wait_node: wait};
+    if (["__ScenePrivateArenaOpen", "__ScenePrivateEnterNormal", "__ScenePrivateArenaSelectNpc",
+        "__ScenePrivateArenaSelectPvp", "__ShopEnergyOpen", "__ShopEnergyToGeneral", "__ShopEnergyToExchange"].includes(name)) {
+        result.fast_first_poll = true;
+    }
     const policy = source === null ? {repeat_count: 1} : {retry_node: source};
     if (after !== undefined) policy.input_after = after;
     if (peer !== undefined) policy.input_peer = peer;
@@ -555,7 +559,7 @@ test("体力付款前先核余额且不重置滑动次数，付款后只等对�
         assert.deepEqual(sold[2].expected, ["^[0-9]+(?:小时|分钟|秒)后可购买$"]);
         for (const result of results) {
             assert.equal(flow[result].on_error, undefined);
-            if (friendship) assert.deepEqual(flow[result].next, [...prefix, "__ShopEnergyFindExchange"]);
+            if (friendship) assert.deepEqual(flow[result].next, [...prefix, "__ShopEnergyToExchange", "__ShopEnergyFindExchange"]);
             else {
                 assert.deepEqual(flow[result].custom_action_param.sub, ["SceneAnyEnterHome"]);
                 assert.equal(flow[result].next, undefined);
@@ -1112,10 +1116,10 @@ test("竞技场复拍绑定原档位，后排仅本轮有效时取原目标框",
         assert.equal(node.pre_wait_freezes, undefined, name);
     }
     for (const name of ["__ArenaWonSource", "__ArenaLostSource"]) {
-        assert.deepEqual(flow[name].pre_wait_freezes, {time: 500, target: [463, 170, 364, 469]});
+        assert.deepEqual(flow[name].pre_wait_freezes, {time: 500, target: [463, 170, 364, 469], rate_limit: 500});
     }
     for (const [key, target] of Object.entries({
-        NpcList: "InArenaNpc", PvpList: "__ArenaPvpListSource", PvpPrepare: "InArenaTeamReady",
+        PvpList: "__ArenaPvpListSource", PvpPrepare: "InArenaTeamReady",
         NpcPrepare: "__ArenaNpcPrepareSource", SkyReady: "__ArenaSkyReadySource",
     })) {
         const node = flow["__Arena" + key];
@@ -1123,6 +1127,11 @@ test("竞技场复拍绑定原档位，后排仅本轮有效时取原目标框",
         assert.deepEqual(node.all_of, [roundGate, target]);
         assert.equal(node.box_index, 1);
     }
+    assert.equal(flow.__ArenaNpcList.custom_recognition, "ArenaStableNpcList");
+    assert.equal(flow.__ArenaNpcList.pre_wait_freezes, undefined);
+    assert.deepEqual(flow.__ArenaNpcListSource.all_of, ["InArenaNpc"]);
+    assert.deepEqual(flow.__ArenaNpcListSource.pre_wait_freezes,
+        {time: 600, target: [295, 169, 695, 369], threshold: 0.99, rate_limit: 600});
     assert.deepEqual(flow.__ArenaPvpListSource, {recognition: "And", all_of: ["InArenaPvp"]});
     assert.deepEqual(flow.__ArenaNpcPrepareSource.all_of, [
         "__ArenaNpcReward", {recognition: "Or", any_of: ["__ArenaFight", "__ArenaQuick"]},
@@ -2403,14 +2412,17 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         checkRepeat(scenes[name], name, waits, name, 0, receipts, peer);
     }
     assert.deepEqual(scenes.__ScenePrivateOpenForgeSource.all_of, ["__ScenePrivateForgeAnvil", "InHome", "InSceneClear"]);
+    assert.deepEqual(scenes.__ScenePrivateEnterNormal.next, scenes.__ScenePrivateArenaListWait.next);
     const energy = readPipeline("ShopEnergy");
-    for (const [key, target, after] of [
-        ["Open", "Shop", "__ShopEnergyFindGeneral"],
-        ["ToGeneral", "General", "__ShopEnergyFindFree"],
-        ["ToExchange", "Exchange", "__ShopEnergyFindConquest"],
+    for (const [key, target, direct, after] of [
+        ["Open", "Shop", "__ShopEnergyToGeneral", "__ShopEnergyFindGeneral"],
+        ["ToGeneral", "General", "__ShopEnergyFree", "__ShopEnergyFindFree"],
+        ["ToExchange", "Exchange", "__ShopEnergyConquestCard", "__ShopEnergyFindConquest"],
     ]) {
         const name = "__ShopEnergy" + key;
-        checkRepeat(energy[name], name, ["__ShopEnergy" + target, ...daily], name, 0, [after], undefined, "__ShopEnergyDate");
+        checkRepeat(energy[name], name, ["__ShopEnergy" + target, ...daily], name, 0, [direct, after], undefined, "__ShopEnergyDate");
+        assert.deepEqual(energy[name].next.slice(-2), [direct, after]);
+        assert.deepEqual(resource("ShopEnergy/Search")[after].all_of[0], roundGate);
         assert.ok(resource("ShopEnergy/FlowSources")[name + "Source"].all_of.includes("InBusinessInputClear"));
     }
     const choose = readPipeline("DailyFreeSummon").__SummonChoose;

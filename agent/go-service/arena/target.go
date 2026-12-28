@@ -147,3 +147,25 @@ func (*listTarget) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	}
 	return &maa.CustomRecognitionResult{Box: box}, true
 }
+
+// 列表只负责等稳。下一轮仍从新图选择 NPC 并独立核对名称、位置和遮挡。
+type stableNPCList struct{}
+
+func (*stableNPCList) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	if ctx == nil || arg == nil || arg.Img == nil || !recogtarget.RoundAvailable(arg.TaskID) {
+		return nil, false
+	}
+	const source = "__ArenaNpcListSource"
+	node, err := ctx.GetNode(source)
+	if err != nil || node == nil || node.PreWaitFreezes == nil {
+		return nil, false
+	}
+	d, err := ctx.RunRecognition(source, arg.Img)
+	if err != nil || d == nil || !d.Hit || d.Name != source {
+		return nil, false
+	}
+	if !recogtarget.WaitListStable(ctx, arg, d.Box, node.PreWaitFreezes) {
+		return nil, false
+	}
+	return &maa.CustomRecognitionResult{Box: d.Box}, true
+}

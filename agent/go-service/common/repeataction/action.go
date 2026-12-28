@@ -3,7 +3,6 @@ package repeataction
 import (
 	"encoding/json"
 	"errors"
-	"image"
 	"time"
 
 	"e7m/agent/go-service/pkg/recogtarget"
@@ -30,6 +29,7 @@ type repeatUntilFoundParam struct {
 	CustomAction string `json:"custom_action,omitempty"`
 	// CustomActionParam is forwarded to the custom action as-is.
 	CustomActionParam json.RawMessage `json:"custom_action_param,omitempty"`
+	FastFirstPoll     bool            `json:"fast_first_poll,omitempty"`
 	WaitNodes         []string        `json:"wait_nodes"`
 	RetryNode         string          `json:"retry_node,omitempty"`
 	RepeatCount       int             `json:"repeat_count,omitempty"`
@@ -67,7 +67,7 @@ func (a *RepeatUntilFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionArg)
 		log.Error().Str("component", "RepeatUntilFoundAction").Msg("either action or custom_action is required")
 		return false
 	}
-	return runRepeatUntil(ctx, arg, "RepeatUntilFoundAction", actionNode, p.WaitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, true)
+	return runRepeatUntil(ctx, arg, "RepeatUntilFoundAction", actionNode, p.WaitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, true, p.FastFirstPoll)
 }
 
 // RepeatUntilNotFoundAction repeats a built-in or custom action until the wait node misses.
@@ -93,7 +93,7 @@ func (a *RepeatUntilNotFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionA
 		log.Error().Str("component", "RepeatUntilNotFoundAction").Msg("either action or custom_action is required")
 		return false
 	}
-	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, false)
+	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, false, false)
 }
 
 // buildActionNode constructs the v2 action override for the inner node. When
@@ -116,23 +116,6 @@ func buildActionNode(action, customAction string, customActionParam json.RawMess
 		return map[string]any{"type": action, "param": map[string]any{}}, true
 	}
 	return nil, false
-}
-
-func capture(task *maa.Tasker) image.Image {
-	ctrl := task.GetController()
-	if ctrl == nil {
-		return nil
-	}
-	job, err := ctrl.PostScreencap()
-	if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
-		// 截图失败时控制器可能仍保留上次的缓存。
-		return nil
-	}
-	img, err := ctrl.CacheImage()
-	if err != nil {
-		return nil
-	}
-	return img
 }
 
 func runInput(ctx *maa.Context, box maa.Rect, actionNode map[string]any) (*maa.ActionDetail, error) {
@@ -159,7 +142,7 @@ func runRepeatUntil(
 	policy inputPolicy,
 	repeatCount int,
 	intervalMs int64,
-	untilFound bool,
+	untilFound, fastFirstPoll bool,
 ) bool {
 	if len(waitNodes) == 0 || intervalMs < 0 || risk == 0 {
 		log.Error().
@@ -231,7 +214,7 @@ func runRepeatUntil(
 	reached := false
 	observe := func() observation {
 		f := retryFrame{started: time.Now(), source: retryNode}
-		img := capture(task)
+		img := recogtarget.FreshImage(task)
 		if img == nil || img.Bounds().Empty() || task.Stopping() {
 			samples.reset()
 			return unknown
@@ -337,7 +320,12 @@ func runRepeatUntil(
 			return state == satisfied && !task.Stopping()
 		}
 	}
-	if !repeat(component, repeatCount-sent, window, task.Stopping, act, observe) {
+	// 只提前普通导航的首击观察，恢复和补点沿用原节奏。截止时间不变。
+	firstPoll := pollIntervalMs * time.Millisecond
+	if fastFirstPoll && untilFound && risk == recogtarget.RiskNormal && actionNode["type"] == "Click" && sent == 0 {
+		firstPoll = 200 * time.Millisecond
+	}
+	if !repeat(component, repeatCount-sent, window, firstPoll, task.Stopping, act, observe) {
 		return false
 	}
 	if policy.After != nil && source.Exact != "" && sent < repeatCount && !reached && !samples.changed && time.Now().Before(until) {
@@ -379,7 +367,7 @@ func checkTargets(nodes []string, untilFound bool, recognize func(string) (*maa.
 	return result
 }
 
-func repeat(component string, count int, window time.Duration, stopping func() bool,
+func repeat(component string, count int, window, firstPoll time.Duration, stopping func() bool,
 	act func() (*maa.ActionDetail, error), observe func() observation,
 ) bool {
 	for i := 0; i < min(count, defaultRepeatCount); i++ {
@@ -393,7 +381,11 @@ func repeat(component string, count int, window time.Duration, stopping func() b
 		} else if err != nil || detail == nil || !detail.Success {
 			log.Warn().Err(err).Str("component", component).Int("attempt", i+1).Msg("inner action failed")
 		}
-		switch observeWindow(time.Now().Add(window), unknown, stopping, observe) {
+		delay := pollIntervalMs * time.Millisecond
+		if i == 0 {
+			delay = firstPoll
+		}
+		switch observeWindow(time.Now().Add(window), delay, unknown, stopping, observe) {
 		case satisfied:
 			return true
 		case unknown:
@@ -406,10 +398,11 @@ func repeat(component string, count int, window time.Duration, stopping func() b
 
 // observeWindow 在截止点重新取末帧。常规窗口从首次轮询开始，
 // 父级重入可带入刚复核的结果，但两条路径均只允许提前结束等待，不提前补点。
-func observeWindow(deadline time.Time, last observation, stopping func() bool, observe func() observation) observation {
+func observeWindow(deadline time.Time, delay time.Duration, last observation, stopping func() bool, observe func() observation) observation {
 	for !stopping() {
 		if remaining := time.Until(deadline); remaining > 0 {
-			time.Sleep(min(pollIntervalMs*time.Millisecond, remaining))
+			time.Sleep(min(delay, remaining))
+			delay = pollIntervalMs * time.Millisecond
 		}
 		if stopping() {
 			return unknown

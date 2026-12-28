@@ -164,7 +164,7 @@ func resumeObservation(deadline time.Time, stopping func() bool, observe func() 
 	if remaining < pollIntervalMs*time.Millisecond {
 		first = unknown
 	}
-	state := observeWindow(deadline, first, stopping, observe)
+	state := observeWindow(deadline, pollIntervalMs*time.Millisecond, first, stopping, observe)
 	if stopping() || (state == unsatisfied && !stable()) {
 		return unknown
 	}

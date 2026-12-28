@@ -693,6 +693,41 @@
             ]
         },
         {
+            "name": "arena-npc-ready",
+            "entry": "ArenaNpcStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "lobby",
+                "hub",
+                "rank",
+                "npcTab",
+                "npc",
+                "challenge",
+                "quick",
+                "fight",
+                "missing",
+                "gear",
+                "intro",
+                "auto",
+                "battle",
+                "win",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "__ScenePrivateEnterNormal",
+                "__ScenePrivateArenaRankClose",
+                "__ScenePrivateArenaSelectNpc"
+            ]
+        },
+        {
             "name": "arena-pvp-loss",
             "entry": "ArenaPvpStart",
             "options": {

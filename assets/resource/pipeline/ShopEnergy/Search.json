@@ -2,9 +2,11 @@
     "__ShopEnergyFindGeneral": {
         "recognition": "And",
         "all_of": [
+            {"recognition": "Custom", "custom_recognition": "VerifyRound"},
             "__ShopEnergyShop",
             "InBusinessInputClear"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
@@ -39,9 +41,11 @@
     "__ShopEnergyFindExchange": {
         "recognition": "And",
         "all_of": [
+            {"recognition": "Custom", "custom_recognition": "VerifyRound"},
             "__ShopEnergyShop",
             "InBusinessInputClear"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
@@ -76,9 +80,11 @@
     "__ShopEnergyFindFree": {
         "recognition": "And",
         "all_of": [
+            {"recognition": "Custom", "custom_recognition": "VerifyRound"},
             "__ShopEnergyGeneral",
             "InBusinessInputClear"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
@@ -157,9 +163,11 @@
     "__ShopEnergyFindConquest": {
         "recognition": "And",
         "all_of": [
+            {"recognition": "Custom", "custom_recognition": "VerifyRound"},
             "__ShopEnergyExchange",
             "InBusinessInputClear"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
