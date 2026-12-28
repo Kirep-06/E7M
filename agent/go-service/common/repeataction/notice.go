@@ -39,7 +39,7 @@ func (*sceneNoticeStable) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (
 		}
 		return &maa.CustomRecognitionResult{Box: d.Box, Detail: noticeID(d)}
 	}
-	fresh := recogtarget.GuardCapture(ctx, arg, func() image.Image { return capture(task) })
+	fresh := recogtarget.GuardCapture(ctx, arg, func() image.Image { return recogtarget.FreshImage(task) })
 	if fresh == nil {
 		return nil, false
 	}

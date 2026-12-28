@@ -13,24 +13,28 @@ func Verify[T any](ctx *maa.Context, arg *maa.CustomRecognitionArg, risk Risk,
 	read func(image.Image) (T, maa.Rect, bool), same func(T, T) bool,
 ) (T, maa.Rect, bool) {
 	return VerifySeries(ctx, arg, risk, read, same, func() image.Image {
-		task := ctx.GetTasker()
-		if task == nil || task.Stopping() {
-			return nil
-		}
-		ctrl := task.GetController()
-		if ctrl == nil {
-			return nil
-		}
-		job, err := ctrl.PostScreencap()
-		if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
-			return nil
-		}
-		img, err := ctrl.CacheImage()
-		if err != nil {
-			return nil
-		}
-		return img
+		return FreshImage(ctx.GetTasker())
 	})
+}
+
+// FreshImage 仅返回本次成功复拍的图。失败或停止时禁止回退到控制器旧缓存。
+func FreshImage(task *maa.Tasker) image.Image {
+	if task == nil || task.Stopping() {
+		return nil
+	}
+	ctrl := task.GetController()
+	if ctrl == nil {
+		return nil
+	}
+	job, err := ctrl.PostScreencap()
+	if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
+		return nil
+	}
+	img, err := ctrl.CacheImage()
+	if err != nil {
+		return nil
+	}
+	return img
 }
 
 // VerifySeries 供已有多拍时序的业务使用。每个 next 按原节拍取一张新图，
@@ -64,16 +68,25 @@ func GuardCapture(ctx *maa.Context, arg *maa.CustomRecognitionArg, first func() 
 	if ctx == nil || arg == nil || first == nil {
 		return nil
 	}
-	r := Rounds.current(arg.TaskID)
-	if r == nil || !r.contains(ctx, arg.CurrentTaskName) {
+	take := reserveRound(ctx, arg)
+	if take == nil {
 		return nil
 	}
 	return func() image.Image {
-		if !Rounds.consume(arg.TaskID, r) {
+		if !take() {
 			return nil
 		}
 		return first()
 	}
+}
+
+// reserveRound 记录原列表身份。开始复拍时检查同一轮仍有效，并且只允许消费一次。
+func reserveRound(ctx *maa.Context, arg *maa.CustomRecognitionArg) func() bool {
+	r := Rounds.current(arg.TaskID)
+	if r == nil || !r.contains(ctx, arg.CurrentTaskName) {
+		return nil
+	}
+	return func() bool { return Rounds.consume(arg.TaskID, r) }
 }
 
 func verifySeries[T any](img image.Image, risk Risk,

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import daily
 import numpy as np
+import performance
 from controller import ScreenController
 from maa.agent_client import AgentClient
 from maa.context import ContextEventSink
@@ -64,6 +65,13 @@ class Events(ContextEventSink):
         self.scores = []
         self.actions = []
         self.press_events = []
+        self.profile = case["name"] in performance.BUDGETS
+        self.recognitions = {}
+        self.segments = []
+
+    def on_node_recognition(self, context, noti_type, detail):
+        if self.profile and noti_type == NotificationType.Starting:
+            self.recognitions[detail.reco_id] = self.device.index
 
     def on_raw_notification(self, context, msg, details):
         # The typed NodeActionDetail omits the actual action and its parameters.
@@ -85,6 +93,8 @@ class Events(ContextEventSink):
                     self.scores.append((self.screen(), message))
         if noti_type == NotificationType.Starting and detail.name:
             self.actions.append((self.screen(), detail.name))
+            if self.profile:
+                self.segments.append((detail.name, time.monotonic(), sum(self.device.captures), len(self.recognitions)))
             if detail.name in self.observe:
                 data = context.get_node_data(detail.name) or {}
                 self.attach[detail.name] = data.get("attach")
@@ -352,6 +362,7 @@ def run(suite, case, steps, images, directory):
     result = case.get("result", "success")
     entry, override = options(suite, case)
     with engine(device, events, directory, suite) as tasker:
+        started = time.monotonic()
         job = tasker.post_task(entry, override)
         deadline = time.monotonic() + 60
         stopped = False
@@ -377,6 +388,9 @@ def run(suite, case, steps, images, directory):
                 stopped = True
                 break
             time.sleep(0.02)
+        ended = time.monotonic()
+        if events.profile:
+            performance.check(tasker, case, device, events, started, ended)
         print(f"{case['name']}: inputs={device.inputs} receipts={events.scores or events.gains}", flush=True)
         require(not device.error, device.error)
         require(device.pressed is None, "touch not released")

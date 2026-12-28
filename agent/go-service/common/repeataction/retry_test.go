@@ -37,7 +37,7 @@ func TestRetryObservationCrossesDeadline(t *testing.T) {
 					return tc.last
 				}
 				start := time.Now()
-				got := repeat("test", 3, 3*time.Second, func() bool { return false }, act, observe)
+				got := repeat("test", 3, 3*time.Second, 500*time.Millisecond, func() bool { return false }, act, observe)
 				if got != tc.want || clicks != 1 || frames != 2 || time.Since(start) != 4*time.Second {
 					t.Fatalf("result=%v clicks=%d frames=%d elapsed=%s", got, clicks, frames, time.Since(start))
 				}

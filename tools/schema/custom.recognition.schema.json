@@ -73,6 +73,7 @@
                 "VerifyRound",
                 "ArenaNewOpponents",
                 "ArenaNpcTarget",
+                "ArenaStableNpcList",
                 "ArenaObserveSelection",
                 "ArenaRefreshTarget",
                 "ArenaRememberOpponents",

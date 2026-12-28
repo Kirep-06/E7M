@@ -68,11 +68,11 @@ func (*verifyTarget) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 			}
 		}
 		if p := source.PreWaitFreezes; p != nil && p.Time > 0 {
-			if ctx.WaitFreezes(0, &firstBox, p) != nil || task.Stopping() {
+			if !recogtarget.WaitStable(ctx, arg.Img, firstBox, p) || task.Stopping() {
 				return nil
 			}
 		}
-		return capture(task)
+		return recogtarget.FreshImage(task)
 	}
 	d, _, ok := recogtarget.VerifySeries(ctx, arg, risk, read, func(a, b *maa.RecognitionDetail) bool {
 		return a.ID != b.ID && sameBranch(a, b)
