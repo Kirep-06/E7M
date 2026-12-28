@@ -1,0 +1,46 @@
+MaaXYZ/MaaFramework v6.1.0-rc.1 166dad1d067860fc83b380cba1b2bfc8e226ee56 (LGPL-3.0)
+E7M Windows client: allow a dead peer to interrupt a concurrent poll safely.
+
+--- a/source/include/MaaAgent/Transceiver.h
++++ b/source/include/MaaAgent/Transceiver.h
+@@ -125,7 +125,7 @@
+     std::mutex socket_mutex_;
+     zmq::pollitem_t zmq_pollitem_send_ { };
+     zmq::pollitem_t zmq_pollitem_recv_ { };
+-    std::chrono::milliseconds timeout_ = std::chrono::milliseconds::max();
++    std::atomic<int64_t> timeout_ms_ { std::chrono::milliseconds::max().count() };
+ };
+
+ MAA_AGENT_NS_END
+--- a/source/AgentCommon/Transceiver.cpp
++++ b/source/AgentCommon/Transceiver.cpp
+@@ -289,7 +289,7 @@
+ {
+     LogInfo << VAR(timeout) << VAR(ipc_addr_);
+     // This timeout controls Transceiver::poll and therefore survives socket recreation.
+-    timeout_ = timeout;
++    timeout_ms_.store(timeout.count());
+ }
+
+ bool Transceiver::poll(zmq::pollitem_t& pollitem)
+@@ -298,7 +298,8 @@
+
+     while (true) {
+         auto elapsed = duration_since(start_clock);
+-        auto remaining_time = timeout_ > elapsed ? timeout_ - elapsed : std::chrono::milliseconds(0);
++        const std::chrono::milliseconds timeout { timeout_ms_.load() };
++        auto remaining_time = timeout > elapsed ? timeout - elapsed : std::chrono::milliseconds(0);
+         auto interval = std::min(remaining_time, std::chrono::milliseconds(1000));
+
+         try {
+@@ -313,8 +314,8 @@
+             }
+         }
+
+-        if (elapsed > timeout_) {
+-            LogWarn << "socket is not alive" << VAR(elapsed) << VAR(timeout_) << VAR(ipc_addr_);
++        if (elapsed > timeout) {
++            LogWarn << "socket is not alive" << VAR(elapsed) << VAR(timeout) << VAR(ipc_addr_);
+             return false;
+         }
+     }

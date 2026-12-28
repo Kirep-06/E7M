@@ -1,0 +1,1369 @@
+E7M Windows tasker lifetime for MaaXYZ/MFAAvalonia v2.16.6
+Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
+
+--- a/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs
++++ b/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs
+@@ -519,7 +519,8 @@
+         _isClosed = true;
+         // 关闭后正在阻塞的占位立即退出，之后也不会再投递。
+         _queueHold.Close();
+-        DetachScreenshotTasker(requireStopped: true);
++        CancellationTokenSource?.SafeCancel();
++        SetTasker();
+         _detachedScreenshotCleanupCancellationTokenSource?.Cancel();
+         _detachedScreenshotCleanupCancellationTokenSource?.Dispose();
+         lock (_detachedScreenshotTaskersLock)
+@@ -652,7 +653,7 @@
+         }
+     }
+
+-    public MaaTasker? MaaTasker { get; set; }
++    public MaaTasker? MaaTasker { get; private set; }
+     private MaaTasker? _screenshotTasker;
+     private Task<MaaTasker?>? _screenshotTaskerInitTask;
+     private long _screenshotTaskerGeneration;
+@@ -672,141 +673,182 @@
+     private CancellationTokenSource? _detachedScreenshotCleanupCancellationTokenSource;
+     private Task? _detachedScreenshotCleanupTask;
+     public MaaTasker? ScreenshotTasker => _screenshotTasker;
+-    public void SetTasker(MaaTasker? maaTasker = null, bool requireAllStopped = false)
++    // Only protect admission and snapshots here. Native calls and waits may run callbacks.
++    private readonly Lock _lifetime = new();
++    private readonly SemaphoreSlim _initializing = new(1, 1);
++    private readonly SemaphoreSlim _posting = new(1, 1);
++    private readonly HashSet<Task> _users = [];
++    private readonly HashSet<Task> _frameReaders = [];
++    private Task<bool> _cleanup = Task.FromResult(true);
++    private int _generation;
++
++    private sealed class HandleUse(MaaProcessor owner, TaskCompletionSource done) : IDisposable
++    {
++        public void Dispose()
++        {
++            lock (owner._lifetime)
++            {
++                owner._users.Remove(done.Task);
++                owner._frameReaders.Remove(done.Task);
++            }
++            done.TrySetResult();
++        }
++    }
++
++    internal IDisposable UseHandles(bool frameReader = false)
++    {
++        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++        lock (_lifetime)
++        {
++            _users.Add(done.Task);
++            if (frameReader) _frameReaders.Add(done.Task);
++        }
++        return new HandleUse(this, done);
++    }
++
++    private Task UsersDrained()
++    {
++        lock (_lifetime)
++            return Task.WhenAll(_users);
++    }
++
++    private static MaaJobStatus StopAndWait(MaaTasker tasker)
++    {
++        var clock = Stopwatch.StartNew();
++        var job = tasker.Stop();
++        var result = job.Wait();
++        LoggerHelper.Info($"Tasker stop id={job.Id} result={result} elapsed_ms={clock.ElapsedMilliseconds}");
++        return result;
++    }
++
++    private async Task<bool> RetireAsync(MaaTasker? old, Task users)
++    {
++        try
++        {
++            // A connection under construction owns its unpublished handles until it returns.
++            await _initializing.WaitAsync();
++            _initializing.Release();
++            var contexts = _agentContexts;
++            _agentContexts = [];
++            _agentStarted = false;
++            _queueHoldTasker = null;
++            await _posting.WaitAsync();
++            _posting.Release();
++            _queueHold.ReleaseAll();
++            var stopped = true;
++            if (old != null)
++            {
++                try { stopped = StopAndWait(old) == MaaJobStatus.Succeeded; }
++                catch (Exception e)
++                {
++                    stopped = false;
++                    LoggerHelper.Warning($"Tasker stop failed: {e.GetType().Name}");
++                }
++            }
++            await users;
++            if (old != null)
++            {
++                await WaitIdleAsync(old);
++                old.Controller.LastJob?.Wait();
++            }
++            LoggerHelper.Info("Tasker drained, disconnecting agents before disposal.");
++            return AgentHelper.KillAllAgents(contexts, old) && stopped;
++        }
++        catch (Exception e)
++        {
++            LoggerHelper.Error($"Tasker cleanup failed: {e.GetType().Name}");
++            throw;
++        }
++    }
++
++    // Stop can be issued by an Agent with no job ID available to this host.
++    // Running stays true through terminal notifications and controller inactive.
++    private static async Task WaitIdleAsync(MaaTasker tasker)
++    {
++        while (tasker.IsStopping || tasker.IsRunning)
++            await Task.Delay(20);
++    }
++
++    public void SetTasker(bool requireAllStopped = false)
+     {
+         ResetActionFailedCount();
+-        if (maaTasker == null)
+-        {
+-            var oldTasker = MaaTasker;
+-            MaaTasker = null; // 先设置为 null，防止重复释放
+-            var taskerStopped = true;
+-
+-            if (oldTasker != null)
+-            {
+-                try
+-                {
+-                    // 使用超时机制避免无限等待，最多等待 5 秒
+-                    var stopTask = Task.Run(() => oldTasker.Stop().Wait());
+-                    if (!stopTask.Wait(TimeSpan.FromSeconds(5)))
+-                    {
+-                        taskerStopped = false;
+-                        LoggerHelper.Warning("停止 MaaTasker 超时：已等待 5 秒。");
+-                    }
+-                    else if (stopTask.IsFaulted)
+-                    {
+-                        taskerStopped = false;
+-                        LoggerHelper.Warning($"停止 MaaTasker 内部任务失败：{stopTask.Exception?.GetBaseException().Message}");
+-                    }
+-                }
+-                catch (Exception e)
+-                {
+-                    taskerStopped = false;
+-                    LoggerHelper.Warning($"停止 MaaTasker 失败：{e.Message}");
+-                }
+-            }
+-
+-            // 旧 Tasker 上的占位已随停止退出（或在释放时自行退出），登记一并作废。
+-            _queueHold.ReleaseAll();
+-            _queueHoldTasker = null;
+-            _agentStarted = false;
+-            // Agent contexts can outlive MaaTasker after an earlier partial cleanup. Always
+-            // terminate them, even when MaaTasker is already null.
+-            var agentsStopped = AgentHelper.KillAllAgents(_agentContexts, oldTasker);
+-            ViewModel?.SetConnected(false);
+-            var screenshotTaskerStopped = DetachScreenshotTasker(requireAllStopped);
+-
+-            if (requireAllStopped && (!taskerStopped || !agentsStopped || !screenshotTaskerStopped))
+-                throw new InvalidOperationException("更新前未能停止所有 MaaTasker、截图 Tasker 或 Agent 进程。");
+-        }
+-        else if (maaTasker != null)
+-        {
+-            if (!ReferenceEquals(MaaTasker, maaTasker))
+-                _queueHold.ReleaseAll();
+-            MaaTasker = maaTasker;
+-            DetachScreenshotTasker();
+-            ResetScreencapFailureLogFlags();
+-        }
++        Task<bool> cleanup;
++        lock (_lifetime)
++        {
++            ++_generation;
++            if (_cleanup.IsCompletedSuccessfully && (MaaTasker != null || _initializing.CurrentCount == 0))
++            {
++                var old = MaaTasker;
++                MaaTasker = null;
++                var users = UsersDrained();
++                _cleanup = Task.Run(() => RetireAsync(old, users));
++            }
++            cleanup = _cleanup;
++        }
++        ViewModel?.SetConnected(false);
++        var screenshotStopped = DetachScreenshotTasker(requireAllStopped || _isClosed);
++        var ok = false;
++        try { ok = cleanup.Wait(TimeSpan.FromSeconds(5)) && cleanup.Result; }
++        catch (Exception e) { LoggerHelper.Warning($"Tasker cleanup: {e.GetBaseException().GetType().Name}"); }
++        if (!ok)
++            LoggerHelper.Warning($"Tasker cleanup incomplete after up to 5s, state={cleanup.Status}");
++        if (requireAllStopped && (!ok || !screenshotStopped))
++            throw new InvalidOperationException("更新前未能停止所有 MaaTasker、截图 Tasker 或 Agent 进程。");
+     }
+
+     private bool DetachScreenshotTasker(bool requireStopped = false)
+     {
+-        MaaTasker? screenshotTasker;
+-        Task<MaaTasker?>? initTask;
++        Task[] pending;
+         lock (_screenshotTaskerInitLock)
+         {
+             _screenshotTaskerGeneration++;
+-            screenshotTasker = _screenshotTasker;
++            var screenshotTasker = _screenshotTasker;
+             _screenshotTasker = null;
+-            initTask = _screenshotTaskerInitTask;
++            var initTask = _screenshotTaskerInitTask;
+             _screenshotTaskerInitTask = null;
+-
+-            // Publish the new generation and drop the old job under the same job
+-            // lock used by PostScreencapPipelined to prevent republishing a stale job.
+             lock (_liveViewScreencapJobLock)
+-            {
+                 _liveViewScreencapJob = null;
+-            }
+-        }
+-
+-        if (!requireStopped)
+-        {
++
++            // Register detached owners before another update/close can take its snapshot.
+             QueueDetachedScreenshotTasker(screenshotTasker);
+-            return true;
+-        }
+-
+-        var taskersToStop = new List<MaaTasker>();
+-        AddUniqueScreenshotTasker(taskersToStop, screenshotTasker);
+-
+-        List<DetachedScreenshotTaskerRecord> detachedSnapshot;
++            if (initTask != null)
++            {
++                var registration = initTask.ContinueWith(t =>
++                {
++                    if (!t.IsCompletedSuccessfully || t.Result == null) return;
++                    QueueDetachedScreenshotTasker(t.Result);
++                    if (_isClosed) StopAndDisposeScreenshotTasker(t.Result);
++                }, TaskScheduler.Default);
++                _retiredInitializers.Add(registration);
++                _ = registration.ContinueWith(done =>
++                {
++                    lock (_screenshotTaskerInitLock)
++                        _retiredInitializers.Remove(done);
++                }, TaskScheduler.Default);
++            }
++            if (!requireStopped) return true;
++            pending = _retiredInitializers.ToArray();
++        }
++
++        var allStopped = Task.WaitAll(pending, TimeSpan.FromSeconds(5));
++        if (!allStopped)
++            LoggerHelper.Warning("等待截图 Tasker 初始化结束超时：已等待 5 秒。");
++        DetachedScreenshotTaskerRecord[] snapshot;
+         lock (_detachedScreenshotTaskersLock)
+-        {
+-            detachedSnapshot = _detachedScreenshotTaskers.ToList();
+-            _detachedScreenshotTaskers.Clear();
+-        }
+-        foreach (var record in detachedSnapshot)
+-            AddUniqueScreenshotTasker(taskersToStop, record.Tasker);
+-
+-        var allStopped = true;
+-        if (initTask != null)
+-        {
+-            try
+-            {
+-                if (!initTask.Wait(TimeSpan.FromSeconds(5)))
+-                {
+-                    allStopped = false;
+-                    LoggerHelper.Warning("等待截图 Tasker 初始化结束超时：已等待 5 秒。");
+-                }
+-                else if (initTask.Status == TaskStatus.RanToCompletion)
+-                {
+-                    AddUniqueScreenshotTasker(taskersToStop, initTask.Result);
+-                }
+-                else if (initTask.IsFaulted)
+-                {
+-                    LoggerHelper.Warning($"截图 Tasker 初始化失败：{initTask.Exception?.GetBaseException().Message}");
+-                }
+-            }
+-            catch (Exception ex)
+-            {
+-                allStopped = false;
+-                LoggerHelper.Warning($"等待截图 Tasker 初始化结束失败：{ex.Message}");
+-            }
+-        }
+-
+-        foreach (var tasker in taskersToStop)
+-        {
+-            if (StopAndDisposeScreenshotTasker(tasker)) continue;
+-            allStopped = false;
+-            QueueDetachedScreenshotTasker(tasker);
+-        }
+-
++            snapshot = _detachedScreenshotTaskers.ToArray();
++        foreach (var record in snapshot)
++        {
++            if (StopAndDisposeScreenshotTasker(record.Tasker))
++            {
++                lock (_detachedScreenshotTaskersLock)
++                    _detachedScreenshotTaskers.Remove(record);
++            }
++            else allStopped = false;
++        }
+         return allStopped;
+     }
+
+-    private static void AddUniqueScreenshotTasker(List<MaaTasker> taskers, MaaTasker? tasker)
+-    {
+-        if (tasker != null && taskers.All(existing => !ReferenceEquals(existing, tasker)))
+-            taskers.Add(tasker);
+-    }
++    private readonly HashSet<Task> _retiredInitializers = [];
+
+     private void QueueDetachedScreenshotTasker(MaaTasker? screenshotTasker)
+     {
+@@ -822,44 +864,41 @@
+                 Tasker = screenshotTasker
+             });
+         }
+-        EnsureDetachedScreenshotTaskerCleanupLoop();
++        if (!_isClosed) EnsureDetachedScreenshotTaskerCleanupLoop();
+         LoggerHelper.Warning("主连接上下文已变化，旧截图任务执行器已脱钩，等待按新连接重建。");
+     }
+
++    private readonly ConditionalWeakTable<MaaTasker, Task<bool>> _screenshotCleanup = new();
++
+     private bool StopAndDisposeScreenshotTasker(MaaTasker screenshotTasker)
+     {
++        Task<bool> work;
++        lock (_lifetime)
++        {
++            work = _screenshotCleanup.GetValue(screenshotTasker, target =>
++            {
++                var users = Task.WhenAll(_frameReaders);
++                return Task.Run(async () =>
++                {
++                    await users;
++                    var ok = true;
++                    if (target.IsRunning && !target.IsStopping)
++                        ok = StopAndWait(target) == MaaJobStatus.Succeeded;
++                    await WaitIdleAsync(target);
++                    target.Controller.LastJob?.Wait();
++                    target.Dispose();
++                    LoggerHelper.Info("Screenshot Tasker disposed.");
++                    return ok;
++                });
++            });
++        }
+         try
+         {
+-            var stopTask = Task.Run(() =>
+-            {
+-                if (screenshotTasker.IsStopping)
+-                    throw new InvalidOperationException("截图 Tasker 仍处于停止过程中。");
+-                if (screenshotTasker.IsRunning && !screenshotTasker.IsStopping)
+-                    screenshotTasker.Stop().Wait();
+-            });
+-            if (!stopTask.Wait(TimeSpan.FromSeconds(5)))
+-            {
+-                LoggerHelper.Warning("停止截图 Tasker 超时：已等待 5 秒。");
+-                return false;
+-            }
+-            if (stopTask.IsFaulted)
+-            {
+-                LoggerHelper.Warning($"停止截图 Tasker 失败：{stopTask.Exception?.GetBaseException().Message}");
+-                return false;
+-            }
+-
+-            screenshotTasker.Dispose();
+-            return true;
+-        }
+-        catch (ObjectDisposedException)
+-        {
+-            return true;
+-        }
+-        catch (Exception ex)
+-        {
+-            LoggerHelper.Warning($"停止或释放截图 Tasker 失败：{ex.Message}");
+-            return false;
+-        }
++            if (work.Wait(TimeSpan.FromSeconds(5))) return work.Result;
++            LoggerHelper.Warning("Screenshot Tasker cleanup pending after 5s.");
++        }
++        catch (Exception e) { LoggerHelper.Warning($"Screenshot cleanup failed: {e.GetBaseException().GetType().Name}"); }
++        return false;
+     }
+
+     private void EnsureDetachedScreenshotTaskerCleanupLoop()
+@@ -917,46 +956,7 @@
+     }
+
+     private bool TryDisposeDetachedScreenshotTasker(DetachedScreenshotTaskerRecord record)
+-    {
+-        var screenshotTasker = record.Tasker;
+-
+-        try
+-        {
+-            if (screenshotTasker.IsStopping)
+-                return false;
+-
+-            if (screenshotTasker.IsRunning)
+-            {
+-                LoggerHelper.Info("延迟回收旧截图任务执行器：检测到仍在运行，稍后重试。");
+-                return false;
+-            }
+-        }
+-        catch (ObjectDisposedException)
+-        {
+-            return true;
+-        }
+-        catch (Exception ex)
+-        {
+-            LoggerHelper.Warning($"检查旧截图任务执行器状态失败：{ex.Message}");
+-            return false;
+-        }
+-
+-        try
+-        {
+-            screenshotTasker.Dispose();
+-            LoggerHelper.Info("延迟回收旧截图任务执行器成功。");
+-            return true;
+-        }
+-        catch (ObjectDisposedException)
+-        {
+-            return true;
+-        }
+-        catch (Exception ex)
+-        {
+-            LoggerHelper.Warning($"延迟回收旧截图任务执行器失败：{ex.Message}");
+-            return false;
+-        }
+-    }
++        => StopAndDisposeScreenshotTasker(record.Tasker);
+
+     public MaaTasker? GetTasker(CancellationToken token = default)
+     {
+@@ -965,14 +965,23 @@
+         return task.Result;
+     }
+
++    internal bool IsMainTaskerInitialized()
++    {
++        using var use = UseHandles();
++        return MaaTasker is { IsInitialized: true };
++    }
++
+     private bool HasReusableMainTasker()
+     {
++        using var use = UseHandles();
+         var tasker = MaaTasker;
+         if (tasker == null)
+             return false;
+
+         try
+         {
++            if (!_agentStarted && _agentContexts.Count > 0) return false;
++
+             var controller = tasker.Controller;
+             if (controller == null)
+                 return false;
+@@ -1008,6 +1017,7 @@
+
+     public string DescribeAdbConnectionTarget()
+     {
++        using var use = UseHandles();
+         if (ViewModel?.CurrentController != MaaControllerTypes.Adb)
+             return "target_check=not_adb";
+
+@@ -1058,29 +1068,63 @@
+                 SetTasker();
+             }
+
+-            var tuple = MaaTasker != null ? (MaaTasker, false, true) : await InitializeMaaTasker(token);
+-            if (tuple.Item1 == null)
+-                return tuple;
+-
+-            if (MatchesCurrentAdbSelection(tuple.Item1.Controller))
+-            {
+-                if (MaaTasker == null)
+-                {
+-                    SetTasker(tuple.Item1);
++            int generation;
++            lock (_lifetime)
++            {
++                if (_isClosed || !_cleanup.IsCompletedSuccessfully)
++                    return (null, false, true);
++                generation = _generation;
++            }
++            await _initializing.WaitAsync(token);
++            try
++            {
++                lock (_lifetime)
++                    if (_isClosed || generation != _generation)
++                        return (null, false, true);
++                var current = MaaTasker;
++                var tuple = current != null ? (current, false, true) : await InitializeMaaTasker(token);
++                if (tuple.Item1 == null)
++                    return tuple;
++
++                bool publish;
++                lock (_lifetime)
++                {
++                    publish = !_isClosed && generation == _generation;
++                    if (publish)
++                        MaaTasker = tuple.Item1;
++                }
++                if (!publish)
++                {
++                    if (current == null)
++                    {
++                        AgentHelper.KillAllAgents(_agentContexts, tuple.Item1);
++                        _agentContexts = [];
++                        _agentStarted = false;
++                    }
++                    return (null, false, true);
++                }
++                if (current == null)
++                {
++                    // An earlier Agent may have exited while another was connecting.
++                    if (_agentContexts.Any(ctx => ctx.Client == null || ctx.Process is not { HasExited: false }))
++                    {
++                        LoggerHelper.Warning("Agent exited during connection.");
++                        _agentStarted = false;
++                    }
++                    DetachScreenshotTasker();
++                    ResetScreencapFailureLogFlags();
+                     await PrewarmScreenshotTaskerAsync(token);
+                 }
+-
+-                if (MatchesCurrentAdbSelection(tuple.Item1.Controller))
++                if ((_agentStarted || _agentContexts.Count == 0) && MatchesCurrentAdbSelection(tuple.Item1.Controller) && ReferenceEquals(tuple.Item1, MaaTasker))
+                 {
+                     ViewModel?.SetConnected(tuple.Item1.Controller?.IsConnected == true);
+                     return tuple;
+                 }
+             }
++            finally { _initializing.Release(); }
+
+             LoggerHelper.Info("ADB 设备配置在连接期间发生变化，释放过期连接并重新初始化。");
+-            SetTasker(tuple.Item1);
+             SetTasker();
+-            tuple.Item1.Dispose();
+         }
+
+         return (null, false, true);
+@@ -1145,13 +1189,13 @@
+             // Doing it on every shared-controller lookup makes
+             // PostScreencapPipelined discard every frame as stale.
+             if (_screenshotTasker != null || _screenshotTaskerInitTask != null)
+-                DisposeScreenshotTasker();
++                DetachScreenshotTasker();
+             return MaaTasker;
+         }
+
+         if (ShouldRecreateScreenshotTasker())
+         {
+-            DisposeScreenshotTasker();
++            DetachScreenshotTasker();
+         }
+
+         if (_screenshotTasker == null && !_isClosed)
+@@ -1160,6 +1204,7 @@
+             long initGeneration;
+             lock (_screenshotTaskerInitLock)
+             {
++                if (_isClosed || MaaTasker == null) return null;
+                 if (_screenshotTaskerInitTask == null)
+                 {
+                     _screenshotTaskerInitGeneration = _screenshotTaskerGeneration;
+@@ -1186,8 +1231,9 @@
+         var accepted = false;
+         lock (_screenshotTaskerInitLock)
+         {
+-            if (ReferenceEquals(_screenshotTaskerInitTask, initTask))
+-                _screenshotTaskerInitTask = null;
++            if (!ReferenceEquals(_screenshotTaskerInitTask, initTask))
++                return; // A previous publisher or DetachScreenshotTasker owns this result.
++            _screenshotTaskerInitTask = null;
+
+             if (tasker != null
+                 && initGeneration == _screenshotTaskerGeneration
+@@ -1197,10 +1243,9 @@
+                 _screenshotTasker ??= tasker;
+                 accepted = ReferenceEquals(_screenshotTasker, tasker);
+             }
+-        }
+-
+-        if (!accepted)
+-            QueueDetachedScreenshotTasker(tasker);
++            if (!accepted)
++                QueueDetachedScreenshotTasker(tasker);
++        }
+     }
+
+     private bool ShouldRecreateScreenshotTasker()
+@@ -1244,21 +1289,31 @@
+     private TaskLoader? _taskLoader;
+
+     private List<AgentContext> _agentContexts = [];
+-    private bool _agentStarted;
++    private volatile bool _agentStarted;
+     private MFATask.MFATaskStatus Status = MFATask.MFATaskStatus.NOT_STARTED;
+     private int _stopCompletionMessageHandled;
+     private const int ActionFailedLimit = 20;
+
+     internal void OnAgentUnavailable(AgentContext context)
+     {
+-        if (!_agentStarted || !_agentContexts.Contains(context))
+-            return;
+-
+-        _agentStarted = false;
++        CancellationTokenSource? run;
++        CancellationTokenSource? emulator;
++        lock (_lifetime)
++        {
++            if (MaaTasker == null || !_agentStarted || !_agentContexts.Contains(context))
++                return;
++            _agentStarted = false;
++            run = CancellationTokenSource;
++            emulator = _emulatorCancellationTokenSource;
++        }
+         LoggerHelper.Error("Agent 通道已断开，已取消当前任务队列。");
+         AddLogByKey(LangKeys.AgentStartFailed, Brushes.OrangeRed, changeColor: false);
+-        CancellationTokenSource?.SafeCancel();
+-        _emulatorCancellationTokenSource?.SafeCancel();
++        run?.SafeCancel();
++        emulator?.SafeCancel();
++        // The native job can still be running after managed cancellation.
++        EnqueueCommand(() => ReferenceEquals(run, CancellationTokenSource) && !_agentStarted
++            ? StopInternal(MFATask.MFATaskStatus.STOPPED, false, false, false, null)
++            : Task.CompletedTask);
+     }
+     private int _screencapFailedCount;
+     private readonly Lock _screencapLogLock = new();
+@@ -1271,11 +1326,8 @@
+     public bool IsConnecting => _isConnecting != 0;
+     public bool IsTaskRunActive => Volatile.Read(ref _isTaskRunActive) != 0;
+
+-    private MaaController? GetScreenshotController(bool test)
+-    {
+-        if (test && !_isClosed)
+-            _ = TryConnectForLiveViewAsync();
+-
++    private MaaController? GetScreenshotController()
++    {
+         return GetScreenshotTasker(CancellationToken.None)?.Controller;
+     }
+
+@@ -1313,14 +1365,20 @@
+
+     public Bitmap? GetBitmapImage(bool test = true)
+     {
+-        var controller = GetScreenshotController(test);
++        if (test && !_isClosed)
++            _ = TryConnectForLiveViewAsync();
++        using var use = UseHandles(frameReader: true);
++        var controller = GetScreenshotController();
+         using var buffer = GetImage(controller);
+         return buffer?.ToBitmap();
+     }
+
+     public Bitmap? GetLiveView(bool test = true)
+     {
+-        var controller = GetScreenshotController(test);
++        if (test && !_isClosed)
++            _ = TryConnectForLiveViewAsync();
++        using var use = UseHandles(frameReader: true);
++        var controller = GetScreenshotController();
+         if (controller == null || !controller.IsConnected)
+             return null;
+         using var buffer = GetImage(controller, ShouldScreencapForLiveView());
+@@ -1329,7 +1387,8 @@
+
+     public Bitmap? GetLiveViewCached()
+     {
+-        var controller = GetScreenshotController(false);
++        using var use = UseHandles(frameReader: true);
++        var controller = GetScreenshotController();
+         if (controller == null || !controller.IsConnected)
+             return null;
+
+@@ -1339,7 +1398,8 @@
+
+     public MaaJobStatus PostScreencap()
+     {
+-        var controller = GetScreenshotController(false);
++        using var use = UseHandles(frameReader: true);
++        var controller = GetScreenshotController();
+
+         if (controller == null)
+             return MaaJobStatus.Invalid;
+@@ -1381,8 +1441,9 @@
+     /// Failed/Invalid 表示上一帧截图失败（与 PostScreencap 的失败语义一致）。</returns>
+     public MaaJobStatus? PostScreencapPipelined()
+     {
++        using var use = UseHandles(frameReader: true);
+         var screenshotTaskerGeneration = Volatile.Read(ref _screenshotTaskerGeneration);
+-        var controller = GetScreenshotController(false);
++        var controller = GetScreenshotController();
+         if (controller == null)
+         {
+             return null;
+@@ -1470,6 +1531,7 @@
+
+     public bool IsMainControllerConnected()
+     {
++        using var use = UseHandles();
+         try
+         {
+             return MaaTasker?.Controller?.IsConnected == true;
+@@ -1514,7 +1576,10 @@
+
+     public MaaImageBuffer? GetLiveViewBuffer(bool test = true)
+     {
+-        var controller = GetScreenshotController(test);
++        if (test && !_isClosed)
++            _ = TryConnectForLiveViewAsync();
++        using var use = UseHandles(frameReader: true);
++        var controller = GetScreenshotController();
+         return GetImage(controller, false);
+     }
+
+@@ -1809,6 +1874,7 @@
+
+     async private Task<(MaaTasker?, bool, bool)> InitializeMaaTasker(CancellationToken token) // 添加 async 和 token
+     {
++        MaaTasker? pending = null;
+         var InvalidResource = false;
+         var ShouldRetry = true;
+         AutoInitDictionary.Clear();
+@@ -1957,7 +2023,7 @@
+             token.ThrowIfCancellationRequested();
+
+
+-            var tasker = new MaaTasker
++            var tasker = pending = new MaaTasker
+             {
+                 Controller = controller,
+                 Resource = maaResource,
+@@ -1986,7 +2052,6 @@
+             if (linkStatus != MaaJobStatus.Succeeded)
+             {
+                 LoggerHelper.Warning($"控制器 LinkStart 失败：状态={linkStatus}");
+-                tasker.Dispose();
+                 TelemetryService.RecordTaskFailure(InstanceId, "controller_link_start_failed", "controller", linkStatus.ToString());
+                 return (null, InvalidResource, ShouldRetry);
+             }
+@@ -2069,6 +2134,7 @@
+             if (!OperatingSystem.IsAndroid())
+                 tasker.Callback += HandleCallBack;
+             ResetScreencapFailureLogFlags();
++            pending = null;
+             return (tasker, InvalidResource, ShouldRetry);
+         }
+         catch (OperationCanceledException)
+@@ -2087,7 +2153,14 @@
+             TelemetryService.RecordTaskFailure(InstanceId, "tasker_initialization_failed", "tasker", e);
+             return (null, InvalidResource, ShouldRetry);
+         }
+-
++        finally
++        {
++            if (pending != null)
++            {
++                AgentHelper.KillAllAgents(_agentContexts, pending);
++                _agentStarted = false;
++            }
++        }
+     }
+ // public void HandleControllerCallBack(object? sender, MaaCallbackEventArgs args)
+ // {
+@@ -3529,6 +3602,7 @@
+
+             await GetTaskerAsync(token);
+             token.ThrowIfCancellationRequested();
++            using var use = UseHandles();
+             var task = MaaTasker?.Controller?.LinkStart();
+             task?.Wait();
+             ViewModel?.SetConnected(task?.Status == MaaJobStatus.Succeeded
+@@ -4056,6 +4130,7 @@
+             await MeasureExecutionTimeAsync(async () =>
+             {
+                 token.ThrowIfCancellationRequested();
++                using var use = UseHandles();
+                 MaaTasker?.Controller.Screencap().Wait();
+             });
+         }, token: token, name: "截图测试");
+@@ -4086,7 +4161,7 @@
+                 return;
+             }
+
+-            if (ViewModel?.IsConnected == true && MaaTasker?.Controller?.IsConnected != true)
++            if (ViewModel?.IsConnected == true && !IsMainControllerConnected())
+             {
+                 LoggerHelper.Warning("检测到 UI 连接状态与底层控制器状态不一致，准备重新建立连接。");
+                 ViewModel.SetConnected(false);
+@@ -4300,7 +4375,8 @@
+     {
+         token.ThrowIfCancellationRequested();
+         var tuple = await GetTaskerAndBoolAsync(token);
+-        return (tuple.Item1 is { IsInitialized: true }, tuple.Item2, tuple.Item3);
++        using var use = UseHandles();
++        return (ReferenceEquals(MaaTasker, tuple.Item1) && tuple.Item1 is { IsInitialized: true }, tuple.Item2, tuple.Item3);
+     }
+
+     private void HandleConnectionFailureAsync(MaaControllerTypes controllerType, CancellationToken token)
+@@ -4345,17 +4421,22 @@
+     {
+         if (maa == null || task == null) return MaaJobStatus.Invalid;
+
+-        // Bootstrap the first boundary before posting a potentially instant
+-        // real task. Later boundaries are already protected by the previous hold.
+-        if (ShouldUseQueueHold(maa) && _queueHold.Outstanding == null)
+-            _queueHold.Replace(PostQueueHold(maa, param));
+-        var job = maa.AppendTask(task, param ?? "{}");
+-        // 先投真任务、再投它的占位、最后放行上一个占位：内核在任务之间看到的队列始终不空。
+-        // 真任务没投进去时保留上一个占位，由下一个真任务或队列收尾放行。
+-        if (job.Id != 0)
+-            _queueHold.Replace(ShouldUseQueueHold(maa) ? PostQueueHold(maa, param) : null);
++        using var use = UseHandles();
++        await _posting.WaitAsync(token);
++        MaaTaskJob job;
++        try
++        {
++            token.ThrowIfCancellationRequested();
++            if (!ReferenceEquals(maa, MaaTasker)) return MaaJobStatus.Invalid;
++            if (ShouldUseQueueHold(maa) && _queueHold.Outstanding == null)
++                _queueHold.Replace(PostQueueHold(maa, param));
++            job = maa.AppendTask(task, param ?? "{}");
++            if (job.Id != 0)
++                _queueHold.Replace(ShouldUseQueueHold(maa) ? PostQueueHold(maa, param) : null);
++        }
++        finally { _posting.Release(); }
+         TelemetryService.SetActiveTaskId(InstanceId, job.Id);
+-        return await TaskManager.RunTaskAsync(() => job.Wait(), token, (ex) => throw ex,
++        return await TaskManager.RunTaskAsync(() => job.Wait(), CancellationToken.None, (ex) => throw ex,
+             name: "队列任务", catchException: true, shouldLog: false);
+     }
+
+@@ -4430,7 +4511,9 @@
+             CancellationTokenSource.SafeCancel();
+             try
+             {
+-                await Task.Run(() => MaaTasker?.Stop().Wait());
++                using var use = UseHandles();
++                if (MaaTasker is { } current)
++                    await Task.Run(() => StopAndWait(current));
+             }
+             catch (Exception ex)
+             {
+@@ -4529,15 +4612,18 @@
+
+     #region 停止任务
+
+-    private readonly Lock _stopLock = new();
++
+
+     public void Stop(MFATask.MFATaskStatus status, bool finished = false, bool onlyStart = false,
+         Action? action = null, bool queueCompleted = false)
+     {
+-        EnqueueCommand(() => StopInternal(status, finished, onlyStart, queueCompleted, action));
+-    }
+-
+-    private Task StopInternal(MFATask.MFATaskStatus status, bool finished, bool onlyStart,
++        var run = CancellationTokenSource;
++        EnqueueCommand(() => !finished || ReferenceEquals(run, CancellationTokenSource)
++            ? StopInternal(status, finished, onlyStart, queueCompleted, action)
++            : Task.CompletedTask);
++    }
++
++    private async Task StopInternal(MFATask.MFATaskStatus status, bool finished, bool onlyStart,
+         bool queueCompleted, Action? action)
+     {
+         using var logScope = BeginInstanceLogScope("StopTask", "Worker");
+@@ -4545,11 +4631,17 @@
+         ClearTaskbarProgress();
+         _taskQueueTotal = 0;
+
+-        lock (_stopLock)
++        // CommandLoop awaits this operation, including retries, before starting another run.
+         {
+             LoggerHelper.Info("停止前状态：" + Status);
+             if (Status == MFATask.MFATaskStatus.STOPPING)
+-                return Task.CompletedTask;
++                return;
++            if (!ShouldProcessStop(finished) && !IsTaskRunActive && (_agentStarted || _agentContexts.Count == 0))
++            {
++                ToastHelper.Warn(LangKeys.NoTaskToStop.ToLocalization());
++                TaskQueue.Clear();
++                return;
++            }
+             Status = MFATask.MFATaskStatus.STOPPING;
+             ViewModel?.SetAdbRecoverySelectionLock(false);
+             DispatcherHelper.PostOnMainThread(() =>
+@@ -4560,23 +4652,22 @@
+             {
+                 var isUpdateRelated = TaskQueue.Any(task => task.IsUpdateRelated);
+                 ViewModel?.SetCurrentTaskName(string.Empty);
+-                if (!ShouldProcessStop(finished))
+-                {
+-                    ToastHelper.Warn(LangKeys.NoTaskToStop.ToLocalization());
+-
+-                    TaskQueue.Clear();
+-                    return Task.CompletedTask;
+-                }
+-
+-                CancelOperations(status == MFATask.MFATaskStatus.STOPPED && !_agentStarted && _agentContexts.Count > 0);
++                SetWaitingForModal(false);
++                _emulatorCancellationTokenSource?.SafeCancel();
++                CancellationTokenSource.SafeCancel();
+
+                 TaskQueue.Clear();
+
+-                ExecuteStopCore(finished, async () =>
++                if (!finished) DispatcherHelper.PostOnMainThread(() => AddLogByKey(LangKeys.Stopping, (IBrush?)null));
++                await Task.Run(async () =>
+                 {
+                     var stopResult = MaaJobStatus.Succeeded;
+
+-                    if (MaaTasker is { IsRunning: true, IsStopping: false } && status != MFATask.MFATaskStatus.FAILED && status != MFATask.MFATaskStatus.SUCCEEDED)
++                    using var use = UseHandles();
++                    await _posting.WaitAsync();
++                    _posting.Release();
++                    var current = MaaTasker;
++                    if (current is { IsRunning: true, IsStopping: false } && status != MFATask.MFATaskStatus.FAILED && status != MFATask.MFATaskStatus.SUCCEEDED)
+                     {
+
+                         // 持续尝试停止直到返回 Succeeded
+@@ -4586,7 +4677,7 @@
+                         for (int i = 0; i < maxRetries; i++)
+                         {
+                             LoggerHelper.Info($"正在尝试停止任务执行器，第 {i + 1} 次。");
+-                            stopResult = AbortCurrentTasker();
++                            stopResult = StopAndWait(current);
+                             LoggerHelper.Info($"第 {i + 1} 次停止任务执行器返回：{stopResult}，准备重试。");
+
+                             if (stopResult == MaaJobStatus.Succeeded)
+@@ -4596,14 +4687,19 @@
+                         }
+
+                     }
+-                    // 停止已清掉排队的占位、正在跑的占位也已自行退出；这里只清理登记。
+                     _queueHold.ReleaseOutstanding();
++                    if (current != null)
++                        await WaitIdleAsync(current);
++                    use.Dispose();
++                    if (current != null && ReferenceEquals(current, MaaTasker) && !_agentStarted && _agentContexts.Count > 0)
++                        SetTasker();
+                     HandleStopResult(status, stopResult, onlyStart, queueCompleted, action, isUpdateRelated);
+                     DispatcherHelper.PostOnMainThread(() =>
+                     {
+                         if (ViewModel != null) ViewModel.ToggleEnable = true;
+                     });
+                 });
++                DispatcherHelper.PostOnMainThread(() => Instances.RootViewModel.Idle = true);
+             }
+             catch (Exception ex)
+             {
+@@ -4615,47 +4711,12 @@
+             }
+         }
+
+-        return Task.CompletedTask;
+-    }
+-
+-
+-    private void CancelOperations(bool killAgent = false)
+-    {
+-        SetWaitingForModal(false);
+-        _emulatorCancellationTokenSource?.SafeCancel();
+-        CancellationTokenSource.SafeCancel();
+-        if (killAgent)
+-        {
+-            AgentHelper.KillAllAgents(_agentContexts);
+-            _agentContexts = [];
+-        }
+     }
+
+     private bool ShouldProcessStop(bool finished)
+     {
+         return CancellationTokenSource?.IsCancellationRequested == false
+             || finished;
+-    }
+-
+-    private void ExecuteStopCore(bool finished, Action stopAction)
+-    {
+-        TaskManager.RunTaskAsync(() =>
+-        {
+-            if (!finished) DispatcherHelper.PostOnMainThread(() => AddLogByKey(LangKeys.Stopping, (IBrush?)null));
+-
+-            stopAction.Invoke();
+-
+-            DispatcherHelper.PostOnMainThread(() => Instances.RootViewModel.Idle = true);
+-        }, null, "停止maafw任务");
+-    }
+-
+-    private MaaJobStatus AbortCurrentTasker()
+-    {
+-        if (MaaTasker == null)
+-            return MaaJobStatus.Succeeded;
+-        var status = MaaTasker.Stop().Wait();
+-
+-        return status;
+     }
+
+     private void HandleStopResult(MFATask.MFATaskStatus status, MaaJobStatus success, bool onlyStart,
+--- a/MFAAvalonia/Extensions/MaaFW/AgentHelper.cs
++++ b/MFAAvalonia/Extensions/MaaFW/AgentHelper.cs
+@@ -32,6 +32,9 @@
+ {
+     public MaaAgentClient? Client { get; set; }
+     public Process? Process { get; set; }
++    public readonly Lock ExitLock = new();
++    public bool MonitoringExit { get; set; }
++    public TaskCompletionSource? Disconnecting { get; set; }
+     public IPlatformAgentSession? PlatformSession { get; set; }
+     public CancellationTokenSource? ReadCancellationTokenSource { get; set; }
+     public readonly Lock ReadLock = new();
+@@ -147,9 +150,9 @@
+
+         foreach (var agentConfig in validConfigs)
+         {
+-            token.ThrowIfCancellationRequested();
+             try
+             {
++                token.ThrowIfCancellationRequested();
+                 var ctx = await StartSingleAgentAsync(tasker, agentConfig, instanceConfig, processor, token);
+                 if (ctx != null)
+                     contexts.Add(ctx);
+@@ -187,6 +190,21 @@
+             Config = agentConfig
+         };
+
++        try
++        {
++            return await ConnectAgentAsync(ctx, tasker, agentConfig, instanceConfig, processor, token);
++        }
++        catch
++        {
++            KillSingleAgent(ctx);
++            throw;
++        }
++    }
++
++    private static async Task<AgentContext?> ConnectAgentAsync(AgentContext ctx, MaaTasker tasker,
++        MaaInterface.MaaInterfaceAgent agentConfig, InstanceConfiguration instanceConfig,
++        MaaProcessor processor, CancellationToken token)
++    {
+         var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+         var baseIdentifier = string.IsNullOrWhiteSpace(agentConfig.Identifier)
+             ? new string(Enumerable.Repeat(chars, 8).Select(c => c[Random.Next(c.Length)]).ToArray())
+@@ -310,23 +328,16 @@
+                 LoggerHelper.Error("Agent 启动失败。");
+             else
+             {
+-                ctx.Process.Exited += (_, _) =>
+-                {
+-                    LoggerHelper.Info("Agent 进程已退出。");
+-                    StopReadStreams(ctx);
+-                    ctx.Process = null;
+-                    processor.OnAgentUnavailable(ctx);
+-                };
+-
++                var process = ctx.Process;
+                 BindProcessLifetime(ctx);
+
+                 var readToken = ResetReadCancellation(ctx).Token;
+-                TaskManager.RunTaskAsync(() => ReadProcessStreamAsync(ctx.Process.StandardOutput.BaseStream,
++                TaskManager.RunTaskAsync(() => ReadProcessStreamAsync(process.StandardOutput.BaseStream,
+                     line => HandleOutputLine(line, processor, "Stdout"), readToken), token: readToken, noMessage: true);
+-                TaskManager.RunTaskAsync(() => ReadProcessStreamAsync(ctx.Process.StandardError.BaseStream,
++                TaskManager.RunTaskAsync(() => ReadProcessStreamAsync(process.StandardError.BaseStream,
+                     line => HandleOutputLine(line, processor, "StdErr"), readToken), token: readToken, noMessage: true);
+
+-                TaskManager.RunTaskAsync(async () => await ctx.Process.WaitForExitAsync(token), token: token, name: "Agent程序启动");
++
+             }
+             return ctx.Process;
+         };
+@@ -360,12 +371,17 @@
+                         {
+                             LoggerHelper.Warning($"结束 Agent 进程失败：{killEx.Message}");
+                         }
+-                        ctx.Process.Dispose();
+-                        ctx.Process = null;
+-                    }
++                        // LinkStart owns the process and checks HasExited before replacing it.
++                    }
++                    // Binding cancellation can leave an unsuccessful handshake at zero.
++                    ctx.Client.SetTimeout(timeOut > 0 ? TimeSpan.FromSeconds(timeOut) : Timeout.InfiniteTimeSpan);
+                 }
+
+                 linkStartSuccess = ctx.Client.LinkStart(method, token);
++                // LinkStart owns cancellation until it returns. A failed connect
++                // aborts its native session and may retry with the same client.
++                if (linkStartSuccess && ctx.Process is { } process && ctx.Client is { } client)
++                    WatchExit(ctx, process, client, processor);
+             }
+             catch (OperationCanceledException)
+             {
+@@ -490,6 +506,76 @@
+         }
+
+         return ctx;
++    }
++
++    private static void WatchExit(AgentContext ctx, Process process, MaaAgentClient client, MaaProcessor processor)
++    {
++        async Task OnExitAsync()
++        {
++            try
++            {
++                // Wait on the OS process handle for this connection, independent of
++                // LinkStart's cancelled Exited subscription and any individual run token.
++                process.WaitForExit();
++                Task? shutdown;
++                lock (ctx.ExitLock)
++                {
++                    if (!IsCurrent()) return;
++                    shutdown = ctx.Disconnecting?.Task;
++                    if (shutdown == null)
++                        Interrupt();
++                }
++
++                if (shutdown != null)
++                {
++                    // The normal peer can exit before LinkStop returns. Only a dead
++                    // peer with no completed handshake at the cleanup deadline needs a wakeup.
++                    try { await shutdown.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
++                    catch (TimeoutException)
++                    {
++                        lock (ctx.ExitLock)
++                            if (IsCurrent() && !shutdown.IsCompleted)
++                                Interrupt();
++                    }
++                    return;
++                }
++                StopReadStreams(ctx);
++                processor.OnAgentUnavailable(ctx);
++            }
++            catch (Exception e)
++            {
++                lock (ctx.ExitLock)
++                    if (IsCurrent())
++                        LoggerHelper.Warning($"Agent exit handling failed: {e.GetType().Name}");
++            }
++        }
++
++        // The process object identifies this launch even if the OS reuses its PID.
++        bool IsCurrent() => ctx.MonitoringExit && ReferenceEquals(ctx.Process, process)
++            && ReferenceEquals(ctx.Client, client);
++
++        void Interrupt()
++        {
++            ctx.MonitoringExit = false;
++            try
++            {
++                // MXU exit watcher semantics with an atomic native timeout.
++                var interrupted = client.SetTimeout(0);
++                LoggerHelper.Warning($"Agent exited unexpectedly, interrupt={interrupted}");
++            }
++            catch (Exception e)
++            {
++                LoggerHelper.Warning($"Agent interrupt failed: {e.GetType().Name}");
++            }
++        }
++
++        lock (ctx.ExitLock)
++        {
++            ctx.Disconnecting = null;
++            ctx.MonitoringExit = true;
++        }
++        _ = Task.Factory.StartNew(OnExitAsync, CancellationToken.None,
++            TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+     }
+
+     private static async Task<AgentContext?> StartPlatformAgentAsync(
+@@ -740,7 +826,7 @@
+         // 只在最后处理一次 tasker
+         if (taskerToDispose != null)
+         {
+-            DisposeMaaTasker(taskerToDispose);
++            allProcessesExited &= DisposeMaaTasker(taskerToDispose);
+         }
+
+         return allProcessesExited;
+@@ -751,16 +837,15 @@
+     /// </summary>
+     public static bool KillSingleAgent(AgentContext ctx, MaaTasker? taskerToDispose = null)
+     {
++        lock (ctx.ExitLock)
++            ctx.Disconnecting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+         var agentClient = ctx.Client;
+         var agentProcess = ctx.Process;
+         var platformSession = ctx.PlatformSession;
+         var processExited = true;
++        var linkStopped = true;
+
+         StopReadStreams(ctx);
+-
+-        ctx.Client = null;
+-        ctx.Process = null;
+-        ctx.PlatformSession = null;
+
+         // 步骤 1: 停止 AgentClient
+         if (agentClient != null)
+@@ -776,20 +861,32 @@
+                 {
+                     try
+                     {
+-                        _ = PlatformAgentFactory.LinkStop?.Invoke(agentClient)
++                        var disconnected = PlatformAgentFactory.LinkStop?.Invoke(agentClient)
+                             ?? agentClient.LinkStop();
+-                        LoggerHelper.Info("AgentClient LinkStop 成功。");
++                        linkStopped = disconnected;
++                        LoggerHelper.Info($"AgentClient LinkStop result={disconnected}");
+                     }
+                     catch (Exception e)
+                     {
++                        linkStopped = false;
+                         LoggerHelper.Warning($"AgentClient LinkStop 失败：{e.Message}");
+                     }
+                 }
+             }
+             catch (Exception e)
+             {
++                linkStopped = false;
+                 LoggerHelper.Warning($"检查 AgentClient LinkStop 状态失败：{e.Message}");
+             }
++        }
++
++        lock (ctx.ExitLock)
++        {
++            ctx.Disconnecting.TrySetResult();
++            ctx.MonitoringExit = false;
++            ctx.Client = null;
++            ctx.Process = null;
++            ctx.PlatformSession = null;
+         }
+
+         // 步骤 2: 终止进程
+@@ -851,8 +948,8 @@
+                         LoggerHelper.Warning($"再次确认 Agent 进程退出状态失败：{ex.Message}");
+                     }
+                 }
+-                try { agentProcess.Dispose(); }
+-                catch (Exception e) { LoggerHelper.Warning($"释放 Agent 进程对象失败：{e.Message}"); }
++                // Binding 5.10 checks Process.HasExited in MaaAgentClient.Dispose.
++                // Closing this shared Process first aborts the Tasker.Releasing chain.
+             }
+         }
+         else
+@@ -874,7 +971,20 @@
+             }
+         }
+
+-        return processExited;
++        try
++        {
++            if (agentClient != null)
++                agentClient.Dispose();
++            else
++                agentProcess?.Dispose();
++            LoggerHelper.Info("Agent client disposed.");
++        }
++        catch (Exception e)
++        {
++            LoggerHelper.Warning($"Agent disposal failed: {e.GetType().Name} at {e.TargetSite?.Name}");
++            return false;
++        }
++        return processExited && linkStopped;
+     }
+
+     /// <summary>
+@@ -978,28 +1088,19 @@
+                || input.StartsWith("../", StringComparison.Ordinal);
+     }
+
+-    private static void DisposeMaaTasker(MaaTasker maaTasker)
+-    {
+-        if (maaTasker.IsRunning && !maaTasker.IsStopping)
+-        {
+-            LoggerHelper.Info("释放前正在停止 MaaTasker。");
+-            try
+-            {
+-                var stopResult = maaTasker.Stop().Wait();
+-                LoggerHelper.Info($"MaaTasker 停止结果：{stopResult}");
+-            }
+-            catch (ObjectDisposedException) { LoggerHelper.Info("停止 MaaTasker 时对象已被释放。"); }
+-            catch (Exception e) { LoggerHelper.Warning($"停止 MaaTasker 失败：{e.Message}"); }
+-        }
+-
+-        LoggerHelper.Info("正在释放 MaaTasker。");
++    private static bool DisposeMaaTasker(MaaTasker maaTasker)
++    {
+         try
+         {
+             maaTasker.Dispose();
+             LoggerHelper.Info("MaaTasker 已成功释放。");
+-        }
+-        catch (ObjectDisposedException) { LoggerHelper.Info("MaaTasker 已提前释放。"); }
+-        catch (Exception e) { LoggerHelper.Warning($"释放 MaaTasker 失败：{e.Message}"); }
++            return true;
++        }
++        catch (Exception e)
++        {
++            LoggerHelper.Warning($"释放 MaaTasker 失败：{e.GetType().Name} at {e.TargetSite?.Name}");
++            return false;
++        }
+     }
+
+     #endregion
+--- a/MFAAvalonia/ViewModels/Pages/ScreenshotViewModel.cs
++++ b/MFAAvalonia/ViewModels/Pages/ScreenshotViewModel.cs
+@@ -33,7 +33,7 @@
+             var vm = Instances.InstanceTabBarViewModel.ActiveTab?.TaskQueueViewModel;
+             if (vm == null) return;
+
+-            if (vm.Processor.MaaTasker is not { IsInitialized: true })
++            if (!vm.Processor.IsMainTaskerInitialized())
+             {
+                 ToastHelper.Info(LangKeys.Tip.ToLocalization(), LangKeys.ConnectingTo.ToLocalizationFormatted(true, vm.CurrentController == MaaControllerTypes.Adb ? "Emulator" : "Window"));
+                 vm.Processor.TaskQueue.Enqueue(new MFATask
+--- a/MFAAvalonia/ViewModels/UsersControls/Settings/PerformanceUserControlModel.cs
++++ b/MFAAvalonia/ViewModels/UsersControls/Settings/PerformanceUserControlModel.cs
+@@ -202,15 +202,19 @@
+             {
+                 if (_gpuInitCompleted && Instances.IsResolved<RootViewModel>())
+                 {
+-                    ChangeGpuOption(MaaProcessorManager.Instance.Current.MaaTasker?.Resource, value);
+-                    MaaProcessorManager.Instance.Current.SetTasker();
++                    var owner = MaaProcessorManager.Instance.Current;
++                    using (owner.UseHandles())
++                        ChangeGpuOption(owner.MaaTasker?.Resource, value);
++                    owner.SetTasker();
+                 }
+             });
+             return;
+         }
+
+-        ChangeGpuOption(MaaProcessorManager.Instance.Current.MaaTasker?.Resource, value);
+-        MaaProcessorManager.Instance.Current.SetTasker();
++        var owner = MaaProcessorManager.Instance.Current;
++        using (owner.UseHandles())
++            ChangeGpuOption(owner.MaaTasker?.Resource, value);
++        owner.SetTasker();
+     }
+
+     public void ChangeGpuOption(MaaResource? resource, GpuDeviceOption? option)
+--- a/MFAAvalonia/Views/UserControls/Settings/AboutUserControl.axaml.cs
++++ b/MFAAvalonia/Views/UserControls/Settings/AboutUserControl.axaml.cs
+@@ -55,7 +55,7 @@
+         {
+             try
+             {
+-                processor.SetTasker();
++                processor.SetTasker(requireAllStopped: true);
+             }
+             catch (Exception ex)
+             {
