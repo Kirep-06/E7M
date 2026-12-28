@@ -1,6 +1,6 @@
 {
     "configs": {
-        "name": "网络弹窗拦截大厅三个入口",
+        "name": "网络弹窗拦截大厅六个入口",
         "controller": "ADB",
         "resource": "Default",
         "imageRoot": "Scene"
@@ -9,9 +9,9 @@
         {
             "image": "Home.png",
             "hits": [
-                "InHomeEpisode",
                 "InHome",
                 "InSceneClear",
+                "InBusinessInputClear",
                 {
                     "node": "__ScenePrivateOpenEpisodeSource",
                     "box": [
@@ -38,13 +38,39 @@
                         72,
                         26
                     ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        36,
+                        179,
+                        39,
+                        23
+                    ]
                 }
             ]
         },
         {
             "image": "Retry.png",
             "hits": [
-                "InHomeEpisode",
                 "InNetworkPrompt",
                 "__ScenePrivateNetworkVisible",
                 "InStartupOverlay",
@@ -54,7 +80,6 @@
         {
             "image": "ReturnTitle.png",
             "hits": [
-                "InHomeEpisode",
                 "InNetworkPrompt",
                 "__ScenePrivateNetworkVisible",
                 "InStartupOverlay",
