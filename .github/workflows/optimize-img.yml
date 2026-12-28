@@ -1,17 +1,8 @@
 name: optimize-img
 
 on:
-  push:
-    branches: [dev]
-    paths: ["assets/resource/image/**/*.png"]
   schedule:
     - cron: "15 23 * * *" # 北京时间次日 07:15
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "仅检查，不创建或更新 PR"
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -24,7 +15,7 @@ jobs:
   inspect:
     if: >-
       github.repository == 'Kirep-06/E7M' &&
-      (github.ref == 'refs/heads/main' || (github.event_name == 'push' && github.ref == 'refs/heads/dev'))
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -38,6 +29,6 @@ jobs:
         with:
           task: images
           title: "perf: 无损压缩识别模板 PNG"
-          dry-run: ${{ inputs.dry_run || false }}
+          dry-run: "false"
           client-id: ${{ vars.E7M_BOT_APP_CLIENT_ID }}
           private-key: ${{ secrets.E7M_BOT_APP_PRIVATE_KEY }}
