@@ -8,6 +8,13 @@ from pathlib import Path
 ALL = {"resource", "test", "go", "lint", "windows", "android"}
 LANGUAGES = {"c-cpp", "go", "python"}
 BUILD = {"windows", "android"}
+FORMAT_CONFIG = {".markdownlint.json", ".markdownlintignore", ".prettierignore", ".prettierrc.mjs"}
+# Git diff -I ignores a change only when every removed and added line matches.
+LINGUIST_ONLY = (
+    r"^[[:blank:]]*(#.*|[a-zA-Z0-9_./*-]+"
+    r"([[:blank:]]+([-!]?)linguist-(detectable|generated|vendored|documentation|language)"
+    r"(=[^[:space:]]+)?)+[[:blank:]]*)?$"
+)
 WORKFLOWS = {
     "check": {"resource"},
     "test": {"test"},
@@ -50,7 +57,7 @@ def checks(path, push):
         return {"resource", "test"} | (BUILD if push or not data else set())
     if path.startswith("docs/img/"):
         return {"windows"}
-    if path.endswith(".md") or path.startswith(("docs/", ".agents/", ".vscode/")):
+    if path in FORMAT_CONFIG or path.endswith(".md") or path.startswith(("docs/", ".agents/", ".vscode/")):
         return set()
     if path.startswith("tests/"):
         return {"test"}
@@ -123,6 +130,24 @@ def main():
     else:
         names = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", "-z", diff])
     paths = [os.fsdecode(name) for name in names.split(b"\0") if name]
+    if ".gitattributes" in paths and not release and (pr or not event.get("created")):
+        result = subprocess.run(
+            [
+                "git",
+                "diff",
+                "--quiet",
+                "--no-ext-diff",
+                "--no-textconv",
+                "-I",
+                LINGUIST_ONLY,
+                diff,
+                "--",
+                ".gitattributes",
+            ],
+            check=False,
+        )
+        if result.returncode == 0:
+            paths.remove(".gitattributes")
     jobs, languages = select(paths, push=not pr, release=release)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print("jobs=" + json.dumps(jobs), file=output)
