@@ -20,8 +20,9 @@ def prepare(root: Path) -> None:
         if head != revision:
             raise ValueError(f"Expected MFAAvalonia v2.16.6 ({revision}), got {head}")
 
-    patch = Path(__file__).resolve().parent / "patches/mfa-hourly-timer.patch"
-    subprocess.run(["git", "apply", "--no-index", str(patch)], cwd=root, check=True)
+    patches = Path(__file__).resolve().parent / "patches"
+    for name in ("mfa-hourly-timer.patch", "mfa-history-logs.patch"):
+        subprocess.run(["git", "apply", "--no-index", str(patches / name)], cwd=root, check=True)
 
     # Match Android's server selector without renaming other resource settings.
     localization = root / "MFAAvalonia/Assets/Localization"
