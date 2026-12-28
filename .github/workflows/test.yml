@@ -4,6 +4,13 @@ name: test
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      coverage:
+        type: string
+        default: all
+      proofs:
+        type: string
+        default: "{}"
 
 permissions:
   contents: read
@@ -158,7 +165,7 @@ jobs:
           GOARCH: amd64
         run: |
           mkdir -p "${{ github.workspace }}/install/agent"
-          go build -trimpath -o "${{ github.workspace }}/install/agent/go-service" .
+          go build -buildvcs=false -trimpath -o "${{ github.workspace }}/install/agent/go-service" .
 
       - name: Upload Go agent
         uses: actions/upload-artifact@v6
@@ -173,16 +180,22 @@ jobs:
         uses: ./.github/actions/model
         timeout-minutes: 6
 
-      - name: Plan complete test matrix
+      - name: Plan test matrix
+        env:
+          COVERAGE: ${{ inputs.coverage || 'all' }}
         id: plan
         shell: python
         run: |
           import json
           import os
 
+          coverage = os.environ["COVERAGE"]
+          if coverage not in ("all", "flow", "nodes"):
+              raise SystemExit("Invalid test selection")
           shards = [
               {"suite": suite, "index": index, "total": total}
               for suite, total in (("flow", 12), ("nodes", 3))
+              if coverage in ("all", suite)
               for index in range(total)
           ]
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
@@ -259,11 +272,24 @@ jobs:
         uses: astral-sh/setup-uv@v10.3.0
 
       - name: Run offline task flows
+        id: flow
         if: matrix.suite == 'flow'
         timeout-minutes: 45
         env:
           MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
-        run: uv run --no-project --python 3.14 --with "maafw==${MAAFW_VERSION#v}" --with "pillow>=11,<13" --with json5 python -B tests/flow/run.py --ci-shard ${{ matrix.index }} ${{ matrix.total }}
+          EXPECTED_FLOW: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(inputs.proofs || '{}')[format('{0}', matrix.index)] || '' }}
+        run: uv run --no-project --python 3.14 --with "maafw==${MAAFW_VERSION#v}" --with "pillow>=11,<13" --with json5 python -B .github/scripts/ci_flow.py ${{ matrix.index }} ${{ matrix.total }}
+
+      - name: Record successful flow
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev' && steps.flow.outputs.fingerprint != ''
+        uses: actions/upload-artifact@v6
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          name: flow-v1-${{ matrix.index }}-${{ github.sha }}-${{ steps.flow.outputs.fingerprint }}
+          path: ${{ runner.temp }}/flow-proof.txt
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Upload logs
         if: failure()

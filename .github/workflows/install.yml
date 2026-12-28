@@ -30,7 +30,7 @@ jobs:
           sparse-checkout: |
             /*
             !/tests/E7MTestset/
-            ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && '/tests/E7MTestset/' || '' }}
+            ${{ (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')) && '/tests/E7MTestset/' || '' }}
 
       - name: Start resource monitor
         continue-on-error: true
@@ -177,16 +177,16 @@ jobs:
 
       # PR 和分支推送由 test.yml 独立验证。保留发版和手动构建的 Windows 测试。
       - uses: pnpm/action-setup@v6
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')
 
       - uses: actions/setup-node@v6
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')
         with:
           node-version: 22
           cache: "pnpm"
 
       - name: Run node recognition tests
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')
         run: |
           pnpm install --frozen-lockfile
           pnpm test
