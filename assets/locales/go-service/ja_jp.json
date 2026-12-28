@@ -46,7 +46,7 @@
     "userlog.feedback": "起動タスクの設定に誤りがあります。リソースパックに不足がないか確認してください。解決しない場合は、バージョン、実行環境、再現手順、発生時刻を添えて E7M にご報告ください。",
     "userlog.forge": "鍛冶屋の画面を開きました",
     "userlog.goldBalance": "ゴールド残高 %s",
-    "userlog.goldSpent": "確認済みのゴールド消費量 %s",
+    "userlog.goldSpent": "ゴールド消費量（店頭価格で集計）%s",
     "userlog.home": "ロビーに戻りました",
     "userlog.items": "獲得アイテム",
     "userlog.launchFailed": "起動に失敗しました。ロビーへの移動を確認できませんでした。",

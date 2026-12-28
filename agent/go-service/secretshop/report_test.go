@@ -20,8 +20,8 @@ func TestShopPayments(t *testing.T) {
 	var r report
 	for _, index := range []int{0, 0, 1} {
 		p := products[index]
-		action(&r, p.buy)
 		r.price = p.price
+		action(&r, p.buy)
 		action(&r, p.pay)
 		if len(action(&r, "__SecretShopPurchased")) != 1 || action(&r, "__SecretShopPurchased") != nil {
 			t.Fatal("receipt did not consume one payment")
@@ -199,7 +199,7 @@ func TestUnconfirmedExit(t *testing.T) {
 }
 
 func TestPriceEvidence(t *testing.T) {
-	for _, name := range []string{"__SecretShopOpenRefresh", "__SecretShopBookPay", "__SecretShopMedalPay", "__SecretShopPointsPay"} {
+	for _, name := range []string{"__SecretShopOpenRefresh", "__SecretShopBookBuy", "__SecretShopMedalBuy", "__SecretShopPointsBuy"} {
 		q := priceFor(name)
 		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "assets", "resource", "image", "SecretShop", q.file))
 		if err != nil || fmt.Sprintf("%x", sha256.Sum256(raw)) != q.hash {
@@ -216,14 +216,38 @@ func TestPriceEvidence(t *testing.T) {
 	}
 }
 
+func TestShelfPriceHit(t *testing.T) {
+	for _, p := range products {
+		q := priceFor(p.buy)
+		if q == nil || priceFor(p.pay) != nil {
+			t.Fatalf("%s: expected the shelf as the only quote source", p.key)
+		}
+		hit := maa.TemplateMatchResult{Box: maa.Rect{1122, 603, 112, 30}, Score: 0.9998}
+		if !q.verifiedHit(hit) {
+			t.Fatalf("%s: missing shelf price", p.key)
+		}
+		hit.Score = 0.975
+		if q.verifiedHit(hit) {
+			t.Fatalf("%s: low score accepted", p.key)
+		}
+		hit = maa.TemplateMatchResult{Box: maa.Rect{647, 495, 82, 29}, Score: 1}
+		if q.verifiedHit(hit) {
+			t.Fatalf("%s: payment box used as shelf price", p.key)
+		}
+	}
+}
+
 func TestPriceHit(t *testing.T) {
 	best := &maa.RecognitionResult{}
 	price := &maa.RecognitionDetail{Results: &maa.RecognitionResults{Best: best}}
-	for _, name := range []string{"__SecretShopBookPay", "__SecretShopOpenRefresh"} {
+	for _, name := range []string{"__SecretShopBookBuy", "__SecretShopOpenRefresh"} {
 		q := priceFor(name)
 		group := &maa.RecognitionDetail{Name: q.node, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{price, nil}}
 		root := &maa.RecognitionDetail{Name: name, Hit: true, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{group}}
-		if q == &refresh {
+		if q != &refresh {
+			group.CombinedResult = append(group.CombinedResult, nil, nil, nil)
+			root.CombinedResult = append(root.CombinedResult, &maa.RecognitionDetail{Name: "InBusinessInputClear"})
+		} else {
 			if q.priceHit(root, name) != nil {
 				t.Fatal("refresh without bottom layout")
 			}
@@ -246,14 +270,17 @@ func TestPriceHit(t *testing.T) {
 }
 
 func TestPriceNode(t *testing.T) {
-	for _, q := range []*quote{&refresh, priceFor("__SecretShopBookPay")} {
+	for _, q := range []*quote{&refresh, priceFor("__SecretShopBookBuy")} {
 		p := maa.TemplateMatchParam{Template: []string{"SecretShop/" + q.file}, Method: maa.TemplateMatchMethodCCOEFF_NORMED}
 		wrong := maa.TemplateMatchMethodSQDIFF_NORMED_Inverted
 		if q == &refresh {
 			p.Method, wrong = wrong, p.Method
 		}
 		valid := func() bool {
-			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("other"))})
+			if q == &refresh {
+				return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("other"))})
+			}
+			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("icon"), maa.Ref("available"), maa.Ref("target"), maa.Ref("shelf"))})
 		}
 		if !valid() {
 			t.Fatalf("%s: expected original configuration", q.node)
