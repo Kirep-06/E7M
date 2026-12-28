@@ -9,3 +9,9 @@
 
 # Treat all json as jsonc
 **/*.json linguist-language=jsonc
+
+# Include project sources in GitHub language statistics.
+agent/go-service/**/*.go linguist-detectable
+agent/cpp-algo/source/**/*.cpp linguist-detectable
+agent/cpp-algo/source/**/*.h linguist-language=C++ linguist-detectable
+tools/**/*.py linguist-detectable
