@@ -83,11 +83,11 @@ CodeQL 按改动语言生成报告。修改分流入口或 CodeQL 工作流、�
 
 ## 自动巡检
 
-当 `main` 包含这些工作流并设为默认分支后，GitHub 每天北京时间 07:15（UTC 前一天 23:15）从 `main` 调度以下三项，分别检出 `dev`。在 Actions 选择对应工作流，从 `main` 手动运行时默认只检查。取消 `dry_run` 后才会创建或更新 PR。定时运行和模板推送触发的优化会自动提出 PR。
+当 `main` 包含这些工作流并设为默认分支后，GitHub 每天北京时间 07:15（UTC 前一天 23:15）从 `main` 调度以下三项，分别检出 `dev`。定时巡检发现可提交的变更时会自动提出 PR。只有 `sync_maautils` 和 `sync_schema_files` 支持从 `main` 手动运行，默认只检查，取消 `dry_run` 后才会创建或更新 PR。
 
 | 工作流 | 巡检范围 |
 | --- | --- |
-| [optimize-img](../../../.github/workflows/optimize-img.yml) | 仅处理 `assets/resource/image/` 下的 PNG，推送模板到 `dev` 时也会触发。使用 oxipng 压缩，尺寸与 RGBA 像素一致且文件变小时才保留结果。 |
+| [optimize-img](../../../.github/workflows/optimize-img.yml) | 仅按每日计划处理 `assets/resource/image/` 下的 PNG。使用 oxipng 压缩，尺寸与 RGBA 像素一致且文件变小时才保留结果。 |
 | [sync_maautils](../../../.github/workflows/sync_maautils.yml) | 核对 Windows 与 Android 构建中锁定的 MaaFramework 版本，按该版本的 `source/MaaUtils` 对齐子模块。模型和 Android 宿主由人工升级。 |
 | [sync_schema_files](../../../.github/workflows/sync_schema_files.yml) | 按同一锁定版本检查 interface、interface_config、interface_import 和 pipeline 四份通用 Schema。只更新与[上次上游基线](../../../tools/schema/maafw-revision.txt)一致的文件。有额外改动时停止并提示人工复核，保留自定义 Schema 和组件。 |
 
