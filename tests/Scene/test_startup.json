@@ -385,6 +385,7 @@
                     ]
                 },
                 "__ScenePrivateHomeHero",
+                "InHomeEpisode",
                 "OpenGameWaitingSource",
                 "OpenGameBlockedSource",
                 "InDateChangeClear"
@@ -504,6 +505,7 @@
                         48
                     ]
                 },
+                "InHomeEpisode",
                 "OpenGameWaitingSource",
                 "OpenGameBlockedSource",
                 "InDateChangeClear"

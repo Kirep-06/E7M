@@ -1,0 +1,65 @@
+{
+    "configs": {
+        "name": "网络弹窗拦截大厅三个入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Home.png",
+            "hits": [
+                "InHomeEpisode",
+                "InHome",
+                "InSceneClear",
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                {
+                    "node": "__ExploreOpenBattleSource",
+                    "box": [
+                        1186,
+                        311,
+                        50,
+                        25
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateArenaOpenSource",
+                    "box": [
+                        1163,
+                        376,
+                        72,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Retry.png",
+            "hits": [
+                "InHomeEpisode",
+                "InNetworkPrompt",
+                "__ScenePrivateNetworkVisible",
+                "InStartupOverlay",
+                "InSceneOverlay"
+            ]
+        },
+        {
+            "image": "ReturnTitle.png",
+            "hits": [
+                "InHomeEpisode",
+                "InNetworkPrompt",
+                "__ScenePrivateNetworkVisible",
+                "InStartupOverlay",
+                "InSceneOverlay"
+            ]
+        }
+    ]
+}
