@@ -2142,8 +2142,8 @@ test("回厅按当前层识别返回，未知层排最后，ADB 箭头和桌面 
     for (const layer of [common, adb]) checkRoundSource(layer[key], key + "Source");
     assert.deepEqual(common[key + "Source"].all_of, clear);
     assert.deepEqual(adb[key + "Source"].all_of, ["__ScenePrivateBackButton", ...clear]);
-    assert.equal(common[key].post_delay, 3000);
-    assert.equal(adb[key].post_delay ?? common[key].post_delay, 3000);
+    assert.equal(common[key].post_delay, 1000);
+    assert.equal(adb[key].post_delay ?? common[key].post_delay, 1000);
     checkSceneInput(common[key], "escape", [homeSuccess]);
     checkSceneInput(adb[key], "back", [homeSuccess]);
     assert.equal(common.__ScenePrivateExitPage.recognition, "Or");
