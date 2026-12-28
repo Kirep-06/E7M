@@ -98,7 +98,7 @@ class ScreenController(CustomController):
             self.last_input = now
             self.index += 1
             self.reads = 0
-            return True
+            return not step.get("driverError", False)
 
     def click(self, x, y):
         return self._input("click", x, y)

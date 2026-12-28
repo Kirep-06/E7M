@@ -437,6 +437,7 @@ export const modules = {
             "EpisodeSetAuto",
             "__EpisodeDateEnter",
             "__EpisodeResumeSeek",
+            "__EpisodeRecheckStart",
             // 严格连续两帧，受遮挡回到战斗等待重新采样，禁止 JumpBack。
             "EpisodeVictoryCandidate",
             "EpisodeGoldCandidate",
@@ -468,18 +469,17 @@ export const modules = {
             },
             start: {
                 nodes: ["__EpisodeAwaitStart"],
-                beforeDate: "__EpisodeSubmitExpired",
                 beforePopup: [
                     "EpisodeDefeatStop",
                     "__EpisodeCheckVictory",
                     "__EpisodeInCombat",
+                    "__EpisodeSubmitExpired",
                     "[JumpBack]SceneSkipTutorial",
                 ],
                 date: "__EpisodeDateSubmitted",
             },
             receipt: {
                 nodes: ["__EpisodeAwaitReceipt"],
-                beforeDate: "__EpisodeSubmitExpired",
                 popup: false,
                 date: "__EpisodeDateSubmitted",
             },
@@ -567,20 +567,21 @@ export const modules = {
                     "__SecretShopFresh",
                     "__SecretShopBottomReady",
                 ],
+                beforeDate: "[Anchor]SecretShopAfterDate",
             },
             purchase: {
                 nodes: [
                     "__SecretShopBookBuy",
                     "__SecretShopMedalBuy",
                     "__SecretShopPointsBuy",
+                    "__SecretShopBookPay",
+                    "__SecretShopMedalPay",
+                    "__SecretShopPointsPay",
                 ],
                 date: "__SecretShopDateExitPurchase",
             },
             submitted: {
                 nodes: [
-                    "__SecretShopBookPay",
-                    "__SecretShopMedalPay",
-                    "__SecretShopPointsPay",
                     "__SecretShopOpenRefresh",
                     "__SecretShopConfirmRefresh",
                 ],

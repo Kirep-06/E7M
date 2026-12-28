@@ -160,7 +160,7 @@ func (s *progress) verifyRow(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa
 	if direction != 0 {
 		return box, s.slide(last, direction)
 	}
-	*s = progress{Kind: a.CurrentTaskName, Before: before, Completed: s.Completed}
+	*s = progress{Kind: a.CurrentTaskName, Before: before, Completed: s.Completed, Submission: s.Submission}
 	return box, true
 }
 
@@ -229,6 +229,18 @@ func (s progress) resetView() progress {
 	return s
 }
 
+// Recovery changes the screen, not the completed count or the framework's
+// per-button hit counts. Only a confirmed advance starts a new hit budget.
+func (s progress) resumeSeek() progress {
+	if s.Kind == "" {
+		return s.resetView()
+	}
+	s.Kind, s.LastRow = "", ""
+	s.Before = receipts{}
+	s.Submission = submission{Resumed: true, RetryAt: s.Submission.RetryAt}
+	return s.resetView()
+}
+
 type resetView struct{}
 
 var _ maa.CustomActionRunner = &resetView{}
@@ -242,13 +254,12 @@ func (*resetView) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	if err != nil || json.Unmarshal([]byte(data), &n) != nil {
 		return false
 	}
-	if arg.CurrentTaskName == "__EpisodeResetAfterRecovery" {
-		// 已从标题或公共修复回厅。中断关既不算胜利，也不能沿用其提交状态。
-		n.Attach.Kind, n.Attach.LastRow = "", ""
-		n.Attach.Submission = submission{}
-		n.Attach.Before = receipts{}
+	if arg.CurrentTaskName == "__EpisodeResetAfterRecovery" || arg.CurrentTaskName == "__EpisodeResumeSeek" {
+		n.Attach = n.Attach.resumeSeek()
+	} else {
+		n.Attach = n.Attach.resetView()
 	}
-	if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": n.Attach.resetView()}}); err != nil {
+	if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": n.Attach}}); err != nil {
 		log.Error().Err(err).Msg("恢复后清除选关画面失败")
 		return false
 	}

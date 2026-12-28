@@ -7,7 +7,7 @@ import (
 )
 
 func preparedFrame() submitFrame {
-	return submitFrame{source: "__EpisodeStartReady", energy: "8/1707", box: maa.Rect{1094, 640, 123, 30}}
+	return submitFrame{source: "__EpisodeStartReady", box: maa.Rect{1094, 640, 123, 30}}
 }
 
 func TestSubmitLimits(t *testing.T) {
@@ -57,15 +57,12 @@ func TestSubmitRequiresStableTarget(t *testing.T) {
 	s, _ := (submission{}).confirm(startNode, f, f, 1)
 	s.observeDispatch(1, 100)
 	for _, change := range []func(*submitFrame){
-		func(v *submitFrame) { v.energy = "8/1699" },
-		func(v *submitFrame) { v.energy = "9/1707" },
 		func(v *submitFrame) { v.source = "__EpisodeAcceptWarningReady" },
-		func(v *submitFrame) { v.energy = "" },
 	} {
 		value := f
 		change(&value)
 		if s.matches(startNode, value) {
-			t.Fatal("余额、费用或操作不符", value)
+			t.Fatal("操作不符", value)
 		}
 	}
 	moved := f
@@ -108,7 +105,6 @@ func TestSubmitPositionDoesNotReplaceAction(t *testing.T) {
 				func(v *submitFrame) { v.box[3]-- },
 				func(v *submitFrame) { v.box = maa.Rect{} },
 				func(v *submitFrame) { v.source = "other" },
-				func(v *submitFrame) { v.energy = "8/1699" },
 			} {
 				bad := last
 				change(&bad)
@@ -125,7 +121,6 @@ func TestSubmitPositionDoesNotReplaceAction(t *testing.T) {
 
 func TestWarningRequiresDispatch(t *testing.T) {
 	f := preparedFrame()
-	f.energy = "8/481"
 	s, _ := (submission{}).confirm(startNode, f, f, 100)
 	if s.observeDispatch(0, 200) || s.eligible("EpisodeAcceptWarning", 0, 300) {
 		t.Fatal("不能在开战请求之前代确认")
@@ -136,18 +131,16 @@ func TestWarningRequiresDispatch(t *testing.T) {
 		for _, change := range []func(*submitFrame){
 			func(v *submitFrame) { v.source = "__EpisodeStartReady" },
 			func(v *submitFrame) { v.source = "" },
-			func(v *submitFrame) { v.energy = "" },
-			func(v *submitFrame) { v.energy = "8/473" },
 		} {
 			wrong := f
 			change(&wrong)
 			if n, ok := s.confirm(node, wrong, wrong, 500); ok || n != s {
-				t.Fatal("不可代按其他提示或忽略潜在扣费", node, wrong)
+				t.Fatal("不可代按其他提示", node, wrong)
 			}
 		}
 		next, ok := s.confirm(node, f, f, 500)
-		if !ok || next.Energy != s.Energy {
-			t.Fatal("同次开战应保留原体力读数")
+		if !ok || next.Node != node {
+			t.Fatal("应进入当前战前提示")
 		}
 		s = next
 		s.observeDispatch(1, 600)
@@ -206,5 +199,27 @@ func TestLateProgressBlocksOldInput(t *testing.T) {
 	s.observeProgress("__EpisodeProgressVisible")
 	if s.eligible(startNode, 1, 5100) || s.eligible("EpisodeConfirmMissingHero", 0, 5100) || s.observeDispatch(1, deadline) {
 		t.Fatal("复拍已见进展后回原屏不能重发")
+	}
+}
+
+func TestResumeKeepsBattleBudget(t *testing.T) {
+	p := progress{Kind: fightStage, Completed: 7, Slides: 4, Submission: submission{Node: startNode, RetryAt: 3100, Deadline: 20100}}
+	p = p.resumeSeek().resumeSeek()
+	s := p.Submission
+	if p.Kind != "" || p.Completed != 7 || p.Slides != 4 || p.canFinish(receipts{Wins: 1}) {
+		t.Fatal("恢复只重新寻关，不记通关或补回次数")
+	}
+	if s.eligible(startNode, 1, 3099) || !s.eligible(startNode, 2, 3100) || s.eligible(startNode, 3, 50000) {
+		t.Fatal("重入须继承开战按钮次数和补点间隔")
+	}
+	f := preparedFrame()
+	s, ok := s.confirm(startNode, f, f, 4000)
+	if !ok || !s.observeDispatch(3, 4100) || s.eligible(startNode, 3, 8000) {
+		t.Fatal("末击仍观察结果，不能第四击")
+	}
+	for _, name := range []string{"EpisodeConfirmMissingHero", "EpisodeConfirmEquipment", "EpisodeAcceptWarning"} {
+		if !s.eligible(name, 1, 7200) || s.eligible(name, 3, 7200) {
+			t.Fatal("提示使用各自剩余次数", name)
+		}
 	}
 }

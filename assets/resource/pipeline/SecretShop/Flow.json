@@ -32,7 +32,8 @@
             ]
         },
         "anchor": {
-            "SecretShopTopRed": "__SecretShopStopRed"
+            "SecretShopTopRed": "__SecretShopStopRed",
+            "SecretShopAfterDate": ""
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -104,6 +105,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "[Anchor]SecretShopAfterDate",
             "__SecretShopDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
@@ -133,6 +135,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "[Anchor]SecretShopAfterDate",
             "__SecretShopDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
@@ -305,6 +308,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "[Anchor]SecretShopAfterDate",
             "__SecretShopDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
@@ -356,7 +360,7 @@
         "rate_limit": 0
     },
     "__SecretShopRefresh": {
-        "desc": "预留一次刷新机会。仅在开窗前日切时可复用，开窗后未决不再重开。",
+        "desc": "预留一次刷新。确认前日切可复用本次机会，确认后不返还已用次数。",
         "max_hit": 0,
         "recognition": "And",
         "all_of": [
@@ -473,7 +477,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopUnconfirmedDate",
+            "__SecretShopDateExitPurchase",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
@@ -520,7 +524,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopUnconfirmedDate",
+            "__SecretShopDateExitPurchase",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
@@ -567,7 +571,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopUnconfirmedDate",
+            "__SecretShopDateExitPurchase",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
@@ -648,7 +652,7 @@
         ]
     },
     "__SecretShopDateExitPurchase": {
-        "desc": "选货后日切，回厅停止，不从原货架重新打开购买窗。",
+        "desc": "选货或付款时发生日切，回厅后结束当前商品回跳，由货架层重新进店。",
         "recognition": "And",
         "all_of": [
             "InDateChange",
@@ -662,11 +666,11 @@
                 "SceneWaitDateHome"
             ]
         },
+        "anchor": {
+            "SecretShopAfterDate": "SecretShop"
+        },
         "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "FailedNode"
-        ]
+        "rate_limit": 0
     },
     "__SecretShopOpenRefresh": {
         "recognition": "Custom",
@@ -694,7 +698,7 @@
         ]
     },
     "__SecretShopUnconfirmedDate": {
-        "desc": "付款、刷新或翻底尚未确认时遇到日切，回厅停止，不重发原操作。",
+        "desc": "刷新或翻页时日切，回厅后重新进店，从顶部扫描。",
         "recognition": "And",
         "all_of": [
             "InDateChange",
@@ -711,7 +715,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "FailedNode"
+            "SecretShop"
         ]
     }
 }

@@ -296,7 +296,7 @@ function verifiedSubmit(node, name) {
     assert.equal(node.on_error, undefined, name);
 }
 
-function checkRepeat(node, name, wait, source = name, box = 0, after, peer) {
+function checkRepeat(node, name, wait, source = name, box = 0, after, peer, resume) {
     const found = Array.isArray(wait);
     assert.equal(node.action, "Custom", name);
     assert.equal(node.custom_action, found ? "RepeatUntilFoundAction" : "RepeatUntilNotFoundAction", name);
@@ -306,6 +306,7 @@ function checkRepeat(node, name, wait, source = name, box = 0, after, peer) {
     const policy = source === null ? {repeat_count: 1} : {retry_node: source};
     if (after !== undefined) policy.input_after = after;
     if (peer !== undefined) policy.input_peer = peer;
+    if (resume !== undefined) policy.input_resume = resume;
     assert.deepEqual(node.custom_action_param, {action: "Click", ...result, ...policy, ...riskParam(name)}, name);
 }
 
@@ -526,13 +527,13 @@ test("每日召唤只提交免费单抽，点击报错仍只等结果，动画�
     }
 });
 
-test("体力付款前先核余额且不重置滑动次数，付款后只等对应奖励或售罄，日切回厅失败", () => {
+test("体力付款前先核余额且不重置滑动次数，付款后只等对应奖励或售罄，日切回厅重扫", () => {
     const flow = resource("ShopEnergy/Flow");
     const search = resource("ShopEnergy/Search");
     const prefix = businessWait(modules.ShopEnergy.date);
     const date = flow[modules.ShopEnergy.date];
     assert.deepEqual(date.custom_action_param.sub, ["SceneWaitDateHome"]);
-    assert.deepEqual(date.next, ["[Anchor]ShopEnergySubmitted", "ShopEnergy"]);
+    assert.deepEqual(date.next, ["ShopEnergy"]);
     assert.equal(date.on_error, undefined);
     for (const kind of ["Friendship", "Conquest"]) {
         const base = "__ShopEnergy" + kind;
@@ -564,7 +565,7 @@ test("体力付款前先核余额且不重置滑动次数，付款后只等对�
             const name = "__ShopEnergyBuy" + suffix;
             verifiedSubmit(flow[name], name);
             assert.equal(flow[name].max_hit, undefined);
-            assert.deepEqual(flow[name].anchor, {ShopEnergySubmitted: "FailedNode"});
+            assert.equal(flow[name].anchor?.ShopEnergySubmitted, undefined);
             assert.deepEqual(flow[name].next, [...prefix, ...results]);
         }
     }
@@ -847,7 +848,7 @@ test("新动作、旧回跳冲突、重复候选和错误的购买出口均须�
             }),
         /冲突/,
     );
-    for (const [name, stage] of [["__SecretShopBookBuy", "purchase"], ["__SecretShopBookPay", "submitted"]]) {
+    for (const [name, stage] of [["__SecretShopBookBuy", "purchase"], ["__SecretShopBookPay", "purchase"], ["__SecretShopConfirmRefresh", "submitted"]]) {
         const altered = structuredClone(original);
         const next = altered[name].next;
         assert.ok(shop.stages[stage]?.date, stage);
@@ -1146,7 +1147,7 @@ test("竞技场购旗多选默认只用友情点，天空石须显式选中且�
     assert.equal(option.ArenaSkyLimit.inputs[0].default, "0");
 });
 
-test("竞技场双入口同窗按需补点，未决的日切和中断先停止，已决按原模式恢复", () => {
+test("竞技场双入口同窗按需补点，日切及中断按原模式恢复，保留用户配置额度", () => {
     const rule = modules.Arena;
     const flow = readPipeline("Arena");
     const tasks = Object.entries(rule.entries).map(
@@ -1177,8 +1178,8 @@ test("竞技场双入口同窗按需补点，未决的日切和中断先停止�
         const node = "__Arena" + name;
         const submit = flow[node];
         verifiedSubmit(submit, node);
-        assert.equal(submit.anchor.ArenaPending, "FailedNode");
-        if (name.startsWith("Buy")) assert.equal(submit.anchor.ArenaFlagsPending, "FailedNode");
+        assert.equal(submit.anchor?.ArenaPending, undefined);
+        if (name.startsWith("Buy")) assert.equal(submit.anchor?.ArenaFlagsPending, undefined);
         const checks = flow[node + "Source"].all_of;
         assert.ok(checks.includes("InBusinessInputClear") && checks.includes("__ArenaNotInterrupted"));
         assert.deepEqual(submit.next.slice(0, prefix.length), prefix);
@@ -1198,28 +1199,28 @@ test("竞技场双入口同窗按需补点，未决的日切和中断先停止�
         assert.equal(flow[key].anchor.ArenaMissingHeroConfirm, "__ArenaMissingHeroConfirm");
         assert.equal(flow[key].anchor.ArenaEquipConfirm, "__ArenaEquipConfirm");
     }
-    const recovery = ["[Anchor]ArenaPending", "__ArenaRecover", "FailedNode"];
+    const recovery = ["__ArenaRecover", "FailedNode"];
     for (const key of [
         "NpcPick", "NpcChallenge", "First", "Second", "Third", "CheckFirst", "CheckSecond", "CheckThird",
         "DisableQuick", "SelectSky", "Refresh",
     ]) {
         const node = flow["__Arena" + key];
-        assert.equal(node.anchor.ArenaPending, "FailedNode", key);
+        assert.equal(node.anchor?.ArenaPending, undefined, key);
         assert.deepEqual(node.next.slice(0, prefix.length), prefix, key);
     }
     for (const key of ["__ArenaCancelFlags", "__ArenaCancelRefresh"]) {
-        assert.equal(flow[key].anchor.ArenaPending, "");
+        assert.equal(flow[key].anchor?.ArenaPending, undefined);
         assert.equal(flow[key].anchor.ArenaExit, "__ArenaFinish");
     }
     assert.deepEqual(flow.__ArenaCheckRecovery.next, [...prefix, ...recovery]);
     assert.deepEqual(flow[rule.interrupt].next, recovery);
-    assert.deepEqual(flow[rule.date].next, ["[Anchor]ArenaPending", "[Anchor]ArenaResume"]);
+    assert.deepEqual(flow[rule.date].next, ["[Anchor]ArenaResume"]);
     assert.deepEqual(flow.__ArenaRecover.next, ["[Anchor]ArenaResume"]);
     for (const key of ["__ArenaQuickWon", "__ArenaWon", "__ArenaLost"]) {
-        assert.equal(flow[key].anchor.ArenaPending, "");
-        assert.equal(flow[key].anchor.ArenaFlagsPending, "");
+        assert.equal(flow[key].anchor?.ArenaPending, undefined);
+        assert.equal(flow[key].anchor?.ArenaFlagsPending, undefined);
     }
-    assert.equal(flow.__ArenaChanged.anchor.ArenaPending, "");
+    assert.equal(flow.__ArenaChanged.anchor?.ArenaPending, undefined);
     assert.equal(flow.__ArenaChanged.all_of[1].custom_recognition, "ArenaNewOpponents");
     const recognition = resource("Arena/Recognition");
     const ranks = ["First", "Second", "Third"];
@@ -1248,7 +1249,7 @@ test("竞技场双入口同窗按需补点，未决的日切和中断先停止�
     ]);
     assert.deepEqual(flow.__ArenaPvpList.next, [
         ...prefix, ...ranks.map(rank => "__ArenaChosen" + rank), ...ranks.map(rank => "__ArenaTarget" + rank),
-        "__ArenaInvalidChoice", "[Anchor]ArenaFlagsPending", "__ArenaRefresh",
+        "__ArenaInvalidChoice", "__ArenaRefresh",
     ]);
     function reject(name, condition, source = name) {
         const node = flow[name];
@@ -1310,7 +1311,7 @@ test("竞技场双入口同窗按需补点，未决的日切和中断先停止�
             assert.deepEqual(node.next, next, name);
             assert.equal(node.action, undefined, name);
             assert.equal(node.on_error, undefined, name);
-            assert.deepEqual(node.anchor, name === wait ? undefined : {ArenaPending: "FailedNode"}, name);
+            assert.deepEqual(node.anchor, undefined, name);
         }
         assert.equal(flow[wait].box_index, 1);
         assert.deepEqual(flow[pick + "Source"].all_of, [retry]);
@@ -1363,10 +1364,10 @@ test("竞技场优先友情点和免费刷新，用户次数只绑定外层购�
     const flow = readPipeline("Arena");
     const {option} = JSON.parse(readFileSync(new URL("../../assets/tasks/Arena.json", import.meta.url), "utf8"));
     assert.deepEqual(flow.__ArenaFlagOffer.next.slice(5), [
-        "[Anchor]ArenaFlagsPending", "__ArenaBuyFriendship", "__ArenaSkyReady", "__ArenaSelectSky", "__ArenaCancelFlags",
+        "__ArenaBuyFriendship", "__ArenaSkyReady", "__ArenaSelectSky", "__ArenaCancelFlags",
     ]);
     assert.deepEqual(flow.__ArenaSkyReady.next.slice(5), ["__ArenaBuySky", "__ArenaCancelFlags"]);
-    assert.deepEqual(flow.__ArenaPvpList.next.slice(-2), ["[Anchor]ArenaFlagsPending", "__ArenaRefresh"]);
+    assert.deepEqual(flow.__ArenaPvpList.next.at(-1), "__ArenaRefresh");
     assert.deepEqual(flow.__ArenaRefresh.next.slice(5), ["__ArenaRefreshFree", "__ArenaRefreshGold", "__ArenaCancelRefresh", "__ArenaRefreshConflict", "__ArenaRefresh"]);
     assert.deepEqual(flow.__ArenaBuyFriendshipSource.all_of.slice(0, 2), ["__ArenaFlagDialog", "__ArenaFriendOffer"]);
     assert.deepEqual(flow.__ArenaBuySkySource.all_of.slice(0, 2), ["__ArenaFlagDialog", "__ArenaOnlySky"]);
@@ -1442,9 +1443,10 @@ test("主线开战和三种提示各复核原按钮，单项至多三击，报�
         assert.equal(node.target_offset, undefined, name);
         assert.equal(node.repeat ?? 1, 1, name);
         assert.equal(node.max_hit, 3, name);
-        assert.deepEqual(node.anchor, name === "EpisodeStart" ? {EpisodeUnverified: "FailedNode"} : undefined, name);
+        assert.deepEqual(node.anchor, undefined, name);
         assert.deepEqual(node.next, ["__EpisodeAwaitStart"]);
-        assert.deepEqual(node.on_error, ["__EpisodeAwaitReceipt"]);
+        assert.deepEqual(node.on_error, ["__EpisodeRecheckStart"]);
+        assert.deepEqual(resource("EpisodePush/Push").__EpisodeRecheckStart.next, node.next);
     }
 });
 
@@ -1455,9 +1457,9 @@ test("主线战前先核战果和进展，胜利复核丢帧不代按，进入�
     const date = "__EpisodeDateSubmitted";
     const result = ["EpisodeDefeatStop", "__EpisodeCheckVictory", "__EpisodeInCombat"];
     const tutorial = "[JumpBack]SceneSkipTutorial";
-    assert.deepEqual(start, {nodes: ["__EpisodeAwaitStart"], beforeDate: deadline, beforePopup: [...result, tutorial], date});
-    assert.deepEqual(receipt, {nodes: ["__EpisodeAwaitReceipt"], beforeDate: deadline, popup: false, date});
-    const outcomes = ["SceneLoginRequired", network, deadline, date, ...result];
+    assert.deepEqual(start, {nodes: ["__EpisodeAwaitStart"], beforePopup: [...result, deadline, tutorial], date});
+    assert.deepEqual(receipt, {nodes: ["__EpisodeAwaitReceipt"], popup: false, date});
+    const outcomes = ["SceneLoginRequired", network, date, ...result, deadline];
     assert.deepEqual(battle.__EpisodeAwaitReceipt.next, outcomes);
     assert.deepEqual(battle.__EpisodeAwaitStart.next, [
         ...outcomes, tutorial, "[JumpBack]SceneHandleCommonPopup", "__EpisodeTitle", "__EpisodeIntro",
@@ -1475,7 +1477,7 @@ test("主线战前先核战果和进展，胜利复核丢帧不代按，进入�
     assert.deepEqual(battle.__EpisodeVictoryCandidateSource.all_of, ["EpisodeClear", "InSceneClear", "InBusinessInputClear"]);
     assert.deepEqual(battle.__EpisodeCheckVictory.all_of, ["__EpisodeVictoryCandidateSource"]);
     assert.deepEqual(battle.__EpisodeCheckVictory.next, [
-        "SceneLoginRequired", deadline, "EpisodeVictoryConfirmed", "__EpisodeAwaitReceipt",
+        "SceneLoginRequired", "EpisodeVictoryConfirmed", deadline, "__EpisodeAwaitReceipt",
     ]);
     assert.deepEqual(battle.__EpisodeInCombat.all_of, ["EpisodeCombatVisible", "InBusinessInputClear"]);
     checkRoundSource(battle.__EpisodeIntro, {
@@ -1559,11 +1561,12 @@ test("体力免费卡只按原商品复核，冷却或奖励出现后禁止补�
     assert.equal(cooldown.roi, card.sub_name);
     assert.deepEqual(cooldown.expected, ["^[0-9]+(?:小时|分钟|秒)后可购买$"]);
     assert.deepEqual(guards, ["__ShopEnergyGeneral", "InBusinessInputClear"]);
-    checkUnconfirmedDate(energy[stage.date]);
+    assert.deepEqual(energy[stage.date].custom_action_param.sub, ["SceneWaitDateHome"]);
+    assert.deepEqual(energy[stage.date].next, ["ShopEnergy"]);
     assert.equal(sources.__ShopEnergyCloseRewardSource.all_of[1], "__ShopEnergyReward");
 });
 
-test("体力选货和调量未决时日切停止，不重开商品或重新调量", () => {
+test("体力选货和调量遇到日切回厅重进，重新识别当前可购买数量", () => {
     const flow = readPipeline("ShopEnergy");
     const select = modules.ShopEnergy.stages.select;
     const choices = {
@@ -1661,7 +1664,7 @@ test("秘密商店仅找红装时原地停止，开启购买时标记上屏红�
         const key = `__SecretShop${name}Buy`;
         assert.equal(flow[key].enabled, false);
         assert.deepEqual(pipeline_override, {
-            SecretShop: {anchor: {SecretShopTopRed: "__SecretShopMarkRed"}},
+            SecretShop: {anchor: {SecretShopTopRed: "__SecretShopMarkRed", SecretShopAfterDate: ""}},
             [key]: {enabled: true},
             SecretShopStart: {next: ["__SecretShopPrepare"]},
         });
@@ -1685,11 +1688,16 @@ test("秘密商店按授权商品、原价和数量复核补点，付款只认�
     const {option} = JSON.parse(readFileSync(new URL("../../assets/tasks/SecretShop.json", import.meta.url), "utf8"));
     const date = shop.stages.submitted?.date;
     assert.equal(date, "__SecretShopUnconfirmedDate");
-    checkUnconfirmedDate(secret[date]);
+    assert.deepEqual(secret[date].custom_action_param.sub, ["SceneWaitDateHome"]);
+    assert.deepEqual(secret[date].next, ["SecretShop"]);
     const purchase = shop.stages.purchase;
     assert.equal(purchase.date, "__SecretShopDateExitPurchase");
-    checkUnconfirmedDate(secret[purchase.date]);
-    assert.equal(shop.stages.resume.beforeDate, undefined);
+    assert.deepEqual(secret[purchase.date].custom_action_param.sub, ["SceneWaitDateHome"]);
+    assert.equal(secret[purchase.date].next, undefined);
+    assert.equal(secret[purchase.date].anchor.SecretShopAfterDate, "SecretShop");
+    assert.equal(secret.SecretShop.anchor.SecretShopAfterDate, "");
+    assert.equal(shop.stages.resume.beforeDate, "[Anchor]SecretShopAfterDate");
+    for (const name of shop.stages.resume.nodes) assert.equal(secret[name].next[2], shop.stages.resume.beforeDate);
     assert.doesNotMatch(JSON.stringify(secret), /SecretShopResumeScan/);
     const open = secret.__SecretShopOpenRefresh;
     const sources = resource("SecretShop/FlowSources");
@@ -1705,12 +1713,13 @@ test("秘密商店按授权商品、原价和数量复核补点，付款只认�
     assert.equal(open.on_error, undefined);
     assert.deepEqual(open.next, [...businessWait(date), "__SecretShopConfirmRefresh"]);
     const payments = ["__SecretShopBookPay", "__SecretShopMedalPay", "__SecretShopPointsPay"];
-    assert.deepEqual(shop.stages.submitted.nodes, [...payments, "__SecretShopOpenRefresh", "__SecretShopConfirmRefresh"]);
+    assert.deepEqual(purchase.nodes.slice(-3), payments);
+    assert.deepEqual(shop.stages.submitted.nodes, ["__SecretShopOpenRefresh", "__SecretShopConfirmRefresh"]);
     for (const name of [...payments, "__SecretShopConfirmRefresh"]) {
         verifiedSubmit(secret[name], name);
         assert.equal(secret[name].max_hit, undefined);
         const result = name.endsWith("Pay") ? "__SecretShopPurchased" : "__SecretShopFresh";
-        assert.deepEqual(secret[name].next, [...businessWait(date), result]);
+        assert.deepEqual(secret[name].next, [...businessWait(name.endsWith("Pay") ? purchase.date : date), result]);
     }
     for (const [kind, title, quantity] of [
         ["Book", "圣约书签", 5], ["Medal", "神秘奖牌", 50], ["Points", "友情点数", 50],
@@ -1755,7 +1764,7 @@ test("秘密商店按授权商品、原价和数量复核补点，付款只认�
     assert.deepEqual(secret.__SecretShopFinish.custom_action_param.sub, ["SceneAnyEnterHome"]);
 });
 
-test("秘密商店同批翻底最多三滑，未证到底或日切不重进，确认刷新后新批从首滑开始", () => {
+test("秘密商店同批翻底最多三滑，未证到底停止，日切回店，确认刷新后新批从首滑开始", () => {
     const flow = readPipeline("SecretShop");
     const stage = shop.stages.slide;
     const slides = ["__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide"];
@@ -1884,7 +1893,7 @@ test("主线先处理回执再按正文区分开放通知，其他弹窗只在�
     assert.ok(!resource("Interface/InScene/Rewards").InCommonPopup.any_of.includes("InFeatureUnlockNotice"));
 });
 
-test("主线嵌套回跳优先交还日切，已判败仍失败，未决提交不能仅凭回到列表重开", () => {
+test("主线嵌套回跳优先交还日切，已判败仍失败，回到列表先核战果再重新寻关", () => {
     const rule = modules.EpisodePush;
     const files = rule.files.map((name) => ({
         name,
@@ -1900,7 +1909,7 @@ test("主线嵌套回跳优先交还日切，已判败仍失败，未决提交�
         EpisodeVictoryConfirmed: "__EpisodeWaitVictory", EpisodeDismissVictory: "__EpisodeWaitVictoryExit",
     })) {
         if (name === "EpisodeReadStory" || rule.stages.prepare.nodes.includes(wait))
-            assert.equal(all[name].anchor.EpisodeUnverified, "FailedNode", name);
+            assert.equal(all[name].anchor?.EpisodeUnverified, undefined, name);
         assert.deepEqual(all[name].next, [wait]);
         assert.equal(all[name].on_error, undefined);
         assert.equal(all[wait].action, undefined);
@@ -1945,8 +1954,8 @@ test("主线嵌套回跳优先交还日切，已判败仍失败，未决提交�
         ],
     });
     assert.equal(all.__EpisodeResumeSeek.custom_action, "EpisodeResetView");
-    assert.equal(all.EpisodeAdvanced.anchor?.EpisodeUnverified, "");
-    assert.deepEqual(all.__EpisodeResumeSeek.next, ["[Anchor]EpisodeUnverified", "EpisodeSeek"]);
+    assert.equal(all.EpisodeAdvanced.anchor?.EpisodeUnverified, undefined);
+    assert.deepEqual(all.__EpisodeResumeSeek.next, ["EpisodeSeek"]);
     const altered = structuredClone(rule);
     delete altered.stages.defeat.date;
     assert.throws(() => expandModule(files, altered), /日切出口未登记/);
@@ -2060,7 +2069,7 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
     const resets = {
         __EpisodeSupporterGone: ["EpisodeConfirmMvp"],
         __EpisodeCombatReturn: ["EpisodeSkipStory", "EpisodeConfirmStory"],
-        EpisodeVictoryConfirmed: story, EpisodeAdvanced: advanced, __EpisodeResetStage: advanced,
+        EpisodeVictoryConfirmed: story, EpisodeAdvanced: advanced, __EpisodeResetStage: [...stage, "__EpisodeAwaitReceipt"],
     };
     for (const [name, nodes] of Object.entries(resets)) {
         assert.equal(flow[name].custom_action, "ClearHitCount", name);
@@ -2326,7 +2335,7 @@ test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新�
     };
     for (const rank of ["First", "Second", "Third"]) {
         const name = "__Arena" + rank;
-        checkRepeat(flow[name], name, ["__ArenaObserve" + rank, ...stop], "__ArenaRetry" + rank, 0, ["__ArenaCheck" + rank]);
+        checkRepeat(flow[name], name, ["__ArenaObserve" + rank, ...stop], "__ArenaRetry" + rank, 0, ["__ArenaCheck" + rank], undefined, "__ArenaPvpList");
         assert.equal(flow[name].on_error, undefined, name);
         picks["Check" + rank] = ["InArenaTeamReady", "__ArenaFlagDialog"];
     }
@@ -2401,7 +2410,7 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         ["ToExchange", "Exchange", "__ShopEnergyFindConquest"],
     ]) {
         const name = "__ShopEnergy" + key;
-        checkRepeat(energy[name], name, ["__ShopEnergy" + target, ...daily], name, 0, [after]);
+        checkRepeat(energy[name], name, ["__ShopEnergy" + target, ...daily], name, 0, [after], undefined, "__ShopEnergyDate");
         assert.ok(resource("ShopEnergy/FlowSources")[name + "Source"].all_of.includes("InBusinessInputClear"));
     }
     const choose = readPipeline("DailyFreeSummon").__SummonChoose;

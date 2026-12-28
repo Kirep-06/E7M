@@ -3,6 +3,7 @@ package repeataction
 import (
 	"errors"
 	"testing"
+	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
@@ -110,5 +111,29 @@ func TestInputIdentity(t *testing.T) {
 	p.Peer = "Open"
 	if p.reserve(r, "Full", "", 1, true) {
 		t.Fatal("alias bypassed a single input limit")
+	}
+}
+
+func TestReentryKeepsInputCount(t *testing.T) {
+	p := inputPolicy{After: []string{"Selected"}, Resume: "List"}
+	r := &inputRecord{hits: map[string]uint64{"Pick": 1, "List": 1}}
+	source := retryIdentity{Exact: "slot"}
+	for n := 0; n <= 3; n++ {
+		u := p.usage(r, "Pick", 3, true)
+		if u == nil || !p.observeReentry(r, u, source, time.Second) || u.Sent[""] != n {
+			t.Fatal("reentry lost used inputs", n)
+		}
+		if n > 0 && u.remaining(source, time.Second).IsZero() {
+			t.Fatal("no observation window after recovery")
+		}
+		if u.reserve(r, "", 3) != (n < 3) {
+			t.Fatal("wrong input limit", n)
+		}
+		u = p.usage(r, "Pick", 3, true)
+		if !p.observeReentry(r, u, source, time.Second) || n < 3 && u.Pending != nil {
+			t.Fatal("ordinary reentry reopened observation")
+		}
+		r.hits["List"]++
+		r.hits["Pick"]++
 	}
 }

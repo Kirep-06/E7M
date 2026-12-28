@@ -89,8 +89,11 @@ def check(suite, case, steps, events):
     # A button that never disappears must exhaust its own attempts and fail exactly once.
     failed = case.get("failureNode")
     if suite == "EpisodePush" and case["name"].startswith("episode-start-"):
-        # Each click succeeds separately. Only the submission as a whole can expire.
-        starts = events.nodes.count("EpisodeStart")
+        errors = [i for i, step in enumerate(steps) if step.get("driverError")]
+        if events.failures.count("EpisodeStart") != len(errors):
+            raise AssertionError(f"unexpected driver failures: {events.failures}")
+        expected = [(i, node) for i, node in expected if i not in errors]
+        starts = events.nodes.count("EpisodeStart") + len(errors)
         if events.nodes.count("__EpisodeAwaitStart") != starts:
             raise AssertionError(f"expected one wait per start: {events.nodes}")
         if case["name"] == "episode-start-exhausted":

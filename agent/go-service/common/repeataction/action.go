@@ -216,14 +216,14 @@ func runRepeatUntil(
 	var initial *inputUsage
 	if policy.After != nil && repeatCount > 1 {
 		usage := policy.usage(ctx, arg.CurrentTaskName, repeatCount, true)
-		if usage == nil {
+		if usage == nil || usage.Sent[""] >= repeatCount || !policy.observeReentry(ctx, usage, source, window) {
 			return false
 		}
 		initial = usage
 		sent = usage.Sent[""]
 		if sent > 0 {
 			resumeUntil, samples.changed = usage.resume(source, window)
-			if sent >= repeatCount || resumeUntil.IsZero() {
+			if resumeUntil.IsZero() {
 				return false
 			}
 		}

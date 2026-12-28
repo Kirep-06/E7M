@@ -830,13 +830,20 @@
                 "friend",
                 "zero",
                 "noFlags",
-                "friendStill"
+                "selectSky",
+                "sky",
+                "zero",
+                "noFlags",
+                "cancelSky",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
             "expectedNodes": [
-                "__ArenaBuyFriendship"
-            ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+                "__ArenaBuyFriendship",
+                "__ArenaBuySky",
+                "__ArenaCancelFlags"
+            ]
         },
         {
             "name": "arena-npc-disabled",
@@ -962,14 +969,26 @@
             "entry": "ArenaNpcStart",
             "steps": [
                 "npc",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
-                "__ArenaNpcPick",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-npc-challenge-interrupted",
@@ -977,28 +996,52 @@
             "steps": [
                 "npc",
                 "challenge",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
-                "__ArenaNpcChallenge",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-pvp-pick-interrupted",
             "entry": "ArenaPvpStart",
             "steps": [
                 "first",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
-                "__ArenaFirst",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-pvp-challenge-interrupted",
@@ -1006,28 +1049,51 @@
             "steps": [
                 "first",
                 "selected",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "refresh",
+                "cancelGold",
+                "lossBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
                 "__ArenaCheckFirst",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaGoldLimit": 0
+            }
         },
         {
             "name": "arena-pvp-open-refresh-interrupted",
             "entry": "ArenaPvpStart",
             "steps": [
                 "refresh",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "refresh",
+                "cancelGold",
+                "lossBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
-                "__ArenaRefresh",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaGoldLimit": 0
+            }
         },
         {
             "name": "arena-pvp-free-after-gold",
@@ -1250,31 +1316,50 @@
                 "zero",
                 "noFlags",
                 "friend",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
                 "__ArenaBuyFriendship",
-                "__ArenaInterrupted"
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
             ]
         },
         {
             "name": "arena-pvp-refresh-interrupted",
             "entry": "ArenaPvpStart",
             "options": {
-                "ArenaGoldLimit": 2
+                "ArenaGoldLimit": 1
             },
             "steps": [
                 "refresh",
                 "gold",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "refresh",
+                "cancelGold",
+                "lossBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
                 "__ArenaRefreshGold",
-                "__ArenaInterrupted"
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
             ]
         },
         {
@@ -1284,14 +1369,27 @@
                 "npc",
                 "challenge",
                 "fight",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
                 "__ArenaNpcStart",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-npc-warning-changed",
@@ -1478,13 +1576,26 @@
                 "retryNpc",
                 "challenge",
                 "retryChallenge",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-npc-target-changed",
@@ -1505,13 +1616,25 @@
                 "first",
                 "selected",
                 "retrySelected",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "refresh",
+                "cancelGold",
+                "lossBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaGoldLimit": 0
+            }
         },
         {
             "name": "arena-pvp-open-exhausted",
@@ -1534,15 +1657,28 @@
                 "network",
                 "npcResume",
                 "challenge",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
                 "SceneArenaWaitNetworkExit",
                 "__ScenePrivateRetry",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-npc-network-result",
@@ -1551,15 +1687,28 @@
                 "npc",
                 "network",
                 "challenge",
-                "interrupted"
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode",
             "expectedNodes": [
                 "SceneArenaWaitNetworkExit",
                 "__ScenePrivateRetry",
-                "__ArenaInterrupted"
-            ]
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-npc-network-exhausted",

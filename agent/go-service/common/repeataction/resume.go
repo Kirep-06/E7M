@@ -92,6 +92,26 @@ func retrySource(first *maa.RecognitionDetail, source string, read func(*maa.Rec
 	return id
 }
 
+// 完整恢复后重新观察当前页面，沿用原来的已发次数。普通回跳仍用原期限。
+func (p inputPolicy) observeReentry(ctx inputContext, u *inputUsage, source retryIdentity, window time.Duration) bool {
+	if p.Resume == "" {
+		return true
+	}
+	hits, err := ctx.GetHitCount(p.Resume)
+	if err != nil || hits < u.ResumeHits {
+		return false
+	}
+	if hits == u.ResumeHits {
+		return true
+	}
+	u.ResumeHits = hits
+	if u.Sent[""] == 0 {
+		return true // 首击预留时一并保存。
+	}
+	u.Pending = &pendingRetry{Source: source, Until: time.Now().Add(window).UnixNano()}
+	return u.save(ctx)
+}
+
 // 已有同笔记录时，重入首拍本身也可能看到读数变化。
 // 变值后仍可在原期限内等结果，不能将这次重入当成新的首击。
 func (u *inputUsage) resume(source retryIdentity, window time.Duration) (time.Time, bool) {

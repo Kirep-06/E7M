@@ -10,11 +10,11 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__EpisodeSubmitExpired",
             "__EpisodeDateSubmitted",
             "EpisodeDefeatStop",
             "__EpisodeCheckVictory",
             "__EpisodeInCombat",
+            "__EpisodeSubmitExpired",
             "[JumpBack]SceneSkipTutorial",
             "[JumpBack]SceneHandleCommonPopup",
             "__EpisodeTitle",
@@ -29,7 +29,7 @@
         ]
     },
     "__EpisodeAwaitReceipt": {
-        "desc": "输入异常只核实战场或战果，不补点、不代按战前提示。",
+        "desc": "已见胜利候选时只核实战场或战果，不再提交战前操作。",
         "pre_delay": 0,
         "anchor": {
             "EpisodeExpiredRecovery": ""
@@ -39,11 +39,11 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__EpisodeSubmitExpired",
             "__EpisodeDateSubmitted",
             "EpisodeDefeatStop",
             "__EpisodeCheckVictory",
-            "__EpisodeInCombat"
+            "__EpisodeInCombat",
+            "__EpisodeSubmitExpired"
         ]
     },
     "__EpisodeSubmitExpired": {
@@ -67,8 +67,8 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "__EpisodeSubmitExpired",
             "EpisodeVictoryConfirmed",
+            "__EpisodeSubmitExpired",
             "__EpisodeAwaitReceipt"
         ]
     },

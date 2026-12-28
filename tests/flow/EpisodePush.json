@@ -1247,6 +1247,19 @@
         "firstHold": {
             "image": "EpisodePush/StarterFirst.png",
             "hold": 5
+        },
+        "startError": {
+            "image": "EpisodePush/GuardTeam.png",
+            "click": [
+                1085,
+                630,
+                133,
+                57
+            ],
+            "actions": [
+                "EpisodeStart"
+            ],
+            "driverError": true
         }
     },
     "cases": [
@@ -1473,6 +1486,24 @@
             "expectedNodes": [
                 "EpisodeDefeatStop",
                 "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-start-error-retry",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "startError",
+                "retryStart",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "EpisodeDefeatStop",
+                "EpisodeHomeAfterDefeat",
+                "__EpisodeRecheckStart"
             ],
             "result": "failure",
             "failureNode": "FailedNode"
