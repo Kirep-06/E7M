@@ -540,6 +540,7 @@
         },
         {
             "name": "explore-lobby-first",
+            "maxCaptures": 13,
             "entry": "DimensionalExplorationStart",
             "steps": [
                 "lobby",

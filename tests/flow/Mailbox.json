@@ -224,6 +224,7 @@
         },
         {
             "name": "mailbox-claim",
+            "maxCaptures": 18,
             "entry": "MailboxClaimAll",
             "steps": [
                 "lobby",

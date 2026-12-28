@@ -200,6 +200,7 @@
     "cases": [
         {
             "name": "equip-no-sale",
+            "maxCaptures": 5,
             "entry": "EquipmentEnhanceStart",
             "steps": [
                 "rare",

@@ -1265,6 +1265,7 @@
     "cases": [
         {
             "name": "episode-story",
+            "maxCaptures": 7,
             "entry": "EpisodePushStart",
             "steps": [
                 "home",

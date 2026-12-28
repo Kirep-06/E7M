@@ -457,7 +457,7 @@ test("秘密商店和体力九个滑动保留路径、时长与上限，仅首�
             const name = "__ShopEnergy" + (side ? "Side" : "Shelf") + (back ? "Back" : "Forward");
             assert.deepEqual(searchSources[name + "Source"].all_of, [page, "InBusinessInputClear", "InSceneClear"]);
             swipe(search[name], "ShopEnergyScroll", back ? start : end, back ? end : start,
-                side ? 480 : 760, side ? 2 : 3, {time: 200, target: side ? [58, 122, 134, 573] : [323, 150, 926, 472]});
+                side ? 480 : 760, side ? 2 : 3, {rate_limit: 200, time: 200, target: side ? [58, 122, 134, 573] : [323, 150, 926, 472]});
         }
     }
 });
@@ -2286,7 +2286,7 @@ test("主线先预览再定位，章节输入保留原滑动和点击，战斗�
             assert.deepEqual(node.begin, [54, step === "Up" ? 332 : 232]);
             assert.deepEqual(node.end, [54, step === "Up" ? 232 : 332]);
             assert.equal(node.duration, 320);
-            assert.deepEqual(node.post_wait_freezes, {time: 220, target: [20, 190, 350, 115]});
+            assert.deepEqual(node.post_wait_freezes, {rate_limit: 220, time: 220, target: [20, 190, 350, 115]});
             assert.deepEqual(node.next, ["EpisodeSeek"]);
         } else {
             assert.equal(node.enabled, false);
@@ -2468,7 +2468,7 @@ test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
         }
     }
     assert.deepEqual(resource("Interface/SceneForge").ForgeCloseLevelSource.pre_wait_freezes,
-        {time: 300, target: [280, 202, 725, 340]});
+        {rate_limit: 300, time: 300, target: [280, 202, 725, 340]});
     const sign = "__ScenePrivateSignInConfirm";
     const node = resource("SceneManager/SceneLogin")[sign];
     checkRepeat(node, sign, sign);

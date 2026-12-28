@@ -12,7 +12,9 @@
         "recovery:write": "node tools/pipeline-generate/recovery.mjs --write",
         "recovery:check": "node tools/pipeline-generate/recovery.mjs --check",
         "recovery:test": "node --test tools/pipeline-generate/recovery.test.mjs",
-        "check": "pnpm recovery:check && pnpm recovery:test && maa-tools check",
+        "timing:check": "node tools/pipeline-check/timing.mjs",
+        "timing:test": "node --test tools/pipeline-check/timing.test.mjs",
+        "check": "pnpm recovery:check && pnpm recovery:test && pnpm timing:check && pnpm timing:test && maa-tools check",
         "test": "maa-tools test",
         "test:flow": "python -B tests/flow/run.py"
     },

@@ -266,6 +266,7 @@
     "cases": [
         {
             "name": "energy-sold",
+            "maxCaptures": 31,
             "entry": "ShopEnergy",
             "steps": [
                 "open",
@@ -281,6 +282,7 @@
         },
         {
             "name": "energy-buy",
+            "maxCaptures": 50,
             "entry": "ShopEnergy",
             "steps": [
                 "open",

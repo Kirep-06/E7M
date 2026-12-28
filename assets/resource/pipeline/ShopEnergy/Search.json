@@ -417,7 +417,8 @@
                 122,
                 134,
                 573
-            ]
+            ],
+            "rate_limit": 200
         },
         "post_delay": 0,
         "rate_limit": 0
@@ -508,7 +509,8 @@
                 122,
                 134,
                 573
-            ]
+            ],
+            "rate_limit": 200
         },
         "post_delay": 0,
         "rate_limit": 0
@@ -639,7 +641,8 @@
                 150,
                 926,
                 472
-            ]
+            ],
+            "rate_limit": 200
         },
         "post_delay": 0,
         "rate_limit": 0
@@ -743,7 +746,8 @@
                 150,
                 926,
                 472
-            ]
+            ],
+            "rate_limit": 200
         },
         "post_delay": 0,
         "rate_limit": 0

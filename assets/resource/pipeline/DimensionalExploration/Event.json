@@ -10,6 +10,7 @@
                 760,
                 60
             ],
+            "rate_limit": 500,
             "timeout": 6000
         },
         "pre_delay": 0,

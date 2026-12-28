@@ -395,6 +395,13 @@ def run(suite, case, steps, images, directory):
         if not stopped:
             # The terminal status is visible before callbacks finish. Drain them before disconnecting the Agent.
             job.wait()
+        captures = sum(device.captures)
+        elapsed = round((ended - started) * 1000)
+        print(f"METRIC {suite} {case['name']} captures={captures} elapsed_ms={elapsed}", flush=True)
+        if "maxCaptures" in case:
+            limit = case["maxCaptures"]
+            require(type(limit) is int and limit > 0, "invalid capture budget")
+            require(captures <= limit, f"{case['name']}: {captures} captures exceeded {limit}")
         if events.profile:
             performance.check(tasker, case, device, events, started, ended)
         print(f"{case['name']}: inputs={device.inputs} receipts={events.scores or events.gains}", flush=True)
@@ -426,6 +433,14 @@ def run(suite, case, steps, images, directory):
                 require("__ScenePrivateAnyEnterHomeSuccess" in events.nodes, "no return to home")
         for node in case.get("expectedNodes", []):
             require(events.nodes.count(node) == 1, f"expected {node} once")
+        if suite == "DailyFreeSummon":
+            for frame, node in events.actions:
+                if node in ("__SummonLogHero", "__SummonLogArtifact"):
+                    kind = "英雄" if node == "__SummonLogHero" else "神器"
+                    names = [msg for i, msg in events.messages if i == frame and re.fullmatch(
+                        rf"每日免费召唤获得{kind}「[^」]+」", msg
+                    )]
+                    require(len(names) == 1, f"missing or repeated {kind} result on frame {frame}")
         if suite in daily.SUITES:
             daily.check(suite, case, steps, events)
             return

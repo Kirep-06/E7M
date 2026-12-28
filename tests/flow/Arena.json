@@ -923,6 +923,7 @@
         },
         {
             "name": "arena-npc-login",
+            "maxCaptures": 17,
             "entry": "ArenaNpcStart",
             "result": "failure",
             "steps": [

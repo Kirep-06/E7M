@@ -14,6 +14,7 @@
     "cases": [
         {
             "name": "close-game",
+            "maxCaptures": 1,
             "entry": "CloseGame",
             "steps": [
                 "home",
