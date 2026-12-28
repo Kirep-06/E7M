@@ -1,0 +1,213 @@
+{
+    "__ExploreReadEvent": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_wait_freezes": {
+            "time": 500,
+            "target": [
+                260,
+                451,
+                760,
+                60
+            ],
+            "timeout": 6000
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ExploreChooseEvent": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreCancelWarning",
+            "__ExplorePickDeparture",
+            "__ExploreFill",
+            "__ExploreConsume",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreNarration",
+            "__ExploreChooseEvent",
+            "__ExploreBeginBattle",
+            "__ExploreMap",
+            "[JumpBack]__ExploreObserveLoot"
+        ]
+    },
+    "__ExploreCancelWarning": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreChooseEvent"
+        ]
+    },
+    "__ExploreNarration": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExplorePickDeparture",
+            "__ExploreFill",
+            "__ExploreConsume",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreNarration",
+            "__ExploreChooseEvent",
+            "__ExploreBeginBattle",
+            "__ExploreMap",
+            "[JumpBack]__ExploreObserveLoot"
+        ]
+    },
+    "__ExplorePickDeparture": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreExecuteDeparture",
+            "__ExplorePickDeparture"
+        ]
+    },
+    "__ExploreExecuteDeparture": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreConfirmDeparture",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreNarration",
+            "__ExploreChooseEvent",
+            "__ExploreBeginBattle",
+            "__ExploreMap",
+            "[JumpBack]__ExploreObserveLoot"
+        ]
+    },
+    "__ExploreConfirmDeparture": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreNarration",
+            "__ExploreChooseEvent",
+            "__ExploreBeginBattle",
+            "__ExploreMap",
+            "[JumpBack]__ExploreObserveLoot"
+        ]
+    },
+    "__ExploreFill": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreConsume",
+            "__ExploreFill"
+        ]
+    },
+    "__ExploreConsume": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreNarration",
+            "__ExploreChooseEvent",
+            "__ExploreBeginBattle",
+            "__ExploreMap",
+            "[JumpBack]__ExploreObserveLoot"
+        ]
+    }
+}

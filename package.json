@@ -13,7 +13,8 @@
         "recovery:check": "node tools/pipeline-generate/recovery.mjs --check",
         "recovery:test": "node --test tools/pipeline-generate/recovery.test.mjs",
         "check": "pnpm recovery:check && pnpm recovery:test && maa-tools check",
-        "test": "maa-tools test"
+        "test": "maa-tools test",
+        "test:flow": "python -B tests/flow/run.py"
     },
     "devDependencies": {
         "@joebao/maa-pipeline-generate": "^1.3.0",

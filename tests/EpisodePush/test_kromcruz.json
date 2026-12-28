@@ -1,0 +1,40 @@
+{
+    "configs": {
+        "imageRoot": "EpisodePush",
+        "name": "主线战后克隆可鲁斯对白与确认",
+        "resource": "Default",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "image": "KromcruzVoice.png",
+            "hits": [
+                "InKromcruz",
+                "__SceneAdvanceKromcruzSource"
+            ]
+        },
+        {
+            "image": "KromcruzConfirm.png",
+            "hits": [
+                "InKromcruz",
+                "__SceneConfirmKromcruzSource"
+            ]
+        },
+        {
+            "image": "SanctuaryTower.png",
+            "hits": []
+        },
+        {
+            "image": "Mvp.png",
+            "hits": []
+        },
+        {
+            "image": "Confirm.png",
+            "hits": []
+        },
+        {
+            "image": "Join.png",
+            "hits": []
+        }
+    ]
+}

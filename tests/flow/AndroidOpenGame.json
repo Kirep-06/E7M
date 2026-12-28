@@ -1,0 +1,124 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "title": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ],
+            "actions": [
+                "OpenGameTitle",
+                "__ScenePrivateLoginContinue"
+            ]
+        },
+        "home": {
+            "image": "Scene/Home.png"
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "early": {
+            "image": "Scene/HomeEarly.png",
+            "hold": 2
+        },
+        "continueTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ],
+            "actions": [
+                "__ScenePrivateLoginContinue"
+            ]
+        },
+        "titleStill": {
+            "image": "Scene/Title.png"
+        },
+        "loading": {
+            "image": "Scene/TitleLoading.png",
+            "hold": 2
+        },
+        "fade": {
+            "image": "Scene/TitleFade.png",
+            "hold": 2
+        },
+        "diamond": {
+            "image": "Scene/Diamond.png",
+            "hold": 3
+        },
+        "stopDiamond": {
+            "image": "Scene/Diamond.png",
+            "stopAfter": 3
+        }
+    },
+    "cases": [
+        {
+            "name": "start-title",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "early",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-login",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "login"
+            ],
+            "result": "failure",
+            "failureNode": "OpenGameLoginRequired"
+        },
+        {
+            "name": "start-title-limit",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "continueTitle",
+                "continueTitle",
+                "titleStill"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateLoginContinueExhausted"
+        },
+        {
+            "name": "start-title-resume-limit",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "diamond",
+                "continueTitle",
+                "loading",
+                "fade",
+                "continueTitle",
+                "titleStill"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateDiamond",
+                "__ScenePrivateDiamondGone",
+                "__ScenePrivateLoginContinueGone"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateLoginContinueExhausted"
+        },
+        {
+            "name": "start-title-stop",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "stopDiamond"
+            ],
+            "result": "stop"
+        }
+    ]
+}

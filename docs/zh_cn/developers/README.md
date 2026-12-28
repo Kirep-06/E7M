@@ -8,6 +8,7 @@
 - [业务入口与恢复候选](coding-standards.md#业务入口与恢复候选)介绍如何使用[业务模板](../../../tools/pipeline-generate/templates/business/)登记新任务。
 - [启动与公共场景](startup-scene-manager.md)说明导航接口、异常恢复和本地测试方法。
 - [主线自动推图](episode-push.md)说明寻关、备战和进度统计。
+- [流程回归与验收](quality-assurance.md) · [视觉算法对照测试](algorithm-research.md)
 
 ## 工程与工具
 

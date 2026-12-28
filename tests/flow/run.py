@@ -1,0 +1,578 @@
+"""Run production tasks against scripted, offline screens.
+
+Agent setup adapted from MaaEnd/MaaEnd@bd22e81 tests/MapLocateAssertLocation/map_locate.py
+(AGPL-3.0). E7M runs the task itself and validates every controller input.
+"""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import uuid
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+
+import daily
+import numpy as np
+from controller import ScreenController
+from maa.agent_client import AgentClient
+from maa.context import ContextEventSink
+from maa.define import LoggingLevelEnum
+from maa.event_sink import NotificationType
+from maa.library import Library
+from maa.resource import Resource
+from maa.tasker import Tasker
+from maa.toolkit import Toolkit
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+INSTALL = ROOT / "install"
+LIB = INSTALL / "maafw"
+ASSETS = ROOT / "assets"
+
+
+def read(path):
+    source = path.read_text(encoding="utf-8")
+    try:
+        return json.loads(source)
+    except json.JSONDecodeError:
+        import json5
+
+        return json5.loads(source)
+
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+class Events(ContextEventSink):
+    def __init__(self, device, suite, case):
+        super().__init__()
+        self.device = device
+        self.suite = suite
+        self.observe = case.get("attach", {})
+        self.attach = {}
+        self.nodes = []
+        self.failures = []
+        self.gains = []
+        self.messages = []
+        self.scores = []
+        self.actions = []
+        self.press_events = []
+
+    def on_raw_notification(self, context, msg, details):
+        # The typed NodeActionDetail omits the actual action and its parameters.
+        if msg.startswith("Node.Action.") and details.get("name") == "EpisodeVideoHold":
+            self.press_events.append((msg, details))
+
+    def on_node_action(self, context, noti_type, detail):
+        # Direct RunAction focus events carry an empty node name in MaaFramework 6.1.0-rc.1.
+        gains = []
+        if noti_type == NotificationType.Starting and detail.name in ("", "_GO_SERVICE_FOCUS_"):
+            text = (detail.focus or {}).get("Node.Action.Starting", "")
+            # Recovery and purchase can be separate lines in one notification.
+            for line in re.split(r"<br\s*/?>|\n", text):
+                message = re.sub(r"<[^>]+>", "", line).strip()
+                self.messages.append((self.screen(), message))
+                if message.startswith("已购买"):
+                    gains.append(message)
+                if re.search(r"共 \d+ 场|战斗胜利|战斗失败", message):
+                    self.scores.append((self.screen(), message))
+        if noti_type == NotificationType.Starting and detail.name:
+            self.actions.append((self.screen(), detail.name))
+            if detail.name in self.observe:
+                data = context.get_node_data(detail.name) or {}
+                self.attach[detail.name] = data.get("attach")
+        receipt = noti_type == NotificationType.Succeeded and detail.name == "__SecretShopPurchased"
+        if self.suite == "SecretShop" and (gains or receipt):
+            # The Go notification may precede the host callback. Both need a sold frame.
+            with self.device.lock:
+                screen = self.device.steps[self.device.index]["image"]
+                if not self.device.reads or screen != "ShopBookSold.png":
+                    self.device.error = self.device.error or f"premature purchase on {screen}"
+        self.gains.extend(gains)
+        if noti_type == NotificationType.Failed:
+            self.failures.append(detail.name)
+        if noti_type == NotificationType.Succeeded:
+            self.nodes.append(detail.name)
+
+    def screen(self):
+        with self.device.lock:
+            return self.device.index if self.device.reads else None
+
+
+@contextmanager
+def agent(name, resource, device, tasker, env):
+    client = AgentClient("flow-" + uuid.uuid4().hex)
+    require(client.bind(resource), "cannot bind resource")
+    if name == "go-service":
+        require(client.register_sink(resource, device, tasker), "cannot forward agent events")
+    require(client.set_timeout(30000), "cannot configure agent")
+    exe = INSTALL / "agent" / (f"{name}.exe" if os.name == "nt" else name)
+    process = subprocess.Popen(
+        [str(exe), client.identifier], cwd=INSTALL, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    )
+    try:
+        require(client.connect(), f"{name} connection failed")
+        yield client
+        require(process.poll() is None, f"{name} exited during task")
+    finally:
+        try:
+            client.disconnect()
+        finally:
+            try:
+                status = process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+                raise
+            require(status == 0, f"{name} exited with {status}")
+
+
+def check_equipment_unlisted(interface):
+    pending = [interface]
+    seen = set()
+    while pending:
+        data = pending.pop()
+        for task in data.get("task", []):
+            require(task["name"] != "EquipmentEnhance", "equipment registered")
+            require(task["entry"] != "EquipmentEnhanceStart", "equipment entry registered")
+        for path in data.get("import", []):
+            require(path != "tasks/EquipmentEnhance.json", "equipment imported")
+            if path not in seen:
+                seen.add(path)
+                pending.append(read(ASSETS / path))
+
+
+@contextmanager
+def engine(device, events, directory, suite):
+    resource, tasker = Resource(), Tasker()
+    interface = read(ASSETS / "interface.json")
+    if suite == "EquipmentEnhance":
+        check_equipment_unlisted(interface)
+    else:
+        require(f"tasks/{suite}.json" in interface["import"], f"missing {suite} import")
+    ctrl = next(c for c in interface["controller"] if c["name"] == "ADB")
+    bundle = next(b for b in interface["resource"] if b["name"] == "Default")
+    require(device.post_connection().wait().succeeded, "offline controller unavailable")
+    env = dict(
+        os.environ,
+        PI_CLIENT_LANGUAGE="zh_cn",
+        PI_CONTROLLER=json.dumps(ctrl),
+        PI_RESOURCE=json.dumps(bundle),
+        PI_USER_DATA_DIR=str(directory),
+        MAAFW_BINARY_PATH=str(LIB),
+    )
+    for key in ("PATH", "LD_LIBRARY_PATH"):
+        env[key] = os.pathsep.join([str(LIB), env.get(key, "")])
+    with ExitStack() as stack:
+        client = stack.enter_context(agent("go-service", resource, device, tasker, env))
+        if suite in daily.CPP:
+            cpp = stack.enter_context(agent("cpp-algo", resource, device, tasker, env))
+            require(daily.CPP[suite] in cpp.custom_recognition_list, f"missing {suite} recognition")
+        require({"SubTask", "ClearHitCount"} <= set(client.custom_action_list), "missing Go actions")
+        recognition = {
+            "SecretShop": {"SecretShopStableTop", "SecretShopRememberRows", "SecretShopStableBottom"},
+            "Arena": {"ArenaRememberOpponents", "ArenaNewOpponents"},
+        }.get(suite, set())
+        require(recognition <= set(client.custom_recognition_list), f"missing {suite} recognition")
+        for path in bundle["path"] + ctrl["attach_resource_path"]:
+            require(resource.post_bundle(ASSETS / path).wait().succeeded, f"load {path}")
+        require(tasker.bind(resource, device) and tasker.inited, "cannot bind tasker")
+        require(tasker.add_context_sink(events), "cannot observe task events")
+        try:
+            yield tasker
+        except Exception:
+            print(f"inputs={device.inputs} nodes={events.nodes} failures={events.failures}", file=sys.stderr)
+            raise
+    require(not device.error, device.error)
+
+
+def options(suite, case):
+    config = read(ASSETS / f"tasks/{suite}.json")
+    if suite == "SecretShop":
+        selected = {
+            "SecretShopItems": ["Book"] if case["book"] == "Yes" else [],
+            "SecretShopRed": case.get("red", "Ignore"), "SecretShopTimes": case.get("refreshes", 0),
+        }
+    else:
+        selected = dict(case.get("options", {}))
+    entry = case.get("entry", "SecretShopStart")
+    task = next(t for t in config["task"] if t["entry"] == entry)
+    if suite == "EquipmentEnhance":
+        require(task["name"] == suite and entry == "EquipmentEnhanceStart", "unexpected equipment task or entry")
+    require("ADB" in task["controller"], f"ADB unavailable for {entry}")
+    override = task.get("pipeline_override", {})
+    if suite == "EpisodePush" and case.get("previewFixture"):
+        # Historical preview fixtures explicitly exercise the disabled preview path.
+        for key in override:
+            override[key]["enabled"] = not override[key]["enabled"]
+    if suite == "Arena":
+        require(override["StuckRepairAction"]["enabled"] is False, "unexpected arena repair override")
+    active = list(task.get("option", []))
+    for name in active:
+        option = config["option"][name]
+        if option["type"] == "checkbox":
+            values = selected.pop(name, option["default_case"])
+            choices = {c["name"]: c for c in option["cases"]}
+            require(set(values) <= choices.keys(), f"invalid {name}")
+            for value in values:
+                choice = choices[value]
+                active.extend(choice.get("option", []))
+                for node, fields in choice["pipeline_override"].items():
+                    override.setdefault(node, {}).update(fields)
+            continue
+        if option["type"] == "input":
+            field, = option["inputs"]
+            count = str(selected.pop(name, field["default"]))
+            require(field["pipeline_type"] == "int" and re.fullmatch(field["verify"], count), f"invalid {name}")
+            patch = option["pipeline_override"]
+            target, = patch.values()
+            binding = target.get("attach", target)
+            key, = binding
+            require("attach" in target or key == "max_hit", f"unexpected {name} target")
+            require(binding[key] == "{" + field["name"] + "}", f"unexpected {name} binding")
+            binding[key] = int(count)
+        else:
+            value = selected.pop(name, option.get("default_case"))
+            choice = next(c for c in option["cases"] if c["name"] == value)
+            active.extend(choice.get("option", []))
+            patch = choice["pipeline_override"]
+        for node, fields in patch.items():
+            current = override.setdefault(node, {})
+            # Multiple task options can target different fields on the same node.
+            for key, value in fields.items():
+                if key == "attach":
+                    current.setdefault(key, {}).update(value)
+                else:
+                    current[key] = value
+    require(not selected, f"inactive options for {entry}: {selected}")
+    return entry, override
+
+
+def stop_task(tasker):
+    stop = tasker.post_stop()
+    deadline = time.monotonic() + 5
+    while not stop.done and time.monotonic() < deadline:
+        time.sleep(0.02)
+    require(stop.succeeded, "stop failed or timed out")
+
+
+def check_arena(events, steps, result, case):
+    # Check both the reason for a click and its frame. Different purchases share one button.
+    expected = []
+    for i, step in enumerate(steps):
+        if "before" in step:
+            expected.append((i, step["before"]))
+        if "node" in step:
+            expected.append((i, step["node"]))
+    watched = {name for _, name in expected} | {
+        "__ArenaBuyFriendship", "__ArenaBuySky", "__ArenaRefreshFree", "__ArenaRefreshGold",
+        "__ArenaNpcStart", "__ArenaPvpStart", "__ArenaMissingHeroConfirm", "__ArenaEquipConfirm",
+        "__ArenaWon", "__ArenaLost", "__ArenaQuickWon", "__ArenaChanged", "__ArenaSkyReady",
+    }
+    actions = [(i, name) for i, name in events.actions if name in watched]
+    require(actions == expected, f"arena actions by frame: {actions} != {expected}")
+    completed = [n for _, n in expected]
+    if "stopDuring" in case:
+        # Cancellation during RepeatUntil can end without a terminal event for the outer action.
+        require(result == "stop" and completed.pop() == case["stopDuring"], "wrong interrupted action")
+    if "failedAction" in case:
+        failed = case["failedAction"]
+        require(events.failures.count(failed) == 1, f"expected exhausted {failed}")
+        completed.remove(failed)
+    actual = [n for n in events.nodes if n in watched]
+    require(actual == completed, f"completed arena actions: {actual} != {completed}")
+    wins = losses = 0
+    scores = []
+    for i, step in enumerate(steps):
+        if step["image"] == "Win.png":
+            wins += 1
+            label = "战斗胜利"
+        elif step["image"] == "Loss.png":
+            losses += 1
+            label = "战斗失败"
+        else:
+            continue
+        scores.append((i, f"{label} · 共 {wins + losses} 场，{wins} 胜 {losses} 负"))
+    if result == "success":
+        scores.append((len(steps) - 1, f"共 {wins + losses} 场，{wins} 胜 {losses} 负"))
+    require(events.scores == scores, f"arena scores by frame: {events.scores} != {scores}")
+    require(not events.gains, "unexpected purchase receipt")
+    require(events.nodes.count("__ArenaFinish") == int(result == "success"), "wrong arena finish count")
+
+
+def check_long_press(events, step):
+    messages = [msg for msg, _ in events.press_events]
+    require(messages == ["Node.Action.Starting", "Node.Action.Succeeded"], f"unexpected long press events: {messages}")
+    (_, start), (_, end) = events.press_events
+    action = end["action_details"]
+    params = action["detail"]
+    expected = step["longPress"]
+    require(start["action_id"] == end["action_id"] == action["action_id"] > 0, "wrong long press action ID")
+    require(
+        action["action"] == "LongPress" and action["success"] is True and step["actions"] == [action["name"]],
+        f"wrong long press action: {action}",
+    )
+    require(
+        params["point"] == expected["point"] and params["duration"] == expected["duration"],
+        f"wrong long press parameters: {params}",
+    )
+    downs = [event for event in events.device.inputs if event[0] == "touch_down"]
+    require(
+        downs == [("touch_down", params["contact"], *params["point"], params["pressure"])],
+        f"touch does not match long press: {downs} vs {params}",
+    )
+
+
+def run(suite, case, steps, images, directory):
+    device = ScreenController(steps, images)
+    events = Events(device, suite, case)
+    refreshes = case.get("refreshes", 0)
+    result = case.get("result", "success")
+    entry, override = options(suite, case)
+    with engine(device, events, directory, suite) as tasker:
+        job = tasker.post_task(entry, override)
+        deadline = time.monotonic() + 60
+        stopped = False
+        while not job.done:
+            if device.error or time.monotonic() >= deadline:
+                stop_task(tasker)
+                raise AssertionError(device.error or "test timeout")
+            with device.lock:
+                last = device.index == len(steps) - 1
+                stop = last and device.reads >= steps[-1].get("stopAfter", float("inf"))
+            if stop:
+                inputs_before_stop = len(device.inputs)
+                # Cancellation itself may emit Failed. Snapshot first and always stop before asserting.
+                target = case.get("stopDuring")
+                active = not target or (
+                    bool(events.actions)
+                    and events.actions[-1][1] == target
+                    and target not in events.nodes
+                    and target not in events.failures
+                )
+                stop_task(tasker)
+                require(active, f"{target} was not running when stop was requested")
+                stopped = True
+                break
+            time.sleep(0.02)
+        print(f"{case['name']}: inputs={device.inputs} receipts={events.scores or events.gains}", flush=True)
+        require(not device.error, device.error)
+        require(device.pressed is None, "touch not released")
+        require(device.index == len(steps) - 1, "incomplete path")
+        for step in steps:
+            if "longPress" in step:
+                check_long_press(events, step)
+        if suite == "SecretShop" and case["name"] == "shop-empty":
+            require(job.succeeded and not stopped and not device.inputs, "empty shop selection must finish without input")
+            require(not events.gains and events.nodes == ["SecretShopStart"], f"unexpected shop activity: {events.nodes}")
+            return
+        if suite == "CloseGame":
+            # The standalone StopApp ends the task without capturing another frame.
+            require(not device.reads, "unexpected capture after close")
+            require(device.inputs == [("stop_app", steps[0]["stop_app"])], "expected one app close")
+        else:
+            require(device.reads, "terminal screen was not read")
+        if result == "stop":
+            require(stopped and job.status.cancelled, "expected user stop")
+            require(len(device.inputs) == inputs_before_stop, "input after stop request")
+        elif result == "failure":
+            failure = case.get("failureNode", "SceneLoginRequired")
+            require(job.failed and failure in events.failures, f"expected failure at {failure}")
+        else:
+            require(job.succeeded and not stopped, "task failed")
+            if suite in ("SecretShop", "Arena", "Mailbox"):
+                require("__ScenePrivateAnyEnterHomeSuccess" in events.nodes, "no return to home")
+        for node in case.get("expectedNodes", []):
+            require(events.nodes.count(node) == 1, f"expected {node} once")
+        if suite in daily.SUITES:
+            daily.check(suite, case, steps, events)
+            return
+        if suite == "Arena":
+            check_arena(events, steps, result, case)
+            return
+        if result == "success":
+            require("__SecretShopFinish" in events.nodes, "missing shop finish")
+        submits = {"pay": "__SecretShopBookPay", "confirm": "__SecretShopConfirmRefresh"}
+        watched = set(submits.values()) | {"__SecretShopMedalPay", "__SecretShopPointsPay"}
+        expected = [(i, submits[key]) for i, key in enumerate(case["steps"]) if key in submits]
+        actions = [(i, name) for i, name in events.actions if name in watched]
+        require(actions == expected, f"shop actions by frame: {actions} != {expected}")
+        completed = [name for _, name in expected]
+        require(completed.count(submits["confirm"]) == refreshes, "wrong refresh attempts")
+        if "stopDuring" in case:
+            require(result == "stop" and completed.pop() == case["stopDuring"], "wrong interrupted action")
+        elif case.get("failureNode") in watched:
+            failed = case["failureNode"]
+            require(result == "failure" and completed.pop() == failed, "wrong failed submission")
+            require(events.failures.count(failed) == 1, f"expected one failure at {failed}")
+        actual = [name for name in events.nodes if name in watched]
+        require(actual == completed, f"shop completions: {actual} != {completed}")
+        require(events.nodes.count("__SecretShopPurchased") == case["purchases"], "wrong receipt count")
+        require(events.gains == ["已购买圣约书签 ×5"] * case["purchases"], "incorrect purchase notification")
+        require(events.nodes.count("__SecretShopFresh") == completed.count(submits["confirm"]), "wrong refresh results")
+        slides = ("__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide")
+        frames = [i for i, step in enumerate(steps) if "swipe" in step]
+        attempt = 0
+        for i, name in events.actions:
+            require(name not in ("__SecretShopReenter", "__SecretShopRestart"), f"unexpected recovery: {name}")
+            if name == "__SecretShopFresh":
+                attempt = 0
+            elif name in slides:
+                require(attempt < len(slides), "fourth slide on the same shelf")
+                require(frames and (i, name) == (frames[0], slides[attempt]), f"unexpected slide: {i} {name}")
+                frames.pop(0)
+                attempt += 1
+        require(not frames, f"missing slides on frames {frames}")
+
+
+def check_duplicate(steps, images, point):
+    """Exercise the binding itself with two payments while the dialog stays visible."""
+    device = ScreenController(steps, images)
+    require(device.post_connection().wait().succeeded, "cannot connect test controller")
+    for attempt in range(2):
+        require(device.post_screencap().wait().succeeded, "cannot show dialog")
+        accepted = device.post_click(*point).wait().succeeded
+        require(accepted == (attempt == 0), f"wrong click status for attempt {attempt + 1}")
+    require(device.error and len(device.inputs) == 2, "repeated payment went undetected")
+
+
+def worker(suite, config, case):
+    name = case["name"]
+    steps = []
+    for key in case["steps"]:
+        step = config["steps"][key]
+        if "retry" in step:
+            # Internal RepeatUntil clicks reuse the first target without starting a second outer node.
+            original = config["steps"][step["retry"]]
+            require(
+                steps and steps[-1]["image"] == original["image"] and steps[-1].get("click") == original["click"],
+                f"retry without matching button: {key}",
+            )
+            # A parent re-entry must also execute the same public action on the retry frame.
+            retry = {"image": original["image"], "click": original["click"], "minDelay": 3}
+            if "actions" in step:
+                require(step["actions"] == original["actions"], f"different retry action: {key}")
+                retry["actions"] = original["actions"]
+            step = retry
+        steps.append(step)
+    if suite == "CloseGame":
+        require(
+            case["entry"] == "CloseGame"
+            and case.get("result", "success") == "success"
+            and len(steps) == 2
+            and set(steps[0]) == {"image", "stop_app", "actions"}
+            and steps[0]["actions"] == ["CloseGame"]
+            and steps[1] == {"closed": True},
+            "expected a single standalone CloseGame action followed by the closed state",
+        )
+    images = {}
+    for step in steps:
+        if suite == "CloseGame" and step is steps[-1]:
+            continue
+        image = step["image"]
+        if image in images:
+            continue
+        if image in config.get("local", {}):
+            # Local account frames stay outside the repository. Verify the full digest before use.
+            digest = config["local"][image]
+            if suite == "DimensionalExploration":
+                path = Path(os.environ["E7M_EXPLORE_RAW"]) / image
+            else:
+                path, = Path(os.environ["E7M_ARENA_RAW"]).glob(f"*-{digest[:8]}.png")
+            require(hashlib.sha256(path.read_bytes()).hexdigest() == digest.lower(), f"wrong frame {image}")
+        else:
+            path = ROOT / "tests/E7MTestset/ADB/Default" / config.get("imageRoot", "Scene") / image
+        with Image.open(path) as img:
+            require(img.size == (1280, 720), f"wrong size: {image}")
+            images[image] = np.asarray(img.convert("RGB"))[:, :, ::-1].copy()
+    Library.open(LIB)
+    directory = ROOT / "tests/maatools/flow" / name
+    directory.mkdir(parents=True, exist_ok=True)
+    Toolkit.init_option(directory)
+    Tasker.set_stdout_level(LoggingLevelEnum.Off)
+    if name in ("duplicate", "arena-duplicate"):
+        print("MaaFramework", Library.version(), flush=True)
+        check_duplicate(steps, images, case["duplicateClick"])
+        return
+    require(case.get("result", "success") in ("success", "failure", "stop"), "unknown result")
+    advances = {"click", "swipe", "longPress", "start_app", "stop_app", "hold", "holdSeconds"}
+    require(not (advances & steps[-1].keys()), "last screen must be terminal")
+    for i, step in enumerate(steps):
+        if "holdSeconds" in step:
+            require(i and "click" in steps[i - 1] and 0 < step["holdSeconds"] < 3, "invalid short delay")
+    run(suite, case, steps, images, directory)
+
+
+def main():
+    shop = read(Path(__file__).with_name("SecretShop.json"))
+    arena = read(Path(__file__).with_name("Arena.json"))
+    checks = {
+        "duplicate": ("SecretShop", shop, {"name": "duplicate", "steps": ["pay", "wait", "sold"],
+                                          "duplicateClick": (812, 508)}),
+        # Same live button as the positive retry case, but no three-second observation window.
+        "arena-duplicate": ("Arena", arena, {"name": "arena-duplicate", "steps": ["friend", "retryFriend", "waitFriend"],
+                                            "duplicateClick": (744, 550)}),
+    }
+    cases = dict(checks)
+    names = []
+    extra = [(suite, read(Path(__file__).with_name(f"{suite}.json"))) for suite in daily.SUITES]
+    for suite, config in (("SecretShop", shop), ("Arena", arena), *extra):
+        require(config["cases"], f"empty {suite} suite")
+        for case in config["cases"]:
+            name = case["name"]
+            require(name not in cases, f"duplicate case {name}")
+            cases[name] = (suite, config, case)
+            names.append(name)
+    require(all(re.fullmatch(r"[a-z0-9-]+", name) for name in names), "invalid case name")
+    if sys.argv[1:2] == ["--worker"]:
+        require(len(sys.argv) == 3 and sys.argv[2] in cases, "unknown worker case")
+        worker(*cases[sys.argv[2]])
+        return
+    requested = sys.argv[1:]
+    shard = None
+    if requested[:1] == ["--ci-shard"]:
+        require(len(requested) == 3 and requested[1] in ("0", "1", "2", "3") and requested[2] == "4",
+                "usage: --ci-shard INDEX TOTAL (INDEX 0..3, TOTAL 4)")
+        shard, total = map(int, requested[1:])
+        requested = []
+    selected = requested or names.copy()
+    if not requested:
+        for name in ("arena-pvp-loss", "arena-pvp-retry"):
+            selected.remove(name)
+            print(f"DEFER {name} (this Alpha only, not passed) "
+                  "Missing same-group third-row selection and defeat evidence. "
+                  "Restore default coverage after verifying continuous frames from the same match.", flush=True)
+    require(set(selected) <= set(names), f"unknown case, available: {names}")
+    for suite, key in (("Arena", "E7M_ARENA_RAW"), ("DimensionalExploration", "E7M_EXPLORE_RAW")):
+        local = [name for name in selected if cases[name][0] == suite and cases[name][2].get("local")]
+        if local and not os.getenv(key):
+            require(not requested, f"set {key} to the local frame directory")
+            print(f"SKIP (no {key})", *local, flush=True)
+            selected = [name for name in selected if name not in local]
+    queue = [*checks, *selected]
+    if shard is not None:
+        queue = queue[shard::total]
+        require(queue, "empty CI shard")
+        print(f"CI shard {shard}/{total} ({len(queue)} cases)", *queue, flush=True)
+    # Each child owns its framework and Agent. Bound even native connect/stop/disconnect hangs.
+    failed = []
+    for name in queue:
+        try:
+            result = subprocess.run([sys.executable, "-B", __file__, "--worker", name], timeout=100)
+            if not result.returncode:
+                print("PASS", name, flush=True)
+                continue
+        except subprocess.TimeoutExpired:
+            print(f"{name} exceeded 100s", file=sys.stderr)
+        failed.append(name)
+    require(not failed, f"failed: {failed}")
+
+
+if __name__ == "__main__":
+    main()

@@ -4,6 +4,8 @@ import (
 	"image"
 	"sync"
 
+	"e7m/agent/go-service/pkg/recogtarget"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -80,7 +82,7 @@ func (s *storyMotion) reset(taskID int64) {
 }
 
 func (s *storyMotion) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
-	if ctx == nil || arg == nil || arg.TaskID <= 0 {
+	if ctx == nil || arg == nil || arg.TaskID <= 0 || !recogtarget.RoundAvailable(arg.TaskID) {
 		return nil, false
 	}
 	frame, ok := arg.Img.(*image.RGBA)

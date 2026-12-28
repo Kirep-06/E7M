@@ -10,7 +10,7 @@
             "image": "Hub.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateAnyExit",
+                    "node": "__ScenePrivateAnyExitSource",
                     "box": [
                         23,
                         15,
@@ -24,7 +24,7 @@
             "image": "Npc.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateAnyExit",
+                    "node": "__ScenePrivateAnyExitSource",
                     "box": [
                         23,
                         15,
@@ -38,7 +38,7 @@
             "image": "Players.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateAnyExit",
+                    "node": "__ScenePrivateAnyExitSource",
                     "box": [
                         23,
                         15,
@@ -51,14 +51,14 @@
         {
             "image": "TeamBack.png",
             "hits": [
-                {"node": "__ScenePrivateArenaReturnToList", "box": [
+                {"node": "__ScenePrivateArenaReturnToListSource", "box": [
                         23,
                         15,
                         29,
                         35
                     ]},
                 {
-                    "node": "__ScenePrivateAnyExit",
+                    "node": "__ScenePrivateAnyExitSource",
                     "box": [
                         23,
                         15,
@@ -71,13 +71,13 @@
         {
             "image": "PvpTeamBack.png",
             "hits": [
-                {"node": "__ScenePrivateArenaReturnToList", "box": [
+                {"node": "__ScenePrivateArenaReturnToListSource", "box": [
                         23,
                         15,
                         29,
                         35
                     ]},
-                {"node": "__ScenePrivateAnyExit", "box": [
+                {"node": "__ScenePrivateAnyExitSource", "box": [
                         23,
                         15,
                         29,
@@ -88,13 +88,13 @@
         {
             "image": "QuickTeamBack.png",
             "hits": [
-                {"node": "__ScenePrivateArenaReturnToList", "box": [
+                {"node": "__ScenePrivateArenaReturnToListSource", "box": [
                         23,
                         15,
                         29,
                         35
                     ]},
-                {"node": "__ScenePrivateAnyExit", "box": [
+                {"node": "__ScenePrivateAnyExitSource", "box": [
                         23,
                         15,
                         29,

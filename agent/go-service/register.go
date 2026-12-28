@@ -24,7 +24,10 @@ import (
 	"e7m/agent/go-service/common/subtask"
 	"e7m/agent/go-service/common/textinput"
 	"e7m/agent/go-service/common/windowocclusion"
+	"e7m/agent/go-service/daily"
 	"e7m/agent/go-service/episode"
+	"e7m/agent/go-service/equipmentenhance"
+	"e7m/agent/go-service/exploration"
 	"e7m/agent/go-service/forge"
 	"e7m/agent/go-service/pkg/resource"
 	"e7m/agent/go-service/secretshop"
@@ -76,7 +79,10 @@ func registerAll() {
 	countdown.Register()
 	currency.Register()
 	arena.Register()
+	daily.Register()
 	episode.Register()
+	equipmentenhance.Register()
+	exploration.Register()
 	forge.Register()
 	secretshop.Register()
 	shopenergy.Register()

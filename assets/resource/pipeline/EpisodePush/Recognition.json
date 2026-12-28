@@ -110,10 +110,10 @@
             {
                 "recognition": "ColorMatch",
                 "roi": [
-                    94,
-                    215,
-                    31,
-                    32
+                    34,
+                    214,
+                    40,
+                    37
                 ],
                 "method": 40,
                 "lower": [
@@ -370,34 +370,6 @@
             255
         ],
         "count": 12
-    },
-    "EpisodeRowTitle": {
-        "recognition": "OCR",
-        "roi": [
-            89,
-            214,
-            310,
-            36
-        ],
-        "expected": [
-            ".+"
-        ],
-        "only_rec": true,
-        "threshold": 0.9
-    },
-    "EpisodeMission": {
-        "recognition": "OCR",
-        "roi": [
-            881,
-            113,
-            310,
-            36
-        ],
-        "expected": [
-            ".+"
-        ],
-        "only_rec": true,
-        "threshold": 0.9
     },
     "EpisodeAlbum": {
         "recognition": "OCR",

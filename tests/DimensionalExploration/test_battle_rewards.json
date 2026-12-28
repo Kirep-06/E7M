@@ -1,0 +1,103 @@
+{
+    "configs": {
+        "name": "DimensionalExploration battle_rewards",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "BattleAllTicket.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                },
+                "__ExploreExtraHero",
+                {
+                    "node": "__ExploreContinueBattle",
+                    "box": [
+                        578,
+                        635,
+                        125,
+                        46
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BattleLootPending.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                },
+                "__ExploreExtraHero",
+                "__ExploreBattleLoot"
+            ]
+        },
+        {
+            "image": "BattleThiefTicket.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                },
+                "__ExploreExtraHero",
+                {
+                    "node": "__ExploreContinueBattle",
+                    "box": [
+                        578,
+                        635,
+                        125,
+                        46
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BattleDiscardOpening.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                },
+                "__ExploreExtraHero"
+            ]
+        },
+        {
+            "image": "AllTicket.png",
+            "hits": [
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "ThiefDiscard.png",
+            "hits": []
+        },
+        {
+            "image": "Explore04800.png",
+            "hits": []
+        }
+    ]
+}

@@ -54,7 +54,8 @@
                 ],
                 "count": 130
             },
-            "EpisodeCombatVisible"
+            "EpisodeCombatVisible",
+            "InBusinessInputClear"
         ]
     },
     "EpisodeSpeedDouble": {
@@ -129,7 +130,8 @@
                 ],
                 "count": 13
             },
-            "EpisodeCombatVisible"
+            "EpisodeCombatVisible",
+            "InBusinessInputClear"
         ]
     },
     "EpisodeAutoLit": {
@@ -154,7 +156,8 @@
         "all_of": [
             "EpisodeBattleAuto",
             "EpisodeAutoLit",
-            "EpisodeCombatVisible"
+            "EpisodeCombatVisible",
+            "InBusinessInputClear"
         ]
     }
 }

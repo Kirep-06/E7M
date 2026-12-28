@@ -51,18 +51,23 @@
         "rate_limit": 0
     },
     "__ScenePrivateOpenMailbox": {
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateMailboxEnvelope",
-            "__ScenePrivateMailboxEnvelopeLit",
-            "InHome",
-            "InSceneClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateOpenMailboxSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateMailboxReached"
+            ],
+            "input_peer": "__ScenePrivateShopOpenMailbox",
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenMailbox",
             "wait_nodes": [
                 "InMailbox",
                 "__ScenePrivateNetworkVisible",
@@ -80,12 +85,21 @@
     },
     "__ScenePrivateMailboxViaHome": {
         "desc": "先处理前景并尝试从大厅或商店直达。大厅入口缺失或邮箱标题已出现时留在原处，其余交给回厅",
-        "recognition": "Or",
-        "any_of": [
-            "InHome",
-            "__ScenePrivateMailboxTitle"
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivateMailboxViaHomeSource"
+                }
+            }
         ],
-        "inverse": true,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -94,18 +108,22 @@
         ]
     },
     "__ScenePrivateOpenSecretShop": {
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateSecretShopIcon",
-            "__ScenePrivateSecretShopButton",
-            "InHome",
-            "InSceneClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateOpenSecretShopSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateSecretShopReached"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenSecretShop",
             "wait_nodes": [
                 "InSecretShop",
                 "__ScenePrivateNetworkVisible",
@@ -123,12 +141,21 @@
     },
     "__ScenePrivateSecretShopViaHome": {
         "desc": "先处理前景并从邮箱退出。大厅入口缺失或商店标题已出现时留在原处，其余交给回厅",
-        "recognition": "Or",
-        "any_of": [
-            "InHome",
-            "__ScenePrivateSecretShopTitle"
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivateSecretShopViaHomeSource"
+                }
+            }
         ],
-        "inverse": true,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -173,23 +200,30 @@
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateLoginContinue",
-            "InMailbox",
+            "__ScenePrivateLoginContinueExhausted",
+            "__ScenePrivateMailboxReached",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
     },
     "__ScenePrivateShopOpenMailbox": {
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateMailboxEnvelope",
-            "__ScenePrivateMailboxEnvelopeLit",
-            "InSecretShop"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateShopOpenMailboxSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateMailboxReached"
+            ],
+            "input_peer": "__ScenePrivateOpenMailbox",
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateShopOpenMailbox",
             "wait_nodes": [
                 "InMailbox",
                 "__ScenePrivateNetworkVisible",
@@ -225,7 +259,8 @@
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateLoginContinue",
-            "InSecretShop",
+            "__ScenePrivateLoginContinueExhausted",
+            "__ScenePrivateSecretShopReached",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
@@ -233,8 +268,13 @@
     "__ScenePrivateDateToMailbox": {
         "recognition": "And",
         "all_of": [
-            "InDateChange"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateDateToMailboxSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -245,8 +285,13 @@
     "__ScenePrivateDateToSecretShop": {
         "recognition": "And",
         "all_of": [
-            "InDateChange"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateDateToSecretShopSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -255,27 +300,27 @@
         ]
     },
     "__ScenePrivateOpenEpisode": {
-        "recognition": "And",
-        "all_of": [
-            "InHomeEpisode",
-            "InHome",
-            "InSceneClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InSkippableTutorial"
-                }
-            }
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateOpenEpisodeSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateEpisodeReached",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenEpisode",
             "wait_nodes": [
                 "InEpisode",
                 "InSkippableTutorial",
+                "__ScenePrivateTitle",
                 "__ScenePrivateNetworkVisible",
                 "InCommonPopup",
                 "InLogin",
@@ -303,15 +348,20 @@
             "__ScenePrivateDateToEpisode",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneSkipTutorial",
-            "InEpisode"
+            "SceneRecoverEpisodeTitle",
+            "__ScenePrivateEpisodeReached"
         ]
     },
     "__ScenePrivateDateToEpisode": {
         "recognition": "And",
         "all_of": [
-            "InDateChange",
-            "InNetworkClear"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateDateToEpisodeSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -341,17 +391,22 @@
         "rate_limit": 0
     },
     "__ScenePrivateOpenSummon": {
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateSummonButton",
-            "InHome",
-            "InSceneClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateOpenSummonSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateSummonReached"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenSummon",
             "wait_nodes": [
                 "InSummon",
                 "__ScenePrivateNetworkVisible",
@@ -368,12 +423,21 @@
         ]
     },
     "__ScenePrivateSummonViaHome": {
-        "recognition": "Or",
-        "any_of": [
-            "InHome",
-            "__ScenePrivateSummonTitle"
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivateSummonViaHomeSource"
+                }
+            }
         ],
-        "inverse": true,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -400,7 +464,8 @@
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateLoginContinue",
-            "InSummon",
+            "__ScenePrivateLoginContinueExhausted",
+            "__ScenePrivateSummonReached",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
@@ -408,13 +473,149 @@
     "__ScenePrivateDateToSummon": {
         "recognition": "And",
         "all_of": [
-            "InDateChange"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateDateToSummonSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneEnterSummon"
         ]
+    },
+    "__ScenePrivateOpenMailboxSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateMailboxEnvelope",
+            "__ScenePrivateMailboxEnvelopeLit",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxViaHomeSource": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "__ScenePrivateMailboxTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenSecretShopSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSecretShopIcon",
+            "__ScenePrivateSecretShopButton",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSecretShopViaHomeSource": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "__ScenePrivateSecretShopTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateShopOpenMailboxSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateMailboxEnvelope",
+            "__ScenePrivateMailboxEnvelopeLit",
+            "InSecretShop"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateToMailboxSource": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateToSecretShopSource": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenEpisodeSource": {
+        "recognition": "And",
+        "all_of": [
+            "InHomeEpisode",
+            "InHome",
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InSkippableTutorial"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateToEpisodeSource": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenSummonSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSummonButton",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSummonViaHomeSource": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome",
+            "__ScenePrivateSummonTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateToSummonSource": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

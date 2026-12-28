@@ -59,27 +59,7 @@
                     "照料[（(]\\s*[012]\\s*/\\s*3[)）]"
                 ]
             },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
-                    1080,
-                    554,
-                    80,
-                    18
-                ],
-                "method": 40,
-                "lower": [
-                    35,
-                    100,
-                    60
-                ],
-                "upper": [
-                    85,
-                    255,
-                    255
-                ],
-                "count": 480
-            },
+            "__ForestCareGreen",
             "InForest",
             "InBusinessInputClear"
         ],
@@ -165,6 +145,102 @@
             "__ForestPenguinReceiptTitle",
             "__ForestFlowerReceiptTitle",
             "__ForestMolaReceiptTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestReceiptVisible": {
+        "recognition": "Or",
+        "any_of": [
+            "__ForestPenguinReceiptTitle",
+            "__ForestFlowerReceiptTitle",
+            "__ForestMolaReceiptTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestMolaRestText": {
+        "recognition": "OCR",
+        "roi": [
+            960,
+            469,
+            150,
+            23
+        ],
+        "expected": [
+            "休息期"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCareGreen": {
+        "recognition": "ColorMatch",
+        "roi": [
+            1080,
+            554,
+            80,
+            18
+        ],
+        "method": 40,
+        "lower": [
+            35,
+            100,
+            60
+        ],
+        "upper": [
+            85,
+            255,
+            255
+        ],
+        "count": 480,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCareGray": {
+        "desc": "次数文字在禁用时仍可见。核对灰色羽毛并排除绿色可用底和成长回执。",
+        "recognition": "And",
+        "all_of": [
+            "InForest",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestCareGreen"
+                }
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1082,
+                    542,
+                    31,
+                    25
+                ],
+                "method": 40,
+                "lower": [
+                    80,
+                    0,
+                    100
+                ],
+                "upper": [
+                    125,
+                    95,
+                    190
+                ],
+                "count": 120
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,

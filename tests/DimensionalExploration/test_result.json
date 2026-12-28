@@ -1,0 +1,28 @@
+{
+    "configs": {
+        "name": "DimensionalExploration result",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Explore04680.png",
+            "hits": [
+                "__ExploreBossCount"
+            ]
+        },
+        {
+            "image": "Explore04704.png",
+            "hits": [
+                "__ExploreSummary",
+                "__ExploreBossCount",
+                "__ExploreScore"
+            ]
+        },
+        {
+            "image": "Explore03072.png",
+            "hits": []
+        }
+    ]
+}

@@ -1,0 +1,218 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "open": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                9,
+                176,
+                98,
+                31
+            ],
+            "actions": [
+                "__ScenePrivateOpenSanctuary"
+            ]
+        },
+        "forest": {
+            "image": "Scene/Sanctuary.png",
+            "click": [
+                1119,
+                148,
+                143,
+                54
+            ],
+            "actions": [
+                "__ScenePrivateOpenForest"
+            ]
+        },
+        "claim": {
+            "image": "Scene/Forest.png",
+            "click": [
+                968,
+                248,
+                143,
+                31
+            ],
+            "actions": [
+                "__ForestClaimPenguin"
+            ]
+        },
+        "retryClaim": {
+            "retry": "claim"
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "network": {
+            "image": "Scene/Diamond.png",
+            "hold": 4
+        },
+        "oldForest": {
+            "image": "Scene/Forest.png",
+            "hold": 6
+        },
+        "pending": {
+            "image": "Forest/Mola.png",
+            "stopAfter": 4
+        },
+        "penguin": {
+            "image": "Forest/PenguinReward.png",
+            "click": [
+                598,
+                514,
+                84,
+                26
+            ],
+            "actions": [
+                "__ForestClosePenguin"
+            ]
+        },
+        "care": {
+            "image": "Forest/Care.png",
+            "click": [
+                1128,
+                543,
+                80,
+                24
+            ],
+            "actions": [
+                "__ForestCare",
+                "__ForestCareFrom1"
+            ]
+        },
+        "mola": {
+            "image": "Forest/Mola.png",
+            "click": [
+                986,
+                482,
+                102,
+                21
+            ],
+            "actions": [
+                "__ForestClaimMola"
+            ]
+        },
+        "finish": {
+            "image": "Forest/Finished.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ForestFinish",
+                "__ScenePrivateForestExit"
+            ]
+        },
+        "sanctuary": {
+            "image": "Scene/Sanctuary.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "home": {
+            "image": "Scene/Home.png",
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        }
+    },
+    "cases": [
+        {
+            "name": "forest-login",
+            "entry": "ForestStart",
+            "steps": [
+                "open",
+                "forest",
+                "claim",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "forest-delayed",
+            "entry": "ForestStart",
+            "steps": [
+                "claim",
+                "network",
+                "oldForest",
+                "penguin",
+                "care",
+                "mola",
+                "finish",
+                "sanctuary",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ForestAwaitPenguin",
+                "SceneWaitNetworkExit",
+                "__ForestCareDisabled",
+                "__ForestMolaResting"
+            ]
+        },
+        {
+            "name": "forest-claim-retry",
+            "entry": "ForestStart",
+            "steps": [
+                "claim",
+                "retryClaim",
+                "retryClaim",
+                "network",
+                "oldForest",
+                "penguin",
+                "care",
+                "mola",
+                "finish",
+                "sanctuary",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ForestAwaitPenguin",
+                "SceneWaitNetworkExit",
+                "__ForestCareDisabled",
+                "__ForestMolaResting"
+            ]
+        },
+        {
+            "name": "forest-pending-other-slot",
+            "entry": "ForestStart",
+            "steps": [
+                "claim",
+                "network",
+                "oldForest",
+                "pending"
+            ],
+            "expectedNodes": [
+                "__ForestAwaitPenguin",
+                "SceneWaitNetworkExit"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "forest-collect",
+            "entry": "ForestStart",
+            "steps": [
+                "open",
+                "forest",
+                "claim",
+                "penguin",
+                "care",
+                "mola",
+                "finish",
+                "sanctuary",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ForestCareDisabled",
+                "__ForestMolaResting"
+            ]
+        }
+    ]
+}

@@ -11,7 +11,7 @@
 
 ## 🚀 快速开始
 
-**E7M 免费开源，请勿付费购买。** 在 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 的 **V2 正式版** 下展开 **Assets**，按后缀选择安装包。也可使用 [Mirror 酱](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_readme) 付费加速下载。
+**E7M 免费开源，请勿付费购买。** 在 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 选择需要的 V2 版本，展开 **Assets**，按后缀选择安装包。标有 **Pre-release** 的版本供测试使用。Alpha 仅通过 GitHub 分发，实际可下载版本以发布页为准。正式版也可使用 [Mirror 酱](https://mirrorchyan.com/zh/projects?rid=E7M&source=e7m_readme) 付费加速下载。
 
 | 使用平台 | 安装包后缀 | 准备工作 |
 | --- | --- | --- |
@@ -24,12 +24,18 @@
 
 ## ✨ 功能一览
 
+以下为 `v2.0.0-alpha.1` 的任务范围。自动强化装备暂未开放。
+
 | 任务与教程 | 功能 |
 | --- | --- |
 | [启动与关闭游戏](docs/zh_cn/users/README.md#启动与关闭游戏) | 启动所选客户端并进入大厅，或关闭游戏。 |
+| [每日免费召唤、邮件领取、精灵之森](docs/zh_cn/users/README.md#日常任务) | 分别执行免费单抽、批量领取邮件奖励、森林领取与照料。 |
 | [秘密商店](docs/zh_cn/users/README.md#秘密商店) | 自动刷新和购买，可在遇到 85 级红装时停止刷新。可在日志中查看刷新结果。 |
-| [阿蒂娜的铁匠之路](docs/zh_cn/users/README.md#阿蒂娜的铁匠之路) | 锻造、出售装备、领奖、升级和挑战突破，可设置出售件数和挂机时长。 |
+| [商店-购买体力](docs/zh_cn/users/README.md#商店-购买体力) | 领取免费商品，还会使用友情点、征服点购买行动力。 |
 | [竞技场](docs/zh_cn/users/README.md#普通竞技场) | 支持 PVE 与 PVP。 |
+| [骑士团世界首领战](docs/zh_cn/users/README.md#骑士团世界首领战) | 根据剩余次数自动配置并出战，每场消耗 20 体力。 |
+| [阿蒂娜的铁匠之路](docs/zh_cn/users/README.md#阿蒂娜的铁匠之路) | 自动锻造、出售活动保管箱内的物品、领奖、升级和挑战突破。 |
+| [次元探查](docs/zh_cn/users/README.md#次元探查) | 从大厅、已选难度页或地图开始，按目标通关次数运行。 |
 | [主线自动推图](docs/zh_cn/users/README.md#主线自动推图) | 适用于简体中文游戏界面。部分新手关卡尚未适配。进入 EP 后，请确认当前章节是你要推进的章节。 |
 | [连点器](docs/zh_cn/users/README.md#虚拟屏单点连点器) | 手机支持，可用于过月光剧场。 |
 
@@ -37,7 +43,6 @@
 
 - [ ] 完善每日日常
 - [ ] 优化智能寻址
-- [ ] 次元调查
 
 ## 💬 加入社区
 

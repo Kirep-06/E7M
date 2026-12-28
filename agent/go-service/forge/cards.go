@@ -31,9 +31,10 @@ func ink(img image.Image, x, y, w, h int, cut uint8) uint64 {
 const pitch = 225
 
 type page struct {
-	First, Count, Target int
-	Titles               [5]uint64
-	Price                uint64
+	First, Count, Target  int
+	PriceTop, PriceHeight int
+	Titles                [5]uint64
+	Price                 uint64
 }
 
 // 相邻技能间距 225，按纵向空白分隔带定位完整卡片。每次补位后重新定位。
@@ -61,6 +62,45 @@ func firstCard(img image.Image) int {
 	return 0
 }
 
+func goldPrice(r, g, b int) bool {
+	return r >= 150 && r-b >= 60 && (g-b)*30 >= (r-b)*16 && g <= r+15
+}
+
+func brownPrice(r, g, b int) bool {
+	return r > 40 && r < 137 && r > g && g > b
+}
+
+// Skills 实图中价签内区连续覆盖原取价行，边线与内区之间有空隙。
+// 从价签中心向两侧量边，不把外边线并入。没有完整上下边时不能用固定框替代。
+func priceBand(img image.Image, x int) (int, int) {
+	inside := func(y int) bool {
+		n := 0
+		for i := x - 25; i < x+25; i++ {
+			c := pixel(img, i, y)
+			r, g, b := int(c.R), int(c.G), int(c.B)
+			if brownPrice(r, g, b) || goldPrice(r, g, b) {
+				n++
+			}
+		}
+		return n >= 48
+	}
+	top, end := 628, 628
+	for top > 604 && inside(top-1) {
+		top--
+	}
+	for end < 653 && inside(end) {
+		end++
+	}
+	if top == 604 || end == 653 || top > 617 || end < 640 {
+		return 0, 0
+	}
+	return top, end - top
+}
+
+func (p page) priceBox() maa.Rect {
+	return maa.Rect{p.Target - 25, p.PriceTop, 50, p.PriceHeight}
+}
+
 // 价格取色与 E7M-governance c3d675211 的亮价/红价观测区域相同。
 // 已确认金币和功能解锁均允许。只看实际按钮，不预设价格、货币或技能名。
 func button(img image.Image, x int) (enabled, known bool) {
@@ -69,13 +109,13 @@ func button(img image.Image, x int) (enabled, known bool) {
 		for i := x - 42; i < x+41; i++ {
 			c := pixel(img, i, y)
 			r, g, b := int(c.R), int(c.G), int(c.B)
-			if r >= 150 && r-b >= 60 && (g-b)*30 >= (r-b)*16 && g <= r+15 {
+			if goldPrice(r, g, b) {
 				gold++
 			}
 			if r >= 166 && r-g >= 55 && g-b >= 8 {
 				red++
 			}
-			if r > 40 && r < 137 && r > g && g > b {
+			if brownPrice(r, g, b) {
 				dark++
 			}
 			if r >= 145 && r <= 201 && r-b < 16 {
@@ -113,6 +153,7 @@ func inspect(img image.Image) page {
 		p.Count++
 		if enabled && p.Target == 0 {
 			p.Target = x
+			p.PriceTop, p.PriceHeight = priceBand(img, x)
 			p.Price = ink(img, x-43, 617, 86, 23, 145)
 		}
 	}
@@ -134,7 +175,7 @@ func (s *memory) cardCheck(name string, img image.Image, b maa.Rect) (maa.Rect, 
 	}
 	switch name {
 	case "ForgeUpgradeTarget":
-		return maa.Rect{p.Target - 25, 620, 50, 16}, p.Target > 0
+		return p.priceBox(), p.Target > 0 && p.PriceHeight > 0
 	case "ForgeStableCards":
 		same := p == s.Stable
 		s.Stable = p

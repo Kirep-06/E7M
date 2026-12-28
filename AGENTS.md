@@ -17,7 +17,7 @@
 
 - 提交前按文件类型格式化：`pnpm format`（JSON/YAML，按 `.prettierrc.mjs`，数组元素逐行排列）、`pnpm format:go`、`pnpm format:md`。验证后清理临时测试文件，除非用户要求保留。
 - 资源检查运行 `pnpm check`，节点截图测试运行 `pnpm test`。区分代码检查、节点测试、CI 和用户实机验收，不把未验证写成通过。
-- 写 Pipeline 前先看已有截图、测试素材和跳转路径。缺 `roi`、模板图或操作前后画面时只补问缺的部分，不虚构识别值。
+- 写 Pipeline 前先看已有截图、录屏和跳转路径。优先使用无损截图，允许按[截图与录屏帧](docs/zh_cn/developers/coding-standards.md#截图与录屏帧)用录屏帧制作正式模板和测试集。缺 `roi`、模板图或操作前后画面时只补问缺的部分，不虚构识别值。
 - 稳定性问题先确认失败节点和界面状态，优先补识别或用 `pre_wait_freezes`，不盲加延迟、重试或 `max_hit`。
 - 未经用户要求，不新增 option 的 `description`、Pipeline 的 `focus`，也不给 Custom 组件加用户没要的参数。
 

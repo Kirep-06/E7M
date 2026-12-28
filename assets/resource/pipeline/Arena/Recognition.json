@@ -651,6 +651,14 @@
     "__ArenaFriendOffer": {
         "recognition": "And",
         "all_of": [
+            "__ArenaFriendSelected",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ArenaSkySelected"
+                }
+            },
             {
                 "recognition": "TemplateMatch",
                 "roi": [
@@ -672,29 +680,9 @@
                 ],
                 "template": "Arena/Five.png",
                 "threshold": 0.88
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
-                    377,
-                    303,
-                    237,
-                    13
-                ],
-                "method": 40,
-                "lower": [
-                    18,
-                    30,
-                    155
-                ],
-                "upper": [
-                    42,
-                    170,
-                    255
-                ],
-                "count": 210
             }
         ],
+        "box_index": 2,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -851,6 +839,167 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ArenaSelectionVisible": {
+        "desc": "任一行出现金边或挑战可用时立即停止选行补点。只有原行及同组复核命中后才能挑战。",
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaSelected1",
+            "__ArenaSelected2",
+            "__ArenaSelected3",
+            "__ArenaChallenge"
+        ]
+    },
+    "__ArenaListClear": {
+        "recognition": "And",
+        "all_of": [
+            "InArenaPvp",
+            "InBusinessInputClear",
+            "InSceneClear",
+            "__ArenaNotInterrupted"
+        ]
+    },
+    "__ArenaUnselectedList": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaListClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ArenaSelectionVisible"
+                }
+            }
+        ]
+    },
+    "__ArenaSavedNames": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaSameOpponents"
+    },
+    "__ArenaIdentityLost": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaFullList",
+                    "__ArenaSelectionVisible"
+                ]
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ArenaSavedNames"
+                }
+            }
+        ]
+    },
+    "__ArenaOtherFirst": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaSelected2",
+            "__ArenaSelected3"
+        ]
+    },
+    "__ArenaChosenReadyFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady1",
+            "__ArenaCanFirst",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ArenaOtherFirst"
+                }
+            }
+        ]
+    },
+    "__ArenaObserveFirst": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaObserveSelection"
+    },
+    "__ArenaOtherSecond": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaSelected1",
+            "__ArenaSelected3"
+        ]
+    },
+    "__ArenaChosenReadySecond": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady2",
+            "__ArenaCanSecond",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ArenaOtherSecond"
+                }
+            }
+        ]
+    },
+    "__ArenaObserveSecond": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaObserveSelection"
+    },
+    "__ArenaOtherThird": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaSelected1",
+            "__ArenaSelected2"
+        ]
+    },
+    "__ArenaChosenReadyThird": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady3",
+            "__ArenaCanThird",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ArenaOtherThird"
+                }
+            }
+        ]
+    },
+    "__ArenaObserveThird": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaObserveSelection"
+    },
+    "__ArenaSameUnselectedList": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaUnselectedList",
+            "__ArenaSavedNames"
+        ]
+    },
+    "__ArenaRetryFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaCanFirst",
+            "__ArenaSameUnselectedList"
+        ],
+        "box_index": 0
+    },
+    "__ArenaRetrySecond": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaCanSecond",
+            "__ArenaSameUnselectedList"
+        ],
+        "box_index": 0
+    },
+    "__ArenaRetryThird": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaCanThird",
+            "__ArenaSameUnselectedList"
+        ],
+        "box_index": 0
+    },
     "__ArenaCanRefresh": {
         "recognition": "And",
         "all_of": [
@@ -945,5 +1094,57 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ArenaNotInterrupted": {
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "__ArenaInterrupted"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaFriendSelected": {
+        "recognition": "ColorMatch",
+        "roi": [
+            377,
+            303,
+            237,
+            13
+        ],
+        "method": 40,
+        "lower": [
+            18,
+            30,
+            155
+        ],
+        "upper": [
+            42,
+            170,
+            255
+        ],
+        "count": 210
+    },
+    "__ArenaOnlySky": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaSkySelected",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ArenaFriendSelected"
+                }
+            },
+            "__ArenaSkyOffer"
+        ]
+    },
+    "__ArenaSingleOffer": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaFriendOffer",
+            "__ArenaOnlySky"
+        ]
     }
 }

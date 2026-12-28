@@ -14,12 +14,13 @@
         ]
     },
     "__ScenePrivateLoginContinue": {
-        "max_hit": 60,
-        "recognition": "And",
-        "all_of": [
-            "EnterGame",
-            "InSceneClear"
-        ],
+        "max_hit": 3,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateLoginContinueSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Click",
         "post_delay": 500,
@@ -31,8 +32,26 @@
             "[JumpBack]__ScenePrivateDateClose",
             "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateLoginContinueGone",
-            "__ScenePrivateLoginContinue"
+            "__ScenePrivateLoginContinue",
+            "__ScenePrivateLoginContinueExhausted"
         ]
+    },
+    "__ScenePrivateLoginContinueExhausted": {
+        "desc": "同一标题三击后仍可见且可点，停止登录。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateLoginContinueExhaustedSource"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "__ScenePrivateLoginPrompt": {
         "desc": "网络提示打断进入过程，交给登录流程恢复，允许断线后重新进入标题",
@@ -50,9 +69,19 @@
     "__ScenePrivateLoginContinueGone": {
         "recognition": "And",
         "all_of": [
-            "EnterGame"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivateLoginContinueGoneSource"
+                }
+            }
         ],
-        "inverse": true,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -91,37 +120,44 @@
         "rate_limit": 0
     },
     "__ScenePrivateCloseEventPopup": {
-        "desc": "沿用首次亮态关闭框，网络遮挡或活动工具栏消失时交回上层",
-        "recognition": "And",
-        "all_of": [
-            "InEventNotice",
-            "__ScenePrivateNoticeLit",
-            "InBusinessInputClear"
-        ],
+        "desc": "补点复核当前亮态关闭框，网络遮挡或活动工具栏消失时交回上层",
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateCloseEventPopupSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateCloseEventPopup",
             "wait_node": "__ScenePrivateCloseEventPopup"
         },
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateSignInConfirm": {
-        "desc": "同一任务只进入一次签到确认。沿用首次确认框，轮询签到、按钮和网络遮挡。",
+        "desc": "同一任务只进入一次签到确认。补点复核签到、按钮和网络遮挡，取当前确认框。",
         "max_hit": 1,
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateSignInButton",
-            "InLoginSignIn",
-            "InBusinessInputClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateSignInConfirmSource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
+            "position_risk": "irreversible",
+            "retry_node": "__ScenePrivateSignInConfirm",
             "wait_node": "__ScenePrivateSignInConfirm"
         },
         "post_delay": 0,
@@ -142,18 +178,23 @@
         "rate_limit": 0
     },
     "__ScenePrivatePackClose": {
-        "desc": "仅关闭商业礼包。沿用首次底部关闭框，礼包消失或网络遮挡时交回父场景",
-        "recognition": "And",
-        "all_of": [
-            "SceneClickToClose",
-            "InStarterPack",
-            "InBusinessInputClear"
-        ],
+        "desc": "仅关闭商业礼包。补点复核底部关闭框，礼包消失或网络遮挡时交回父场景",
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivatePackCloseSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivatePackClose",
             "wait_node": "__ScenePrivatePackClose"
         },
         "post_delay": 0,
@@ -179,6 +220,7 @@
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "__ScenePrivateLoginContinue",
+            "__ScenePrivateLoginContinueExhausted",
             "__ScenePrivateLoginHomeStable",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
@@ -188,8 +230,13 @@
         "desc": "仅登录后观察完整大厅，连续五秒未出现中断才复核",
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateAnyEnterHomeSuccess"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateLoginHomeStableSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "timeout": 5000,
@@ -221,7 +268,7 @@
     "__ScenePrivateLoginHomeLost": {
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateAnyEnterHomeSuccess"
+            "__ScenePrivateAnyEnterHomeSuccessSource"
         ],
         "inverse": true,
         "pre_delay": 0,
@@ -263,19 +310,122 @@
         "rate_limit": 0
     },
     "__ScenePrivateDateClose": {
-        "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateDateCloseSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateDateClose",
             "wait_node": "__ScenePrivateDateClose"
         },
         "post_delay": 0,
         "rate_limit": 500
+    },
+    "__ScenePrivateLoginContinueSource": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginContinueExhaustedSource": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginContinueGoneSource": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateCloseEventPopupSource": {
+        "recognition": "And",
+        "all_of": [
+            "InEventNotice",
+            "__ScenePrivateNoticeLit",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSignInConfirmSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSignInButton",
+            "InLoginSignIn",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivatePackCloseSource": {
+        "recognition": "And",
+        "all_of": [
+            "SceneClickToClose",
+            "InStarterPack",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginHomeStableSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateAnyEnterHomeSuccessSource"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateCloseSource": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InCommonPopup"
+                }
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InLogin"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

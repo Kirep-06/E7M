@@ -10,7 +10,7 @@
             "image": "Home.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateOpenSummon",
+                    "node": "__ScenePrivateOpenSummonSource",
                     "box": [
                         1177,
                         437,
@@ -25,7 +25,7 @@
             "image": "HomeLowRank.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateOpenSummon",
+                    "node": "__ScenePrivateOpenSummonSource",
                     "box": [
                         1177,
                         437,
@@ -58,7 +58,7 @@
             "image": "HomeNavigation.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateOpenSummon",
+                    "node": "__ScenePrivateOpenSummonSource",
                     "box": [
                         1177,
                         437,

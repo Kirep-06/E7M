@@ -1,0 +1,199 @@
+{
+    "__ForestClosePenguinSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ForestPenguinReceiptTitle",
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestClaimPenguinSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ForestPenguinReady",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCloseFlowerSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ForestFlowerReceiptTitle",
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestClaimFlowerSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ForestFlowerReady",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCloseMolaSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ForestMolaReceiptTitle",
+            "InDialogCloseReady",
+            "InSceneClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestClaimMolaSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ForestMolaReady",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestMolaRestText"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCareFrom0Source": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1112,
+                    534,
+                    133,
+                    45
+                ],
+                "expected": [
+                    "^照料[（(]\\s*0\\s*/\\s*3[)）]$"
+                ]
+            },
+            "__ForestCareGreen",
+            "InForest",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCareFrom1Source": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1112,
+                    534,
+                    133,
+                    45
+                ],
+                "expected": [
+                    "^照料[（(]\\s*1\\s*/\\s*3[)）]$"
+                ]
+            },
+            "__ForestCareGreen",
+            "InForest",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCareFrom2Source": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1112,
+                    534,
+                    133,
+                    45
+                ],
+                "expected": [
+                    "^照料[（(]\\s*2\\s*/\\s*3[)）]$"
+                ]
+            },
+            "__ForestCareGreen",
+            "InForest",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestCareSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ForestCareReady",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForestReceiptVisible"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

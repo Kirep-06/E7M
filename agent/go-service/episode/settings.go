@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"image"
 
+	"e7m/agent/go-service/pkg/recogtarget"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -24,23 +26,38 @@ func (*speedSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 	if task == nil || task.Stopping() {
 		return nil, false
 	}
-	double, err := ctx.RunRecognition("EpisodeSpeedDouble", a.Img)
-	if err != nil || double == nil {
+	var n struct{ Attach struct{ SpeedClicked bool } }
+	data, err := ctx.GetNodeJSON("EpisodeSetSpeed")
+	if err != nil || json.Unmarshal([]byte(data), &n) != nil {
 		return nil, false
 	}
-	if double.Hit {
+	alreadyDouble := false
+	read := func(img image.Image) (bool, maa.Rect, bool) {
+		double, err := ctx.RunRecognition("EpisodeSpeedDouble", img)
+		if err != nil || double == nil {
+			return false, maa.Rect{}, false
+		}
+		if double.Hit {
+			alreadyDouble = true
+			return false, maa.Rect{}, false
+		}
+		if n.Attach.SpeedClicked {
+			return false, maa.Rect{}, false
+		}
+		d, err := ctx.RunRecognition("EpisodeSpeedSingle", img)
+		if err != nil || d == nil || !d.Hit {
+			return false, maa.Rect{}, false
+		}
+		return true, d.Box, true
+	}
+	_, box, ok := recogtarget.Verify(ctx, a, recogtarget.RiskNormal, read, func(a, b bool) bool { return a && b })
+	if alreadyDouble && !task.Stopping() && unchanged(ctx, "EpisodeSetSpeed", data) {
 		if err := ctx.OverridePipeline(map[string]any{"EpisodeSetSpeed": map[string]any{"enabled": false}}); err != nil {
 			log.Error().Err(err).Msg("停止复核战斗倍速失败")
 		}
 		return nil, false
 	}
-	var n struct{ Attach struct{ SpeedClicked bool } }
-	data, err := ctx.GetNodeJSON("EpisodeSetSpeed")
-	if err != nil || json.Unmarshal([]byte(data), &n) != nil || n.Attach.SpeedClicked {
-		return nil, false
-	}
-	single, err := ctx.RunRecognition("EpisodeSpeedSingle", a.Img)
-	if err != nil || single == nil || !single.Hit || task.Stopping() {
+	if !ok || !unchanged(ctx, "EpisodeSetSpeed", data) || task.Stopping() {
 		return nil, false
 	}
 	n.Attach.SpeedClicked = true
@@ -48,7 +65,7 @@ func (*speedSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 		log.Error().Err(err).Msg("保存倍速点击状态失败")
 		return nil, false
 	}
-	return &maa.CustomRecognitionResult{Box: single.Box}, true
+	return &maa.CustomRecognitionResult{Box: box}, true
 }
 
 // Compare the bright arrow silhouette, ignoring the fixed A in the middle.
@@ -75,6 +92,17 @@ func arrowsStill(a, b image.Image) bool {
 	return true
 }
 
+// A mixed-colour pixel in the first sample can match both white and dark.
+// Keep the original adjacent check as well as the first-to-last check.
+func arrowSequence() func(image.Image, image.Image) bool {
+	var previous image.Image
+	return func(first, current image.Image) bool {
+		ok := arrowsStill(first, current) && (previous == nil || arrowsStill(previous, current))
+		previous = current
+		return ok
+	}
+}
+
 // Require the lit, stationary arrow template in three independent captures.
 // The center A also stays visible during rotation, so matching only it is unsafe.
 func (*autoSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
@@ -94,28 +122,32 @@ func (*autoSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	if ctrl == nil {
 		return nil, false
 	}
-	frame := a.Img
-	for sample := 0; ; sample++ {
+	read := func(frame image.Image) (image.Image, maa.Rect, bool) {
 		idle, err := ctx.RunRecognition("EpisodeAutoIdle", frame)
-		if err != nil || idle == nil || !idle.Hit || task.Stopping() {
-			return nil, false
+		if err != nil || idle == nil || !idle.Hit {
+			return nil, maa.Rect{}, false
 		}
-		if sample == 2 {
-			n.Attach.AutoClicked = true
-			if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": n.Attach}}); err != nil {
-				log.Error().Err(err).Msg("保存自动战斗点击状态失败")
-				return nil, false
-			}
-			return &maa.CustomRecognitionResult{Box: idle.Box}, true
-		}
+		return frame, idle.Box, true
+	}
+	capture := func() image.Image {
 		job, err := ctrl.PostScreencap()
 		if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
-			return nil, false
+			return nil
 		}
 		next, err := ctrl.CacheImageInto(nil)
-		if err != nil || next == nil || !arrowsStill(frame, next) {
-			return nil, false
+		if err != nil {
+			return nil
 		}
-		frame = next
+		return next
 	}
+	_, box, ok := recogtarget.VerifySeries(ctx, a, recogtarget.RiskNormal, read, arrowSequence(), capture, capture)
+	if !ok || !unchanged(ctx, "__EpisodeState", data) || task.Stopping() {
+		return nil, false
+	}
+	n.Attach.AutoClicked = true
+	if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": n.Attach}}); err != nil {
+		log.Error().Err(err).Msg("保存自动战斗点击状态失败")
+		return nil, false
+	}
+	return &maa.CustomRecognitionResult{Box: box}, true
 }

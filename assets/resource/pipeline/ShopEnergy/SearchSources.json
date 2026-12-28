@@ -1,0 +1,92 @@
+{
+    "__ShopEnergySideBackSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergySideForwardSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ShopEnergyShop",
+            "InBusinessInputClear",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyShelfBackSource": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyShelfForwardSource": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ShopEnergyGeneral",
+                    "__ShopEnergyExchange"
+                ]
+            },
+            "InBusinessInputClear",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergySideLabels": {
+        "recognition": "OCR",
+        "roi": [
+            58,
+            122,
+            134,
+            573
+        ],
+        "expected": [
+            "^[一-龥]{2,}$"
+        ],
+        "order_by": "Vertical",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ShopEnergyShelfLabels": {
+        "recognition": "OCR",
+        "roi": [
+            323,
+            150,
+            926,
+            472
+        ],
+        "expected": [
+            "^[0-9,]+$",
+            "^免费$",
+            "^确认内容$"
+        ],
+        "order_by": "Horizontal",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

@@ -13,9 +13,9 @@
                     "node": "ForgeUpgradeTarget",
                     "box": [
                         64,
-                        620,
+                        612,
                         50,
-                        16
+                        33
                     ]
                 }
             ]

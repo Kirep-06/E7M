@@ -233,7 +233,7 @@
             "SceneDialogOK",
             "InHomeEpisode",
             "EnterGame",
-            "SceneWaitBlackScreenLoadingExit",
+            "SceneWaitBlackScreenLoadingExitSource",
             "InSceneOverlay",
             "InBusinessInputBlocked"
         ],

@@ -5,9 +5,11 @@
     "properties": {
         "custom_recognition": {
             "enum": [
+                "ExploreTarget",
                 "CurrencyAmount",
                 "EpisodeAutoSwitch",
-                "EpisodeCheckedProgress",
+                "EpisodeButtonText",
+                "EpisodeClearArea",
                 "EpisodeEnough",
                 "EpisodeProgress",
                 "EpisodeRemember",
@@ -15,8 +17,27 @@
                 "EpisodeSeekUp",
                 "EpisodeShort",
                 "EpisodeSpeedSwitch",
+                "EpisodeStarterSkill",
                 "EpisodeStoryMotion",
-                "EpisodeWarnOnce",
+                "EpisodeSubmitExpired",
+                "EpisodeSubmitStable",
+                "EquipmentGridRecognition",
+                "EquipmentPanel",
+                "EquipmentBagReady",
+                "EquipmentPreview",
+                "EquipmentStartItem",
+                "EquipmentEvaluate",
+                "EquipmentAuto",
+                "EquipmentTier",
+                "EquipmentSubmit",
+                "EquipmentClosePowderRefund",
+                "EquipmentSale",
+                "EquipmentConfirm",
+                "EquipmentBack",
+                "EquipmentReturned",
+                "EquipmentSelect",
+                "EquipmentDone",
+                "EquipmentLost",
                 "EveryNthHit",
                 "ExpendableRecognition",
                 "ExpressionRecognition",
@@ -29,9 +50,13 @@
                 "ForgeClaimed",
                 "ForgeFeverInterval",
                 "ForgeFreshHints",
+                "ForgeInput",
                 "ForgeLost",
                 "ForgeProgress",
                 "ForgeSaleDue",
+                "ForgeSaleReady",
+                "ForgeSameHints",
+                "ForgeSamePanel",
                 "ForgeSold",
                 "ForgeStableCards",
                 "ForgeTimeUp",
@@ -43,8 +68,22 @@
                 "RunOnce",
                 "ScrollbarCompleteRecognition",
                 "ScrollbarRecognition",
+                "SceneNoticeStable",
+                "VerifyTarget",
+                "VerifyRound",
                 "ArenaNewOpponents",
+                "ArenaNpcTarget",
+                "ArenaObserveSelection",
+                "ArenaRefreshTarget",
                 "ArenaRememberOpponents",
+                "ArenaSameOpponents",
+                "SummonSameHero",
+                "SummonSameResult",
+                "ShopEnergyAfterPlus",
+                "ShopEnergyAfterMax",
+                "ShopEnergyScroll",
+                "SecretShopScroll",
+                "SecretShopSameBottom",
                 "SecretShopRememberRows",
                 "SecretShopStableBottom",
                 "SecretShopStableTop",
@@ -55,6 +94,48 @@
         }
     },
     "allOf": [
+        {
+            "if": {
+                "type": "object",
+                "required": [
+                    "custom_recognition"
+                ],
+                "properties": {
+                    "custom_recognition": {
+                        "const": "VerifyTarget"
+                    }
+                }
+            },
+            "then": {
+                "type": "object",
+                "required": [
+                    "custom_recognition_param"
+                ],
+                "properties": {
+                    "custom_recognition_param": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "source",
+                            "position_risk"
+                        ],
+                        "properties": {
+                            "source": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "position_risk": {
+                                "enum": [
+                                    "normal",
+                                    "selection",
+                                    "irreversible"
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
         {
             "if": {
                 "type": "object",

@@ -9,9 +9,9 @@
         {
             "image": "GuildLobby.png",
             "hits": [
-                "__ScenePrivateToGuild",
+                "__ScenePrivateToGuildSource",
                 {
-                    "node": "__ScenePrivateGuildMenu",
+                    "node": "__ScenePrivateGuildMenuSource",
                     "box": [
                         1225,
                         18,
@@ -24,9 +24,9 @@
         {
             "image": "GuildMenu.png",
             "hits": [
-                "__ScenePrivateToGuild",
+                "__ScenePrivateToGuildSource",
                 {
-                    "node": "__ScenePrivateOpenGuild",
+                    "node": "__ScenePrivateOpenGuildSource",
                     "box": [
                         1060,
                         359,
@@ -40,9 +40,8 @@
             "image": "GuildHall.png",
             "hits": [
                 "InGuild",
-                "__WorldBossDone",
                 {
-                    "node": "__ScenePrivateOpenWorldBoss",
+                    "node": "__ScenePrivateOpenWorldBossSource",
                     "box": [
                         269,
                         404,
@@ -58,15 +57,53 @@
         },
         {
             "image": "HomeNavigation.png",
-            "hits": ["__ScenePrivateToGuild"]
+            "hits": ["__ScenePrivateToGuildSource"]
         },
         {
             "image": "GuildSupport.png",
-            "hits": ["__ScenePrivateGuildBlocked"]
+            "hits": ["__ScenePrivateGuildBlockedSource"]
         },
         {
             "image": "GuildSignIn.png",
-            "hits": ["__ScenePrivateGuildBlocked"]
+            "hits": ["__ScenePrivateGuildBlockedSource"]
+        },
+        {
+            "image": "GuildSupportReceipt.png",
+            "hits": [
+                "__ScenePrivateGuildBlockedSource",
+                {
+                    "node": "SceneCloseGuildSupportReceiptSource",
+                    "box": [
+                        597,
+                        521,
+                        85,
+                        27
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "GuildSignInReceipt.png",
+            "hits": [
+                "__ScenePrivateGuildBlockedSource",
+                {
+                    "node": "SceneCloseGuildSignInReceiptSource",
+                    "box": [
+                        598,
+                        515,
+                        85,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "RewardPopup.png",
+            "hits": ["__ScenePrivateGuildBlockedSource"]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": []
         },
         {
             "image": "Black.png",

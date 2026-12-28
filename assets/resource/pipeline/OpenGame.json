@@ -40,30 +40,44 @@
     "OpenGameInGame": {
         "recognition": "And",
         "all_of": [
-            "InHome",
-            "InSceneClear"
-        ]
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "OpenGameInGameSource"
+        ],
+        "box_index": 1
     },
     "OpenGameTitle": {
         "recognition": "And",
         "all_of": [
-            "EnterGame",
-            "InSceneClear"
-        ]
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "OpenGameTitleSource"
+        ],
+        "box_index": 1
     },
     "OpenGameWaiting": {
         "desc": "已在前台，等待游戏加载，不重复拉起",
-        "recognition": "Or",
-        "any_of": [
-            "InHomeEpisode",
-            "InSceneOverlay"
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "OpenGameWaitingSource"
         ],
+        "box_index": 1,
         "next": [
             "StartUpGameWait"
         ]
     },
     "StartUpGame": {
         "desc": "由所选渠道资源提供启动组件",
+        "recognition": "Custom",
+        "custom_recognition": "VerifyRound",
         "next": [
             "StartUpGameWait"
         ]
@@ -86,6 +100,8 @@
     "StuckRepairAction": {
         "desc": "启动等待超时，关闭后只重新拉起一次",
         "max_hit": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyRound",
         "action": {
             "type": "Custom",
             "param": {
@@ -108,8 +124,13 @@
         "desc": "已知遮挡不作为卡死依据，超时后停止，不关闭应用",
         "recognition": "And",
         "all_of": [
-            "InSceneOverlay"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "OpenGameBlockedSource"
         ],
+        "box_index": 1,
         "action": "Custom",
         "custom_action": "FalseAction"
     },
@@ -124,18 +145,18 @@
             "OpenGameTitle",
             "OpenGameBlocked",
             "StuckRepairAction",
-            "FailedNode"
+            "__ScenePrivateOpenGameFailed"
         ]
     },
     "OpenGamePatchDownload": {
         "desc": "仅点击补丁下载框右侧的进行，之后等待标题或大厅。下载超时不强关游戏。",
-        "recognition": "And",
-        "all_of": [
-            "InPatchDownload",
-            "OpenGamePatchProceed",
-            "InNetworkClear"
-        ],
-        "box_index": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "OpenGamePatchDownloadSource",
+            "position_risk": "irreversible"
+        },
+        "pre_delay": 0,
         "action": "Click",
         "timeout": 90000,
         "next": [
@@ -183,5 +204,66 @@
         },
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "OpenGameInGameSource": {
+        "recognition": "And",
+        "all_of": [
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "OpenGameTitleSource": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "OpenGameWaitingSource": {
+        "recognition": "Or",
+        "any_of": [
+            "InHomeEpisode",
+            "InSceneOverlay"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "OpenGameBlockedSource": {
+        "recognition": "And",
+        "all_of": [
+            "InSceneOverlay"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "OpenGamePatchDownloadSource": {
+        "recognition": "And",
+        "all_of": [
+            "InPatchDownload",
+            "OpenGamePatchProceed",
+            "InNetworkClear"
+        ],
+        "box_index": 1,
+        "pre_delay": 200,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenGameFailed": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyRound",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
     }
 }

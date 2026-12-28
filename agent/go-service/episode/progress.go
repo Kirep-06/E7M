@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"e7m/agent/go-service/pkg/recogtarget"
 	"e7m/agent/go-service/taskersink/userlog"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -14,9 +15,12 @@ import (
 
 // Task-local data, shared with settings. No frame or borrowed handle survives a callback.
 type progress struct {
-	Title, LastRow                                   string
+	Submission                                       submission
+	Before                                           receipts
+	Kind, LastRow                                    string
 	Slides, Direction, Unmoved, Reversals, Completed int
-	Warned, AutoClicked                              bool
+	Skill                                            starterTurn
+	AutoClicked                                      bool
 }
 
 type tracker struct{}
@@ -29,59 +33,17 @@ func text(ctx *maa.Context, img image.Image, node string) string {
 		return ""
 	}
 	o, ok := d.Results.Best.AsOCR()
-	if !ok {
+	if !ok || o == nil {
 		return ""
 	}
 	return strings.Join(strings.Fields(o.Text), "")
 }
 
-// The list prefixes the title with a number. Ignore the prefix entirely.
-// Only the name is also visible on the preparation screen.
-func rowName(ctx *maa.Context, img image.Image) string {
-	title := text(ctx, img, "EpisodeRowTitle")
-	return cleanTitle(title)
-}
-
-// Require a new capture with the same visible row before releasing the
-// submitted stage. A transient map or a single OCR change is not progress.
-func stableReturn(ctx *maa.Context, img image.Image, previous string, requireSame bool) bool {
-	name := rowName(ctx, img)
-	if name == "" || (requireSame && name != previous) {
+func (s *progress) slide(band string, direction int) bool {
+	if band == "" || s.Slides >= 25 {
 		return false
 	}
-	check := "EpisodeProgressRow"
-	if name == previous {
-		check = "EpisodeChecked"
-		first, err := ctx.RunRecognition(check, img)
-		if err != nil || first == nil || !first.Hit {
-			return false
-		}
-	}
-	task := ctx.GetTasker()
-	if task == nil || task.Stopping() {
-		return false
-	}
-	ctrl := task.GetController()
-	if ctrl == nil {
-		return false
-	}
-	job, err := ctrl.PostScreencap()
-	if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
-		return false
-	}
-	next, err := ctrl.CacheImageInto(nil)
-	if err != nil || next == nil {
-		return false
-	}
-	d, err := ctx.RunRecognition(check, next)
-	return err == nil && d != nil && d.Hit && rowName(ctx, next) == name && !task.Stopping()
-}
-
-func (s *progress) slide(name string, direction int) bool {
-	if name == "" || s.Slides >= 25 {
-		return false
-	}
-	if s.LastRow == name {
+	if s.LastRow == band {
 		if s.Direction != direction {
 			return false
 		}
@@ -95,36 +57,17 @@ func (s *progress) slide(name string, direction int) bool {
 	if s.Unmoved >= 2 || s.Reversals >= 2 {
 		return false
 	}
-	s.Direction, s.LastRow = direction, name
+	s.Direction, s.LastRow = direction, band
 	s.Slides++
 	return true
 }
 
 func (s *progress) accept(ctx *maa.Context, a *maa.CustomRecognitionArg) bool {
 	switch a.CustomRecognitionName {
-	case "EpisodeSeekUp", "EpisodeSeekDown":
-		direction := 1
-		if a.CustomRecognitionName == "EpisodeSeekDown" {
-			direction = -1
-		}
-		return s.slide(rowName(ctx, a.Img), direction)
-	case "EpisodeRemember":
-		name := rowName(ctx, a.Img)
-		if name == "" || s.Title != "" {
-			return false
-		}
-		*s = progress{Title: name, Completed: s.Completed}
-		return true
-	case "EpisodeProgress", "EpisodeCheckedProgress":
-		if s.Title == "" || !stableReturn(ctx, a.Img, s.Title, a.CustomRecognitionName == "EpisodeCheckedProgress") {
-			return false
-		}
-		*s = progress{Completed: s.Completed + 1}
-		return true
 	case "EpisodeEnough", "EpisodeShort":
 		event := log.Debug().Int64("task_id", a.TaskID).Str("component", a.CustomRecognitionName)
-		if s.Title == "" || text(ctx, a.Img, "EpisodeMission") != s.Title {
-			event.Msg("关卡未确认，跳过体力判断")
+		if s.Kind != fightStage {
+			event.Msg("未进入备战流程，跳过体力判断")
 			return false
 		}
 		cost, balance, ok := strings.Cut(text(ctx, a.Img, "EpisodeEnergy"), "/")
@@ -136,14 +79,89 @@ func (s *progress) accept(ctx *maa.Context, a *maa.CustomRecognitionArg) bool {
 		}
 		event.Int("required", required).Int("remaining", left).Bool("enough", left >= required).Msg("推图体力判断")
 		return (left >= required) == (a.CustomRecognitionName == "EpisodeEnough")
-	case "EpisodeWarnOnce":
-		if s.Warned {
-			return false
-		}
-		s.Warned = true
-		return true
 	}
 	return false
+}
+
+func unchanged(ctx *maa.Context, node, before string) bool {
+	after, err := ctx.GetNodeJSON(node)
+	return err == nil && before == after
+}
+
+// The swipe follows the left rail between two stage icons. A check/lock
+// establishes the row state but does not cover either end of this gesture.
+func visibleStageRail(img image.Image) bool {
+	if img == nil || img.Bounds() != image.Rect(0, 0, 1280, 720) {
+		return false
+	}
+	// Compare equal patches on each ring with the adjacent dark interior,
+	// then the connector with both sides. The chapter background can change.
+	light := func(x, y int) uint64 {
+		var sum uint64
+		for j := y - 2; j <= y+2; j++ {
+			for i := x - 1; i <= x+1; i++ {
+				r, g, b, _ := img.At(i, j).RGBA()
+				sum += uint64(r + g + b)
+			}
+		}
+		return sum
+	}
+	return light(20, 232) > light(26, 232) && light(87, 232) > light(81, 232) &&
+		light(27, 332) > light(33, 332) && light(80, 332) > light(74, 332) &&
+		light(53, 282) > max(light(47, 282), light(60, 282))
+}
+
+func (s *progress) verifyRow(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa.Rect, bool) {
+	var direction int
+	risk := recogtarget.RiskNormal
+	switch a.CurrentTaskName {
+	case "EpisodeUp":
+		direction = 1
+	case "EpisodeDown":
+		direction = -1
+	case "EpisodePrepare":
+		risk = recogtarget.RiskSelection
+	case "EpisodeReadStory":
+		risk = recogtarget.RiskIrreversible
+	default:
+		return maa.Rect{}, false
+	}
+	if s.Kind != "" {
+		return maa.Rect{}, false
+	}
+	// Take the baseline before the final capture so reading counts cannot
+	// delay dispatch after verifying the button.
+	var before receipts
+	snapshot := direction == 0
+	source := "__" + a.CurrentTaskName + "Source"
+	read := func(img image.Image) (string, maa.Rect, bool) {
+		d, err := ctx.RunRecognition(source, img)
+		if err != nil || d == nil || !d.Hit || d.Name != source || (direction != 0 && !visibleStageRail(img)) {
+			return "", maa.Rect{}, false
+		}
+		band := iconBand(img)
+		if band == "" {
+			return "", maa.Rect{}, false
+		}
+		if snapshot {
+			snapshot = false
+			var ok bool
+			before, ok = readReceipts(ctx)
+			if !ok {
+				return "", maa.Rect{}, false
+			}
+		}
+		return band, d.Box, true
+	}
+	last, box, ok := recogtarget.Verify(ctx, a, risk, read, func(x, y string) bool { return x == y })
+	if !ok {
+		return maa.Rect{}, false
+	}
+	if direction != 0 {
+		return box, s.slide(last, direction)
+	}
+	*s = progress{Kind: a.CurrentTaskName, Before: before, Completed: s.Completed}
+	return box, true
 }
 
 func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
@@ -156,44 +174,67 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 		return nil, false
 	}
 	s := n.Attach
-	if !s.accept(ctx, a) {
-		return nil, false
+	box := a.Roi
+	switch a.CustomRecognitionName {
+	case "EpisodeProgress":
+		target, ok := s.stableReturn(ctx, a)
+		if !ok {
+			return nil, false
+		}
+		box = target
+		s = progress{Completed: s.Completed + 1}
+	case "EpisodeRemember", "EpisodeSeekUp", "EpisodeSeekDown":
+		task := ctx.GetTasker()
+		if task == nil || task.Stopping() {
+			return nil, false
+		}
+		target, ok := s.verifyRow(ctx, a)
+		if !ok {
+			return nil, false
+		}
+		box = target
+	default:
+		if !s.accept(ctx, a) {
+			return nil, false
+		}
 	}
 	if s != n.Attach {
+		task := ctx.GetTasker()
+		if task == nil || task.Stopping() || !unchanged(ctx, "__EpisodeState", data) {
+			return nil, false
+		}
 		if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": s}}); err != nil {
 			log.Error().Err(err).Msg("保存自动推图进度失败")
 			return nil, false
 		}
-		if s.Title != n.Attach.Title || s.Completed != n.Attach.Completed {
+		if s.Completed > n.Attach.Completed {
 			userlog.Update(ctx, a.TaskID, func(report userlog.Reporter) userlog.Message {
 				if r, ok := report.(*stageReport); ok {
-					return r.commit(s.Title, s.Completed)
+					return r.commit(s.Completed)
 				}
 				return nil
 			})
-		}
-		if s.Completed > n.Attach.Completed {
-			log.Info().Int64("task_id", a.TaskID).Int("completed", s.Completed).Str("stage", n.Attach.Title).Msg("自动推图已推进")
-		}
-		if s.Warned && !n.Attach.Warned {
-			log.Warn().Str("stage", s.Title).Msg("敌方战斗力较高，选择今日不再显示并继续战斗")
+			log.Info().Int64("task_id", a.TaskID).Int("completed", s.Completed).Msg("自动推图已推进")
 		}
 	}
-	return &maa.CustomRecognitionResult{Box: a.Roi}, true
+	return &maa.CustomRecognitionResult{Box: box}, true
 }
 
-// 日切发生在选关或备战期间，尚未开战。保留任务进度和本轮剩余滑动额度。
-// 已开战和已点击剧情的路径不经过这里，必须使用原关名确认进度。
+// 日切不证明列表已经移动，原行的方向和未动次数仍用于限制下一滑。
 func (s progress) resetView() progress {
-	return progress{Completed: s.Completed, Slides: s.Slides, Reversals: s.Reversals}
+	if s.Kind != "" {
+		return s
+	}
+	s.AutoClicked = false
+	return s
 }
 
 type resetView struct{}
 
 var _ maa.CustomActionRunner = &resetView{}
 
-func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
-	if ctx == nil {
+func (*resetView) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+	if ctx == nil || arg == nil {
 		return false
 	}
 	data, err := ctx.GetNodeJSON("__EpisodeState")
@@ -201,8 +242,14 @@ func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	if err != nil || json.Unmarshal([]byte(data), &n) != nil {
 		return false
 	}
+	if arg.CurrentTaskName == "__EpisodeResetAfterRecovery" {
+		// 已从标题或公共修复回厅。中断关既不算胜利，也不能沿用其提交状态。
+		n.Attach.Kind, n.Attach.LastRow = "", ""
+		n.Attach.Submission = submission{}
+		n.Attach.Before = receipts{}
+	}
 	if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": n.Attach.resetView()}}); err != nil {
-		log.Error().Err(err).Msg("日切后清除选关画面失败")
+		log.Error().Err(err).Msg("恢复后清除选关画面失败")
 		return false
 	}
 	return true

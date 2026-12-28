@@ -58,5 +58,15 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "InHomeWakeKnown": {
+        "desc": "复用首次唤醒的已知画面，包括暗态标题、加载、章节、教学及公共遮挡。",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateHomeTryWakeKnown"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

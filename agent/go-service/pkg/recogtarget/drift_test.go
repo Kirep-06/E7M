@@ -1,0 +1,60 @@
+package recogtarget
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	maa "github.com/MaaXYZ/maa-framework-go/v4"
+)
+
+func TestWithinDrift(t *testing.T) {
+	at := func(x, y int) maa.Rect { return maa.Rect{100 + x, 100 + y, 138, 49} }
+	for _, tc := range []struct {
+		risk  Risk
+		limit int
+	}{{RiskMap, 10}, {RiskNormal, 5}, {RiskSelection, 3}, {RiskIrreversible, 2}} {
+		n := tc.limit
+		boxes := []maa.Rect{at(0, 0), at(n, -n), at(1, -1)}
+		before := slices.Clone(boxes)
+		if !WithinDrift(tc.risk, boxes...) || !slices.Equal(before, boxes) {
+			t.Fatalf("risk %d: inclusive boundary rejected or original boxes changed", tc.risk)
+		}
+		for _, bad := range [][]maa.Rect{
+			{at(0, 0), at(-n-1, 0)}, {at(0, 0), at(0, n+1)},
+			{at(0, 0), at(n, 0), at(n+1, 0)},
+			{at(0, 0), at(0, -n), at(0, 1), at(0, 0)},
+			{at(0, 0), at(1, 1), at(-n, -n)},
+		} {
+			if WithinDrift(tc.risk, bad...) {
+				t.Fatalf("risk %d accepted drift %v", tc.risk, bad)
+			}
+		}
+	}
+}
+
+func TestWithinDriftRejectsInvalid(t *testing.T) {
+	b := maa.Rect{0, 0, 1280, 720}
+	if !WithinDrift(RiskNormal, b, b) || WithinDrift(RiskNormal) || WithinDrift(RiskNormal, b) {
+		t.Fatal("invalid observation count or screen boundary")
+	}
+	for _, risk := range []Risk{0, 1, 4, 6, 11, -1} {
+		if WithinDrift(risk, b, b) {
+			t.Fatalf("unknown risk %d", risk)
+		}
+	}
+	for _, bad := range []maa.Rect{
+		{-1, 0, 1280, 720}, {0, -1, 1280, 720}, {1, 0, 1280, 720}, {0, 1, 1280, 720},
+		{0, 0, 0, 720}, {0, 0, 1280, -1}, {0, 0, 1281, 720}, {0, 0, 1280, 721},
+		{math.MaxInt, 0, 1280, 720}, {0, 0, math.MaxInt, 720},
+	} {
+		if WithinDrift(RiskMap, bad, bad) {
+			t.Fatalf("invalid frame %v", bad)
+		}
+	}
+	for _, changed := range []maa.Rect{{0, 0, 1279, 720}, {0, 0, 1280, 719}} {
+		if WithinDrift(RiskMap, b, changed, b) {
+			t.Fatalf("resized: %v", changed)
+		}
+	}
+}

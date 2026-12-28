@@ -1,0 +1,76 @@
+{
+    "__SummonChooseSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonTab",
+            "InSummon",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonDrawSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonSingle",
+            "__SummonFreeLabel",
+            "__SummonCovenant",
+            "__SummonClear",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonDismissVoiceSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonVoice",
+            "__SummonHero",
+            "__SummonName",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonDismissVoiceBound": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonDismissVoiceSource",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "SummonSameHero"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonReturnSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonBack",
+            "__SummonResult",
+            "__SummonName",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SummonReturnBound": {
+        "recognition": "And",
+        "all_of": [
+            "__SummonReturnSource",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "SummonSameResult"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

@@ -1,0 +1,172 @@
+package exploration
+
+import (
+	"slices"
+	"strings"
+	"sync"
+
+	maa "github.com/MaaXYZ/maa-framework-go/v4"
+)
+
+// The framework shares the first screenshot among all candidates in a list.
+// A new capture inside ExploreTarget does not replace that outer screenshot.
+type target struct {
+	mu          sync.Mutex
+	rounds      map[int64]round
+	loot        map[int64]lootChanges
+	eventRounds map[int64]int
+}
+
+const maxEventRounds = 3
+
+// Count complete observation attempts separately from issued choices. ReadEvent,
+// network recovery and outer list changes must not start a fresh allowance.
+func (t *target) beginEventRound(id int64) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if id <= 0 || t.eventRounds[id] >= maxEventRounds {
+		return 0
+	}
+	if t.eventRounds == nil {
+		t.eventRounds = make(map[int64]int)
+	}
+	t.eventRounds[id]++
+	return t.eventRounds[id]
+}
+
+// Cancelled final captures do not consume taps. The two limits belong to
+// different phases of the same card, not to a particular list or frame.
+type lootChanges struct {
+	before, after int
+	different     bool
+	gone          bool
+	incoming      *lootCard
+	recovery      *lootOrigin
+}
+
+func (c lootChanges) exhausted() bool { return c.before >= 3 || c.after >= 3 }
+
+func (t *target) changes(id int64) lootChanges {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.loot[id]
+}
+
+func (t *target) changed(id int64, sent, different, final bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.loot == nil {
+		t.loot = make(map[int64]lootChanges)
+	}
+	c := t.loot[id]
+	c.different = c.different || different
+	if final && !c.exhausted() {
+		if sent {
+			c.after++
+		} else {
+			c.before++
+		}
+	}
+	t.loot[id] = c
+}
+
+func (t *target) progress(id int64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.loot, id)
+	delete(t.eventRounds, id)
+}
+
+// A missing control, network layer or blank frame is never a card change.
+func (t *target) observeCard(id int64, p evidence) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.loot == nil {
+		t.loot = make(map[int64]lootChanges)
+	}
+	c := t.loot[id]
+	switch p.Kind {
+	case "cardGap":
+		c.gone = true
+	case "nextCard":
+		c.different = c.different || !c.gone || c.incoming != nil && !c.incoming.same(p.Card)
+		if c.incoming == nil {
+			c.incoming = &p.Card
+		}
+	case "otherCard":
+		c.different = true
+	default:
+		if c.gone && (p.Box != (box{}) || p.Card.same(p.Card)) {
+			c.different = true
+		}
+	}
+	t.loot[id] = c
+	return !c.different && c.gone == (p.Kind == "nextCard")
+}
+
+type round struct {
+	parent, listType    string
+	context, node, list int64
+	number              uint64
+	items               []maa.NextItem
+	invalid             bool
+}
+
+func (t *target) blocked(id int64) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.rounds[id].invalid
+}
+
+func (t *target) invalidate(id int64, name string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r := t.rounds[id]
+	if !slices.ContainsFunc(r.items, func(i maa.NextItem) bool { return i.Name == name }) {
+		// Missing or unrelated start notification. Only task end can clear this.
+		r = round{}
+	}
+	r.invalid = true
+	t.rounds[id] = r
+}
+
+func (t *target) OnNodeNextList(_ *maa.Context, status maa.EventStatus, d maa.NodeNextListDetail) {
+	if d.TaskID <= 0 || d.ParentTaskID != 0 || d.TaskParent != nil || d.ContextID <= 0 ||
+		d.NodeID <= 0 || d.ListID <= 0 || d.Round == 0 || d.Name != root && !strings.HasPrefix(d.Name, prefix) {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r, active := t.rounds[d.TaskID]
+	if status == maa.EventStatusStarting {
+		if !active {
+			t.rounds[d.TaskID] = round{parent: d.Name, listType: d.ListType, context: d.ContextID, node: d.NodeID, list: d.ListID, number: d.Round, items: d.List}
+		} else {
+			// An overlapping start cannot identify the end of the previous frame.
+			t.rounds[d.TaskID] = round{invalid: r.invalid}
+		}
+		return
+	}
+	if !active || r.context != d.ContextID || r.node != d.NodeID || r.list != d.ListID || r.number != d.Round {
+		return
+	}
+	if !r.invalid || status == maa.EventStatusFailed && d.Reason == "no_candidate_selected" && d.SelectedIndex == nil {
+		delete(t.rounds, d.TaskID)
+	}
+}
+
+func (t *target) OnTaskerTask(_ *maa.Tasker, status maa.EventStatus, d maa.TaskerTaskDetail) {
+	if status == maa.EventStatusSucceeded || status == maa.EventStatusFailed || status == maa.EventStatusCancelled {
+		t.mu.Lock()
+		delete(t.rounds, d.TaskID)
+		delete(t.loot, d.TaskID)
+		delete(t.eventRounds, d.TaskID)
+		t.mu.Unlock()
+	}
+}
+
+func (*target) OnNodePipelineNode(*maa.Context, maa.EventStatus, maa.NodePipelineNodeDetail)       {}
+func (*target) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecognitionNodeDetail) {}
+func (*target) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail)           {}
+func (*target) OnNodeRecognition(*maa.Context, maa.EventStatus, maa.NodeRecognitionDetail)         {}
+func (*target) OnNodeAction(*maa.Context, maa.EventStatus, maa.NodeActionDetail)                   {}

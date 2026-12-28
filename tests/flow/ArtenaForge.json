@@ -1,0 +1,280 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "full": {
+            "image": "Forge/Full.png",
+            "click": [
+                810,
+                610,
+                39,
+                32
+            ],
+            "actions": [
+                "__ForgeOpenFull"
+            ]
+        },
+        "storage": {
+            "image": "Forge/Storage.png",
+            "click": [
+                586,
+                602,
+                108,
+                39
+            ],
+            "actions": [
+                "__ForgeSell"
+            ]
+        },
+        "capacityChanged": {
+            "image": "Forge/SaleEarly.png",
+            "hold": 5
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "full200": {
+            "image": "Forge/Full200.png",
+            "click": [
+                816,
+                616,
+                27,
+                20
+            ],
+            "actions": [
+                "__ForgeOpenFull"
+            ]
+        },
+        "storage200": {
+            "image": "Forge/Storage200.png",
+            "click": [
+                592,
+                608,
+                96,
+                27
+            ],
+            "actions": [
+                "__ForgeSell"
+            ]
+        },
+        "soldZero": {
+            "image": "Forge/Sold200.png",
+            "hold": 1,
+            "actions": [
+                "__ForgeSold"
+            ]
+        },
+        "fever": {
+            "image": "Forge/FeverBefore.png",
+            "click": [
+                998,
+                653,
+                65,
+                25
+            ],
+            "actions": [
+                "__ForgeFever"
+            ]
+        },
+        "early": {
+            "image": "Forge/FeverEarly.png",
+            "hold": 2
+        },
+        "started": {
+            "image": "Forge/FeverActive.png",
+            "stopAfter": 4,
+            "actions": [
+                "__ForgeFeverStarted"
+            ]
+        },
+        "restocked": {
+            "image": "Forge/FeverActive.png",
+            "stopAfter": 4,
+            "actions": [
+                "__ForgeSold"
+            ]
+        },
+        "stillFull": {
+            "image": "Forge/Full200.png",
+            "stopAfter": 6
+        },
+        "stillStorage": {
+            "image": "Forge/Storage200.png",
+            "stopAfter": 6
+        },
+        "unreadable": {
+            "image": "Forge/SaleUpdated.png",
+            "stopAfter": 6
+        },
+        "level": {
+            "image": "Forge/Notice.png",
+            "click": [
+                583,
+                682,
+                108,
+                21
+            ]
+        },
+        "retryLevel": {
+            "retry": "level"
+        },
+        "diamondBrief": {
+            "image": "Scene/Diamond.png",
+            "hold": 1
+        },
+        "levelStillVisible": {
+            "image": "Forge/Notice.png"
+        }
+    },
+    "cases": [
+        {
+            "name": "forge-full",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full",
+                "storage",
+                "capacityChanged",
+                "login"
+            ],
+            "result": "failure",
+            "options": {
+                "ForgeThreshold": 999,
+                "ForgeMinutes": 3
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 999,
+                    "minutes": 3
+                }
+            }
+        },
+        {
+            "name": "forge-sold-fever",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "storage200",
+                "soldZero",
+                "fever",
+                "early",
+                "started"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-sold-restocked",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "storage200",
+                "restocked"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-still-full",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "storage200",
+                "stillFull"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 1,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 1,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-pending-sale",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "storage200",
+                "stillStorage"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-unreadable-stock",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "storage200",
+                "unreadable"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-level-diamond-reentry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "level",
+                "retryLevel",
+                "retryLevel",
+                "diamondBrief",
+                "levelStillVisible"
+            ],
+            "result": "failure",
+            "failureNode": "ForgeCloseLevel",
+            "expectedNodes": [
+                "ForgeCloseLevel"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        }
+    ]
+}
