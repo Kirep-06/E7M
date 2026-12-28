@@ -338,20 +338,8 @@ func settledFrame(ctx *maa.Context, region maa.Rect) image.Image {
 	if task == nil || task.Stopping() {
 		return nil
 	}
-	if err := ctx.WaitFreezes(300*time.Millisecond, &region, &maa.WaitFreezesParam{Target: maa.NewTargetRect(region)}); err != nil || task.Stopping() {
+	if err := ctx.WaitFreezes(300*time.Millisecond, &region, &maa.WaitFreezesParam{Target: maa.NewTargetRect(region), RateLimit: 300 * time.Millisecond}); err != nil || task.Stopping() {
 		return nil
 	}
-	ctrl := task.GetController()
-	if ctrl == nil {
-		return nil
-	}
-	job, err := ctrl.PostScreencap()
-	if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
-		return nil
-	}
-	img, err := ctrl.CacheImage()
-	if err != nil {
-		return nil
-	}
-	return img
+	return recogtarget.FreshImage(task)
 }

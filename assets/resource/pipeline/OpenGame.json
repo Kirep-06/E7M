@@ -17,6 +17,8 @@
     },
     "OpenGame": {
         "desc": "先检查当前界面，再决定是否拉起",
+        "pre_delay": 0,
+        "post_delay": 0,
         "next": [
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",
@@ -46,7 +48,9 @@
             },
             "OpenGameInGameSource"
         ],
-        "box_index": 1
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0
     },
     "OpenGameTitle": {
         "recognition": "And",
@@ -57,7 +61,9 @@
             },
             "OpenGameTitleSource"
         ],
-        "box_index": 1
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0
     },
     "OpenGameWaiting": {
         "desc": "已在前台，等待游戏加载，不重复拉起",
@@ -70,6 +76,8 @@
             "OpenGameWaitingSource"
         ],
         "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
         "next": [
             "StartUpGameWait"
         ]
@@ -83,6 +91,8 @@
         ]
     },
     "StartUpGameWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
         "timeout": 90000,
         "next": [
             "OpenGameLoginRequired",
@@ -136,6 +146,8 @@
     },
     "OpenGameRecheck": {
         "desc": "等待超时后重新确认当前画面再决定是否关闭应用",
+        "pre_delay": 0,
+        "post_delay": 0,
         "next": [
             "OpenGameLoginRequired",
             "SceneRecoverDateChange",

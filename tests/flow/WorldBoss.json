@@ -410,6 +410,7 @@
     "cases": [
         {
             "name": "boss-support",
+            "maxCaptures": 19,
             "entry": "WorldBossStart",
             "steps": [
                 "menu",

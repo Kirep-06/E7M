@@ -61,7 +61,8 @@
                 202,
                 725,
                 340
-            ]
+            ],
+            "rate_limit": 300
         },
         "pre_delay": 0,
         "post_delay": 0,

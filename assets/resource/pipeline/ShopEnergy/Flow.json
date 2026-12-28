@@ -70,6 +70,7 @@
             "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
+        "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
@@ -110,6 +111,7 @@
             "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
+        "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
@@ -328,6 +330,7 @@
             "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
+        "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",

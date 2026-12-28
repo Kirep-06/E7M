@@ -447,7 +447,8 @@
                 28,
                 685,
                 530
-            ]
+            ],
+            "rate_limit": 300
         },
         "post_delay": 0,
         "timeout": 30000,

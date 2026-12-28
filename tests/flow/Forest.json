@@ -138,6 +138,7 @@
         },
         {
             "name": "forest-delayed",
+            "maxCaptures": 33,
             "entry": "ForestStart",
             "steps": [
                 "claim",

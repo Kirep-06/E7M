@@ -183,6 +183,7 @@
     "cases": [
         {
             "name": "summon-hero",
+            "maxCaptures": 19,
             "entry": "DailyFreeSummon",
             "steps": [
                 "open",
@@ -199,6 +200,7 @@
         },
         {
             "name": "summon-artifact",
+            "maxCaptures": 14,
             "entry": "DailyFreeSummon",
             "steps": [
                 "guest",

@@ -15,7 +15,7 @@ const componentName = "FocusOCRAction"
 
 var _ maa.CustomActionRunner = &Action{}
 
-// Action screenshots, runs a Pipeline recognition node, and maafocus-prints the OCR hit.
+// Action 优先使用本次命中的 OCR，缺少有效文本时再复拍。
 type Action struct{}
 
 type params struct {
@@ -40,32 +40,30 @@ func (a *Action) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		return false
 	}
 
-	ctrl := ctx.GetTasker().GetController()
-	if job, err := ctrl.PostScreencap(); err == nil {
-		job.Wait()
+	read := func(detail *maa.RecognitionDetail) string {
+		selected, err := recogtarget.SelectDetail(ctx, p.Node, detail)
+		// SDK 的 And 子结果不填 Hit。外层已校验命中，子项按实际 OCR 内容判断。
+		if err != nil || selected == nil || selected.Results == nil {
+			return ""
+		}
+		hits := selected.Results.Filtered
+		if len(hits) == 0 {
+			hits = selected.Results.All
+		}
+		return firstOCRText(hits)
 	}
-	img, err := ctrl.CacheImage()
-	if err != nil || img == nil {
-		log.Error().Err(err).Str("component", componentName).Msg("screencap failed")
-		return false
-	}
-
-	detail, err := ctx.RunRecognition(p.Node, img)
-	if err != nil || detail == nil || !detail.Hit {
-		log.Error().Err(err).Str("component", componentName).Str("node", p.Node).Msg("recognition miss")
-		return false
-	}
-	selected, err := recogtarget.SelectDetail(ctx, p.Node, detail)
-	if err != nil || selected == nil || selected.Results == nil {
-		log.Error().Err(err).Str("component", componentName).Str("node", p.Node).Msg("no ocr detail")
-		return false
-	}
-
-	hits := selected.Results.Filtered
-	if len(hits) == 0 {
-		hits = selected.Results.All
-	}
-	text := firstOCRText(hits)
+	text := recogtarget.ActionText(arg, p.Node, read, func() *maa.RecognitionDetail {
+		img := recogtarget.FreshImage(ctx.GetTasker())
+		if img == nil {
+			return nil
+		}
+		d, err := ctx.RunRecognition(p.Node, img)
+		if err != nil {
+			log.Error().Err(err).Str("component", componentName).Str("node", p.Node).Msg("recognition failed")
+			return nil
+		}
+		return d
+	})
 	if text == "" {
 		log.Error().Str("component", componentName).Msg("ocr text empty")
 		return false
