@@ -7,7 +7,21 @@
             "description": "$task.AndroidOpenGame.description",
             "controller": [
                 "ADB"
-            ]
+            ],
+            "pipeline_override": {
+                "OpenGameInGameSource": {
+                    "all_of": [
+                        {
+                            "recognition": "Or",
+                            "any_of": [
+                                "InHome",
+                                "OpenGameReturningPageSource"
+                            ]
+                        },
+                        "InSceneClear"
+                    ]
+                }
+            }
         }
     ]
 }

@@ -17,6 +17,30 @@
         "home": {
             "image": "Scene/Home.png"
         },
+        "shopExit": {
+            "image": "Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "arenaExit": {
+            "image": "Arena/Hub.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
         "login": {
             "image": "Scene/Login.png"
         },
@@ -57,6 +81,32 @@
         }
     },
     "cases": [
+        {
+            "name": "start-secret-shop",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "shopExit",
+                "home"
+            ],
+            "expectedNodes": [
+                "OpenGameInGame",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-arena-hub",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "arenaExit",
+                "home"
+            ],
+            "expectedNodes": [
+                "OpenGameInGame",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "OpenGameToHome"
+            ]
+        },
         {
             "name": "start-title",
             "entry": "OpenGameToHome",
