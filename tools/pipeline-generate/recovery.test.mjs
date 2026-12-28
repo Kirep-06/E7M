@@ -443,7 +443,7 @@ test("秘密商店和体力九个滑动保留路径、时长与上限，仅首�
         assert.deepEqual(shopSources[name + "Source"].all_of, [page, "InBusinessInputClear"]);
         if (down) swipe(shop[name], "SecretShopScroll", [990, 151], [990, 591], 360);
         else swipe(shop[name], first ? "SecretShopRememberRows" : "SecretShopScroll",
-            [990, 591], [990, 371], 150, undefined, {time: 200, target: [1060, 90, 180, 620], rate_limit: 50, timeout: 2000});
+            [990, 591], [990, 371], 150, undefined, {time: 200, target: [1060, 90, 180, 620], rate_limit: 100, timeout: 2000});
     }
     for (const side of [true, false]) {
         const start = side ? [115, 228] : [660, 392];
@@ -1780,6 +1780,12 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
 test("秘密商店同批翻底最多三滑，未证到底停止，日切回店，确认刷新后新批从首滑开始", () => {
     const flow = readPipeline("SecretShop");
     const stage = shop.stages.slide;
+    assert.deepEqual(flow.SecretShop.next.slice(-3), ["__SecretShopTopReady", "__SecretShopAtTop", "__SecretShopAlign"]);
+    assert.deepEqual(flow.__SecretShopAtTop.all_of, ["__SecretShopTop"]);
+    assert.equal(flow.__SecretShopAtTop.next.at(-1), "__SecretShopTopReady");
+    assert.deepEqual(flow.__SecretShopTopReady.all_of, [
+        "__SecretShopTop", {recognition: "Custom", custom_recognition: "SecretShopStableTop"},
+    ]);
     const slides = ["__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide"];
     const checks = ["__SecretShopRecheckSlide", "__SecretShopRecheckRetrySlide", "__SecretShopRecheckLastSlide"];
     assert.deepEqual(stage.nodes, [...slides, ...checks]);
