@@ -53,7 +53,7 @@ pnpm test --controller ADB --resource Default
 
 - 按功能分组，测试文件使用 `tests/<模块>/test_<场景>.json`。VS Code 已关联 [测试结构](../../../tools/schema/test.schema.json)。`configs.name` 和用例 `name` 可省略。
 - `controller`、`resource` 可以是字符串或数组。加载器去重后按笛卡尔积展开，每个组合都需要对应图片。新增接口项时使用实际名称建立同名目录。
-- `imageRoot` 只填相对子目录，用 `/` 分隔。`image` 只填带扩展名的文件名。截图用 1280×720 无损 PNG，沿用游戏画面，不带外框和识别标注。先按[截图维护指南](../../../.agents/skills/e7m-test-image/SKILL.md)脱敏，遮挡区域不能影响识别。
+- `imageRoot` 只填相对子目录，用 `/` 分隔。`image` 只填带扩展名的文件名。测试图使用 1280×720 完整游戏画面的 PNG，不带外框和识别标注。优先使用无损截图，也允许使用[录屏帧](coding-standards.md#截图与录屏帧)，在素材索引或交付记录中注明来源和时间点。入库前按[截图维护指南](../../../.agents/skills/e7m-test-image/SKILL.md)脱敏，遮挡区域不能影响识别。
 - 使用真实易混淆的界面补正反例，例如不同弹窗或同一按钮的不同状态。不要靠修改旧预期掩盖识别回归。
 
 ## 命中与反例
@@ -74,6 +74,65 @@ pnpm test --controller ADB --resource Default
 - 断言失败时按终端中的文件、行号、图片和节点核对实际命中。区分漏识别、误识别和框偏差。先看原图与识别配置，再决定是否改预期。
 - 框架准备失败时检查网络和本地缓存。Agent 连接失败时先核对产物路径、运行库及版本。未执行的用例不能计作通过。
 - 错误明细路径为 `tests/maatools/error_details.json`，每轮日志位于 `tests/maatools/maa-tools-run-<编号>/`。日志按项目规则先用 `log_peek.py` 截取。工具输出已由 Git 忽略。
+
+## 连续画面测试
+
+`v2.0.0-alpha.1` 的 13 项正式任务包括[阿蒂娜的铁匠之路](../../../assets/tasks/ArtenaForge.json)。`pnpm test:flow forge-full` 要求正式接口导入该任务，从 `ArtenaForgeStart` 验证背包已满后的中断路径。
+
+[装备自动强化](../../../assets/tasks/EquipmentEnhance.json)暂缓上线。仅此套件从保留的任务文件独立加载，确认正式接口没有直接或间接注册该任务或借用其入口后，再执行 `EquipmentEnhanceStart`。其他套件仍须由正式接口导入。`pnpm check` 先核对正式任务，再单独校验装备自动强化入口，并检查所有模块的恢复规则。无需打开导航手测开关。以下命令可单独运行 6 条装备用例。
+
+```sh
+pnpm test:flow equip-no-sale equip-login equip-gray-disabled equip-gray-limit equip-gray-next equip-powder-refund
+```
+
+[秘密商店](../../../tests/flow/SecretShop.json)从 `SecretShopStart` 执行，[竞技场](../../../tests/flow/Arena.json)从 `ArenaNpcStart` 和 `ArenaPvpStart` 执行。测试使用真实的 MaaFramework、Go Agent 和正式资源，虚拟控制器只返回离线截图，不连接设备。输入、任务状态、购买通知和战果分别断言。用例不验证实际扣款、触屏驱动或服务器延迟。
+
+[邮箱](../../../tests/flow/Mailbox.json)从 `MailboxClaimAll` 执行。用例核对空箱回厅、批领后断网、确认弹窗滞留、停止及登录失效。确认后列表仍有邮件时应直接返回大厅。断网和登录失效由已有截图组合，不能证明服务器已发放奖励。
+
+[日常任务断言](../../../tests/flow/daily.py)按步骤的 `actions` 数组核对动作启动帧和顺序，连同 `WATCH` 中不应出现的动作一起检查。子任务可能先于父任务完成，一般按次数核对完成事件。邮箱还要求五个受观察节点按预期顺序完成，成功路径必须回到大厅。
+
+| 用例前缀 | 当前覆盖 |
+| --- | --- |
+| [summon-](../../../tests/flow/DailyFreeSummon.json) | 免费召唤英雄或神器、付费跳过、愿望单及中断 |
+| [forest-](../../../tests/flow/Forest.json) | 领取与照料后回厅、延迟、重复领取保护和待确认时切换栏位 |
+| [boss-](../../../tests/flow/WorldBoss.json) | 骑士团支援与签到、两场首领战、网络恢复和回执遮挡 |
+| [forge-](../../../tests/flow/ArtenaForge.json) | 满仓、出售回执、狂热启动、库存不明和加载后重入 |
+| [explore-](../../../tests/flow/DimensionalExploration.json) | 大厅或开局后停止、招募时登录失效。完整通关另做实机验收 |
+| [energy-](../../../tests/flow/ShopEnergy.json) | 已售罄、领取免费商品、购买及登录失效 |
+| [episode-](../../../tests/flow/EpisodePush.json) | 剧情与战斗预览、剧情通知和视频处理、网络与登录中断、开战延迟及补点耗尽、网络恢复、战败回厅、战后结算与推进 |
+| [start-](../../../tests/flow/AndroidOpenGame.json)、[close-game](../../../tests/flow/CloseGame.json) | 标题页、恢复次数上限、停止和单次关闭游戏 |
+| [equip-](../../../tests/flow/EquipmentEnhance.json) | 关闭出售时的淘汰建议和未出售报告、登录中断、灰色出售按钮的三种处理、返粉奖励弹窗后的终评 |
+
+从仓库根目录运行。先构建本分支的 `install/agent/go-service` 和 `install/agent/cpp-algo`，准备项目锁定版本的 `install/maafw`、模型子模块、`install/resource` 和 `install/locales`。体力商店和装备强化还会连接 C++ Agent，分别检查 `ShopGrid` 和 `EquipmentGridRecognition`。Python 环境需要同版本的 `maafw`、Pillow 和用于解析带注释配置的 json5，见[测试工作流](../../../.github/workflows/test.yml)。默认运行本次版本启用且具备素材的用例，延期和缺少本机素材的项目分别列出。也可按名称选择，商店沿用原名，竞技场使用 `arena-` 前缀，邮箱使用 `mailbox-` 前缀。
+
+```sh
+uv run --no-project --python 3.14 --with maafw==6.1.0rc1 --with "pillow>=11,<13" --with json5 pnpm test:flow
+uv run --no-project --python 3.14 --with maafw==6.1.0rc1 --with "pillow>=11,<13" --with json5 pnpm test:flow mailbox-empty boss-two-rounds energy-buy equip-no-sale
+```
+
+维护用例时从 `tests/E7MTestset/ADB/Default` 下按 `imageRoot` 选择已核实的截图，缺省目录为 `Scene`。每个输入步骤只接受一次区域匹配的 `click`、起终点均匹配的 `swipe` 或目标匹配的虚拟 `start_app`、`stop_app`。区域为独立标注的 `[x, y, width, height]`。额外截图不会推进画面。`hold` 在返回指定次数的旧画面后自动换图，`stopAfter` 在观察到指定次数后请求停止。两种等待步骤均禁止输入。每轮先向虚拟控制器重复提交商店付款和友情点购旗，确认立即重复输入均被拒绝。超时、非预期输入或提前结束都算失败。
+
+竞技场从[任务配置](../../../assets/tasks/Arena.json)读取入口覆盖和选项默认值。用例的 `options` 只写需要调整的选项。开启天空石后才能指定 `ArenaSkyLimit`，只有玩家对战能指定 `ArenaGoldLimit`。步骤中的 `node` 核对该帧动作，`before` 核对同帧先发生的条件判断。`retry` 只允许在相同画面和按钮上间隔至少 3 秒补点，补点不另计一次外层动作。胜负通知必须出现在对应的结算帧，正常结束时还要在大厅核对累计场次。
+
+本次 Alpha 暂缓 `arena-pvp-loss` 和 `arena-pvp-retry`。现有截图缺少同一组对手从选中第三排、挑战按钮可用到战败结算的连续证据。默认运行时[测试脚本](../../../tests/flow/run.py)输出 `DEFER`，这两条不计为通过。仍可按名称运行原用例复查失败。补齐并核实同组画面后再恢复默认执行。
+
+玩家换组依赖三行对手昵称。仓库截图已遮挡昵称，只能验证原列表滞留等行为。将环境变量 `E7M_ARENA_RAW` 指向本机素材库的 `arena/raw` 目录后，默认运行还会加入 `arena-pvp-win`、`arena-pvp-free`、`arena-pvp-gold` 和三条选人冲突用例 `arena-pvp-mismatch-first`、`arena-pvp-mismatch-next`、`arena-pvp-mismatch-refresh`。程序按 SHA256 核对原图，缺失或不匹配都会使相关用例失败。未设置变量时默认显示跳过，点名执行这些用例会报错。原图和相关运行输出仅留在本机。
+
+正常购买使用同一批货架的上屏、弹窗、售罄和底屏。断网、登录失效、弹窗滞留和刷新等场景由现有画面组合，只验证这些画面下的程序行为。失败时按终端给出的步骤、实际输入和节点排查。框架输出在 `tests/maatools/flow/`。
+
+### 异常场景验收要求
+
+所有模块从正式任务入口和实际选项出发，对关键操作逐项验收。优先覆盖扣费、开战、购买、领取等提交动作。一个用例可覆盖多项。每项记录用例名、实际输入次数、任务结果和失败节点。没有对应行为时说明不适用的原因，缺少画面或未执行时标为待验。
+
+| 场景 | 连续画面与断言 |
+| --- | --- |
+| 弱网遮挡 | 在关键操作前后插入转圈或断网提示。核对进入网络处理节点，遮挡期间禁止业务输入，只允许已批准的网络操作。 |
+| 点击无响应 | 首击后保留原画面。只允许在原按钮仍有效且满足既定间隔时补点。单击操作不得重发。 |
+| 延迟生效 | 先保留旧画面，再在补点窗口结束前切到结果画面。核对旧画面确实出现，且全程只有一次提交。 |
+| 补点耗尽 | 保留原画面直到用完含首击在内的额度。核对每次间隔、总次数和约定的失败或恢复路径。禁止超额输入或把超时当作预期失败。 |
+| 恢复后防重复提交 | 网络恢复后重新显示旧页面，再给出回执或战果。核对原业务没有再次提交，结果只处理一次，最终状态符合任务约定。 |
+
+主线的 `episode-start-` 用例从 `EpisodePushStart` 开启连续推进。`startDelayed` 用 `holdSeconds` 保留编队页 2 秒。`retryStart` 每次重新进入 `EpisodeStart`，要求与上次点击间隔至少 3 秒。三次开战点击均未生效时，须观察到 `__EpisodeSubmitExpired`，最终由 `FailedNode` 结束。网络恢复后重现编队页再出现战果时，只允许一次开战。离线画面组合只能验证指定路径，不能证明真实弱网下的表现。
 
 ## 带 `inverse` 的节点
 

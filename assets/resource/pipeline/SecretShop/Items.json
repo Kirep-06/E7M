@@ -188,8 +188,7 @@
                 "template": "SecretShop/Dialog.png",
                 "threshold": 0.88
             },
-            "InNetworkClear",
-            "InDateChangeClear"
+            "InBusinessInputClear"
         ],
         "box_index": 0,
         "pre_delay": 0,
@@ -210,7 +209,39 @@
                 "template": "SecretShop/PayBook.png",
                 "threshold": 0.95
             },
-            "__SecretShopPayment"
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__SecretShopPayment",
+                    {
+                        "recognition": "OCR",
+                        "roi": [
+                            636,
+                            333,
+                            101,
+                            30
+                        ],
+                        "expected": [
+                            "^圣约书签$"
+                        ],
+                        "only_rec": true
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [
+                            525,
+                            376,
+                            36,
+                            26
+                        ],
+                        "expected": [
+                            "^5$"
+                        ],
+                        "only_rec": true
+                    }
+                ],
+                "box_index": 0
+            }
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -231,7 +262,39 @@
                 "template": "SecretShop/PayMedal.png",
                 "threshold": 0.95
             },
-            "__SecretShopPayment"
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__SecretShopPayment",
+                    {
+                        "recognition": "OCR",
+                        "roi": [
+                            636,
+                            333,
+                            101,
+                            30
+                        ],
+                        "expected": [
+                            "^神秘奖牌$"
+                        ],
+                        "only_rec": true
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [
+                            525,
+                            376,
+                            36,
+                            26
+                        ],
+                        "expected": [
+                            "^50$"
+                        ],
+                        "only_rec": true
+                    }
+                ],
+                "box_index": 0
+            }
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -252,7 +315,39 @@
                 "template": "SecretShop/PayPoints.png",
                 "threshold": 0.95
             },
-            "__SecretShopPayment"
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__SecretShopPayment",
+                    {
+                        "recognition": "OCR",
+                        "roi": [
+                            636,
+                            333,
+                            101,
+                            30
+                        ],
+                        "expected": [
+                            "^友情点数$"
+                        ],
+                        "only_rec": true
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [
+                            525,
+                            376,
+                            36,
+                            26
+                        ],
+                        "expected": [
+                            "^50$"
+                        ],
+                        "only_rec": true
+                    }
+                ],
+                "box_index": 0
+            }
         ],
         "box_index": 1,
         "pre_delay": 0,

@@ -1,0 +1,511 @@
+{
+    "task": [
+        {
+            "name": "DimensionalExploration",
+            "label": "$task.DimensionalExploration.label",
+            "entry": "DimensionalExplorationStart",
+            "default_check": false,
+            "description": "$task.DimensionalExploration.description",
+            "controller": [
+                "ADB"
+            ],
+            "option": [
+                "ExploreTarget",
+                "ExploreKnight",
+                "ExploreKnightRank",
+                "ExploreWarrior",
+                "ExploreWarriorRank",
+                "ExploreSoulWeaver",
+                "ExploreSoulWeaverRank",
+                "ExploreThief",
+                "ExploreThiefRank",
+                "ExploreFallback",
+                "ExploreShop"
+            ]
+        }
+    ],
+    "option": {
+        "ExploreTarget": {
+            "type": "input",
+            "label": "$option.ExploreTarget.label",
+            "inputs": [
+                {
+                    "name": "Count",
+                    "label": "$option.ExploreTarget.label",
+                    "default": "1",
+                    "pipeline_type": "int",
+                    "verify": "^[1-9][0-9]*$"
+                }
+            ],
+            "pipeline_override": {
+                "DimensionalExplorationStart": {
+                    "attach": {
+                        "Target": "{Count}"
+                    }
+                }
+            }
+        },
+        "ExploreKnight": {
+            "type": "select",
+            "label": "$option.ExploreKnight.label",
+            "cases": [
+                {
+                    "name": "ShadowRose",
+                    "label": "$option.Explore.ShadowRose",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Knight": "ShadowRose"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Ras",
+                    "label": "$option.Explore.Ras",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Knight": "Ras"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Arowell",
+                    "label": "$option.Explore.Arowell",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Knight": "Arowell"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "ShadowRose"
+        },
+        "ExploreKnightRank": {
+            "type": "select",
+            "label": "$option.ExploreKnightRank.label",
+            "cases": [
+                {
+                    "name": "Priority0",
+                    "label": "$option.Explore.Priority0",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "KnightRank": 0
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority1",
+                    "label": "$option.Explore.Priority1",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "KnightRank": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority2",
+                    "label": "$option.Explore.Priority2",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "KnightRank": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority3",
+                    "label": "$option.Explore.Priority3",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "KnightRank": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority4",
+                    "label": "$option.Explore.Priority4",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "KnightRank": 4
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Priority3"
+        },
+        "ExploreWarrior": {
+            "type": "select",
+            "label": "$option.ExploreWarrior.label",
+            "cases": [
+                {
+                    "name": "Wukong",
+                    "label": "$option.Explore.Wukong",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Warrior": "Wukong"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Helga",
+                    "label": "$option.Explore.Helga",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Warrior": "Helga"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Wukong"
+        },
+        "ExploreWarriorRank": {
+            "type": "select",
+            "label": "$option.ExploreWarriorRank.label",
+            "cases": [
+                {
+                    "name": "Priority0",
+                    "label": "$option.Explore.Priority0",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "WarriorRank": 0
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority1",
+                    "label": "$option.Explore.Priority1",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "WarriorRank": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority2",
+                    "label": "$option.Explore.Priority2",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "WarriorRank": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority3",
+                    "label": "$option.Explore.Priority3",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "WarriorRank": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority4",
+                    "label": "$option.Explore.Priority4",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "WarriorRank": 4
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Priority1"
+        },
+        "ExploreSoulWeaver": {
+            "type": "select",
+            "label": "$option.ExploreSoulWeaver.label",
+            "cases": [
+                {
+                    "name": "Destina",
+                    "label": "$option.Explore.Destina",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaver": "Destina"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lisette",
+                    "label": "$option.Explore.Lisette",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaver": "Lisette"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Montmorancy",
+                    "label": "$option.Explore.Montmorancy",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaver": "Montmorancy"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Destina"
+        },
+        "ExploreSoulWeaverRank": {
+            "type": "select",
+            "label": "$option.ExploreSoulWeaverRank.label",
+            "cases": [
+                {
+                    "name": "Priority0",
+                    "label": "$option.Explore.Priority0",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaverRank": 0
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority1",
+                    "label": "$option.Explore.Priority1",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaverRank": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority2",
+                    "label": "$option.Explore.Priority2",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaverRank": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority3",
+                    "label": "$option.Explore.Priority3",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaverRank": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority4",
+                    "label": "$option.Explore.Priority4",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaverRank": 4
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Priority0"
+        },
+        "ExploreThief": {
+            "type": "select",
+            "label": "$option.ExploreThief.label",
+            "cases": [
+                {
+                    "name": "SaviorAdin",
+                    "label": "$option.Explore.SaviorAdin",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Thief": "SaviorAdin"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Jenua",
+                    "label": "$option.Explore.Jenua",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Thief": "Jenua"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "RhiannaLuciella",
+                    "label": "$option.Explore.RhiannaLuciella",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Thief": "RhiannaLuciella"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Coli",
+                    "label": "$option.Explore.Coli",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Thief": "Coli"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "SaviorAdin"
+        },
+        "ExploreThiefRank": {
+            "type": "select",
+            "label": "$option.ExploreThiefRank.label",
+            "cases": [
+                {
+                    "name": "Priority0",
+                    "label": "$option.Explore.Priority0",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "ThiefRank": 0
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority1",
+                    "label": "$option.Explore.Priority1",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "ThiefRank": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority2",
+                    "label": "$option.Explore.Priority2",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "ThiefRank": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority3",
+                    "label": "$option.Explore.Priority3",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "ThiefRank": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Priority4",
+                    "label": "$option.Explore.Priority4",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "ThiefRank": 4
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Priority2"
+        },
+        "ExploreFallback": {
+            "type": "switch",
+            "label": "$option.ExploreFallback.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Fallback": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Fallback": false
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Yes"
+        },
+        "ExploreShop": {
+            "type": "switch",
+            "label": "$option.ExploreShop.label",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Shop": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Shop": false
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Yes"
+        }
+    }
+}

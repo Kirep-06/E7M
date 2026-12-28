@@ -61,8 +61,7 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 	if starting {
 		r.Recovery(name)
 		switch name {
-		case "SecretShop", "__SecretShopDateChange", "__SecretShopDateExitPurchase",
-			"__SecretShopReenter", "__SecretShopRestart":
+		case "SecretShop", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate":
 			r.pending = ""
 			r.invalidate()
 		case "__SecretShopConfirmRefresh":
@@ -89,7 +88,7 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 		r.pending = ""
 		r.price = 0
 	case "__SecretShopOpenRefresh":
-		// 日切后可能沿预留锚点重新开窗，不能将预留本身当作已刷新。
+		// 预留额度和开窗都不代表刷新已完成。
 		r.pending = name
 	case "__SecretShopConfirmRefresh":
 		if r.pending == "__SecretShopOpenRefresh" {
@@ -108,7 +107,7 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 			}
 		}
 	case "__SecretShopPurchased":
-		// Flow.json:587 要求 SecretShopOffer 锚定行售罄且货架可见。
+		// 仅在 SecretShopOffer 锚定行售罄且货架可见时记账。
 		paid := r.pending
 		r.pending = ""
 		for i, p := range products {
@@ -137,8 +136,7 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 	return nil
 }
 
-// Finish returns one summary at a successful outer leaf or an unrecoverable
-// navigation failure. A failed purchase or swipe can still unwind or recover.
+// Finish reports confirmed totals only. A failed swipe can still reach BottomReady.
 func (r *report) Finish(name string, success bool) userlog.Message {
 	var title userlog.Line
 	if success {
@@ -156,7 +154,10 @@ func (r *report) Finish(name string, success bool) userlog.Message {
 		}
 	} else {
 		switch name {
-		case "SecretShopStart", "SecretShop", "__SecretShopReenter", "__SecretShopRestart", "__SecretShopFinish":
+		case "SecretShopStart", "__SecretShopPrepare", "SecretShop", "__SecretShopFinish", "FailedNode",
+			"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate":
+			r.pending = ""
+			r.invalidate()
 			title = userlog.Title("SecretShop", "failed", false)
 		default:
 			return nil

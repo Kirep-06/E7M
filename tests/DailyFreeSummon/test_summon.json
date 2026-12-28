@@ -11,7 +11,7 @@
             "hits": [
                 "InSummon",
                 {
-                    "node": "__SummonChoose",
+                    "node": "__SummonChooseSource",
                     "box": [
                         50,
                         435,
@@ -27,7 +27,7 @@
             "hits": [
                 "InSummon",
                 {
-                    "node": "__SummonChoose",
+                    "node": "__SummonChooseSource",
                     "box": [
                         50,
                         614,
@@ -43,7 +43,7 @@
             "hits": [
                 "InSummon",
                 {
-                    "node": "__SummonDraw",
+                    "node": "__SummonDrawSource",
                     "box": [
                         888,
                         648,
@@ -59,7 +59,7 @@
             "hits": [
                 "InSummon",
                 {
-                    "node": "__SummonDraw",
+                    "node": "__SummonDrawSource",
                     "box": [
                         888,
                         648,
@@ -91,7 +91,7 @@
             "hits": [
                 "__SummonLogHero",
                 {
-                    "node": "__SummonReturn",
+                    "node": "__SummonReturnSource",
                     "box": [
                         125,
                         643,
@@ -106,7 +106,7 @@
             "image": "HeroVoice.png",
             "hits": [
                 "__SummonLogHero",
-                "__SummonDismissVoice",
+                "__SummonDismissVoiceSource",
                 "__SummonStopTap"
             ]
         },
@@ -115,7 +115,7 @@
             "hits": [
                 "__SummonLogArtifact",
                 {
-                    "node": "__SummonReturn",
+                    "node": "__SummonReturnSource",
                     "box": [
                         125,
                         643,

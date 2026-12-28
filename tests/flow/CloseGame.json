@@ -1,0 +1,24 @@
+{
+    "steps": {
+        "home": {
+            "image": "Home.png",
+            "stop_app": "com.stove.epic7.google",
+            "actions": [
+                "CloseGame"
+            ]
+        },
+        "closed": {
+            "closed": true
+        }
+    },
+    "cases": [
+        {
+            "name": "close-game",
+            "entry": "CloseGame",
+            "steps": [
+                "home",
+                "closed"
+            ]
+        }
+    ]
+}

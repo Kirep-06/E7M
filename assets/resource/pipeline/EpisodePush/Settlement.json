@@ -1,11 +1,32 @@
 {
-    "EpisodeDismissVictory": {
-        "desc": "只在连续判胜后使用。点中央 CLEAR 区域一次，等待战果离场。",
+    "__EpisodeDismissVictorySource": {
         "recognition": "And",
         "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeClearArea"
+            },
             "EpisodeClear",
-            "InSceneClear"
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "EpisodeSettlementVisible"
+                }
+            },
+            "InBusinessInputClear"
         ],
+        "box_index": 0
+    },
+    "EpisodeDismissVictory": {
+        "desc": "只在连续判胜后使用。点中央 CLEAR 区域一次，等待战果离场。",
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__EpisodeDismissVictorySource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
         "action": "Click",
         "target": [
@@ -15,11 +36,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__EpisodeDateSubmitted",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__EpisodeVictoryGone"
+            "__EpisodeWaitVictoryExit"
         ]
     },
     "__EpisodeVictoryGone": {
@@ -66,8 +83,7 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "EpisodeCancelSupporter": {
-        "desc": "给予协助的朋友只点左侧取消，等标题消失再交回结算。",
+    "__EpisodeCancelSupporterSource": {
         "recognition": "And",
         "all_of": [
             {
@@ -87,7 +103,17 @@
             "EpisodeSupporterTitle",
             "InSceneClear",
             "InBusinessInputClear"
-        ],
+        ]
+    },
+    "EpisodeCancelSupporter": {
+        "desc": "给予协助的朋友只点左侧取消，等标题消失再交回结算。",
+        "max_hit": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__EpisodeCancelSupporterSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Click",
         "post_delay": 0,
@@ -107,11 +133,18 @@
         ],
         "inverse": true,
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "EpisodeConfirmMvp"
+            ],
+            "strict": true
+        },
         "post_delay": 0,
         "rate_limit": 0
     },
-    "EpisodeConfirmMvp": {
-        "desc": "亲密度弹窗下仍可看到确认按钮，要求按钮亮起。",
+    "__EpisodeConfirmMvpSource": {
         "recognition": "And",
         "all_of": [
             "InBattleMvpBackdrop",
@@ -123,10 +156,41 @@
                 "custom_recognition_param": {
                     "node": "EpisodeSupporterTitle"
                 }
+            },
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InBattleFriendshipTitle"
+                }
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeButtonText",
+                "roi": "InBattleMvpBackdrop"
             }
         ],
+        "box_index": 6
+    },
+    "EpisodeConfirmMvp": {
+        "desc": "亲密度弹窗下仍可看到确认按钮，要求按钮亮起。",
+        "max_hit": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__EpisodeConfirmMvpSource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "EpisodeConfirmMvp",
+            "position_risk": "irreversible",
+            "retry_node": "EpisodeConfirmMvp"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -148,12 +212,28 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "EpisodeConfirmJoin": {
+    "__EpisodeConfirmJoinSource": {
         "recognition": "And",
         "all_of": [
             "EpisodeHeroJoin",
-            "InSceneClear"
+            "InSceneClear",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeButtonText",
+                "roi": "EpisodeHeroJoin"
+            }
         ],
+        "box_index": 3
+    },
+    "EpisodeConfirmJoin": {
+        "max_hit": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__EpisodeConfirmJoinSource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
         "action": "Click",
         "post_delay": 0,
@@ -186,9 +266,27 @@
             "EpisodeHeroJoin",
             "InStoryRewardTitle",
             "EpisodeSupporterTitle",
-            "InSanctuaryHeartNotice",
             "InFeatureUnlockNotice",
-            "InBondUnlock"
+            "InBondUnlock",
+            "InKromcruz",
+            "SceneDialogClickToClose"
+        ]
+    },
+    "__EpisodeWaitVictoryExit": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__EpisodeTitle",
+            "__EpisodeVictoryGone"
+        ],
+        "on_error": [
+            "__EpisodeTimeout",
+            "FailedNode"
         ]
     }
 }

@@ -1,0 +1,329 @@
+{
+    "configs": {
+        "name": "第七史诗(42) 录屏与 Google 服实机 · 1280×720",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "EquipmentEnhance"
+    },
+    "cases": [
+        {
+            "name": "实机重新进入 +6，灰字生命值(2)",
+            "image": "HeroReturn.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv85",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "实机 +6 项链预览 +9，首槽上级强化石 1 个",
+            "image": "HeroPreview.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv85",
+                "__EquipPage",
+                "EquipmentPreview"
+            ]
+        },
+        {
+            "name": "实机 85 级英雄项链背包",
+            "image": "HeroBag.png",
+            "hits": [
+                "EquipmentBagReady",
+                "__EquipBagPage",
+                "__EquipGrid",
+                "__EquipBag85"
+            ]
+        },
+        {
+            "name": "实机 85 级英雄项链强化",
+            "image": "HeroPanel.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv85",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "82s Bag",
+            "image": "Bag.png",
+            "hits": [
+                "EquipmentBagReady",
+                "__EquipBagPage",
+                "__EquipGrid",
+                "__EquipBag88"
+            ]
+        },
+        {
+            "name": "132.5s Rare",
+            "image": "Rare.png",
+            "hits": [
+                "EquipmentBagReady",
+                "__EquipBagPage",
+                "__EquipGrid",
+                "__EquipBag85"
+            ]
+        },
+        {
+            "name": "144.75s Shift",
+            "image": "Shift.png",
+            "hits": [
+                "EquipmentBagReady",
+                "__EquipBagPage",
+                "__EquipGrid",
+                "__EquipBag85"
+            ]
+        },
+        {
+            "name": "126.25s Stale",
+            "image": "Stale.png",
+            "hits": [
+                "__EquipGrid",
+                "__EquipBag88"
+            ]
+        },
+        {
+            "name": "实机锁定 85 级英雄铠甲，锁图标遮挡等级首位",
+            "image": "Locked85.png",
+            "hits": [
+                "EquipmentBagReady",
+                "__EquipBagPage",
+                "__EquipGrid",
+                "__EquipBag85"
+            ]
+        },
+        {
+            "name": "实机锁定 85 级英雄铠甲，强化页左上角等级被锁图标遮挡",
+            "image": "Locked85Panel.png",
+            "hits": [
+                "__EquipTrashDisabled",
+                "EquipmentPanel",
+                "__EquipLv85",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "实机锁定 88 级 +9 鞋子，背包当前格与详情一致",
+            "image": "Locked88.png",
+            "hits": [
+                {"node": "EquipmentBagReady", "box": [
+                        657,
+                        299,
+                        165,
+                        111
+                    ]},
+                "__EquipBagPage",
+                {"node": "__EquipGrid", "box": [
+                        144,
+                        171,
+                        678,
+                        368
+                    ]},
+                "__EquipBag88"
+            ]
+        },
+        {
+            "name": "背包顶部残行底边干扰，选中第二完整行第四格的锁定 88 级鞋子",
+            "image": "Locked88Partial.png",
+            "hits": [
+                {"node": "EquipmentBagReady", "box": [
+                        657,
+                        352,
+                        165,
+                        111
+                    ]},
+                "__EquipBagPage",
+                {"node": "__EquipGrid", "box": [
+                        144,
+                        223,
+                        678,
+                        368
+                    ]},
+                "__EquipBag88"
+            ]
+        },
+        {
+            "name": "详细模式过滤后空背包，不生成格子",
+            "image": "EmptyBag.png",
+            "hits": []
+        },
+        {
+            "name": "实机锁定 88 级 +9 鞋子，强化页等级与历史跳数",
+            "image": "Locked88Panel.png",
+            "hits": [
+                "__EquipTrashDisabled",
+                "EquipmentPanel",
+                "__EquipLv88",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "实机锁定 88 级鞋子返回后视口复位，详情仍在但无对应选中格",
+            "image": "Locked88Return.png",
+            "hits": [
+                "__EquipBagPage",
+                "__EquipGrid",
+                "__EquipBag88"
+            ]
+        },
+        {
+            "name": "实机未锁定 70 级铠甲背包",
+            "image": "Low70.png",
+            "hits": [
+                "__EquipBagPage",
+                "__EquipGrid"
+            ]
+        },
+        {
+            "name": "实机未锁定 70 级铠甲强化页",
+            "image": "Low70Panel.png",
+            "hits": [
+                "__EquipTrash",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "实机 80 级武器背包，末位 0 不匹配 8",
+            "image": "Low80.png",
+            "hits": [
+                "__EquipBagPage",
+                "__EquipGrid"
+            ]
+        },
+        {
+            "name": "实机 80 级武器强化页，末位 0 不匹配 8",
+            "image": "Low80Panel.png",
+            "hits": [
+                "__EquipTrash",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "173.5s 锁定件可见强化入口，70 级不在评分范围",
+            "image": "Locked.png",
+            "hits": [
+                "__EquipBagPage",
+                "__EquipGrid"
+            ]
+        },
+        {
+            "name": "134.8s Base",
+            "image": "Base.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv85",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "85s Legend",
+            "image": "Legend.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv88",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "87.8s Preview",
+            "image": "Preview.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv88",
+                "__EquipPage",
+                "EquipmentPreview"
+            ]
+        },
+        {
+            "name": "93.2s Menu",
+            "image": "Menu.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv88",
+                "__EquipPage",
+                "__EquipMenu",
+                "__EquipTier6",
+                "__EquipTier9",
+                "__EquipTier12",
+                "__EquipTier15"
+            ]
+        },
+        {
+            "name": "101.25s Second",
+            "image": "Second.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv88",
+                "__EquipPage",
+                "EquipmentPreview"
+            ]
+        },
+        {
+            "name": "章节星星奖励与返粉同标题、同关闭位置，只命中章节奖励",
+            "image": "RewardPopup.png",
+            "hits": [
+                "SceneCloseRewardPopupSource"
+            ]
+        },
+        {
+            "name": "满级返还强化粉末，遮罩下只见等级，等待关闭后再评分",
+            "image": "PowderRefund.png",
+            "hits": [
+                {
+                    "node": "__EquipPowderRefundReady",
+                    "box": [
+                        598,
+                        514,
+                        84,
+                        26
+                    ]
+                },
+                "__EquipLv88"
+            ]
+        },
+        {
+            "name": "返粉关闭后锁定 88 级鞋子 +15，重读终态",
+            "image": "PowderMax.png",
+            "hits": [
+                "__EquipTrashDisabled",
+                "EquipmentPanel",
+                "__EquipLv88",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "121.8s Max",
+            "image": "Max.png",
+            "hits": [
+                "__EquipTrash",
+                "__EquipLv88",
+                "__EquipPage"
+            ]
+        },
+        {
+            "name": "141.75s Sale",
+            "image": "Sale.png",
+            "hits": [
+                "__EquipSaleDialog"
+            ]
+        },
+        {
+            "name": "124s Stable",
+            "image": "Stable.png",
+            "hits": [
+                "__EquipTrash",
+                "EquipmentPanel",
+                "__EquipLv88",
+                "__EquipPage"
+            ]
+        }
+    ]
+}

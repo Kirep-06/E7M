@@ -1,0 +1,159 @@
+package exploration
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestPositionRisk(t *testing.T) {
+	seen := map[string]bool{}
+	for _, row := range []struct {
+		radius int
+		steps  string
+	}{
+		{2, "Start Again ChooseTheme Hire Fallback Join EnterBattle EnterElite EnterBoss EnterRest EnterSupply EnterEvent EnterShop BeginBattle SkipStory ConfirmStory RestRank Promote CompletedRank LeaveRest ConfirmSupply TakeLoot BattleLoot BattleRank ContinueBattle SkipTicket Discard EventRank AfterRank ChooseEvent Narration ExecuteDeparture ConfirmDeparture Consume Buy ClosePurchase ExitBought ExitShop ConfirmExit Defeat Score"},
+		{3, "ContractCard OpenSlot SelectElement PickHero PickRank PickLoot PickDeparture Fill OpenOffer"},
+		{5, "FilterList CloseFilter ScrollForward ScrollBack Auto CancelWarning CancelSupply SupplyLoot LeaveSupply SupplyPopup CloseRank CloseLevel CloseLoot CancelPurchase"},
+		{10, "Map ResumeMap"},
+	} {
+		for _, step := range strings.Fields(row.steps) {
+			if seen[step] || int(positionRisk(step)) != row.radius {
+				t.Errorf("%s: duplicate or incorrect tier", step)
+			}
+			seen[step] = true
+		}
+	}
+	if len(seen) != 66 || positionRisk("Unknown") != 0 || positionRisk("CheckBalance") != 0 {
+		t.Fatal("unexpected input coverage")
+	}
+}
+
+func TestPositionSegment(t *testing.T) {
+	for _, tc := range []struct {
+		step, kind string
+		limit      int
+	}{
+		{"Map", "Supply", 10}, {"ResumeMap", "Event", 10}, {"SupplyLoot", "", 5}, {"LeaveSupply", "", 5}, {"FilterList", "Coli", 5}, {"SelectElement", "Ice", 3}, {"PickHero", "Coli", 3}, {"Buy", "Investment", 2}, {"ContinueBattle", "", 2}, {"ConfirmSupply", "", 2},
+	} {
+		sampleAt := func(x, y int) evidence {
+			return evidence{Box: box{500 + x, 400 + y, 40, 30}, Kind: tc.kind, Picture: sample{20, 60, 10}}
+		}
+		d := tc.limit
+		for _, pos := range [][2]int{{d, d}, {-d, d}, {d, -d}, {-d, -d}, {d + 1, 0}, {0, -d - 1}} {
+			initial := sampleAt(0, 0)
+			latest := sampleAt(pos[0], pos[1])
+			c := candidate{evidence: initial}
+			want := abs(pos[0]) <= d && abs(pos[1]) <= d
+			miss := c.cancelOnTransition(tc.step, latest, journal{Steps: 2}, true, true)
+			if miss == want || (c.Next != nil) != want || want && (c.Box != latest.Box || c.Next.Steps != 2) {
+				t.Fatal(tc.step, pos, "boundary")
+			}
+		}
+		for _, seq := range []struct {
+			mid, end int
+			ok       bool
+		}{{d, d, true}, {0, d, true}, {d, -d, false}, {-d, d, false}, {d, 2 * d, false}, {1, 2, false}} {
+			c := candidate{evidence: sampleAt(0, 0)}
+			if c.cancelOnTransition(tc.step, sampleAt(seq.mid, 0), journal{Steps: 2}, true, true) || c.Next == nil {
+				t.Fatal(tc.step, "first pair")
+			}
+			latest := sampleAt(seq.end, 0)
+			miss := c.cancelOnTransition(tc.step, latest, journal{Steps: 3}, true, true)
+			if miss == seq.ok || (c.Next != nil) != seq.ok || seq.ok && (c.Box != latest.Box || c.Next.Steps != 3) {
+				t.Fatal(tc.step, seq, "rolling position or old frame")
+			}
+		}
+	}
+}
+
+func TestPositionIdentity(t *testing.T) {
+	a := evidence{Box: box{350, 100, 290, 80}, anchor: box{375, 110, 31, 30}, Role: 1, Value: 2, Picture: sample{15, 90, 35}}
+	b := a
+	b.anchor[1] += 3
+	b.Box[1] += 3
+	if !a.sameForStep("PickRank", b) {
+		t.Fatal("same row and class")
+	}
+	for _, change := range []func(*evidence){
+		func(p *evidence) { p.Role++ },
+		func(p *evidence) { p.Value++ },
+		func(p *evidence) { p.anchor[2]++ },
+		func(p *evidence) { p.anchor[0] += 4 },
+		func(p *evidence) { p.anchor = box{} },
+		func(p *evidence) { p.Picture = sample{30, 70, 90} },
+		func(p *evidence) { p.Box[3]++ },
+	} {
+		v := b
+		change(&v)
+		if a.sameForStep("PickRank", v) {
+			t.Fatal("accepted changed role, rank, face or anchor", v)
+		}
+	}
+	button := tap(box{578, 635, 125, 46})
+	ticket := button
+	ticket.Choices = []box{{860, 511, 90, 36}}
+	if button.sameForStep("ContinueBattle", ticket) || ticket.sameForStep("ContinueBattle", button) {
+		t.Fatal("continue intent changed")
+	}
+	if button.sameForStep("ClosePurchase", button) || button.sameForStep("Unknown", button) {
+		t.Fatal("bare control")
+	}
+	fixed := button
+	fixed.Box[0]++
+	for _, step := range []string{"Consume", "CloseLevel", "Narration", "ExecuteDeparture", "PickLoot", "ScrollBack", "CloseFilter"} {
+		if button.sameForStep(step, fixed) {
+			t.Fatal("fixed point drift", step)
+		}
+	}
+	changed := button
+	changed.Kind = "observe"
+	if changed.sameForStep("PickLoot", button) {
+		t.Fatal("observation became input")
+	}
+	transition := candidate{evidence: button}
+	if !transition.cancelOnTransition("PickLoot", changed, journal{}, true, true) || transition.Next != nil {
+		t.Fatal("already selected card must be observed again without a tap")
+	}
+	c := candidate{evidence: evidence{Box: button.Box, Picture: sample{10}}}
+	for i, v := range []byte{16, 22} {
+		c.cancelOnTransition("SupplyLoot", evidence{Box: button.Box, Picture: sample{v}}, journal{}, true, true)
+		if (c.Next != nil) != (i == 0) {
+			t.Fatal("rolling picture difference")
+		}
+	}
+}
+
+func TestFixedInputLandmarks(t *testing.T) {
+	for _, tc := range []struct {
+		step     string
+		n, limit int
+	}{
+		{"PickLoot", 3, 3}, {"CloseFilter", 2, 5}, {"ScrollBack", 1, 5}, {"ScrollForward", 1, 5},
+		{"CloseLevel", 2, 5}, {"Narration", 1, 2}, {"ExecuteDeparture", 1, 2}, {"Consume", 2, 2},
+	} {
+		a := tap(point(640, 360))
+		if a.sameForStep(tc.step, a) {
+			t.Fatal(tc.step, "constant without landmarks")
+		}
+		for i := 0; i < tc.n; i++ {
+			a.Refs = append(a.Refs, box{300 + 320*i, 530, 40, 30})
+		}
+		for i := range a.Refs {
+			b := a
+			b.Refs = append([]box(nil), a.Refs...)
+			b.Refs[i][0] += tc.limit
+			c := candidate{evidence: a}
+			if c.cancelOnTransition(tc.step, b, journal{}, true, true) || c.Next == nil || c.Box != a.Box {
+				t.Fatal(tc.step, i, "safe target must remain fixed")
+			}
+			b.Refs[i][0]++
+			if a.sameForStep(tc.step, b) {
+				t.Fatal(tc.step, i, "out of range reference")
+			}
+			b.Refs[i] = box{}
+			if a.sameForStep(tc.step, b) {
+				t.Fatal(tc.step, i, "lost reference")
+			}
+		}
+	}
+}

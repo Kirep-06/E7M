@@ -15,15 +15,43 @@
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]ForgeCloseLevel",
-            "InForge",
+            "__ScenePrivateForgeReached",
             "__ScenePrivateOpenForge"
         ]
     },
     "ForgeCloseLevel": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "ForgeCloseLevelSource",
+            "position_risk": "normal"
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "input_after": [
+                "__ForgeSold",
+                "__ForgeClaimed",
+                "__ForgeAdvanced",
+                "__ForgeFeverStarted",
+                "__ForgeWin",
+                "__ForgeLoss"
+            ],
+            "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "ForgeCloseLevel",
+            "wait_node": "ForgeCloseLevel"
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "ForgeCloseLevelSource": {
         "recognition": "And",
         "all_of": [
             "InForgeLevel",
-            "InTouchCloseReady"
+            "InTouchCloseReady",
+            "InSceneClear"
         ],
         "box_index": 1,
         "pre_wait_freezes": {
@@ -36,13 +64,7 @@
             ]
         },
         "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "RepeatUntilNotFoundAction",
-        "custom_action_param": {
-            "action": "Click",
-            "wait_node": "ForgeCloseLevel"
-        },
         "post_delay": 0,
-        "rate_limit": 500
+        "rate_limit": 0
     }
 }

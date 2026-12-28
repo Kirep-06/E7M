@@ -1,0 +1,206 @@
+{
+    "configs": {
+        "name": "DimensionalExploration route",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Explore00477.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        207,
+                        362,
+                        80,
+                        84
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        207,
+                        362,
+                        80,
+                        84
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00874.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        731,
+                        362,
+                        90,
+                        86
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        731,
+                        362,
+                        90,
+                        86
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore01594.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        490,
+                        100,
+                        83,
+                        79
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        490,
+                        100,
+                        83,
+                        79
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore01647.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        306,
+                        310,
+                        80,
+                        84
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        306,
+                        310,
+                        80,
+                        84
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore02968.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        441,
+                        310,
+                        83,
+                        79
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        441,
+                        310,
+                        83,
+                        79
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore03139.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        356,
+                        519,
+                        90,
+                        86
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        356,
+                        519,
+                        90,
+                        86
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00258.png",
+            "hits": []
+        },
+        {
+            "image": "Explore00519.png",
+            "hits": []
+        },
+        {
+            "image": "MapUpperSupplyA.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        893,
+                        149,
+                        91,
+                        89
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        893,
+                        149,
+                        91,
+                        89
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "MapUpperSupplyB.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        893,
+                        148,
+                        91,
+                        89
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        893,
+                        148,
+                        91,
+                        89
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore04800.png",
+            "hits": []
+        }
+    ]
+}

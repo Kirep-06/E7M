@@ -1,0 +1,123 @@
+{
+    "DimensionalExplorationStart": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreResumeSupply",
+            "__ExploreResumeMap",
+            "__ExploreStart",
+            "__ExploreOpenBattle"
+        ],
+        "attach": {
+            "Target": 1,
+            "Knight": "ShadowRose",
+            "KnightRank": 3,
+            "Warrior": "Wukong",
+            "WarriorRank": 1,
+            "SoulWeaver": "Destina",
+            "SoulWeaverRank": 0,
+            "Thief": "SaviorAdin",
+            "ThiefRank": 2,
+            "Fallback": true,
+            "Shop": true
+        }
+    },
+    "__ExploreResumeSupply": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSupplyLoot"
+        ]
+    },
+    "__ExploreDate": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "FailedNode"
+        ]
+    },
+    "__ExploreTap": {
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ExploreScrollForwardList": {
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            1170,
+            335
+        ],
+        "end": [
+            650,
+            335
+        ],
+        "duration": 350,
+        "post_wait_freezes": {
+            "time": 300,
+            "target": [
+                340,
+                80,
+                900,
+                512
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ExploreScrollBackList": {
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            650,
+            335
+        ],
+        "end": [
+            1170,
+            335
+        ],
+        "duration": 350,
+        "post_wait_freezes": {
+            "time": 300,
+            "target": [
+                340,
+                80,
+                900,
+                512
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    }
+}

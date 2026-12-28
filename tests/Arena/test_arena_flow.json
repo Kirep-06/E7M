@@ -1,0 +1,56 @@
+{
+    "configs": {
+        "name": "玩家对战第三行挑战与普通开战",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "PlayerSelected.png",
+            "hits": [
+                {
+                    "node": "__ArenaChallengeReady1",
+                    "box": [
+                        615,
+                        647,
+                        52,
+                        28
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ThirdSelected.png",
+            "hits": [
+                {
+                    "node": "__ArenaChallengeReady3",
+                    "box": [
+                        615,
+                        647,
+                        52,
+                        28
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "PvpNormal.png",
+            "hits": [
+                "__ArenaPvpStartSource"
+            ]
+        },
+        {
+            "image": "Normal.png",
+            "hits": [
+                "__ArenaNpcStartSource"
+            ]
+        },
+        {
+            "image": "Exhausted.png",
+            "hits": [
+                "__ArenaNpcStartSource"
+            ]
+        }
+    ]
+}

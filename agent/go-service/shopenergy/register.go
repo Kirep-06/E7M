@@ -1,13 +1,15 @@
-// Package shopenergy reports missing shop targets without controlling the search.
+// Package shopenergy verifies shop scrolls and reports missing shop targets.
 package shopenergy
 
 import (
+	"e7m/agent/go-service/pkg/maaregister"
 	"e7m/agent/go-service/taskersink/userlog"
 	"github.com/rs/zerolog/log"
 )
 
 // Register binds the shop warnings to the purchase task only.
 func Register() {
+	maaregister.Recognition("ShopEnergyScroll", &scroll{})
 	userlog.RegisterEntry("ShopEnergy", func() userlog.Reporter { return report{} }, nil)
 }
 

@@ -1,0 +1,294 @@
+{
+    "MailboxClaimAll": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxEmpty",
+            "__MailboxClaim"
+        ]
+    },
+    "__MailboxEmpty": {
+        "recognition": "And",
+        "all_of": [
+            "InMailbox",
+            "__MailboxEmptyText"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxClaim": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__MailboxClaimSource",
+            "position_risk": "irreversible"
+        },
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxAwaitConfirm"
+        ],
+        "on_error": [
+            "__MailboxRecheckClaim"
+        ]
+    },
+    "__MailboxAwaitConfirm": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDatePending",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxConfirm"
+        ]
+    },
+    "__MailboxConfirm": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__MailboxConfirmSource",
+            "position_risk": "irreversible"
+        },
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxResult"
+        ],
+        "on_error": [
+            "__MailboxRecheckConfirm"
+        ]
+    },
+    "__MailboxClose": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__MailboxCloseSource",
+            "position_risk": "normal"
+        },
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxAwaitList"
+        ],
+        "on_error": [
+            "__MailboxRecheckClose"
+        ]
+    },
+    "__MailboxAwaitList": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDateFinish",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxReturn"
+        ]
+    },
+    "__MailboxReturn": {
+        "desc": "已见领取回执且关闭后才允许按余信列表回厅。确认后的旧列表不能证明领取成功。",
+        "recognition": "And",
+        "all_of": [
+            "InMailbox",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__MailboxClaimTransition"
+                }
+            }
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxDate": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "MailboxClaimAll"
+        ]
+    },
+    "__MailboxDatePending": {
+        "desc": "批领后日切只复核空箱或已有确认框。旧列表不能证明上次点击未生效，不再发起批领。",
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome",
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxRecheck"
+        ]
+    },
+    "__MailboxRecheck": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDatePending",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxSettled",
+            "__MailboxConfirm"
+        ]
+    },
+    "__MailboxDateSubmitted": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome",
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxResult"
+        ]
+    },
+    "__MailboxResult": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDateSubmitted",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxClose",
+            "__MailboxSettled"
+        ]
+    },
+    "__MailboxDateFinish": {
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxSettled": {
+        "desc": "确认后只允许特效消退的空箱结束任务。没有回执时不记录已领取。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__MailboxEmptyText",
+            "__MailboxReturn"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxRecheckClaim": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxAwaitConfirm"
+        ]
+    },
+    "__MailboxRecheckConfirm": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxResult"
+        ]
+    },
+    "__MailboxRecheckClose": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxAwaitList"
+        ]
+    }
+}

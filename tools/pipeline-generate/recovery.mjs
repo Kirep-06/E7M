@@ -259,6 +259,36 @@ function expandFile(
     return {source, count, changed: [...new Set(changes.map((c) => c.name))]};
 }
 
+export function checkTaskImports(read) {
+    const tasks = [];
+    const seen = new Set();
+    function loadTasks(path) {
+        if (seen.has(path)) return;
+        seen.add(path);
+        const data = read(path);
+        tasks.push(...(data.task ?? []));
+        for (const child of data.import ?? []) {
+            // 本地导航手测开关不应影响正式任务的完整性检查。
+            if (child !== sceneTestImport) loadTasks(child);
+        }
+    }
+    loadTasks("interface.json");
+    const equipmentImport = "tasks/EquipmentEnhance.json";
+    const {EquipmentEnhance, ...released} = modules;
+    if (
+        seen.has(equipmentImport) ||
+        tasks.some((task) => task.name === "EquipmentEnhance" || task.entry === EquipmentEnhance.entry)
+    ) {
+        throw new Error("装备自动强化暂未上线，正式任务不能注册或借用其入口");
+    }
+    checkTasks(tasks, released);
+
+    // 单独核对延期任务，防止其他文件代为提供入口。仍按原规则检查其全部流程。
+    checkTasks(read(equipmentImport).task, {EquipmentEnhance}, {});
+    loadTasks(sceneTestImport);
+    checkTasks(tasks, released, {...exceptions, ...sceneTestExceptions});
+}
+
 function main(args) {
     if (
         args.length > 1 ||
@@ -272,22 +302,7 @@ function main(args) {
     }
     const write = args[0] === "--write";
     const assets = new URL("../../assets/", import.meta.url);
-    const tasks = [];
-    const seen = new Set();
-    function loadTasks(path) {
-        if (seen.has(path)) return;
-        seen.add(path);
-        const data = getNodeValue(parseObject(readFileSync(new URL(path, assets), "utf8"), path));
-        tasks.push(...(data.task ?? []));
-        for (const child of data.import ?? []) loadTasks(child);
-    }
-    loadTasks("interface.json");
-    // 正式任务必须独立通过。未开启手测时也检查开发任务，防止入口改名或与正式任务重名。
-    if (!seen.has(sceneTestImport)) {
-        checkTasks(tasks);
-        loadTasks(sceneTestImport);
-    }
-    checkTasks(tasks, modules, {...exceptions, ...sceneTestExceptions});
+    checkTaskImports((path) => getNodeValue(parseObject(readFileSync(new URL(path, assets), "utf8"), path)));
     for (const [
         name,
         rule,

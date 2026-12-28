@@ -150,7 +150,8 @@
         "template": [
             "EpisodePush/StorySkip.png"
         ],
-        "threshold": 0.95
+        "green_mask": true,
+        "threshold": 0.9
     },
     "EpisodeStoryConfirm": {
         "recognition": "TemplateMatch",
@@ -199,7 +200,8 @@
             "EpisodeSupportLoading",
             "EpisodeStageFocus",
             "InSkippableTutorial",
-            "InBattleTeamWarning"
+            "InBattleTeamWarning",
+            "EpisodeGoldClear"
         ]
     },
     "EpisodeStoryPrompt": {
@@ -224,6 +226,14 @@
         "template": "EpisodePush/Pause.png",
         "threshold": 0.9
     },
+    "__EpisodeBattleOrResult": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeCombatVisible",
+            "EpisodeClear",
+            "EpisodeFailed"
+        ]
+    },
     "EpisodeSkipBlocked": {
         "recognition": "Or",
         "any_of": [
@@ -234,7 +244,43 @@
             "EpisodeVideoDownload",
             "InBattleTeamWarning",
             "EpisodePowerWarning",
-            "EpisodeSettlementVisible"
+            "EpisodeSettlementVisible",
+            "__EpisodeBattleOrResult"
+        ]
+    },
+    "EpisodeAnyMission": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeMissionLeft",
+            "EpisodeMissionCenter",
+            "EpisodeMissionRight"
+        ]
+    },
+    "EpisodeGoldClear": {
+        "desc": "无任务栏的单星金色胜利图案，包含完整星芒、光环和 CLEAR。",
+        "recognition": "TemplateMatch",
+        "roi": [
+            377,
+            24,
+            526,
+            332
+        ],
+        "template": "EpisodePush/GoldClear.png",
+        "threshold": 0.95
+    },
+    "EpisodeGoldVisible": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeGoldClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "EpisodeAnyMission"
+                }
+            },
+            "InSceneClear",
+            "InBusinessInputClear"
         ]
     }
 }

@@ -23,11 +23,11 @@ func (r *battleReport) Action(name string, starting bool) userlog.Message {
 		return nil
 	}
 	switch name {
-	case "__ArenaQuickStart", "__ArenaNpcStart", "__ArenaPvpStart", "__ArenaBuyFriendship", "__ArenaBuySky":
+	case "__ArenaNpcStart", "__ArenaPvpStart", "__ArenaBuyFriendship", "__ArenaBuySky":
 		// A flag purchase can lead straight to battle or back to preparation.
 		// Arm one receipt only. Neither the purchase nor a changed row scores.
 		r.pending, r.announced = true, false
-	case "__ArenaChanged", "__ArenaNpcList", "__ArenaPvpList", "__ArenaUnverifiedFlags", "__ArenaCancelFlags":
+	case "__ArenaChanged", "__ArenaNpcList", "__ArenaPvpList", "__ArenaCancelFlags":
 		r.pending, r.announced = false, false
 	case "__ArenaEnableAuto":
 		if r.pending && !r.announced {
@@ -51,8 +51,6 @@ func (r *battleReport) Action(name string, starting bool) userlog.Message {
 			}
 		}
 		return userlog.Message{{Text: userlog.Text(key) + " · " + r.score(), Style: style}}
-	case "__ArenaBlockedResult":
-		return userlog.Message{{Text: userlog.Text("arenaBlocked"), Style: "failure"}}
 	}
 	return nil
 }

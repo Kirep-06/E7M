@@ -35,24 +35,33 @@
             272,
             62
         ],
-        "template": "SceneManager/ForgeAnvil.png",
+        "template": [
+            "SceneManager/ForgeAnvil.png",
+            "SceneManager/ForgeAnvilFull.png",
+            "SceneManager/ForgeAnvilBadge.png"
+        ],
         "threshold": 0.86,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateOpenForge": {
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateForgeAnvil",
-            "InHome",
-            "InSceneClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateOpenForgeSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateForgeReached"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenForge",
             "wait_nodes": [
                 "InForge",
                 "__ScenePrivateNetworkVisible",
@@ -83,7 +92,7 @@
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]ForgeCloseLevel",
-            "InForge",
+            "__ScenePrivateForgeReached",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
@@ -99,5 +108,16 @@
         "next": [
             "SceneEnterForge"
         ]
+    },
+    "__ScenePrivateOpenForgeSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateForgeAnvil",
+            "InHome",
+            "InSceneClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

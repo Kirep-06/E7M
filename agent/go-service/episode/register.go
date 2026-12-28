@@ -11,9 +11,11 @@ import (
 
 // Register registers the EP detectors.
 func Register() {
-	userlog.RegisterEntry("EpisodePushStart", func() userlog.Reporter { return &stageReport{} }, observePreview)
+	userlog.RegisterEntry("EpisodePushStart", func() userlog.Reporter { return &stageReport{} }, nil)
 	maaregister.Action("EpisodeResetView", &resetView{})
-	maaregister.Recognition("EpisodeCheckedProgress", &tracker{})
+	maaregister.Recognition("EpisodeStarterSkill", &starterSkill{})
+	maaregister.Recognition("EpisodeButtonText", &buttonText{})
+	maaregister.Recognition("EpisodeClearArea", &clearArea{})
 	maaregister.Recognition("EpisodeAutoSwitch", &autoSwitch{})
 	maaregister.Recognition("EpisodeSpeedSwitch", &speedSwitch{})
 	motion := &storyMotion{observations: make(map[int64]storyObservation)}
@@ -28,5 +30,6 @@ func Register() {
 	maaregister.Recognition("EpisodeProgress", &tracker{})
 	maaregister.Recognition("EpisodeEnough", &tracker{})
 	maaregister.Recognition("EpisodeShort", &tracker{})
-	maaregister.Recognition("EpisodeWarnOnce", &tracker{})
+	maaregister.Recognition("EpisodeSubmitExpired", &submission{})
+	maaregister.Recognition("EpisodeSubmitStable", &submission{})
 }

@@ -806,8 +806,110 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ForgeRetryHome": {
+        "desc": "补点只看本帧首页与遮挡，不再次更新库存、技能提示或挑战资格",
+        "recognition": "And",
+        "all_of": [
+            "ForgeReady",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ForgeRetryOverlay"
+                }
+            }
+        ]
+    },
+    "__ForgeRetryOverlay": {
+        "recognition": "Or",
+        "any_of": [
+            "InForgeLevel",
+            "ForgeStorageTitle",
+            "ForgeSkillTitle",
+            "ForgeConditions",
+            "ForgeChallengePanel"
+        ]
+    },
+    "__ForgeRetryOpenBox": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStorageButton",
+            "__ForgeRetryHome",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ForgeSaleReady"
+            }
+        ]
+    },
+    "__ForgeRetryOpenFull": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStorageButton",
+            "__ForgeRetryHome",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ForgeSaleReady"
+            }
+        ]
+    },
+    "__ForgeRetryOpenSkills": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillButton",
+            "__ForgeRetryHome",
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "ForgeUpgradeArrow",
+                    "ForgeUpgradeNew",
+                    "ForgeGate"
+                ]
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ForgeSameHints"
+            }
+        ]
+    },
+    "__ForgeRetryOpenGate": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeChallengeButton",
+            "__ForgeRetryHome",
+            "ForgeGate",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "ForgeUpgradeArrow"
+                }
+            }
+        ]
+    },
+    "__ForgeRetryUnderLimit": {
+        "recognition": "And",
+        "all_of": [
+            "SceneTouchToClose",
+            "ForgeBoxCloseable",
+            "InSceneClear",
+            "ForgeBelowThreshold"
+        ]
+    },
+    "__ForgeRetryCloseSkills": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillOutside",
+            "ForgePanelCloseable",
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ForgeSamePanel"
+            }
+        ]
+    },
     "ForgePanelCloseable": {
-        "desc": "首击由面板外的点击区域定位，补点只观察技能标题、面板边框及遮挡。",
+        "desc": "技能标题、面板边框及遮挡用于等待，补点另复核面板外的点击区域。",
         "recognition": "And",
         "all_of": [
             "ForgePanel",
@@ -818,7 +920,7 @@
         "rate_limit": 0
     },
     "ForgeBoxCloseable": {
-        "desc": "保管箱标题和出售按钮共同确认原面板，关闭提示只定位首击。",
+        "desc": "保管箱标题和出售按钮共同确认原面板，补点另复核库存及关闭提示。",
         "recognition": "And",
         "all_of": [
             "ForgeBox",
@@ -829,7 +931,7 @@
         "rate_limit": 0
     },
     "ForgeGateCloseable": {
-        "desc": "仅在升级挑战条件仍未达标时补点关闭，避免依赖底部关闭提示。",
+        "desc": "仅在升级挑战条件仍未达标时等待关闭，补点另复核底部关闭提示。",
         "recognition": "And",
         "all_of": [
             "ForgeConditions",
@@ -869,5 +971,167 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ForgeOpenFullSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStorageButton",
+            "ForgeFull",
+            "ForgeAuto",
+            "__ForgeRetryHome"
+        ]
+    },
+    "__ForgeOpenBoxSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStorageButton",
+            "ForgeAuto",
+            "__ForgeRetryHome"
+        ]
+    },
+    "__ForgeUnderLimitSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeBox",
+            "SceneTouchToClose",
+            "InNetworkClear",
+            "InBusinessInputClear",
+            "ForgeBoxCount",
+            "ForgeBelowThreshold"
+        ],
+        "box_index": 1
+    },
+    "__ForgeSellSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSellButton",
+            "ForgeStorageTitle",
+            "InNetworkClear",
+            "InBusinessInputClear"
+        ]
+    },
+    "__ForgeClaimSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeQuestGlow",
+            "ForgeAuto",
+            "__ForgeRetryHome"
+        ]
+    },
+    "__ForgeFeverSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeFeverReady",
+            "ForgeReady",
+            "__ForgeRetryHome"
+        ]
+    },
+    "__ForgeFeverStartedSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeFlame",
+            "ForgeFeverLit",
+            "ForgeAuto"
+        ]
+    },
+    "__ForgeOpenSkillsSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillButton",
+            "ForgeAuto",
+            "__ForgeRetryHome"
+        ]
+    },
+    "__ForgeUpgradeSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgePanel",
+            "ForgeUpgradeTarget",
+            "InBusinessInputClear"
+        ],
+        "box_index": 1
+    },
+    "__ForgeFinishSkillsSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillOutside",
+            "ForgeSkillTitle",
+            "InBusinessInputClear",
+            "ForgeSkillFrame"
+        ]
+    },
+    "__ForgeCloseSkillsSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeSkillOutside",
+            "ForgeSkillTitle",
+            "InBusinessInputClear",
+            "ForgeSkillFrame"
+        ]
+    },
+    "__ForgeOpenGateSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeChallengeButton",
+            "ForgeAuto",
+            "ForgeGate",
+            "__ForgeRetryHome"
+        ]
+    },
+    "__ForgeStartBattleSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeStartButton",
+            "ForgeEnabledStart",
+            "ForgeRequirements",
+            "ForgeChallengePanel",
+            "InNetworkClear",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "ForgeIncomplete"
+                }
+            }
+        ]
+    },
+    "__ForgeWinSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeConfirm",
+            "ForgeVictory",
+            "ForgeExtraReward",
+            "InNetworkClear",
+            "InBusinessInputClear"
+        ]
+    },
+    "__ForgeLossSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeReturn",
+            "ForgeDefeat",
+            "InNetworkClear",
+            "InBusinessInputClear"
+        ]
+    },
+    "__ForgeLeaveGateSource": {
+        "recognition": "And",
+        "all_of": [
+            "ForgeConditions",
+            "SceneTouchToClose",
+            "ForgeIncomplete",
+            "InNetworkClear",
+            "InSceneClear",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "ForgeRequirements"
+                }
+            }
+        ],
+        "box_index": 1
     }
 }

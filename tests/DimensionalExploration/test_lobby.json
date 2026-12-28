@@ -1,0 +1,120 @@
+{
+    "configs": {
+        "name": "DimensionalExploration lobby DimensionalExploration",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Explore00007.png",
+            "hits": [
+                {
+                    "node": "__ExploreOpenCardSource",
+                    "box": [
+                        79,
+                        189,
+                        91,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00014.png",
+            "hits": [
+                {
+                    "node": "__ExploreOpenPortalSource",
+                    "box": [
+                        1042,
+                        647,
+                        89,
+                        27
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ContinueRun.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeRunSource",
+                    "box": [
+                        1062,
+                        646,
+                        47,
+                        27
+                    ]
+                },
+                "__ExploreStageOne"
+            ]
+        },
+        {
+            "image": "Explore00022.png",
+            "hits": [
+                {
+                    "node": "__ExploreOpenStagesSource",
+                    "box": [
+                        1210,
+                        579,
+                        25,
+                        24
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00034.png",
+            "hits": [
+                {
+                    "node": "__ExploreScrollStagesSource",
+                    "box": [
+                        252,
+                        332,
+                        113,
+                        34
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00044.png",
+            "hits": [
+                {
+                    "node": "__ExplorePickFirstSource",
+                    "box": [
+                        563,
+                        49,
+                        56,
+                        53
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00056.png",
+            "hits": [
+                {
+                    "node": "__ExploreConfirmStageSource",
+                    "box": [
+                        614,
+                        641,
+                        51,
+                        28
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00062.png",
+            "hits": [
+                "__ExploreStageOne",
+                "__ExploreHome"
+            ]
+        },
+        {
+            "image": "Explore00070.png",
+            "hits": []
+        }
+    ]
+}

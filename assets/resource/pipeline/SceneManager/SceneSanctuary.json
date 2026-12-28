@@ -1,28 +1,21 @@
 {
     "__ScenePrivateOpenSanctuary": {
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
-                    9,
-                    176,
-                    98,
-                    31
-                ],
-                "expected": [
-                    "^圣域$"
-                ]
-            },
-            "InHome",
-            "InSceneClear",
-            "InBusinessInputClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateOpenSanctuarySource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateSanctuaryReached"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenSanctuary",
             "wait_nodes": [
                 "InSanctuary",
                 "__ScenePrivateNetworkVisible",
@@ -52,7 +45,7 @@
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
-            "InSanctuary",
+            "__ScenePrivateSanctuaryReached",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
@@ -78,11 +71,21 @@
         ]
     },
     "__ScenePrivateSanctuaryViaHome": {
-        "recognition": "Or",
-        "any_of": [
-            "InHome"
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivateSanctuaryViaHomeSource"
+                }
+            }
         ],
-        "inverse": true,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -91,28 +94,22 @@
         ]
     },
     "__ScenePrivateOpenForest": {
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
-                    1119,
-                    148,
-                    143,
-                    54
-                ],
-                "expected": [
-                    "^精灵之森$"
-                ]
-            },
-            "InSanctuary",
-            "InBusinessInputClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateOpenForestSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateForestReached"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenForest",
             "wait_nodes": [
                 "InForest",
                 "__ScenePrivateNetworkVisible",
@@ -142,7 +139,7 @@
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
-            "InForest",
+            "__ScenePrivateForestReached",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
@@ -168,17 +165,90 @@
         ]
     },
     "__ScenePrivateForestViaSanctuary": {
-        "recognition": "Or",
-        "any_of": [
-            "InSanctuary",
-            "__ScenePrivateForestTitle"
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivateForestViaSanctuarySource"
+                }
+            }
         ],
-        "inverse": true,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneEnterSanctuary"
         ]
+    },
+    "__ScenePrivateOpenSanctuarySource": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    9,
+                    176,
+                    98,
+                    31
+                ],
+                "expected": [
+                    "^圣域$"
+                ]
+            },
+            "InHome",
+            "InSceneClear",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSanctuaryViaHomeSource": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenForestSource": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1119,
+                    148,
+                    143,
+                    54
+                ],
+                "expected": [
+                    "^精灵之森$"
+                ]
+            },
+            "InSanctuary",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForestViaSanctuarySource": {
+        "recognition": "Or",
+        "any_of": [
+            "InSanctuary",
+            "__ScenePrivateForestTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

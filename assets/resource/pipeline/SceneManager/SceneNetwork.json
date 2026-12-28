@@ -35,8 +35,13 @@
         "desc": "倒计时或按钮未就绪时只观察，条件改变后交回上层重新截图",
         "recognition": "And",
         "all_of": [
-            "InNetworkPrompt"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateNetworkWaitSource"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 1000,
@@ -48,8 +53,8 @@
     "__ScenePrivateNetworkReady": {
         "recognition": "Or",
         "any_of": [
-            "__ScenePrivateRetry",
-            "__ScenePrivateDisconnectClose"
+            "__ScenePrivateRetrySource",
+            "__ScenePrivateDisconnectCloseSource"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -58,21 +63,54 @@
     "__ScenePrivatePromptGone": {
         "recognition": "And",
         "all_of": [
-            "InNetworkPrompt"
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "__ScenePrivatePromptGoneSource"
+                }
+            }
         ],
-        "inverse": true,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateRetry": {
-        "recognition": "Or",
-        "any_of": [
-            "__ScenePrivateRegularRetry",
-            "__ScenePrivateVersionRetry"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateRetrySource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "SceneInput",
+        "custom_action_param": {
+            "mode": "click",
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ScenePrivateArenaListReached",
+                "__ScenePrivateMailboxReached",
+                "__ScenePrivateSecretShopReached",
+                "__ScenePrivateForgeReached",
+                "EpisodeAdvanced",
+                "__ScenePrivateGuildReached",
+                "InWorldBoss",
+                "__ScenePrivateWorldBossReached",
+                "__WorldBossFirst",
+                "__WorldBossLast",
+                "__WorldBossConfigure",
+                "__WorldBossSkip",
+                "__WorldBossOpen",
+                "__WorldBossLoot",
+                "__WorldBossSettle"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -82,7 +120,7 @@
     "__ScenePrivateRetryGone": {
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateRetry"
+            "__ScenePrivateRetrySource"
         ],
         "inverse": true,
         "pre_delay": 0,
@@ -200,14 +238,21 @@
         "rate_limit": 0
     },
     "__ScenePrivateDisconnectClose": {
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateDisconnectButton",
-            "__ScenePrivateDisconnectMessage",
-            "__ScenePrivateDisconnectClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateDisconnectCloseSource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "SceneInput",
+        "custom_action_param": {
+            "mode": "click",
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -266,9 +311,48 @@
     "__ScenePrivateDisconnectGone": {
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateDisconnectClose"
+            "__ScenePrivateDisconnectCloseSource"
         ],
         "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNetworkWaitSource": {
+        "recognition": "And",
+        "all_of": [
+            "InNetworkPrompt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivatePromptGoneSource": {
+        "recognition": "And",
+        "all_of": [
+            "InNetworkPrompt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateRetrySource": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateRegularRetry",
+            "__ScenePrivateVersionRetry"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDisconnectCloseSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateDisconnectButton",
+            "__ScenePrivateDisconnectMessage",
+            "__ScenePrivateDisconnectClear"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

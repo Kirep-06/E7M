@@ -8,6 +8,7 @@ import (
 
 	"e7m/agent/go-service/pkg/fsutil"
 	"e7m/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/pkg/recogtarget"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
@@ -45,6 +46,10 @@ func (q *quote) match(ctx *maa.Context, action maa.NodeActionDetail) uint64 {
 	if err != nil {
 		return 0
 	}
+	d, err = recogtarget.Unwrap(ctx, d)
+	if err != nil {
+		return 0
+	}
 	best := q.priceHit(d, action.Name)
 	if best == nil {
 		return 0
@@ -62,7 +67,10 @@ func (q *quote) match(ctx *maa.Context, action maa.NodeActionDetail) uint64 {
 
 // 从付款框或刷新底栏取出价格子识别，层级不符时不猜测其他位置。
 func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.RecognitionResult {
-	if d == nil || !d.Hit || d.Name != name || d.Algorithm != "And" || len(d.CombinedResult) != 1 {
+	if d == nil || !d.Hit || d.Name != name || d.Algorithm != "And" {
+		return nil
+	}
+	if len(d.CombinedResult) != 1 && !(q == &refresh && len(d.CombinedResult) == 2 && d.CombinedResult[1] != nil && d.CombinedResult[1].Name == "__SecretShopUpdate" && d.CombinedResult[1].Box == d.Box) {
 		return nil
 	}
 	sub := d.CombinedResult[0]

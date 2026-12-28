@@ -1,0 +1,290 @@
+{
+    "steps": {
+        "npcStuck": {
+            "image": "../Arena/Npc.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ]
+        },
+        "npcRetry": {
+            "retry": "npcStuck"
+        },
+        "npcStillVisible": {
+            "image": "../Arena/Npc.png"
+        },
+        "npcExit": {
+            "image": "../Arena/Npc.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": ["__ScenePrivateAnyExit"]
+        },
+        "hubExit": {
+            "image": "../Arena/Hub.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "minDelay": 3,
+            "actions": ["__ScenePrivateAnyExit"]
+        },
+        "lobby": {
+            "image": "HomeNavigation.png",
+            "click": [
+                1104,
+                26,
+                43,
+                25
+            ]
+        },
+        "claim": {
+            "image": "MailboxList.png",
+            "click": [
+                1080,
+                652,
+                93,
+                31
+            ],
+            "actions": ["__MailboxClaim"]
+        },
+        "confirm": {
+            "image": "MailboxConfirm.png",
+            "click": [
+                714,
+                439,
+                64,
+                39
+            ],
+            "actions": ["__MailboxConfirm"]
+        },
+        "wait": {
+            "image": "MailboxConfirm.png",
+            "hold": 2
+        },
+        "transition": {
+            "image": "MailboxTransition.png",
+            "hold": 12
+        },
+        "reward": {
+            "image": "MailboxReward.png",
+            "click": [
+                597,
+                514,
+                85,
+                26
+            ],
+            "actions": ["__MailboxClose"]
+        },
+        "afterReward": {
+            "image": "MailboxEmpty.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": ["__MailboxReturn"]
+        },
+        "settled": {
+            "image": "MailboxEmpty.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": ["__MailboxSettled"]
+        },
+        "receipt": {
+            "image": "MailboxReceipt.png",
+            "click": [
+                597,
+                514,
+                85,
+                26
+            ],
+            "actions": ["__MailboxClose"]
+        },
+        "back": {
+            "image": "MailboxUnavailable.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": ["__MailboxReturn"]
+        },
+        "empty": {
+            "image": "MailboxEmpty.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": ["__MailboxEmpty"]
+        },
+        "home": {
+            "image": "Home.png"
+        },
+        "network": {
+            "image": "ShopRetry.png",
+            "click": [
+                594,
+                429,
+                92,
+                30
+            ]
+        },
+        "pending": {
+            "image": "MailboxList.png",
+            "stopAfter": 4
+        },
+        "offline": {
+            "image": "Diamond.png",
+            "hold": 4
+        },
+        "oldList": {
+            "image": "MailboxUnavailable.png",
+            "stopAfter": 6
+        },
+        "lost": {
+            "image": "Login.png"
+        }
+    },
+    "cases": [
+        {
+            "name": "mailbox-exit-same-layer",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcStuck",
+                "npcRetry",
+                "npcRetry",
+                "npcStillVisible"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateAnyExit",
+            "expectedNodes": ["__ScenePrivateMailboxViaHome"]
+        },
+        {
+            "name": "mailbox-exit-new-layer",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "npcExit",
+                "npcExit",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ]
+        },
+        {
+            "name": "mailbox-late-reward",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "transition",
+                "reward",
+                "afterReward",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-list-restored",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "transition",
+                "settled",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-claim",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "claim",
+                "confirm",
+                "wait",
+                "receipt",
+                "back",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-empty",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "empty",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-network",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "network",
+                "confirm",
+                "receipt",
+                "back",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateRetry"
+            ]
+        },
+        {
+            "name": "mailbox-network-pending",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "offline",
+                "oldList"
+            ],
+            "expectedNodes": [
+                "__MailboxResult",
+                "SceneWaitNetworkExit"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "mailbox-stop",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "pending"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "mailbox-login",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "lost"
+            ],
+            "result": "failure"
+        }
+    ]
+}

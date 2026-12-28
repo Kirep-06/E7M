@@ -1,5 +1,13 @@
 {
     "SecretShopStart": {
+        "desc": "勾选任一商品或红装停刷时进入准备流程，空选直接完成",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "focus": {
+            "Node.Action.Starting": "$task.SecretShop.start"
+        }
+    },
+    "__SecretShopPrepare": {
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -11,13 +19,10 @@
         "post_delay": 0,
         "next": [
             "SecretShop"
-        ],
-        "focus": {
-            "Node.Action.Starting": "$task.SecretShop.start"
-        }
+        ]
     },
     "SecretShop": {
-        "desc": "仅找红装时上屏命中即停。任一购买开关开启时改为标记红装，扫完本批再停",
+        "desc": "仅找红装时上屏命中即停。选购商品时先标记红装，扫完本批再停",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -57,10 +62,8 @@
         ]
     },
     "__SecretShopAlign": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopShelf"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "SecretShopScroll",
         "pre_delay": 0,
         "action": "Swipe",
         "begin": [
@@ -94,15 +97,13 @@
         "pre_delay": 0,
         "anchor": {
             "SecretShopReturnToRed": "__SecretShopStopRed",
-            "SecretShopOffer": "",
-            "SecretShopResumeScan": ""
+            "SecretShopOffer": ""
         },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "[Anchor]SecretShopResumeScan",
             "__SecretShopDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
@@ -113,7 +114,7 @@
         ]
     },
     "__SecretShopFresh": {
-        "desc": "只在刷新后顶部稳定时重置本批恢复次数，保留刷新总次数",
+        "desc": "刷新后确认新一批货架顶部稳定，保留刷新总次数。",
         "recognition": "And",
         "all_of": [
             "__SecretShopTop",
@@ -123,15 +124,6 @@
             }
         ],
         "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "ClearHitCount",
-        "custom_action_param": {
-            "nodes": [
-                "__SecretShopReenter",
-                "__SecretShopRestart"
-            ],
-            "strict": true
-        },
         "anchor": {
             "SecretShopReturnToRed": "__SecretShopStopRed",
             "SecretShopOffer": ""
@@ -141,7 +133,6 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "[Anchor]SecretShopResumeScan",
             "__SecretShopDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
@@ -155,8 +146,13 @@
         "enabled": false,
         "recognition": "And",
         "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
             "__SecretShopRedAbove"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "anchor": {
             "SecretShopReturnToRed": "__SecretShopShowRed"
@@ -178,14 +174,8 @@
         "rate_limit": 0
     },
     "__SecretShopSlide": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopTop",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "SecretShopRememberRows"
-            }
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "SecretShopRememberRows",
         "pre_delay": 0,
         "action": "Swipe",
         "begin": [
@@ -214,7 +204,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady"
         ],
@@ -223,10 +213,8 @@
         ]
     },
     "__SecretShopRetrySlide": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopShelf"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "SecretShopScroll",
         "pre_delay": 0,
         "action": "Swipe",
         "begin": [
@@ -255,7 +243,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady"
         ],
@@ -264,10 +252,8 @@
         ]
     },
     "__SecretShopLastSlide": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopShelf"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "SecretShopScroll",
         "pre_delay": 0,
         "action": "Swipe",
         "begin": [
@@ -296,64 +282,12 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady"
         ],
         "on_error": [
             "__SecretShopRecheckLastSlide"
-        ]
-    },
-    "__SecretShopReenter": {
-        "max_hit": 1,
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopShelf"
-        ],
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "SubTask",
-        "custom_action_param": {
-            "sub": [
-                "SceneAnyEnterHome",
-                "SceneEnterSecretShop"
-            ]
-        },
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__SecretShopTopReady"
-        ]
-    },
-    "__SecretShopRestart": {
-        "max_hit": 1,
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopShelf"
-        ],
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "SubTask",
-        "custom_action_param": {
-            "sub": [
-                "SceneCloseForRestart",
-                "OpenGame",
-                "SceneAnyEnterHome",
-                "SceneEnterSecretShop"
-            ]
-        },
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__SecretShopTopReady"
         ]
     },
     "__SecretShopBottomReady": {
@@ -371,7 +305,6 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "[Anchor]SecretShopResumeScan",
             "__SecretShopDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__SecretShopBookBuy",
@@ -384,10 +317,8 @@
         ]
     },
     "__SecretShopShowRed": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopBottomLayout"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "SecretShopScroll",
         "pre_delay": 0,
         "action": "Swipe",
         "begin": [
@@ -413,19 +344,29 @@
         "enabled": false,
         "recognition": "And",
         "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
             "__SecretShopRed"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__SecretShopRefresh": {
-        "desc": "预留一次刷新机会。日切后从底屏复用，确认时才消耗。",
+        "desc": "预留一次刷新机会。仅在开窗前日切时可复用，开窗后未决不再重开。",
         "max_hit": 0,
         "recognition": "And",
         "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
             "__SecretShopBottomLayout"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "anchor": {
             "SecretShopPendingRefresh": "__SecretShopOpenRefresh"
@@ -441,12 +382,21 @@
         ]
     },
     "__SecretShopConfirmRefresh": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopRefreshDialog"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopConfirmRefreshSource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__SecretShopConfirmRefresh",
+            "retry_node": "__SecretShopConfirmRefresh"
+        },
         "anchor": {
             "SecretShopPendingRefresh": ""
         },
@@ -455,7 +405,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopFresh"
         ]
@@ -463,8 +413,13 @@
     "__SecretShopFinish": {
         "recognition": "And",
         "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
             "__SecretShopBottomLayout"
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -477,11 +432,13 @@
         "rate_limit": 0
     },
     "__SecretShopBookBuy": {
-        "enabled": true,
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopBookOffer"
-        ],
+        "enabled": false,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopBookBuySource",
+            "position_risk": "selection"
+        },
         "pre_delay": 0,
         "action": "Click",
         "anchor": "SecretShopOffer",
@@ -496,28 +453,39 @@
         ]
     },
     "__SecretShopBookPay": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopBookDialog"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopBookPaySource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__SecretShopBookPay",
+            "retry_node": "__SecretShopBookPay"
+        },
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateExitPurchase",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
     },
     "__SecretShopMedalBuy": {
-        "enabled": true,
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopMedalOffer"
-        ],
+        "enabled": false,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopMedalBuySource",
+            "position_risk": "selection"
+        },
         "pre_delay": 0,
         "action": "Click",
         "anchor": "SecretShopOffer",
@@ -532,28 +500,39 @@
         ]
     },
     "__SecretShopMedalPay": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopMedalDialog"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopMedalPaySource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__SecretShopMedalPay",
+            "retry_node": "__SecretShopMedalPay"
+        },
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateExitPurchase",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
     },
     "__SecretShopPointsBuy": {
         "enabled": false,
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopPointsOffer"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopPointsBuySource",
+            "position_risk": "selection"
+        },
         "pre_delay": 0,
         "action": "Click",
         "anchor": "SecretShopOffer",
@@ -568,18 +547,27 @@
         ]
     },
     "__SecretShopPointsPay": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopPointsDialog"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopPointsPaySource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__SecretShopPointsPay",
+            "retry_node": "__SecretShopPointsPay"
+        },
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateExitPurchase",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopPurchased"
         ]
@@ -601,11 +589,11 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady",
             "__SecretShopRetrySlide",
-            "FailedNode"
+            "__SecretShopSlideFailed"
         ]
     },
     "__SecretShopRecheckRetrySlide": {
@@ -615,30 +603,39 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady",
             "__SecretShopLastSlide",
+            "__SecretShopSlideFailed"
+        ]
+    },
+    "__SecretShopSlideFailed": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyRound",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
             "FailedNode"
         ]
     },
     "__SecretShopRecheckLastSlide": {
+        "desc": "同批第三次翻底后只复核底部与重叠行，未能确认就停止。",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopBottomReady",
-            "__SecretShopReenter",
-            "__SecretShopRestart",
             "FailedNode"
         ]
     },
     "__SecretShopDateChange": {
-        "desc": "日切后沿原入口回店，从顶屏重扫，保留当前任务的刷新与滑动恢复计数",
+        "desc": "未提交操作时日切后回店，从顶屏重扫，保留本次任务的刷新次数。",
         "recognition": "And",
         "all_of": [
             "InDateChange"
@@ -651,24 +648,33 @@
         ]
     },
     "__SecretShopDateExitPurchase": {
-        "desc": "购买中遇到日切，先退出购买回跳，再从首次入口重扫，丢弃旧商品位置。",
+        "desc": "选货后日切，回厅停止，不从原货架重新打开购买窗。",
         "recognition": "And",
         "all_of": [
-            "InDateChange"
+            "InDateChange",
+            "InNetworkClear"
         ],
         "pre_delay": 0,
-        "anchor": {
-            "SecretShopResumeScan": "SecretShop",
-            "SecretShopOffer": ""
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
         },
         "post_delay": 0,
-        "rate_limit": 0
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
     },
     "__SecretShopOpenRefresh": {
-        "recognition": "And",
-        "all_of": [
-            "__SecretShopBottomLayout"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SecretShopOpenRefreshSource",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Click",
         "target": [
@@ -682,9 +688,30 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SecretShopDateChange",
+            "__SecretShopUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SecretShopConfirmRefresh"
+        ]
+    },
+    "__SecretShopUnconfirmedDate": {
+        "desc": "付款、刷新或翻底尚未确认时遇到日切，回厅停止，不重发原操作。",
+        "recognition": "And",
+        "all_of": [
+            "InDateChange",
+            "InNetworkClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
         ]
     }
 }

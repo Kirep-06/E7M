@@ -342,7 +342,7 @@
         "rate_limit": 0
     },
     "__ShopEnergyActionReward": {
-        "desc": "购买后顶部短暂显示行动力，错过提示时按重新排列的货架判断",
+        "desc": "付款后核对当前页行动力提示。错过提示时只接受同卡售罄，旧货架和余额不能证明未成交。",
         "recognition": "And",
         "all_of": [
             "__ShopEnergyShop",

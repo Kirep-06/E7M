@@ -36,17 +36,18 @@
         ]
     },
     "__SummonChoose": {
-        "recognition": "And",
-        "all_of": [
-            "__SummonTab",
-            "InSummon",
-            "InBusinessInputClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SummonChooseSource",
+            "position_risk": "selection"
+        },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
             "action": "Click",
+            "position_risk": "selection",
             "wait_nodes": [
                 "__SummonSelected",
                 "InNetworkDiamond",
@@ -56,14 +57,15 @@
                 "InCommonPopup",
                 "__SummonWishEditor"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "retry_node": "__SummonChoose"
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__SummonDate",
+            "__SummonUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonWishPrompt",
             "__SummonPaid",
@@ -120,13 +122,12 @@
     },
     "__SummonDraw": {
         "desc": "只提交一次。点击返回失败也可能已经抽取，统一等结算。",
-        "recognition": "And",
-        "all_of": [
-            "__SummonSingle",
-            "__SummonFreeLabel",
-            "__SummonCovenant",
-            "__SummonClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SummonDrawSource",
+            "position_risk": "irreversible"
+        },
         "pre_delay": 0,
         "action": "Click",
         "post_delay": 0,
@@ -139,9 +140,10 @@
         ]
     },
     "__SummonWait": {
+        "desc": "抽取后只等英雄或神器结果。动画和未知画面不点击，超时失败，不重抽。",
         "pre_delay": 0,
         "post_delay": 0,
-        "timeout": 6000,
+        "timeout": 20000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
@@ -151,69 +153,6 @@
             "__SummonLogArtifact",
             "__SummonLogHero",
             "__SummonWishPrompt"
-        ],
-        "on_error": [
-            "__SummonRecheck"
-        ]
-    },
-    "__SummonRecheck": {
-        "desc": "等候超时后用新帧复核。七次耗尽或仍有阻挡时失败，不返回抽取入口。",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__SummonUnconfirmedDate",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__SummonLogArtifact",
-            "__SummonLogHero",
-            "__SummonWishPrompt",
-            "__SummonTap",
-            "FailedNode"
-        ]
-    },
-    "__SummonTap": {
-        "desc": "仅单抽提交后的动画推进，避开下方单抽和十连按钮。",
-        "max_hit": 7,
-        "recognition": "Or",
-        "any_of": [
-            "__SummonStopTap"
-        ],
-        "inverse": true,
-        "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            620,
-            330,
-            40,
-            40
-        ],
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__SummonInterval"
-        ],
-        "on_error": [
-            "__SummonRecheckTap"
-        ]
-    },
-    "__SummonInterval": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "timeout": 2000,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__SummonUnconfirmedDate",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__SummonLogArtifact",
-            "__SummonLogHero",
-            "__SummonWishPrompt"
-        ],
-        "on_error": [
-            "__SummonRecheck"
         ]
     },
     "__SummonLogArtifact": {
@@ -266,11 +205,12 @@
         ]
     },
     "__SummonDismissVoice": {
-        "recognition": "And",
-        "all_of": [
-            "__SummonVoice",
-            "__SummonHero"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SummonDismissVoiceBound",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Click",
         "post_delay": 0,
@@ -284,11 +224,12 @@
         ]
     },
     "__SummonReturn": {
-        "recognition": "And",
-        "all_of": [
-            "__SummonBack",
-            "__SummonResult"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__SummonReturnBound",
+            "position_risk": "normal"
+        },
         "pre_delay": 0,
         "action": "Click",
         "post_delay": 0,
@@ -373,14 +314,6 @@
         "rate_limit": 0,
         "next": [
             "__SummonWait"
-        ]
-    },
-    "__SummonRecheckTap": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__SummonInterval"
         ]
     }
 }

@@ -1,0 +1,46 @@
+{
+    "configs": {
+        "imageRoot": "EpisodePush",
+        "name": "主线剧情跳过与弹窗遮挡",
+        "resource": "Default",
+        "controller": "ADB"
+    },
+    "cases": [
+        {"image": "SkipGuards.png", "hits": [
+                "EpisodeStorySkip",
+                {"node": "__EpisodeSkipStoryVisible", "box": [
+                        1185,
+                        24,
+                        70,
+                        26
+                    ]},
+                "__EpisodeSkipStorySource"
+            ]},
+        {"image": "SkipBright.png", "hits": [
+                "EpisodeStorySkip",
+                "__EpisodeSkipStoryVisible",
+                "__EpisodeSkipStorySource"
+            ]},
+        {"image": "Skip.png", "hits": [
+                "EpisodeStorySkip",
+                "__EpisodeSkipStoryVisible",
+                "__EpisodeSkipStorySource"
+            ]},
+        {"image": "SkipHeld.png", "hits": [
+                "EpisodeStorySkip",
+                "__EpisodeSkipStoryVisible",
+                "__EpisodeSkipStorySource"
+            ]},
+        {"image": "SkipBehindConfirm.png", "hits": [
+                "EpisodeStorySkip",
+                "__EpisodeConfirmStorySource"
+            ]},
+        {"image": "Confirm.png", "hits": [
+                "EpisodeStorySkip",
+                "__EpisodeConfirmStorySource"
+            ]},
+        {"image": "Combat.png", "hits": []},
+        {"image": "Victory.png", "hits": []},
+        {"image": "BloodAndIronTitle.png", "hits": []}
+    ]
+}

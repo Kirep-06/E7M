@@ -1,0 +1,120 @@
+{
+    "__MailboxClaimText": {
+        "recognition": "OCR",
+        "roi": [
+            1066,
+            642,
+            125,
+            50
+        ],
+        "expected": [
+            "^全部领取$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxClaimLit": {
+        "recognition": "ColorMatch",
+        "roi": [
+            1084,
+            655,
+            88,
+            26
+        ],
+        "method": 6,
+        "lower": [
+            210
+        ],
+        "upper": [
+            255
+        ],
+        "count": 350,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxEmptyText": {
+        "recognition": "OCR",
+        "roi": [
+            586,
+            366,
+            217,
+            71
+        ],
+        "expected": [
+            "^没有可领取的邮件。?$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxClaimTransition": {
+        "desc": "确认按钮落点周围的白色点击光圈。只在空列表识别，避免把邮件内容当成特效。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    660,
+                    425,
+                    150,
+                    78
+                ],
+                "method": 6,
+                "lower": [200],
+                "upper": [255],
+                "count": 350
+            },
+            "__MailboxEmptyText"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxQuestion": {
+        "recognition": "OCR",
+        "roi": [
+            480,
+            244,
+            320,
+            72
+        ],
+        "expected": [
+            "^确定要领取所有信件吗[？?]?$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxConfirmButton": {
+        "recognition": "OCR",
+        "roi": [
+            678,
+            419,
+            140,
+            80
+        ],
+        "expected": [
+            "^确认$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxReceipt": {
+        "recognition": "OCR",
+        "roi": [
+            505,
+            206,
+            270,
+            72
+        ],
+        "expected": [
+            "^已领取所有邮件。?$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}
