@@ -16,7 +16,11 @@ def digest(path):
 
 
 def fingerprint():
-    image = [os.environ.get(key) for key in ("ImageOS", "ImageVersion", "RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
+    image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
+    image += [
+        os.getenv("ImageOS") or digest(Path("/etc/os-release")),  # noqa: SIM112 - runner variable
+        os.getenv("ImageVersion") or digest(Path("/imagegeneration/imagedata.json")),  # noqa: SIM112
+    ]
     if not all(image) or any(os.getenv(key) for key in ("E7M_ARENA_RAW", "E7M_EXPLORE_RAW")):
         raise ValueError("unidentified runner or extra fixtures")
     files = {
@@ -26,13 +30,25 @@ def fingerprint():
         raise ValueError("missing agent")
     packages = {}
     for dist in importlib.metadata.distributions():
-        if not dist.files:
-            raise ValueError("missing dependency metadata")
-        packages[dist.name] = [
-            dist.version,
-            sorted((str(f), digest(dist.locate_file(f))) for f in dist.files if f.hash and ".." not in f.parts),
-        ]
-    data = [image, platform.release(), sys.version, os.cpu_count(), files, packages, sys.argv[1:]]
+        if not dist.name or not dist.version or dist.name in packages:
+            raise ValueError("ambiguous dependency metadata")
+        packages[dist.name] = dist.version
+    if not {"maafw", "numpy", "pillow", "json5"} <= {name.lower() for name in packages}:
+        raise ValueError(f"missing dependency metadata: {sorted(packages)}")
+    # Include native extensions and the actual imported packages. uv also creates
+    # transient dist-info files, launchers and bytecode with machine-specific paths.
+    contents = []
+    for root in (Path(entry) for entry in sys.path if entry.endswith("site-packages")):
+        contents.append(
+            {
+                str(p.relative_to(root)): digest(p)
+                for p in root.rglob("*")
+                if p.is_file() and p.suffix != ".pyc" and not p.relative_to(root).parts[0].endswith(".dist-info")
+            }
+        )
+    if not any(contents):
+        raise ValueError("empty dependency tree")
+    data = [image, platform.release(), sys.version, os.cpu_count(), files, [packages, contents], sys.argv[1:]]
     parts = [hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest() for item in data]
     print(
         "Runtime hashes (image, kernel, Python, CPUs, agents, dependencies, shard):",
@@ -47,7 +63,7 @@ def main():
     try:
         key = fingerprint()
     except (ValueError, OSError, TypeError) as exc:
-        print(f"No reusable fingerprint ({type(exc).__name__})")
+        print(f"No reusable fingerprint ({type(exc).__name__}: {exc})")
     if key and key == os.environ.get("EXPECTED_FLOW"):
         print(f"Reusing verified PR flow {sys.argv[1]}: {key}", flush=True)
         return

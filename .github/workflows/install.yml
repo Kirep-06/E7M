@@ -142,6 +142,7 @@ jobs:
           key: nuget-win-x64-${{ hashFiles('mfa/**/*.csproj', 'mfa/**/*.props', 'mfa/**/*.targets', 'mfa/**/NuGet.Config') }}
 
       - name: Publish Windows host alongside resources and agents
+        timeout-minutes: 12
         shell: pwsh
         run: |
           $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
@@ -152,7 +153,10 @@ jobs:
             uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
             if ($LASTEXITCODE) { throw "Agent build failed ($LASTEXITCODE)" }
           } finally {
-            $publish.WaitForExit()
+            if (!$publish.WaitForExit(300000)) {
+              $publish.Kill($true)
+              throw 'Windows host publish timed out'
+            }
           }
           if ($publish.ExitCode) { throw "Windows host build failed ($($publish.ExitCode))" }
 
