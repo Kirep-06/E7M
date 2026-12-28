@@ -45,6 +45,7 @@
             "image": "SecretShop.png",
             "hits": [
                 "InSecretShop",
+                "OpenGameReturningPageSource",
                 "__ScenePrivateShopOpenMailboxSource",
                 "__ScenePrivateSecretShopTitle"
             ]

@@ -227,6 +227,23 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "OpenGameReturningPageSource": {
+        "desc": "仅独立启动任务从已确认的游戏内页面交给公共回厅，其他任务保留原恢复路径",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "InSecretShop",
+                    "InArenaHub"
+                ]
+            },
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "OpenGameTitleSource": {
         "recognition": "And",
         "all_of": [

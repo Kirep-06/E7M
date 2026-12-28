@@ -318,6 +318,7 @@
             "image": "Hub.png",
             "hits": [
                 "InArenaHub",
+                "OpenGameReturningPageSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },

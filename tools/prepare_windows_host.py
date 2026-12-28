@@ -21,7 +21,12 @@ def prepare(root: Path) -> None:
             raise ValueError(f"Expected MFAAvalonia v2.16.6 ({revision}), got {head}")
 
     patches = Path(__file__).resolve().parent / "patches"
-    for name in ("mfa-hourly-timer.patch", "mfa-history-logs.patch", "mfa-host-wait.patch"):
+    for name in (
+        "mfa-hourly-timer.patch",
+        "mfa-history-logs.patch",
+        "mfa-host-wait.patch",
+        "mfa-cli-adb.patch",
+    ):
         subprocess.run(["git", "apply", "--no-index", str(patches / name)], cwd=root, check=True)
 
     # Match Android's server selector without renaming other resource settings.
