@@ -42,11 +42,13 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__SecretShopDateChange",
             "[JumpBack]SceneHandleCommonPopup",
+            "__SecretShopTopReady",
             "__SecretShopAtTop",
             "__SecretShopAlign"
         ]
     },
     "__SecretShopAtTop": {
+        "desc": "已在顶部但两帧未稳定时继续等稳，避免误滑对齐。",
         "recognition": "And",
         "all_of": [
             "__SecretShopTop"
@@ -198,7 +200,7 @@
                 180,
                 620
             ],
-            "rate_limit": 50,
+            "rate_limit": 100,
             "timeout": 2000
         },
         "post_delay": 0,
@@ -237,7 +239,7 @@
                 180,
                 620
             ],
-            "rate_limit": 50,
+            "rate_limit": 100,
             "timeout": 2000
         },
         "post_delay": 0,
@@ -276,7 +278,7 @@
                 180,
                 620
             ],
-            "rate_limit": 50,
+            "rate_limit": 100,
             "timeout": 2000
         },
         "post_delay": 0,

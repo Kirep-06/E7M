@@ -443,7 +443,7 @@ test("秘密商店和体力九个滑动保留路径、时长与上限，仅首�
         assert.deepEqual(shopSources[name + "Source"].all_of, [page, "InBusinessInputClear"]);
         if (down) swipe(shop[name], "SecretShopScroll", [990, 151], [990, 591], 360);
         else swipe(shop[name], first ? "SecretShopRememberRows" : "SecretShopScroll",
-            [990, 591], [990, 371], 150, undefined, {time: 200, target: [1060, 90, 180, 620], rate_limit: 50, timeout: 2000});
+            [990, 591], [990, 371], 150, undefined, {time: 200, target: [1060, 90, 180, 620], rate_limit: 100, timeout: 2000});
     }
     for (const side of [true, false]) {
         const start = side ? [115, 228] : [660, 392];
@@ -1681,7 +1681,7 @@ test("秘密商店仅找红装时原地停止，开启购买时标记上屏红�
     assert.equal(flow.__SecretShopShowRed.next.at(-1), "__SecretShopRedAbove");
 });
 
-test("秘密商店按授权商品、原价和数量复核补点，付款只认同行售罄，刷新只认新货架", () => {
+test("秘密商店按货架可购标记和付款图标定位，复核数量与亮度，付款只认同行售罄，刷新只认新货架", () => {
     const secret = readPipeline("SecretShop");
     const items = resource("SecretShop/Items");
     const rec = resource("SecretShop/Recognition");
@@ -1721,8 +1721,8 @@ test("秘密商店按授权商品、原价和数量复核补点，付款只认�
         const result = name.endsWith("Pay") ? "__SecretShopPurchased" : "__SecretShopFresh";
         assert.deepEqual(secret[name].next, [...businessWait(name.endsWith("Pay") ? purchase.date : date), result]);
     }
-    for (const [kind, title, quantity] of [
-        ["Book", "圣约书签", 5], ["Medal", "神秘奖牌", 50], ["Points", "友情点数", 50],
+    for (const [kind, quantity] of [
+        ["Book", 5], ["Medal", 50], ["Points", 50],
     ]) {
         const key = "SecretShop" + kind;
         const buy = "__" + key + "Buy";
@@ -1736,19 +1736,32 @@ test("秘密商店按授权商品、原价和数量复核补点，付款只认�
         assert.equal(secret[buy].on_error, undefined);
         assert.deepEqual(secret[buy].next, [...businessWait(shop.stages.purchase.date), pay]);
         assert.deepEqual(sources[buy + "Source"].all_of, ["__" + key + "Offer", "InBusinessInputClear"]);
-        assert.deepEqual(sources[pay + "Source"].all_of, [dialog]); // 统计仍从唯一的付款框取价。
-        assert.equal(items[dialog].box_index, 1);
-        const [price, details] = items[dialog].all_of;
-        assert.equal(price.template, "SecretShop/Pay" + kind + ".png");
-        assert.equal(price.threshold, 0.95);
-        assert.equal(details.recognition, "And");
-        assert.equal(details.box_index, 0);
-        assert.equal(details.all_of[0], "__SecretShopPayment");
-        assert.deepEqual(details.all_of[1].expected, ["^" + title + "$"]);
-        assert.deepEqual(details.all_of[2].expected, ["^" + quantity + "$"]);
+        assert.deepEqual(sources[pay + "Source"].all_of, [dialog]);
+        const offer = items["__" + key + "Offer"];
+        const [price, rowIcon, available, buyBox, shelf] = offer.all_of;
+        assert.equal(price.template, "SecretShop/Price" + kind + ".png");
+        assert.equal(available.template, "SecretShop/Available.png");
+        assert.equal(rowIcon.template, "SecretShop/Icon" + kind + ".png");
+        assert.equal(rowIcon.roi, price.sub_name);
+        assert.deepEqual(rowIcon.roi_offset, [-551, 15, -52, 30]);
+        assert.equal(rowIcon.threshold, kind === "Medal" ? 0.92 : 0.95);
+        assert.equal(available.roi, rowIcon.sub_name);
+        assert.equal(shelf, "__SecretShopShelf");
+        assert.equal(offer.box_index, 3);
+        assert.deepEqual(buyBox, {recognition: "DirectHit", roi: available.sub_name, roi_offset: [79, -1, 8, 1]});
+        const [icon, payment, light, count, payBox] = items[dialog].all_of;
+        assert.equal(icon.template, "SecretShop/PaymentIcon" + kind + ".png");
+        assert.equal(icon.threshold, 0.95);
+        assert.equal(payment, "__SecretShopPayment");
+        assert.deepEqual(count.expected, ["^" + quantity + "$"]);
+        assert.equal(items[dialog].box_index, 4);
+        assert.deepEqual(payBox, {recognition: "DirectHit", roi: icon.sub_name, roi_offset: [284, 178, -17, -31]});
+        assert.deepEqual(light, {
+            recognition: "ColorMatch", roi: icon.sub_name, roi_offset: payBox.roi_offset,
+            method: 6, lower: [200], upper: [255], count: 65,
+        });
     }
-    assert.equal(items.__SecretShopPayment.box_index, 0);
-    assert.equal(items.__SecretShopPayment.all_of[0].template, "SecretShop/Pay.png");
+    assert.equal(items.__SecretShopPayment.all_of[0].template, "SecretShop/Dialog.png");
     assert.ok(items.__SecretShopPayment.all_of.includes("InBusinessInputClear"));
     assert.deepEqual(secret.__SecretShopPurchased.all_of, ["__SecretShopSold", "__SecretShopShelf"]);
     assert.equal(items.__SecretShopSold.roi, "[Anchor]SecretShopOffer");
@@ -1767,6 +1780,12 @@ test("秘密商店按授权商品、原价和数量复核补点，付款只认�
 test("秘密商店同批翻底最多三滑，未证到底停止，日切回店，确认刷新后新批从首滑开始", () => {
     const flow = readPipeline("SecretShop");
     const stage = shop.stages.slide;
+    assert.deepEqual(flow.SecretShop.next.slice(-3), ["__SecretShopTopReady", "__SecretShopAtTop", "__SecretShopAlign"]);
+    assert.deepEqual(flow.__SecretShopAtTop.all_of, ["__SecretShopTop"]);
+    assert.equal(flow.__SecretShopAtTop.next.at(-1), "__SecretShopTopReady");
+    assert.deepEqual(flow.__SecretShopTopReady.all_of, [
+        "__SecretShopTop", {recognition: "Custom", custom_recognition: "SecretShopStableTop"},
+    ]);
     const slides = ["__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide"];
     const checks = ["__SecretShopRecheckSlide", "__SecretShopRecheckRetrySlide", "__SecretShopRecheckLastSlide"];
     assert.deepEqual(stage.nodes, [...slides, ...checks]);
@@ -2129,8 +2148,8 @@ test("回厅按当前层识别返回，未知层排最后，ADB 箭头和桌面 
     for (const layer of [common, adb]) checkRoundSource(layer[key], key + "Source");
     assert.deepEqual(common[key + "Source"].all_of, clear);
     assert.deepEqual(adb[key + "Source"].all_of, ["__ScenePrivateBackButton", ...clear]);
-    assert.equal(common[key].post_delay, 3000);
-    assert.equal(adb[key].post_delay ?? common[key].post_delay, 3000);
+    assert.equal(common[key].post_delay, 1000);
+    assert.equal(adb[key].post_delay ?? common[key].post_delay, 1000);
     checkSceneInput(common[key], "escape", [homeSuccess]);
     checkSceneInput(adb[key], "back", [homeSuccess]);
     assert.equal(common.__ScenePrivateExitPage.recognition, "Or");

@@ -10,7 +10,14 @@
             ]
         },
         "npcRetry": {
-            "retry": "npcStuck"
+            "image": "../Arena/Npc.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "minDelay": 1
         },
         "npcStillVisible": {
             "image": "../Arena/Npc.png"
@@ -33,7 +40,7 @@
                 29,
                 35
             ],
-            "minDelay": 3,
+            "minDelay": 1,
             "actions": ["__ScenePrivateAnyExit"]
         },
         "lobby": {

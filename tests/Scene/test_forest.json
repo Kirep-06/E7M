@@ -9,7 +9,45 @@
         {
             "image": "HomeNavigation.png",
             "hits": [
-                "__ScenePrivateOpenSanctuarySource",
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        36,
+                        179,
+                        39,
+                        23
+                    ]
+                },
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeTavern.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        36,
+                        179,
+                        39,
+                        23
+                    ]
+                },
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeLight.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        38,
+                        181,
+                        36,
+                        20
+                    ]
+                },
                 "InHome"
             ]
         },
