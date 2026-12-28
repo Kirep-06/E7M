@@ -62,36 +62,61 @@ func firstCard(img image.Image) int {
 	return 0
 }
 
-func goldPrice(r, g, b int) bool {
-	return r >= 150 && r-b >= 60 && (g-b)*30 >= (r-b)*16 && g <= r+15
+// 只采价签文字上下的底板。按金币充足的使用前提，价格文字颜色不参与选卡。
+const (
+	plateTop    = 614
+	plateBottom = 640
+	stripHeight = 3
+	stripHits   = 120 // 每条 50×3，至少 80% 同色。
+)
+
+func brownPlate(r, g, b int) bool {
+	return r >= 60 && r <= 125 && r-g >= 8 && r-g <= 35 && g-b >= 8 && g-b <= 35
 }
 
-func brownPrice(r, g, b int) bool {
-	return r > 40 && r < 137 && r > g && g > b
+func plateStrip(img image.Image, x, top int) (brown, grey int) {
+	for y := top; y < top+stripHeight; y++ {
+		for i := x - 25; i < x+25; i++ {
+			c := pixel(img, i, y)
+			r, g, b := int(c.R), int(c.G), int(c.B)
+			if brownPlate(r, g, b) {
+				brown++
+			} else if r >= 145 && r <= 201 && max(r, g, b)-min(r, g, b) <= 15 {
+				grey++
+			}
+		}
+	}
+	return brown, grey
 }
 
-// Skills 实图中价签内区连续覆盖原取价行，边线与内区之间有空隙。
-// 从价签中心向两侧量边，不把外边线并入。没有完整上下边时不能用固定框替代。
+func button(img image.Image, x int) (enabled, known bool) {
+	upper, upperGrey := plateStrip(img, x, plateTop)
+	lower, lowerGrey := plateStrip(img, x, plateBottom)
+	enabled = upper >= stripHits && lower >= stripHits
+	return enabled, enabled || (upperGrey >= stripHits && lowerGrey >= stripHits)
+}
+
+// 从已确认的两条底色带向外量边，避开中间的文字，保留原来的完整边界检查。
 func priceBand(img image.Image, x int) (int, int) {
 	inside := func(y int) bool {
 		n := 0
 		for i := x - 25; i < x+25; i++ {
 			c := pixel(img, i, y)
 			r, g, b := int(c.R), int(c.G), int(c.B)
-			if brownPrice(r, g, b) || goldPrice(r, g, b) {
+			if brownPlate(r, g, b) {
 				n++
 			}
 		}
 		return n >= 48
 	}
-	top, end := 628, 628
+	top, end := plateTop, plateBottom+stripHeight
 	for top > 604 && inside(top-1) {
 		top--
 	}
 	for end < 653 && inside(end) {
 		end++
 	}
-	if top == 604 || end == 653 || top > 617 || end < 640 {
+	if top == 604 || end == 653 {
 		return 0, 0
 	}
 	return top, end - top
@@ -99,40 +124,6 @@ func priceBand(img image.Image, x int) (int, int) {
 
 func (p page) priceBox() maa.Rect {
 	return maa.Rect{p.Target - 25, p.PriceTop, 50, p.PriceHeight}
-}
-
-// 价格取色与 E7M-governance c3d675211 的亮价/红价观测区域相同。
-// 已确认金币和功能解锁均允许。只看实际按钮，不预设价格、货币或技能名。
-func button(img image.Image, x int) (enabled, known bool) {
-	gold, red, dark, grey, white := 0, 0, 0, 0, 0
-	for y := 617; y < 640; y++ {
-		for i := x - 42; i < x+41; i++ {
-			c := pixel(img, i, y)
-			r, g, b := int(c.R), int(c.G), int(c.B)
-			if goldPrice(r, g, b) {
-				gold++
-			}
-			if r >= 166 && r-g >= 55 && g-b >= 8 {
-				red++
-			}
-			if brownPrice(r, g, b) {
-				dark++
-			}
-			if r >= 145 && r <= 201 && r-b < 16 {
-				grey++
-			}
-			if b > 222 && g > 230 && r > 234 {
-				white++
-			}
-		}
-	}
-	if dark > 650 {
-		if gold >= 54 {
-			return true, true
-		}
-		return false, red >= 55 && gold < 10
-	}
-	return false, grey > 800 || white > 850 && dark > 30
 }
 
 func inspect(img image.Image) page {

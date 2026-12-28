@@ -86,6 +86,7 @@
                     66
                 ],
                 "template": "DimensionalExploration/BattleLobby.png",
+                "green_mask": true,
                 "method": 5,
                 "threshold": 0.9
             },

@@ -198,6 +198,21 @@ func TestClaimAndGateIdentity(t *testing.T) {
 	}
 }
 
+func TestSkillPlateColors(t *testing.T) {
+	img := forgeImage(t, "Skills")
+	for col := 0; col < 5; col++ {
+		x := 89 + col*pitch
+		enabled, known := button(img, x)
+		if !known || enabled != (col < 2) {
+			t.Errorf("card %d: enabled=%t known=%t", col+1, enabled, known)
+		}
+	}
+	// 卡片间的空白不能当作锁定或可升级按钮。
+	if _, known := button(img, 89+pitch/2); known {
+		t.Fatal("classified gap between cards")
+	}
+}
+
 func TestSamePanelForRetry(t *testing.T) {
 	img := forgeImage(t, "Skills")
 	orig := inspect(img)

@@ -46,7 +46,7 @@
     "userlog.feedback": "The launch task is misconfigured. Check that the resource pack is complete. If the problem persists, report it to E7M with the version, environment, steps to reproduce, and time of failure.",
     "userlog.forge": "Entered the blacksmith’s workshop",
     "userlog.goldBalance": "Gold balance %s",
-    "userlog.goldSpent": "Confirmed gold spent %s",
+    "userlog.goldSpent": "Gold spent at listed prices: %s",
     "userlog.home": "Returned to the lobby",
     "userlog.items": "Items obtained",
     "userlog.launchFailed": "Launch failed. Lobby entry was not confirmed.",

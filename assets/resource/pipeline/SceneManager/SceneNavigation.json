@@ -164,18 +164,36 @@
         ]
     },
     "__ScenePrivateSecretShopIcon": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            29,
-            295,
-            55,
-            42
+        "recognition": "And",
+        "all_of": [
+            {
+                "sub_name": "icon",
+                "recognition": "TemplateMatch",
+                "roi": [
+                    29,
+                    295,
+                    55,
+                    42
+                ],
+                "template": "SceneManager/SecretShopIconMask.png",
+                "green_mask": true,
+                "threshold": 0.88
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    0,
+                    2,
+                    -2,
+                    -7
+                ],
+                "template": "SceneManager/SecretShopIconTarget.png",
+                "green_mask": true,
+                "threshold": 0.85
+            }
         ],
-        "template": [
-            "SceneManager/SecretShopIcon.png",
-            "SceneManager/SecretShopIconLight.png"
-        ],
-        "threshold": 0.88,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

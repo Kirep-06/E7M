@@ -54,6 +54,7 @@
             76
         ],
         "template": "SceneManager/Episode.png",
+        "green_mask": true,
         "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,

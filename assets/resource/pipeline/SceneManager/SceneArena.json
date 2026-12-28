@@ -325,7 +325,8 @@
                     88
                 ],
                 "template": "Arena/Lobby.png",
-                "threshold": 0.82
+                "green_mask": true,
+                "threshold": 0.9
             },
             "InHome",
             "InSceneClear"

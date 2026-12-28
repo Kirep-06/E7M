@@ -26,7 +26,7 @@ func priceFor(name string) *quote {
 		return &refresh
 	}
 	for i := range products {
-		if name == products[i].pay {
+		if name == products[i].buy {
 			return &products[i].quote
 		}
 	}
@@ -65,12 +65,16 @@ func (q *quote) match(ctx *maa.Context, action maa.NodeActionDetail) uint64 {
 	return q.price
 }
 
-// 从付款框或刷新底栏取出价格子识别，层级不符时不猜测其他位置。
+// 从货架商品或刷新底栏取出价格子识别，层级不符时不猜测其他位置。
 func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.RecognitionResult {
 	if d == nil || !d.Hit || d.Name != name || d.Algorithm != "And" {
 		return nil
 	}
-	if len(d.CombinedResult) != 1 && !(q == &refresh && len(d.CombinedResult) == 2 && d.CombinedResult[1] != nil && d.CombinedResult[1].Name == "__SecretShopUpdate" && d.CombinedResult[1].Box == d.Box) {
+	if q == &refresh {
+		if len(d.CombinedResult) != 1 && !(len(d.CombinedResult) == 2 && d.CombinedResult[1] != nil && d.CombinedResult[1].Name == "__SecretShopUpdate" && d.CombinedResult[1].Box == d.Box) {
+			return nil
+		}
+	} else if len(d.CombinedResult) != 2 || d.CombinedResult[1] == nil || d.CombinedResult[1].Name != "InBusinessInputClear" {
 		return nil
 	}
 	sub := d.CombinedResult[0]
@@ -80,7 +84,7 @@ func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.Recognition
 		}
 		sub = sub.CombinedResult[4]
 	}
-	if sub == nil || sub.Name != q.node || sub.Algorithm != "And" || len(sub.CombinedResult) != 2 {
+	if sub == nil || sub.Name != q.node || sub.Algorithm != "And" || len(sub.CombinedResult) != q.parts() {
 		return nil
 	}
 	price := sub.CombinedResult[0]
@@ -90,13 +94,21 @@ func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.Recognition
 	return price.Results.Best
 }
 
+// 刷新底栏有两项，商品行依次为标价、同排图标、可购标记、相对点击框和货架。
+func (q *quote) parts() int {
+	if q == &refresh {
+		return 2
+	}
+	return 5
+}
+
 // 当前生效的节点可能被覆盖，核对价格模板和匹配方式后才能采用原单价。
 func (q *quote) verifiedNode(node *maa.Node) bool {
 	if node == nil || node.Recognition == nil {
 		return false
 	}
 	and, ok := node.Recognition.Param.(*maa.AndRecognitionParam)
-	if !ok || and == nil || len(and.AllOf) != 2 || and.AllOf[0].Inline == nil {
+	if !ok || and == nil || len(and.AllOf) != q.parts() || and.AllOf[0].Inline == nil {
 		return false
 	}
 	match, ok := and.AllOf[0].Inline.Param.(*maa.TemplateMatchParam)
@@ -116,7 +128,8 @@ func (q *quote) verifiedHit(hit maa.TemplateMatchResult) bool {
 		// 亚服简中原帧均 >= 0.99995。0.9 的货架判据不足以核实图标旁的数字 3。
 		return hit.Box == (maa.Rect{80, 637, 72, 45}) && hit.Score >= 0.9999 && hit.Score <= 1
 	}
-	return hit.Box == (maa.Rect{647, 495, 82, 29}) && hit.Score >= 0.95 && hit.Score <= 1
+	return hit.Box[0] >= 1116 && hit.Box[0] <= 1129 && hit.Box[1] >= 88 && hit.Box[1] <= 615 &&
+		hit.Box[2] == 112 && hit.Box[3] == 30 && hit.Score >= 0.976 && hit.Score <= 1
 }
 
 // 同名模板换图也必须重新核价。按 PI 资源和控制器附加目录检查覆盖。
