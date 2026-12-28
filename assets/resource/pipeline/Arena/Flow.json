@@ -141,17 +141,9 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ArenaNpcList": {
-        "desc": "结算返回时旧卡片仍有 NPC 徽标，等待碎裂换组结束，重新识别可选行",
+    "__ArenaNpcListSource": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InArenaNpc"
-        ],
-        "box_index": 1,
+        "all_of": ["InArenaNpc"],
         "pre_wait_freezes": {
             "time": 600,
             "target": [
@@ -160,8 +152,17 @@
                 695,
                 369
             ],
-            "threshold": 0.99
+            "threshold": 0.99,
+            "rate_limit": 600
         },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaNpcList": {
+        "desc": "结算换组时先等列表稳定，再由下一轮选择并复核目标",
+        "recognition": "Custom",
+        "custom_recognition": "ArenaStableNpcList",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -766,7 +767,8 @@
                 170,
                 364,
                 469
-            ]
+            ],
+            "rate_limit": 500
         }
     },
     "__ArenaWon": {
@@ -824,7 +826,8 @@
                 695,
                 369
             ],
-            "threshold": 0.99
+            "threshold": 0.99,
+            "rate_limit": 500
         },
         "pre_delay": 0,
         "anchor": {
@@ -2166,7 +2169,8 @@
                 170,
                 364,
                 469
-            ]
+            ],
+            "rate_limit": 500
         }
     },
     "__ArenaLost": {

@@ -15,6 +15,7 @@ func Register() {
 		userlog.RegisterEntry(task+"Start", func() userlog.Reporter { return &battleReport{task: task} }, nil)
 	}
 	o := &opponents{}
+	maaregister.Recognition("ArenaStableNpcList", &stableNPCList{})
 	maaregister.Recognition("ArenaNpcTarget", &listTarget{})
 	maaregister.Recognition("ArenaRefreshTarget", &listTarget{})
 	maaregister.Recognition("ArenaRememberOpponents", o)

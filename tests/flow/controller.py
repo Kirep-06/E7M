@@ -18,6 +18,8 @@ class ScreenController(CustomController):
         self.images = images
         self.index = 0
         self.reads = 0
+        self.captures = [0] * len(steps)
+        self.boundaries = []
         self.inputs = []
         self.last_input = None
         self.pressed = None
@@ -55,12 +57,14 @@ class ScreenController(CustomController):
                 self.index += 1
                 self.reads = 0
                 step = self.steps[self.index]
+            self.captures[self.index] += 1
             self.reads += 1
             return self.images[step["image"]].copy()
 
     def _input(self, kind, *args):
         with self.lock:
             step = self.steps[self.index]
+            self.boundaries.append((self.index, monotonic()))
             self.inputs.append((kind, *args))
             if self.error:
                 return False

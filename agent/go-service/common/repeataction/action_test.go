@@ -77,7 +77,7 @@ func TestRepeatWindows(t *testing.T) {
 					return tc.frames[min(polls, len(tc.frames))-1]
 				}
 				start := time.Now()
-				got := repeat("test", defaultRepeatCount, defaultIntervalMs*time.Millisecond, func() bool { return false }, act, observe)
+				got := repeat("test", defaultRepeatCount, defaultIntervalMs*time.Millisecond, 500*time.Millisecond, func() bool { return false }, act, observe)
 				if got != tc.want || attempts != tc.attempts || polls != tc.polls || time.Since(start) != time.Duration(tc.polls)*500*time.Millisecond {
 					t.Fatalf("result=%v attempts=%d polls=%d elapsed=%s", got, attempts, polls, time.Since(start))
 				}
@@ -110,7 +110,7 @@ func TestRepeatStops(t *testing.T) {
 					polls++
 					return unsatisfied
 				}
-				if repeat("test", 3, 3*time.Second, stopping, act, observe) || attempts != tc.attempts || polls != tc.polls {
+				if repeat("test", 3, 3*time.Second, 500*time.Millisecond, stopping, act, observe) || attempts != tc.attempts || polls != tc.polls {
 					t.Fatalf("attempts=%d polls=%d, want %d and %d before cancellation", attempts, polls, tc.attempts, tc.polls)
 				}
 			})
@@ -130,8 +130,30 @@ func TestRepeatStopDuringRecognition(t *testing.T) {
 			stopped = true
 			return satisfied
 		}
-		if repeat("test", 3, 3*time.Second, func() bool { return stopped }, act, observe) || !stopped || attempts != 1 {
+		if repeat("test", 3, 3*time.Second, 500*time.Millisecond, func() bool { return stopped }, act, observe) || !stopped || attempts != 1 {
 			t.Fatalf("stopped=%v attempts=%d, expected cancellation even with a matching frame", stopped, attempts)
+		}
+	})
+}
+
+func TestFastNavigationPollKeepsRetryDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		var clicks, observations []time.Duration
+		ok := repeat("navigation", 2, 3*time.Second, 200*time.Millisecond, func() bool { return false }, func() (*maa.ActionDetail, error) {
+			clicks = append(clicks, time.Since(start))
+			return &maa.ActionDetail{Success: true}, nil
+		}, func() observation {
+			observations = append(observations, time.Since(start))
+			if len(clicks) == 2 {
+				return satisfied
+			}
+			return unsatisfied
+		})
+		if !ok || len(clicks) != 2 || clicks[1] != 3*time.Second || len(observations) != 8 ||
+			observations[0] != 200*time.Millisecond || observations[1] != 700*time.Millisecond ||
+			observations[6] != 3*time.Second || observations[7] != 3500*time.Millisecond {
+			t.Fatalf("clicks %v, observations %v", clicks, observations)
 		}
 	})
 }

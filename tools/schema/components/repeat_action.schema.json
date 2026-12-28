@@ -104,6 +104,10 @@
                         "retry_node": true,
                         "position_risk": true,
                         "interval_ms": true,
+                        "fast_first_poll": {
+                            "description": "Check normal navigation 200ms after the first click. Retries and the observation deadline are unchanged.",
+                            "type": "boolean"
+                        },
                         "wait_nodes": {
                             "title": "Wait Nodes",
                             "description": "Recognition nodes checked after each attempt; success if any hits.",
