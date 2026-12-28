@@ -112,6 +112,8 @@ jobs:
 
   build-go-agent:
     name: Build Go agent
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -145,12 +147,28 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+      - name: Plan complete test matrix
+        id: plan
+        shell: python
+        run: |
+          import json
+          import os
+
+          shards = [
+              {"suite": suite, "index": index, "total": total}
+              for suite, total in (("flow", 12), ("nodes", 3))
+              for index in range(total)
+          ]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("shards=" + json.dumps(shards), file=output)
+
   maa-tools-test:
+    name: maa-tools-test (${{ matrix.suite }}-${{ matrix.index }})
     needs: [build-cpp-agent, build-go-agent]
     strategy:
       fail-fast: false
       matrix:
-        group: [nodes, "0", "1", "2", "3"]
+        include: ${{ fromJSON(needs.build-go-agent.outputs.shards) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -183,36 +201,41 @@ jobs:
           ln -s ../assets/locales install/locales
 
       - name: Setup pnpm
+        if: matrix.suite == 'nodes'
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
+        if: matrix.suite == 'nodes'
         uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: "pnpm"
 
       - name: Install dependencies
+        if: matrix.suite == 'nodes'
         run: pnpm install --frozen-lockfile
 
       - name: Run maa-tools test
-        if: matrix.group == 'nodes'
+        if: matrix.suite == 'nodes'
+        env:
+          E7M_NODE_SHARD: ${{ matrix.index }}/${{ matrix.total }}
         run: pnpm test
 
       - name: Setup uv for flow tests
-        if: matrix.group != 'nodes'
+        if: matrix.suite == 'flow'
         uses: astral-sh/setup-uv@v10.3.0
 
       - name: Run offline task flows
-        if: matrix.group != 'nodes'
+        if: matrix.suite == 'flow'
         timeout-minutes: 45
         env:
           MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
-        run: uv run --no-project --python 3.14 --with "maafw==${MAAFW_VERSION#v}" --with "pillow>=11,<13" --with json5 pnpm test:flow --ci-shard ${{ matrix.group }} 4
+        run: uv run --no-project --python 3.14 --with "maafw==${MAAFW_VERSION#v}" --with "pillow>=11,<13" --with json5 python -B tests/flow/run.py --ci-shard ${{ matrix.index }} ${{ matrix.total }}
 
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: maa-tools-test-logs-${{ matrix.group }}
+          name: maa-tools-test-logs-${{ matrix.suite }}-${{ matrix.index }}
           path: tests/maatools
           retention-days: 3

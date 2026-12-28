@@ -588,8 +588,9 @@ def main():
     requested = sys.argv[1:]
     shard = None
     if requested[:1] == ["--ci-shard"]:
-        require(len(requested) == 3 and requested[1] in ("0", "1", "2", "3") and requested[2] == "4",
-                "usage: --ci-shard INDEX TOTAL (INDEX 0..3, TOTAL 4)")
+        require(len(requested) == 3 and requested[2] in ("4", "12")
+                and requested[1] in map(str, range(int(requested[2]))),
+                "usage: --ci-shard INDEX TOTAL (0 <= INDEX < TOTAL, TOTAL 4 or 12)")
         shard, total = map(int, requested[1:])
         requested = []
     selected = requested or names.copy()

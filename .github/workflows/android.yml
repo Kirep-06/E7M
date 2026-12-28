@@ -134,6 +134,7 @@ jobs:
         with:
           name: agent-dist-${{ matrix.abi }}
           path: Android/agent-dist
+          compression-level: 1
           if-no-files-found: error
           retention-days: 7
 
@@ -189,7 +190,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}
+          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
@@ -251,7 +252,7 @@ jobs:
             bash gradlew --no-daemon :app:assembleRelease
             apk=app-release-unsigned.apk
           else
-            bash gradlew --no-daemon :app:assembleDebug
+            bash gradlew --no-daemon --build-cache :app:assembleDebug
             apk=app-debug.apk
           fi
           echo "APK_PATH=Android/MaaFwApp/app/build/outputs/apk/$ASSEMBLE/$apk" >> "$GITHUB_ENV"

@@ -74,12 +74,6 @@ jobs:
       - name: Select scene test tasks for this build
         run: node tools/pipeline-generate/scene-tests.mjs --ci
 
-      - name: Install resources and both agents
-        shell: pwsh
-        run: |
-          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
-          uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
-
       # Drop this backport when upstream synchronizes Transceiver::poll and set_timeout.
       - name: Checkout matching MaaAgentClient source
         uses: actions/checkout@v6
@@ -88,6 +82,55 @@ jobs:
           ref: 166dad1d067860fc83b380cba1b2bfc8e226ee56
           path: framework
           persist-credentials: false
+
+      - name: Checkout MFAAvalonia v2.16.6
+        uses: actions/checkout@v6
+        with:
+          repository: MaaXYZ/MFAAvalonia
+          ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a
+          path: mfa
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Prepare E7M Windows host
+        run: python tools/prepare_windows_host.py mfa
+
+      - name: Archive corresponding Windows host source
+        if: github.ref_type == 'tag'
+        run: |
+          tar --exclude=.git -czf windows-host.tar.gz -C mfa . -C "$env:GITHUB_WORKSPACE" framework tools/patches/mfa-agent-client
+
+      - uses: actions/upload-artifact@v6
+        if: github.ref_type == 'tag'
+        with:
+          name: E7M-source-windows
+          path: windows-host.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Cache Windows host NuGet packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-win-x64-${{ hashFiles('mfa/**/*.csproj', 'mfa/**/*.props', 'mfa/**/*.targets', 'mfa/**/NuGet.Config') }}
+
+      - name: Publish Windows host alongside resources and agents
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
+          $publish = Start-Process dotnet -WorkingDirectory mfa -NoNewWindow -PassThru -ArgumentList @(
+            'publish', 'MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj', '-c', 'Release', '-r', 'win-x64'
+          )
+          try {
+            uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
+            if ($LASTEXITCODE) { throw "Agent build failed ($LASTEXITCODE)" }
+          } finally {
+            $publish.WaitForExit()
+          }
+          if ($publish.ExitCode) { throw "Windows host build failed ($($publish.ExitCode))" }
 
       - name: Build Windows client with atomic Agent cancellation
         shell: pwsh
@@ -124,38 +167,6 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test
 
-      - name: Checkout MFAAvalonia v2.16.6
-        uses: actions/checkout@v6
-        with:
-          repository: MaaXYZ/MFAAvalonia
-          ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a
-          path: mfa
-          persist-credentials: false
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Prepare E7M Windows host
-        run: python tools/prepare_windows_host.py mfa
-
-      - name: Archive corresponding Windows host source
-        if: github.ref_type == 'tag'
-        run: |
-          tar --exclude=.git -czf windows-host.tar.gz -C mfa . -C "$env:GITHUB_WORKSPACE" framework tools/patches/mfa-agent-client
-
-      - uses: actions/upload-artifact@v6
-        if: github.ref_type == 'tag'
-        with:
-          name: E7M-source-windows
-          path: windows-host.tar.gz
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Build MFAAvalonia with E7M updates
-        working-directory: mfa
-        run: dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-x64
-
       - name: Assemble MFAAvalonia and matching host runtime
         shell: pwsh
         run: |
@@ -182,6 +193,7 @@ jobs:
         with:
           name: E7M-v2-win-x64
           path: install/
+          compression-level: 1
           if-no-files-found: error
           retention-days: 7
 
