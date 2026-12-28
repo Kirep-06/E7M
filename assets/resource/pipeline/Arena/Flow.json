@@ -91,7 +91,7 @@
         ]
     },
     "__ArenaInterrupted": {
-        "desc": "选敌、挑战、购旗、刷新等操作未决时停止，不通过重启或日切重发。",
+        "desc": "断线或返回标题时按原模式恢复，保留已用购旗、刷新和重启次数。",
         "recognition": "Or",
         "any_of": [
             {
@@ -107,7 +107,6 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
-            "[Anchor]ArenaPending",
             "__ArenaRecover",
             "FailedNode"
         ]
@@ -239,9 +238,6 @@
                 "__ArenaNpcList"
             ]
         },
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -364,9 +360,6 @@
                 "__ArenaNpcList"
             ]
         },
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -477,9 +470,6 @@
             "position_risk": "normal",
             "retry_node": "__ArenaDisableQuick"
         },
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -519,8 +509,7 @@
         },
         "anchor": {
             "ArenaMissingHeroConfirm": "__ArenaMissingHeroConfirm",
-            "ArenaEquipConfirm": "__ArenaEquipConfirm",
-            "ArenaPending": "FailedNode"
+            "ArenaEquipConfirm": "__ArenaEquipConfirm"
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -568,8 +557,7 @@
         },
         "anchor": {
             "ArenaMissingHeroConfirm": "__ArenaMissingHeroConfirm",
-            "ArenaEquipConfirm": "__ArenaEquipConfirm",
-            "ArenaPending": "FailedNode"
+            "ArenaEquipConfirm": "__ArenaEquipConfirm"
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -615,8 +603,7 @@
             "retry_node": "__ArenaMissingHeroConfirm"
         },
         "anchor": {
-            "ArenaMissingHeroConfirm": "",
-            "ArenaPending": "FailedNode"
+            "ArenaMissingHeroConfirm": ""
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -661,8 +648,7 @@
             "retry_node": "__ArenaEquipConfirm"
         },
         "anchor": {
-            "ArenaEquipConfirm": "",
-            "ArenaPending": "FailedNode"
+            "ArenaEquipConfirm": ""
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -749,10 +735,6 @@
             "position_risk": "irreversible",
             "retry_node": "__ArenaQuickWon"
         },
-        "anchor": {
-            "ArenaPending": "",
-            "ArenaFlagsPending": ""
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -802,10 +784,6 @@
             "wait_node": "__ArenaWinVisible",
             "position_risk": "irreversible",
             "retry_node": "__ArenaWon"
-        },
-        "anchor": {
-            "ArenaPending": "",
-            "ArenaFlagsPending": ""
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -867,7 +845,6 @@
             "__ArenaTargetSecond",
             "__ArenaTargetThird",
             "__ArenaInvalidChoice",
-            "[Anchor]ArenaFlagsPending",
             "__ArenaRefresh"
         ]
     },
@@ -902,9 +879,6 @@
             }
         ],
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -928,9 +902,6 @@
             }
         ],
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1028,10 +999,8 @@
             "retry_node": "__ArenaRetryFirst",
             "input_after": [
                 "__ArenaCheckFirst"
-            ]
-        },
-        "anchor": {
-            "ArenaPending": "FailedNode"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1090,8 +1059,7 @@
             ]
         },
         "anchor": {
-            "ArenaDefeat": "__ArenaAfterFirst",
-            "ArenaPending": "FailedNode"
+            "ArenaDefeat": "__ArenaAfterFirst"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1135,9 +1103,6 @@
             }
         ],
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1161,9 +1126,6 @@
             }
         ],
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1261,10 +1223,8 @@
             "retry_node": "__ArenaRetrySecond",
             "input_after": [
                 "__ArenaCheckSecond"
-            ]
-        },
-        "anchor": {
-            "ArenaPending": "FailedNode"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1323,8 +1283,7 @@
             ]
         },
         "anchor": {
-            "ArenaDefeat": "__ArenaAfterSecond",
-            "ArenaPending": "FailedNode"
+            "ArenaDefeat": "__ArenaAfterSecond"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1368,9 +1327,6 @@
             }
         ],
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1394,9 +1350,6 @@
             }
         ],
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1494,10 +1447,8 @@
             "retry_node": "__ArenaRetryThird",
             "input_after": [
                 "__ArenaCheckThird"
-            ]
-        },
-        "anchor": {
-            "ArenaPending": "FailedNode"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1556,8 +1507,7 @@
             ]
         },
         "anchor": {
-            "ArenaDefeat": "__ArenaAfterThird",
-            "ArenaPending": "FailedNode"
+            "ArenaDefeat": "__ArenaAfterThird"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1601,9 +1551,6 @@
             }
         ],
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": ""
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1697,9 +1644,6 @@
                 "__ArenaPvpList"
             ]
         },
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1750,9 +1694,6 @@
             "wait_node": "__ArenaRefreshFree",
             "position_risk": "irreversible",
             "retry_node": "__ArenaRefreshFree"
-        },
-        "anchor": {
-            "ArenaPending": "FailedNode"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1815,9 +1756,6 @@
             "position_risk": "irreversible",
             "retry_node": "__ArenaRefreshGold"
         },
-        "anchor": {
-            "ArenaPending": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -1866,8 +1804,7 @@
             "retry_node": "__ArenaCancelRefresh"
         },
         "anchor": {
-            "ArenaExit": "__ArenaFinish",
-            "ArenaPending": ""
+            "ArenaExit": "__ArenaFinish"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1898,7 +1835,7 @@
         ]
     },
     "__ArenaFlagOffer": {
-        "desc": "购旗后仍可从列表或备战接续战斗。战果未明又缺旗时停止，不再购买或切换货币。",
+        "desc": "再次缺旗时按当前币种、用户设置和剩余次数判断购买、切换或取消。",
         "recognition": "And",
         "all_of": [
             "__ArenaFlagDialog"
@@ -1916,7 +1853,6 @@
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaFlagsPending",
             "__ArenaBuyFriendship",
             "__ArenaSkyReady",
             "__ArenaSelectSky",
@@ -1950,10 +1886,6 @@
             "wait_node": "__ArenaBuyFriendship",
             "position_risk": "irreversible",
             "retry_node": "__ArenaBuyFriendship"
-        },
-        "anchor": {
-            "ArenaPending": "FailedNode",
-            "ArenaFlagsPending": "FailedNode"
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -2010,9 +1942,6 @@
             "interval_ms": 6000,
             "position_risk": "selection",
             "retry_node": "__ArenaRetrySelectSky"
-        },
-        "anchor": {
-            "ArenaPending": "FailedNode"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -2095,10 +2024,6 @@
             "position_risk": "irreversible",
             "retry_node": "__ArenaBuySky"
         },
-        "anchor": {
-            "ArenaPending": "FailedNode",
-            "ArenaFlagsPending": "FailedNode"
-        },
         "post_delay": 0,
         "timeout": 300000,
         "rate_limit": 500,
@@ -2156,8 +2081,7 @@
             "retry_node": "__ArenaCancelFlags"
         },
         "anchor": {
-            "ArenaExit": "__ArenaFinish",
-            "ArenaPending": ""
+            "ArenaExit": "__ArenaFinish"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -2262,10 +2186,6 @@
             "position_risk": "irreversible",
             "retry_node": "__ArenaLost"
         },
-        "anchor": {
-            "ArenaPending": "",
-            "ArenaFlagsPending": ""
-        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -2298,7 +2218,6 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "[Anchor]ArenaPending",
             "[Anchor]ArenaResume"
         ]
     },
@@ -2329,7 +2248,6 @@
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaPending",
             "__ArenaRecover",
             "FailedNode"
         ]

@@ -14,8 +14,10 @@ import (
 // Only the currently pending request can be retried. Native Click owns dispatch
 // and max_hit, including driver failures. These observations reserve no hits.
 type submission struct {
-	Node, Energy, Successor string
-	Deadline, RetryAt       int64
+	Node, Successor string
+	// A new visit can reuse the remaining native hit budget after an interruption.
+	Resumed           bool
+	Deadline, RetryAt int64
 }
 
 const (
@@ -34,26 +36,25 @@ func (s submission) eligible(node string, hits uint64, now int64) bool {
 		return false
 	}
 	if s.Node == "" {
-		return node == startNode && hits == 0
+		return node == startNode && (hits == 0 || s.Resumed && hits < 3 && now >= s.RetryAt)
 	}
 	if s.expired(now) || s.RetryAt == 0 {
 		return false
 	}
 	if node != s.Node {
-		return node != startNode && hits == 0
+		return node != startNode && (hits == 0 || s.Resumed && hits < 3 && now >= s.RetryAt)
 	}
 	return hits > 0 && hits < 3 && now >= s.RetryAt
 }
 
 type submitFrame struct {
-	source, energy string
-	box            maa.Rect
+	source string
+	box    maa.Rect
 }
 
-// The stage was chosen on the list. Only verify the action itself here.
-// An energy change is a possible debit, never permission to resubmit.
+// EpisodeEnough checks the current cost and balance on the start screen.
 func (s submission) matches(node string, f submitFrame) bool {
-	return f.source == "__"+node+"Ready" && f.energy != "" && (s.Node == "" || s.Energy == f.energy)
+	return f.source == "__"+node+"Ready"
 }
 
 // The result observer runs after Click has returned. A network interruption
@@ -113,11 +114,7 @@ func (s *submission) read(ctx *maa.Context, img image.Image, node string, fresh 
 		box[2] > 1280-box[0] || box[3] > 720-box[1] {
 		return submitFrame{}, false
 	}
-	f := submitFrame{source: d.Name, energy: text(ctx, frame, "EpisodeEnergy"), box: box}
-	if s.Node != "" && f.energy != "" && s.Energy != f.energy {
-		// Even a later return to the old balance cannot void a possible debit.
-		s.observeProgress("__EpisodeProgressVisible")
-	}
+	f := submitFrame{source: d.Name, box: box}
 	return f, s.matches(node, f)
 }
 
@@ -150,7 +147,7 @@ func (s *submission) observeBlock(other string, d *maa.RecognitionDetail) {
 	// Before the first Click a tutorial only cancels this capture. The
 	// preparation parent handles it and rechecks the button on return.
 	// In v4.1.0 the last Or child identifies the hit; nested Hit is unset.
-	if *s == (submission{}) && other == "__EpisodeProgressVisible" &&
+	if s.Node == "" && s.Successor == "" && other == "__EpisodeProgressVisible" &&
 		d != nil && d.Hit && d.Name == other && maa.RecognitionType(d.Algorithm) == maa.RecognitionTypeOr {
 		if n := len(d.CombinedResult); n > 0 {
 			last := d.CombinedResult[n-1]
@@ -165,7 +162,7 @@ func (s *submission) observeBlock(other string, d *maa.RecognitionDetail) {
 func (s submission) confirm(node string, first, last submitFrame, now int64) (submission, bool) {
 	// Both captures belong to this dispatch. A later attempt must prove the
 	// same business identity again, even when the button has moved.
-	if first.source != last.source || first.energy != last.energy ||
+	if first.source != last.source ||
 		!recogtarget.WithinDrift(recogtarget.RiskIrreversible, first.box, last.box) ||
 		!s.matches(node, last) || (s.Node != "" && s.expired(now)) ||
 		(s.Successor != "" && s.Successor != node) {
@@ -173,9 +170,6 @@ func (s submission) confirm(node string, first, last submitFrame, now int64) (su
 	}
 	if s.Node != node {
 		s.Deadline = now + resultWindow.Milliseconds()
-	}
-	if s.Node == "" {
-		s.Energy = last.energy
 	}
 	s.Node, s.Successor = node, ""
 	s.RetryAt = 0
@@ -208,7 +202,7 @@ func (*submission) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	now := time.Now().UnixMilli()
 	if a.CustomRecognitionName == "EpisodeSubmitExpired" {
 		hits, err := ctx.GetHitCount(s.Node)
-		// 只有正常发出且等待期限已到的请求才允许复核未知页。输入异常只查回执。
+		// 未见战果候选且期限已到时允许复核未知页，驱动报错沿用同一观察路径。
 		if valid && err == nil && hits > 0 && hits <= 3 && s.Deadline > 0 && s.expired(now) {
 			if failed, e := ctx.GetHitCount("__EpisodeAwaitReceipt"); e == nil && failed == 0 {
 				if e := ctx.SetAnchor("EpisodeExpiredRecovery", "__EpisodeTimeout"); e != nil {

@@ -169,9 +169,6 @@
         "custom_recognition": "EpisodeRemember",
         "pre_delay": 0,
         "action": "Click",
-        "anchor": {
-            "EpisodeUnverified": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -223,9 +220,6 @@
         "custom_recognition": "EpisodeRemember",
         "pre_delay": 0,
         "action": "Click",
-        "anchor": {
-            "EpisodeUnverified": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -255,9 +249,6 @@
         },
         "pre_delay": 0,
         "action": "Click",
-        "anchor": {
-            "EpisodeUnverified": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -302,16 +293,13 @@
         "custom_recognition": "EpisodeSubmitStable",
         "pre_delay": 0,
         "action": "Click",
-        "anchor": {
-            "EpisodeUnverified": "FailedNode"
-        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "__EpisodeAwaitStart"
         ],
         "on_error": [
-            "__EpisodeAwaitReceipt"
+            "__EpisodeRecheckStart"
         ]
     },
     "__EpisodeConfirmMissingHeroReady": {
@@ -334,7 +322,7 @@
             "__EpisodeAwaitStart"
         ],
         "on_error": [
-            "__EpisodeAwaitReceipt"
+            "__EpisodeRecheckStart"
         ]
     },
     "__EpisodeConfirmEquipmentReady": {
@@ -357,7 +345,7 @@
             "__EpisodeAwaitStart"
         ],
         "on_error": [
-            "__EpisodeAwaitReceipt"
+            "__EpisodeRecheckStart"
         ]
     },
     "__EpisodeAcceptWarningReady": {
@@ -381,7 +369,7 @@
             "__EpisodeAwaitStart"
         ],
         "on_error": [
-            "__EpisodeAwaitReceipt"
+            "__EpisodeRecheckStart"
         ]
     },
     "EpisodeSettlement": {
@@ -437,9 +425,6 @@
                 "__EpisodeAwaitReceipt"
             ],
             "strict": true
-        },
-        "anchor": {
-            "EpisodeUnverified": ""
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -572,7 +557,7 @@
         "rate_limit": 0
     },
     "__EpisodeReconcile": {
-        "desc": "日切返回列表不代表已完成。仅沿已有结果继续，未决请求不得重投。",
+        "desc": "日切返回列表不代表已完成。先核实进展，未推进则重新寻关并继承战前已用次数。",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -612,6 +597,7 @@
         ]
     },
     "__EpisodeResumeSeek": {
+        "desc": "日切后先由 EpisodeAdvanced 核已有战果。未推进时从当前列表重新寻关，不增加完成数。",
         "recognition": "And",
         "all_of": [
             {
@@ -627,7 +613,6 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "[Anchor]EpisodeUnverified",
             "EpisodeSeek"
         ]
     },
@@ -709,7 +694,6 @@
         "action": "Custom",
         "custom_action": "EpisodeResetView",
         "anchor": {
-            "EpisodeUnverified": "",
             "EpisodeDatePending": ""
         },
         "post_delay": 0,
@@ -730,10 +714,6 @@
                 "EpisodeConfirmJoin",
                 "EpisodeConfirmMvp",
                 "EpisodeCancelSupporter",
-                "EpisodeStart",
-                "EpisodeConfirmMissingHero",
-                "EpisodeConfirmEquipment",
-                "EpisodeAcceptWarning",
                 "__EpisodeAwaitReceipt"
             ],
             "strict": true
@@ -839,6 +819,15 @@
         "on_error": [
             "__EpisodeTimeout",
             "FailedNode"
+        ]
+    },
+    "__EpisodeRecheckStart": {
+        "desc": "驱动报错仍按当前画面等待战果、战前提示或原操作，沿用已用次数。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__EpisodeAwaitStart"
         ]
     }
 }

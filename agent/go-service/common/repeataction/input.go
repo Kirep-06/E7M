@@ -14,13 +14,15 @@ import (
 // input_after 只列能证明已到达下一阶段的识别（例如已进目标页），不能是
 // Gone、任意父节点或仅表示已发出动作的节点。空数组表示本任务内不重置。
 type inputPolicy struct {
-	After []string `json:"input_after"`
-	Peer  string   `json:"input_peer,omitempty"`
+	After  []string `json:"input_after"`
+	Resume string   `json:"input_resume,omitempty"`
+	Peer   string   `json:"input_peer,omitempty"`
 }
 
 type inputUsage struct {
 	key         string
 	Pending     *pendingRetry `json:"Pending,omitempty"`
+	ResumeHits  uint64        `json:"ResumeHits,omitempty"`
 	Progress    []uint64
 	Sent        map[string]int
 	NoticeUntil map[string]int64 `json:"NoticeUntil,omitempty"`

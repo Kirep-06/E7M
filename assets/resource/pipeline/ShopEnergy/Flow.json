@@ -20,7 +20,7 @@
         ]
     },
     "__ShopEnergyDate": {
-        "desc": "付款后日切回厅停止，不能从头再买已提交的商品。",
+        "desc": "日切后从大厅重进商店，按当前货架和余额继续。",
         "recognition": "And",
         "all_of": [
             "InDateChange",
@@ -36,7 +36,6 @@
         },
         "post_delay": 0,
         "next": [
-            "[Anchor]ShopEnergySubmitted",
             "ShopEnergy"
         ]
     },
@@ -65,7 +64,8 @@
             "input_after": [
                 "__ShopEnergyFindGeneral"
             ],
-            "retry_node": "__ShopEnergyOpen"
+            "retry_node": "__ShopEnergyOpen",
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -101,7 +101,8 @@
             "input_after": [
                 "__ShopEnergyFindFree"
             ],
-            "retry_node": "__ShopEnergyToGeneral"
+            "retry_node": "__ShopEnergyToGeneral",
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -260,9 +261,6 @@
             "wait_node": "__ShopEnergyBuyFriendship",
             "retry_node": "__ShopEnergyBuyFriendship"
         },
-        "anchor": {
-            "ShopEnergySubmitted": "FailedNode"
-        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -314,7 +312,8 @@
             "input_after": [
                 "__ShopEnergyFindConquest"
             ],
-            "retry_node": "__ShopEnergyToExchange"
+            "retry_node": "__ShopEnergyToExchange",
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -466,9 +465,6 @@
             "wait_node": "__ShopEnergyBuySingle",
             "retry_node": "__ShopEnergyBuySingle"
         },
-        "anchor": {
-            "ShopEnergySubmitted": "FailedNode"
-        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -494,9 +490,6 @@
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyBuyOne",
             "retry_node": "__ShopEnergyBuyOne"
-        },
-        "anchor": {
-            "ShopEnergySubmitted": "FailedNode"
         },
         "post_delay": 0,
         "next": [
@@ -524,9 +517,6 @@
             "wait_node": "__ShopEnergyBuyTwo",
             "retry_node": "__ShopEnergyBuyTwo"
         },
-        "anchor": {
-            "ShopEnergySubmitted": "FailedNode"
-        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -553,9 +543,6 @@
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyBuyMax",
             "retry_node": "__ShopEnergyBuyMax"
-        },
-        "anchor": {
-            "ShopEnergySubmitted": "FailedNode"
         },
         "post_delay": 0,
         "next": [
@@ -772,7 +759,7 @@
         "rate_limit": 0
     },
     "__ShopEnergyUnconfirmedDate": {
-        "desc": "免费领取、打开商品或调整数量后遇到日切，回厅停止，不再次领取或重开原单。",
+        "desc": "领取、开窗或调量期间日切，回厅后重读货架和商品数量。",
         "recognition": "And",
         "all_of": [
             "InDateChange",
@@ -788,7 +775,7 @@
         },
         "post_delay": 0,
         "next": [
-            "FailedNode"
+            "ShopEnergy"
         ]
     }
 }

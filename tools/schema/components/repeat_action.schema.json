@@ -96,6 +96,11 @@
                         "repeat_count": true,
                         "input_after": true,
                         "input_peer": true,
+                        "input_resume": {
+                            "description": "Recovery node that starts a fresh observation window while retaining the input count tracked by input_after.",
+                            "type": "string",
+                            "minLength": 1
+                        },
                         "retry_node": true,
                         "position_risk": true,
                         "interval_ms": true,
