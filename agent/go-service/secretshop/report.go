@@ -7,19 +7,18 @@ import (
 	"e7m/agent/go-service/taskersink/userlog"
 )
 
-// 亚服简中购买框的固定包量和金币价。Items.json 同时约束货架标价和
-// PayBook / PayMedal / PayPoints 模板，只有原付款路径的同行售罄才记账。
+// 金币按选货时命中的货架标价统计，只有原付款路径的同行售罄才记账。
 var products = [...]struct {
 	buy, pay, key string
 	quantity      uint64
 	quote
 }{
 	{"__SecretShopBookBuy", "__SecretShopBookPay", "book", 5,
-		quote{"__SecretShopBookDialog", "PayBook.png", 184000, "f1d9ac4192087ba739d39a5afa4a1774165dc70d2c85f84d7ffff22037b8bc79"}},
+		quote{"__SecretShopBookOffer", "PriceBook.png", 184000, "82e32e3ce8ba41b5774502481da087021e6e23824a94f0d3b8492132cd2958ee"}},
 	{"__SecretShopMedalBuy", "__SecretShopMedalPay", "medal", 50,
-		quote{"__SecretShopMedalDialog", "PayMedal.png", 280000, "fe727b1f6f002d8870912cf74e345c2f65aa97978f64c28ae73de34fff78e196"}},
+		quote{"__SecretShopMedalOffer", "PriceMedal.png", 280000, "bd3f49324a7da629be873d606ceda7befbeea7a79b53934d82120272cda2f5ae"}},
 	{"__SecretShopPointsBuy", "__SecretShopPointsPay", "points", 50,
-		quote{"__SecretShopPointsDialog", "PayPoints.png", 18000, "170e16f1114621d3f6563397cdb09fdf32261b780f61514e1b775754c880af10"}},
+		quote{"__SecretShopPointsOffer", "PricePoints.png", 18000, "3e2355cbe0176de7dcaa519bf506699b80974a1d6de3159cc94b332b63aafd31"}},
 }
 
 type report struct {
@@ -123,7 +122,6 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 			switch name {
 			case p.buy:
 				r.pending = name
-				r.price = 0
 			case p.pay:
 				if r.pending == p.buy {
 					r.pending = name

@@ -46,7 +46,7 @@
     "userlog.feedback": "啟動任務的設定有誤。請檢查資源包是否完整。若問題仍存在，請前往 E7M 問題回報，填寫版本、執行環境、重現步驟和發生時間。",
     "userlog.forge": "已進入鐵匠介面",
     "userlog.goldBalance": "金幣餘額 %s",
-    "userlog.goldSpent": "已確認金幣支出 %s",
+    "userlog.goldSpent": "金幣支出（按貨架標價）%s",
     "userlog.home": "已返回大廳",
     "userlog.items": "獲得以下物品",
     "userlog.launchFailed": "啟動遊戲失敗，未確認進入大廳",

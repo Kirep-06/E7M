@@ -16,34 +16,45 @@
                 "order_by": "Vertical"
             },
             {
-                "sub_name": "available",
+                "sub_name": "icon",
                 "recognition": "TemplateMatch",
                 "roi": "price",
                 "roi_offset": [
-                    -37,
-                    50,
-                    -59,
-                    6
+                    -551,
+                    15,
+                    -52,
+                    30
+                ],
+                "template": "SecretShop/IconBook.png",
+                "threshold": 0.95,
+                "order_by": "Vertical"
+            },
+            {
+                "sub_name": "available",
+                "recognition": "TemplateMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    508,
+                    29,
+                    18,
+                    -12
                 ],
                 "template": "SecretShop/Available.png",
                 "threshold": 0.96
             },
             {
-                "recognition": "TemplateMatch",
+                "recognition": "DirectHit",
                 "roi": "available",
                 "roi_offset": [
-                    74,
-                    -7,
-                    20,
-                    14
-                ],
-                "template": "SecretShop/Buy.png",
-                "threshold": 0.88,
-                "order_by": "Vertical"
+                    79,
+                    -1,
+                    8,
+                    1
+                ]
             },
             "__SecretShopShelf"
         ],
-        "box_index": 2,
+        "box_index": 3,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -65,34 +76,45 @@
                 "order_by": "Vertical"
             },
             {
-                "sub_name": "available",
+                "sub_name": "icon",
                 "recognition": "TemplateMatch",
                 "roi": "price",
                 "roi_offset": [
-                    -37,
-                    50,
-                    -59,
-                    6
+                    -551,
+                    15,
+                    -52,
+                    30
+                ],
+                "template": "SecretShop/IconMedal.png",
+                "threshold": 0.92,
+                "order_by": "Vertical"
+            },
+            {
+                "sub_name": "available",
+                "recognition": "TemplateMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    508,
+                    29,
+                    18,
+                    -12
                 ],
                 "template": "SecretShop/Available.png",
                 "threshold": 0.96
             },
             {
-                "recognition": "TemplateMatch",
+                "recognition": "DirectHit",
                 "roi": "available",
                 "roi_offset": [
-                    74,
-                    -7,
-                    20,
-                    14
-                ],
-                "template": "SecretShop/Buy.png",
-                "threshold": 0.88,
-                "order_by": "Vertical"
+                    79,
+                    -1,
+                    8,
+                    1
+                ]
             },
             "__SecretShopShelf"
         ],
-        "box_index": 2,
+        "box_index": 3,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -114,34 +136,45 @@
                 "order_by": "Vertical"
             },
             {
-                "sub_name": "available",
+                "sub_name": "icon",
                 "recognition": "TemplateMatch",
                 "roi": "price",
                 "roi_offset": [
-                    -37,
-                    50,
-                    -59,
-                    6
+                    -551,
+                    15,
+                    -52,
+                    30
+                ],
+                "template": "SecretShop/IconPoints.png",
+                "threshold": 0.95,
+                "order_by": "Vertical"
+            },
+            {
+                "sub_name": "available",
+                "recognition": "TemplateMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    508,
+                    29,
+                    18,
+                    -12
                 ],
                 "template": "SecretShop/Available.png",
                 "threshold": 0.96
             },
             {
-                "recognition": "TemplateMatch",
+                "recognition": "DirectHit",
                 "roi": "available",
                 "roi_offset": [
-                    74,
-                    -7,
-                    20,
-                    14
-                ],
-                "template": "SecretShop/Buy.png",
-                "threshold": 0.88,
-                "order_by": "Vertical"
+                    79,
+                    -1,
+                    8,
+                    1
+                ]
             },
             "__SecretShopShelf"
         ],
-        "box_index": 2,
+        "box_index": 3,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -149,34 +182,6 @@
     "__SecretShopPayment": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    787,
-                    489,
-                    61,
-                    39
-                ],
-                "template": "SecretShop/Pay.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
-                    792,
-                    494,
-                    51,
-                    29
-                ],
-                "method": 6,
-                "lower": [
-                    200
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 65
-            },
             {
                 "recognition": "TemplateMatch",
                 "roi": [
@@ -199,51 +204,61 @@
         "recognition": "And",
         "all_of": [
             {
+                "sub_name": "icon",
                 "recognition": "TemplateMatch",
                 "roi": [
-                    642,
-                    490,
-                    92,
-                    39
+                    503,
+                    311,
+                    78,
+                    70
                 ],
-                "template": "SecretShop/PayBook.png",
+                "template": "SecretShop/PaymentIconBook.png",
                 "threshold": 0.95
             },
+            "__SecretShopPayment",
             {
-                "recognition": "And",
-                "all_of": [
-                    "__SecretShopPayment",
-                    {
-                        "recognition": "OCR",
-                        "roi": [
-                            636,
-                            333,
-                            101,
-                            30
-                        ],
-                        "expected": [
-                            "^圣约书签$"
-                        ],
-                        "only_rec": true
-                    },
-                    {
-                        "recognition": "OCR",
-                        "roi": [
-                            525,
-                            376,
-                            36,
-                            26
-                        ],
-                        "expected": [
-                            "^5$"
-                        ],
-                        "only_rec": true
-                    }
+                "recognition": "ColorMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    284,
+                    178,
+                    -17,
+                    -31
                 ],
-                "box_index": 0
+                "method": 6,
+                "lower": [
+                    200
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 65
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    525,
+                    376,
+                    36,
+                    26
+                ],
+                "expected": [
+                    "^5$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "DirectHit",
+                "roi": "icon",
+                "roi_offset": [
+                    284,
+                    178,
+                    -17,
+                    -31
+                ]
             }
         ],
-        "box_index": 1,
+        "box_index": 4,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -252,51 +267,61 @@
         "recognition": "And",
         "all_of": [
             {
+                "sub_name": "icon",
                 "recognition": "TemplateMatch",
                 "roi": [
-                    642,
-                    490,
-                    92,
-                    39
+                    503,
+                    311,
+                    78,
+                    70
                 ],
-                "template": "SecretShop/PayMedal.png",
+                "template": "SecretShop/PaymentIconMedal.png",
                 "threshold": 0.95
             },
+            "__SecretShopPayment",
             {
-                "recognition": "And",
-                "all_of": [
-                    "__SecretShopPayment",
-                    {
-                        "recognition": "OCR",
-                        "roi": [
-                            636,
-                            333,
-                            101,
-                            30
-                        ],
-                        "expected": [
-                            "^神秘奖牌$"
-                        ],
-                        "only_rec": true
-                    },
-                    {
-                        "recognition": "OCR",
-                        "roi": [
-                            525,
-                            376,
-                            36,
-                            26
-                        ],
-                        "expected": [
-                            "^50$"
-                        ],
-                        "only_rec": true
-                    }
+                "recognition": "ColorMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    284,
+                    178,
+                    -17,
+                    -31
                 ],
-                "box_index": 0
+                "method": 6,
+                "lower": [
+                    200
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 65
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    525,
+                    376,
+                    36,
+                    26
+                ],
+                "expected": [
+                    "^50$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "DirectHit",
+                "roi": "icon",
+                "roi_offset": [
+                    284,
+                    178,
+                    -17,
+                    -31
+                ]
             }
         ],
-        "box_index": 1,
+        "box_index": 4,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -305,51 +330,61 @@
         "recognition": "And",
         "all_of": [
             {
+                "sub_name": "icon",
                 "recognition": "TemplateMatch",
                 "roi": [
-                    642,
-                    490,
-                    92,
-                    39
+                    503,
+                    311,
+                    78,
+                    70
                 ],
-                "template": "SecretShop/PayPoints.png",
+                "template": "SecretShop/PaymentIconPoints.png",
                 "threshold": 0.95
             },
+            "__SecretShopPayment",
             {
-                "recognition": "And",
-                "all_of": [
-                    "__SecretShopPayment",
-                    {
-                        "recognition": "OCR",
-                        "roi": [
-                            636,
-                            333,
-                            101,
-                            30
-                        ],
-                        "expected": [
-                            "^友情点数$"
-                        ],
-                        "only_rec": true
-                    },
-                    {
-                        "recognition": "OCR",
-                        "roi": [
-                            525,
-                            376,
-                            36,
-                            26
-                        ],
-                        "expected": [
-                            "^50$"
-                        ],
-                        "only_rec": true
-                    }
+                "recognition": "ColorMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    284,
+                    178,
+                    -17,
+                    -31
                 ],
-                "box_index": 0
+                "method": 6,
+                "lower": [
+                    200
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 65
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    525,
+                    376,
+                    36,
+                    26
+                ],
+                "expected": [
+                    "^50$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "DirectHit",
+                "roi": "icon",
+                "roi_offset": [
+                    284,
+                    178,
+                    -17,
+                    -31
+                ]
             }
         ],
-        "box_index": 1,
+        "box_index": 4,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

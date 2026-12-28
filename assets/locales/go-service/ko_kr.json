@@ -46,7 +46,7 @@
     "userlog.feedback": "게임 실행 작업의 설정에 오류가 있습니다. 리소스 팩이 완전한지 확인해 주세요. 문제가 지속되면 버전, 실행 환경, 재현 단계와 발생 시각을 E7M에 알려 주세요.",
     "userlog.forge": "대장장이 화면에 진입했습니다",
     "userlog.goldBalance": "보유 골드 %s",
-    "userlog.goldSpent": "확인된 골드 지출 %s",
+    "userlog.goldSpent": "골드 지출 (진열 가격 기준) %s",
     "userlog.home": "로비로 돌아왔습니다",
     "userlog.items": "획득한 아이템",
     "userlog.launchFailed": "게임 실행에 실패했습니다. 로비 진입을 확인하지 못했습니다.",
