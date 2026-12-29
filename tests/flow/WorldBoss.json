@@ -45,7 +45,9 @@
                 85,
                 27
             ],
-            "actions": ["SceneCloseGuildSupportReceipt"]
+            "actions": [
+                "SceneCloseGuildSupportReceipt"
+            ]
         },
         "supportBlocked": {
             "image": "Scene/GuildSupport.png"
@@ -58,7 +60,9 @@
                 85,
                 26
             ],
-            "actions": ["SceneCloseGuildSignInReceipt"]
+            "actions": [
+                "SceneCloseGuildSignInReceipt"
+            ]
         },
         "signBlocked": {
             "image": "Scene/GuildSignIn.png"
@@ -73,6 +77,9 @@
                 515,
                 85,
                 26
+            ],
+            "actions": [
+                "SceneCloseGuildSignInReceipt"
             ]
         },
         "retrySign": {
@@ -93,7 +100,9 @@
                 86,
                 24
             ],
-            "actions": ["__ScenePrivateRetry"]
+            "actions": [
+                "__ScenePrivateRetry"
+            ]
         },
         "networkCountdown": {
             "image": "Scene/Countdown.png",
@@ -111,7 +120,9 @@
                 86,
                 24
             ],
-            "actions": ["__ScenePrivateRetry"]
+            "actions": [
+                "__ScenePrivateRetry"
+            ]
         },
         "retryOnce": {
             "image": "Scene/ShopRetry.png",
@@ -131,16 +142,18 @@
         },
         "arriveOne": {
             "image": "WorldBoss/OneLeft.png",
-            "hold": 1
+            "hold": 2
         },
         "oneRestored": {
             "image": "WorldBoss/OneLeft.png",
-            "hold": 2,
-            "actions": ["__WorldBossFirstReceipt"]
+            "hold": 3,
+            "actions": [
+                "__WorldBossFirstReceipt"
+            ]
         },
         "arriveEmpty": {
             "image": "WorldBoss/Empty.png",
-            "hold": 2
+            "hold": 3
         },
         "returnTitle": {
             "image": "Scene/ReturnTitle.png"
@@ -151,7 +164,7 @@
         },
         "pendingLaunch": {
             "image": "WorldBoss/FirstReady.png",
-            "stopAfter": 6
+            "stopAfter": 3
         },
         "pendingOpen": {
             "image": "WorldBoss/FirstReward.png"
@@ -175,7 +188,9 @@
                 29,
                 35
             ],
-            "actions": ["__WorldBossExit"]
+            "actions": [
+                "__WorldBossExit"
+            ]
         },
         "login": {
             "image": "Scene/Login.png"
@@ -213,7 +228,9 @@
                 143,
                 46
             ],
-            "actions": ["__WorldBossCompose"]
+            "actions": [
+                "__WorldBossCompose"
+            ]
         },
         "firstFormation": {
             "image": "WorldBoss/FirstFormation.png",
@@ -405,6 +422,31 @@
             "actions": [
                 "__WorldBossDone"
             ]
+        },
+        "retryFirstFormation": {
+            "retry": "firstFormation"
+        },
+        "retryFirstReady": {
+            "retry": "firstReady"
+        },
+        "retryFirstReward": {
+            "retry": "firstReward"
+        },
+        "retryFirstLoot": {
+            "retry": "firstLoot"
+        },
+        "retryFirstResult": {
+            "retry": "firstResult"
+        },
+        "recoveredOpen": {
+            "image": "WorldBoss/FirstReward.png",
+            "click": [
+                585,
+                604,
+                110,
+                44
+            ],
+            "minDelay": 3
         }
     },
     "cases": [
@@ -444,7 +486,7 @@
         },
         {
             "name": "boss-support",
-            "maxCaptures": 19,
+            "maxCaptures": 20,
             "entry": "WorldBossStart",
             "steps": [
                 "menu",
@@ -522,7 +564,8 @@
                 "signStillVisible"
             ],
             "result": "failure",
-            "failureNode": "SceneCloseGuildSignInReceipt"
+            "failureNode": "SceneCloseGuildSignInReceipt",
+            "failedAction": "SceneCloseGuildSignInReceipt"
         },
         {
             "name": "boss-sign-diamond-reentry",
@@ -536,7 +579,7 @@
             ],
             "result": "failure",
             "failureNode": "SceneCloseGuildSignInReceipt",
-            "expectedNodes": ["SceneCloseGuildSignInReceipt"]
+            "failedAction": "SceneCloseGuildSignInReceipt"
         },
         {
             "name": "boss-sign-black-reentry",
@@ -550,7 +593,7 @@
             ],
             "result": "failure",
             "failureNode": "SceneCloseGuildSignInReceipt",
-            "expectedNodes": ["SceneCloseGuildSignInReceipt"]
+            "failedAction": "SceneCloseGuildSignInReceipt"
         },
         {
             "name": "boss-support-blocked",
@@ -665,10 +708,10 @@
             ],
             "result": "stop",
             "expectedNodes": [
-                "__WorldBossWaitBattle",
                 "SceneWaitNetworkExit",
                 "__ScenePrivateRetryGone"
-            ]
+            ],
+            "stopDuring": "__WorldBossLaunch"
         },
         {
             "name": "boss-open-network",
@@ -710,6 +753,8 @@
                 "firstBattle",
                 "firstReward",
                 "networkRetry",
+                "recoveredOpen",
+                "retryFirstReward",
                 "pendingOpen"
             ],
             "result": "failure",
@@ -717,8 +762,10 @@
             "expectedNodes": [
                 "__WorldBossWaitLoot",
                 "SceneWaitNetworkExit",
-                "__ScenePrivateRetryGone"
-            ]
+                "__ScenePrivateRetryGone",
+                "__WorldBossRecheckOpen"
+            ],
+            "failedAction": "__WorldBossOpen"
         },
         {
             "name": "boss-guild-network-countdown",
@@ -778,7 +825,8 @@
                 "pendingLaunch"
             ],
             "result": "stop",
-            "expectedNodes": ["__WorldBossWaitBattle"]
+            "expectedNodes": [],
+            "stopDuring": "__WorldBossLaunch"
         },
         {
             "name": "boss-open-diamond-timeout",
@@ -791,11 +839,17 @@
                 "firstBattle",
                 "firstReward",
                 "diamond",
+                "recoveredOpen",
+                "retryFirstReward",
                 "pendingOpen"
             ],
             "result": "failure",
             "failureNode": "__WorldBossFirst",
-            "expectedNodes": ["__WorldBossWaitLoot"]
+            "expectedNodes": [
+                "__WorldBossWaitLoot",
+                "__WorldBossRecheckOpen"
+            ],
+            "failedAction": "__WorldBossOpen"
         },
         {
             "name": "boss-launch-return-title",
@@ -809,7 +863,9 @@
             ],
             "result": "failure",
             "failureNode": "__WorldBossInterrupted",
-            "expectedNodes": ["__WorldBossWaitBattle"]
+            "expectedNodes": [
+                "__WorldBossWaitBattle"
+            ]
         },
         {
             "name": "boss-guild-return-title",
@@ -838,8 +894,10 @@
             "expectedNodes": [
                 "__WorldBossWaitBattle",
                 "__ScenePrivateRetry",
-                "__ScenePrivateRetryGone"
-            ]
+                "__ScenePrivateRetryGone",
+                "__WorldBossRecheckLaunch"
+            ],
+            "failedAction": "__WorldBossLaunch"
         },
         {
             "name": "boss-receipt-network-same-stage",
@@ -876,7 +934,9 @@
                 "noAttempts",
                 "done"
             ],
-            "expectedNodes": ["__ScenePrivateGuildReached"]
+            "expectedNodes": [
+                "__ScenePrivateGuildReached"
+            ]
         },
         {
             "name": "boss-network-first-arrival",
@@ -888,7 +948,9 @@
                 "noAttempts",
                 "done"
             ],
-            "expectedNodes": ["__ScenePrivateWorldBossReached"]
+            "expectedNodes": [
+                "__ScenePrivateWorldBossReached"
+            ]
         },
         {
             "name": "boss-network-skip-progress",
@@ -960,6 +1022,36 @@
                 "firstReward",
                 "firstLoot",
                 "firstResult",
+                "one",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "empty",
+                "done"
+            ]
+        },
+        {
+            "name": "boss-two-rounds-retry",
+            "entry": "WorldBossStart",
+            "steps": [
+                "boss",
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "retryFirstFormation",
+                "firstReady",
+                "retryFirstReady",
+                "firstBattle",
+                "firstReward",
+                "retryFirstReward",
+                "firstLoot",
+                "retryFirstLoot",
+                "firstResult",
+                "retryFirstResult",
                 "one",
                 "lastAssist",
                 "lastFormation",

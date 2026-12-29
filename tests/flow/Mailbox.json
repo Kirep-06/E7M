@@ -30,7 +30,9 @@
                 29,
                 35
             ],
-            "actions": ["__ScenePrivateAnyExit"]
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
         },
         "hubExit": {
             "image": "../Arena/Hub.png",
@@ -40,8 +42,9 @@
                 29,
                 35
             ],
-            "minDelay": 1,
-            "actions": ["__ScenePrivateAnyExit"]
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
         },
         "lobby": {
             "image": "HomeNavigation.png",
@@ -60,7 +63,9 @@
                 93,
                 31
             ],
-            "actions": ["__MailboxClaim"]
+            "actions": [
+                "__MailboxClaim"
+            ]
         },
         "confirm": {
             "image": "MailboxConfirm.png",
@@ -70,7 +75,9 @@
                 64,
                 39
             ],
-            "actions": ["__MailboxConfirm"]
+            "actions": [
+                "__MailboxConfirm"
+            ]
         },
         "wait": {
             "image": "MailboxConfirm.png",
@@ -88,7 +95,9 @@
                 85,
                 26
             ],
-            "actions": ["__MailboxClose"]
+            "actions": [
+                "__MailboxClose"
+            ]
         },
         "afterReward": {
             "image": "MailboxEmpty.png",
@@ -98,7 +107,9 @@
                 43,
                 49
             ],
-            "actions": ["__MailboxReturn"]
+            "actions": [
+                "__MailboxReturn"
+            ]
         },
         "settled": {
             "image": "MailboxEmpty.png",
@@ -108,7 +119,9 @@
                 43,
                 49
             ],
-            "actions": ["__MailboxSettled"]
+            "actions": [
+                "__MailboxSettled"
+            ]
         },
         "receipt": {
             "image": "MailboxReceipt.png",
@@ -118,7 +131,9 @@
                 85,
                 26
             ],
-            "actions": ["__MailboxClose"]
+            "actions": [
+                "__MailboxClose"
+            ]
         },
         "back": {
             "image": "MailboxUnavailable.png",
@@ -128,7 +143,9 @@
                 43,
                 49
             ],
-            "actions": ["__MailboxReturn"]
+            "actions": [
+                "__MailboxReturn"
+            ]
         },
         "empty": {
             "image": "MailboxEmpty.png",
@@ -138,7 +155,9 @@
                 43,
                 49
             ],
-            "actions": ["__MailboxEmpty"]
+            "actions": [
+                "__MailboxEmpty"
+            ]
         },
         "home": {
             "image": "Home.png"
@@ -154,7 +173,7 @@
         },
         "pending": {
             "image": "MailboxList.png",
-            "stopAfter": 4
+            "stopAfter": 1
         },
         "offline": {
             "image": "Diamond.png",
@@ -172,7 +191,9 @@
                 83,
                 25
             ],
-            "actions": ["__ScenePrivateDisconnectClose"]
+            "actions": [
+                "__ScenePrivateDisconnectClose"
+            ]
         },
         "blackStop": {
             "image": "Black.png",
@@ -197,6 +218,39 @@
                 25
             ],
             "minDelay": 6
+        },
+        "retryClaim": {
+            "retry": "claim"
+        },
+        "retryConfirm": {
+            "retry": "confirm"
+        },
+        "retryReceipt": {
+            "retry": "receipt"
+        },
+        "shopBack": {
+            "image": "../ShopEnergy/ExchangeSold.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "generalBack": {
+            "image": "../ShopEnergy/GeneralSold.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
         }
     },
     "cases": [
@@ -231,7 +285,9 @@
             ],
             "result": "failure",
             "failureNode": "__ScenePrivateAnyExit",
-            "expectedNodes": ["__ScenePrivateMailboxViaHome"]
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome"
+            ]
         },
         {
             "name": "mailbox-exit-new-layer",
@@ -275,7 +331,7 @@
         },
         {
             "name": "mailbox-claim",
-            "maxCaptures": 18,
+            "maxCaptures": 22,
             "entry": "MailboxClaimAll",
             "steps": [
                 "lobby",
@@ -386,9 +442,9 @@
                 "oldList"
             ],
             "expectedNodes": [
-                "__MailboxResult",
                 "SceneWaitNetworkExit"
             ],
+            "stopDuring": "__MailboxConfirm",
             "result": "stop"
         },
         {
@@ -398,6 +454,7 @@
                 "claim",
                 "pending"
             ],
+            "stopDuring": "__MailboxClaim",
             "result": "stop"
         },
         {
@@ -409,6 +466,188 @@
                 "lost"
             ],
             "result": "failure"
+        },
+        {
+            "name": "mailbox-retry-actions",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "retryClaim",
+                "confirm",
+                "retryConfirm",
+                "receipt",
+                "retryReceipt",
+                "back",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-exit-unknown",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "shopBack",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-unknown-multi",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "shopBack",
+                "generalBack",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-third-new",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "npcExit",
+                "npcExit",
+                "hubExit",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-drop-first",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "npcExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-same",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "network",
+                "npcExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-home",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "network",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-before",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "network",
+                "npcExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-new",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "network",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-late-home",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "offline",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-unknown-after-third",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "shopBack",
+                "shopBack",
+                "shopBack",
+                "generalBack",
+                "generalBack",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
         }
     ]
 }

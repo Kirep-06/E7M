@@ -17,15 +17,15 @@ ENERGY = {
     "__ShopEnergyCloseReward": (3, 7, 979),
     "__ShopEnergyFriendshipCard": (2, 5, 892),
     "__ShopEnergyFriendship": (2, 11, 856),
-    "__ShopEnergyBuyFriendship": (2, 8, 399),
+    "__ShopEnergyBuyFriendship": (3, 12, 1110),
     "__ShopEnergyFriendshipReward": (2, 5, 715),
     "__ShopEnergyToExchange": (2, 4, 317),
     "__ShopEnergyConquestCard": (2, 6, 659),
     "__ShopEnergyOpenThree": (2, 11, 918),
-    "__ShopEnergyMax": (2, 14, 635),
-    "__ShopEnergyBuyMax": (2, 12, 664),
+    "__ShopEnergyMax": (3, 21, 1507),
+    "__ShopEnergyBuyMax": (3, 17, 1477),
     "__ShopEnergyConquestReward": (2, 5, 709),
-    "__ScenePrivateAnyExit": (1, 3, 338),
+    "__ScenePrivateAnyExit": (2, 6, 597),
     "end": (0, 0, 23),
 }
 
@@ -57,7 +57,8 @@ ARENA = {
     "__ArenaLeaveList": (2, 0, 567),
     "__ArenaFinish": (1, 0, 20),
     "SceneAnyEnterHome": (0, 0, 4),
-    "__ScenePrivateAnyExit": (2, 0, 3524),
+    # List and hub each require a fresh arrow check before returning.
+    "__ScenePrivateAnyExit": (4, 0, 3524),
     "__ScenePrivateAnyEnterHomeSuccess": (1, 0, 3178),
     "end": (0, 0, 28),
 }

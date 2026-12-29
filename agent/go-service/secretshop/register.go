@@ -13,6 +13,7 @@ import (
 func Register() {
 	userlog.RegisterEntry("SecretShopStart", func() userlog.Reporter { return &report{} }, observeAction)
 	maaregister.Recognition("SecretShopRememberRows", &shopScroll{remember: true})
+	maaregister.Recognition("SecretShopOfferRow", &offerRow{})
 	maaregister.Recognition("SecretShopScroll", &shopScroll{})
 	maaregister.Recognition("SecretShopSameBottom", &sameBottom{})
 	maaregister.Recognition("SecretShopStableTop", &stableShelf{})

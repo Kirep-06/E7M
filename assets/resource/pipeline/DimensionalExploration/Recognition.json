@@ -2089,6 +2089,19 @@
         "method": 5,
         "threshold": 0.85
     },
+    "__ExploreEventRankFrame": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            514,
+            114,
+            252,
+            426
+        ],
+        "template": "DimensionalExploration/EventRankFrame.png",
+        "green_mask": true,
+        "method": 5,
+        "threshold": 0.9
+    },
     "__ExploreRankCard": {
         "recognition": "TemplateMatch",
         "roi": [

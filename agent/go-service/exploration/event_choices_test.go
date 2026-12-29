@@ -31,17 +31,17 @@ func TestEventTextSignature(t *testing.T) {
 
 func TestChooseEventTextTransition(t *testing.T) {
 	a, b := box{79, 556, 362, 131}, box{459, 556, 362, 131}
-	initial := evidence{Box: a, Refs: []box{a, b}, Choices: []box{a, b}, Picture: sample{12, 18, 42}, signature: "caption and first options"}
+	initial := evidence{Box: a, Refs: []box{a, b}, Choices: []box{a, b}, Picture: sample{12, 18, 42}, Signature: "caption and first options"}
 	next := journal{Route: "Event", LastChoice: true, Steps: 7}
-	next.Event.choices(initial.signature, initial.Choices, false)
+	next.Event.choices(initial.Signature, initial.Choices, false)
 	for _, tc := range []struct {
 		signature string
 		ready     bool
 	}{
-		{initial.signature, true}, {"same caption but different options", false}, {"", false},
+		{initial.Signature, true}, {"same caption but different options", false}, {"", false},
 	} {
 		fresh := initial
-		fresh.signature = tc.signature
+		fresh.Signature = tc.signature
 		c := candidate{evidence: initial}
 		miss := c.cancelOnTransition("ChooseEvent", fresh, next, true, true)
 		if miss == tc.ready || (c.Next != nil) != tc.ready {
@@ -58,9 +58,9 @@ func TestChooseEventTextTransition(t *testing.T) {
 
 func TestEventFinalCapture(t *testing.T) {
 	a, b, c := box{79, 556, 362, 131}, box{459, 556, 362, 131}, box{839, 556, 362, 131}
-	initial := evidence{Box: a, Refs: []box{a, b, c}, Choices: []box{a, b}, Picture: sample{12, 18, 42}, signature: "same group"}
+	initial := evidence{Box: a, Refs: []box{a, b, c}, Choices: []box{a, b}, Picture: sample{12, 18, 42}, Signature: "same group"}
 	next := journal{Route: "Event", LastChoice: true, EventStart: 100, Steps: 100}
-	next.Event.choices(initial.signature, initial.Choices, false)
+	next.Event.choices(initial.Signature, initial.Choices, false)
 	for _, name := range []string{"stable", "text", "unavailable", "reorder", "other card", "covered", "successor", "stop"} {
 		t.Run(name, func(t *testing.T) {
 			var d eventDraw
@@ -80,7 +80,7 @@ func TestEventFinalCapture(t *testing.T) {
 			last := initial
 			switch name {
 			case "text":
-				last.signature = "same caption, changed cost"
+				last.Signature = "same caption, changed cost"
 			case "unavailable":
 				last.Choices = []box{a}
 			case "reorder":

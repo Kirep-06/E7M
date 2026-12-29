@@ -49,7 +49,7 @@
         },
         "oldForest": {
             "image": "Scene/Forest.png",
-            "hold": 6
+            "hold": 2
         },
         "pending": {
             "image": "Forest/Mola.png",
@@ -122,6 +122,15 @@
             "actions": [
                 "__ScenePrivateAnyEnterHomeSuccess"
             ]
+        },
+        "retryPenguin": {
+            "retry": "penguin"
+        },
+        "retryCare": {
+            "retry": "care"
+        },
+        "retryMola": {
+            "retry": "mola"
         }
     },
     "cases": [
@@ -228,6 +237,28 @@
                 "penguin",
                 "care",
                 "mola",
+                "finish",
+                "sanctuary",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ForestCareDisabled",
+                "__ForestMolaResting"
+            ]
+        },
+        {
+            "name": "forest-collect-retry",
+            "entry": "ForestStart",
+            "steps": [
+                "open",
+                "forest",
+                "claim",
+                "penguin",
+                "retryPenguin",
+                "care",
+                "retryCare",
+                "mola",
+                "retryMola",
                 "finish",
                 "sanctuary",
                 "home"

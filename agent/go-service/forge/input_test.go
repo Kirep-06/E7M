@@ -34,18 +34,23 @@ func TestInputPlans(t *testing.T) {
 	for name, n := range flow {
 		var risk recogtarget.Risk
 		var want string
-		switch {
-		case n.Action == "Click":
+		repeat := n.CustomAction == "RepeatUntilFoundAction" || n.CustomAction == "RepeatUntilNotFoundAction"
+		if n.Action != "Click" && !repeat {
+			continue
+		}
+		if (name == "__ForgeClaim") != (n.Action == "Click") {
+			t.Errorf("%s unexpected input route", name)
+		}
+		switch name {
+		case "__ForgeClaim", "__ForgeSell", "__ForgeFever", "__ForgeUpgrade", "__ForgeStartBattle", "__ForgeWin", "__ForgeLoss":
 			irreversible++
 			risk, want = recogtarget.RiskIrreversible, "irreversible"
-		case n.CustomAction == "RepeatUntilFoundAction" || n.CustomAction == "RepeatUntilNotFoundAction":
+		default:
 			normal++
 			risk, want = recogtarget.RiskNormal, "normal"
-			if n.Param.Risk != want {
-				t.Errorf("%s changed retry risk", name)
-			}
-		default:
-			continue
+		}
+		if repeat && n.Param.Risk != want {
+			t.Errorf("%s changed retry risk", name)
 		}
 		if op, ok := actions[name]; ok {
 			if n.Recognition != "ForgeInput" || op.risk != risk {

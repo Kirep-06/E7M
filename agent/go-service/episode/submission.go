@@ -11,19 +11,17 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// Only the currently pending request can be retried. Native Click owns dispatch
-// and max_hit, including driver failures. These observations reserve no hits.
+// Repeat owns dispatch, retries and their shared budget. The parent only
+// tracks the original result deadline and handoff to a different warning.
 type submission struct {
-	Node, Successor string
-	// A new visit can reuse the remaining native hit budget after an interruption.
-	Resumed           bool
-	Deadline, RetryAt int64
+	Node, Successor     string
+	Resumed, Dispatched bool
+	Deadline            int64
 }
 
 const (
 	startNode      = "EpisodeStart"
 	resultWindow   = 20 * time.Second
-	retryWindow    = 3 * time.Second
 	sampleInterval = 500 * time.Millisecond
 )
 
@@ -36,15 +34,9 @@ func (s submission) eligible(node string, hits uint64, now int64) bool {
 		return false
 	}
 	if s.Node == "" {
-		return node == startNode && (hits == 0 || s.Resumed && hits < 3 && now >= s.RetryAt)
+		return node == startNode && (hits == 0 || s.Resumed)
 	}
-	if s.expired(now) || s.RetryAt == 0 {
-		return false
-	}
-	if node != s.Node {
-		return node != startNode && (hits == 0 || s.Resumed && hits < 3 && now >= s.RetryAt)
-	}
-	return hits > 0 && hits < 3 && now >= s.RetryAt
+	return !s.expired(now) && s.Dispatched && node != s.Node && node != startNode && (hits == 0 || s.Resumed)
 }
 
 type submitFrame struct {
@@ -60,12 +52,10 @@ func (s submission) matches(node string, f submitFrame) bool {
 // The result observer runs after Click has returned. A network interruption
 // can delay the first observation, but cannot extend the original deadline.
 func (s *submission) observeDispatch(hits uint64, now int64) bool {
-	if hits == 0 || hits > 3 || s.expired(now) {
+	if hits == 0 || s.expired(now) {
 		return false
 	}
-	if s.RetryAt == 0 {
-		s.RetryAt = now + retryWindow.Milliseconds()
-	}
+	s.Dispatched = true
 	return true
 }
 
@@ -172,7 +162,7 @@ func (s submission) confirm(node string, first, last submitFrame, now int64) (su
 		s.Deadline = now + resultWindow.Milliseconds()
 	}
 	s.Node, s.Successor = node, ""
-	s.RetryAt = 0
+	s.Dispatched = false
 	return s, true
 }
 
@@ -203,7 +193,7 @@ func (*submission) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	if a.CustomRecognitionName == "EpisodeSubmitExpired" {
 		hits, err := ctx.GetHitCount(s.Node)
 		// 未见战果候选且期限已到时允许复核未知页，驱动报错沿用同一观察路径。
-		if valid && err == nil && hits > 0 && hits <= 3 && s.Deadline > 0 && s.expired(now) {
+		if valid && err == nil && hits > 0 && s.Deadline > 0 && s.expired(now) {
 			if failed, e := ctx.GetHitCount("__EpisodeAwaitReceipt"); e == nil && failed == 0 {
 				if e := ctx.SetAnchor("EpisodeExpiredRecovery", "__EpisodeTimeout"); e != nil {
 					log.Warn().Err(e).Msg("无法登记超时复核")
@@ -217,6 +207,18 @@ func (*submission) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 		return nil, false
 	}
 	node := a.CurrentTaskName
+	if valid && s.Node != "" && node == "__"+s.Node+"Retry" {
+		// The pending action owns its retries. Read the original ready check
+		// again, including cost and competing results, without advancing it.
+		if s.Successor != "" || s.expired(now) {
+			return nil, false
+		}
+		frame, ok := s.read(ctx, a.Img, s.Node, true)
+		if !ok || s.expired(time.Now().UnixMilli()) || task.Stopping() {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: frame.box}, true
+	}
 	hits, err := ctx.GetHitCount(node)
 	if !valid || err != nil || !s.eligible(node, hits, now) {
 		return nil, false

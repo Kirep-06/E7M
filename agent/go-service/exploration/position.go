@@ -36,8 +36,8 @@ func (p evidence) targetBoxes() []box {
 	if len(p.Refs) > 0 {
 		return p.Refs
 	}
-	if p.anchor != (box{}) {
-		return []box{p.anchor}
+	if p.Anchor != (box{}) {
+		return []box{p.Anchor}
 	}
 	return []box{p.Box}
 }
@@ -50,6 +50,16 @@ func (a evidence) sameObject(step string, b evidence) bool {
 		return false
 	}
 	switch step {
+	case "Map", "ResumeMap":
+		if a.Signature != b.Signature {
+			return false
+		}
+	case "EventRank", "BattleRank":
+		if !a.sameRankCard(step, b) {
+			return false
+		}
+		// 原始文字框仍在 Refs[0]，尺寸变化不等同于换卡。
+		a.Box = b.Box
 	case "CloseLoot", "ClosePurchase":
 		if !a.Card.same(b.Card) {
 			return false
@@ -57,7 +67,7 @@ func (a evidence) sameObject(step string, b evidence) bool {
 	case "PickDeparture":
 		return len(a.Refs) > 0 && len(a.Refs) == len(a.Choices) && a.same(b)
 	case "ChooseEvent":
-		return a.signature != "" && a.signature == b.signature && len(a.Refs) > 0 && slices.Equal(a.Refs, b.Refs) && a.same(b)
+		return a.Signature != "" && a.Signature == b.Signature && len(a.Refs) > 0 && slices.Equal(a.Refs, b.Refs) && a.same(b)
 	case "CloseFilter", "CloseLevel", "Consume":
 		return len(a.Refs) == 2 && a.same(b)
 	case "PickLoot":
@@ -69,7 +79,7 @@ func (a evidence) sameObject(step string, b evidence) bool {
 			return len(a.Refs) == 2 && a.same(b)
 		}
 	case "OpenOffer", "Fill", "PickRank":
-		if a.anchor == (box{}) || b.anchor == (box{}) {
+		if a.Anchor == (box{}) || b.Anchor == (box{}) {
 			return false
 		}
 	}
@@ -80,8 +90,13 @@ func (a evidence) sameObject(step string, b evidence) bool {
 // Keep the first observation until the final capture. Neither a sliding
 // two-frame window nor a chain of pairwise image differences is sufficient.
 func (c candidate) compare(step string, fresh evidence) (same, stable bool) {
+	r, _ := c.position(step, fresh)
+	return r.Reason != "identity" && r.Reason != "invalid_box", r.Reason == ""
+}
+
+func (c candidate) position(step string, fresh evidence) (recogtarget.Position, int) {
 	if !c.sameObject(step, fresh) || c.first != nil && !c.first.sameObject(step, fresh) {
-		return false, false
+		return recogtarget.Position{Reason: "identity"}, 0
 	}
 	a, b := c.targetBoxes(), fresh.targetBoxes()
 	risk := positionRisk(step)
@@ -89,22 +104,16 @@ func (c candidate) compare(step string, fresh evidence) (same, stable bool) {
 	if c.first != nil {
 		start = c.first.targetBoxes()
 	}
+	var result recogtarget.Position
 	for i := range a {
 		if start == nil {
-			if !recogtarget.WithinDrift(risk, a[i], b[i]) {
-				return true, false
-			}
-			continue
+			result = recogtarget.CheckPosition(risk, a[i], b[i])
+		} else {
+			result = recogtarget.CheckPosition(risk, start[i], a[i], b[i])
 		}
-		if !recogtarget.WithinDrift(risk, start[i], a[i], b[i]) {
-			return true, false
-		}
-		// Continuing motion in the same direction is not a settled observation.
-		for axis := 0; axis < 2; axis++ {
-			if (a[i][axis]-start[i][axis])*(b[i][axis]-a[i][axis]) > 0 {
-				return true, false
-			}
+		if result.Reason != "" {
+			return result, i
 		}
 	}
-	return true, true
+	return result, len(a) - 1
 }

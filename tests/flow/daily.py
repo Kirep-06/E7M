@@ -1,6 +1,7 @@
 """Frame assertions for daily tasks. Watch risky actions even on paths that skip them."""
 
 from collections import Counter
+from itertools import pairwise
 
 SUITES = (
     "Mailbox",
@@ -93,26 +94,34 @@ def check(suite, case, steps, events):
     # A button that never disappears must exhaust its own attempts and fail exactly once.
     failed = case.get("failureNode")
     if suite == "EpisodePush" and case["name"].startswith("episode-start-"):
-        errors = [i for i, step in enumerate(steps) if step.get("driverError")]
-        if events.failures.count("EpisodeStart") != len(errors):
-            raise AssertionError(f"unexpected driver failures: {events.failures}")
-        expected = [(i, node) for i, node in expected if i not in errors]
-        starts = events.nodes.count("EpisodeStart") + len(errors)
-        if events.nodes.count("__EpisodeAwaitStart") != starts:
-            raise AssertionError(f"expected one wait per start: {events.nodes}")
-        if case["name"] == "episode-start-exhausted":
+        exhausted_start = case["name"] == "episode-start-exhausted"
+        if events.failures.count("EpisodeStart") != int(exhausted_start) or events.nodes.count("__EpisodeAwaitStart") != 1:
+            raise AssertionError(f"expected one public start and one result wait: {events.nodes}, {events.failures}")
+        if exhausted_start:
+            expected = [(i, node) for i, node in expected if node != "EpisodeStart"]
             failures = [n for n in events.failures if n in watched or n in {failed, "__EpisodeSubmitExpired"}]
-            if starts != 3 or failures != [failed] or failed in events.nodes:
-                raise AssertionError(f"expected three starts and one terminal failure: {starts}, {failures}")
+            if failures != ["EpisodeStart", failed] or failed in events.nodes:
+                raise AssertionError(f"expected exhausted start and one terminal failure: {failures}")
             progressed = {"__EpisodeInCombat", "EpisodeWaitBattleResult", "EpisodeDefeatStop",
                           "EpisodeVictoryConfirmed", "EpisodeAdvanced"}.intersection(events.nodes)
             if progressed:
                 raise AssertionError(f"battle progressed after exhausted starts: {progressed}")
+    if suite == "AndroidOpenGame" and case["name"] == "start-no-response":
+        # The shared deadline expires inside Repeat while the prompt is still present.
+        if events.failures.count("__ScenePrivateRetry") != 1 or completed:
+            raise AssertionError(f"expected one timed-out retry: {events.failures}")
+        expected = [(i, node) for i, node in expected if node != "__ScenePrivateRetry"]
+    if suite in ("WorldBoss", "ArtenaForge") and "failedAction" in case:
+        action = case["failedAction"]
+        if events.failures.count(action) != 1 or [n for _, n in expected].count(action) != 1 or action in completed:
+            raise AssertionError(f"expected one failed {action}: {events.failures}")
+        expected = [(i, n) for i, n in expected if n != action]
     exhausted = (suite == "ShopEnergy" and failed in {
         "__ShopEnergyFree",
         "__ShopEnergyBuyFriendship",
         "__ShopEnergyBuyMax",
     }) or (suite == "EpisodePush" and failed in {"EpisodeSkipStory", "EpisodeConfirmMvp"})
+    exhausted = exhausted or (suite == "DimensionalExploration" and failed == "__ExploreStart")
     if case.get("result") == "failure" and exhausted:
         failures = [n for n in events.failures if n in watched]
         if failures != [failed] or not expected or expected[-1][1] != failed or failed in completed:
@@ -125,6 +134,11 @@ def check(suite, case, steps, events):
             raise AssertionError(f"expected one unfinished {running}: {completed}")
         expected = [(i, n) for i, n in expected if n != running]
     if suite == "Mailbox":
+        # A network retry between two back arrows has no one-second post-delay.
+        exits = [at for index, at in events.device.boundaries
+                 if "__ScenePrivateAnyExit" in steps[index].get("actions", [])]
+        if any(b - a < 1 for a, b in pairwise(exits)):
+            raise AssertionError("missing post-delay between back arrows")
         if completed != [name for _, name in expected]:
             raise AssertionError(f"incomplete or out-of-order mailbox actions: {completed}")
         return

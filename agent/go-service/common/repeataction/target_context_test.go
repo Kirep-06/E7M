@@ -63,6 +63,24 @@ func TestVerifyTargetContext(t *testing.T) {
 		}
 		return &maa.CustomRecognitionResult{Box: maa.Rect{100 + int(n%2), 100, 20, 30}}, true
 	})))
+	check(res.RegisterCustomAction("InnerProbe", maa.CustomActionFunc(func(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+		original, ok := InnerArg(ctx, arg)
+		if !ok || original.CurrentTaskName != "Button" || original.CustomActionParam != `{"index":7}` || original.RecognitionDetail.Name != "Button" || len(original.RecognitionDetail.CombinedResult) != 1 {
+			t.Errorf("inner contract: %+v original=%v", arg, original)
+			return false
+		}
+		wrong := *arg
+		wrong.TaskID++
+		if _, ok := InnerArg(ctx, &wrong); ok {
+			t.Error("accepted foreign task")
+		}
+		wrong = *arg
+		wrong.Box[0]++
+		if _, ok := InnerArg(ctx, &wrong); ok {
+			t.Error("accepted stale box")
+		}
+		return ctx.OverridePipeline(map[string]any{"Button": map[string]any{"attach": map[string]any{"inner": true}}}) == nil
+	})))
 	check(res.RegisterCustomAction("Probe", maa.CustomActionFunc(func(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		if arg.CurrentTaskName == "Inner" || arg.CurrentTaskName == "Parent" {
 			name := "Child"
@@ -82,6 +100,24 @@ func TestVerifyTargetContext(t *testing.T) {
 			return false
 		}
 		t.Logf("task=%d outer=%d inner=%d box=%v", arg.TaskID, arg.RecognitionDetail.ID, d.ID, d.Box)
+		action, ok := buildActionNode("", "InnerProbe", []byte(`{"index":7}`))
+		if !ok {
+			return false
+		}
+		action, ok = innerAction(ctx, arg, action, "Button", d.ID)
+		if !ok {
+			return false
+		}
+		result, err := runInput(ctx, d.Box, action)
+		if err != nil || result == nil || !result.Success {
+			t.Errorf("nested call: %v %v", err, result)
+			return false
+		}
+		node, err := ctx.GetNode("Button")
+		if err != nil {
+			return false
+		}
+		t.Logf("inner override in parent: %v", node.Attach)
 		actions.Add(1)
 		return true
 	})))

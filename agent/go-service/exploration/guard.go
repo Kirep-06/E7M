@@ -5,8 +5,12 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"e7m/agent/go-service/common/repeataction"
+	"e7m/agent/go-service/pkg/recogtarget"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
@@ -22,9 +26,10 @@ type settings struct {
 	Knight, Warrior, SoulWeaver, Thief                 string
 	KnightRank, WarriorRank, SoulWeaverRank, ThiefRank int
 	Fallback, Shop                                     bool
-	Journal                                            string
+	Started                                            bool
 }
 type journal struct {
+	Request                             *request `json:",omitempty"`
 	Clears                              int
 	Defeat, Settled, Success            bool
 	Party                               [4]string
@@ -46,15 +51,14 @@ type journal struct {
 	Steps                               int
 	Close                               lootClose
 	Supply                              supply
-	Payment, Cancel                     investmentPayment
-	CancelTarget                        *evidence
+	Payment, Cancel                     bool
 }
 
 // Evidence is compared across all captures. Select only after the entire
 // candidate set has been revalidated. A missed action never rewinds the graph.
 type evidence struct {
-	signature string // compared during recognition, including the post-draw capture
-	anchor    box    // raw detected control when Box is a derived tap area
+	Signature string // compared during recognition, including the post-draw capture
+	Anchor    box    // raw detected control when Box is a derived tap area
 	Refs      []box  // independent landmarks for fixed actions
 	Box       box
 	Kind      string
@@ -90,8 +94,24 @@ func load(ctx *maa.Context) (settings, journal, bool) {
 		err = json.Unmarshal([]byte(raw), &n)
 	}
 	c := n.Attach
-	if err == nil && c.Journal != "" {
-		err = json.Unmarshal([]byte(c.Journal), &s)
+	if err == nil {
+		// RunAction works on a copied pipeline. Root anchors, unlike attach
+		// overrides, are shared with the caller and its network recovery.
+		var value string
+		value, err = ctx.GetAnchor(journalKey)
+		if err == nil && value == root {
+			// Only the first entry may initialize the journal. A repeated
+			// root must never replace an outstanding request with an empty one.
+			if hits, e := ctx.GetHitCount(root); e != nil || hits != 1 {
+				return c, s, false
+			}
+		} else if err == nil {
+			c.Started = true
+			err = json.Unmarshal([]byte(value), &s)
+		} else if hits, e := ctx.GetHitCount(root); e == nil && hits == 0 {
+			// Standalone screenshot recognition never enters the task.
+			err = nil
+		}
 	}
 	if err != nil || c.Target < 1 || s.Slot < 0 || s.Slot > 3 {
 		log.Error().Err(err).Msg("次元探查配置或回执无效")
@@ -105,7 +125,7 @@ func load(ctx *maa.Context) (settings, journal, bool) {
 func save(ctx *maa.Context, s journal) bool {
 	data, err := json.Marshal(s)
 	if err == nil {
-		err = ctx.OverridePipeline(map[string]any{root: map[string]any{"attach": map[string]any{"Journal": string(data)}}})
+		err = ctx.SetAnchor(journalKey, string(data))
 	}
 	if err != nil {
 		log.Error().Err(err).Msg("无法记录次元探查回执")
@@ -116,7 +136,10 @@ func save(ctx *maa.Context, s journal) bool {
 
 // Next is tentative. Only the action can commit it after issuing the input.
 type candidate struct {
+	InputIdentity string `json:",omitempty"`
+	Retry         bool   `json:",omitempty"`
 	evidence
+	taskID    int64
 	first     *evidence
 	EventPick int         `json:",omitempty"` // one-based, only after the final capture
 	Next      *journal    `json:",omitempty"`
@@ -124,19 +147,8 @@ type candidate struct {
 }
 
 func capture(ctx *maa.Context, task *maa.Tasker) *frame {
-	if task == nil || task.Stopping() {
-		return nil
-	}
-	ctrl := task.GetController()
-	if ctrl == nil {
-		return nil
-	}
-	job, err := ctrl.PostScreencap()
-	if err != nil || job == nil || !job.Wait().Success() || task.Stopping() {
-		return nil
-	}
-	img, err := ctrl.CacheImage()
-	if err != nil || img == nil || img.Bounds().Dx() != 1280 || img.Bounds().Dy() != 720 {
+	img := recogtarget.FreshImage(task)
+	if img == nil || img.Bounds().Dx() != 1280 || img.Bounds().Dy() != 720 {
 		return nil
 	}
 	return &frame{ctx: ctx, img: img}
@@ -182,25 +194,45 @@ func (c *candidate) cancelOnTransition(step string, fresh evidence, next journal
 }
 
 func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
-	if arg == nil || arg.Img == nil || arg.Img.Bounds().Dx() != 1280 || arg.Img.Bounds().Dy() != 720 || t.blocked(arg.TaskID) {
+	if arg == nil {
+		return nil, false
+	}
+	step := strings.TrimPrefix(arg.CurrentTaskName, prefix)
+	if arg.Img == nil || arg.Img.Bounds().Dx() != 1280 || arg.Img.Bounds().Dy() != 720 {
+		if step == "Pending" {
+			return unknownInput()
+		}
+		return nil, false
+	}
+	// Pending uses a fresh Repeat capture, independent of the parent candidate list.
+	if step != "Pending" && !t.available(arg.TaskID) {
 		return nil, false
 	}
 	cfg, s, ok := load(ctx)
 	if !ok {
+		if step == "Pending" {
+			return unknownInput()
+		}
 		return nil, false
 	}
 	f := frame{ctx: ctx, img: arg.Img}
-	step := strings.TrimPrefix(arg.CurrentTaskName, prefix)
+	if step == "Pending" {
+		return t.pending(arg.TaskID, &f, cfg, s)
+	}
+	step, selected := selectedStep(step)
 	if step == "ResumeLoot" {
 		if t.recoveryMatch(arg.TaskID) {
 			return &maa.CustomRecognitionResult{Box: point(640, 360), Detail: `{"Kind":"recover"}`}, true
+		}
+		if t.awaitingCard(arg.TaskID, s) {
+			return &maa.CustomRecognitionResult{Box: point(640, 360), Detail: `{"Kind":"await"}`}, true
 		}
 		return nil, false
 	}
 	changes := t.changes(arg.TaskID)
 	due := s.Close.expired(time.Now().UnixMilli()) || changes.exhausted() && !s.Close.OnlyResult
 	if step == "ObserveLoot" {
-		if due || s.Close.OnlyResult && s.Close.Attempts == 0 {
+		if due || s.Close.OnlyResult && !s.Close.Requested {
 			return &maa.CustomRecognitionResult{Box: point(640, 360), Detail: `{"Kind":"observe"}`}, true
 		}
 		return nil, false
@@ -208,13 +240,17 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 	if due && step != "Stalled" || step == "CloseLoot" && (changes.different || s.Close.OnlyResult) {
 		return nil, false
 	}
-	closing := s.Close.Attempts > 0
+	closing := s.Close.Requested
+	started := time.Now()
 	first := s
 	p := candidate{evidence: f.evaluate(step, cfg, &first)}
+	if (step == "PickRank" || step == "PickLoot") && selected != (p.Kind == "observe") {
+		return nil, false
+	}
 	if step == "CloseLoot" && closing && !f.invalid && f.has("InBusinessInputClear") && !t.observeCard(arg.TaskID, p.evidence) {
 		return nil, false
 	}
-	if f.invalid || p.Kind == "unready" && s.Close.Attempts == 0 {
+	if f.invalid || p.Kind == "unready" && !s.Close.Requested {
 		t.invalidate(arg.TaskID, arg.CurrentTaskName)
 	}
 	if f.invalid || p.Box == (box{}) || !f.has("InBusinessInputClear") {
@@ -251,18 +287,19 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 				return nil, false // Keep legal successors in the original list available.
 			}
 		}
-		checks := 1
+		checks := 2
+		if step == "EventRank" || step == "BattleRank" {
+			checks = 1
+		}
 		searching := s.searching(step)
-		if searching {
-			checks = 2
-		} else if eventRound > 0 || step == "CloseLoot" || step == "Buy" || step == "CancelPurchase" || s.Close.OnlyResult || supplyMenuStep(step) {
+		if !searching && (eventRound > 0 || step == "CloseLoot" || step == "Buy" || step == "CancelPurchase" || s.Close.OnlyResult || supplyMenuStep(step)) {
 			// EAB _guarded_tap and _dismiss_popup both require two observations
 			// one poll apart, plus another capture immediately before input.
 			if task == nil || !waitLoot(500*time.Millisecond, task.Stopping) {
 				return nil, false
 			}
-			checks++
 		}
+		reads := f.reads
 		var pick eventDraw
 		for i := range checks {
 			// EAB counts three consecutive missing observations, including
@@ -273,6 +310,11 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 			}
 			fresh := capture(ctx, task)
 			if fresh == nil {
+				reason := "capture_failed"
+				if task == nil || task.Stopping() {
+					reason = "stopping"
+				}
+				t.reject(arg.TaskID, step, p, evidence{}, reason, false, reads, i+1, started)
 				p.Next = nil
 				break
 			}
@@ -283,12 +325,29 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 			if step == "CloseLoot" && closing && valid && clear && !t.observeCard(arg.TaskID, now) {
 				now.Box = box{}
 			}
-			if p.cancelOnTransition(step, now, next, valid, clear) {
+			reads.total += fresh.reads.total
+			reads.ocr += fresh.reads.ocr
+			reads.templates += fresh.reads.templates
+			cancel := p.cancelOnTransition(step, now, next, valid, clear)
+			if cancel || p.Next == nil {
+				reason := ""
+				switch {
+				case task.Stopping():
+					reason = "stopping"
+				case !valid:
+					reason = "invalid_recognition"
+				case !clear:
+					reason = "blocked"
+				case now.Box == (box{}) || now.Kind == "observe":
+					reason = "missing_or_transition"
+				}
+				t.reject(arg.TaskID, step, p, now, reason, cancel, reads, i+2, started)
+			}
+			if cancel {
 				if step == "CloseLoot" && clear && (i == 1 || now.Kind == "otherCard") && !s.Close.expired(time.Now().UnixMilli()) {
 					t.changed(arg.TaskID, closing && p.Kind != "nextCard", now.Kind == "otherCard", i == 1)
 				}
 				t.invalidate(arg.TaskID, arg.CurrentTaskName)
-				log.Info().Str("step", step).Msg("复拍目标消失或遮挡，取消旧候选，等待原列表重新识别")
 				if eventRound > 0 && eventRound < maxEventRounds {
 					// Wait before the next outer screenshot, never on a reused frame.
 					waitLoot(time.Second, task.Stopping)
@@ -314,6 +373,18 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 	if s.Close.Round > 0 && p.Next != nil {
 		p.Origin = t.origin(arg.TaskID, arg.CurrentTaskName, s.Close, checked)
 	}
+	if p.Next != nil {
+		if step == "PickDeparture" && (len(p.Choices) == 0 || !p.selectChoice(step, rand.IntN(len(p.Choices)))) {
+			return nil, false
+		}
+		t.finishRecheck(arg.TaskID, step, "verified")
+		p.InputIdentity = s.identity(step, p.evidence)
+		p.Next.Request = nil
+	}
+	return p.result()
+}
+
+func (p candidate) result() (*maa.CustomRecognitionResult, bool) {
 	data, err := json.Marshal(p)
 	if err != nil {
 		return nil, false
@@ -322,12 +393,22 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 }
 
 func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
-	if arg == nil || arg.RecognitionDetail == nil || arg.RecognitionDetail.Results == nil || arg.RecognitionDetail.Results.Best == nil {
+	if arg == nil {
+		return false
+	}
+	if !strings.HasPrefix(arg.CurrentTaskName, prefix) {
+		original, ok := repeataction.InnerArg(ctx, arg)
+		if !ok || !strings.HasPrefix(original.CurrentTaskName, prefix) {
+			return false
+		}
+		arg = original
+	}
+	if arg.RecognitionDetail == nil || arg.RecognitionDetail.Results == nil || arg.RecognitionDetail.Results.Best == nil {
 		return false
 	}
 	old, ok := arg.RecognitionDetail.Results.Best.AsCustom()
 	var seen candidate
-	if !ok || json.Unmarshal([]byte(old.Detail), &seen) != nil {
+	if !ok || old == nil || json.Unmarshal([]byte(old.Detail), &seen) != nil {
 		return false
 	}
 	cfg, s, ok := load(ctx)
@@ -338,16 +419,32 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	if task == nil || task.Stopping() {
 		return false
 	}
-	step := strings.TrimPrefix(arg.CurrentTaskName, prefix)
+	step, _ := selectedStep(strings.TrimPrefix(arg.CurrentTaskName, prefix))
+	seen.taskID = arg.TaskID
+	if seen.Retry {
+		if !s.accepts(step, seen) || arg.Box != seen.Box || task.Stopping() {
+			return false
+		}
+		seen.Next = &s
+		ok := seen.input(ctx, task, step, cfg.Target, false, nil)
+		if ok && step == "CloseLoot" && seen.Next.Close.Delivered {
+			v.target.checkGap(ctx, task, arg.TaskID, cfg, seen.Next)
+		}
+		return ok
+	}
 	if step == "Buy" && (seen.Next == nil || seen.Next.Payment != s.Payment ||
 		s.Route != "Shop" || !cfg.Shop || s.Price != 50 || seen.Value != s.Price ||
 		s.Offer < s.Price || seen.Next.Offer != s.Offer || seen.Kind != "Investment") {
 		return false
 	}
 	if step == "ResumeSupply" {
-		return cfg.Journal == "" && s.resumeSupply(seen) && !task.Stopping() && save(ctx, s)
+		return !cfg.Started && s.resumeSupply(seen) && !task.Stopping() && save(ctx, s)
 	}
 	if step == "ResumeLoot" {
+		if seen.Kind == "await" {
+			n, err := ctx.GetNode(prefix + "CloseLoot")
+			return err == nil && n != nil && lootHandlers(n.OnError) && !task.Stopping() && restoreList(ctx, n.Next)
+		}
 		return seen.Kind == "recover" && v.target.resume(ctx, arg.TaskID, s.Close, time.Now().UnixMilli()) && !task.Stopping()
 	}
 	changes := v.target.changes(arg.TaskID)
@@ -365,6 +462,15 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 			// A map selection replaces the journal. Keep the live deadline and
 			// count until the successor is actually issued.
 			seen.Next.Close = s.Close
+			if seen.Box != arg.Box || seen.InputIdentity == "" || seen.InputIdentity != s.identity(step, seen.evidence) {
+				return false
+			}
+			serial, err := strconv.ParseUint(seen.InputIdentity, 10, 64)
+			if err != nil {
+				return false
+			}
+			s.Request = nil
+			seen.Next.Request = &request{Serial: serial, Step: step, Before: s, Target: seen.evidence, EventPick: seen.EventPick}
 		}
 		ok := seen.input(ctx, task, step, cfg.Target, changes.gone, func(now int64) {
 			if !task.Stopping() && seen.Origin.crossed(arg.TaskID, arg.CurrentTaskName, s.Close, now) {
@@ -376,15 +482,8 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		if ok && (step != "CloseLoot" || seen.Kind == "nextCard") {
 			v.target.progress(arg.TaskID)
 		}
-		if ok && step == "CloseLoot" && seen.Next.Close.RetryAt > 0 {
-			// A short gap between cards may end during post_wait_freezes.
-			// This capture is read-only, and never replaces the regular guards.
-			if f := capture(ctx, task); f != nil && f.has("InBusinessInputClear") {
-				p := f.reward(step, cfg, seen.Next)
-				if !f.invalid && !task.Stopping() {
-					v.target.observeCard(arg.TaskID, p)
-				}
-			}
+		if ok && step == "CloseLoot" && seen.Next.Close.Delivered {
+			v.target.checkGap(ctx, task, arg.TaskID, cfg, seen.Next)
 		}
 		return ok
 	}
@@ -415,6 +514,17 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	return true
 }
 
+// A short gap between cards may end during post_wait_freezes.
+func (t *target) checkGap(ctx *maa.Context, task *maa.Tasker, id int64, cfg settings, s *journal) {
+	if f := capture(ctx, task); f != nil && f.has("InBusinessInputClear") {
+		current := *s
+		p := f.reward("CloseLoot", cfg, &current)
+		if !f.invalid && !task.Stopping() {
+			t.observeCard(id, p)
+		}
+	}
+}
+
 func (p *candidate) selectChoice(step string, i int) bool {
 	if i < 0 || i >= len(p.Choices) {
 		return false
@@ -435,32 +545,29 @@ func (p *candidate) selectChoice(step string, i int) bool {
 
 func (p candidate) input(ctx *maa.Context, task *maa.Tasker, step string, target int, gone bool, onExpired func(int64)) bool {
 	if p.Next == nil || p.Box == (box{}) {
-		log.Warn().Str("step", step).Msg("复拍失败、目标冲突或任务停止，禁止输入")
+		log.Warn().Str("step", step).Bool("called", false).Msg("缺少有效复拍结果，禁止输入")
 		return false
 	}
 	s := p.Next
 	if step == "ChooseEvent" && !p.eventReady(time.Now().Unix()) {
 		return false
 	}
-	if step == "PickDeparture" {
-		if len(p.Choices) == 0 || !p.selectChoice(step, rand.IntN(len(p.Choices))) {
-			return false
-		}
-	}
 	action := "Tap"
 	if step == "ScrollForward" || step == "ScrollBack" {
 		action = step + "List"
 	}
-	log.Info().Str("step", step).Str("route", s.Route).Int("clears", s.Clears).Int("target", target).Interface("box", p.Box).Str("kind", p.Kind).Int("value", p.Value).Msg("次元探查复核通过")
+
 	if task.Stopping() {
 		return false
 	}
 	now := time.Now().UnixMilli()
 	if s.Close.expired(now) {
-		onExpired(now)
+		if onExpired != nil {
+			onExpired(now)
+		}
 		return false
 	}
-	if step == "CloseLoot" {
+	if !p.Retry && step == "CloseLoot" {
 		if p.Kind == "nextCard" {
 			if !s.Close.beginCard(p.Card, now, gone) {
 				return false
@@ -469,24 +576,38 @@ func (p candidate) input(ctx *maa.Context, task *maa.Tasker, step string, target
 			return false
 		}
 	}
-	if step == "CancelPurchase" && !s.Cancel.ready(now) || step == "Buy" && !s.Payment.ready(now) {
+	if task.Stopping() {
+		return false
+	}
+	started := time.Now()
+	if (step == "EventRank" || step == "BattleRank" || step == "BattleLoot") && s.eventExpired(started.Unix()) {
+		log.Warn().Int64("task_id", p.taskID).Str("step", step).Bool("called", false).Msg("复拍跨过事件时限，停止输入")
 		return false
 	}
 	d, err := ctx.RunAction(prefix+action, p.Box, "")
-	if step == "Buy" {
-		s.Payment.issued(time.Now().UnixMilli(), err == nil && d != nil && d.Success)
-	} else if step == "CancelPurchase" {
-		if s.CancelTarget == nil {
-			s.CancelTarget = &p.evidence
+	completed := time.Now()
+	delivered := err == nil && d != nil && d.Success
+	log.Info().Int64("task_id", p.taskID).Str("step", step).Str("route", s.Route).Int("clears", s.Clears).Int("target", target).
+		Interface("box", p.Box).Str("kind", p.Kind).Int("value", p.Value).Bool("called", true).
+		Bool("driver_ok", delivered).Int64("action_ms", completed.Sub(started).Milliseconds()).Msg("次元探查已调用动作，业务结果由后继画面确认")
+	s.recordDelivery(step, delivered)
+	if p.Retry {
+		// The original proposal is already committed. In particular, another
+		// attempt must never advance the slot, event or credit a second run.
+		if step == "CloseLoot" {
+			s.Close.Delivered = delivered
 		}
-		s.Cancel.issued(time.Now().UnixMilli(), err == nil && d != nil && d.Success)
+		return afterInput(step, s.Pending, d, err) && (!s.Request.OnlyResult || save(ctx, *s))
 	}
-	if step == "SupplyLoot" && err == nil && d != nil && d.Success {
-		s.Supply.RetryAt = time.Now().UnixMilli() + 3000
+	switch step {
+	case "Buy":
+		s.Payment = true
+	case "CancelPurchase":
+		s.Cancel = true
 	}
 	if step == "CloseLoot" {
-		s.Close.receipt(time.Now().UnixMilli(), err == nil && d != nil && d.Success)
-		log.Info().Int("card", len(s.Close.Previous)+1).Int("attempts", s.Close.Attempts).Int64("deadline", s.Close.Deadline).Msg("次元探查已请求关闭奖励卡")
+		s.Close.receipt(completed.UnixMilli(), delivered)
+		log.Info().Int("card", len(s.Close.Previous)+1).Int64("deadline", s.Close.Deadline).Msg("次元探查已请求关闭奖励卡")
 	} else {
 		s.Close = lootClose{}
 	}
@@ -521,12 +642,12 @@ func afterInput(step string, pending bool, d *maa.ActionDetail, err error) bool 
 
 func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 	if k == "ResumeSupply" {
-		if c.Journal != "" {
+		if c.Started {
 			return evidence{}
 		}
 		return f.resumeSupply()
 	}
-	if s.Close.OnlyResult && s.Close.Attempts == 0 {
+	if s.Close.OnlyResult && !s.Close.Requested {
 		switch k {
 		case "Fill", "Consume", "ExecuteDeparture", "ConfirmDeparture", "Discard", "CancelWarning", "SupplyLoot":
 			return evidence{}
@@ -535,7 +656,7 @@ func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 	if s.Close.Round > 0 && k != "CloseLoot" && k != "Stalled" && k != "SupplyPopup" && f.has("EventLootClose") {
 		return evidence{} // Never act on the page behind a pending card.
 	}
-	if s.Route == "Supply" && (s.Supply.Opens > 0 || s.Supply.leaving()) {
+	if s.Route == "Supply" && (s.Supply.Opened || s.Supply.leaving()) {
 		// The shared reward nodes also have battle and event successors.
 		// A supply claim must never authorize one of those inputs.
 		switch k {
@@ -560,7 +681,7 @@ func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 			}
 		}
 	}
-	if s.EventStart > 0 && (time.Now().Unix()-s.EventStart >= 1200 || s.Steps >= 100) && k != "Map" {
+	if s.eventExpired(time.Now().Unix()) && k != "Map" {
 		return evidence{}
 	}
 	if k == "Map" || k == "ResumeMap" {
@@ -584,4 +705,8 @@ func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 	default:
 		return f.reward(k, c, s)
 	}
+}
+
+func (s *journal) eventExpired(now int64) bool {
+	return s.EventStart > 0 && (now-s.EventStart >= 1200 || s.Steps >= 100)
 }

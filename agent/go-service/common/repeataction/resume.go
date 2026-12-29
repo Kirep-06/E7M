@@ -13,6 +13,7 @@ import (
 // pendingRetry 只允许恢复本次操作的原观察窗口，不把父级重入当作新首击。
 // 摘要只防来源或文字换项，不替代业务自身的页面、目标与回执判断。
 type pendingRetry struct {
+	Identity     string `json:"Identity,omitempty"`
 	Source       retryIdentity
 	Until        int64
 	BlockedUntil int64 `json:"BlockedUntil,omitempty"`
@@ -94,7 +95,7 @@ func retrySource(first *maa.RecognitionDetail, source string, read func(*maa.Rec
 }
 
 // 完整恢复后重新观察当前页面，沿用原来的已发次数。普通回跳仍用原期限。
-func (p inputPolicy) observeReentry(ctx inputContext, u *inputUsage, source retryIdentity, window time.Duration) bool {
+func (p inputPolicy) observeReentry(ctx inputContext, u *inputUsage, identity string, source retryIdentity, window time.Duration) bool {
 	if p.Resume == "" {
 		return true
 	}
@@ -106,11 +107,15 @@ func (p inputPolicy) observeReentry(ctx inputContext, u *inputUsage, source retr
 		return true
 	}
 	u.ResumeHits = hits
-	if u.Sent[""] == 0 {
+	// 重新寻关启动新的战前阶段，战前已用输入次数仍保留。
+	if p.Resume == "EpisodeSeek" {
+		delete(u.Deadlines, identity)
+	}
+	if u.Sent[identity] == 0 {
 		return true // 首击预留时一并保存。
 	}
-	if u.Pending == nil {
-		u.Pending = &pendingRetry{}
+	if u.Pending == nil || u.Pending.Identity != identity {
+		u.Pending = &pendingRetry{Identity: identity}
 	}
 	u.Pending.Source = source
 	u.Pending.Until = time.Now().Add(window).UnixNano()
@@ -137,6 +142,18 @@ func (u *inputUsage) remaining(source retryIdentity, window time.Duration) time.
 		return time.Time{}
 	}
 	return now.Add(remaining)
+}
+
+// 网络提示到末拍才消失也要保存原来源，以便分辨同一提示重现和换提示。
+func (u *inputUsage) rememberWindow(ctx inputContext, identity string, source retryIdentity, until, blockedUntil time.Time, network bool) bool {
+	if !network && !time.Now().Before(until) {
+		return true
+	}
+	u.Pending = &pendingRetry{Identity: identity, Source: source, Until: until.UnixNano()}
+	if !blockedUntil.IsZero() {
+		u.Pending.BlockedUntil = blockedUntil.UnixNano()
+	}
+	return u.save(ctx)
 }
 
 func (u *inputUsage) closeWindow(ctx inputContext) bool {
@@ -174,4 +191,20 @@ func resumeObservation(deadline time.Time, window time.Duration, stopping func()
 		return unknown
 	}
 	return state
+}
+
+// 末位箭头切到专用返回或再次遇到网络提示时，保留已用次数。
+// 只有缺少可用观察窗口时才重新取证，外层期限仍约束每一击。
+func (u *inputUsage) resumeControl(ctx inputContext, name, identity string, source retryIdentity, window time.Duration, limit int, network bool) bool {
+	layer := exitLayer(name)
+	u.enterLayer(layer)
+	if layer == "" && !network || u.Sent[identity] == 0 || u.Sent[identity] >= limit || !u.remaining(source, window).IsZero() {
+		return true
+	}
+	// 同一业务阶段的普通重试和版本重试不是同一按钮。不得覆盖原来源续点。
+	if network && (u.Pending == nil || u.Pending.Source != source) {
+		return false
+	}
+	u.Pending = &pendingRetry{Identity: identity, Source: source, Until: time.Now().Add(window).UnixNano()}
+	return u.save(ctx)
 }

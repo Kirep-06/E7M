@@ -71,7 +71,7 @@ type eventDraw int
 
 func (d *eventDraw) check(p *candidate, draw func(int) int) bool {
 	if p.Next == nil || p.first == nil || len(p.Choices) == 0 || p.EventPick != 0 ||
-		p.signature == "" || p.signature != p.Next.Event.Signature {
+		p.Signature == "" || p.Signature != p.Next.Event.Signature {
 		return false
 	}
 	if *d == 0 {

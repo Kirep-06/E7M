@@ -1,6 +1,7 @@
 package repeataction
 
 import (
+	"encoding/json"
 	"image"
 	"time"
 
@@ -36,6 +37,9 @@ func (*verifyTarget) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 		return nil, false
 	}
 	var firstBox maa.Rect
+	var layer string
+	var observed bool
+	var body pageBody
 	read := func(img image.Image) (*maa.RecognitionDetail, maa.Rect, bool) {
 		d, err := ctx.RunRecognition(b.Source, img)
 		if err != nil || d == nil || !d.Hit || d.Name != b.Source || d.ID <= 0 {
@@ -44,6 +48,32 @@ func (*verifyTarget) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 		selected, err := recogtarget.SelectDetail(ctx, b.Source, d)
 		if err != nil || selected == nil || selected.Box != d.Box {
 			return nil, maa.Rect{}, false
+		}
+		if arg.CurrentTaskName == anyExit {
+			// 页标仅辅助确认换层，缺失时仍按本轮有效箭头处理。
+			page, err := ctx.RunRecognition("__ScenePrivateExitPage", img)
+			current := ""
+			if err == nil && page != nil && page.Hit && len(page.CombinedResult) > 0 {
+				if last := page.CombinedResult[len(page.CombinedResult)-1]; last != nil && last.Box == page.Box {
+					current = last.Name
+				}
+			}
+			if observed && layer != current {
+				if layer != "" && current != "" {
+					return nil, maa.Rect{}, false
+				}
+				current = ""
+			}
+			next := sampleBody(img)
+			if observed && !body.stable(next) {
+				// 主体缺少稳定证据时，不据此打开新额度。
+				if body.changed(next) {
+					return nil, maa.Rect{}, false
+				}
+				next = nil
+			}
+			body = next
+			layer, observed = current, true
 		}
 		firstBox = d.Box
 		return d, d.Box, true
@@ -80,5 +110,20 @@ func (*verifyTarget) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 	if !ok {
 		return nil, false
 	}
-	return recogtarget.Wrap(arg, d)
+	result, ok := recogtarget.Wrap(arg, d)
+	if !ok || arg.CurrentTaskName != anyExit {
+		return result, ok
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(result.Detail), &fields) != nil {
+		return nil, false
+	}
+	fields["Layer"], _ = json.Marshal(layer)
+	fields["Body"], _ = json.Marshal(body)
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		return nil, false
+	}
+	result.Detail = string(raw)
+	return result, true
 }

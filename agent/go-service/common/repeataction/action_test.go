@@ -161,3 +161,34 @@ func TestFastNavigationPollKeepsRetryDeadline(t *testing.T) {
 		}
 	})
 }
+
+func TestBattleReadOnlyHandoff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		deadline := time.Now().Add(30 * time.Second)
+		for _, name := range []string{"__ExploreBeginBattle", "__ExploreAuto", "__ExploreSkipStory", "__ExploreConfirmStory"} {
+			if exploreRemaining(name, deadline, 30000, false) != 90000 || exploreRemaining(name, deadline, 30000, true) != 0 {
+				t.Fatal(name)
+			}
+		}
+		time.Sleep(28*time.Second + 500*time.Millisecond)
+		calls := 0
+		state := observeWindow(deadline, 3*time.Second, 500*time.Millisecond, unknown, func() bool { return !time.Now().Before(deadline) }, func() observation {
+			calls++
+			if calls == 1 {
+				return interrupted
+			}
+			time.Sleep(1500 * time.Millisecond)
+			return unknown
+		})
+		if state != unknown || calls != 2 {
+			t.Fatal("capture crossed input deadline", state, calls)
+		}
+		if exploreRemaining("__ExploreAuto", deadline, 30000, true) != 59000 || exploreRemaining("__ExploreCloseLoot", deadline, 30000, true) != 0 || exploreRemaining("__ExploreBuy", deadline, 30000, true) > 0 {
+			t.Fatal("late transition")
+		}
+		time.Sleep(59 * time.Second)
+		if exploreRemaining("__ExploreAuto", deadline, 30000, true) > 0 {
+			t.Fatal("renewed battle deadline")
+		}
+	})
+}

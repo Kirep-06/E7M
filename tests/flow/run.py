@@ -78,7 +78,7 @@ class Events(ContextEventSink):
 
     def on_raw_notification(self, context, msg, details):
         # The typed NodeActionDetail omits the actual action and its parameters.
-        if msg.startswith("Node.Action.") and details.get("name") == "EpisodeVideoHold":
+        if self.suite == "EpisodePush" and msg.startswith("Node.Action.") and details.get("name") in ("", "__RepeatUntilActionInner"):
             self.press_events.append((msg, details))
 
     def on_node_action(self, context, noti_type, detail):
@@ -208,7 +208,7 @@ def engine(device, events, directory, suite):
             require(daily.CPP[suite] in cpp.custom_recognition_list, f"missing {suite} recognition")
         require({"SubTask", "ClearHitCount"} <= set(client.custom_action_list), "missing Go actions")
         recognition = {
-            "SecretShop": {"SecretShopStableTop", "SecretShopRememberRows", "SecretShopStableBottom"},
+            "SecretShop": {"SecretShopStableTop", "SecretShopRememberRows", "SecretShopStableBottom", "SecretShopOfferRow"},
             "Arena": {"ArenaRememberOpponents", "ArenaNewOpponents"},
         }.get(suite, set())
         require(recognition <= set(client.custom_recognition_list), f"missing {suite} recognition")
@@ -219,7 +219,9 @@ def engine(device, events, directory, suite):
         try:
             yield tasker
         except Exception:
-            print(f"inputs={device.inputs} nodes={events.nodes} failures={events.failures}", file=sys.stderr)
+            print(f"captures by step={device.captures}", file=sys.stderr)
+            print(f"failures={events.failures} recent_nodes={events.nodes[-6:]}", file=sys.stderr)
+            print(f"inputs={device.inputs} nodes={events.nodes}", file=sys.stderr)
             raise
     require(not device.error, device.error)
 
@@ -324,7 +326,7 @@ def check_arena(events, steps, result, case):
     if "failedAction" in case:
         failed = case["failedAction"]
         require(events.failures.count(failed) == 1, f"expected exhausted {failed}")
-        completed.remove(failed)
+        require(completed.pop() == failed, "wrong final failed arena action")
     actual = [n for n in events.nodes if n in watched]
     require(actual == completed, f"completed arena actions: {actual} != {completed}")
     wins = losses = 0
@@ -346,27 +348,24 @@ def check_arena(events, steps, result, case):
     require(events.nodes.count("__ArenaFinish") == int(result == "success"), "wrong arena finish count")
 
 
-def check_long_press(events, step):
-    messages = [msg for msg, _ in events.press_events]
-    require(messages == ["Node.Action.Starting", "Node.Action.Succeeded"], f"unexpected long press events: {messages}")
-    (_, start), (_, end) = events.press_events
-    action = end["action_details"]
-    params = action["detail"]
-    expected = step["longPress"]
-    require(start["action_id"] == end["action_id"] == action["action_id"] > 0, "wrong long press action ID")
-    require(
-        action["action"] == "LongPress" and action["success"] is True and step["actions"] == [action["name"]],
-        f"wrong long press action: {action}",
-    )
-    require(
-        params["point"] == expected["point"] and params["duration"] == expected["duration"],
-        f"wrong long press parameters: {params}",
-    )
-    downs = [event for event in events.device.inputs if event[0] == "touch_down"]
-    require(
-        downs == [("touch_down", params["contact"], *params["point"], params["pressure"])],
-        f"touch does not match long press: {downs} vs {params}",
-    )
+def check_long_press(events, steps):
+    expected = [step["longPress"] for step in steps if "longPress" in step]
+    if not expected:
+        return
+    starts = {d["action_id"] for msg, d in events.press_events if msg == "Node.Action.Starting"}
+    presses = [d for msg, d in events.press_events if msg == "Node.Action.Succeeded"
+               and d["action_details"]["action"] == "LongPress"]
+    require(len(presses) == len(expected), f"unexpected long presses: {presses}")
+    downs = []
+    for end, target in zip(presses, expected, strict=True):
+        action = end["action_details"]
+        params = action["detail"]
+        require(end["action_id"] in starts and end["action_id"] == action["action_id"] > 0, "wrong long press action ID")
+        require(action["success"] is True and action["name"] == "__RepeatUntilActionInner", f"wrong long press: {action}")
+        require(params["point"] == target["point"] and params["duration"] == target["duration"],
+                f"wrong long press parameters: {params}")
+        downs.append(("touch_down", params["contact"], *params["point"], params["pressure"]))
+    require([event for event in events.device.inputs if event[0] == "touch_down"] == downs, "wrong long press touches")
 
 
 def run(suite, case, steps, images, directory):
@@ -384,7 +383,9 @@ def run(suite, case, steps, images, directory):
         started = time.monotonic()
         job = tasker.post_task(entry, override)
         # The shortest enabled forge timer takes a full minute after reaching the forge.
-        deadline = time.monotonic() + (85 if case["name"] == "forge-timed-sale" else 60)
+        deadline = time.monotonic() + {
+            "forge-timed-sale": 85, "shop-refresh-31": 1200, "episode-repair-exhausted": 90,
+        }.get(case["name"], 60)
         stopped = False
         while not job.done:
             if device.error or time.monotonic() >= deadline:
@@ -419,6 +420,9 @@ def run(suite, case, steps, images, directory):
         print(f"METRIC {suite} {case['name']} captures={captures} elapsed_ms={elapsed}", flush=True)
         if case["name"] == "forge-timed-sale":
             require(elapsed >= 60000, "forge finished before the configured minute")
+        if "expectedCaptures" in case:
+            # Include the previous action's read-only receipt on the next screen.
+            require(device.captures == case["expectedCaptures"], f"unexpected captures by step: {device.captures}")
         if "maxCaptures" in case:
             limit = case["maxCaptures"]
             require(type(limit) is int and limit > 0, "invalid capture budget")
@@ -429,9 +433,7 @@ def run(suite, case, steps, images, directory):
         require(not device.error, device.error)
         require(device.pressed is None, "touch not released")
         require(device.index == len(steps) - 1, "incomplete path")
-        for step in steps:
-            if "longPress" in step:
-                check_long_press(events, step)
+        check_long_press(events, steps)
         if suite == "SecretShop" and case["name"] == "shop-empty":
             require(job.succeeded and not stopped and not device.inputs, "empty shop selection must finish without input")
             require(not events.gains and events.nodes == ["SecretShopStart"], f"unexpected shop activity: {events.nodes}")
@@ -452,6 +454,8 @@ def run(suite, case, steps, images, directory):
             require(job.succeeded and not stopped, "task failed")
             if suite in ("SecretShop", "Arena", "Mailbox"):
                 require("__ScenePrivateAnyEnterHomeSuccess" in events.nodes, "no return to home")
+        if "homeVisits" in case:
+            require(events.nodes.count("__ScenePrivateAnyEnterHomeSuccess") == case["homeVisits"], "wrong home visits")
         for node in case.get("expectedNodes", []):
             require(events.nodes.count(node) == 1, f"expected {node} once")
         if suite == "DailyFreeSummon":
@@ -470,6 +474,15 @@ def run(suite, case, steps, images, directory):
             return
         if result == "success":
             require("__SecretShopFinish" in events.nodes, "missing shop finish")
+        openings = {
+            "offer": "__SecretShopBookBuy", "refresh": "__SecretShopOpenRefresh",
+            "pointsOffer": "__SecretShopPointsBuy", "medalOffer": "__SecretShopMedalBuy",
+        }
+        # The controller validates each click including retries. Each opening has one outer action.
+        expected = [(i, openings[key]) for i, key in enumerate(case["steps"]) if key in openings]
+        actual = [(i, name) for i, name in events.actions if name in openings.values()]
+        require(actual == expected, f"shop openings by frame: {actual} != {expected}")
+        require(events.nodes.count("__SecretShopRefresh") == case["steps"].count("refresh"), "wrong reservation count")
         submits = {
             "pay": "__SecretShopBookPay", "confirm": "__SecretShopConfirmRefresh",
             "medalPay": "__SecretShopMedalPay", "pointsPay": "__SecretShopPointsPay",
@@ -479,8 +492,12 @@ def run(suite, case, steps, images, directory):
         actions = [(i, name) for i, name in events.actions if name in watched]
         require(actions == expected, f"shop actions by frame: {actions} != {expected}")
         completed = [name for _, name in expected]
-        require(completed.count(submits["confirm"]) == refreshes, "wrong refresh attempts")
-        if "stopDuring" in case:
+        interrupted = case.get("failureNode") or case.get("stopDuring")
+        reservations = case["steps"].count("refresh")
+        require(reservations == refreshes, "unexpected number of refresh openings")
+        expected_confirms = reservations - int(interrupted == "__SecretShopOpenRefresh")
+        require(completed.count(submits["confirm"]) == expected_confirms, "wrong refresh attempts")
+        if case.get("stopDuring") in watched:
             require(result == "stop" and completed.pop() == case["stopDuring"], "wrong interrupted action")
         elif case.get("failureNode") in watched:
             failed = case["failureNode"]
@@ -506,7 +523,9 @@ def run(suite, case, steps, images, directory):
         require(events.gains == [message] * case["purchases"], "incorrect purchase notification")
         require(events.nodes.count("__SecretShopFresh") == completed.count(submits["confirm"]), "wrong refresh results")
         slides = ("__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide")
-        frames = [i for i, step in enumerate(steps) if "swipe" in step]
+        frames = [i for i, step in enumerate(steps) if "swipe" in step and case["steps"][i] not in ("align", "retryAlign")]
+        require([i for i, name in events.actions if name == "__SecretShopAlign"] ==
+                [i for i, key in enumerate(case["steps"]) if key == "align"], "unexpected shop alignment")
         attempt = 0
         for i, name in events.actions:
             require(name not in ("__SecretShopReenter", "__SecretShopRestart"), f"unexpected recovery: {name}")
@@ -533,14 +552,23 @@ def check_duplicate(steps, images, point):
 
 def worker(suite, config, case):
     name = case["name"]
+    if name == "shop-refresh-31":
+        # Replay all fifty reservations from the formal entry. Only the 31st opening misses.
+        cycle = ["sold", "refresh", "confirm"]
+        case = {**case, "steps": cycle * 30 + ["sold", "refresh", "retryOpenRefresh", "confirm"]
+                + cycle * 19 + ["sold", "back", "home"]}
     steps = []
     for key in case["steps"]:
         step = config["steps"][key]
+        if suite == "SecretShop" and case.get("driverErrorAt") == key:
+            step = {**step, "driverError": True}
         if "retry" in step:
-            # Internal RepeatUntil clicks reuse the first target without starting a second outer node.
+            # A retry may follow the network recovery input, which is counted separately.
             original = config["steps"][step["retry"]]
+            previous = -2 if suite == "SecretShop" and steps and steps[-1] == config["steps"]["network"] else -1
             require(
-                steps and steps[-1]["image"] == original["image"] and steps[-1].get("click") == original["click"],
+                len(steps) >= -previous and steps[previous]["image"] == original["image"]
+                and steps[previous].get("click") == original["click"],
                 f"retry without matching button: {key}",
             )
             # A parent re-entry must also execute the same public action on the retry frame.
@@ -732,13 +760,14 @@ def main():
     for name in queue:
         try:
             command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--worker", name]
-            result = subprocess.run(command, timeout=100)
+            timeout = 1250 if name == "shop-refresh-31" else 100
+            result = subprocess.run(command, timeout=timeout)
             if not result.returncode:
                 print("PASS", name, flush=True)
                 continue
             print(f"{name}: worker {exit_status(result.returncode)}", file=sys.stderr, flush=True)
         except subprocess.TimeoutExpired:
-            print(f"{name} exceeded 100s", file=sys.stderr)
+            print(f"{name} exceeded {timeout}s", file=sys.stderr)
         failed.append(name)
     require(not failed, f"failed: {failed}")
 

@@ -1,31 +1,17 @@
 package exploration
 
 import (
-	"errors"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"slices"
 	"testing"
 )
 
 type testLootPipeline struct {
-	nodes                 map[string]*maa.Node
-	failRestore, loseJump bool
+	nodes    map[string]*maa.Node
+	loseJump bool
 }
 
 func (p testLootPipeline) GetNode(k string) (*maa.Node, error) { return p.nodes[k], nil }
-func (p testLootPipeline) OverridePipeline(data any) error {
-	for name, values := range data.(map[string]any) {
-		names := values.(map[string]any)["on_error"].([]string)
-		if len(names) == 0 && p.failRestore {
-			return errors.New("restore failed")
-		}
-		p.nodes[name].OnError = nil
-		for _, n := range names {
-			p.nodes[name].OnError = append(p.nodes[name].OnError, maa.NextItem{Name: n})
-		}
-	}
-	return nil
-}
 func (p testLootPipeline) OverrideNext(name string, list []maa.NextItem) error {
 	p.nodes[name].Next = slices.Clone(list)
 	if p.loseJump {
@@ -36,8 +22,8 @@ func (p testLootPipeline) OverrideNext(name string, list []maa.NextItem) error {
 func TestLootBoundary(t *testing.T) {
 	const step, parent = prefix + "Narration", prefix + "CloseLoot"
 	list := []maa.NextItem{{Name: "SceneWaitNetworkExit", JumpBack: true}, {Name: step}, {Name: prefix + "Map"}, {Name: prefix + "ObserveLoot", JumpBack: true}}
-	c := lootClose{Attempts: 1, Round: 1, Deadline: 30000, Card: lootCard{Name: sample{15, 40}}}
-	for _, test := range []string{"ok", "foreign handler", "restore failure", "changed list", "lost jump", "stop"} {
+	c := lootClose{Requested: true, Round: 1, Deadline: 30000, Card: lootCard{Name: sample{15, 40}}}
+	for _, test := range []string{"ok", "foreign handler", "changed handler", "changed list", "lost jump", "stop"} {
 		g := target{rounds: map[int64]round{7: {parent: parent, context: 3, listType: "next", items: list}}}
 		o := g.origin(7, step, c, 29999)
 		if !o.crossed(7, step, c, 30001) || o.crossed(7, step, c, 29999) || o.crossed(8, step, c, 30001) || o.crossed(7, parent, c, 30001) || g.origin(7, step, c, 30000).crossed(7, step, c, 30001) {
@@ -47,7 +33,7 @@ func TestLootBoundary(t *testing.T) {
 			other := c
 			switch i {
 			case 0:
-				other.Attempts++
+				other.Requested = false
 			case 1:
 				other.Card.Name = sample{40, 15}
 			case 2:
@@ -59,7 +45,7 @@ func TestLootBoundary(t *testing.T) {
 				t.Fatal("different request accepted")
 			}
 		}
-		p := testLootPipeline{nodes: map[string]*maa.Node{parent: {Next: slices.Clone(list)}, step: {}, resumeLoot: {}}}
+		p := testLootPipeline{nodes: map[string]*maa.Node{parent: {Next: slices.Clone(list)}, step: {OnError: []maa.NextItem{{Name: resumeLoot}, {Name: "FailedNode"}}}, resumeLoot: {}}}
 		if test == "foreign handler" {
 			p.nodes[step].OnError = []maa.NextItem{{Name: "keep"}}
 			if g.arm(p, o) || p.nodes[step].OnError[0].Name != "keep" {
@@ -75,8 +61,8 @@ func TestLootBoundary(t *testing.T) {
 			t.Fatal("wrong recovery root")
 		}
 		switch test {
-		case "restore failure":
-			p.failRestore = true
+		case "changed handler":
+			p.nodes[step].OnError = nil
 		case "lost jump":
 			p.loseJump = true
 		case "changed list":
@@ -87,15 +73,15 @@ func TestLootBoundary(t *testing.T) {
 		if g.resume(p, 7, c, 30002) != (test == "ok") || g.resume(p, 7, c, 30003) {
 			t.Fatalf("%s: recovery result", test)
 		}
-		if test == "ok" && (!slices.Equal(list, p.nodes[resumeLoot].Next) || len(p.nodes[step].OnError) != 0) {
-			t.Fatal("parent list changed or handler left armed")
+		if test == "ok" && (!slices.Equal(list, p.nodes[resumeLoot].Next) || !lootHandlers(p.nodes[step].OnError)) {
+			t.Fatal("parent list or handler changed")
 		}
 	}
 }
 
 func TestLootFinalNetwork(t *testing.T) {
-	c := lootClose{Attempts: 2, Deadline: 92000, Round: 3}
-	if c.interruptFinal(false) || !c.interruptFinal(true) || c.interruptFinal(true) || c.Deadline != 92000 || c.Attempts != 2 {
+	c := lootClose{Requested: true, Deadline: 92000, Round: 3}
+	if c.interruptFinal(false) || !c.interruptFinal(true) || c.interruptFinal(true) || c.Deadline != 92000 || !c.Requested {
 		t.Fatal("unbounded final capture or unknown overlay accepted")
 	}
 }

@@ -599,7 +599,14 @@
             "retry": "sky"
         },
         "retryFight": {
-            "retry": "fight"
+            "image": "Normal.png",
+            "click": [
+                782,
+                636,
+                132,
+                49
+            ],
+            "minDelay": 3
         },
         "retryPvpFight": {
             "retry": "pvpFight"
@@ -2068,6 +2075,68 @@
             ],
             "result": "stop",
             "stopDuring": "__ScenePrivateEnterNormal"
+        },
+        {
+            "name": "arena-npc-start-network-retry",
+            "entry": "ArenaNpcStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "lobby",
+                "hub",
+                "rank",
+                "npcTab",
+                "npc",
+                "challenge",
+                "quick",
+                "fight",
+                "network",
+                "retryFight",
+                "launchDelay",
+                "missing",
+                "confirmDelay",
+                "gear",
+                "intro",
+                "auto",
+                "battle",
+                "win",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "__ScenePrivateEnterNormal",
+                "__ScenePrivateArenaRankClose",
+                "__ScenePrivateArenaSelectNpc"
+            ]
+        },
+        {
+            "name": "arena-npc-reentry-exhausted",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "npc",
+                "retryNpc",
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "npc",
+                "sameNpc"
+            ],
+            "expectedNodes": [
+                "__ArenaInterrupted",
+                "__ArenaRecover",
+                "SceneCloseForRestart",
+                "StartUpGame"
+            ],
+            "result": "failure",
+            "failureNode": "__ArenaNpcPick",
+            "failedAction": "__ArenaNpcPick"
         }
     ]
 }

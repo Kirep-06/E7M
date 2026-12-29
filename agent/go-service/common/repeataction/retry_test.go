@@ -46,7 +46,7 @@ func TestRetryObservationCrossesDeadline(t *testing.T) {
 	}
 }
 
-func TestRetryClickPolicy(t *testing.T) {
+func TestRetryActionPolicy(t *testing.T) {
 	for _, tc := range []struct {
 		action, source string
 		count, want    int
@@ -56,10 +56,17 @@ func TestRetryClickPolicy(t *testing.T) {
 		{"Click", "Ready", 1, 1},
 		{"Click", "Ready", 2, 2},
 		{"Click", "Ready", 20, 3},
-		{"Custom", "Ready", 3, 1},
-		{"Swipe", "Ready", 3, 1},
+		{"Custom", "Ready", 3, 3},
+		{"Swipe", "Ready", 3, 3},
 	} {
-		if got := attemptLimit(map[string]any{"type": tc.action}, tc.source, tc.count); got != tc.want {
+		action, custom := tc.action, ""
+		if action == "Custom" {
+			action, custom = "", "ExploreVerify"
+		}
+		if node, ok := buildActionNode(action, custom, nil); !ok || node["type"] != tc.action {
+			t.Fatal(tc.action)
+		}
+		if got := attemptLimit(tc.source, tc.count); got != tc.want {
 			t.Errorf("%+v got %d", tc, got)
 		}
 	}
@@ -198,7 +205,7 @@ func TestRetryMatchedAlternative(t *testing.T) {
 }
 
 func TestRepeatRisk(t *testing.T) {
-	for name, want := range map[string]recogtarget.Risk{"normal": 5, "selection": 3, "irreversible": 2, "": 0, "map": 0, "unknown": 0} {
+	for name, want := range map[string]recogtarget.Risk{"normal": 5, "selection": 3, "irreversible": 2, "": 0, "map": 10, "unknown": 0} {
 		if got := repeatRisk(name); got != want {
 			t.Errorf("%q risk %d want %d", name, got, want)
 		}
@@ -237,5 +244,18 @@ func TestRetryDrift(t *testing.T) {
 				t.Fatalf("unexpected retry evidence %v", s.boxes)
 			}
 		})
+	}
+}
+
+func TestFixedPointLandmarks(t *testing.T) {
+	s := retrySamples{risk: recogtarget.RiskNormal}
+	record := func(id int64, x int) bool {
+		return s.record(&retryFrame{started: time.Now(), bounds: image.Rect(0, 0, 1280, 720), detail: &maa.RecognitionDetail{ID: id, Hit: true, Name: "CloseFilter", Box: maa.Rect{960, 590, 1, 1}}, refs: []maa.Rect{{20, 20, 10, 10}, {x, 20, 10, 10}}})
+	}
+	if !record(1, 95) || record(2, 105) || !record(3, 105) || s.fresh(time.Second) {
+		t.Fatal("fixed point hid a moving landmark")
+	}
+	if !record(4, 105) || !s.fresh(time.Second) {
+		t.Fatal("settled landmark did not recover")
 	}
 }

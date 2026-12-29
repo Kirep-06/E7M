@@ -41,7 +41,6 @@ func (o *lootOrigin) crossed(task int64, step string, c lootClose, now int64) bo
 
 type lootPipeline interface {
 	GetNode(string) (*maa.Node, error)
-	OverridePipeline(any) error
 	OverrideNext(string, []maa.NextItem) error
 }
 
@@ -50,19 +49,15 @@ func (o *lootOrigin) source(ctx lootPipeline) bool {
 	return err == nil && parent != nil && slices.Equal(parent.Next, o.List)
 }
 
-// The caller only invokes this before RunAction. Do not replace any existing
-// error handler. Only this task's context is changed, never shared resources.
+// Inner RunAction receives a pipeline copy. The parent owns the static
+// handlers. Only a matching boundary crossing arms a return to its list.
+func lootHandlers(items []maa.NextItem) bool {
+	return slices.Equal(items, []maa.NextItem{{Name: resumeLoot}, {Name: "FailedNode"}})
+}
+
 func (t *target) arm(ctx lootPipeline, o *lootOrigin) bool {
 	n, err := ctx.GetNode(o.Step)
-	if err != nil || n == nil || len(n.OnError) != 0 || !o.source(ctx) {
-		return false
-	}
-	if err := ctx.OverridePipeline(map[string]any{o.Step: map[string]any{"on_error": []string{resumeLoot}}}); err != nil {
-		return false
-	}
-	n, err = ctx.GetNode(o.Step)
-	if err != nil || n == nil || !slices.Equal(n.OnError, []maa.NextItem{{Name: resumeLoot}}) {
-		_ = ctx.OverridePipeline(map[string]any{o.Step: map[string]any{"on_error": []string{}}})
+	if err != nil || n == nil || !lootHandlers(n.OnError) || !o.source(ctx) {
 		return false
 	}
 	t.mu.Lock()
@@ -81,7 +76,7 @@ func (t *target) recoveryMatch(id int64) bool {
 	defer t.mu.Unlock()
 	o, r := t.loot[id].recovery, t.rounds[id]
 	return o != nil && !r.invalid && o.Task == id && o.Context == r.context && o.Step == r.parent &&
-		r.listType == "on_error" && len(r.items) == 1 && r.items[0] == (maa.NextItem{Name: resumeLoot})
+		r.listType == "on_error" && lootHandlers(r.items)
 }
 
 func (t *target) resume(ctx lootPipeline, task int64, c lootClose, now int64) bool {
@@ -97,21 +92,30 @@ func (t *target) resume(ctx lootPipeline, task int64, c lootClose, now int64) bo
 	t.mu.Unlock()
 
 	step, err := ctx.GetNode(o.Step)
-	if err != nil || step == nil || !slices.Equal(step.OnError, []maa.NextItem{{Name: resumeLoot}}) {
-		return false
-	}
-	if ctx.OverridePipeline(map[string]any{o.Step: map[string]any{"on_error": []string{}}}) != nil {
-		return false
-	}
-	step, err = ctx.GetNode(o.Step)
-	if err != nil || step == nil || len(step.OnError) != 0 || !o.crossed(task, o.Step, c, now) ||
-		!o.source(ctx) || ctx.OverrideNext(resumeLoot, o.List) != nil {
-		return false
-	}
-	node, err := ctx.GetNode(resumeLoot)
-	if err != nil || node == nil || !slices.Equal(node.Next, o.List) {
+	if err != nil || step == nil || !lootHandlers(step.OnError) || !o.crossed(task, o.Step, c, now) ||
+		!o.source(ctx) || !restoreList(ctx, o.List) {
 		return false
 	}
 	log.Info().Str("step", o.Step).Int("round", c.Round).Msg("关窗观察跨轮，未发旧输入，返回原候选列表")
 	return true
+}
+
+// Exhausting the inputs on a live card leaves the original timed result
+// observation in force. The same card cannot re-enter as a fresh request.
+func (t *target) awaitingCard(id int64, s journal) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r := t.rounds[id]
+	return id > 0 && !r.invalid && r.context > 0 && r.parent == prefix+"CloseLoot" &&
+		r.listType == "on_error" && lootHandlers(r.items) && t.loot[id].recovery == nil &&
+		s.Request != nil && s.Request.Step == "CloseLoot" && s.Close.Requested &&
+		s.Close.Round == 1 && !s.Close.OnlyResult && s.Close.Card.same(s.Request.Target.Card)
+}
+
+func restoreList(ctx lootPipeline, list []maa.NextItem) bool {
+	if len(list) == 0 || ctx.OverrideNext(resumeLoot, list) != nil {
+		return false
+	}
+	node, err := ctx.GetNode(resumeLoot)
+	return err == nil && node != nil && slices.Equal(node.Next, list)
 }

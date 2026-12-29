@@ -169,9 +169,10 @@ func (f *frame) recruit(k string, c settings, s *journal) evidence {
 			}
 			if f.active() {
 				if k == "Hire" {
-					s.Hired |= 1 << s.Slot
+					slot := s.Slot
+					s.Hired |= 1 << slot
 					s.Slot = min(3, s.Slot+1)
-					return evidence{Box: f.find("RecruitActive"), Kind: id, Choices: []box{b}}
+					return evidence{Box: f.find("RecruitActive"), Kind: id, Role: slot + 1, Choices: []box{b}}
 				}
 				break
 			}

@@ -20,7 +20,7 @@
         "box_index": 0
     },
     "EpisodeDismissVictory": {
-        "desc": "只在连续判胜后使用。点中央 CLEAR 区域一次，等待战果离场。",
+        "desc": "连续判胜后复核 CLEAR 中央区域，战果离场即交回结算。",
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
         "custom_recognition_param": {
@@ -28,11 +28,24 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            640,
-            446
-        ],
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeDismissVictory",
+            "retry_node": "EpisodeDismissVictory",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "action_param": {
+                "target": [
+                    640,
+                    446
+                ]
+            },
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -115,7 +128,18 @@
             "position_risk": "normal"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "EpisodeCancelSupporter",
+            "retry_node": "EpisodeCancelSupporter",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -189,7 +213,12 @@
             "action": "Click",
             "wait_node": "EpisodeConfirmMvp",
             "position_risk": "irreversible",
-            "retry_node": "EpisodeConfirmMvp"
+            "retry_node": "EpisodeConfirmMvp",
+            "input_after": [
+                "EpisodeAdvanced",
+                "__EpisodeSupporterGone"
+            ],
+            "input_resume": "EpisodeSeek"
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -235,7 +264,18 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeConfirmJoin",
+            "retry_node": "EpisodeConfirmJoin",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [

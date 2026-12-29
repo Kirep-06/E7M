@@ -1,32 +1,5 @@
 package exploration
 
-import "time"
-
-// The route journal survives network and popup re-entry. Only a new map
-// choice resets the payment budget. A driver error leaves receipt checks active.
-type investmentPayment struct {
-	Attempts          int
-	RetryAt, Deadline int64
-}
-
-func (p investmentPayment) ready(now int64) bool {
-	if p.Attempts == 0 {
-		return p == (investmentPayment{})
-	}
-	return p.Attempts > 0 && p.Attempts < 3 && p.RetryAt > 0 && now >= p.RetryAt && now < p.Deadline
-}
-
-func (p *investmentPayment) issued(now int64, sent bool) {
-	if p.Attempts == 0 {
-		p.Deadline = now + 30000
-	}
-	p.Attempts++
-	p.RetryAt = 0
-	if sent && p.Attempts < 3 {
-		p.RetryAt = now + 3000
-	}
-}
-
 // The same cost appears on other items. Bind icon, title, price and buy
 // button to one tile. Do not infer a purchase from a dismissed dialog.
 func (f *frame) shop(k string, c settings, s *journal) evidence {
@@ -49,7 +22,7 @@ func (f *frame) shop(k string, c settings, s *journal) evidence {
 		}
 		area := box{680, 489, 48, 34}
 		if k == "CancelPurchase" {
-			if s.Payment.Attempts != 0 || !s.Cancel.ready(time.Now().UnixMilli()) {
+			if s.Payment || s.Cancel {
 				break
 			}
 			// Read digits without PayCost's exact-50 filter to distinguish a
@@ -61,11 +34,9 @@ func (f *frame) shop(k string, c settings, s *journal) evidence {
 			}
 			if reason != "" {
 				p := evidence{Box: f.find("BuyCancel"), Kind: reason, Value: cost, Picture: f.sample(box{480, 300, 320, 115})}
-				if s.CancelTarget == nil || s.CancelTarget.sameForStep(k, p) {
-					return p
-				}
+				return p
 			}
-		} else if s.Price == 50 && s.Cancel.Attempts == 0 && s.Payment.ready(time.Now().UnixMilli()) && f.has("Investment") {
+		} else if s.Price == 50 && !s.Cancel && !s.Payment && f.has("Investment") {
 			cost := f.number("PayCost")
 			if cost == s.Price && purchaseMismatch(f.has("ShopInvestmentConfirmItem"), f.forbidden(), f.redPrice(area), cost, s.Price) == "" {
 				return evidence{Box: f.find("BuyControl"), Value: s.Price, Kind: "Investment"}
@@ -100,7 +71,7 @@ func (f *frame) shop(k string, c settings, s *journal) evidence {
 		}
 		// Cancellation of our own offer returns to the shelf solely to leave.
 		if s.Price != 0 {
-			if k == "ExitShop" && s.Payment.Attempts == 0 {
+			if k == "ExitShop" && !s.Payment {
 				return tap(f.find("Leave"))
 			}
 			break
@@ -147,10 +118,10 @@ func (f *frame) shop(k string, c settings, s *journal) evidence {
 			break
 		}
 		if k == "OpenOffer" && f.hasPrice(cost) {
-			s.Cancel, s.CancelTarget = investmentPayment{}, nil
+			s.Cancel = false
 			s.Price = 50
 			s.Offer = balance
-			return evidence{Box: point(x, y+94), anchor: icons[0], Kind: "Investment", Value: balance}
+			return evidence{Box: point(x, y+94), Anchor: icons[0], Kind: "Investment", Value: balance}
 		}
 	}
 	return evidence{}

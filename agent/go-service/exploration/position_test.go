@@ -67,9 +67,9 @@ func TestPositionSegment(t *testing.T) {
 }
 
 func TestPositionIdentity(t *testing.T) {
-	a := evidence{Box: box{350, 100, 290, 80}, anchor: box{375, 110, 31, 30}, Role: 1, Value: 2, Picture: sample{15, 90, 35}}
+	a := evidence{Box: box{350, 100, 290, 80}, Anchor: box{375, 110, 31, 30}, Role: 1, Value: 2, Picture: sample{15, 90, 35}}
 	b := a
-	b.anchor[1] += 3
+	b.Anchor[1] += 3
 	b.Box[1] += 3
 	if !a.sameForStep("PickRank", b) {
 		t.Fatal("same row and class")
@@ -77,9 +77,9 @@ func TestPositionIdentity(t *testing.T) {
 	for _, change := range []func(*evidence){
 		func(p *evidence) { p.Role++ },
 		func(p *evidence) { p.Value++ },
-		func(p *evidence) { p.anchor[2]++ },
-		func(p *evidence) { p.anchor[0] += 4 },
-		func(p *evidence) { p.anchor = box{} },
+		func(p *evidence) { p.Anchor[2]++ },
+		func(p *evidence) { p.Anchor[0] += 4 },
+		func(p *evidence) { p.Anchor = box{} },
 		func(p *evidence) { p.Picture = sample{30, 70, 90} },
 		func(p *evidence) { p.Box[3]++ },
 	} {
@@ -153,6 +153,45 @@ func TestFixedInputLandmarks(t *testing.T) {
 			b.Refs[i] = box{}
 			if a.sameForStep(tc.step, b) {
 				t.Fatal(tc.step, i, "lost reference")
+			}
+		}
+	}
+}
+
+func TestRankReobserve(t *testing.T) {
+	for _, step := range []string{"EventRank", "BattleRank"} {
+		sample := func(dx, dy, dw, dh int) evidence {
+			f := frame{}
+			if step == "EventRank" {
+				return f.rewardTarget(box{595 + dx, 459 + dy, 90 + dw, 31 + dh}, box{610, 160, 70, 76}, []box{{534, 454, 21, 49}}, box{584, 630, 111, 39}, box{514, 114, 252, 426})
+			}
+			return f.rewardTarget(box{595 + dx, 514 + dy, 90 + dw, 31 + dh}, box{600, 215, 80, 80}, []box{{534, 505, 21, 49}}, box{}, box{})
+		}
+		a := sample(0, 0, 0, 0)
+		next := journal{Ranked: true, Steps: 7, EventStart: 55}
+		for _, b := range []evidence{sample(1, 5, -1, -3), sample(0, 0, -1, 0), sample(0, 0, 0, 1), sample(0, 5, 0, 0), sample(-3, 0, 0, 0)} {
+			c := candidate{evidence: a, Next: &journal{Ranked: true}}
+			if b.Box == (box{}) || !c.cancelOnTransition(step, b, next, true, true) || c.Next != nil {
+				t.Fatal(step, b, "stale authorization")
+			}
+			fresh := candidate{evidence: b}
+			end := b
+			end.Box[0] += 2
+			end.Refs = append([]box(nil), b.Refs...)
+			end.Refs[0] = end.Box
+			if fresh.cancelOnTransition(step, end, next, true, true) || fresh.Next == nil || !fresh.Next.Ranked || fresh.Next.Steps != 7 || fresh.Next.EventStart != 55 || fresh.Box != end.Box {
+				t.Fatal(step, "new segment")
+			}
+		}
+		other := sample(0, 0, 0, 0)
+		other.Refs[1][0] += 266
+		for _, tc := range []struct {
+			b                       evidence
+			valid, clear, reobserve bool
+		}{{other, true, true, false}, {a, false, true, false}, {a, true, false, true}, {evidence{}, true, true, true}} {
+			c := candidate{evidence: a, Next: &next}
+			if c.cancelOnTransition(step, tc.b, next, tc.valid, tc.clear) != tc.reobserve || c.Next != nil {
+				t.Fatal(step, "conflict, invalid or obstruction")
 			}
 		}
 	}

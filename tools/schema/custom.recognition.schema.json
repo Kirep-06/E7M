@@ -83,6 +83,7 @@
                 "ShopEnergyAfterPlus",
                 "ShopEnergyAfterMax",
                 "ShopEnergyScroll",
+                "SecretShopOfferRow",
                 "SecretShopScroll",
                 "SecretShopSameBottom",
                 "SecretShopRememberRows",
@@ -127,6 +128,7 @@
                             },
                             "position_risk": {
                                 "enum": [
+                                    "map",
                                     "normal",
                                     "selection",
                                     "irreversible"

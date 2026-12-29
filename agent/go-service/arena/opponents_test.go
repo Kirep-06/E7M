@@ -78,6 +78,19 @@ func TestNPCNameAtSameBadge(t *testing.T) {
 	if npcName(selected, maa.Rect{}) != nil || npcName(nil, badge) != nil {
 		t.Fatal("缺少有效来源")
 	}
+	near := bytes.Clone(first)
+	near[len(near)/2] ^= 1
+	var known [][]byte
+	for i, name := range [][]byte{first, npcName(selected, badge), near, npcName(read("Zero"), badge), first} {
+		sample := listSample{NPC: name}
+		if !sample.rememberNPC(known) || sample.Identity != []int{1, 1, 1, 2, 1}[i] {
+			t.Fatalf("第 %d 次重入错误分配 NPC 次数 %d", i, sample.Identity)
+		}
+		known = sample.Known
+	}
+	if sameTarget(listSample{NPC: first}, listSample{NPC: near}) {
+		t.Fatal("近似名称只可并账，不得授权点击")
+	}
 	const challenge = "__ArenaNpcChallenge"
 	d := &maa.RecognitionDetail{Name: challenge + "Source", Hit: true, CombinedResult: []*maa.RecognitionDetail{
 		{CombinedResult: []*maa.RecognitionDetail{{Name: "__ArenaChallenge"}}},

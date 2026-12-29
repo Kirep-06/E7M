@@ -1,0 +1,77 @@
+{
+    "configs": {
+        "name": "DimensionalExploration supply",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Clip51SupplyMenu.png",
+            "hits": [
+                "__ExploreSupplyKind"
+            ]
+        },
+        {
+            "image": "Clip51SupplyDone.png",
+            "hits": [
+                "__ExploreSupplyKind",
+                {
+                    "node": "__ExploreSupplyDone",
+                    "box": [
+                        1174,
+                        396,
+                        40,
+                        42
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Clip51SupplyCards.png",
+            "hits": [
+                "__ExploreLootChoice"
+            ]
+        },
+        {
+            "image": "Clip51SupplyMiddle.png",
+            "hits": [
+                "__ExploreLootChoice",
+                {
+                    "node": "__ExploreLootSelectedEdge",
+                    "box": [
+                        505,
+                        285,
+                        27,
+                        119
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "SupplyLootCards.png",
+            "hits": [
+                "__ExploreLootChoice"
+            ]
+        },
+        {
+            "image": "SupplyLootLeft.png",
+            "hits": [
+                "__ExploreLootChoice",
+                {
+                    "node": "__ExploreLootSelectedEdge",
+                    "box": [
+                        185,
+                        285,
+                        27,
+                        119
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Clip51SupplyReturn.png",
+            "hits": []
+        }
+    ]
+}

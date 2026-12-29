@@ -170,7 +170,18 @@
         "recognition": "Custom",
         "custom_recognition": "EpisodeRemember",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__EpisodeRetryReadStory",
+            "retry_node": "__EpisodeRetryReadStory",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -221,7 +232,18 @@
         "recognition": "Custom",
         "custom_recognition": "EpisodeRemember",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "wait_node": "__EpisodeRetryPrepare",
+            "retry_node": "__EpisodeRetryPrepare",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -250,7 +272,18 @@
             "position_risk": "selection"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "wait_node": "EpisodeContinueSupport",
+            "retry_node": "EpisodeContinueSupport",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -290,12 +323,27 @@
         ],
         "box_index": 4
     },
+    "__EpisodeStartRetry": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSubmitStable"
+    },
     "EpisodeStart": {
-        "max_hit": 3,
         "recognition": "Custom",
         "custom_recognition": "EpisodeSubmitStable",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__EpisodeStartRetry",
+            "retry_node": "__EpisodeStartRetry",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "total_ms": 20000,
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -313,12 +361,27 @@
             "InBusinessInputClear"
         ]
     },
+    "__EpisodeConfirmMissingHeroRetry": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSubmitStable"
+    },
     "EpisodeConfirmMissingHero": {
-        "max_hit": 3,
         "recognition": "Custom",
         "custom_recognition": "EpisodeSubmitStable",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__EpisodeConfirmMissingHeroRetry",
+            "retry_node": "__EpisodeConfirmMissingHeroRetry",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "total_ms": 20000,
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -336,12 +399,27 @@
             "InBusinessInputClear"
         ]
     },
+    "__EpisodeConfirmEquipmentRetry": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSubmitStable"
+    },
     "EpisodeConfirmEquipment": {
-        "max_hit": 3,
         "recognition": "Custom",
         "custom_recognition": "EpisodeSubmitStable",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__EpisodeConfirmEquipmentRetry",
+            "retry_node": "__EpisodeConfirmEquipmentRetry",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "total_ms": 20000,
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -360,12 +438,27 @@
         ],
         "box_index": 0
     },
+    "__EpisodeAcceptWarningRetry": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSubmitStable"
+    },
     "EpisodeAcceptWarning": {
-        "max_hit": 3,
         "recognition": "Custom",
         "custom_recognition": "EpisodeSubmitStable",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__EpisodeAcceptWarningRetry",
+            "retry_node": "__EpisodeAcceptWarningRetry",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "total_ms": 20000,
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -832,5 +925,13 @@
         "next": [
             "__EpisodeAwaitStart"
         ]
+    },
+    "__EpisodeRetryReadStory": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeRemember"
+    },
+    "__EpisodeRetryPrepare": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeRemember"
     }
 }

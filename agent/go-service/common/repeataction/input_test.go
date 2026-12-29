@@ -91,16 +91,21 @@ func TestInputReservation(t *testing.T) {
 func TestInputIdentity(t *testing.T) {
 	p := inputPolicy{After: []string{}}
 	r := &inputRecord{hits: map[string]uint64{}}
-	send := func(page string) bool {
+	send := func(layer string) bool {
 		r.hits["Exit"]++
-		return p.reserve(r, "Exit", page, 3, true)
+		u := p.usage(r, "Exit", 3, true)
+		if u == nil {
+			return false
+		}
+		u.enterLayer(layer)
+		return u.reserve(r, "", 3)
 	}
-	if !send("List") || !send("List") || !send("List") || send(unknownPage) || send("List") || !send("Hub") || send("List") {
-		t.Fatal("incorrect exit page accounting")
+	if !send("") || !send("List") || !send("") || send("List") || send("") || !send("Hub") {
+		t.Fatal("incorrect exit layer accounting")
 	}
 	r = &inputRecord{hits: map[string]uint64{}}
-	if !send(unknownPage) || send(unknownPage) || send("Hub") {
-		t.Fatal("unconfirmed page granted a new attempt")
+	if !send("") || !send("") || !send("") || send("") || send("Hub") {
+		t.Fatal("unconfirmed layer reset budget")
 	}
 	r = &inputRecord{hits: map[string]uint64{"Open": 1}}
 	p.Peer = "Full"
@@ -120,7 +125,7 @@ func TestReentryKeepsInputCount(t *testing.T) {
 	source := retryIdentity{Exact: "slot"}
 	for n := 0; n <= 3; n++ {
 		u := p.usage(r, "Pick", 3, true)
-		if u == nil || !p.observeReentry(r, u, source, time.Second) || u.Sent[""] != n {
+		if u == nil || !p.observeReentry(r, u, "", source, time.Second) || u.Sent[""] != n {
 			t.Fatal("reentry lost used inputs", n)
 		}
 		if n > 0 && u.remaining(source, time.Second).IsZero() {
@@ -130,10 +135,59 @@ func TestReentryKeepsInputCount(t *testing.T) {
 			t.Fatal("wrong input limit", n)
 		}
 		u = p.usage(r, "Pick", 3, true)
-		if !p.observeReentry(r, u, source, time.Second) || n < 3 && u.Pending != nil {
+		if !p.observeReentry(r, u, "", source, time.Second) || n < 3 && u.Pending != nil {
 			t.Fatal("ordinary reentry reopened observation")
 		}
 		r.hits["List"]++
 		r.hits["Pick"]++
+	}
+}
+
+func TestExitAliasDoesNotRefreshBudget(t *testing.T) {
+	const alias = "__ScenePrivateMailboxExit"
+	p := inputPolicy{After: []string{}}
+	r := &inputRecord{hits: map[string]uint64{anyExit: 1}}
+	if !p.reserve(r, anyExit, "", 3, true) {
+		t.Fatal("initial back")
+	}
+	r.hits[anyExit]++
+	if !p.reserve(r, anyExit, "", 3, true) {
+		t.Fatal("second back")
+	}
+	r.hits[alias]++
+	u := p.usage(r, alias, 3, true)
+	source := retryIdentity{Exact: "mailbox"}
+	if u == nil || !u.resumeControl(r, alias, "", source, time.Second, 3, false) {
+		t.Fatal("alias handoff")
+	}
+	u = p.usage(r, alias, 3, false)
+	if u.Sent[""] != 2 || u.remaining(source, time.Second).IsZero() || !u.reserve(r, "", 3) {
+		t.Fatal("lost remaining observation")
+	}
+	r.hits[anyExit]++
+	if p.reserve(r, anyExit, "", 3, true) {
+		t.Fatal("fourth back")
+	}
+}
+
+func TestNetworkReentryKeepsOriginalPrompt(t *testing.T) {
+	const name = "__ScenePrivateRetry"
+	p := inputPolicy{After: []string{}}
+	r := &inputRecord{hits: map[string]uint64{name: 1}}
+	if !p.reserve(r, name, "", 3, true) {
+		t.Fatal("first retry")
+	}
+	u := p.usage(r, name, 3, false)
+	prompt := retryIdentity{Exact: "regular"}
+	if !u.rememberWindow(r, "", prompt, time.Now(), time.Time{}, true) {
+		t.Fatal("final observation")
+	}
+	r.hits[name]++
+	u = p.usage(r, name, 3, true)
+	if u == nil || u.Pending == nil || !u.remaining(prompt, time.Second).IsZero() {
+		t.Fatal("lost or renewed original deadline")
+	}
+	if u.resumeControl(r, name, "", retryIdentity{Exact: "version"}, time.Second, 3, true) || !u.resumeControl(r, name, "", prompt, time.Second, 3, true) || u.Sent[""] != 1 {
+		t.Fatal("network prompt or count changed")
 	}
 }

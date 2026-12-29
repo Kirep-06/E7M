@@ -1,7 +1,6 @@
 package exploration
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,7 +11,7 @@ func TestResumeSupplyHandoff(t *testing.T) {
 	first, second := box{905, 258, 330, 94}, box{905, 368, 330, 94}
 	leave := box{1020, 632, 127, 51}
 	seen := candidate{evidence: evidence{Kind: "observe", Box: box{922, 388, 138, 49}, Choices: []box{first, second, leave}, Picture: make(sample, 288)}}
-	for _, old := range []journal{{Route: "Event"}, {Pending: true}, {Clears: 1}, {Price: 50}, {Supply: supply{Opens: 1}}, {Supply: supply{Taken: true}}, {Close: lootClose{Attempts: 1}}} {
+	for _, old := range []journal{{Route: "Event"}, {Pending: true}, {Clears: 1}, {Price: 50}, {Supply: supply{Opened: true}}, {Supply: supply{Taken: true}}, {Close: lootClose{Requested: true}}} {
 		s := old
 		if s.resumeSupply(seen) || !reflect.DeepEqual(s, old) {
 			t.Fatal("replaced prior state", old)
@@ -37,7 +36,7 @@ func TestResumeSupplyHandoff(t *testing.T) {
 	}
 	s := journal{Party: [4]string{"Ras", "Helga", "Montmorancy", "Coli"}}
 	party := s.Party
-	if !s.resumeSupply(seen) || s.Route != "Supply" || s.Party != party || s.Supply.Opens != 0 || s.Supply.selecting() ||
+	if !s.resumeSupply(seen) || s.Route != "Supply" || s.Party != party || s.Supply.Opened || s.Supply.selecting() ||
 		s.Supply.leaving() || s.Supply.Taken || s.resumeSupply(seen) {
 		t.Fatal("read-only handoff issued or repeated an operation")
 	}
@@ -53,16 +52,7 @@ func TestSupplyRoomLayout(t *testing.T) {
 	}
 	check := func(path string, want bool) {
 		t.Helper()
-		file, err := os.Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer file.Close()
-		img, err := png.Decode(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f := frame{img: img}
+		f := readTestFrame(t, path)
 		a, b, ok := f.supplyRows()
 		t.Log(filepath.Base(path), a, b, ok)
 		if ok != want || want && (a != (box{905, 258, 330, 94}) || b != (box{905, 368, 330, 94})) {

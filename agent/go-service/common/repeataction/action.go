@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"e7m/agent/go-service/pkg/recogtarget"
@@ -20,33 +21,27 @@ const (
 	innerActionEntry = "__RepeatUntilActionInner"
 )
 
-type repeatUntilFoundParam struct {
-	inputPolicy
-	PositionRisk string `json:"position_risk"`
-	// Action is a built-in action type (e.g. "Click"). Mutually exclusive
-	// with CustomAction; exactly one of them must be provided.
-	Action string `json:"action"`
-	// CustomAction repeats a registered custom action (e.g. "AutoAltClickAction").
-	CustomAction string `json:"custom_action,omitempty"`
-	// CustomActionParam is forwarded to the custom action as-is.
-	CustomActionParam json.RawMessage `json:"custom_action_param,omitempty"`
-	FastFirstPoll     bool            `json:"fast_first_poll,omitempty"`
-	WaitNodes         []string        `json:"wait_nodes"`
-	RetryNode         string          `json:"retry_node,omitempty"`
-	RepeatCount       int             `json:"repeat_count,omitempty"`
-	IntervalMs        int64           `json:"interval_ms,omitempty"`
-}
-
-type repeatUntilNotFoundParam struct {
+type repeatParams struct {
 	inputPolicy
 	PositionRisk      string          `json:"position_risk"`
 	Action            string          `json:"action"`
-	CustomAction      string          `json:"custom_action,omitempty"`
-	CustomActionParam json.RawMessage `json:"custom_action_param,omitempty"`
-	WaitNode          string          `json:"wait_node"`
-	RetryNode         string          `json:"retry_node,omitempty"`
-	RepeatCount       int             `json:"repeat_count,omitempty"`
-	IntervalMs        int64           `json:"interval_ms,omitempty"`
+	ActionParam       map[string]any  `json:"action_param"`
+	CustomAction      string          `json:"custom_action"`
+	CustomActionParam json.RawMessage `json:"custom_action_param"`
+	RetryNode         string          `json:"retry_node"`
+	RepeatCount       int             `json:"repeat_count"`
+	IntervalMs        int64           `json:"interval_ms"`
+	TotalMs           int64           `json:"total_ms"`
+}
+
+type repeatUntilFoundParam struct {
+	repeatParams
+	FastFirstPoll bool     `json:"fast_first_poll"`
+	WaitNodes     []string `json:"wait_nodes"`
+}
+type repeatUntilNotFoundParam struct {
+	repeatParams
+	WaitNode string `json:"wait_node"`
 }
 
 // RepeatUntilFoundAction repeats a built-in or custom action until any wait node hits.
@@ -63,12 +58,12 @@ func (a *RepeatUntilFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionArg)
 		log.Error().Err(err).Str("component", "RepeatUntilFoundAction").Msg("failed to parse params")
 		return false
 	}
-	actionNode, ok := buildActionNode(p.Action, p.CustomAction, p.CustomActionParam)
+	actionNode, ok := p.actionNode()
 	if !ok {
 		log.Error().Str("component", "RepeatUntilFoundAction").Msg("either action or custom_action is required")
 		return false
 	}
-	return runRepeatUntil(ctx, arg, "RepeatUntilFoundAction", actionNode, p.WaitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, true, p.FastFirstPoll)
+	return runRepeatUntil(ctx, arg, "RepeatUntilFoundAction", actionNode, p.WaitNodes, p.repeatParams, true, p.FastFirstPoll)
 }
 
 // RepeatUntilNotFoundAction repeats a built-in or custom action until the wait node misses.
@@ -89,32 +84,55 @@ func (a *RepeatUntilNotFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionA
 	if p.WaitNode != "" {
 		waitNodes = []string{p.WaitNode}
 	}
-	actionNode, ok := buildActionNode(p.Action, p.CustomAction, p.CustomActionParam)
+	actionNode, ok := p.actionNode()
 	if !ok {
 		log.Error().Str("component", "RepeatUntilNotFoundAction").Msg("either action or custom_action is required")
 		return false
 	}
-	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy, p.RepeatCount, p.IntervalMs, false, false)
+	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.repeatParams, false, false)
 }
 
-// buildActionNode constructs the v2 action override for the inner node. When
-// customAction is set, it wraps the custom action (and its param); otherwise it
-// falls back to the built-in action type. Returns false when neither is given.
-func buildActionNode(action, customAction string, customActionParam json.RawMessage) (map[string]any, bool) {
-	if customAction != "" {
-		param := map[string]any{"custom_action": customAction}
-		if len(customActionParam) > 0 {
-			var v any
-			if err := json.Unmarshal(customActionParam, &v); err != nil {
-				log.Warn().Err(err).Str("custom_action", customAction).Msg("invalid custom_action_param, forwarding empty param")
-			} else {
-				param["custom_action_param"] = v
+func (p repeatParams) actionNode() (map[string]any, bool) {
+	node, ok := buildActionNode(p.Action, p.CustomAction, p.CustomActionParam)
+	if !ok {
+		return nil, false
+	}
+	if p.ActionParam != nil {
+		if p.Action == "" {
+			return nil, false
+		}
+		for _, key := range []string{"target_offset", "repeat", "custom_action"} {
+			if _, ok := p.ActionParam[key]; ok {
+				return nil, false
 			}
 		}
-		return map[string]any{"type": "Custom", "param": param}, true
+		node["param"] = p.ActionParam
 	}
-	if action != "" {
-		return map[string]any{"type": action, "param": map[string]any{}}, true
+	return node, true
+}
+
+func buildActionNode(action, customAction string, raw json.RawMessage) (map[string]any, bool) {
+	if (action == "") == (customAction == "") {
+		return nil, false
+	}
+	if customAction != "" {
+		switch customAction {
+		case "RepeatUntilFoundAction", "RepeatUntilNotFoundAction", "SubTask":
+			return nil, false
+		}
+		params := map[string]any{"custom_action": customAction}
+		if len(raw) > 0 {
+			var v map[string]any
+			if json.Unmarshal(raw, &v) != nil || v == nil {
+				return nil, false
+			}
+			params["custom_action_param"] = v
+		}
+		return map[string]any{"type": "Custom", "param": params}, true
+	}
+	switch action {
+	case "Click", "Swipe", "LongPress", "ClickKey", "LongPressKey":
+		return map[string]any{"type": action, "param": map[string]any{}}, len(raw) == 0
 	}
 	return nil, false
 }
@@ -138,14 +156,12 @@ func runRepeatUntil(
 	component string,
 	actionNode map[string]any,
 	waitNodes []string,
-	retryNode string,
-	risk recogtarget.Risk,
-	policy inputPolicy,
-	repeatCount int,
-	intervalMs int64,
+	p repeatParams,
 	untilFound, fastFirstPoll bool,
 ) bool {
-	if len(waitNodes) == 0 || intervalMs < 0 || risk == 0 {
+	retryNode, risk, policy := p.RetryNode, repeatRisk(p.PositionRisk), p.inputPolicy
+	intervalMs := p.IntervalMs
+	if p.TotalMs < 0 || p.TotalMs > int64((1<<63-1)/time.Millisecond) || intervalMs > int64((1<<63-1)/time.Millisecond) || len(waitNodes) == 0 || intervalMs < 0 || risk == 0 {
 		log.Error().
 			Str("component", component).
 			Int("wait_nodes", len(waitNodes)).
@@ -158,8 +174,36 @@ func runRepeatUntil(
 		intervalMs = defaultIntervalMs
 	}
 
+	if value, fixed := p.ActionParam["target"]; fixed {
+		raw, err := json.Marshal(value)
+		if err != nil {
+			return false
+		}
+		switch arg.CurrentTaskName {
+		case "EpisodeDismissGold", "EpisodeDismissVictory":
+			if string(raw) != "[640,446]" {
+				return false
+			}
+		case "EpisodeVideoHold":
+			if string(raw) != "[640,360]" {
+				return false
+			}
+		case "__ForgeLoss":
+			if string(raw) != "[570,504,22,22]" {
+				return false
+			}
+		default:
+			return false
+		}
+	}
 	if ctx == nil {
 		return false
+	}
+	if arg.CurrentTaskName == "OpenGamePatchDownload" {
+		ctx = startupContext(ctx)
+		if ctx == nil {
+			return false
+		}
 	}
 	task := ctx.GetTasker()
 	if task == nil || task.Stopping() {
@@ -170,7 +214,7 @@ func runRepeatUntil(
 	}
 	// 还原原始末拍，保留当前动作名及同帧子树。等待和补点不得再启动前置复拍。
 	firstDetail, err := recogtarget.Unwrap(ctx, arg.RecognitionDetail)
-	if err != nil || firstDetail.Name != arg.CurrentTaskName || firstDetail.Box != arg.Box {
+	if err != nil || firstDetail == nil || firstDetail.Name != arg.CurrentTaskName || firstDetail.Box != arg.Box {
 		return false
 	}
 	current := *arg
@@ -187,8 +231,34 @@ func runRepeatUntil(
 		}
 		sources[name] = b.Source
 	}
-	// 只有明确提供了只读复核来源的原生 Click 才允许补点。
-	repeatCount = attemptLimit(actionNode, retryNode, repeatCount)
+	// 动作类型不决定额度，必须由业务提供只读复核来源。
+	repeatCount := attemptLimit(retryNode, p.RepeatCount)
+	identity := ""
+	if policy.Identity {
+		identity = inputIdentity(firstDetail)
+		if identity == "" || policy.After == nil {
+			return false
+		}
+	}
+	var deadline time.Time
+	if p.TotalMs > 0 {
+		deadline = time.Now().Add(time.Duration(p.TotalMs) * time.Millisecond)
+	}
+	networkControl := arg.CurrentTaskName == "__ScenePrivateRetry" || arg.CurrentTaskName == "__ScenePrivateDisconnectClose"
+	if networkControl {
+		node, err := ctx.GetNode(arg.CurrentTaskName)
+		if err != nil || node == nil {
+			return false
+		}
+		if raw, ok := node.Attach[networkDeadlineKey]; ok {
+			ms, valid := raw.(float64)
+			if !valid || ms <= 0 {
+				return false
+			}
+			deadline = time.UnixMilli(int64(ms))
+		}
+	}
+	stopping := func() bool { return task.Stopping() || (!deadline.IsZero() && !time.Now().Before(deadline)) }
 	window := time.Duration(intervalMs) * time.Millisecond
 	samples := retrySamples{risk: risk}
 	sent := 0
@@ -198,16 +268,31 @@ func runRepeatUntil(
 		source = retrySource(arg.RecognitionDetail, retryNode, matchedText)
 	}
 	var initial *inputUsage
-	if policy.After != nil && repeatCount > 1 {
+	if policy.After != nil {
 		usage := policy.usage(ctx, arg.CurrentTaskName, repeatCount, true)
-		if usage == nil || usage.Sent[""] >= repeatCount || !policy.observeReentry(ctx, usage, source, window) {
+		if usage != nil && !usage.resumeControl(ctx, arg.CurrentTaskName, identity, source, window, repeatCount, networkControl) {
 			return false
 		}
+		if usage == nil || usage.Sent[identity] >= repeatCount || !policy.observeReentry(ctx, usage, identity, source, window) {
+			return false
+		}
+		if !networkControl && usage.Deadlines[identity] != 0 {
+			deadline = time.Unix(0, usage.Deadlines[identity])
+		} else if !networkControl && !deadline.IsZero() {
+			if usage.Deadlines == nil {
+				usage.Deadlines = map[string]int64{}
+			}
+			usage.Deadlines[identity] = deadline.UnixNano()
+			// 重寻关后已有预留，后续补发会再次从根任务读取这笔记录。
+			if usage.Sent[identity] > 0 && !usage.save(ctx) {
+				return false
+			}
+		}
 		initial = usage
-		sent = usage.Sent[""]
+		sent = usage.Sent[identity]
 		if sent > 0 {
 			resumeUntil, samples.changed = usage.resume(source, window)
-			if resumeUntil.IsZero() {
+			if usage.Pending == nil || usage.Pending.Identity != identity || resumeUntil.IsZero() {
 				return false
 			}
 			if usage.Pending.BlockedUntil != 0 {
@@ -216,16 +301,20 @@ func runRepeatUntil(
 		}
 	}
 	reached := false
-	// 竞技场有独立断线分流，等待消失的动作也有自己的回执语义。
-	recoverable := untilFound && !slices.Contains(waitNodes, "InArenaDisconnected") &&
-		(slices.Contains(waitNodes, "__ScenePrivateNetworkVisible") ||
-			slices.Contains(waitNodes, "InNetworkDiamond") && slices.Contains(waitNodes, "InNetworkPrompt"))
-		// 同一击反复遇到遮挡仍共用首次截止时间，未知过渡帧不能续期。
-	blocked := false
+	// 网络控件自身不得递归进入网络等待。竞技场断线交原业务分流。
+	interruptNode := ""
+	switch {
+	case strings.HasPrefix(arg.CurrentTaskName, "__Arena"):
+		interruptNode = "__ArenaInterrupted"
+	case strings.HasPrefix(arg.CurrentTaskName, "__WorldBoss"):
+		interruptNode = "__WorldBossInterrupted"
+	}
+	recoverable := !networkControl && !slices.Contains(waitNodes, "InArenaDisconnected") && (!untilFound || slices.Contains(waitNodes, "__ScenePrivateNetworkVisible") || slices.Contains(waitNodes, "InNetworkDiamond") && slices.Contains(waitNodes, "InNetworkPrompt"))
+	blocked, pendingUnknown := false, false
 	observe := func() observation {
 		f := retryFrame{started: time.Now(), source: retryNode}
 		img := recogtarget.FreshImage(task)
-		if img == nil || img.Bounds().Empty() || task.Stopping() {
+		if img == nil || img.Bounds().Empty() || stopping() {
 			samples.reset()
 			return unknown
 		}
@@ -247,14 +336,40 @@ func runRepeatUntil(
 			return d, err
 		}
 		// 先核结果和中断。最后一次发出后只看结果，不再运行补点来源。
-		state := checkTargets(waitNodes, untilFound, f.lookup)
+		state := unknown
+		if !untilFound && recoverable {
+			if interruptNode != "" {
+				d, err := ctx.RunRecognition(interruptNode, img)
+				if err != nil || d == nil {
+					samples.reset()
+					return unknown
+				}
+				if d.Hit {
+					return satisfied
+				}
+			}
+			d, err := ctx.RunRecognition("__ScenePrivateNetworkVisible", img)
+			if err != nil || d == nil {
+				samples.reset()
+				return unknown
+			}
+			network = d.Hit
+			if network {
+				pendingUnknown = false
+			}
+		} else {
+			state = checkTargets(waitNodes, untilFound, f.lookup)
+		}
 		if recoverable && (network || state != satisfied || blocked) {
 			if blocked && !time.Now().Before(blockedUntil) {
 				return aborted
 			}
 			const black = "SceneWaitBlackScreenLoadingExitSource"
 			d, err := ctx.RunRecognition(black, img)
-			if err != nil || d == nil || d.Name != black || task.Stopping() {
+			if err == nil && d != nil && d.Name == black && d.Hit {
+				pendingUnknown = false
+			}
+			if err != nil || d == nil || d.Name != black || stopping() {
 				samples.reset()
 				if blocked {
 					return interrupted
@@ -265,6 +380,9 @@ func runRepeatUntil(
 				samples.reset()
 				if blockedUntil.IsZero() {
 					blockedUntil = f.started.Add(20 * time.Second)
+					if !deadline.IsZero() && deadline.Before(blockedUntil) {
+						blockedUntil = deadline
+					}
 				}
 				blocked = true
 				if !time.Now().Before(blockedUntil) {
@@ -277,6 +395,22 @@ func runRepeatUntil(
 				}
 				return interrupted
 			}
+			if !untilFound {
+				state = checkTargets(waitNodes, false, f.lookup)
+				// 截图或识别跨过输入截止时仍保留上一张有效帧的转场判断。
+				if state != unknown {
+					pendingUnknown = false
+				}
+				if state == unsatisfied && retryNode == "__ExplorePending" && !f.readEvidence() {
+					samples.reset()
+					// 业务暂失认不等于原目标消失。只在原时限内重建连续观察。
+					if deadline.IsZero() {
+						return unknown
+					}
+					pendingUnknown = !blocked
+					return interrupted
+				}
+			}
 			if blocked {
 				// 从第一张无遮挡画面重新计时，父级回跳也使用这次观察的期限。
 				blocked = false
@@ -286,7 +420,7 @@ func runRepeatUntil(
 				}
 			}
 		}
-		if state != unsatisfied || sent >= repeatCount || task.Stopping() {
+		if state != unsatisfied || sent >= repeatCount || stopping() {
 			samples.reset()
 			return state
 		}
@@ -294,7 +428,7 @@ func runRepeatUntil(
 			return unknown
 		}
 		_, ok := f.target(arg)
-		if !ok || time.Since(f.started) >= window || task.Stopping() {
+		if !ok || time.Since(f.started) >= window || stopping() {
 			// 失帧和位移可以重新观察。有效变值后即使恢复原读数，也只核原回执。
 			var current retryIdentity
 			if !ok && source.Path != "" && f.detail != nil && inside(f.detail.Box, f.bounds) {
@@ -302,6 +436,10 @@ func runRepeatUntil(
 			}
 			samples.reject(source, current)
 			return unknown
+		}
+		if policy.Identity && inputIdentity(f.detail) != identity {
+			samples.reset()
+			return aborted
 		}
 		if !samples.record(&f) {
 			return unknown
@@ -311,6 +449,8 @@ func runRepeatUntil(
 	act := func() (*maa.ActionDetail, error) {
 		first := sent == 0
 		box := arg.Box
+		currentAction := actionNode
+		id, sourceNode := firstDetail.ID, arg.CurrentTaskName
 		if !first {
 			node, err := ctx.GetNode(arg.CurrentTaskName)
 			if err != nil || !selfTarget(node) || !samples.fresh(window) {
@@ -322,15 +462,20 @@ func runRepeatUntil(
 				return nil, errUnsafeRetry
 			}
 			box = samples.last.Box
+			id, sourceNode = samples.last.ID, retryNode
 		}
-		// 首击和补点均按最新的完整图标复核，仅在发送时取双问号中下部。
-		if arg.CurrentTaskName == "__ScenePrivateOpenSecretShop" {
-			if box[2] != 45 || box[3] != 32 {
+		if actionNode["type"] == "Custom" {
+			var ok bool
+			currentAction, ok = innerAction(ctx, arg, actionNode, sourceNode, id)
+			if !ok {
 				return nil, errUnsafeRetry
 			}
-			box = maa.Rect{box[0] + 12, box[1] + 18, 21, 12}
 		}
-		if task.Stopping() {
+		box, valid := inputBox(arg.CurrentTaskName, box)
+		if !valid {
+			return nil, errUnsafeRetry
+		}
+		if stopping() {
 			return nil, errUnsafeRetry
 		}
 		if policy.After != nil {
@@ -338,7 +483,7 @@ func runRepeatUntil(
 			if !first || usage == nil {
 				usage = policy.usage(ctx, arg.CurrentTaskName, repeatCount, first)
 			}
-			if usage == nil || usage.Sent[""] != sent || task.Stopping() {
+			if usage == nil || usage.Sent[identity] != sent || stopping() {
 				return nil, errUnsafeRetry
 			}
 			// 原截止点用于安排末拍。发送前核对同一笔记录和末拍的新框，
@@ -346,50 +491,76 @@ func runRepeatUntil(
 			if !resumeUntil.IsZero() && !usage.matchesWindow(source, resumeUntil, samples.started) {
 				return nil, errUnsafeRetry
 			}
-			if !usage.reserve(ctx, "", repeatCount) {
+			if !usage.reserve(ctx, identity, repeatCount) {
 				return nil, errUnsafeRetry
 			}
 		}
 		// 锚点跨进程读写也会耗时，发送前复查，已记录的次数不回滚。
-		if task.Stopping() || (!first && !samples.fresh(window)) {
+		if stopping() || (!first && !samples.fresh(window)) {
 			return nil, errUnsafeRetry
 		}
 		samples.reset()
 		sent++
 		blockedUntil = time.Time{}
 		resumeUntil = time.Time{}
-		detail, err := runInput(ctx, box, actionNode)
+		detail, err := runInput(ctx, box, currentAction)
+		if currentAction["type"] == "Custom" && err == nil && detail != nil && !detail.Success {
+			return nil, errUnsafeRetry
+		}
 		until = time.Now().Add(window)
 		return detail, err
 	}
 	saveWindow := func() bool {
-		if policy.After == nil || source.Exact == "" || sent >= repeatCount || reached || samples.changed || !time.Now().Before(until) {
+		if policy.After == nil || source.Exact == "" || sent >= repeatCount || reached || samples.changed {
 			return true
 		}
 		u := policy.usage(ctx, arg.CurrentTaskName, repeatCount, false)
-		if u == nil || u.Sent[""] != sent {
+		if u == nil || u.Sent[identity] != sent {
 			return false
 		}
-		u.Pending = &pendingRetry{Source: source, Until: until.UnixNano()}
-		if !blockedUntil.IsZero() {
-			u.Pending.BlockedUntil = blockedUntil.UnixNano()
+		return u.rememberWindow(ctx, identity, source, until, blockedUntil, networkControl)
+	}
+	finish := func() bool {
+		if task.Stopping() {
+			return false
 		}
-		return u.save(ctx)
+		if retryNode == "__ExplorePending" && p.TotalMs > 0 {
+			remaining := exploreRemaining(arg.CurrentTaskName, deadline, p.TotalMs, pendingUnknown)
+			return remaining > 0 && (pendingUnknown || saveWindow()) &&
+				ctx.OverridePipeline(map[string]any{arg.CurrentTaskName: map[string]any{"timeout": remaining}}) == nil
+		}
+		if stopping() || !saveWindow() {
+			return false
+		}
+		if p.TotalMs == 0 {
+			return true
+		}
+		remaining := time.Until(deadline).Milliseconds()
+		if remaining <= 0 {
+			return false
+		}
+		switch arg.CurrentTaskName {
+		case "OpenGamePatchDownload":
+			return ctx.SetAnchor("__E7MPatchDeadline", deadline.Format(time.RFC3339Nano)) == nil
+		case "__SecretShopOpenRefresh", "__SecretShopBookBuy", "__SecretShopMedalBuy", "__SecretShopPointsBuy":
+			return ctx.OverridePipeline(map[string]any{arg.CurrentTaskName: map[string]any{"timeout": remaining}}) == nil
+		}
+		return true
 	}
 	if sent > 0 {
-		state := resumeObservation(resumeUntil, window, task.Stopping, observe, func() bool { return samples.fresh(window) })
+		state := resumeObservation(resumeUntil, window, stopping, observe, func() bool { return samples.fresh(window) })
 		if state != unsatisfied {
 			// 恢复中已经到页或见过变值，旧窗口不再允许再次补发。
 			if reached || samples.changed {
 				u := policy.usage(ctx, arg.CurrentTaskName, repeatCount, false)
-				if u == nil || u.Sent[""] != sent {
+				if u == nil || u.Sent[identity] != sent {
 					return false
 				}
 				if !u.closeWindow(ctx) {
 					return false
 				}
 			}
-			return state == satisfied && !task.Stopping() && saveWindow()
+			return (state == satisfied || pendingUnknown) && finish()
 		}
 	}
 	// 只提前普通导航的首击观察，恢复和补点沿用原节奏。截止时间不变。
@@ -397,10 +568,37 @@ func runRepeatUntil(
 	if fastFirstPoll && untilFound && risk == recogtarget.RiskNormal && actionNode["type"] == "Click" && sent == 0 {
 		firstPoll = 200 * time.Millisecond
 	}
-	if !repeat(component, repeatCount-sent, window, firstPoll, task.Stopping, act, observe) {
+	if !repeat(component, repeatCount-sent, window, firstPoll, stopping, act, observe) {
+		if pendingUnknown {
+			return finish()
+		}
+		// 次元原末次提交仍需等到该笔业务截止，只核后继，不再授权输入。
+		switch arg.CurrentTaskName {
+		case "__ExploreBuy", "__ExploreCancelPurchase", "__ExploreSupplyLoot", "__ExploreCloseLoot":
+			if sent == repeatCount && !deadline.IsZero() && !stopping() {
+				return observeWindow(deadline, window, firstPoll, unknown, stopping, observe) == satisfied && finish()
+			}
+		}
 		return false
 	}
-	return !task.Stopping() && saveWindow()
+	return finish()
+}
+
+// 仅战斗转场在输入到期且仍暂失认时交回原后继。后继总时限从首次操作起算。
+func exploreRemaining(name string, deadline time.Time, totalMs int64, pendingUnknown bool) int64 {
+	left := time.Until(deadline)
+	if pendingUnknown && left > 0 {
+		return 0
+	}
+	switch name {
+	case "__ExploreBeginBattle", "__ExploreAuto", "__ExploreSkipStory", "__ExploreConfirmStory":
+		return (left + time.Duration(90000-totalMs)*time.Millisecond).Milliseconds()
+	case "__ExploreCloseLoot":
+		if left > 0 {
+			return left.Milliseconds() + 92000 - totalMs
+		}
+	}
+	return max(0, left.Milliseconds())
 }
 
 var errUnsafeRetry = errors.New("没有可确认的补点目标")

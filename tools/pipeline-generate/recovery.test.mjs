@@ -55,24 +55,61 @@ const businessWait = (date) => ["SceneLoginRequired", network, date, "[JumpBack]
 
 // 风险按业务用途声明，单击与可补点操作分别保留各自的次数和回执约束。
 const repeatRisks = {
+    "SceneManager/SceneNetwork": { normal: ["__ScenePrivateRetry"], irreversible: ["__ScenePrivateDisconnectClose"]},
+    "SceneManager/SceneCommon": { normal: ["__ScenePrivateGrowthExit", "__ScenePrivateForestExit", "__ScenePrivateMailboxExit", "__ScenePrivateBuffEffectsClose", "__ScenePrivateFriendshipArrivalClose"]},
+    "Interface/SceneRewards": { normal: ["SceneCloseAccountRankUp", "SceneCloseRewardPopup", "SceneCloseBondUnlock"]},
+    "Interface/SceneNavigation": { irreversible: ["SceneSkipTutorial"]},
+    "OpenGame": { irreversible: ["OpenGamePatchDownload"]},
+    "DimensionalExploration/Battle": {
+        irreversible: ["__ExploreBeginBattle", "__ExploreSkipStory", "__ExploreConfirmStory"],
+        normal: ["__ExploreAuto"],
+    },
+    "DimensionalExploration/Event": {
+        irreversible: ["__ExploreChooseEvent", "__ExploreNarration", "__ExploreExecuteDeparture", "__ExploreConfirmDeparture", "__ExploreConsume"],
+        normal: ["__ExploreCancelWarning"],
+        selection: ["__ExplorePickDeparture", "__ExploreFill"],
+    },
+    "DimensionalExploration/Map": {
+        map: ["__ExploreMap", "__ExploreResumeMap"],
+        irreversible: ["__ExploreEnterBattle", "__ExploreEnterElite", "__ExploreEnterBoss", "__ExploreEnterRest", "__ExploreEnterSupply", "__ExploreEnterEvent", "__ExploreEnterShop"],
+    },
+    "DimensionalExploration/Recruit": {
+        irreversible: ["__ExploreStart", "__ExploreAgain", "__ExploreChooseTheme", "__ExploreHire", "__ExploreFallback", "__ExploreJoin"],
+        selection: ["__ExploreContractCard", "__ExploreOpenSlot", "__ExploreSelectElement", "__ExplorePickHero"],
+        normal: ["__ExploreFilterList", "__ExploreCloseFilter"],
+    },
+    "DimensionalExploration/Rewards": {
+        irreversible: ["__ExploreRestRank", "__ExplorePromote", "__ExploreCompletedRank", "__ExploreLeaveRest", "__ExploreConfirmSupply", "__ExploreTakeLoot", "__ExploreBattleLoot", "__ExploreBattleRank", "__ExploreContinueBattle", "__ExploreSkipTicket", "__ExploreDiscard", "__ExploreEventRank", "__ExploreAfterRank"],
+        selection: ["__ExplorePickRank", "__ExplorePickLoot"],
+        normal: ["__ExploreCloseRank", "__ExploreCancelSupply", "__ExploreSupplyLoot", "__ExploreSupplyPopup", "__ExploreLeaveSupply", "__ExploreCloseLoot", "__ExploreCloseLevel"],
+    },
+    "DimensionalExploration/Settlement": {
+        irreversible: ["__ExploreDefeat", "__ExploreScore"],
+    },
+    "DimensionalExploration/Shop": {
+        normal: ["__ExploreCancelPurchase"],
+        selection: ["__ExploreOpenOffer"],
+        irreversible: ["__ExploreBuy", "__ExploreClosePurchase", "__ExploreExitBought", "__ExploreExitShop", "__ExploreConfirmExit"],
+    },
     "DimensionalExploration/Lobby": {
-        normal: ["__ExploreOpenBattle", "__ExploreOpenPortal", "__ExploreResumeRun", "__ExploreOpenStages"],
+        normal: ["__ExploreOpenBattle", "__ExploreOpenPortal", "__ExploreResumeRun", "__ExploreOpenStages", "__ExploreScrollStages"],
         selection: ["__ExploreOpenCard", "__ExplorePickFirst", "__ExploreConfirmStage"],
     },
     "ArtenaForge/Flow": {
+        irreversible: ["__ForgeSell", "__ForgeFever", "__ForgeUpgrade", "__ForgeStartBattle", "__ForgeWin", "__ForgeLoss"],
         normal: [
             "__ForgeOpenFull", "__ForgeOpenBox", "__ForgeUnderLimit", "__ForgeOpenSkills",
             "__ForgeFinishSkills", "__ForgeCloseSkills", "__ForgeOpenGate", "__ForgeLeaveGate",
         ],
     },
-    "Interface/ClosePrompt": {normal: ["SceneCloseTouchFriendship", "SceneCloseStoryReward"]},
+    "Interface/ClosePrompt": {normal: ["SceneCloseTouchFriendship", "SceneCloseStoryReward"], irreversible: ["SceneAdvanceKromcruz", "SceneConfirmKromcruz"]},
     "Interface/Scene": {normal: ["SceneCloseStartupNotice"]},
     "Interface/SceneForge": {normal: ["ForgeCloseLevel"]},
     "Interface/SceneGuild": {normal: ["SceneCloseGuildSupportReceipt", "SceneCloseGuildSignInReceipt"]},
     "SceneManager/SceneArena": {
         selection: ["__ScenePrivateArenaWeeklySelect"],
         irreversible: ["__ScenePrivateArenaWeeklyClaim"],
-        normal: [
+        normal: ["__ScenePrivateArenaReturnToList",
             "__ScenePrivateArenaOpen", "__ScenePrivateEnterNormal", "__ScenePrivateArenaRankClose",
             "__ScenePrivateArenaSelectNpc", "__ScenePrivateArenaSelectPvp", "__ScenePrivateArenaHallClose",
         ],
@@ -90,7 +127,11 @@ const repeatRisks = {
         ],
     },
     "SceneManager/SceneSanctuary": {normal: ["__ScenePrivateOpenSanctuary", "__ScenePrivateOpenForest"]},
-    "WorldBoss/Flow": {irreversible: ["__WorldBossSkip"]},
+    "WorldBoss/Flow": {
+        normal: ["__WorldBossExit"],
+        selection: ["__WorldBossChooseTwo", "__WorldBossChooseOne", "__WorldBossCompose", "__WorldBossConfigure"],
+        irreversible: ["__WorldBossLaunch", "__WorldBossSkip", "__WorldBossOpen", "__WorldBossLoot", "__WorldBossSettle"],
+    },
     "Arena/Flow": {
         normal: [
             "__ArenaDisableQuick", "__ArenaEnableAuto", "__ArenaCancelRefresh",
@@ -107,8 +148,18 @@ const repeatRisks = {
             "__ArenaRefreshGold", "__ArenaBuyFriendship", "__ArenaBuySky",
         ],
     },
-    "EpisodePush/Battle": {irreversible: ["EpisodeSkipStory"]},
-    "EpisodePush/Settlement": {irreversible: ["EpisodeConfirmMvp"]},
+    "EpisodePush/Battle": {
+        normal: ["EpisodeReturnHome"],
+        irreversible: ["EpisodeVideoHold", "EpisodeConfirmStory", "EpisodeSkipStory", "EpisodeDismissGold"],
+    },
+    "EpisodePush/Settlement": {
+        normal: ["EpisodeCancelSupporter"],
+        irreversible: ["EpisodeConfirmMvp", "EpisodeConfirmJoin", "EpisodeDismissVictory"],
+    },
+    "EpisodePush/Settings": {normal: ["EpisodeSetSpeed", "EpisodeSetAuto"]},
+    "EpisodePush/Push": {selection: ["EpisodePrepare", "EpisodeContinueSupport"], irreversible: [
+        "EpisodeReadStory", "EpisodeStart", "EpisodeConfirmMissingHero", "EpisodeConfirmEquipment", "EpisodeAcceptWarning",
+    ]},
     "Forest/Flow": {
         normal: ["__ForestClosePenguin", "__ForestCloseFlower", "__ForestCloseMola"],
         irreversible: [
@@ -116,8 +167,15 @@ const repeatRisks = {
             "__ForestCareFrom0", "__ForestCareFrom1", "__ForestCareFrom2",
         ],
     },
-    "DailyFreeSummon/Flow": {selection: ["__SummonChoose"]},
+    "DailyFreeSummon/Flow": {
+        selection: ["__SummonChoose"], normal: ["__SummonDismissVoice", "__SummonReturn"], irreversible: ["__SummonDraw"],
+    },
+    "Mailbox/Flow": {normal: ["__MailboxClose"], irreversible: ["__MailboxClaim", "__MailboxConfirm"]},
     "ShopEnergy/Flow": {
+        selection: [
+            "__ShopEnergyFriendship", "__ShopEnergyOpenOne", "__ShopEnergyOpenTwo",
+            "__ShopEnergyOpenThree", "__ShopEnergyPlus", "__ShopEnergyMax",
+        ],
         normal: ["__ShopEnergyOpen", "__ShopEnergyToGeneral", "__ShopEnergyToExchange", "__ShopEnergyCloseReward"],
         irreversible: [
             "__ShopEnergyFree", "__ShopEnergyBuyFriendship", "__ShopEnergyBuySingle",
@@ -125,12 +183,14 @@ const repeatRisks = {
         ],
     },
     "SecretShop/Flow": {
+        normal: ["__SecretShopOpenRefresh", "__SecretShopAlign", "__SecretShopShowRed"],
+        selection: ["__SecretShopBookBuy", "__SecretShopMedalBuy", "__SecretShopPointsBuy"],
         irreversible: ["__SecretShopBookPay", "__SecretShopMedalPay", "__SecretShopPointsPay", "__SecretShopConfirmRefresh"],
     },
 };
 
 const repeatActions = ["RepeatUntilFoundAction", "RepeatUntilNotFoundAction"];
-const riskLevels = ["normal", "selection", "irreversible"];
+const riskLevels = ["map", "normal", "selection", "irreversible"];
 const riskByNode = new Map();
 for (const [file, groups] of Object.entries(repeatRisks)) {
     const expected = {};
@@ -164,7 +224,7 @@ function riskParam(name) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 97); // 竞技场周奖和赛季说明窗增加三处复核点击。
+    assert.equal(riskByNode.size, 226);
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -194,7 +254,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
         checkRoundSource(base.get("__ScenePrivate" + page + "Reached"), "In" + page);
     }
     const sceneTargets = new Map([
-        ...["__ScenePrivateArenaReturnToList", "__ScenePrivateBuffEffectsClose", "__ScenePrivateForestExit",
+        ...["__ScenePrivateArenaReturnToList","__ScenePrivateBuffEffectsClose", "__ScenePrivateForestExit",
             "__ScenePrivateFriendshipArrivalClose", "__ScenePrivateGrowthExit", "__ScenePrivateLoginContinue",
             "__ScenePrivateMailboxExit", "__ScenePrivateRetry", "SceneCloseAccountRankUp", "SceneCloseBondUnlock",
             "SceneCloseRewardPopup"].map(name => [name, "normal"]),
@@ -204,11 +264,12 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
         if (!/^(Interface|SceneManager)\//.test(file)) continue;
         for (const name of Object.values(groups).flat()) sceneTargets.set(name, riskByNode.get(name));
     }
-    assert.equal(sceneTargets.size, 43);
+    sceneTargets.set("__ScenePrivateAnyExit", "normal");
+    assert.equal(sceneTargets.size, 46);
     for (const [name, position_risk] of sceneTargets) {
         const target = base.get(name);
         assert.equal(target.custom_recognition, "VerifyTarget", name);
-        assert.deepEqual(target.custom_recognition_param, {source: name + "Source", position_risk}, name);
+        assert.deepEqual(target.custom_recognition_param, {source: (name.endsWith("Kromcruz") ? "__" : "") + name + "Source", position_risk}, name);
         assert.equal(target.pre_wait_freezes, undefined, name);
     }
     for (const suffix of ["LoginContinueGone", "PromptGone", "MailboxViaHome", "SecretShopViaHome",
@@ -248,7 +309,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
 
 const schema = (file) => JSON.parse(readFileSync(new URL(`../schema/${file}.schema.json`, import.meta.url), "utf8"));
 
-test("首击复核必须显式指定来源和三档风险，轮次检查独立注册", () => {
+test("首击复核必须显式指定来源和四档风险，轮次检查独立注册", () => {
     const recognition = schema("custom.recognition");
     for (const name of ["VerifyTarget", "VerifyRound"]) {
         assert.ok(recognition.properties.custom_recognition.enum.includes(name), name);
@@ -263,7 +324,7 @@ test("首击复核必须显式指定来源和三档风险，轮次检查独立�
     assert.deepEqual(param.properties.position_risk, {enum: riskLevels});
 });
 
-test("两种 Repeat 参数均须显式指定三档之一，地图档不适用", () => {
+test("两种 Repeat 参数均须显式指定四档之一", () => {
     const actions = schema("custom.action");
     const defs = schema("components/repeat_action").$defs;
     const common = defs.CommonRepeatParam;
@@ -290,10 +351,10 @@ function checkUnconfirmedDate(node) {
     assert.equal(node.on_error, undefined);
 }
 
-function verifiedSubmit(node, name) {
+function verifiedSubmit(node, name, policy = {}) {
     assert.equal(node.action, "Custom", name);
     assert.equal(node.custom_action, "RepeatUntilNotFoundAction", name);
-    assert.deepEqual(node.custom_action_param, {action: "Click", wait_node: name, retry_node: name, ...riskParam(name)}, name);
+    assert.deepEqual(node.custom_action_param, {action: "Click", wait_node: name, retry_node: name, ...riskParam(name), ...policy}, name);
     assert.equal(node.repeat ?? 1, 1, name);
     assert.equal(node.on_error, undefined, name);
 }
@@ -313,6 +374,7 @@ function checkRepeat(node, name, wait, source = name, box = 0, after, peer, resu
     if (after !== undefined) policy.input_after = after;
     if (peer !== undefined) policy.input_peer = peer;
     if (resume !== undefined) policy.input_resume = resume;
+    if (name === "__ArenaNpcPick" || name === "__ArenaNpcChallenge") policy.input_identity = true;
     assert.deepEqual(node.custom_action_param, {action: "Click", ...result, ...policy, ...riskParam(name)}, name);
 }
 
@@ -320,6 +382,16 @@ const homeSuccess = "__ScenePrivateAnyEnterHomeSuccess";
 
 function checkSceneInput(node, mode, after) {
     assert.equal(node.action, "Custom");
+    if (mode === "click" || mode === "center") {
+        const name = node.custom_recognition_param.source.slice(0, -6);
+        assert.equal(node.custom_action, "RepeatUntilNotFoundAction");
+        assert.deepEqual(node.custom_action_param, {
+            action: "Click", position_risk: riskByNode.get(name), wait_node: name, retry_node: name, input_after: after,
+            ...(mode === "center" ? {action_param: {target_method: "Center"}} : {}),
+        });
+        assert.equal(node.repeat ?? 1, 1);
+        return;
+    }
     assert.equal(node.custom_action, "SceneInput");
     assert.deepEqual(node.custom_action_param, {mode, input_after: after});
     assert.equal(node.repeat ?? 1, 1);
@@ -348,44 +420,30 @@ test("日常四十个点击按原用途复核，姓名及调量另绑定本笔�
         __SummonDismissVoice: "SummonSameHero", __SummonReturn: "SummonSameResult",
         __ShopEnergyBuyTwo: "ShopEnergyAfterPlus", __ShopEnergyBuyMax: "ShopEnergyAfterMax",
     };
-    const direct = {
-        Mailbox: {normal: ["__MailboxClose"], irreversible: ["__MailboxClaim", "__MailboxConfirm"]},
-        DailyFreeSummon: {normal: ["__SummonDismissVoice", "__SummonReturn"], irreversible: ["__SummonDraw"]},
-        ShopEnergy: {selection: [
-            "__ShopEnergyFriendship", "__ShopEnergyOpenOne", "__ShopEnergyOpenTwo",
-            "__ShopEnergyOpenThree", "__ShopEnergyPlus", "__ShopEnergyMax",
-        ]},
-        SecretShop: {
-            normal: ["__SecretShopOpenRefresh"],
-            selection: ["__SecretShopBookBuy", "__SecretShopMedalBuy", "__SecretShopPointsBuy"],
-        },
-        Forest: {},
-    };
-    for (const [module, clicks] of Object.entries(direct)) {
+    for (const module of ["Mailbox", "DailyFreeSummon", "ShopEnergy", "SecretShop", "Forest"]) {
         const file = module + "/Flow";
         const flow = resource(file);
         const sources = resource(file + "Sources");
         const expected = [];
-        for (const groups of [clicks, repeatRisks[file] ?? {}]) {
-            for (const [risk, names] of Object.entries(groups)) {
-                for (const name of names) {
-                    expected.push(name);
-                    const node = flow[name];
-                    const source = name + "Source";
-                    const bound = bindings[name];
-                    assert.equal(node.action, groups === clicks ? "Click" : "Custom", name);
-                    assert.equal(node.repeat ?? 1, 1, name);
-                    assert.equal(node.recognition, "Custom", name);
-                    assert.deepEqual(node.custom_recognition_param, {
-                        source: bound ? name + "Bound" : source, position_risk: risk,
-                    }, name);
-                    assert.ok(sources[source], source);
-                    if (bound) {
-                        const check = sources[name + "Bound"];
-                        assert.equal(check.recognition, "And");
-                        assert.deepEqual(check.all_of, [source, {recognition: "Custom", custom_recognition: bound}]);
-                        assert.equal(check.box_index ?? 0, 0);
-                    }
+        for (const [risk, names] of Object.entries(repeatRisks[file])) {
+            for (const name of names) {
+                const node = flow[name];
+                if (node.custom_action_param?.action === "Swipe") continue;
+                expected.push(name);
+                const source = name + "Source";
+                const bound = bindings[name];
+                assert.equal(node.action, "Custom", name);
+                assert.equal(node.repeat ?? 1, 1, name);
+                assert.equal(node.recognition, "Custom", name);
+                assert.deepEqual(node.custom_recognition_param, {
+                    source: bound ? name + "Bound" : source, position_risk: risk,
+                }, name);
+                assert.ok(sources[source], source);
+                if (bound) {
+                    const check = sources[name + "Bound"];
+                    assert.equal(check.recognition, "And");
+                    assert.deepEqual(check.all_of, [source, {recognition: "Custom", custom_recognition: bound}]);
+                    assert.equal(check.box_index ?? 0, 0);
                 }
             }
         }
@@ -447,11 +505,19 @@ test("秘密商店和体力九个滑动保留路径、时长与上限，仅首�
         const down = step === "Align" || step === "ShowRed";
         const page = first ? "__SecretShopTop" : step === "ShowRed" ? "__SecretShopBottomLayout" : "__SecretShopShelf";
         assert.deepEqual(shopSources[name + "Source"].all_of, [page, "InBusinessInputClear"]);
-        if (down) swipe(shop[name], "SecretShopScroll", [990, 151], [990, 591], 360);
+        if (down) {
+            const node = shop[name];
+            assert.equal(node.custom_action, "RepeatUntilFoundAction");
+            const p = node.custom_action_param;
+            assert.equal(p.retry_node, name + "Retry");
+            assert.equal(shopSources[p.retry_node].custom_recognition, "SecretShopScroll");
+            swipe({...node, action: p.action, ...p.action_param}, "SecretShopScroll", [990, 151], [990, 591], 360);
+        }
         else swipe(shop[name], first ? "SecretShopRememberRows" : "SecretShopScroll",
             [990, 591], [990, 371], 150, undefined, {time: 200, target: [1060, 90, 180, 620], rate_limit: 100, timeout: 2000});
     }
     for (const side of [true, false]) {
+        assert.equal(search[side ? "__ShopEnergyResetSide" : "__ShopEnergyResetShelf"].custom_action, "ShopEnergyResetSearch");
         const start = side ? [115, 228] : [660, 392];
         const end = side ? [115, 559] : [1010, 392];
         const page = side ? "__ShopEnergyShop" : {recognition: "Or", any_of: ["__ShopEnergyGeneral", "__ShopEnergyExchange"]};
@@ -484,7 +550,9 @@ test("邮箱批领、确认和关闭报错后仍核原结果，旧列表不能�
     ]) {
         const action = "__Mailbox" + step;
         const wait = stage.nodes[0];
-        assert.equal(flow[action].action, "Click");
+        assert.equal(flow[action].custom_action, "RepeatUntilFoundAction");
+        assert.equal(flow[action].custom_action_param.retry_node, action);
+        assert.deepEqual(flow[action].custom_action_param.input_after, []);
         assert.equal(flow[action].repeat ?? 1, 1);
         checkResultRoute(flow, action, "__MailboxRecheck" + step, wait);
         assert.deepEqual(flow[wait].next, [...businessWait(stage.date), ...receipts]);
@@ -509,7 +577,9 @@ test("每日召唤只提交免费单抽，点击报错仍只等结果，动画�
     assert.deepEqual(flow.__SummonChoose.next, [...businessWait(submitted.date), ...choices]);
     assert.equal(flow.__SummonChoose.on_error, undefined);
     const draw = flow.__SummonDraw;
-    assert.equal(draw.action, "Click");
+    assert.equal(draw.custom_action, "RepeatUntilNotFoundAction");
+    assert.equal(draw.custom_action_param.wait_node, "__SummonDraw");
+    assert.equal(draw.custom_action_param.retry_node, "__SummonDraw");
     assert.equal(draw.repeat ?? 1, 1);
     assert.deepEqual(resource("DailyFreeSummon/FlowSources").__SummonDrawSource.all_of, [
         "__SummonSingle", "__SummonFreeLabel", "__SummonCovenant", "__SummonClear", "InSceneClear",
@@ -569,7 +639,7 @@ test("体力付款前先核余额且不重置滑动次数，付款后只等对�
         }
         for (const suffix of friendship ? ["Friendship"] : ["Single", "One", "Two", "Max"]) {
             const name = "__ShopEnergyBuy" + suffix;
-            verifiedSubmit(flow[name], name);
+            verifiedSubmit(flow[name], name, {input_after: friendship ? results : [], input_resume: "__ShopEnergyDate"});
             assert.equal(flow[name].max_hit, undefined);
             assert.equal(flow[name].anchor?.ShopEnergySubmitted, undefined);
             assert.deepEqual(flow[name].next, [...prefix, ...results]);
@@ -604,7 +674,7 @@ test("精灵之森启动先处理遗留回执，再尝试导航，关闭次数�
         const source = resource("Forest/FlowSources")[name + "Source"];
         assert.equal(source.box_index, 1);
         assert.deepEqual(source.all_of.slice(1), ["InDialogCloseReady", "InSceneClear"]);
-        assert.deepEqual(flow[name].custom_action_param, {action: "Click", wait_node: name, retry_node: name, ...riskParam(name)});
+        checkRepeat(flow[name], name, name, name, 0, []);
         assert.deepEqual(flow[name].next, navigate.next);
     }
 });
@@ -645,7 +715,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
         assert.deepEqual(source.all_of, [ready, ...excluded.map(absent)]);
         assert.equal(flow[action].max_hit, 1);
         if (kind !== "Care") {
-            checkRepeat(flow[action], action, action);
+            checkRepeat(flow[action], action, action, action, 0, []);
             checkResultRoute(flow, action, "__ForestRecheck" + kind, wait);
         }
         assert.deepEqual(recognition[ready].all_of.slice(-2), ["InForest", "InBusinessInputClear"]);
@@ -720,7 +790,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
         assert.deepEqual(source.all_of, [
             countText(n), "__ForestCareGreen", "InForest", "InBusinessInputClear", absent("__ForestReceiptVisible"),
         ]);
-        checkRepeat(flow[from], from, from);
+        checkRepeat(flow[from], from, from, from, 0, []);
         assert.deepEqual(flow[from].anchor, {ForestCareResult: to, ForestCareEntry: "__ForestCare"});
         checkResultRoute(flow, from, "__ForestRecheckCare", "__ForestAwaitCare");
         assert.equal(flow[to].recognition, "And");
@@ -1006,7 +1076,7 @@ test("骑士团与首领先阻断断线回标题，网络恢复后仍核原开�
     ]);
 });
 
-test("世界首领战只补点跳过，耗尽后仍等待奖励，不重进开战或跳过", () => {
+test("世界首领战按轮次补点，跳过耗尽后仍等待奖励，不重进开战或跳过", () => {
     const flow = readPipeline("WorldBoss");
     const glyphs = {
         ChooseTwo: ["Choose", 1137, 646, 104, 41], ChooseOne: ["Choose", 1137, 646, 104, 41],
@@ -1038,7 +1108,11 @@ test("世界首领战只补点跳过，耗尽后仍等待奖励，不重进开�
                     recognition: "TemplateMatch", roi, template: "WorldBoss/" + label + ".png", threshold: 0.9,
                 }, name);
             }
-            assert.equal(node.action, step === "Skip" ? "Custom" : "Click", name);
+            if (step !== "Skip") {
+                const wait = step === "Configure" ? "__WorldBossUnfilled" : name;
+                const after = ["Exit", "ChooseOne", "ChooseTwo"].includes(step) ? [] : ["__WorldBossFirstReceipt"];
+                checkRepeat(node, name, wait, wait, 0, after);
+            }
             assert.equal(node.repeat ?? 1, 1, name);
         }
     }
@@ -1069,7 +1143,7 @@ test("世界首领战只补点跳过，耗尽后仍等待奖励，不重进开�
     assert.deepEqual(skip.custom_action_param, {
         action: "Click",
         wait_node: "__WorldBossSkip",
-        retry_node: "__WorldBossSkip",
+        retry_node: "__WorldBossSkip", input_after: ["__WorldBossFirstReceipt"],
         ...riskParam("__WorldBossSkip"),
         repeat_count: 3,
         interval_ms: 3000,
@@ -1099,7 +1173,7 @@ test("世界首领战只补点跳过，耗尽后仍等待奖励，不重进开�
         "__WorldBossLoot",
         "__WorldBossSettle",
     ]) {
-        assert.equal(flow[name].action, "Click");
+        assert.equal(flow[name].custom_action, "RepeatUntilNotFoundAction");
         assert.equal(flow[name].repeat ?? 1, 1);
     }
 });
@@ -1188,7 +1262,9 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
     ]) {
         const node = "__Arena" + name;
         const submit = flow[node];
-        verifiedSubmit(submit, node);
+        const after = name.startsWith("Refresh") ? ["__ArenaChanged"] : name === "BuyFriendship" ? [] :
+            ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"];
+        verifiedSubmit(submit, node, {input_after: after});
         assert.equal(submit.anchor?.ArenaPending, undefined);
         if (name.startsWith("Buy")) assert.equal(submit.anchor?.ArenaFlagsPending, undefined);
         const checks = flow[node + "Source"].all_of;
@@ -1416,15 +1492,55 @@ const battleButtons = {
     EpisodeAcceptWarning: "EpisodePowerWarning",
 };
 
+test("次元原步骤和补点同源，已选观察与招募搜索不触发额外输入", () => {
+    const flow = resource("DimensionalExploration/Flow");
+    assert.deepEqual(flow.__ExplorePending, {recognition: "Custom", custom_recognition: "ExploreTarget"});
+    const business = {};
+    for (const file of Object.keys(repeatRisks)) {
+        if (file.startsWith("DimensionalExploration/") && !file.endsWith("/Lobby")) Object.assign(business, resource(file));
+    }
+    let inputs = 0;
+    for (const [name, node] of Object.entries(business)) {
+        if (!riskByNode.has(name)) continue;
+        inputs++;
+        assert.equal(node.custom_action, "RepeatUntilNotFoundAction", name);
+        assert.deepEqual(node.custom_action_param, {
+            custom_action: "ExploreVerify", ...riskParam(name), wait_node: "__ExplorePending", retry_node: "__ExplorePending",
+            input_after: [], input_identity: true, total_ms: Math.min(node.timeout, 30000),
+        }, name);
+        if (node.next.includes("[JumpBack]__ExploreObserveLoot")) {
+            for (const next of node.next.filter((key) => riskByNode.has(key))) {
+                assert.deepEqual(business[next].on_error, ["__ExploreResumeLoot", "FailedNode"], next);
+            }
+        }
+    }
+    assert.equal(inputs, 64);
+    for (const suffix of ["SelectedLoot", "SelectedRank", "ScrollForward", "ScrollBack"]) {
+        assert.equal(business["__Explore" + suffix].custom_action, "ExploreVerify");
+    }
+    const slide = resource("DimensionalExploration/Lobby").__ExploreScrollStages;
+    assert.equal(slide.max_hit, 3);
+    assert.equal(slide.custom_action_param.action, "Swipe");
+    assert.deepEqual(slide.custom_action_param.input_after, []);
+    assert.deepEqual(slide.custom_action_param.action_param, {begin: [902, 122], end: [902, 535], duration: 360});
+});
+
 test("次元商店先检查奖励与余额，再允许复核原窗补点", () => {
     const shop = resource("DimensionalExploration/Shop");
     assert.deepEqual(shop.__ExploreBuy.next, [
         "SceneLoginRequired", "[JumpBack]SceneWaitNetworkExit", "__ExploreDate", "[JumpBack]SceneHandleCommonPopup",
-        "__ExploreClosePurchase", "__ExploreCheckBalance", "__ExploreBuy",
+        "__ExploreClosePurchase", "__ExploreCheckBalance",
     ]);
     assert.equal(shop.__ExploreBuy.timeout, 30000);
     assert.equal(shop.__ExploreBuy.custom_recognition, "ExploreTarget");
-    assert.equal(shop.__ExploreBuy.custom_action, "ExploreVerify");
+    for (const action of [shop.__ExploreBuy, shop.__ExploreCancelPurchase]) {
+        assert.equal(action.custom_action, "RepeatUntilNotFoundAction");
+        assert.equal(action.custom_action_param.custom_action, "ExploreVerify");
+        assert.equal(action.custom_action_param.input_identity, true);
+        assert.equal(action.custom_action_param.total_ms, 30000);
+        assert.equal(action.custom_action_param.retry_node, "__ExplorePending");
+    }
+    assert.ok(!shop.__ExploreCancelPurchase.next.includes("__ExploreCancelPurchase"));
     assert.ok(!shop.__ExploreClosePurchase.next.includes("__ExploreBuy"));
     assert.ok(!shop.__ExploreCheckBalance.next.includes("__ExploreBuy"));
 });
@@ -1452,11 +1568,16 @@ test("主线开战和三种提示各复核原按钮，单项至多三击，报�
         const node = episode[name];
         assert.equal(node.recognition, "Custom", name);
         assert.equal(node.custom_recognition, "EpisodeSubmitStable", name);
-        assert.equal(node.action, "Click", name);
+        const retry = "__" + name + "Retry";
+        assert.equal(node.custom_action, "RepeatUntilNotFoundAction", name);
+        assert.deepEqual(node.custom_action_param, {
+            action: "Click", wait_node: retry, retry_node: retry, ...riskParam(name), total_ms: 20000, input_after: ["EpisodeAdvanced"], input_resume: "EpisodeSeek",
+        });
+        assert.equal(episode[retry].custom_recognition, "EpisodeSubmitStable");
         assert.equal(node.target, undefined, name);
         assert.equal(node.target_offset, undefined, name);
         assert.equal(node.repeat ?? 1, 1, name);
-        assert.equal(node.max_hit, 3, name);
+        assert.equal(node.max_hit, undefined, name);
         assert.deepEqual(node.anchor, undefined, name);
         assert.deepEqual(node.next, ["__EpisodeAwaitStart"]);
         assert.deepEqual(node.on_error, ["__EpisodeRecheckStart"]);
@@ -1533,10 +1654,10 @@ test("体力免费卡只按原商品复核，冷却或奖励出现后禁止补�
         assert.equal(energy[name].max_hit, undefined);
     }
     const free = energy.__ShopEnergyFree;
-    checkRepeat(free, "__ShopEnergyFree", "__ShopEnergyFree", "__ShopEnergyFree");
+    checkRepeat(free, "__ShopEnergyFree", "__ShopEnergyFree", "__ShopEnergyFree", 0, [], undefined, "__ShopEnergyUnconfirmedDate");
     assert.deepEqual(energy.__ShopEnergyCloseReward.custom_action_param, {
         action: "Click", wait_node: "__ShopEnergyCloseReward", retry_node: "__ShopEnergyCloseReward",
-        ...riskParam("__ShopEnergyCloseReward"),
+        ...riskParam("__ShopEnergyCloseReward"), input_after: [], input_resume: "__ShopEnergyDate",
     });
     const source = sources.__ShopEnergyFreeSource;
     const [title, card, button] = source.all_of;
@@ -1594,8 +1715,11 @@ test("体力选货和调量遇到日切回厅重进，重新识别当前可购�
     assert.equal(select.date, "__ShopEnergyUnconfirmedDate");
     assert.deepEqual(select.nodes, Object.keys(choices));
     for (const [name, targets] of Object.entries(choices)) {
-        assert.equal(flow[name].action, "Click", name);
-        assert.equal(flow[name].target_method, "Center", name);
+        assert.equal(flow[name].custom_action, "RepeatUntilFoundAction", name);
+        const params = flow[name].custom_action_param;
+        assert.equal(params.action_param.target_method, "Center", name);
+        assert.deepEqual(params.wait_nodes.slice(0, targets.length), targets.map(t => t + "Source"), name);
+        assert.equal(params.retry_node, name);
         const checks = resource("ShopEnergy/FlowSources")[name + "Source"].all_of;
         assert.equal(checks.at(-1), "InSceneClear", name);
         if (name === "__ShopEnergyMax" || name === "__ShopEnergyPlus") {
@@ -1715,7 +1839,12 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.doesNotMatch(JSON.stringify(secret), /SecretShopResumeScan/);
     const open = secret.__SecretShopOpenRefresh;
     const sources = resource("SecretShop/FlowSources");
-    assert.deepEqual(open.target, [232, 650, 67, 19]);
+    assert.equal(open.target, undefined);
+    assert.equal(open.custom_action_param.wait_nodes[0], "__SecretShopRefreshDialog");
+    assert.equal(open.custom_action_param.total_ms, 20000);
+    assert.deepEqual(open.custom_action_param.input_after, ["__SecretShopRefresh"]);
+    assert.equal(secret.__SecretShopRefresh.anchor.SecretShopPendingRefresh, "__SecretShopOpenRefresh");
+    assert.equal(secret.__SecretShopConfirmRefresh.anchor.SecretShopPendingRefresh, "");
     assert.deepEqual(sources.__SecretShopOpenRefreshSource.all_of, ["__SecretShopBottomLayout", "__SecretShopUpdate"]);
     assert.equal(sources.__SecretShopOpenRefreshSource.box_index, 1);
     assert.equal(resource("SecretShop/Recognition").__SecretShopBottomLayout.all_of[0], "__SecretShopBottomFirstCoin");
@@ -1724,7 +1853,7 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(sources.__SecretShopUpdate.all_of, [
         "InBusinessInputClear", {recognition: "Custom", custom_recognition: "SecretShopSameBottom"},
     ]);
-    assert.equal(open.action, "Click");
+    assert.equal(open.custom_action, "RepeatUntilFoundAction");
     assert.equal(open.repeat ?? 1, 1);
     assert.equal(open.on_error, undefined);
     assert.deepEqual(open.next, [...businessWait(date), "__SecretShopConfirmRefresh"]);
@@ -1732,7 +1861,9 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(purchase.nodes.slice(-3), payments);
     assert.deepEqual(shop.stages.submitted.nodes, ["__SecretShopOpenRefresh", "__SecretShopConfirmRefresh"]);
     for (const name of [...payments, "__SecretShopConfirmRefresh"]) {
-        verifiedSubmit(secret[name], name);
+        verifiedSubmit(secret[name], name, name.endsWith("Pay") ? {
+            input_after: ["__SecretShopPurchased", "__SecretShopFresh"], input_resume: "__SecretShopDateExitPurchase",
+        } : {input_after: ["__SecretShopRefresh"], input_resume: "__SecretShopUnconfirmedDate"});
         assert.equal(secret[name].max_hit, undefined);
         const result = name.endsWith("Pay") ? "__SecretShopPurchased" : "__SecretShopFresh";
         assert.deepEqual(secret[name].next, [...businessWait(name.endsWith("Pay") ? purchase.date : date), result]);
@@ -1764,7 +1895,14 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
         assert.equal(available.roi, rowIcon.sub_name);
         assert.equal(shelf, "__SecretShopShelf");
         assert.equal(offer.box_index, 3);
-        assert.deepEqual(buyBox, {recognition: "DirectHit", roi: available.sub_name, roi_offset: [79, -1, 8, 1]});
+        assert.deepEqual(buyBox, {recognition: "Custom", custom_recognition: "SecretShopOfferRow", roi: available.sub_name, roi_offset: [79, -1, 8, 1]});
+        assert.equal(secret[buy].custom_action, "RepeatUntilFoundAction");
+        const opening = secret[buy].custom_action_param;
+        assert.equal(opening.retry_node, buy);
+        assert.equal(opening.wait_nodes[0], dialog);
+        assert.equal(opening.input_identity, true);
+        assert.equal(opening.total_ms, 20000);
+        assert.deepEqual(opening.input_after, ["__SecretShopPurchased", "__SecretShopFresh"]);
         const [icon, payment, light, count, payBox] = items[dialog].all_of;
         assert.equal(icon.template, "SecretShop/PaymentIcon" + kind + ".png");
         assert.equal(icon.threshold, 0.95);
@@ -1807,6 +1945,13 @@ test("秘密商店同批翻底最多三滑，未证到底停止，日切回店�
     assert.deepEqual(stage.nodes, [...slides, ...checks]);
     assert.equal(stage.date, "__SecretShopUnconfirmedDate");
     const bottom = [...businessWait(stage.date), "__SecretShopBottomReady"];
+    assert.equal(flow.__SecretShopBottomReady.custom_action, "ClearHitCount");
+    assert.deepEqual(flow.__SecretShopBottomReady.custom_action_param, {nodes: slides, strict: true});
+    for (const [name, node] of Object.entries(flow)) {
+        if (node.custom_action === "ClearHitCount" && node.custom_action_param.nodes.some(n => slides.includes(n))) {
+            assert.equal(name, "__SecretShopBottomReady");
+        }
+    }
     assert.deepEqual(flow.__SecretShopBottomReady.all_of, [
         "__SecretShopBottomLayout", {recognition: "Custom", custom_recognition: "SecretShopStableBottom"},
     ]);
@@ -1868,9 +2013,9 @@ test("主线执行即连续推进并跳过教学，剧情补点不重复确认�
     assert.equal(battle.EpisodeSkipStory.custom_action, "RepeatUntilNotFoundAction");
     assert.deepEqual(battle.EpisodeSkipStory.custom_action_param, {
         action: "Click", wait_node: "__EpisodeSkipStoryVisible", retry_node: "EpisodeSkipStory",
-        ...riskParam("EpisodeSkipStory"),
+        ...riskParam("EpisodeSkipStory"), input_after: ["EpisodeAdvanced", "EpisodeVictoryConfirmed", "__EpisodeCombatReturn"], input_resume: "EpisodeSeek",
     });
-    assert.equal(battle.EpisodeConfirmStory.action, "Click");
+    checkRepeat(battle.EpisodeConfirmStory, "EpisodeConfirmStory", "EpisodeConfirmStory", "EpisodeConfirmStory", 0, ["EpisodeAdvanced", "EpisodeVictoryConfirmed", "__EpisodeCombatReturn"], undefined, "EpisodeSeek");
     const bond = resource("Interface/SceneRewards").SceneCloseBondUnlock;
     checkSceneInput(bond, "center", ["EpisodeAdvanced"]);
     const bondSource = resource("Interface/SceneRewards").SceneCloseBondUnlockSource;
@@ -2002,10 +2147,10 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
     const stage = [...story, "EpisodeConfirmJoin", "EpisodeConfirmMvp", "EpisodeCancelSupporter"];
     for (const name of stage) assert.equal(flow[name].max_hit, 1, name);
     const hold = flow.EpisodeVideoHold;
-    assert.equal(hold.action, "LongPress");
+    assert.equal(hold.custom_action_param.action, "LongPress");
     assert.equal(hold.repeat ?? 1, 1);
-    assert.equal(hold.duration, 3000);
-    assert.deepEqual(hold.target, [640, 360]);
+    assert.equal(hold.custom_action_param.action_param.duration, 3000);
+    assert.deepEqual(hold.custom_action_param.action_param.target, [640, 360]);
     const noNotice = {
         recognition: "Custom", custom_recognition: "NotMatched", custom_recognition_param: {node: "InFeatureUnlockNotice"},
     };
@@ -2022,8 +2167,12 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
         assert.deepEqual(flow[name].custom_recognition_param, {source, position_risk: risk}, name);
         assert.equal(flow[source].recognition, "And", source);
         assert.equal(flow[source].box_index ?? 0, box, source);
-        if (step === "ConfirmMvp") checkRepeat(flow[name], name, name);
-        else if (step !== "SkipStory" && step !== "VideoHold") assert.equal(flow[name].action, "Click", name);
+        if (!["SkipStory", "VideoHold", "DismissVictory"].includes(step)) {
+            const progress = ["EpisodeAdvanced"];
+            if (step === "ConfirmMvp") progress.push("__EpisodeSupporterGone");
+            if (step === "ConfirmStory") progress.push("EpisodeVictoryConfirmed", "__EpisodeCombatReturn");
+            checkRepeat(flow[name], name, name, name, 0, progress, undefined, "EpisodeSeek");
+        }
     }
     for (const [step, roi] of [["ConfirmJoin", "EpisodeHeroJoin"], ["ConfirmMvp", "InBattleMvpBackdrop"],
         ["ContinueSupport", "EpisodeSupport"], ["SkipStory", "__EpisodeSkipStoryVisible"]]) {
@@ -2038,9 +2187,9 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
     ]);
     checkRoundSource(flow.EpisodeGoldCandidate, "EpisodeGoldVisible");
     assert.deepEqual(flow.EpisodeGoldCandidate.next, ["SceneLoginRequired", "EpisodeDefeatStop", "EpisodeDismissGold", "EpisodeWaitBattleResult"]);
-    assert.deepEqual(flow.EpisodeDismissGold.target, [640, 446]);
+    assert.deepEqual(flow.EpisodeDismissGold.custom_action_param.action_param.target, [640, 446]);
     assert.deepEqual(flow.EpisodeDismissGold.next, ["__EpisodeWaitGoldReceipt"]);
-    assert.deepEqual(flow.EpisodeDismissVictory.target, [640, 446]);
+    assert.deepEqual(flow.EpisodeDismissVictory.custom_action_param.action_param.target, [640, 446]);
     assert.deepEqual(flow.__EpisodeDismissVictorySource.all_of, [
         {recognition: "Custom", custom_recognition: "EpisodeClearArea"}, "EpisodeClear", "InSceneClear",
         notMatched("EpisodeSettlementVisible"), "InBusinessInputClear",
@@ -2153,27 +2302,15 @@ test("标题最多三击，原页未消失时失败，确认到厅才清零", ()
     assert.deepEqual(success.custom_action_param, {nodes: [key], strict: true});
 });
 
-test("回厅按当前层识别返回，未知层排最后，ADB 箭头和桌面 Esc 共用限制", () => {
+test("双端回厅共用有效箭头，页名只辅助判断换层", () => {
     const common = resource("SceneManager/SceneCommon");
-    const adb = JSON.parse(readFileSync(new URL(
-        "../../assets/resource_adb/pipeline/SceneManager/SceneCommon.json", import.meta.url,
-    ), "utf8"));
     const key = "__ScenePrivateAnyExit";
-    const clear = ["InSceneClear", "InBusinessInputClear", "__ScenePrivateExitPage"];
     assert.equal(resource("Interface/Scene").SceneAnyEnterHome.next.at(-1), "[JumpBack]" + key);
-    for (const layer of [common, adb]) checkRoundSource(layer[key], key + "Source");
-    assert.deepEqual(common[key + "Source"].all_of, clear);
-    assert.deepEqual(adb[key + "Source"].all_of, ["__ScenePrivateBackButton", ...clear]);
+    assert.deepEqual(common[key + "Source"].all_of, ["__ScenePrivateBackButton", "InSceneClear", "InBusinessInputClear"]);
+    assert.deepEqual(common.__ScenePrivateBackButton.all_of, ["__ScenePrivateArrow", "__ScenePrivateArrowLit"]);
     assert.equal(common[key].post_delay, 1000);
-    assert.equal(adb[key].post_delay ?? common[key].post_delay, 1000);
-    checkSceneInput(common[key], "escape", [homeSuccess]);
-    checkSceneInput(adb[key], "back", [homeSuccess]);
-    assert.equal(common.__ScenePrivateExitPage.recognition, "Or");
-    assert.deepEqual(common.__ScenePrivateExitPage.any_of, [
-        "InArenaTeamReady", "InArenaList", "InArenaHub", "InSanctuary", "InGuild", "InWorldBoss",
-        "InForge", "InSummon", "InSecretShop", "InEpisode", "__ScenePrivateUnknownExitPage",
-    ]);
-    assert.equal(common.__ScenePrivateUnknownExitPage.recognition, "DirectHit");
+    assert.equal(common[key].max_hit, 100);
+    checkSceneInput(common[key], "back", [homeSuccess]);
     checkSceneInput(common.__ScenePrivateGrowthExit, "click", ["__ScenePrivateForestReached", homeSuccess]);
     checkSceneInput(common.__ScenePrivateForestExit, "click", ["__ScenePrivateSanctuaryReached", homeSuccess]);
     checkSceneInput(common.__ScenePrivateMailboxExit, "click", [homeSuccess]);
@@ -2298,7 +2435,8 @@ test("主线先预览再定位，章节输入保留原滑动和点击，战斗�
         } else {
             assert.equal(node.enabled, false);
             assert.equal(node.custom_recognition, "EpisodeRemember");
-            assert.equal(node.action, "Click");
+            const retry = "__EpisodeRetry" + step;
+            checkRepeat(node, name, retry, retry, 0, ["EpisodeAdvanced"], undefined, "EpisodeSeek");
         }
     }
     const settings = resource("EpisodePush/Settings");
@@ -2306,7 +2444,8 @@ test("主线先预览再定位，章节输入保留原滑动和点击，战斗�
         const node = settings["EpisodeSet" + key];
         assert.equal(node.recognition, "Custom");
         assert.equal(node.custom_recognition, "Episode" + key + "Switch");
-        assert.equal(node.action, "Click");
+        const retry = "__EpisodeRetry" + key;
+        checkRepeat(node, "EpisodeSet" + key, retry, retry, 0, key === "Speed" ? [] : ["EpisodeAdvanced"], undefined, key === "Speed" ? undefined : "EpisodeSeek");
         assert.equal(node.repeat ?? 1, 1);
         assert.deepEqual(node.next, ["EpisodeWaitBattleResult"]);
     }
@@ -2380,7 +2519,12 @@ test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新�
         const conflict = npc ? "__ArenaNpcChanged" : key === "Refresh" ? "__ArenaRefreshConflictSource" : name.replace("Check", "Conflict") + "Source";
         const retry = key.startsWith("Check") ? name : "__ArenaRetry" + key;
         assert.deepEqual(flow[name + "Settled"], {recognition: "Or", any_of: [waits[0], conflict]});
-        checkRepeat(flow[name], name, [name + "Settled", ...waits.slice(1), ...stop], retry, 0, [npc ? "__ArenaNpcList" : "__ArenaPvpList"]);
+        const progress = {
+            NpcPick: ["__ArenaNpcChallenge"], NpcChallenge: ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"],
+            Refresh: ["__ArenaChanged"],
+        }[key] ?? ["__ArenaWon", "__ArenaLost", "__ArenaChanged"];
+        checkRepeat(flow[name], name, [name + "Settled", ...waits.slice(1), ...stop], retry, 0, progress, undefined,
+            npc ? "__ArenaNpcList" : "__ArenaPvpList");
         assert.equal(flow[name].on_error, undefined);
     }
     for (const [key, wait] of Object.entries({
@@ -2390,7 +2534,9 @@ test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新�
         SelectSky: ["__ArenaSkyReadySource", ...stop], BackFromTeam: ["InArenaList", ...stop],
     })) {
         const name = "__Arena" + key;
-        checkRepeat(flow[name], name, wait, key === "SelectSky" ? "__ArenaRetrySelectSky" : name);
+        const after = ["QuickWon", "Won", "Lost"].includes(key) ? ["__ArenaNpcPrepare", "__ArenaPvpPrepare"] :
+            ["CancelRefresh", "CancelFlags", "BackFromTeam"].includes(key) ? [] : ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"];
+        checkRepeat(flow[name], name, wait, key === "SelectSky" ? "__ArenaRetrySelectSky" : name, 0, after);
         for (const guard of ["InBusinessInputClear", "InSceneClear", "__ArenaNotInterrupted"]) {
             assert.ok(flow[name + "Source"].all_of.includes(guard), name);
         }
@@ -2454,7 +2600,7 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         assert.ok(resource("ShopEnergy/FlowSources")[name + "Source"].all_of.includes("InBusinessInputClear"));
     }
     const choose = readPipeline("DailyFreeSummon").__SummonChoose;
-    checkRepeat(choose, "__SummonChoose", ["__SummonSelected", ...daily, "__SummonWishEditor"]);
+    checkRepeat(choose, "__SummonChoose", ["__SummonSelected", ...daily, "__SummonWishEditor"], "__SummonChoose", 0, []);
     assert.deepEqual(resource("DailyFreeSummon/FlowSources").__SummonChooseSource.all_of, ["__SummonTab", "InSummon", "InBusinessInputClear"]);
 });
 
@@ -2480,7 +2626,7 @@ test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
         {rate_limit: 300, time: 300, target: [280, 202, 725, 340]});
     const sign = "__ScenePrivateSignInConfirm";
     const node = resource("SceneManager/SceneLogin")[sign];
-    checkRepeat(node, sign, sign);
+    checkRepeat(node, sign, sign, sign, 0, []);
     assert.equal(node.max_hit, 1);
 });
 
@@ -2498,7 +2644,7 @@ test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能�
         assert.equal(node.recognition, "Custom", name);
         assert.equal(node.custom_recognition, risk ? "VerifyTarget" : "ForgeInput", name);
         assert.deepEqual(node.custom_recognition_param, risk ? {source, position_risk: risk} : undefined, name);
-        assert.equal(node.action, direct.includes(step) ? "Click" : "Custom", name);
+        assert.equal(node.action, step === "Claim" ? "Click" : "Custom", name);
         assert.equal(node.repeat ?? 1, 1, name);
         assert.equal(node.pre_wait_freezes, undefined, name);
         assert.equal(rec[source].recognition, "And", source);
@@ -2508,7 +2654,7 @@ test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能�
     assert.deepEqual(rec.__ForgeUpgradeSource.all_of, ["ForgePanel", "ForgeUpgradeTarget", "InBusinessInputClear"]);
     assert.deepEqual(rec.__ForgeWinSource.all_of, ["ForgeConfirm", "ForgeVictory", "ForgeExtraReward", "InNetworkClear", "InBusinessInputClear"]);
     assert.deepEqual(rec.__ForgeLossSource.all_of, ["ForgeReturn", "ForgeDefeat", "InNetworkClear", "InBusinessInputClear"]);
-    assert.deepEqual(flow.__ForgeLoss.target, [570, 504, 22, 22]);
+    assert.deepEqual(flow.__ForgeLoss.custom_action_param.action_param.target, [570, 504, 22, 22]);
     for (const [name, checks] of [["__ForgeHome", ["ForgeReady"]], ["__ForgeProgress", ["ForgeAuto", "ForgeProgress"]]]) {
         assert.equal(flow[name].recognition, "And");
         assert.deepEqual(flow[name].all_of, [roundGate, ...checks]);
@@ -2583,7 +2729,8 @@ test("铁匠五项提交在回执前遇日切回厅失败，确认之后才恢�
         const name = "__Forge" + step;
         const wait = "__ForgeWait" + step;
         const node = flow[name];
-        assert.equal(node.action, "Click", name);
+        if (step === "Claim") assert.equal(node.action, "Click", name);
+        else checkRepeat(node, name, "__ForgeRetry" + step, "__ForgeRetry" + step, 0, receipts);
         assert.equal(node.repeat ?? 1, 1, name);
         checkResultRoute(flow, name, "__ForgeRecheck" + step, wait);
         assert.equal(flow[wait].timeout, step === "StartBattle" ? 120000 : undefined, wait);

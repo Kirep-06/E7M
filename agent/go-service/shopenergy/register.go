@@ -9,6 +9,7 @@ import (
 
 // Register binds the shop warnings to the purchase task only.
 func Register() {
+	maaregister.Action("ShopEnergyResetSearch", &resetSearch{})
 	maaregister.Recognition("ShopEnergyScroll", &scroll{})
 	userlog.RegisterEntry("ShopEnergy", func() userlog.Reporter { return report{} }, nil)
 }

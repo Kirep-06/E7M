@@ -3,6 +3,7 @@ package arena
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 
 	"e7m/agent/go-service/pkg/recogtarget"
@@ -13,10 +14,41 @@ import (
 type listTarget struct{}
 
 type listSample struct {
-	NPC    []byte
-	Rows   names
-	Branch int
-	Round  uint64
+	NPC      []byte   `json:"npc"`
+	Rows     names    `json:"rows"`
+	Branch   int      `json:"branch"`
+	Round    uint64   `json:"round"`
+	Known    [][]byte `json:"known"`
+	Identity int      `json:"identity"`
+}
+
+// 名称轻微波动不能增加额度。近似只用于归并次数，临发仍以 sameTarget 严格核对本次名称和挑战分支。
+func (s *listSample) rememberNPC(known [][]byte) bool {
+	s.Known = known
+	for i, name := range known {
+		same, valid := sameName(name, s.NPC)
+		if !valid {
+			return false
+		}
+		if same {
+			s.Identity = i + 1
+			return true
+		}
+	}
+	if len(s.NPC) == 0 {
+		return false
+	}
+	s.Known = append(known, s.NPC)
+	s.Identity = len(s.Known)
+	return true
+}
+
+func (s listSample) result(box maa.Rect) *maa.CustomRecognitionResult {
+	r := &maa.CustomRecognitionResult{Box: box}
+	if s.Identity > 0 {
+		r.Detail = fmt.Sprintf(`{"InputIdentity":"%d"}`, s.Identity)
+	}
+	return r
 }
 
 func sameTarget(a, b listSample) bool {
@@ -117,7 +149,7 @@ func (*listTarget) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 		if !ok || !sameTarget(saved.Attach, current) || task.Stopping() {
 			return nil, false
 		}
-		return &maa.CustomRecognitionResult{Box: box}, true
+		return saved.Attach.result(box), true
 	}
 	round, err := ctx.GetHitCount(state)
 	if err != nil || round == 0 {
@@ -136,16 +168,16 @@ func (*listTarget) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 		if !sameTarget(saved.Attach, last) {
 			return nil, false
 		}
-		return &maa.CustomRecognitionResult{Box: box}, true
+		return saved.Attach.result(box), true
 	}
-	attach := map[string]any{"npc": last.NPC, "branch": last.Branch, "round": round}
-	if node == "__ArenaRefresh" {
-		attach = map[string]any{"rows": last.Rows, "round": round}
-	}
-	if err := ctx.OverridePipeline(map[string]any{state: map[string]any{"attach": attach}}); err != nil {
+	if node != "__ArenaRefresh" && !last.rememberNPC(saved.Attach.Known) {
 		return nil, false
 	}
-	return &maa.CustomRecognitionResult{Box: box}, true
+	last.Round = round
+	if err := ctx.OverridePipeline(map[string]any{state: map[string]any{"attach": last}}); err != nil {
+		return nil, false
+	}
+	return last.result(box), true
 }
 
 // 列表只负责等稳。下一轮仍从新图选择 NPC 并独立核对名称、位置和遮挡。

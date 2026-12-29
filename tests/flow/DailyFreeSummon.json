@@ -178,6 +178,15 @@
         "black": {
             "image": "Scene/Black.png",
             "hold": 3
+        },
+        "retryFree": {
+            "retry": "free"
+        },
+        "retryVoice": {
+            "retry": "voice"
+        },
+        "retryDismissed": {
+            "retry": "dismissed"
         }
     },
     "cases": [
@@ -214,7 +223,7 @@
         },
         {
             "name": "summon-hero",
-            "maxCaptures": 19,
+            "maxCaptures": 22,
             "entry": "DailyFreeSummon",
             "steps": [
                 "open",
@@ -231,7 +240,7 @@
         },
         {
             "name": "summon-artifact",
-            "maxCaptures": 14,
+            "maxCaptures": 17,
             "entry": "DailyFreeSummon",
             "steps": [
                 "guest",
@@ -362,7 +371,9 @@
             ],
             "result": "failure",
             "failureNode": "SceneLoginRequired",
-            "messages": ["请手动登录后重试"]
+            "messages": [
+                "请手动登录后重试"
+            ]
         },
         {
             "name": "summon-late-stop",
@@ -378,6 +389,20 @@
                 "__SummonWait"
             ],
             "result": "stop"
+        },
+        {
+            "name": "summon-retry-actions",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "retryFree",
+                "voice",
+                "retryVoice",
+                "dismissed",
+                "retryDismissed",
+                "after",
+                "home"
+            ]
         }
     ]
 }

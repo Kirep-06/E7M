@@ -58,7 +58,8 @@
                 "__SummonWishEditor"
             ],
             "interval_ms": 6000,
-            "retry_node": "__SummonChoose"
+            "retry_node": "__SummonChoose",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -121,7 +122,7 @@
         }
     },
     "__SummonDraw": {
-        "desc": "只提交一次。点击返回失败也可能已经抽取，统一等结算。",
+        "desc": "免费单抽仅在原免费页持续可用时补点，动画及结算交给原等待。",
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
         "custom_recognition_param": {
@@ -129,7 +130,16 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__SummonDraw",
+            "retry_node": "__SummonDraw",
+            "input_after": [],
+            "total_ms": 20000
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -212,7 +222,23 @@
             "position_risk": "normal"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_nodes": [
+                "__SummonReturnBound",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__SummonDismissVoice",
+            "input_after": [],
+            "total_ms": 20000
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -231,7 +257,23 @@
             "position_risk": "normal"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_nodes": [
+                "__SummonExit",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__SummonReturn",
+            "input_after": [],
+            "total_ms": 20000
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [

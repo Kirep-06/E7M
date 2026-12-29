@@ -1,6 +1,7 @@
 package repeataction
 
 import (
+	"encoding/json"
 	"image"
 	"strings"
 	"time"
@@ -10,9 +11,11 @@ import (
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
-// Repeat 不承接地图选路。缺少业务声明时不能按普通操作处理。
+// 地图必须显式声明。缺少业务声明时不能按普通操作处理。
 func repeatRisk(name string) recogtarget.Risk {
 	switch name {
+	case "map":
+		return recogtarget.RiskMap
 	case "normal":
 		return recogtarget.RiskNormal
 	case "selection":
@@ -30,10 +33,32 @@ type retryFrame struct {
 	source    string
 	recognize func(string) (*maa.RecognitionDetail, error)
 	detail    *maa.RecognitionDetail
+	refs      []maa.Rect
 }
 
-func attemptLimit(action map[string]any, source string, count int) int {
-	if source == "" || action["type"] != "Click" {
+// 业务识别可提供固定落点依赖的参照框。未知帧不能授权输入或证明成功。
+func (f *retryFrame) readEvidence() bool {
+	if f.detail == nil || f.detail.Results == nil || f.detail.Results.Best == nil {
+		return false
+	}
+	c, ok := f.detail.Results.Best.AsCustom()
+	var v struct {
+		InputUnknown bool
+		Refs         []maa.Rect
+		Anchor       maa.Rect
+	}
+	if !ok || c == nil || json.Unmarshal([]byte(c.Detail), &v) != nil || v.InputUnknown {
+		return false
+	}
+	f.refs = v.Refs
+	if len(f.refs) == 0 && v.Anchor != (maa.Rect{}) {
+		f.refs = []maa.Rect{v.Anchor}
+	}
+	return true
+}
+
+func attemptLimit(source string, count int) int {
+	if source == "" {
 		return 1
 	}
 	if count <= 0 {
@@ -94,6 +119,7 @@ func (f *retryFrame) target(arg *maa.CustomActionArg) (maa.Rect, bool) {
 type retrySamples struct {
 	risk       recogtarget.Risk
 	boxes      []maa.Rect
+	landmarks  [][]maa.Rect
 	last       *maa.RecognitionDetail
 	bounds     image.Rectangle
 	started    time.Time
@@ -118,6 +144,22 @@ func (s *retrySamples) record(f *retryFrame) bool {
 		(s.last != nil && (s.last.ID == d.ID || f.bounds != s.bounds || !sameBranch(s.last, d))) {
 		s.reset()
 		return false
+	}
+	if len(s.boxes) == 0 {
+		s.landmarks = make([][]maa.Rect, len(f.refs))
+	}
+	if len(s.landmarks) != len(f.refs) {
+		s.reset()
+		return false
+	}
+	for i, b := range f.refs {
+		track := append(s.landmarks[i], b)
+		if !inside(b, f.bounds) || len(track) > 1 && (!recogtarget.WithinDrift(s.risk, track...) || recogtarget.Moving(track)) {
+			s.reset()
+			s.rebuilding = true
+			return false
+		}
+		s.landmarks[i] = track
 	}
 	s.boxes = append(s.boxes, d.Box)
 	if len(s.boxes) >= 2 {

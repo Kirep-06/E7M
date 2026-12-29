@@ -75,7 +75,9 @@ func (f *frame) settlement(k string, c settings, s *journal) evidence {
 				break
 			}
 		}
-		return tap(f.find("StartButton"))
+		// Keep the currently selected stage, including direct starts on a
+		// stage other than the lobby default. Use the existing stage label ROI.
+		return evidence{Box: f.find("StartButton"), Picture: f.sample(box{960, 568, 100, 48})}
 	}
 	return evidence{}
 }

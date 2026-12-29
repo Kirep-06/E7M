@@ -114,7 +114,7 @@ func verifySeries[T any](img image.Image, risk Risk,
 		}
 		last, box, ok = read(img)
 		boxes = append(boxes, box)
-		if !ok || stopping() || !WithinDrift(risk, boxes...) || Moving(boxes) || !same(first, last) || stopping() {
+		if !ok || stopping() || CheckPosition(risk, boxes...).Reason != "" || !same(first, last) || stopping() {
 			return zero, maa.Rect{}, false
 		}
 	}

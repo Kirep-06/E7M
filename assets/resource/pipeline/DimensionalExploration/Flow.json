@@ -1,6 +1,9 @@
 {
     "DimensionalExplorationStart": {
         "pre_delay": 0,
+        "anchor": {
+            "__ExploreJournal": "DimensionalExplorationStart"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -121,5 +124,9 @@
         },
         "post_delay": 0,
         "rate_limit": 500
+    },
+    "__ExplorePending": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget"
     }
 }

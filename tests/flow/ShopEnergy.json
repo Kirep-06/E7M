@@ -225,7 +225,7 @@
         },
         "sameFree": {
             "image": "ShopEnergy/General.png",
-            "hold": 6
+            "hold": 2
         },
         "lateReward": {
             "image": "ShopEnergy/Reward.png",
@@ -246,7 +246,7 @@
         },
         "freePending": {
             "image": "ShopEnergy/General.png",
-            "stopAfter": 6
+            "stopAfter": 1
         },
         "otherShelf": {
             "image": "ShopEnergy/ExchangeSold.png",
@@ -261,6 +261,19 @@
         },
         "retryBuyMax": {
             "retry": "buyMax"
+        },
+        "retryFriend": {
+            "retry": "friend"
+        },
+        "retryExchange": {
+            "retry": "exchange"
+        },
+        "retryMax": {
+            "retry": "max"
+        },
+        "pendingOpenFriend": {
+            "image": "ShopEnergy/Friendship.png",
+            "stopAfter": 1
         }
     },
     "cases": [
@@ -480,9 +493,10 @@
                 "shiftOnce",
                 "reward",
                 "friend",
-                "oldFriend"
+                "pendingOpenFriend"
             ],
-            "result": "stop"
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
         },
         {
             "name": "energy-free-shift-reward",
@@ -494,9 +508,10 @@
                 "moved",
                 "reward",
                 "friend",
-                "oldFriend"
+                "pendingOpenFriend"
             ],
-            "result": "stop"
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
         },
         {
             "name": "energy-free-late",
@@ -509,12 +524,13 @@
                 "sameFree",
                 "lateReward",
                 "friend",
-                "oldFriend"
+                "pendingOpenFriend"
             ],
             "expectedNodes": [
                 "SceneWaitNetworkExit"
             ],
-            "result": "stop"
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
         },
         {
             "name": "energy-free-network-pending",
@@ -529,7 +545,8 @@
             "expectedNodes": [
                 "SceneWaitNetworkExit"
             ],
-            "result": "stop"
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFree"
         },
         {
             "name": "energy-free-other-shelf",
@@ -551,13 +568,14 @@
                 "free",
                 "offline",
                 "friend",
-                "oldFriend"
+                "pendingOpenFriend"
             ],
             "expectedNodes": [
                 "SceneWaitNetworkExit",
                 "__ShopEnergyFreeUnavailable"
             ],
-            "result": "stop"
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
         },
         {
             "name": "energy-free-cooldown-reward",
@@ -569,12 +587,34 @@
                 "cooldown",
                 "reward",
                 "friend",
-                "oldFriend"
+                "pendingOpenFriend"
             ],
             "expectedNodes": [
                 "__ShopEnergyFreeUnavailable"
             ],
-            "result": "stop"
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
+        },
+        {
+            "name": "energy-retry-selection",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "retryFriend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "retryExchange",
+                "max",
+                "retryMax",
+                "buyMax",
+                "rewardMax",
+                "home"
+            ]
         }
     ]
 }

@@ -89,6 +89,22 @@ func (s *roundSink) current(id int64) *candidateRound {
 // RoundAvailable 仅供外层后排判断，不能用于复拍内部的纯来源或取反条件。
 func RoundAvailable(id int64) bool { return Rounds.current(id) != nil }
 
+// RoundConsumed 区分已消费的首图和没有候选列表的独立只读识别。不能用于授权输入。
+func RoundConsumed(id int64) bool {
+	Rounds.mu.Lock()
+	defer Rounds.mu.Unlock()
+	stack := Rounds.tasks[id]
+	return len(stack) > 0 && stack[len(stack)-1].used
+}
+
+// InvalidateRound 供有专用复拍流程的识别器撤销共用首图。迟到的通知不能取消新轮或子列表。
+func InvalidateRound(id, context, node, list int64, number uint64) {
+	r := Rounds.current(id)
+	if r != nil && r.key == (roundKey{context, node, list, number}) {
+		Rounds.consume(id, r)
+	}
+}
+
 func (s *roundSink) consume(id int64, r *candidateRound) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

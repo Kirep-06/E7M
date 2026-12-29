@@ -135,7 +135,9 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyFree",
-            "retry_node": "__ShopEnergyFree"
+            "retry_node": "__ShopEnergyFree",
+            "input_after": [],
+            "input_resume": "__ShopEnergyUnconfirmedDate"
         },
         "post_delay": 0,
         "next": [
@@ -198,7 +200,9 @@
             "action": "Click",
             "position_risk": "normal",
             "wait_node": "__ShopEnergyCloseReward",
-            "retry_node": "__ShopEnergyCloseReward"
+            "retry_node": "__ShopEnergyCloseReward",
+            "input_after": [],
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -245,8 +249,30 @@
             "position_risk": "selection"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "action_param": {
+                "target_method": "Center"
+            },
+            "wait_nodes": [
+                "__ShopEnergyBuyFriendshipSource",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__ShopEnergyFriendship",
+            "input_after": [
+                "__ShopEnergyFriendshipReward",
+                "__ShopEnergyFriendshipSold"
+            ],
+            "total_ms": 20000,
+            "input_resume": "__ShopEnergyUnconfirmedDate"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -270,7 +296,12 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyBuyFriendship",
-            "retry_node": "__ShopEnergyBuyFriendship"
+            "retry_node": "__ShopEnergyBuyFriendship",
+            "input_after": [
+                "__ShopEnergyFriendshipReward",
+                "__ShopEnergyFriendshipSold"
+            ],
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -376,8 +407,28 @@
             "position_risk": "selection"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "action_param": {
+                "target_method": "Center"
+            },
+            "wait_nodes": [
+                "__ShopEnergyMaxSource",
+                "__ShopEnergyBuySingleSource",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__ShopEnergyOpenThree",
+            "input_after": [],
+            "total_ms": 20000,
+            "input_resume": "__ShopEnergyUnconfirmedDate"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -396,8 +447,28 @@
             "position_risk": "selection"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "action_param": {
+                "target_method": "Center"
+            },
+            "wait_nodes": [
+                "__ShopEnergyPlusSource",
+                "__ShopEnergyBuySingleSource",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__ShopEnergyOpenTwo",
+            "input_after": [],
+            "total_ms": 20000,
+            "input_resume": "__ShopEnergyUnconfirmedDate"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -416,8 +487,28 @@
             "position_risk": "selection"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "action_param": {
+                "target_method": "Center"
+            },
+            "wait_nodes": [
+                "__ShopEnergyBuyOneSource",
+                "__ShopEnergyBuySingleSource",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__ShopEnergyOpenOne",
+            "input_after": [],
+            "total_ms": 20000,
+            "input_resume": "__ShopEnergyUnconfirmedDate"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -436,8 +527,27 @@
             "position_risk": "selection"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "action_param": {
+                "target_method": "Center"
+            },
+            "wait_nodes": [
+                "__ShopEnergyBuyMaxSource",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__ShopEnergyMax",
+            "input_after": [],
+            "total_ms": 20000,
+            "input_resume": "__ShopEnergyUnconfirmedDate"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -455,8 +565,27 @@
             "position_risk": "selection"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "selection",
+            "action_param": {
+                "target_method": "Center"
+            },
+            "wait_nodes": [
+                "__ShopEnergyBuyTwoSource",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__ShopEnergyPlus",
+            "input_after": [],
+            "total_ms": 20000,
+            "input_resume": "__ShopEnergyUnconfirmedDate"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -480,7 +609,9 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyBuySingle",
-            "retry_node": "__ShopEnergyBuySingle"
+            "retry_node": "__ShopEnergyBuySingle",
+            "input_after": [],
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -506,7 +637,9 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyBuyOne",
-            "retry_node": "__ShopEnergyBuyOne"
+            "retry_node": "__ShopEnergyBuyOne",
+            "input_after": [],
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -532,7 +665,9 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyBuyTwo",
-            "retry_node": "__ShopEnergyBuyTwo"
+            "retry_node": "__ShopEnergyBuyTwo",
+            "input_after": [],
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [
@@ -559,7 +694,9 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ShopEnergyBuyMax",
-            "retry_node": "__ShopEnergyBuyMax"
+            "retry_node": "__ShopEnergyBuyMax",
+            "input_after": [],
+            "input_resume": "__ShopEnergyDate"
         },
         "post_delay": 0,
         "next": [

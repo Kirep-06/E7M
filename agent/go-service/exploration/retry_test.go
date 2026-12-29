@@ -1,0 +1,189 @@
+package exploration
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	maa "github.com/MaaXYZ/maa-framework-go/v4"
+)
+
+func TestRetryUsesOriginalRequest(t *testing.T) {
+	target := evidence{Box: box{1021, 633, 135, 52}, Kind: "Ras", Role: 1, Choices: []box{{370, 80, 160, 260}}}
+	r := request{Serial: 7, Step: "Hire", Before: journal{Party: [4]string{"Ras"}}, Target: target}
+	s := journal{Request: &r, Hired: 1, Slot: 1}
+	raw, err := json.Marshal(s)
+	if err != nil || json.Unmarshal(raw, &s) != nil || s.Request.Before.Request != nil {
+		t.Fatal("invalid journal snapshot")
+	}
+	fresh := target
+	fresh.Box[0] += 2
+	p := s.Request.retryTarget(fresh)
+	if !s.accepts("Hire", p) || s.identity("Hire", fresh) != "7" || s.identity("OpenSlot", fresh) != "8" || s.Request.Before.Slot != 0 || s.Slot != 1 || s.Hired != 1 {
+		t.Fatal("same request lost, or slot advanced twice")
+	}
+	for _, mutate := range []func(*candidate){
+		func(p *candidate) { p.Kind = "Helga" }, func(p *candidate) { p.Role++ }, func(p *candidate) { p.Box[0]++ },
+		func(p *candidate) { p.Choices = []box{{550, 80, 160, 260}} }, func(p *candidate) { p.InputIdentity = "8" }, func(p *candidate) { p.Retry = false },
+	} {
+		bad := p
+		mutate(&bad)
+		if s.accepts("Hire", bad) {
+			t.Fatal("different hero, slot, selection or operation accepted")
+		}
+	}
+}
+
+func TestRetryLocksRandomChoiceAndPrice(t *testing.T) {
+	pool := []box{{70, 520, 362, 131}, {450, 520, 362, 131}}
+	e := evidence{Box: pool[1], Choices: pool, Refs: pool, Signature: "caption+price"}
+	r := request{Serial: 2, Step: "ChooseEvent", EventPick: 2, Target: e}
+	s := journal{Request: &r}
+	frame := e
+	frame.Box = pool[0]
+	p := r.retryTarget(frame)
+	if !s.accepts(r.Step, p) || p.Box != pool[1] || p.EventPick != 2 {
+		t.Fatal("selected a different option")
+	}
+	frame.Signature = "caption+newPrice"
+	if s.accepts(r.Step, r.retryTarget(frame)) {
+		t.Fatal("changed caption or cost")
+	}
+	frame.Choices = pool[:1]
+	if r.retryTarget(frame).Retry {
+		t.Fatal("missing original choice")
+	}
+	offer := evidence{Box: box{786, 482, 73, 46}, Value: 50, Kind: "Investment"}
+	r = request{Step: "Buy", Serial: 3, Target: offer}
+	s = journal{Request: &r, Payment: true, Offer: 50, Price: 50, Route: "Shop"}
+	if !s.accepts("Buy", r.retryTarget(offer)) {
+		t.Fatal("original offer rejected")
+	}
+	offer.Value++
+	if s.accepts("Buy", r.retryTarget(offer)) {
+		t.Fatal("cost changed")
+	}
+	r.Step = "CancelPurchase"
+	r.Target.Kind = "OtherItem"
+	s.Cancel = true
+	if s.accepts(r.Step, r.retryTarget(r.Target)) {
+		t.Fatal("cancel after payment")
+	}
+	s.Payment = false
+	if !s.accepts(r.Step, r.retryTarget(r.Target)) {
+		t.Fatal("original cancellation lost")
+	}
+}
+
+func TestRetryLootCardAndReadOnlyHandoff(t *testing.T) {
+	hero := lootCard{Art: sample{5, 90, 20}, Name: sample{15, 40, 80}}
+	item := lootCard{Art: sample{80, 20, 10}, Name: sample{80, 15, 40}, Text: sample{20, 10, 70}}
+	for _, pair := range [][2]lootCard{{hero, item}, {item, hero}} {
+		r := request{Serial: 4, Step: "CloseLoot", Target: evidence{Box: box{1050, 140, 32, 32}, Card: pair[0]}}
+		s := journal{Request: &r, Close: lootClose{Card: pair[0], Requested: true, Delivered: true, Round: 1, Deadline: time.Now().Add(30 * time.Second).UnixMilli()}}
+		if !s.accepts(r.Step, r.retryTarget(r.Target)) {
+			t.Fatal("same card cannot retry")
+		}
+		other := r.Target
+		other.Card = pair[1]
+		if s.accepts(r.Step, r.retryTarget(other)) || s.identity(r.Step, other) != "4" {
+			t.Fatal("new card before gap")
+		}
+		other.Kind = "nextCard"
+		if s.identity(r.Step, other) != "5" {
+			t.Fatal("new card did not get a separate identity")
+		}
+		g := target{rounds: map[int64]round{10: {parent: prefix + "CloseLoot", context: 3, listType: "on_error", items: []maa.NextItem{{Name: resumeLoot}, {Name: "FailedNode"}}}}}
+		if !g.awaitingCard(10, s) || g.awaitingCard(11, s) {
+			t.Fatal("unrelated recovery or original observation lost")
+		}
+		s.Close.OnlyResult = true
+		if g.awaitingCard(10, s) || s.accepts(r.Step, r.retryTarget(r.Target)) {
+			t.Fatal("result-only window reopened inputs")
+		}
+	}
+}
+
+func TestRetryDoesNotCreditAgain(t *testing.T) {
+	before := journal{Settled: true, Success: true}
+	live := before
+	if !live.credit() {
+		t.Fatal("first credit")
+	}
+	r := request{Serial: 11, Step: "Again", Before: before, Target: tap(box{1018, 637, 138, 44})}
+	live.Request = &r
+	for range 2 {
+		copy := r.Before
+		if !copy.credit() || !live.accepts(r.Step, r.retryTarget(r.Target)) || live.Clears != 1 || live.Settled || r.Before.Clears != 0 {
+			t.Fatal("retry changed business progress")
+		}
+	}
+}
+
+func TestSupplyAndMapRetryEvidence(t *testing.T) {
+	menu := sample{20, 70, 35, 90}
+	r := request{Serial: 1, Step: "SupplyLoot", Target: evidence{Box: box{1090, 450, 90, 50}, Picture: menu}}
+	s := journal{Request: &r, Route: "Supply", Supply: supply{Opened: true, Menu: menu}}
+	p := r.retryTarget(r.Target)
+	if !s.accepts(r.Step, p) {
+		t.Fatal("same menu rejected")
+	}
+	p.Picture = sample{20, 35, 90, 5}
+	if s.accepts(r.Step, p) {
+		t.Fatal("different menu accepted")
+	}
+	p.Picture = menu
+	s.Supply.Layers++
+	if s.accepts(r.Step, p) {
+		t.Fatal("consumed layer ignored")
+	}
+	s.Supply.Layers = 0
+	s.Supply.Taken = true
+	if s.accepts(r.Step, p) {
+		t.Fatal("claimed menu accepted")
+	}
+	s.Supply.Taken = false
+	s.recordDelivery(r.Step, false)
+	if s.accepts(r.Step, p) {
+		t.Fatal("controller failure authorized another opening")
+	}
+
+	r = request{Serial: 2, Step: "Map", Target: evidence{Box: box{898, 146, 89, 89}, Kind: "Shop", Refs: []box{{898, 146, 89, 89}, {921, 121, 20, 20}}, Signature: "Shop/Elite/"}}
+	p = r.retryTarget(r.Target)
+	if !s.accepts("Map", p) {
+		t.Fatal("stable map rejected")
+	}
+	p.Signature = "Shop/Event/"
+	if s.accepts("Map", p) {
+		t.Fatal("changed reachable branches accepted")
+	}
+	p.Signature = r.Target.Signature
+	p.Refs = []box{{898, 146, 89, 89}, {921, 132, 20, 20}}
+	if s.accepts("Map", p) {
+		t.Fatal("changed arrow accepted")
+	}
+}
+
+func TestPendingUnknownDoesNotAuthorizeInput(t *testing.T) {
+	g := target{}
+	check := func(hit *maa.CustomRecognitionResult, ok bool) {
+		t.Helper()
+		var detail struct {
+			InputUnknown  bool
+			InputIdentity string
+			Retry         bool
+		}
+		if !ok || hit == nil || json.Unmarshal([]byte(hit.Detail), &detail) != nil || !detail.InputUnknown || detail.InputIdentity != "" || detail.Retry {
+			t.Fatal("inconclusive observation reported as disappearance or eligible input")
+		}
+	}
+	check(g.Run(nil, &maa.CustomRecognitionArg{CurrentTaskName: prefix + "Pending"}))
+	for _, step := range []string{"Start", "Hire", "CloseFilter", "CloseLoot"} {
+		s := journal{Request: &request{Step: step, Serial: 3}}
+		check(g.pending(1, &frame{invalid: true}, settings{}, s))
+		s.Request.OnlyResult = true
+		if _, ok := g.pending(1, &frame{}, settings{}, s); ok {
+			t.Fatal("result-only request must return to its original successors")
+		}
+	}
+}

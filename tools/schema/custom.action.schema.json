@@ -27,6 +27,7 @@
                 "RepeatUntilNotFoundAction",
                 "RunOnceReset",
                 "SceneInput",
+                "ShopEnergyResetSearch",
                 "StartupWait",
                 "SubTask",
                 "TextInputAction",
