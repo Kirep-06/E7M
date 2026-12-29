@@ -4,6 +4,7 @@
         "all_of": [
             {"recognition": "Custom", "custom_recognition": "VerifyRound"},
             "__ShopEnergyShop",
+            "InSceneClear",
             "InBusinessInputClear"
         ],
         "box_index": 1,

@@ -38,6 +38,7 @@
                 ]
             },
             "__ShopEnergyShop",
+            "InSceneClear",
             "InBusinessInputClear"
         ],
         "pre_delay": 0,

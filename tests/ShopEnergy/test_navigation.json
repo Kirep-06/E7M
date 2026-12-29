@@ -1,0 +1,43 @@
+{
+    "configs": {
+        "name": "普通商店导航与遮挡",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "ShopEnergy"
+    },
+    "cases": [
+        {
+            "image": "Store.png",
+            "hits": [
+                "InShop",
+                "__ScenePrivateShopReachedSource"
+            ]
+        },
+        {
+            "image": "General.png",
+            "hits": [
+                "InShop",
+                "__ScenePrivateShopReachedSource"
+            ]
+        },
+        {
+            "image": "Exchange.png",
+            "hits": [
+                "InShop",
+                "__ScenePrivateShopReachedSource"
+            ]
+        },
+        {
+            "image": "Reward.png",
+            "hits": []
+        },
+        {
+            "image": "FriendshipDialog.png",
+            "hits": []
+        },
+        {
+            "image": "Maximum.png",
+            "hits": []
+        }
+    ]
+}
