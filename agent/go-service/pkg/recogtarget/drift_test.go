@@ -52,9 +52,23 @@ func TestWithinDriftRejectsInvalid(t *testing.T) {
 			t.Fatalf("invalid frame %v", bad)
 		}
 	}
-	for _, changed := range []maa.Rect{{0, 0, 1279, 720}, {0, 0, 1280, 719}} {
-		if WithinDrift(RiskMap, b, changed, b) {
-			t.Fatalf("resized: %v", changed)
+}
+
+func TestSizeDrift(t *testing.T) {
+	base := maa.Rect{218, 642, 97, 32}
+	for _, risk := range []Risk{RiskMap, RiskNormal, RiskSelection, RiskIrreversible} {
+		n := int(risk)
+		edge := maa.Rect{218 + n, 642 - n, 97 + n, 32 - n}
+		if got := CheckPosition(risk, base, edge, base); got.Reason != "" {
+			t.Errorf("risk %d rejected inclusive boundary: %+v", risk, got)
+		}
+		for _, axis := range []int{2, 3} {
+			larger, smaller := base, base
+			larger[axis] += n
+			smaller[axis]--
+			if got := CheckPosition(risk, base, larger, smaller, base); got.Reason != "size_changed" {
+				t.Errorf("risk %d axis %d missed full range: %+v", risk, axis, got)
+			}
 		}
 	}
 }

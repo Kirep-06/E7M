@@ -42,6 +42,8 @@ func TestPositionSegment(t *testing.T) {
 		for _, pos := range [][2]int{{d, d}, {-d, d}, {d, -d}, {-d, -d}, {d + 1, 0}, {0, -d - 1}} {
 			initial := sampleAt(0, 0)
 			latest := sampleAt(pos[0], pos[1])
+			latest.Box[2] += d
+			latest.Box[3] -= d
 			c := candidate{evidence: initial}
 			want := abs(pos[0]) <= d && abs(pos[1]) <= d
 			miss := c.cancelOnTransition(tc.step, latest, journal{Steps: 2}, true, true)
@@ -70,6 +72,7 @@ func TestPositionIdentity(t *testing.T) {
 	a := evidence{Box: box{350, 100, 290, 80}, Anchor: box{375, 110, 31, 30}, Role: 1, Value: 2, Picture: sample{15, 90, 35}}
 	b := a
 	b.Anchor[1] += 3
+	b.Anchor[2] += 3
 	b.Box[1] += 3
 	if !a.sameForStep("PickRank", b) {
 		t.Fatal("same row and class")
@@ -169,7 +172,7 @@ func TestRankReobserve(t *testing.T) {
 		}
 		a := sample(0, 0, 0, 0)
 		next := journal{Ranked: true, Steps: 7, EventStart: 55}
-		for _, b := range []evidence{sample(1, 5, -1, -3), sample(0, 0, -1, 0), sample(0, 0, 0, 1), sample(0, 5, 0, 0), sample(-3, 0, 0, 0)} {
+		for _, b := range []evidence{sample(1, 5, -1, -3), sample(0, 0, -3, 0), sample(0, 0, 0, 3), sample(0, 5, 0, 0), sample(-3, 0, 0, 0)} {
 			c := candidate{evidence: a, Next: &journal{Ranked: true}}
 			if b.Box == (box{}) || !c.cancelOnTransition(step, b, next, true, true) || c.Next != nil {
 				t.Fatal(step, b, "stale authorization")

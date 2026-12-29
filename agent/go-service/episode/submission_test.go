@@ -76,9 +76,11 @@ func TestSubmitPositionDoesNotReplaceAction(t *testing.T) {
 			last := f
 			last.box[0] += 2
 			last.box[1] -= 2
+			last.box[2] += 2
+			last.box[3] -= 2
 			s, ok := original.confirm(node, f, last, 200)
 			if !ok || !s.observeDispatch(1, 300) {
-				t.Fatal("首击允许两轴各移动两像素")
+				t.Fatal("首击允许横纵坐标和宽高各变化两像素")
 			}
 			if next, ok := s.confirm(node, last, f, 4000); !ok || next.Deadline != s.Deadline {
 				t.Fatal("补点取本轮新框且不重置期限")

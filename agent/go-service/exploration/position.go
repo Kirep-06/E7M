@@ -83,7 +83,12 @@ func (a evidence) sameObject(step string, b evidence) bool {
 			return false
 		}
 	}
-	a.Box[0], a.Box[1] = b.Box[0], b.Box[1]
+	// 直接识别的目标框由 position 统一核对四维极差。另有锚点时保留业务区域尺寸检查。
+	if len(a.Refs) == 0 && a.Anchor == (box{}) && b.Anchor == (box{}) {
+		a.Box = b.Box
+	} else {
+		a.Box[0], a.Box[1] = b.Box[0], b.Box[1]
+	}
 	return a.same(b)
 }
 
