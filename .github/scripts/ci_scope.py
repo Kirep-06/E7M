@@ -44,19 +44,9 @@ RESOURCE = {
 }
 
 
-def checks(path, push):
+def checks(path):
     if path.startswith("assets/"):
-        # Only ordinary data changes can defer packaging to the integration build.
-        data = path == "assets/resource/default_pipeline.json" or path.startswith(
-            (
-                "assets/resource/pipeline/",
-                "assets/resource_adb/pipeline/",
-                "assets/resource/image/",
-                "assets/tasks/",
-                "assets/locales/",
-            )
-        )
-        return {"resource", "test"} | (BUILD if push or not data else set())
+        return {"resource", "test"} | BUILD
     if path.startswith("docs/img/"):
         return {"windows"}
     if path in FORMAT_CONFIG or path.endswith(".md") or path.startswith(("docs/", ".agents/", ".vscode/")):
@@ -84,6 +74,8 @@ def checks(path, push):
         return WORKFLOWS.get(Path(path).stem, set())
     if path.startswith((".github/scripts/ci_", ".github/actions/")):
         return ALL
+    if path == ".github/scripts/sign_debug.sh":
+        return {"android"}
     if path.startswith(".github/scripts/"):
         if path == ".github/scripts/maintenance.py":
             return {"test"}
@@ -94,11 +86,11 @@ def checks(path, push):
     return ALL
 
 
-def select(paths, *, push=False, release=False):
+def select(paths, *, release=False):
     jobs = ALL.copy() if release else set()
     languages = LANGUAGES.copy() if release else set()
     for path in paths:
-        jobs.update(checks(path, push))
+        jobs.update(checks(path))
         if path.endswith(".md"):
             continue
         if path.startswith("agent/go-service/") or path.endswith(".go"):
@@ -159,7 +151,7 @@ def main():
         )
         if result.returncode == 0:
             paths.remove(".gitattributes")
-    jobs, languages = select(paths, push=not pr, release=release)
+    jobs, languages = select(paths, release=release)
     # Only narrow isolated test data. Production code, images and shared loaders run both suites.
     coverage = "all"
     if (
@@ -177,13 +169,30 @@ def main():
             Path(p).parent == Path("tests/flow") and Path(p).stem.isalnum() and p.endswith(".json") for p in paths
         ):
             coverage = "flow"
-    proofs = {}
-    if not pr and "test" in jobs and coverage != "nodes" and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
-        proofs = ci_evidence.compare(base, probe, paths)
+    evidence = {}
+    if not pr and "test" in jobs and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
+        evidence = ci_evidence.compare(base, probe, paths, coverage)
+    proofs = evidence.get("tests", {})
+    # Only daily data/agent changes can promote packages. Keep CI, dependency and host changes on the full path.
+    ordinary = paths and all(
+        p.startswith(
+            (
+                "assets/resource/pipeline/",
+                "assets/resource_adb/pipeline/",
+                "assets/resource/image/",
+                "agent/cpp-algo/source/",
+            )
+        )
+        or (p.startswith("agent/go-service/") and p.endswith(".go"))
+        for p in paths
+    )
+    packages = evidence.get("packages", {}) if probe or ordinary else {}
     if probe and not proofs:
         raise SystemExit("Comparison requires complete matching PR evidence")
-    print("Test coverage:", coverage, "comparable flow shards:", len(proofs))
+    print("Test coverage:", coverage, "comparable shards:", len(proofs))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        for platform in ("windows", "android"):
+            print(f"{platform}={packages.get(platform, '')}", file=output)
         print("proofs=" + json.dumps(proofs), file=output)
         print("coverage=" + coverage, file=output)
         print("jobs=" + json.dumps(jobs), file=output)
