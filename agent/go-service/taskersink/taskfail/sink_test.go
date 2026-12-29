@@ -156,3 +156,24 @@ func TestClearSession(t *testing.T) {
 		t.Fatal("incomplete task survived session end")
 	}
 }
+
+func TestLoginConsumesOnlyThisRun(t *testing.T) {
+	defer Clear()
+	login := maa.TaskerTaskDetail{TaskID: 42, Entry: "DailyFreeSummon", Status: maa.StatusFailure, Reason: "action_failed"}
+	other := login
+	other.TaskID++
+	for _, d := range []maa.TaskerTaskDetail{login, other} {
+		active.consume(maa.EventStatusStarting, d, "adb")
+	}
+	LoginReported(login.TaskID)
+	if _, failed := active.consume(maa.EventStatusFailed, login, "adb"); failed {
+		t.Fatal("second login hint")
+	}
+	if _, failed := active.consume(maa.EventStatusFailed, other, "adb"); !failed {
+		t.Fatal("lost unrelated failure")
+	}
+	active.consume(maa.EventStatusStarting, login, "adb")
+	if _, failed := active.consume(maa.EventStatusFailed, login, "adb"); !failed {
+		t.Fatal("suppressed next run")
+	}
+}

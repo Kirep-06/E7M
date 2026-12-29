@@ -34,6 +34,7 @@ def prepare(host: Path) -> None:
         "host-permissions.patch",
         "host-logs.patch",
         "host-profile-tests.patch",
+        "host-startup.patch",
     ):
         subprocess.run(["git", "apply", str(patches / name)], cwd=host, check=True)
     app = host / "app/src/main/java/com/aliothmoon/maafw"

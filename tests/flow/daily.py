@@ -78,6 +78,10 @@ def check(suite, case, steps, events):
     for message in case.get("messages", []):
         if events.messages.count((len(steps) - 1, message)) != 1:
             raise AssertionError(f"wrong final report: {events.messages}")
+    if case.get("failureNode") in ("OpenGameLoginRequired", "SceneLoginRequired") and case.get("messages"):
+        hints = [msg for _, msg in events.messages if msg in ("请手动登录后重试", "当前 IP 受限，请检查网络、代理或加速器后重试", "启动游戏失败，未确认进入大厅")]
+        if hints != case["messages"]:
+            raise AssertionError(f"unexpected login hints: {hints}")
     if events.attach != case.get("attach", {}):
         raise AssertionError(f"unexpected runtime attach: {events.attach}")
     expected = [(i, name) for i, step in enumerate(steps) for name in step.get("actions", [])]

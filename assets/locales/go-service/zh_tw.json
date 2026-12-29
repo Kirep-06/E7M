@@ -48,6 +48,7 @@
     "userlog.goldBalance": "金幣餘額 %s",
     "userlog.goldSpent": "金幣支出（按貨架標價）%s",
     "userlog.home": "已返回大廳",
+    "userlog.ipRestricted": "目前 IP 受限，請檢查網路、代理或加速器後重試",
     "userlog.items": "獲得以下物品",
     "userlog.launchFailed": "啟動遊戲失敗，未確認進入大廳",
     "userlog.loading": "等待遊戲載入",

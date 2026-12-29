@@ -78,6 +78,78 @@
         "stopDiamond": {
             "image": "Scene/Diamond.png",
             "stopAfter": 3
+        },
+        "ip": {
+            "image": "Scene/LoginError.png"
+        },
+        "startupRetry": {
+            "image": "Scene/StartupTimeout.png",
+            "click": [
+                597,
+                527,
+                86,
+                24
+            ],
+            "actions": [
+                "__ScenePrivateRetry"
+            ]
+        },
+        "countdown": {
+            "image": "Scene/VersionCountdown.png",
+            "hold": 3
+        },
+        "disconnect": {
+            "image": "Scene/Interrupted.png",
+            "click": [
+                599,
+                431,
+                83,
+                25
+            ],
+            "actions": [
+                "__ScenePrivateDisconnectClose"
+            ]
+        },
+        "stillRetry": {
+            "image": "Scene/StartupTimeout.png"
+        },
+        "unknown": {
+            "image": "Scene/View.png"
+        },
+        "close": {
+            "image": "Scene/View.png",
+            "stop_app": "com.stove.epic7.google",
+            "actions": [
+                "StuckRepairAction",
+                "CloseGame"
+            ]
+        },
+        "launch": {
+            "image": "Scene/Black.png",
+            "start_app": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity",
+            "actions": [
+                "StartUpGame"
+            ]
+        },
+        "startupEarly": {
+            "image": "Scene/HomeEarly.png",
+            "hold": 2
+        },
+        "stopNetwork": {
+            "image": "Scene/VersionCountdown.png",
+            "stopAfter": 5
+        },
+        "patch": {
+            "image": "Scene/PatchDownload.png",
+            "click": [
+                747,
+                530,
+                51,
+                30
+            ],
+            "actions": [
+                "OpenGamePatchDownload"
+            ]
         }
     },
     "cases": [
@@ -147,7 +219,10 @@
                 "login"
             ],
             "result": "failure",
-            "failureNode": "OpenGameLoginRequired"
+            "failureNode": "OpenGameLoginRequired",
+            "messages": [
+                "请手动登录后重试"
+            ]
         },
         {
             "name": "start-title-limit",
@@ -189,6 +264,119 @@
                 "stopDiamond"
             ],
             "result": "stop"
+        },
+        {
+            "name": "start-ip",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "ip"
+            ],
+            "result": "failure",
+            "failureNode": "OpenGameLoginRequired",
+            "messages": [
+                "当前 IP 受限，请检查网络、代理或加速器后重试"
+            ]
+        },
+        {
+            "name": "start-network",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "startupRetry",
+                "home"
+            ]
+        },
+        {
+            "name": "start-countdown",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "countdown",
+                "startupRetry",
+                "home"
+            ]
+        },
+        {
+            "name": "start-disappear",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "countdown",
+                "home"
+            ]
+        },
+        {
+            "name": "start-disconnect",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "disconnect",
+                "title",
+                "home"
+            ]
+        },
+        {
+            "name": "start-retry-ip",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "startupRetry",
+                "ip"
+            ],
+            "result": "failure",
+            "failureNode": "OpenGameLoginRequired",
+            "messages": [
+                "当前 IP 受限，请检查网络、代理或加速器后重试"
+            ]
+        },
+        {
+            "name": "start-no-response",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "startupRetry",
+                "stillRetry"
+            ],
+            "shortStartupWait": true,
+            "result": "failure",
+            "failureNode": "StartUpGameWait"
+        },
+        {
+            "name": "start-repair-network",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "startupEarly",
+                "close",
+                "launch",
+                "startupRetry",
+                "home"
+            ],
+            "shortStartupWait": true
+        },
+        {
+            "name": "start-repair-limit",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "startupEarly",
+                "close",
+                "launch",
+                "unknown"
+            ],
+            "shortStartupWait": true,
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "start-network-stop",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "stopNetwork"
+            ],
+            "shortStartupWait": true,
+            "result": "stop"
+        },
+        {
+            "name": "start-patch-network",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "patch",
+                "startupRetry",
+                "home"
+            ]
         }
     ]
 }

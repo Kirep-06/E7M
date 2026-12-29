@@ -361,7 +361,8 @@
                 "__SummonWait"
             ],
             "result": "failure",
-            "failureNode": "SceneLoginRequired"
+            "failureNode": "SceneLoginRequired",
+            "messages": ["请手动登录后重试"]
         },
         {
             "name": "summon-late-stop",

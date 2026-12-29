@@ -48,6 +48,7 @@
     "userlog.goldBalance": "Gold balance %s",
     "userlog.goldSpent": "Gold spent at listed prices: %s",
     "userlog.home": "Returned to the lobby",
+    "userlog.ipRestricted": "Your IP address is restricted. Check your network, proxy or game accelerator and try again.",
     "userlog.items": "Items obtained",
     "userlog.launchFailed": "Launch failed. Lobby entry was not confirmed.",
     "userlog.loading": "Waiting for the game to load",

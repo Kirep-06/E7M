@@ -48,6 +48,7 @@
     "userlog.goldBalance": "ゴールド残高 %s",
     "userlog.goldSpent": "ゴールド消費量（店頭価格で集計）%s",
     "userlog.home": "ロビーに戻りました",
+    "userlog.ipRestricted": "IP アドレスが制限されています。ネットワーク、プロキシ、ゲームブースターを確認して再試行してください。",
     "userlog.items": "獲得アイテム",
     "userlog.launchFailed": "起動に失敗しました。ロビーへの移動を確認できませんでした。",
     "userlog.loading": "ゲームの読み込みを待っています",
