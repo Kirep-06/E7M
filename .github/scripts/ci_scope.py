@@ -44,7 +44,7 @@ RESOURCE = {
 }
 
 
-def checks(path, push):
+def checks(path):
     if path.startswith("assets/"):
         return {"resource", "test"} | BUILD
     if path.startswith("docs/img/"):
@@ -86,11 +86,11 @@ def checks(path, push):
     return ALL
 
 
-def select(paths, *, push=False, release=False):
+def select(paths, *, release=False):
     jobs = ALL.copy() if release else set()
     languages = LANGUAGES.copy() if release else set()
     for path in paths:
-        jobs.update(checks(path, push))
+        jobs.update(checks(path))
         if path.endswith(".md"):
             continue
         if path.startswith("agent/go-service/") or path.endswith(".go"):
@@ -151,7 +151,7 @@ def main():
         )
         if result.returncode == 0:
             paths.remove(".gitattributes")
-    jobs, languages = select(paths, push=not pr, release=release)
+    jobs, languages = select(paths, release=release)
     # Only narrow isolated test data. Production code, images and shared loaders run both suites.
     coverage = "all"
     if (

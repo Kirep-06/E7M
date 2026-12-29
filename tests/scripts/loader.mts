@@ -80,14 +80,18 @@ export async function fetchCases(): Promise<TestCases[]> {
 
   const [part, total] = shard.split('/').map(Number)
 
-  // Keep each group's negative checks intact. Glob order can differ across runners.
-  const weighted = result.map(group => {
-    const nodes = new Set(group.cases.flatMap(item => item.hits.map(hit => typeof hit === 'string' ? hit : hit.node)))
-    return { group, checks: nodes.size * group.cases.length, file: group.cases[0].origin.file }
-  })
-  weighted.sort((a, b) => b.checks - a.checks || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
-  const selected = weighted.filter((_, index) => index % total === part)
+  // Freeze the full node set before selecting images, as maa-tools does for filtered runs.
+  // The EP group alone took 210 s on run 52414694406. Keep every negative check on each image.
+  const selected: TestCases[] = []
+  let checks = 0
+  for (const group of result) {
+    const nodes = [...new Set(group.cases.flatMap(item => item.hits.map(hit => typeof hit === 'string' ? hit : hit.node)))]
+    const cases = group.cases.filter((_, index) => index % total === part)
+    if (!cases.length) continue
+    selected.push({ ...group, nodes, cases })
+    checks += nodes.length * cases.length
+  }
   if (!selected.length) throw new Error('Empty node shard')
-  console.log(`Node shard ${shard}: ${selected.length} groups, ${selected.reduce((n, item) => n + item.checks, 0)} checks`)
-  return selected.map(item => item.group)
+  console.log(`Node shard ${shard}: ${selected.length} groups, ${checks} checks`)
+  return selected
 }

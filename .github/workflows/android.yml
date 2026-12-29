@@ -99,56 +99,78 @@ jobs:
             agent/go-service/go.mod
             agent/go-service/go.sum
 
-      - name: Identify native build inputs
-        id: native
-        if: needs.meta.outputs.assemble == 'debug'
-        run: |
-          set -euo pipefail
-          key=$({
-            git ls-tree HEAD agent tools .github Android assets/interface.json .gitmodules pyproject.toml uv.lock
-            go version
-            echo "$ImageOS $ImageVersion $RUNNER_ARCH $AGENT_NDK_VERSION $MAAFW_VERSION"
-          } | sha256sum | cut -d' ' -f1)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Debug agents
-        id: native-cache
-        if: steps.native.outputs.key != ''
-        uses: actions/cache@v5
-        with:
-          path: Android/agent-dist/${{ matrix.abi }}
-          key: debug-agents-${{ matrix.abi }}-${{ steps.native.outputs.key }}
-
       - name: Install native build tools
-        if: steps.native-cache.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
 
       - name: Install Android NDK
-        if: steps.native-cache.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$AGENT_NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$AGENT_NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Cache MaaDeps
-        if: steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v5
         with:
           path: agent/cpp-algo/MaaUtils/MaaDeps
           key: maadeps-v2-android-${{ matrix.abi }}-${{ hashFiles('.gitmodules', 'tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
 
       - name: Cache Android link SDK
-        if: needs.meta.outputs.assemble == 'debug' && steps.native-cache.outputs.cache-hit != 'true'
+        if: needs.meta.outputs.assemble == 'debug'
         uses: actions/cache@v5
         with:
           path: deps-android/${{ matrix.abi }}
           key: android-sdk-${{ matrix.abi }}-${{ env.MAAFW_VERSION }}-${{ hashFiles('tools/build_android_agents.py') }}
 
+      - name: Identify native build inputs
+        id: native
+        continue-on-error: true
+        if: needs.meta.outputs.assemble == 'debug'
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          set -euo pipefail
+          # Cold dependencies are resolved by the full build. Never guess their identity.
+          sdk="deps-android/$ABI"
+          deps=agent/cpp-algo/MaaUtils/MaaDeps
+          if [[ ! -d "$sdk" || ! -d "$deps" || -z ${ImageVersion:-} ]]; then exit 0; fi
+          key=$({
+            git ls-files -s -z -- . ':!assets/resource/pipeline/**' ':!assets/resource_adb/pipeline/**' ':!assets/resource/image/**'
+            go version
+            cmake --version
+            ninja --version
+            echo "$ImageOS $ImageVersion $RUNNER_ARCH $AGENT_NDK_VERSION $MAAFW_VERSION"
+            find "$deps" "$sdk" -type f -print0 | sort -z | xargs -0 sha256sum
+          } | sha256sum | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Debug agents
+        id: native-cache
+        continue-on-error: true
+        if: steps.native.outputs.key != ''
+        uses: actions/cache@v5
+        with:
+          path: .cache/native
+          key: debug-agents-v2-${{ matrix.abi }}-${{ steps.native.outputs.key }}
+
+      - name: Verify cached agents
+        id: restored
+        if: steps.native-cache.outputs.cache-hit == 'true'
+        working-directory: .cache/native
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          files=(libcpp-algo.so libgo-service.so)
+          [[ $(find . -mindepth 1 | wc -l) == 3 ]]
+          [[ -f SHA256SUMS && ! -L SHA256SUMS ]]
+          for file in "${files[@]}"; do [[ -s "$file" && ! -L "$file" ]]; done
+          sha256sum "${files[@]}" | cmp - SHA256SUMS
+          install -D -t ../../Android/agent-dist/${{ matrix.abi }}/jniLibs "${files[@]}"
+
       - name: Build agents
-        if: steps.native-cache.outputs.cache-hit != 'true'
+        if: steps.restored.outcome != 'success'
         timeout-minutes: 12
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -164,16 +186,22 @@ jobs:
       - name: Validate agent ELF files
         run: |
           set -euo pipefail
-          readelf=readelf
-          if [[ '${{ steps.native-cache.outputs.cache-hit }}' != true ]]; then
-            readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          fi
+          readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           machine=${{ matrix.abi == 'arm64-v8a' && 'AArch64' || 'X86-64' }}
-          for elf in Android/agent-dist/${{ matrix.abi }}/jniLibs/{libcpp-algo,libgo-service}.so; do
+          for elf in Android/agent-dist/${{ matrix.abi }}/jniLibs/*.so; do
             "$readelf" -h "$elf" | grep -q "Machine:.*$machine"
-            "$readelf" -lW "$elf" | grep "/system/bin/linker64"
+            "$readelf" -l "$elf" | grep "/system/bin/linker64"
             "$readelf" -d "$elf" | grep NEEDED
           done
+
+      - name: Save validated Debug agents
+        continue-on-error: true
+        if: steps.native.outputs.key != '' && steps.native-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cache/native
+          cp Android/agent-dist/${{ matrix.abi }}/jniLibs/{libcpp-algo,libgo-service}.so .cache/native/
+          cd .cache/native
+          sha256sum libcpp-algo.so libgo-service.so > SHA256SUMS
 
       # 只含本 ABI，产物内布局为 <abi>/jniLibs/lib*.so，可直接合并进 agent-dist
       - uses: actions/upload-artifact@v6
@@ -357,13 +385,34 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK_PATH"
           uv run --no-project --with pyyaml python tools/verify_android_release.py "$APK_PATH" . Android/MaaFwApp --abis "$ABIS"
 
-      - uses: actions/upload-artifact@v6
+      - name: Upload package
+        id: package
+        uses: actions/upload-artifact@v6
         with:
           name: E7M-v2-android-${{ matrix.variant }}-${{ env.ASSEMBLE == 'release' && 'unsigned' || 'debug' }}
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+      - name: Identify original build
+        id: identity
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        continue-on-error: true
+        env:
+          PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
+          PACKAGE_DIGEST: ${{ steps.package.outputs.artifact-digest }}
+        run: python .github/scripts/ci_build.py android
+
+      - name: Record original build
+        if: steps.identity.outputs.hash != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-v1-android-${{ steps.package.outputs.artifact-id }}-${{ github.sha }}-${{ steps.identity.outputs.hash }}
+          path: build-proof.json
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Upload R8 mapping
         if: env.ASSEMBLE == 'release' && matrix.variant == 'universal'
