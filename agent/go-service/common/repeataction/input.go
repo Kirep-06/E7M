@@ -176,9 +176,29 @@ func (*SceneInput) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	default:
 		return false
 	}
+	var deadline time.Time
+	if d.Name == "__ScenePrivateRetry" || d.Name == "__ScenePrivateDisconnectClose" {
+		node, err := ctx.GetNode(d.Name)
+		if err != nil || node == nil {
+			return false
+		}
+		if raw, ok := node.Attach["startup_deadline_ms"]; ok {
+			ms, valid := raw.(float64)
+			if !valid {
+				return false
+			}
+			deadline = time.UnixMilli(int64(ms))
+		}
+	}
 	u := p.usage(ctx, d.Name, limit, true)
+	if !deadline.IsZero() && !time.Now().Before(deadline) {
+		return false
+	}
 	if u == nil || !u.reserve(ctx, identity, limit) || task.Stopping() {
 		log.Warn().Str("node", d.Name).Msg("同一操作已达上限或无法确认剩余次数")
+		return false
+	}
+	if !deadline.IsZero() && !time.Now().Before(deadline) {
 		return false
 	}
 	result, err := runInput(ctx, box, map[string]any{"type": action, "param": params})

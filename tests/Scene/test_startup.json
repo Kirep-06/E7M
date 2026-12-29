@@ -91,7 +91,8 @@
                     ]
                 },
                 "OpenGameLoginRequired",
-                "InDateChangeClear"
+                "InDateChangeClear",
+                "InLoginIpRestricted"
             ]
         },
         {

@@ -32,12 +32,16 @@
     },
     "OpenGameLoginRequired": {
         "desc": "独立登录需要人工处理，禁止点击或重启",
-        "recognition": "And",
-        "all_of": [
+        "recognition": "Or",
+        "any_of": [
+            "InLoginIpRestricted",
             "InLogin"
         ],
+        "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "FalseAction"
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "OpenGameInGame": {
         "recognition": "And",
@@ -92,20 +96,10 @@
     },
     "StartUpGameWait": {
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "StartupWait",
         "post_delay": 0,
-        "timeout": 90000,
-        "next": [
-            "OpenGameLoginRequired",
-            "SceneRecoverDateChange",
-            "[JumpBack]SceneHandleCommonPopup",
-            "[JumpBack]SceneCloseStartupNotice",
-            "OpenGamePatchDownload",
-            "OpenGameInGame",
-            "OpenGameTitle"
-        ],
-        "on_error": [
-            "OpenGameRecheck"
-        ]
+        "timeout": 90000
     },
     "StuckRepairAction": {
         "desc": "启动等待超时，关闭后只重新拉起一次",
@@ -170,14 +164,8 @@
         },
         "pre_delay": 0,
         "action": "Click",
-        "timeout": 90000,
         "next": [
-            "OpenGameLoginRequired",
-            "SceneRecoverDateChange",
-            "[JumpBack]SceneHandleCommonPopup",
-            "[JumpBack]SceneCloseStartupNotice",
-            "OpenGameInGame",
-            "OpenGameTitle"
+            "OpenGamePatchWait"
         ]
     },
     "OpenGamePatchProceed": {
@@ -257,6 +245,7 @@
     "OpenGameWaitingSource": {
         "recognition": "Or",
         "any_of": [
+            "OpenGameStartupInterrupted",
             "InHomeEpisode",
             "InSceneOverlay"
         ],
@@ -265,8 +254,9 @@
         "rate_limit": 0
     },
     "OpenGameBlockedSource": {
-        "recognition": "And",
-        "all_of": [
+        "recognition": "Or",
+        "any_of": [
+            "OpenGameStartupInterrupted",
             "InSceneOverlay"
         ],
         "pre_delay": 0,
@@ -294,5 +284,76 @@
         "next": [
             "FailedNode"
         ]
+    },
+    "OpenGameStartupInterrupted": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            530,
+            332,
+            220,
+            36
+        ],
+        "template": "SceneManager/StartupInterrupted.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "OpenGameWaitRound": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "OpenGameLoginRequired",
+            "[JumpBack]OpenGameNetwork",
+            "SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseStartupNotice",
+            "OpenGamePatchDownload",
+            "OpenGameInGame",
+            "OpenGameTitle"
+        ],
+        "on_error": [
+            "OpenGameWaitExpired"
+        ]
+    },
+    "OpenGamePatchRound": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "OpenGameLoginRequired",
+            "[JumpBack]OpenGameNetwork",
+            "SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseStartupNotice",
+            "OpenGameInGame",
+            "OpenGameTitle"
+        ]
+    },
+    "OpenGamePatchWait": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "StartupWait",
+        "post_delay": 0,
+        "timeout": 90000
+    },
+    "OpenGameNetwork": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "SceneWaitNetworkExitSource"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "OpenGameWaitExpired": {
+        "desc": "仅标记本次等待超时，返回原上下文复核，避免重启继承临时候选列表",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

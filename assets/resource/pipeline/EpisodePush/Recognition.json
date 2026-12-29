@@ -189,6 +189,18 @@
             "EpisodePrepareMenu"
         ]
     },
+    "EpisodeStartLabel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1085,
+            630,
+            133,
+            57
+        ],
+        "template": "EpisodePush/StartLabel.png",
+        "green_mask": true,
+        "threshold": 0.74
+    },
     "EpisodeReady": {
         "recognition": "And",
         "all_of": [

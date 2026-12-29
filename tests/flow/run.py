@@ -375,6 +375,11 @@ def run(suite, case, steps, images, directory):
     refreshes = case.get("refreshes", 0)
     result = case.get("result", "success")
     entry, override = options(suite, case)
+    if suite == "AndroidOpenGame" and case.get("shortStartupWait"):
+        # Exercise the real timeout path within the worker's 60-second limit.
+        startup = read(ASSETS / "resource/pipeline/OpenGame.json")
+        require(startup["StartUpGameWait"]["timeout"] == 90000, "unexpected startup budget")
+        override["StartUpGameWait"] = {"timeout": 2000}
     with engine(device, events, directory, suite) as tasker:
         started = time.monotonic()
         job = tasker.post_task(entry, override)

@@ -105,15 +105,10 @@
         "rate_limit": 0
     },
     "__ScenePrivateVersion": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            472,
-            147,
-            337,
-            46
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateVersionMessage"
         ],
-        "template": "SceneManager/Version.png",
-        "threshold": 0.87,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -326,6 +321,20 @@
         ],
         "template": "SceneManager/SkipTutorial.png",
         "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateVersionMessage": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            472,
+            147,
+            337,
+            46
+        ],
+        "template": "SceneManager/Version.png",
+        "threshold": 0.87,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

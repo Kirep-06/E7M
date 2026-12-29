@@ -131,8 +131,9 @@
         "rate_limit": 0
     },
     "SceneLoginRequired": {
-        "recognition": "And",
-        "all_of": [
+        "recognition": "Or",
+        "any_of": [
+            "InLoginIpRestricted",
             "InLogin"
         ],
         "pre_delay": 0,
