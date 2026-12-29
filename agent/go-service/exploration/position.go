@@ -54,6 +54,13 @@ func (a evidence) sameObject(step string, b evidence) bool {
 		if a.Signature != b.Signature {
 			return false
 		}
+		// 选中图标同时是第一项参照，原框与路线上的其他参照一起按地图档复核。
+		if len(a.Refs) > 0 {
+			if a.Box != a.Refs[0] || b.Box != b.Refs[0] {
+				return false
+			}
+			a.Box = b.Box
+		}
 	case "EventRank", "BattleRank":
 		if !a.sameRankCard(step, b) {
 			return false
@@ -83,7 +90,12 @@ func (a evidence) sameObject(step string, b evidence) bool {
 			return false
 		}
 	}
-	a.Box[0], a.Box[1] = b.Box[0], b.Box[1]
+	// 直接识别的目标框由 position 统一核对四维极差。另有锚点时保留业务区域尺寸检查。
+	if len(a.Refs) == 0 && a.Anchor == (box{}) && b.Anchor == (box{}) {
+		a.Box = b.Box
+	} else {
+		a.Box[0], a.Box[1] = b.Box[0], b.Box[1]
+	}
 	return a.same(b)
 }
 

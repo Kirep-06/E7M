@@ -42,6 +42,8 @@ func TestPositionSegment(t *testing.T) {
 		for _, pos := range [][2]int{{d, d}, {-d, d}, {d, -d}, {-d, -d}, {d + 1, 0}, {0, -d - 1}} {
 			initial := sampleAt(0, 0)
 			latest := sampleAt(pos[0], pos[1])
+			latest.Box[2] += d
+			latest.Box[3] -= d
 			c := candidate{evidence: initial}
 			want := abs(pos[0]) <= d && abs(pos[1]) <= d
 			miss := c.cancelOnTransition(tc.step, latest, journal{Steps: 2}, true, true)
@@ -66,10 +68,37 @@ func TestPositionSegment(t *testing.T) {
 	}
 }
 
+func TestMapTargetReferences(t *testing.T) {
+	route := func(delta int) evidence {
+		icon := box{893, 149, 91 + delta, 89 - delta}
+		return evidence{Kind: "Supply", Signature: "Supply/", Box: icon, Refs: []box{icon, {830, 162, 40, 35}, icon}}
+	}
+	for _, step := range []string{"Map", "ResumeMap"} {
+		first := route(0)
+		for _, d := range []int{-11, -10, 1, 10, 11} {
+			if first.sameForStep(step, route(d)) != (abs(d) <= 10) {
+				t.Fatal(step, "map size boundary", d)
+			}
+		}
+		c := candidate{first: &first, evidence: route(10)}
+		if _, stable := c.compare(step, route(-1)); stable {
+			t.Fatal(step, "rolling size range")
+		}
+		other := route(1)
+		other.Signature = "Supply/Rest/"
+		mismatch := route(1)
+		mismatch.Refs[0] = first.Box
+		if first.sameForStep(step, other) || first.sameForStep(step, mismatch) || mismatch.sameForStep(step, first) {
+			t.Fatal(step, "changed route or mismatched selected icon")
+		}
+	}
+}
+
 func TestPositionIdentity(t *testing.T) {
 	a := evidence{Box: box{350, 100, 290, 80}, Anchor: box{375, 110, 31, 30}, Role: 1, Value: 2, Picture: sample{15, 90, 35}}
 	b := a
 	b.Anchor[1] += 3
+	b.Anchor[2] += 3
 	b.Box[1] += 3
 	if !a.sameForStep("PickRank", b) {
 		t.Fatal("same row and class")
@@ -169,7 +198,7 @@ func TestRankReobserve(t *testing.T) {
 		}
 		a := sample(0, 0, 0, 0)
 		next := journal{Ranked: true, Steps: 7, EventStart: 55}
-		for _, b := range []evidence{sample(1, 5, -1, -3), sample(0, 0, -1, 0), sample(0, 0, 0, 1), sample(0, 5, 0, 0), sample(-3, 0, 0, 0)} {
+		for _, b := range []evidence{sample(1, 5, -1, -3), sample(0, 0, -3, 0), sample(0, 0, 0, 3), sample(0, 5, 0, 0), sample(-3, 0, 0, 0)} {
 			c := candidate{evidence: a, Next: &journal{Ranked: true}}
 			if b.Box == (box{}) || !c.cancelOnTransition(step, b, next, true, true) || c.Next != nil {
 				t.Fatal(step, b, "stale authorization")

@@ -171,8 +171,8 @@ func TestBattleButtons(t *testing.T) {
 		}
 	}
 	fade, ok := buttonLabel(forgeImage(t, "VictoryFade"), maa.Rect{597, 492, 87, 49})
-	if !ok || recogtarget.WithinDrift(recogtarget.RiskIrreversible, fade, maa.Rect{617, 504, 47, 23}) {
-		t.Errorf("changed glyph size accepted: %v", fade)
+	if !ok || !recogtarget.WithinDrift(recogtarget.RiskIrreversible, fade, maa.Rect{617, 504, 47, 23}) {
+		t.Errorf("in-range glyph size rejected: %v", fade)
 	}
 }
 

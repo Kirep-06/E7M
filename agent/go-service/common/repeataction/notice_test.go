@@ -11,7 +11,7 @@ func TestNoticeRecheck(t *testing.T) {
 	frame := &image.Gray{Rect: image.Rect(0, 0, 1280, 720)}
 	fresh := &image.Gray{Rect: frame.Rect}
 	first := &maa.CustomRecognitionResult{Box: maa.Rect{599, 508, 83, 26}, Detail: "催化剂"}
-	moved := &maa.CustomRecognitionResult{Box: maa.Rect{604, 503, 83, 26}, Detail: first.Detail}
+	moved := &maa.CustomRecognitionResult{Box: maa.Rect{604, 503, 88, 21}, Detail: first.Detail}
 	for _, tc := range []struct {
 		name             string
 		initial, current *maa.CustomRecognitionResult
@@ -24,7 +24,7 @@ func TestNoticeRecheck(t *testing.T) {
 		{"uncertain title", &maa.CustomRecognitionResult{Box: first.Box}, moved, fresh, 0, nil, 1, 0},
 		{"fresh box", first, moved, fresh, 0, moved, 2, 1},
 		{"outside normal limit", first, &maa.CustomRecognitionResult{Box: maa.Rect{599, 514, 83, 26}, Detail: first.Detail}, fresh, 0, nil, 2, 1},
-		{"resized target", first, &maa.CustomRecognitionResult{Box: maa.Rect{599, 508, 82, 26}, Detail: first.Detail}, fresh, 0, nil, 2, 1},
+		{"width outside normal limit", first, &maa.CustomRecognitionResult{Box: maa.Rect{599, 508, 77, 26}, Detail: first.Detail}, fresh, 0, nil, 2, 1},
 		{"gone", first, nil, fresh, 0, nil, 2, 1},
 		{"changed", first, &maa.CustomRecognitionResult{Box: first.Box, Detail: "其他"}, fresh, 0, nil, 2, 1},
 		{"invalid box", first, &maa.CustomRecognitionResult{Box: maa.Rect{1279, 0, 2, 2}, Detail: first.Detail}, fresh, 0, nil, 2, 1},

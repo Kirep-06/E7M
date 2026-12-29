@@ -263,8 +263,8 @@ func TestMapVerification(t *testing.T) {
 			}
 		}
 		for _, next := range []evidence{
-			{}, {Kind: "Rest", Box: first.Box}, {Kind: "Supply", Box: box{893, 148, 90, 89}},
-			{Kind: "Supply", Box: box{893, 148, 91, 90}}, {Kind: "Supply", Box: first.Box, Value: 1},
+			{}, {Kind: "Rest", Box: first.Box}, {Kind: "Supply", Box: box{893, 148, 80, 89}},
+			{Kind: "Supply", Box: box{893, 148, 91, 100}}, {Kind: "Supply", Box: first.Box, Value: 1},
 		} {
 			if first.sameForStep(step, next) || next.sameForStep(step, first) {
 				t.Errorf("%s accepted changed evidence %+v", step, next)
