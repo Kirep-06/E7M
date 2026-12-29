@@ -23,7 +23,8 @@ func TestShopPayments(t *testing.T) {
 		r.price = p.price
 		action(&r, p.buy)
 		action(&r, p.pay)
-		if len(action(&r, "__SecretShopPurchased")) != 1 || action(&r, "__SecretShopPurchased") != nil {
+		receipt := action(&r, "__SecretShopPurchased")
+		if len(receipt) != 1 || receipt[0].Icon != p.key || action(&r, "__SecretShopPurchased") != nil {
 			t.Fatal("receipt did not consume one payment")
 		}
 	}
@@ -32,7 +33,9 @@ func TestShopPayments(t *testing.T) {
 	}
 	action(&r, products[2].buy)
 	action(&r, products[2].pay) // 无价格证据，数量另计。
-	action(&r, "__SecretShopPurchased")
+	if receipt := action(&r, "__SecretShopPurchased"); len(receipt) != 1 || receipt[0].Icon != "points" {
+		t.Fatalf("unexpected points receipt: %+v", receipt)
+	}
 	if r.items[2] != 50 || r.gold.spent != 648000 || r.gold.canRead() {
 		t.Fatal("missing price should not change known costs or certify the balance")
 	}

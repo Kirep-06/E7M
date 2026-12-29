@@ -125,7 +125,7 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 				r.items[i] += p.quantity
 				r.gold.confirm(r.price)
 				r.price = 0
-				return userlog.Message{{Style: "gain", Text: userlog.Text("bought", userlog.Text(p.key), p.quantity)}}
+				return userlog.Message{{Style: "gain", Icon: p.key, Text: userlog.Text("bought", userlog.Text(p.key), p.quantity)}}
 			}
 		}
 	default:

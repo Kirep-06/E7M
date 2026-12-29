@@ -2,6 +2,8 @@ package userlog
 
 import (
 	"encoding/json"
+	"image/png"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -130,6 +132,20 @@ func TestOwnershipAndSingleExit(t *testing.T) {
 func TestShopIconPaths(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "..", "assets", "resource")
 	for _, key := range []string{"book", "medal", "points"} {
+		file, err := os.Open(filepath.Join(dir, "userlog", key+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		icon, err := png.Decode(file)
+		file.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, _, corner := icon.At(0, 0).RGBA()
+		_, _, _, center := icon.At(icon.Bounds().Dx()/2, icon.Bounds().Dy()/2).RGBA()
+		if corner != 0 || center == 0 {
+			t.Errorf("%s: expected a transparent background and visible center", key)
+		}
 		for platform, prefix := range map[string]string{"windows": "", "android": "resource/"} {
 			want := prefix + "userlog/" + key + ".png"
 			if got := iconPath(dir, platform, key); got != want {
