@@ -68,11 +68,11 @@ ARENA = {
 BUDGETS = {
     "energy-buy": ENERGY,
     "arena-npc-ready": ARENA,
-    # Two original two-second delayed screens. No additional click is allowed.
+    # Delayed screens are counted separately from the normal three captures below.
     "arena-npc-win": {
         **ARENA,
-        "__ArenaMissingHeroConfirm": (6, 0, 2500),
-        "__ArenaEquipConfirm": (6, 0, 2500),
+        "__ArenaMissingHeroConfirm": (3, 0, 2500),
+        "__ArenaEquipConfirm": (3, 0, 2500),
     },
 }
 
@@ -134,6 +134,14 @@ def check(tasker, case, device, events, started, ended):
         raise AssertionError(f"unbudgeted action nodes: {sorted(unexpected)}")
     for name, (shots, reads, ms) in totals.items():
         allowed, ocr_limit, reference = budget[name]
+        if case["name"] == "arena-npc-win" and name in ("__ArenaMissingHeroConfirm", "__ArenaEquipConfirm"):
+            # At 250 ms then every 500 ms, at most four polls see the two-second hold.
+            # Only actual held frames count as extra. Keep the ready-screen and input checks intact.
+            delay = "launchDelay" if name == "__ArenaMissingHeroConfirm" else "confirmDelay"
+            held = device.captures[case["steps"].index(delay)]
+            if held > 4:
+                raise AssertionError(f"{delay}: captures {held}/4")
+            allowed += held
         if shots > allowed or reads > ocr_limit:
             raise AssertionError(f"{name}: captures {shots}/{allowed}, OCR {reads}/{ocr_limit}")
         if ms > max(1000, 2 * reference):

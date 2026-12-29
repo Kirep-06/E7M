@@ -98,7 +98,7 @@
                 },
                 "interval_ms": {
                     "title": "Interval Ms",
-                    "description": "Wait window after each attempt (ms); within it, recognize every 500ms and succeed early on hit. Omit or 0 defaults to 3000.",
+                    "description": "Wait window after each attempt (ms); poll every 500ms after the first observation. Initial normal/selection clicks are checked after 200ms, irreversible clicks after 250ms, excluding network controls. Omit or 0 defaults to 3000.",
                     "type": "integer",
                     "minimum": 0
                 },
@@ -143,7 +143,7 @@
                         "position_risk": true,
                         "interval_ms": true,
                         "fast_first_poll": {
-                            "description": "Check normal navigation 200ms after the first click. Retries and the observation deadline are unchanged.",
+                            "description": "Defaults to true. Set false to keep the initial 500ms delay. Retries and the observation deadline are unchanged.",
                             "type": "boolean"
                         },
                         "wait_nodes": {

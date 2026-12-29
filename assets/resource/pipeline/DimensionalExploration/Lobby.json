@@ -92,7 +92,7 @@
             },
             "InHome",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "__ExploreOpenBattle": {

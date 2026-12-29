@@ -104,7 +104,7 @@
             "__SummonSelected",
             "__SummonSingle",
             "InSummon",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,

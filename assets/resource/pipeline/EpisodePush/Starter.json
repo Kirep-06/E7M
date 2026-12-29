@@ -12,7 +12,7 @@
                 ]
             },
             "EpisodeCombatVisible",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "anchor": {
@@ -53,7 +53,7 @@
         "all_of": [
             "EpisodeBattleAuto",
             "EpisodeCombatVisible",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "EpisodeStarterCooldown": {
