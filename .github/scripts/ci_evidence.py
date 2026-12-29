@@ -84,7 +84,8 @@ def receipts(base, probe, coverage):
     }
     if set(proofs) != expected or len(commits) != 1:
         return {}
-    merge = api(f"git/commits/{commits.pop()}")
+    commit = commits.pop()
+    merge = api(f"git/commits/{commit}")
     if [p["sha"] for p in merge["parents"]] != [base, head] or merge["tree"]["sha"] != git("rev-parse", "HEAD^{tree}"):
         return {}
     print(f"Comparable PR #{pr['number']} run {run['id']}, tree {merge['tree']['sha']}")
@@ -99,13 +100,37 @@ def receipts(base, probe, coverage):
         if not job or job["conclusion"] != "success" or len(matches) != 1:
             continue
         item = matches[0]
+        passed = {s["name"] for s in job["steps"] if s["conclusion"] == "success"}
+        if not {"Upload package", "Identify original build", "Record original build"} <= passed:
+            continue
+        prefix = f"build-v1-{platform}-{item['id']}-{commit}-"
+        records = [a for a in artifacts if a["name"].startswith(prefix) and not a["expired"]]
+        if len(records) != 1:
+            continue
+        record = records[0]
+        fingerprint = record["name"].removeprefix(prefix)
+        if not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
+            continue
         if (
             item["workflow_run"]["id"] == run["id"]
             and item["workflow_run"]["head_sha"] == head
             and job["started_at"] <= item["created_at"] <= job["completed_at"]
             and re.fullmatch(r"sha256:[a-f0-9]{64}", item["digest"])
         ):
-            packages[platform] = f"{int(item['id'])}:{item['digest'][7:]}"
+            packages[platform] = ":".join(
+                map(
+                    str,
+                    (
+                        item["id"],
+                        item["digest"][7:],
+                        record["id"],
+                        fingerprint,
+                        commit,
+                        merge["tree"]["sha"],
+                        run["id"],
+                    ),
+                )
+            )
     return {"tests": proofs, "packages": packages}
 
 

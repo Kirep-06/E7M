@@ -217,13 +217,34 @@ jobs:
             if (!(Test-Path -LiteralPath "install/$file" -PathType Leaf)) { throw "Missing $file" }
           }
 
-      - uses: actions/upload-artifact@v6
+      - name: Upload package
+        id: package
+        uses: actions/upload-artifact@v6
         with:
           name: E7M-v2-win-x64
           path: install/
           compression-level: 1
           if-no-files-found: error
           retention-days: 7
+
+      - name: Identify original build
+        id: identity
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        continue-on-error: true
+        env:
+          PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
+          PACKAGE_DIGEST: ${{ steps.package.outputs.artifact-digest }}
+        run: python .github/scripts/ci_build.py windows
+
+      - name: Record original build
+        if: steps.identity.outputs.hash != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-v1-windows-${{ steps.package.outputs.artifact-id }}-${{ github.sha }}-${{ steps.identity.outputs.hash }}
+          path: build-proof.json
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Summarize runner resources
         if: always()

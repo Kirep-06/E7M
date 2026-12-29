@@ -83,11 +83,15 @@ jobs:
       ready: ${{ steps.fetch.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v6
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
         with:
           sparse-checkout: .github
           persist-credentials: false
       - name: Verify original PR build
         id: fetch
+        if: steps.checkout.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,7 +100,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 .github/scripts/ci_candidate.py
-      - uses: actions/upload-artifact@v6
+      - name: Upload verified candidate
+        uses: actions/upload-artifact@v6
         if: steps.fetch.outcome == 'success'
         with:
           name: E7M-v2-win-x64
@@ -121,11 +126,15 @@ jobs:
       ready: ${{ steps.fetch.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v6
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
         with:
           sparse-checkout: .github
           persist-credentials: false
       - name: Verify original PR build
         id: fetch
+        if: steps.checkout.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,7 +155,8 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.E7M_DEBUG_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.E7M_DEBUG_KEYSTORE_PASSWORD }}
         run: bash .github/scripts/sign_debug.sh
-      - uses: actions/upload-artifact@v6
+      - name: Upload verified candidate
+        uses: actions/upload-artifact@v6
         if: steps.fetch.outcome == 'success'
         with:
           name: E7M-v2-android-arm64-v8a-debug
