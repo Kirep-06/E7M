@@ -12,6 +12,18 @@
         "AfterRefresh.png": "2F088CE199016832266BBD204B629179AEE8047CAA35FF4EC9B41A574436E262"
     },
     "steps": {
+        "shopExit": {
+            "image": "../Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
         "lobby": {
             "image": "../Scene/Home.png",
             "click": [
@@ -803,6 +815,7 @@
                 "ArenaFlags": []
             },
             "steps": [
+                "shopExit",
                 "lobby",
                 "hub",
                 "weeklyMedal",
@@ -827,6 +840,7 @@
                 "ArenaFlags": []
             },
             "steps": [
+                "shopExit",
                 "lobby",
                 "hub",
                 "weekly",

@@ -1,12 +1,12 @@
 {
     "ShopEnergy": {
-        "desc": "严格回厅后再进普通商店，不唤醒、不重启",
+        "desc": "优先接续普通商店的分类查找，否则从大厅进入，不唤醒、不重启",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
         "custom_action_param": {
             "sub": [
-                "SceneAnyEnterHome"
+                "SceneEnterShopOrHome"
             ]
         },
         "post_delay": 0,
@@ -16,7 +16,9 @@
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyOpen",
-            "__ShopEnergyMissingEntrance"
+            "__ShopEnergyMissingEntrance",
+            "__ShopEnergyToGeneral",
+            "__ShopEnergyFindGeneral"
         ]
     },
     "__ShopEnergyDate": {

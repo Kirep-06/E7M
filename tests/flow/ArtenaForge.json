@@ -1,6 +1,18 @@
 {
     "imageRoot": ".",
     "steps": {
+        "shopExit": {
+            "image": "Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
         "lobby": {
             "image": "Forge/Lobby.png",
             "click": [
@@ -202,6 +214,7 @@
             "name": "forge-timed-sale",
             "entry": "ArtenaForgeStart",
             "steps": [
+                "shopExit",
                 "lobby",
                 "full200",
                 "storage200",

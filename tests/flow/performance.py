@@ -9,7 +9,9 @@ from collections import Counter
 # (maximum screenshots, maximum OCR evaluations, reference elapsed ms)
 ENERGY = {
     "ShopEnergy": (1, 0, 16),
-    "SceneAnyEnterHome": (0, 0, 23),
+    "SceneEnterShopOrHome": (0, 0, 19),
+    # The first frame distinguishes an open store from the lobby without OCR.
+    "SceneAnyEnterHome": (1, 0, 23),
     "__ScenePrivateAnyEnterHomeSuccess": (2, 0, 3348),
     "__ShopEnergyOpen": (2, 2, 921),
     "__ShopEnergyToGeneral": (3, 5, 627),

@@ -68,7 +68,8 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateWorldBossReached",
             "__ScenePrivateOpenWorldBoss",
-            "__ScenePrivateToGuild"
+            "__ScenePrivateToGuild",
+            "[JumpBack]SceneReturnFromBusiness"
         ]
     },
     "SceneCloseGuildSupportReceiptSource": {
