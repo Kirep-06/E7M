@@ -7,7 +7,10 @@
             "description": "Positive stage recognition nodes that prove progress for a new request. An empty list shares the limit throughout the root task.",
             "type": "array",
             "uniqueItems": true,
-            "items": {"type": "string", "minLength": 1}
+            "items": {
+                "type": "string",
+                "minLength": 1
+            }
         },
         "SceneInputParam": {
             "type": "object",
@@ -17,23 +20,27 @@
                 "input_after"
             ],
             "properties": {
-                "mode": {"enum": [
-                        "click",
-                        "center",
-                        "escape",
+                "mode": {
+                    "enum": [
                         "back",
                         "notice"
-                    ]},
-                "input_after": {"$ref": "#/$defs/Progress"}
+                    ]
+                },
+                "input_after": {
+                    "$ref": "#/$defs/Progress"
+                }
             }
         },
         "CommonRepeatParam": {
             "type": "object",
-            "required": ["position_risk"],
+            "required": [
+                "position_risk"
+            ],
             "properties": {
                 "position_risk": {
-                    "description": "Risk of the actual operation. Normal, selection and irreversible actions allow at most 5, 3 and 2 pixels of total drift per axis. Position alone never authorizes input.",
+                    "description": "Maximum total drift per axis in pixels for map, normal, selection and irreversible operations is 10, 5, 3 and 2 respectively.",
                     "enum": [
+                        "map",
                         "normal",
                         "selection",
                         "irreversible"
@@ -43,24 +50,43 @@
                     "title": "Built-in Action",
                     "description": "Built-in action type to repeat (e.g. Click). Mutually exclusive with custom_action.",
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "enum": [
+                        "Click",
+                        "LongPress",
+                        "Swipe",
+                        "ClickKey",
+                        "LongPressKey"
+                    ]
                 },
                 "custom_action": {
                     "title": "Custom Action",
                     "description": "Registered custom action name to repeat (e.g. AutoAltClickAction). Mutually exclusive with action.",
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "not": {
+                        "enum": [
+                            "RepeatUntilFoundAction",
+                            "RepeatUntilNotFoundAction",
+                            "SubTask"
+                        ]
+                    }
                 },
                 "custom_action_param": {
                     "title": "Custom Action Param",
                     "description": "Forwarded to the nested custom action as its custom_action_param.",
                     "type": "object"
                 },
-                "input_after": {"$ref": "#/$defs/Progress"},
-                "input_peer": {"type": "string", "minLength": 1},
+                "input_after": {
+                    "$ref": "#/$defs/Progress"
+                },
+                "input_peer": {
+                    "type": "string",
+                    "minLength": 1
+                },
                 "retry_node": {
                     "title": "Retry Node",
-                    "description": "Read-only recognition proving the same target is still actionable, unobstructed and unfinished. For purchases verify the item, price and quantity. Only a native Click on Self without offsets may use the new box. Omit to wait after the first action without retrying.",
+                    "description": "Read-only recognition proving the same target is still actionable, unobstructed and unfinished. For purchases verify the item, price and quantity. Bind the latest verified sample to one built-in or nested action. Omit to wait after the first action without retrying.",
                     "type": "string",
                     "minLength": 1
                 },
@@ -75,6 +101,16 @@
                     "description": "Wait window after each attempt (ms); within it, recognize every 500ms and succeed early on hit. Omit or 0 defaults to 3000.",
                     "type": "integer",
                     "minimum": 0
+                },
+                "total_ms": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "action_param": {
+                    "type": "object"
+                },
+                "input_identity": {
+                    "type": "boolean"
                 }
             }
         },
@@ -88,7 +124,9 @@
                 {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["wait_nodes"],
+                    "required": [
+                        "wait_nodes"
+                    ],
                     "properties": {
                         "action": true,
                         "custom_action": true,
@@ -117,19 +155,30 @@
                                 "type": "string",
                                 "minLength": 1
                             }
-                        }
+                        },
+                        "total_ms": true,
+                        "action_param": true,
+                        "input_identity": true
                     },
                     "oneOf": [
                         {
-                            "required": ["action"],
+                            "required": [
+                                "action"
+                            ],
                             "not": {
-                                "required": ["custom_action"]
+                                "required": [
+                                    "custom_action"
+                                ]
                             }
                         },
                         {
-                            "required": ["custom_action"],
+                            "required": [
+                                "custom_action"
+                            ],
                             "not": {
-                                "required": ["action"]
+                                "required": [
+                                    "action"
+                                ]
                             }
                         }
                     ]
@@ -146,7 +195,9 @@
                 {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["wait_node"],
+                    "required": [
+                        "wait_node"
+                    ],
                     "properties": {
                         "action": true,
                         "custom_action": true,
@@ -162,19 +213,34 @@
                             "description": "Recognition node checked after each attempt; success when it misses.",
                             "type": "string",
                             "minLength": 1
+                        },
+                        "total_ms": true,
+                        "action_param": true,
+                        "input_identity": true,
+                        "input_resume": {
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     "oneOf": [
                         {
-                            "required": ["action"],
+                            "required": [
+                                "action"
+                            ],
                             "not": {
-                                "required": ["custom_action"]
+                                "required": [
+                                    "custom_action"
+                                ]
                             }
                         },
                         {
-                            "required": ["custom_action"],
+                            "required": [
+                                "custom_action"
+                            ],
                             "not": {
-                                "required": ["action"]
+                                "required": [
+                                    "action"
+                                ]
                             }
                         }
                     ]

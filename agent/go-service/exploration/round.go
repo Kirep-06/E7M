@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 
+	"e7m/agent/go-service/pkg/recogtarget"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
@@ -15,6 +17,7 @@ type target struct {
 	rounds      map[int64]round
 	loot        map[int64]lootChanges
 	eventRounds map[int64]int
+	rechecks    map[int64]recheckSummary
 }
 
 const maxEventRounds = 3
@@ -112,6 +115,18 @@ type round struct {
 	invalid             bool
 }
 
+// Mixed lists share the same first screenshot with VerifyTarget.
+func (t *target) available(id int64) bool {
+	t.mu.Lock()
+	r, active := t.rounds[id]
+	t.mu.Unlock()
+	// Standalone recognition has no NextList and cannot issue an action.
+	if !active {
+		return !recogtarget.RoundConsumed(id)
+	}
+	return !r.invalid && recogtarget.RoundAvailable(id)
+}
+
 func (t *target) blocked(id int64) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -126,6 +141,7 @@ func (t *target) invalidate(id int64, name string) {
 		// Missing or unrelated start notification. Only task end can clear this.
 		r = round{}
 	}
+	recogtarget.InvalidateRound(id, r.context, r.node, r.list, r.number)
 	r.invalid = true
 	t.rounds[id] = r
 }
@@ -155,13 +171,24 @@ func (t *target) OnNodeNextList(_ *maa.Context, status maa.EventStatus, d maa.No
 	}
 }
 
-func (t *target) OnTaskerTask(_ *maa.Tasker, status maa.EventStatus, d maa.TaskerTaskDetail) {
+func (t *target) OnTaskerTask(task *maa.Tasker, status maa.EventStatus, d maa.TaskerTaskDetail) {
 	if status == maa.EventStatusSucceeded || status == maa.EventStatusFailed || status == maa.EventStatusCancelled {
 		t.mu.Lock()
+		pending, ok := t.rechecks[d.TaskID]
+		delete(t.rechecks, d.TaskID)
 		delete(t.rounds, d.TaskID)
 		delete(t.loot, d.TaskID)
 		delete(t.eventRounds, d.TaskID)
 		t.mu.Unlock()
+		if ok {
+			outcome := "task_failed"
+			if status == maa.EventStatusCancelled || task != nil && task.Stopping() {
+				outcome = "cancelled"
+			} else if status == maa.EventStatusSucceeded {
+				outcome = "task_ended_without_recheck"
+			}
+			pending.report(d.TaskID, "", outcome)
+		}
 	}
 }
 

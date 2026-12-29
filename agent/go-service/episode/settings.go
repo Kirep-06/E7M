@@ -17,7 +17,7 @@ var _ maa.CustomRecognitionRunner = &speedSwitch{}
 var _ maa.CustomRecognitionRunner = &autoSwitch{}
 
 // A confirmed double arrow disables this check in the current task context.
-// A single click is reserved before returning the match, including on a delayed transition.
+// Repeat checks the current speed independently of the parent dispatch marker.
 func (*speedSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	if ctx == nil || a == nil || a.Img == nil {
 		return nil, false
@@ -41,7 +41,7 @@ func (*speedSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 			alreadyDouble = true
 			return false, maa.Rect{}, false
 		}
-		if n.Attach.SpeedClicked {
+		if n.Attach.SpeedClicked && a.CurrentTaskName != "__EpisodeRetrySpeed" {
 			return false, maa.Rect{}, false
 		}
 		d, err := ctx.RunRecognition("EpisodeSpeedSingle", img)
@@ -49,6 +49,13 @@ func (*speedSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 			return false, maa.Rect{}, false
 		}
 		return true, d.Box, true
+	}
+	if a.CurrentTaskName == "__EpisodeRetrySpeed" {
+		_, box, ok := read(a.Img)
+		if !ok || !n.Attach.SpeedClicked {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: box}, true
 	}
 	_, box, ok := recogtarget.Verify(ctx, a, recogtarget.RiskNormal, read, func(a, b bool) bool { return a && b })
 	if alreadyDouble && !task.Stopping() && unchanged(ctx, "EpisodeSetSpeed", data) {
@@ -103,6 +110,26 @@ func arrowSequence() func(image.Image, image.Image) bool {
 	}
 }
 
+// The retry compares the same moving pixels to the original stationary arrow.
+// Store only a monochrome mask in task-local state, never the borrowed image.
+type arrowMask [42]uint64
+
+func autoArrow(img image.Image) arrowMask {
+	var rows arrowMask
+	for y := 12; y < 54; y++ {
+		for x := 1108; x < 1150; x++ {
+			if image.Pt(x, y).In(image.Rect(1120, 23, 1137, 44)) {
+				continue
+			}
+			r, g, b, _ := img.At(x, y).RGBA()
+			if min(r, g, b) >= 221*257 {
+				rows[y-12] |= 1 << uint(x-1108)
+			}
+		}
+	}
+	return rows
+}
+
 // Require the lit, stationary arrow template in three independent captures.
 // The center A also stays visible during rotation, so matching only it is unsafe.
 func (*autoSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
@@ -115,7 +142,17 @@ func (*autoSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	}
 	var n struct{ Attach progress }
 	data, err := ctx.GetNodeJSON("__EpisodeState")
-	if err != nil || json.Unmarshal([]byte(data), &n) != nil || n.Attach.AutoClicked {
+	if err != nil || json.Unmarshal([]byte(data), &n) != nil {
+		return nil, false
+	}
+	if a.CurrentTaskName == "__EpisodeRetryAuto" {
+		d, err := ctx.RunRecognition("EpisodeAutoIdle", a.Img)
+		if err != nil || d == nil || !d.Hit || !n.Attach.AutoClicked || n.Attach.Arrow == (arrowMask{}) || autoArrow(a.Img) != n.Attach.Arrow {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: d.Box}, true
+	}
+	if n.Attach.AutoClicked {
 		return nil, false
 	}
 	ctrl := task.GetController()
@@ -140,11 +177,12 @@ func (*autoSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 		}
 		return next
 	}
-	_, box, ok := recogtarget.VerifySeries(ctx, a, recogtarget.RiskNormal, read, arrowSequence(), capture, capture)
+	last, box, ok := recogtarget.VerifySeries(ctx, a, recogtarget.RiskNormal, read, arrowSequence(), capture, capture)
 	if !ok || !unchanged(ctx, "__EpisodeState", data) || task.Stopping() {
 		return nil, false
 	}
 	n.Attach.AutoClicked = true
+	n.Attach.Arrow = autoArrow(last)
 	if err := ctx.OverridePipeline(map[string]any{"__EpisodeState": map[string]any{"attach": n.Attach}}); err != nil {
 		log.Error().Err(err).Msg("保存自动战斗点击状态失败")
 		return nil, false

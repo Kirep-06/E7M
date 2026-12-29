@@ -150,6 +150,26 @@
             "actions": [
                 "OpenGamePatchDownload"
             ]
+        },
+        "retryAgain": {
+            "image": "Scene/StartupTimeout.png",
+            "click": [
+                597,
+                527,
+                86,
+                24
+            ],
+            "minDelay": 3
+        },
+        "patchAgain": {
+            "image": "Scene/PatchDownload.png",
+            "click": [
+                747,
+                530,
+                51,
+                30
+            ],
+            "minDelay": 3
         }
     },
     "cases": [
@@ -375,6 +395,34 @@
             "steps": [
                 "patch",
                 "startupRetry",
+                "home"
+            ]
+        },
+        {
+            "name": "start-retry-second",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "startupRetry",
+                "retryAgain",
+                "home"
+            ]
+        },
+        {
+            "name": "start-patch-second",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "patch",
+                "patchAgain",
+                "home"
+            ]
+        },
+        {
+            "name": "start-patch-network-second",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "patch",
+                "startupRetry",
+                "patchAgain",
                 "home"
             ]
         }

@@ -318,14 +318,7 @@
         ],
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ClearHitCount",
-        "custom_action_param": {
-            "nodes": [
-                "__ShopEnergySideBack",
-                "__ShopEnergySideForward"
-            ],
-            "strict": true
-        },
+        "custom_action": "ShopEnergyResetSearch",
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -529,14 +522,7 @@
         ],
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ClearHitCount",
-        "custom_action_param": {
-            "nodes": [
-                "__ShopEnergyShelfBack",
-                "__ShopEnergyShelfForward"
-            ],
-            "strict": true
-        },
+        "custom_action": "ShopEnergyResetSearch",
         "post_delay": 0,
         "rate_limit": 0,
         "next": [

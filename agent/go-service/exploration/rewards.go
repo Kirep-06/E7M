@@ -17,7 +17,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		return evidence{}
 	}
 	if k == "CancelSupply" {
-		if s.Route == "Supply" && !s.Supply.leaving() && s.Supply.Opens == 0 && f.has("DiscardPrompt") {
+		if s.Route == "Supply" && !s.Supply.leaving() && !s.Supply.Opened && f.has("DiscardPrompt") {
 			return tap(f.find("Cancel"))
 		}
 		return evidence{}
@@ -27,7 +27,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 	}
 	switch k {
 	case "SupplyPopup":
-		if s.Route != "Supply" || s.Supply.Opens == 0 {
+		if s.Route != "Supply" || !s.Supply.Opened {
 			break
 		}
 		level, rank := f.has("LevelPopup"), f.has("RankResult")
@@ -60,7 +60,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		}
 	case "CloseLoot":
 		p := f.lootPopup(s.Close)
-		if s.Route == "Supply" && p.Box != (box{}) && (s.Close.Attempts == 0 || p.Kind == "nextCard") &&
+		if s.Route == "Supply" && p.Box != (box{}) && (!s.Close.Requested || p.Kind == "nextCard") &&
 			!s.Supply.layer(k, p.Card) {
 			return evidence{Kind: "unready"}
 		}
@@ -91,7 +91,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		}
 		return f.promotion(k, c, s)
 	case "ReadLoot":
-		if s.Route == "Supply" && !s.Supply.selecting() || s.Route != "Supply" && s.Close.Attempts > 0 {
+		if s.Route == "Supply" && !s.Supply.selecting() || s.Route != "Supply" && s.Close.Requested {
 			break
 		}
 		if f.has("LootChoice") && len(f.all("LootReroll")) == 3 {
@@ -106,19 +106,35 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 			s.Supply.Taken = true
 		}
 		return p
-	case "EventRank", "AfterRank":
-		if s.Route != "Event" || !f.has("EventContinue") {
+	case "EventRank":
+		if s.Route != "Event" || s.Ranked {
 			break
 		}
-		if k == "EventRank" && !s.Ranked && f.has("EventRankMark") {
-			s.Ranked = true
-			return tap(f.find("EventRankMark"))
+		next := f.find("EventContinue")
+		if next == (box{}) {
+			break
 		}
-		if k == "AfterRank" && s.Ranked && f.has("RankCard") && !f.has("EventRankMark") {
-			return tap(f.find("EventContinue"))
+		rank := f.find("EventRankMark")
+		if rank == (box{}) {
+			break
+		}
+		p := f.rewardTarget(rank, f.find("RankCard"), f.all("RewardEdge", box{515, 443, 252, 81}), next, f.find("EventRankFrame"))
+		if p.Box != (box{}) {
+			s.Ranked = true
+		}
+		return p
+	case "AfterRank":
+		if s.Route == "Event" && s.Ranked {
+			if next := f.read("EventContinue"); next != nil && f.has("RankCard") && !f.has("EventRankMark") {
+				return tap(f.unique(next))
+			}
 		}
 	case "SkipTicket":
-		if s.Continued || !f.has("EventContinue") || !f.has("TicketIcon") {
+		if s.Continued {
+			break
+		}
+		next := f.read("EventContinue")
+		if next == nil || !f.has("TicketIcon") {
 			break
 		}
 		recruit := f.find("TicketButton")
@@ -127,7 +143,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		}
 		s.Pending = true
 		s.Continued = true
-		return evidence{Box: f.find("EventContinue"), Choices: []box{recruit}, Picture: f.sample(box{585, 145, 115, 110})}
+		return evidence{Box: f.unique(next), Choices: []box{recruit}, Picture: f.sample(box{585, 145, 115, 110})}
 	case "BattleLoot", "BattleRank", "ContinueBattle":
 		if s.Continued || !f.has("VictoryPage") || f.has("LevelPopup") || f.light(box{490, 649, 55, 36}) < 50 {
 			break
@@ -136,21 +152,37 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		buttons := f.all("RewardEdge")
 		for _, button := range buttons {
 			x, _ := center(button)
-			if !slices.ContainsFunc([]box{loot, rank, hero}, func(b box) bool { cx, _ := center(b); return b != (box{}) && abs(cx-x) < 110 }) {
+			matches := 0
+			for _, action := range []box{loot, rank, hero} {
+				if cx, _ := center(action); action != (box{}) && abs(cx-x) < 110 {
+					matches++
+				}
+			}
+			if matches > 1 {
+				f.invalid = true
+				return evidence{}
+			}
+			if matches == 0 {
 				return evidence{}
 			}
 		}
 		if loot != (box{}) {
-			if k == "BattleLoot" && !s.Claimed && f.has("BattleLootIcon") {
-				s.Claimed = true
-				return tap(loot)
+			if k == "BattleLoot" && !s.Claimed {
+				p := f.battleReward(loot, "BattleLootIcon", buttons)
+				if p.Box != (box{}) {
+					s.Claimed = true
+				}
+				return p
 			}
 			break
 		}
 		if rank != (box{}) {
-			if k == "BattleRank" && !s.Ranked && f.has("BattleRankIcon") {
-				s.Ranked = true
-				return tap(rank)
+			if k == "BattleRank" && !s.Ranked {
+				p := f.battleReward(rank, "BattleRankIcon", buttons)
+				if p.Box != (box{}) {
+					s.Ranked = true
+				}
+				return p
 			}
 			break
 		}
@@ -191,15 +223,29 @@ func (f *frame) loot(k string, s *journal) evidence {
 	// remains in the same position on both versions of the card.
 	pic := f.sample(box{b[0] + 33, 261, 184, 30})
 	edges := f.all("LootSelectedEdge")
+	if len(edges) > 1 {
+		return evidence{}
+	}
+	// A different preselection can be replaced on entry, but a change
+	// after the request must not be mistaken for an unresponsive tap.
+	selected := 0
+	if len(edges) == 1 {
+		selected = 1 + slices.IndexFunc(cards, func(card box) bool { return abs(card[0]-edges[0][0]) < 22 })
+		if selected == 0 {
+			return evidence{}
+		}
+	}
+	chosen := selected != 0 && cards[selected-1] == b
 	if k == "PickLoot" {
 		s.Choice = b
 		s.Portrait = pic
-		if len(edges) == 1 && abs(b[0]-edges[0][0]) < 22 {
-			return evidence{Box: b, Kind: "observe", Picture: pic, Refs: anchors, Choices: pool}
+		p := evidence{Box: b, Picture: pic, Refs: anchors, Choices: pool, Value: selected}
+		if chosen {
+			p.Kind = "observe"
 		}
-		return evidence{Box: b, Picture: pic, Refs: anchors, Choices: pool}
+		return p
 	}
-	if b == s.Choice && similar(s.Portrait, pic) && len(edges) == 1 && abs(b[0]-edges[0][0]) < 22 && f.light(box{490, 649, 55, 36}) >= 59 {
+	if b == s.Choice && similar(s.Portrait, pic) && chosen && f.light(box{490, 649, 55, 36}) >= 59 {
 		// Both frames already have to correlate with the locked title.
 		// Compare the card and the button, not the animated gold shimmer.
 		return evidence{Box: f.find("LootChoice"), Choices: []box{b}}
@@ -285,7 +331,7 @@ func (f *frame) promotion(k string, c settings, s *journal) evidence {
 			if f.gold(b) {
 				return evidence{Box: b, Kind: "observe", Role: i + 1, Value: rank, Picture: picture}
 			}
-			return evidence{Box: b, anchor: a, Role: i + 1, Value: rank, Picture: picture}
+			return evidence{Box: b, Anchor: a, Role: i + 1, Value: rank, Picture: picture}
 		}
 		if s.Rank == rank && s.RankRole == i+1 && s.Choice == b && similar(picture, s.Portrait) && f.gold(b) && f.active() {
 			return evidence{Box: f.find("RankButton"), Role: i + 1, Value: rank, Picture: picture}

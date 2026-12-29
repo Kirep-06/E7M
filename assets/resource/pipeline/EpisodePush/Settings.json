@@ -3,7 +3,15 @@
         "recognition": "Custom",
         "custom_recognition": "EpisodeSpeedSwitch",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__EpisodeRetrySpeed",
+            "retry_node": "__EpisodeRetrySpeed",
+            "input_after": []
+        },
         "post_delay": 0,
         "next": [
             "EpisodeWaitBattleResult"
@@ -16,7 +24,18 @@
         "recognition": "Custom",
         "custom_recognition": "EpisodeAutoSwitch",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__EpisodeRetryAuto",
+            "retry_node": "__EpisodeRetryAuto",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "next": [
             "EpisodeWaitBattleResult"
@@ -159,5 +178,13 @@
             "EpisodeCombatVisible",
             "InBusinessInputClear"
         ]
+    },
+    "__EpisodeRetrySpeed": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSpeedSwitch"
+    },
+    "__EpisodeRetryAuto": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeAutoSwitch"
     }
 }

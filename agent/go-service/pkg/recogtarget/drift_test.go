@@ -58,3 +58,23 @@ func TestWithinDriftRejectsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestPositionReasons(t *testing.T) {
+	a := maa.Rect{595, 459, 90, 31}
+	for _, tc := range []struct {
+		reason string
+		dx, dy int
+		frames []maa.Rect
+	}{
+		{"size_changed", 1, 5, []maa.Rect{a, {596, 464, 89, 28}}},
+		{"drift", 4, 2, []maa.Rect{a, {597, 461, 90, 31}, {593, 459, 90, 31}}},
+		{"moving", 2, 0, []maa.Rect{a, {596, 459, 90, 31}, {597, 459, 90, 31}, a}},
+		{"invalid_box", 0, 0, []maa.Rect{a, {1191, 459, 90, 31}}},
+		{"", 2, 2, []maa.Rect{a, {597, 457, 90, 31}}},
+	} {
+		got := CheckPosition(RiskIrreversible, tc.frames...)
+		if got.Reason != tc.reason || got.DX != tc.dx || got.DY != tc.dy {
+			t.Errorf("%v: %+v", tc.frames, got)
+		}
+	}
+}

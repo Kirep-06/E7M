@@ -163,7 +163,16 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "OpenGamePatchDownload",
+            "retry_node": "OpenGamePatchDownload",
+            "input_after": [],
+            "total_ms": 90000
+        },
         "next": [
             "OpenGamePatchWait"
         ]

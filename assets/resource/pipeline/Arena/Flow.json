@@ -143,7 +143,9 @@
     },
     "__ArenaNpcListSource": {
         "recognition": "And",
-        "all_of": ["InArenaNpc"],
+        "all_of": [
+            "InArenaNpc"
+        ],
         "pre_wait_freezes": {
             "time": 600,
             "target": [
@@ -236,8 +238,10 @@
             "position_risk": "selection",
             "retry_node": "__ArenaRetryNpcPick",
             "input_after": [
-                "__ArenaNpcList"
-            ]
+                "__ArenaNpcChallenge"
+            ],
+            "input_resume": "__ArenaNpcList",
+            "input_identity": true
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -358,8 +362,12 @@
             "position_risk": "selection",
             "retry_node": "__ArenaRetryNpcChallenge",
             "input_after": [
-                "__ArenaNpcList"
-            ]
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ],
+            "input_resume": "__ArenaNpcList",
+            "input_identity": true
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -469,7 +477,12 @@
             "action": "Click",
             "wait_node": "__ArenaQuickStillOn",
             "position_risk": "normal",
-            "retry_node": "__ArenaDisableQuick"
+            "retry_node": "__ArenaDisableQuick",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -506,7 +519,12 @@
             "action": "Click",
             "wait_node": "__ArenaNpcStart",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaNpcStart"
+            "retry_node": "__ArenaNpcStart",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "anchor": {
             "ArenaMissingHeroConfirm": "__ArenaMissingHeroConfirm",
@@ -554,7 +572,12 @@
             "action": "Click",
             "wait_node": "__ArenaPvpStart",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaPvpStart"
+            "retry_node": "__ArenaPvpStart",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "anchor": {
             "ArenaMissingHeroConfirm": "__ArenaMissingHeroConfirm",
@@ -601,7 +624,12 @@
             "action": "Click",
             "wait_node": "__ArenaMissingHeroConfirm",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaMissingHeroConfirm"
+            "retry_node": "__ArenaMissingHeroConfirm",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "anchor": {
             "ArenaMissingHeroConfirm": ""
@@ -646,7 +674,12 @@
             "action": "Click",
             "wait_node": "__ArenaEquipConfirm",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaEquipConfirm"
+            "retry_node": "__ArenaEquipConfirm",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "anchor": {
             "ArenaEquipConfirm": ""
@@ -692,7 +725,12 @@
             "action": "Click",
             "wait_node": "__ArenaAutoOff",
             "position_risk": "normal",
-            "retry_node": "__ArenaEnableAuto"
+            "retry_node": "__ArenaEnableAuto",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -734,7 +772,11 @@
             "action": "Click",
             "wait_node": "__ArenaQuickWinVisible",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaQuickWon"
+            "retry_node": "__ArenaQuickWon",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -785,7 +827,11 @@
             "action": "Click",
             "wait_node": "__ArenaWinVisible",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaWon"
+            "retry_node": "__ArenaWon",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1058,8 +1104,11 @@
             "position_risk": "selection",
             "retry_node": "__ArenaCheckFirst",
             "input_after": [
-                "__ArenaPvpList"
-            ]
+                "__ArenaWon",
+                "__ArenaLost",
+                "__ArenaChanged"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "anchor": {
             "ArenaDefeat": "__ArenaAfterFirst"
@@ -1282,8 +1331,11 @@
             "position_risk": "selection",
             "retry_node": "__ArenaCheckSecond",
             "input_after": [
-                "__ArenaPvpList"
-            ]
+                "__ArenaWon",
+                "__ArenaLost",
+                "__ArenaChanged"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "anchor": {
             "ArenaDefeat": "__ArenaAfterSecond"
@@ -1506,8 +1558,11 @@
             "position_risk": "selection",
             "retry_node": "__ArenaCheckThird",
             "input_after": [
-                "__ArenaPvpList"
-            ]
+                "__ArenaWon",
+                "__ArenaLost",
+                "__ArenaChanged"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "anchor": {
             "ArenaDefeat": "__ArenaAfterThird"
@@ -1644,8 +1699,9 @@
             "position_risk": "selection",
             "retry_node": "__ArenaRetryRefresh",
             "input_after": [
-                "__ArenaPvpList"
-            ]
+                "__ArenaChanged"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1696,7 +1752,10 @@
             "action": "Click",
             "wait_node": "__ArenaRefreshFree",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaRefreshFree"
+            "retry_node": "__ArenaRefreshFree",
+            "input_after": [
+                "__ArenaChanged"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1757,7 +1816,10 @@
             "action": "Click",
             "wait_node": "__ArenaRefreshGold",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaRefreshGold"
+            "retry_node": "__ArenaRefreshGold",
+            "input_after": [
+                "__ArenaChanged"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1804,7 +1866,8 @@
             "action": "Click",
             "wait_node": "__ArenaRefreshDialogVisible",
             "position_risk": "normal",
-            "retry_node": "__ArenaCancelRefresh"
+            "retry_node": "__ArenaCancelRefresh",
+            "input_after": []
         },
         "anchor": {
             "ArenaExit": "__ArenaFinish"
@@ -1888,7 +1951,8 @@
             "action": "Click",
             "wait_node": "__ArenaBuyFriendship",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaBuyFriendship"
+            "retry_node": "__ArenaBuyFriendship",
+            "input_after": []
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -1944,7 +2008,12 @@
             ],
             "interval_ms": 6000,
             "position_risk": "selection",
-            "retry_node": "__ArenaRetrySelectSky"
+            "retry_node": "__ArenaRetrySelectSky",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -2025,7 +2094,12 @@
             "action": "Click",
             "wait_node": "__ArenaBuySky",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaBuySky"
+            "retry_node": "__ArenaBuySky",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -2081,7 +2155,8 @@
             "action": "Click",
             "wait_node": "__ArenaFlagDialogVisible",
             "position_risk": "normal",
-            "retry_node": "__ArenaCancelFlags"
+            "retry_node": "__ArenaCancelFlags",
+            "input_after": []
         },
         "anchor": {
             "ArenaExit": "__ArenaFinish"
@@ -2136,7 +2211,8 @@
             ],
             "interval_ms": 6000,
             "position_risk": "normal",
-            "retry_node": "__ArenaBackFromTeam"
+            "retry_node": "__ArenaBackFromTeam",
+            "input_after": []
         },
         "anchor": {
             "ArenaExit": "__ArenaFinish"
@@ -2188,7 +2264,11 @@
             "action": "Click",
             "wait_node": "__ArenaLossVisible",
             "position_risk": "irreversible",
-            "retry_node": "__ArenaLost"
+            "retry_node": "__ArenaLost",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,

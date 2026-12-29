@@ -3,14 +3,12 @@ package exploration
 import (
 	"reflect"
 	"slices"
-	"time"
 )
 
 // Scoped to the current map node. An opening request is not a loot claim.
 type supply struct {
 	Resume  []box `json:",omitempty"`
-	Opens   int
-	RetryAt int64
+	Opened  bool
 	Menu    sample
 	Taken   bool
 	Results bool
@@ -23,12 +21,11 @@ type supply struct {
 
 func (s supply) leaving() bool { return s.Check != (box{}) }
 
-func (s supply) canOpen(menu sample, now int64) bool {
-	return !s.Taken && !s.leaving() && s.Layers == 0 && s.Opens < 3 &&
-		(s.Opens == 0 || s.RetryAt > 0 && now >= s.RetryAt && similar(s.Menu, menu) && diff(s.Menu, menu) < 8)
+func (s supply) canOpen() bool {
+	return !s.Taken && !s.leaving() && s.Layers == 0 && !s.Opened
 }
 
-func (s supply) selecting() bool { return s.Opens > 0 && !s.Taken && !s.leaving() }
+func (s supply) selecting() bool { return s.Opened && !s.Taken && !s.leaving() }
 
 // The two calls to _settle_reward_popups in EAB straddle an actual claim.
 // Keep all prior identities even across that boundary. A reread of the
@@ -38,7 +35,7 @@ func (s *supply) layer(kind string, card lootCard) bool {
 	if s.Taken && !s.Results {
 		layers, last = 0, ""
 	}
-	if s.Opens == 0 || s.leaving() || layers >= 3 {
+	if !s.Opened || s.leaving() || layers >= 3 {
 		return false
 	}
 	if kind == "CloseLoot" {
@@ -124,12 +121,8 @@ func (f *frame) supplyMenu(k string, s *supply) evidence {
 		if len(s.Resume) > 0 && (!slices.Equal(s.Resume, f.resumePanel(leave, button)) || diff(s.Menu, menu) >= 8) {
 			return evidence{}
 		}
-		if s.canOpen(menu, time.Now().UnixMilli()) {
-			if s.Opens == 0 {
-				s.Menu = menu
-			}
-			s.Opens++
-			s.RetryAt = 0
+		if s.canOpen() {
+			s.Menu, s.Opened = menu, true
 			return evidence{Box: button, Picture: menu}
 		}
 	}

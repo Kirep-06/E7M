@@ -362,12 +362,26 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "LongPress",
-        "target": [
-            640,
-            360
-        ],
-        "duration": 3000,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "LongPress",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeVideoHold",
+            "retry_node": "EpisodeVideoHold",
+            "input_after": [
+                "EpisodeAdvanced",
+                "EpisodeVictoryConfirmed"
+            ],
+            "action_param": {
+                "target": [
+                    640,
+                    360
+                ],
+                "duration": 3000
+            },
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0
     },
     "__EpisodeConfirmStorySource": {
@@ -403,7 +417,20 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeConfirmStory",
+            "retry_node": "EpisodeConfirmStory",
+            "input_after": [
+                "EpisodeAdvanced",
+                "EpisodeVictoryConfirmed",
+                "__EpisodeCombatReturn"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -466,7 +493,13 @@
             "action": "Click",
             "wait_node": "__EpisodeSkipStoryVisible",
             "position_risk": "irreversible",
-            "retry_node": "EpisodeSkipStory"
+            "retry_node": "EpisodeSkipStory",
+            "input_after": [
+                "EpisodeAdvanced",
+                "EpisodeVictoryConfirmed",
+                "__EpisodeCombatReturn"
+            ],
+            "input_resume": "EpisodeSeek"
         },
         "post_delay": 0,
         "next": [
@@ -548,7 +581,18 @@
             "position_risk": "normal"
         },
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "EpisodeReturnHome",
+            "retry_node": "EpisodeReturnHome",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -627,11 +671,24 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            640,
-            446
-        ],
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeDismissGold",
+            "retry_node": "EpisodeDismissGold",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "action_param": {
+                "target": [
+                    640,
+                    446
+                ]
+            },
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -639,7 +696,7 @@
         ]
     },
     "__EpisodeWaitGoldReceipt": {
-        "desc": "仅等待结算回执，图案滞留不补点。",
+        "desc": "战果图案消失后只等待结算回执。",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,

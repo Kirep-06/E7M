@@ -20,7 +20,7 @@ func TestSupplyMenuStability(t *testing.T) {
 	animated := stable
 	animated.Picture = sample{50, 80, 110}
 	for _, step := range []string{"SupplyLoot", "LeaveSupply"} {
-		next := journal{Route: "Supply", Supply: supply{Opens: 1}}
+		next := journal{Route: "Supply", Supply: supply{Opened: true}}
 		c := candidate{evidence: before}
 		if !supplyMenuStep(step) || c.cancelOnTransition(step, stable, next, true, true) || c.Next == nil ||
 			c.cancelOnTransition(step, stable, next, true, true) || c.Next == nil || c.Box != stable.Box {
@@ -48,7 +48,7 @@ func TestSupplyMenuStability(t *testing.T) {
 		} {
 			final := c
 			if final.cancelOnTransition(step, tc.frame, next, tc.valid, tc.clear) != tc.cancel ||
-				(final.Next != nil) != tc.ready || tc.ready && (final.Box != tc.frame.Box || final.Next.Supply.Opens != 1) {
+				(final.Next != nil) != tc.ready || tc.ready && (final.Box != tc.frame.Box || !final.Next.Supply.Opened) {
 				t.Fatal(step, "incorrect final decision", tc)
 			}
 		}
@@ -61,32 +61,17 @@ func TestSupplyMenuStability(t *testing.T) {
 }
 
 func TestSupplyMenuAndClaim(t *testing.T) {
-	menu := sample{20, 70, 35, 90}
-	var s supply
-	if !s.canOpen(menu, 0) || s.selecting() {
-		t.Fatal("unexpected initial supply state")
+	s := supply{}
+	if !s.canOpen() || s.selecting() {
+		t.Fatal("unexpected initial state")
 	}
-	s.Menu, s.Opens = menu, 1
-	if s.canOpen(menu, 6000) || !s.selecting() {
-		t.Fatal("unknown opening receipt must not authorize another request")
-	}
-	s.RetryAt = 3000
-	if s.canOpen(menu, 2999) || s.canOpen(sample{20, 35, 90, 5}, 3000) || !s.canOpen(menu, 3000) {
-		t.Fatal("opening observation time or identity")
-	}
-	s.Opens = 2
-	raw, err := json.Marshal(s)
-	var resumed supply
-	if err != nil || json.Unmarshal(raw, &resumed) != nil || !resumed.canOpen(menu, 6000) {
-		t.Fatal("second request lost on reentry")
-	}
-	resumed.Opens++
-	if resumed.canOpen(menu, 12000) || !resumed.selecting() {
-		t.Fatal("fourth request or lost late result")
+	s.Opened = true
+	if s.canOpen() || !s.selecting() {
+		t.Fatal("opening reentered outside Repeat")
 	}
 	s.Taken = true
-	if s.canOpen(menu, 6000) || s.selecting() {
-		t.Fatal("claim allowed re-opening or selection")
+	if s.canOpen() || s.selecting() {
+		t.Fatal("claim reopened")
 	}
 }
 
@@ -97,13 +82,13 @@ func TestSupplyPopupHistory(t *testing.T) {
 	if s.layer("CloseLoot", a) {
 		t.Fatal("no opening request")
 	}
-	s.Opens = 1
+	s.Opened = true
 	if !s.layer("CloseLoot", a) || !s.layer("CloseRank", lootCard{}) || s.layer("CloseRank", lootCard{}) ||
 		s.layer("CloseLoot", a) || !s.layer("CloseLoot", b) || s.layer("CloseLevel", lootCard{}) ||
 		s.Layers != 3 || len(s.Cards) != 2 {
 		t.Fatal("popup history or layer budget lost")
 	}
-	if s.canOpen(a.Name, 4000) || !s.selecting() {
+	if s.canOpen() || !s.selecting() {
 		t.Fatal("intermediate reward should only allow selection, not opening again")
 	}
 	s.Taken = true
@@ -127,7 +112,7 @@ func TestSupplyLeaveEvidence(t *testing.T) {
 	}
 	s.Check, s.Panel = done[0], panel
 	base := s.warning(done, text, yes, no, dim)
-	if base.Box != yes[0] || s.selecting() || s.canOpen(panel, 5000) {
+	if base.Box != yes[0] || s.selecting() || s.canOpen() {
 		t.Fatal("completed supply handoff")
 	}
 	for _, bad := range []evidence{
@@ -158,8 +143,8 @@ func TestReadLootHandoff(t *testing.T) {
 	if !s.handoff("ReadLoot") || s.Close.OnlyResult || s.Close.expired(30001) || s.Route != "Event" {
 		t.Fatal("old observation prevented a real selection")
 	}
-	s = journal{Route: "Supply", Supply: supply{Opens: 1, Layers: 2}, Close: lootClose{Attempts: 2, Round: 1, Deadline: 30000}}
-	if !s.handoff("ReadLoot") || s.Close.Attempts != 0 || s.Supply.Layers != 2 || !s.Supply.selecting() {
+	s = journal{Route: "Supply", Supply: supply{Opened: true, Layers: 2}, Close: lootClose{Requested: true, Round: 1, Deadline: 30000}}
+	if !s.handoff("ReadLoot") || s.Close.Requested || s.Supply.Layers != 2 || !s.Supply.selecting() {
 		t.Fatal("supply history must survive a real selection")
 	}
 }
@@ -343,6 +328,16 @@ func TestCandidateJournal(t *testing.T) {
 		!reflect.DeepEqual(s, original) || seen.Next.EventStart != s.EventStart || seen.Next.Steps != s.Steps || !seen.Next.Pending {
 		t.Fatal("choice, fresh portrait or pending journal corrupted")
 	}
+	// The selected portrait is committed once. A retry begins with the
+	// original pool's first box but must resolve to the already drawn one.
+	seen.Next.Request = &request{Serial: 1, Step: "PickDeparture", Target: seen.evidence}
+	for range 2 {
+		retry := seen.Next.Request.retryTarget(second)
+		if !seen.Next.accepts("PickDeparture", retry) || retry.Box != b || seen.Next.Choice != b ||
+			!reflect.DeepEqual(seen.Next.Departure, append(original.Departure, b)) || !reflect.DeepEqual(seen.Next.Portrait, sample{62, 63}) {
+			t.Fatal("departure changed target or advanced twice")
+		}
+	}
 }
 
 func TestCancelledFrame(t *testing.T) {
@@ -516,59 +511,37 @@ func TestLootCloseVerification(t *testing.T) {
 		t.Fatal("bare close or hero initial verification")
 	}
 	c.receipt(2, true)
-	if c.issue(hero, 4000) || c.issue(item, 4000) || c.Attempts != 1 {
+	if c.issue(hero, 4000) || c.issue(item, 4000) || !c.Requested {
 		t.Fatal("hero or changed card retried")
 	}
 }
 
 func TestLootCloseBudget(t *testing.T) {
 	card := lootCard{Art: sample{5, 90, 20}, Name: sample{15, 40, 80}, Text: sample{20, 10, 70}}
-	changed := card
-	changed.Name = card.Art
-	s := journal{Route: "Event", Steps: 3}
+	var s journal
 	if !s.Close.issue(card, 100) || s.Close.issue(card, 4000) {
-		t.Fatal("missing receipt authorized retry")
+		t.Fatal("reissue outside Repeat")
 	}
 	s.Close.receipt(250, true)
-	if s.Close.issue(card, 3249) || s.Close.issue(changed, 3250) || s.Close.Attempts != 1 {
-		t.Fatal("early or changed target retry")
-	}
-	raw, err := json.Marshal(s)
+	data, err := json.Marshal(s)
 	var resumed journal
-	if err != nil || json.Unmarshal(raw, &resumed) != nil || !reflect.DeepEqual(s, resumed) {
-		t.Fatal("lost close identity or deadline on reentry")
+	if err != nil || json.Unmarshal(data, &resumed) != nil || !reflect.DeepEqual(s, resumed) {
+		t.Fatal("lost close identity or deadline")
 	}
-	c := resumed.Close
-	if !c.issue(card, 3250) || c.Deadline != 30250 || c.Attempts != 2 {
-		t.Fatal("second attempt renewed deadline or lost budget")
-	}
-	unknown := c
-	unknown.receipt(3300, false)
-	if unknown.issue(card, 10000) || unknown.Attempts != 2 {
-		t.Fatal("unknown delivery authorized a tap")
-	}
-	c.receipt(3300, true)
-	if c.issue(card, 6299) || !c.issue(card, 6300) {
-		t.Fatal("incorrect third attempt window")
-	}
-	c.receipt(6400, true)
-	if c.issue(card, 10000) || c.Attempts != 3 || c.Deadline != 36400 {
-		t.Fatal("fourth tap or changed deadline")
-	}
-	if s.Close.expired(30249) || !s.Close.expired(30250) || s.Close.issue(card, 30250) || s.Close.Attempts != 1 {
-		t.Fatal("expired request accepted")
+	if resumed.Close.issue(card, 3250) || resumed.Close.expired(30249) || !resumed.Close.expired(30250) {
+		t.Fatal("reentry added a tap or renewed deadline")
 	}
 }
 
 func TestLootObservationRounds(t *testing.T) {
 	card := lootCard{Art: sample{5, 90, 20}, Name: sample{15, 40, 80}, Text: sample{20, 10, 70}}
-	c := lootClose{Card: card, Attempts: 2}
+	c := lootClose{Card: card, Requested: true}
 	c.receipt(100, true)
 	for group := 0; group < 2; group++ {
 		for round := 1; round <= 3; round++ {
 			end := int64(100 + group*92000 + (round-1)*31000 + 30000)
 			if c.Round != round || c.expired(end-1) || !c.expired(end) || c.advance(end-1, false) ||
-				c.issue(card, end) || c.Attempts != 2 || c.OnlyResult != (group == 1) {
+				c.issue(card, end) || !c.Requested || c.OnlyResult != (group == 1) {
 				t.Fatalf("group %d round %d: invalid boundary %+v", group, round, c)
 			}
 			data, err := json.Marshal(c)
@@ -622,7 +595,7 @@ func TestLootFinalChanges(t *testing.T) {
 		t.Fatal("three cancelled initial clicks allowed another")
 	}
 	var pre lootClose
-	if !pre.advance(100, true) || pre.Attempts != 0 || pre.advance(200, true) {
+	if !pre.advance(100, true) || pre.Requested || pre.advance(200, true) {
 		t.Fatal("cancelled clicks consumed taps or renewed observation")
 	}
 	g.changed(3, true, true, false) // a complete B replaced A before the final capture
@@ -654,13 +627,13 @@ func TestSuccessiveCards(t *testing.T) {
 	if s.beginCard(hero, 4, true) || s.beginCard(lootCard{Art: b, Name: d, Text: c}, 4, true) || s.beginCard(lootCard{Art: d, Name: c, Text: b}, 4, true) {
 		t.Fatal("an earlier identity or dynamic text reset the budget")
 	}
-	if !s.issue(book, 3003) || !s.Card.same(book) || s.Attempts != 2 {
-		t.Fatal("second card lost its own attempts")
+	if s.issue(book, 3003) || !s.Card.same(book) || !s.Requested {
+		t.Fatal("second card incorrectly reopened")
 	}
 	s.receipt(3004, true)
 	raw, err := json.Marshal(s)
 	var restored lootClose
-	if err != nil || json.Unmarshal(raw, &restored) != nil || !restored.beginCard(key, 3005, true) || restored.Attempts != 1 || len(restored.Previous) != 2 {
+	if err != nil || json.Unmarshal(raw, &restored) != nil || !restored.beginCard(key, 3005, true) || !restored.Requested || len(restored.Previous) != 2 {
 		t.Fatal("third card after reentry")
 	}
 	restored.receipt(3006, true)
@@ -705,35 +678,6 @@ func TestPrefilledSlotEvidence(t *testing.T) {
 	}
 }
 
-func TestInvestmentPayment(t *testing.T) {
-	var p investmentPayment
-	for i := 0; i < 3; i++ {
-		now := int64(1000 + i*3000)
-		if !p.ready(now) {
-			t.Fatal("missing permitted payment", i)
-		}
-		p.issued(now, true)
-		raw, err := json.Marshal(journal{Payment: p})
-		var saved journal
-		if err != nil || json.Unmarshal(raw, &saved) != nil || saved.Payment != p {
-			t.Fatal("payment lost on re-entry")
-		}
-		p = saved.Payment
-		if p.Deadline != 31000 || p.ready(now+2999) || p.ready(31000) {
-			t.Fatal("window changed", p)
-		}
-	}
-	if p.ready(10000) || p.Attempts != 3 {
-		t.Fatal("fourth payment", p)
-	}
-	p = investmentPayment{}
-	p.issued(1000, true)
-	p.issued(4000, false)
-	if p.ready(7000) {
-		t.Fatal("driver error must only wait for receipt")
-	}
-}
-
 func TestInvestmentConfirmation(t *testing.T) {
 	for _, c := range []struct {
 		item      bool
@@ -761,18 +705,44 @@ func TestInvestmentPriceColor(t *testing.T) {
 		t.Skip("local EAB shop frames unavailable")
 	}
 	for name, red := range map[string]bool{"shop_not_enough": true, "shop_not_enough_message": true, "future_investment_available": false} {
-		file, err := os.Open(filepath.Join(root, name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		img, err := png.Decode(file)
-		file.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		f := frame{img: img}
+		f := readTestFrame(t, filepath.Join(root, name+".png"))
 		if f.redPrice(box{470, 286, 38, 34}) != red {
 			t.Errorf("%s: want red=%v", name, red)
 		}
+	}
+}
+
+func readTestFrame(t *testing.T, path string) *frame {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	img, err := png.Decode(file)
+	if err != nil {
+		t.Fatal(path, err)
+	}
+	return &frame{img: img}
+}
+
+// These EAB item cards come from separate scenes. Neither proves a card gap.
+func TestEABLootCardIdentity(t *testing.T) {
+	root := os.Getenv("E7M_EAB_RAW")
+	if root == "" {
+		t.Skip("local EAB loot frames unavailable")
+	}
+	first := readTestFrame(t, filepath.Join(root, "event_loot_popup_live.png")).visibleCard()
+	other := readTestFrame(t, filepath.Join(root, "event_loot_popup_local_live.png")).visibleCard()
+	if len(first.Text) == 0 || len(other.Text) == 0 || first.same(other) || !first.distinct(other) {
+		t.Fatal("expected two distinct item cards")
+	}
+	var close lootClose
+	if !close.issue(first, 0) {
+		t.Fatal("original item card not recognized")
+	}
+	close.receipt(0, true)
+	if close.nextCard(first) || !close.nextCard(other) || close.beginCard(other, 1, false) || !close.Card.same(first) {
+		t.Fatal("only a different card after a gap can replace the original")
 	}
 }

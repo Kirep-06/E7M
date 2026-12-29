@@ -84,22 +84,26 @@ func readNames(img image.Image) (names, bool) {
 	return rows, true
 }
 
+func sameName(a, b []byte) (bool, bool) {
+	if len(a) == 0 || len(a) != len(b) {
+		return false, false
+	}
+	total, both := 0, 0
+	for j, v := range a {
+		total += bits.OnesCount8(v) + bits.OnesCount8(b[j])
+		both += bits.OnesCount8(v & b[j])
+	}
+	return 200*both >= 65*total, total != 0
+}
+
 func changedRows(before, after names) (int, bool) {
 	different := 0
 	for i, a := range before {
-		b := after[i]
-		if len(a) == 0 || len(a) != len(b) {
+		same, valid := sameName(a, after[i])
+		if !valid {
 			return 0, false
 		}
-		total, both := 0, 0
-		for j, v := range a {
-			total += bits.OnesCount8(v) + bits.OnesCount8(b[j])
-			both += bits.OnesCount8(v & b[j])
-		}
-		if total == 0 {
-			return 0, false
-		}
-		if 200*both < 65*total {
+		if !same {
 			different++
 		}
 	}

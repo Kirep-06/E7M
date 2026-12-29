@@ -2,9 +2,10 @@ package exploration
 
 import (
 	"image"
-	"math"
 	"strconv"
 	"strings"
+
+	"e7m/agent/go-service/pkg/recogtarget"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
@@ -16,9 +17,11 @@ const prefix = "__Explore"
 const root = "DimensionalExplorationStart"
 
 type frame struct {
-	ctx     *maa.Context
-	img     image.Image
-	invalid bool
+	ctx                 *maa.Context
+	img                 image.Image
+	invalid             bool
+	clearChecked, clear bool
+	reads               recognitionCounts
 }
 
 func (f *frame) read(key string, roi ...box) *maa.RecognitionDetail {
@@ -39,20 +42,41 @@ func (f *frame) recognize(name string, overrides ...any) *maa.RecognitionDetail 
 	if f.invalid {
 		return nil
 	}
+	f.reads.total++
 	d, err := f.ctx.RunRecognition(name, f.img, overrides...)
 	if err != nil || d == nil {
 		f.invalid = true
 		log.Error().Err(err).Str("node", name).Msg("次元探查识别失败")
 		return nil
 	}
+	switch d.Algorithm {
+	case "OCR":
+		f.reads.ocr++
+	case "TemplateMatch":
+		f.reads.templates++
+	}
 	if !d.Hit {
 		return nil
 	}
 	return d
 }
-func (f *frame) has(k string) bool { return f.read(k) != nil }
+func (f *frame) has(k string) bool {
+	if k != "InBusinessInputClear" {
+		return f.read(k) != nil
+	}
+	// 仅复用本次回调同一原图上无覆盖参数的净空结果。复拍创建独立 frame。
+	if !f.clearChecked && !f.invalid {
+		f.clear = f.read(k) != nil
+		f.clearChecked = !f.invalid
+	}
+	return !f.invalid && f.clear
+}
 func (f *frame) find(k string) box {
-	if d := f.read(k); d != nil {
+	return f.unique(f.read(k))
+}
+
+func (f *frame) unique(d *maa.RecognitionDetail) box {
+	if d != nil {
 		// A best match among multiple controls cannot establish which one
 		// to click. Do not treat ambiguity as an absent reward either.
 		if d.Results == nil || len(d.Results.Filtered) != 1 {
@@ -133,14 +157,7 @@ func (f *frame) active() bool { return f.light(box{945, 633, 68, 50}) >= 54 }
 type sample []byte
 
 func (f *frame) sample(b box) sample {
-	var s sample
-	for y := 0; y < 12; y++ {
-		for x := 0; x < 24; x++ {
-			r, g, v := f.rgb(b[0]+(2*x+1)*b[2]/48, b[1]+(2*y+1)*b[3]/24)
-			s = append(s, byte((r*3+g*6+v)/10))
-		}
-	}
-	return s
+	return recogtarget.LumaGrid(f.img, b)
 }
 func diff(a, b sample) int {
 	if len(a) == 0 || len(a) != len(b) {
@@ -152,22 +169,7 @@ func diff(a, b sample) int {
 	}
 	return sum / len(a)
 }
-func similar(a, b sample) bool {
-	if len(a) == 0 || len(a) != len(b) {
-		return false
-	}
-	var sa, sb, x, y, xy float64
-	for i, p := range a {
-		u, v := float64(p), float64(b[i])
-		sa += u
-		sb += v
-		x += u * u
-		y += v * v
-		xy += u * v
-	}
-	n := float64(len(a))
-	return (xy - sa*sb/n) > .8*math.Sqrt((x-sa*sa/n)*(y-sb*sb/n))
-}
+func similar(a, b sample) bool { return recogtarget.Similar(a, b) }
 func (f *frame) forbidden(roi ...box) []box {
 	// 三组模板共用范围和阈值，合并到一次识别，仍保留所有尺寸的匹配框。
 	return f.all("Forbidden", roi...)

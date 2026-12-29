@@ -25,27 +25,12 @@ func TestSubmitLimits(t *testing.T) {
 		}
 		s, _ = s.confirm(node, f, f, now)
 		deadline := s.Deadline
-		for hits := uint64(1); hits <= 2; hits++ {
-			if s.eligible(node, hits, now+4000) || !s.observeDispatch(hits, now+800) || s.RetryAt != now+3800 {
-				t.Fatal("观察窗口不能从发前的识别时刻开始", node, hits)
-			}
-			now = s.RetryAt
-			if s.eligible(node, hits, now-1) || !s.eligible(node, hits, now) {
-				t.Fatal("未满窗口或到达边界", node, hits)
-			}
-			var ok bool
-			s, ok = s.confirm(node, f, f, now+500)
-			now += 500
-			if !ok || s.Deadline != deadline {
-				t.Fatal("补点不能重新计时", node)
-			}
+		if !s.observeDispatch(1, now+800) || !s.Dispatched || s.Deadline != deadline {
+			t.Fatal("动作结束后必须保留原回执期限", node)
 		}
-		if !s.observeDispatch(3, now+100) {
-			t.Fatal("第三击仍需核回执")
-		}
-		if s.eligible(node, 3, s.RetryAt) || s.eligible(node, 1, deadline) ||
-			s.eligible(node, 0, s.RetryAt) || (previous != "" && s.eligible(previous, 1, now)) {
-			t.Fatal("不得第四击、超期重试、重置计数或重新提交上一操作", node)
+		if s.eligible(node, 1, now+4000) || s.eligible(node, 0, now+4000) ||
+			s.eligible("EpisodeAcceptWarning", 0, deadline) || (previous != "" && s.eligible(previous, 1, now)) {
+			t.Fatal("父流程不能独立补点、超期重试或重新提交上一操作", node)
 		}
 		previous = node
 		now += 1000
@@ -67,10 +52,10 @@ func TestSubmitRequiresStableTarget(t *testing.T) {
 	}
 	moved := f
 	moved.box[0] += 3
-	if next, ok := s.confirm(startNode, f, moved, s.RetryAt); ok || next != s {
+	if next, ok := s.confirm(startNode, f, moved, 4000); ok || next != s {
 		t.Fatal("移动中不能用旧框或改变原有观察期限")
 	}
-	if _, ok := s.confirm(startNode, moved, moved, s.RetryAt); !ok {
+	if _, ok := s.confirm(startNode, moved, moved, 4000); !ok {
 		t.Fatal("新框稳定后可复核")
 	}
 	if _, ok := s.confirm(startNode, moved, moved, s.Deadline); ok {
@@ -95,7 +80,7 @@ func TestSubmitPositionDoesNotReplaceAction(t *testing.T) {
 			if !ok || !s.observeDispatch(1, 300) {
 				t.Fatal("首击允许两轴各移动两像素")
 			}
-			if next, ok := s.confirm(node, last, f, s.RetryAt); !ok || next.Deadline != s.Deadline {
+			if next, ok := s.confirm(node, last, f, 4000); !ok || next.Deadline != s.Deadline {
 				t.Fatal("补点取本轮新框且不重置期限")
 			}
 			for _, change := range []func(*submitFrame){
@@ -111,7 +96,7 @@ func TestSubmitPositionDoesNotReplaceAction(t *testing.T) {
 				if next, ok := original.confirm(node, f, bad, 200); ok || next != original {
 					t.Fatal("首击复拍失配不得提交", bad)
 				}
-				if next, ok := s.confirm(node, bad, f, s.RetryAt); ok || next != s {
+				if next, ok := s.confirm(node, bad, f, 4000); ok || next != s {
 					t.Fatal("首帧失配不得使用末帧重置原笔", bad)
 				}
 			}
@@ -189,7 +174,7 @@ func TestLateProgressBlocksOldInput(t *testing.T) {
 	s, _ := (submission{}).confirm(startNode, f, f, 10)
 	s.observeDispatch(1, 500)
 	deadline := s.Deadline
-	if !s.observeDispatch(1, 4500) || s.Deadline != deadline || s.RetryAt != 3500 || !s.eligible(startNode, 1, 4500) {
+	if !s.observeDispatch(1, 4500) || s.Deadline != deadline || !s.Dispatched || s.eligible(startNode, 1, 4500) {
 		t.Fatal("回跳或网络恢复不得重新计时")
 	}
 	s.observeProgress("EpisodeConfirmMissingHero")
@@ -203,23 +188,23 @@ func TestLateProgressBlocksOldInput(t *testing.T) {
 }
 
 func TestResumeKeepsBattleBudget(t *testing.T) {
-	p := progress{Kind: fightStage, Completed: 7, Slides: 4, Submission: submission{Node: startNode, RetryAt: 3100, Deadline: 20100}}
+	p := progress{Kind: fightStage, Completed: 7, Slides: 4, Submission: submission{Node: startNode, Deadline: 20100}}
 	p = p.resumeSeek().resumeSeek()
 	s := p.Submission
 	if p.Kind != "" || p.Completed != 7 || p.Slides != 4 || p.canFinish(receipts{Wins: 1}) {
 		t.Fatal("恢复只重新寻关，不记通关或补回次数")
 	}
-	if s.eligible(startNode, 1, 3099) || !s.eligible(startNode, 2, 3100) || s.eligible(startNode, 3, 50000) {
-		t.Fatal("重入须继承开战按钮次数和补点间隔")
+	if !s.eligible(startNode, 1, 3100) || s.Dispatched || s.eligible("EpisodeConfirmEquipment", 0, 3100) {
+		t.Fatal("重入必须先交给公共组件核对原开战额度，不能直接进入告警")
 	}
 	f := preparedFrame()
 	s, ok := s.confirm(startNode, f, f, 4000)
-	if !ok || !s.observeDispatch(3, 4100) || s.eligible(startNode, 3, 8000) {
-		t.Fatal("末击仍观察结果，不能第四击")
+	if !ok || !s.observeDispatch(1, 4100) || s.eligible(startNode, 1, 8000) {
+		t.Fatal("父流程不能重发开战")
 	}
 	for _, name := range []string{"EpisodeConfirmMissingHero", "EpisodeConfirmEquipment", "EpisodeAcceptWarning"} {
-		if !s.eligible(name, 1, 7200) || s.eligible(name, 3, 7200) {
-			t.Fatal("提示使用各自剩余次数", name)
+		if !s.eligible(name, 1, 7200) || s.eligible(name, 1, s.Deadline) {
+			t.Fatal("提示使用各自剩余次数且不延长等待", name)
 		}
 	}
 }

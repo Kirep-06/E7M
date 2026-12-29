@@ -158,7 +158,8 @@
             "action": "Click",
             "position_risk": "irreversible",
             "retry_node": "__ScenePrivateSignInConfirm",
-            "wait_node": "__ScenePrivateSignInConfirm"
+            "wait_node": "__ScenePrivateSignInConfirm",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0

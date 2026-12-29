@@ -430,16 +430,27 @@
             "position_risk": "normal"
         },
         "pre_delay": 0,
-        "action": "Swipe",
-        "begin": [
-            902,
-            122
-        ],
-        "end": [
-            902,
-            535
-        ],
-        "duration": 360,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Swipe",
+            "action_param": {
+                "begin": [
+                    902,
+                    122
+                ],
+                "end": [
+                    902,
+                    535
+                ],
+                "duration": 360
+            },
+            "position_risk": "normal",
+            "wait_node": "__ExploreScrollStages",
+            "retry_node": "__ExploreScrollStages",
+            "input_after": [],
+            "total_ms": 30000
+        },
         "post_wait_freezes": {
             "time": 300,
             "target": [

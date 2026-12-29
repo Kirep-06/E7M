@@ -30,6 +30,26 @@ func TestAutoArrowSequence(t *testing.T) {
 	}
 }
 
+func TestAutoRetryFrames(t *testing.T) {
+	frame := func(name string) image.Image {
+		t.Helper()
+		f, err := os.Open("../../../tests/E7MTestset/ADB/Default/" + name + ".png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		img, err := png.Decode(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	idle := autoArrow(frame("Arena/Skill"))
+	if idle == (arrowMask{}) || idle == autoArrow(frame("EpisodePush/StarterAuto")) {
+		t.Fatal("自动战斗启动后不得继续按静止箭头补点")
+	}
+}
+
 func TestReturnRequiresCurrentSuccessor(t *testing.T) {
 	old := receipts{Wins: 1, Stories: 2, Reentries: 1}
 	battle := progress{Kind: fightStage, Before: old}

@@ -90,7 +90,7 @@
         },
         "soldZero": {
             "image": "Forge/Sold200.png",
-            "hold": 1,
+            "hold": 2,
             "actions": [
                 "__ForgeSold"
             ]
@@ -131,7 +131,7 @@
         },
         "stillStorage": {
             "image": "Forge/Storage200.png",
-            "stopAfter": 6
+            "stopAfter": 3
         },
         "unreadable": {
             "image": "Forge/SaleUpdated.png",
@@ -144,6 +144,9 @@
                 682,
                 108,
                 21
+            ],
+            "actions": [
+                "ForgeCloseLevel"
             ]
         },
         "retryLevel": {
@@ -186,6 +189,12 @@
         },
         "stock39": {
             "image": "Forge/TimedStock39.png"
+        },
+        "retryStorage200": {
+            "retry": "storage200"
+        },
+        "retryFever": {
+            "retry": "fever"
         }
     },
     "cases": [
@@ -347,7 +356,8 @@
                     "count": 0,
                     "minutes": 1
                 }
-            }
+            },
+            "stopDuring": "__ForgeSell"
         },
         {
             "name": "forge-unreadable-stock",
@@ -381,9 +391,6 @@
             ],
             "result": "failure",
             "failureNode": "ForgeCloseLevel",
-            "expectedNodes": [
-                "ForgeCloseLevel"
-            ],
             "options": {
                 "ForgeThreshold": 0,
                 "ForgeMinutes": 1
@@ -393,7 +400,8 @@
                     "count": 0,
                     "minutes": 1
                 }
-            }
+            },
+            "failedAction": "ForgeCloseLevel"
         },
         {
             "name": "forge-quest-stock",
@@ -407,6 +415,31 @@
                 "ArtenaForge": {
                     "count": 25,
                     "minutes": 0
+                }
+            }
+        },
+        {
+            "name": "forge-sold-fever-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "storage200",
+                "retryStorage200",
+                "soldZero",
+                "fever",
+                "retryFever",
+                "early",
+                "started"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
                 }
             }
         }

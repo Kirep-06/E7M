@@ -215,7 +215,17 @@
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetrySell",
+            "retry_node": "__ForgeRetrySell",
+            "input_after": [
+                "__ForgeSold"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -347,7 +357,17 @@
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryFever",
+            "retry_node": "__ForgeRetryFever",
+            "input_after": [
+                "__ForgeFeverStarted"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -463,7 +483,17 @@
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryUpgrade",
+            "retry_node": "__ForgeRetryUpgrade",
+            "input_after": [
+                "__ForgeAdvanced"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -611,7 +641,18 @@
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryStartBattle",
+            "retry_node": "__ForgeRetryStartBattle",
+            "input_after": [
+                "__ForgeWin",
+                "__ForgeLoss"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -648,7 +689,17 @@
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryWin",
+            "retry_node": "__ForgeRetryWin",
+            "input_after": [
+                "__ForgeHome"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -664,13 +715,25 @@
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            570,
-            504,
-            22,
-            22
-        ],
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryLoss",
+            "retry_node": "__ForgeRetryLoss",
+            "input_after": [
+                "__ForgeHome"
+            ],
+            "action_param": {
+                "target": [
+                    570,
+                    504,
+                    22,
+                    22
+                ]
+            }
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -748,5 +811,29 @@
         "next": [
             "ArtenaForge"
         ]
+    },
+    "__ForgeRetrySell": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryFever": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryUpgrade": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryStartBattle": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryWin": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryLoss": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
     }
 }

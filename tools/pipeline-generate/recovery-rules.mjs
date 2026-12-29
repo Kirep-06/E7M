@@ -110,6 +110,7 @@ export const modules = {
                 nodes: [
                     "__ExploreRestRank",
                     "__ExploreReadRank",
+                    "__ExploreSelectedRank",
                     "__ExplorePickRank",
                     "__ExplorePromote",
                     "__ExploreCompletedRank",
@@ -121,6 +122,7 @@ export const modules = {
                     "__ExploreReadLoot",
                     "__ExploreLeaveSupply",
                     "__ExploreConfirmSupply",
+                    "__ExploreSelectedLoot",
                     "__ExplorePickLoot",
                     "__ExploreTakeLoot",
                     "__ExploreCloseLoot",

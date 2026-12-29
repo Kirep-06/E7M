@@ -173,7 +173,7 @@ func (f *frame) event(k string, s *journal) evidence {
 		s.Departure = nil
 		s.Slots = nil
 		s.Items = nil
-		return evidence{Box: pool[0], Refs: cards, Choices: pool, Picture: page, signature: s.Event.Signature}
+		return evidence{Box: pool[0], Refs: cards, Choices: pool, Picture: page, Signature: s.Event.Signature}
 	}
 	return evidence{}
 }
@@ -344,5 +344,5 @@ func (f *frame) consume(k string, s *journal) evidence {
 	})
 	pic := f.sample(targets[0])
 	s.Items = append(s.Items, pic)
-	return evidence{Box: targets[0], anchor: anchors[targets[0]], Choices: slots, SlotItems: contents, Picture: pic}
+	return evidence{Box: targets[0], Anchor: anchors[targets[0]], Choices: slots, SlotItems: contents, Picture: pic}
 }

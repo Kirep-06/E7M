@@ -20,6 +20,7 @@ type progress struct {
 	Kind, LastRow                                    string
 	Slides, Direction, Unmoved, Reversals, Completed int
 	Skill                                            starterTurn
+	Arrow                                            arrowMask
 	AutoClicked                                      bool
 }
 
@@ -160,7 +161,7 @@ func (s *progress) verifyRow(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa
 	if direction != 0 {
 		return box, s.slide(last, direction)
 	}
-	*s = progress{Kind: a.CurrentTaskName, Before: before, Completed: s.Completed, Submission: s.Submission}
+	*s = progress{Kind: a.CurrentTaskName, Before: before, Completed: s.Completed, Submission: s.Submission, LastRow: last}
 	return box, true
 }
 
@@ -184,6 +185,18 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 		box = target
 		s = progress{Completed: s.Completed + 1}
 	case "EpisodeRemember", "EpisodeSeekUp", "EpisodeSeekDown":
+		// Repeat observes the original row only. It must not reserve a stage or advance the swipe counter.
+		if a.CurrentTaskName == "__EpisodeRetryPrepare" || a.CurrentTaskName == "__EpisodeRetryReadStory" {
+			if a.CurrentTaskName != "__EpisodeRetry"+strings.TrimPrefix(s.Kind, "Episode") || s.LastRow == "" || iconBand(a.Img) != s.LastRow {
+				return nil, false
+			}
+			source := "__" + s.Kind + "Source"
+			d, err := ctx.RunRecognition(source, a.Img)
+			if err != nil || d == nil || !d.Hit || d.Name != source {
+				return nil, false
+			}
+			return &maa.CustomRecognitionResult{Box: d.Box}, true
+		}
 		task := ctx.GetTasker()
 		if task == nil || task.Stopping() {
 			return nil, false
@@ -226,6 +239,7 @@ func (s progress) resetView() progress {
 		return s
 	}
 	s.AutoClicked = false
+	s.Arrow = arrowMask{}
 	return s
 }
 
@@ -237,7 +251,7 @@ func (s progress) resumeSeek() progress {
 	}
 	s.Kind, s.LastRow = "", ""
 	s.Before = receipts{}
-	s.Submission = submission{Resumed: true, RetryAt: s.Submission.RetryAt}
+	s.Submission = submission{Resumed: true}
 	return s.resetView()
 }
 

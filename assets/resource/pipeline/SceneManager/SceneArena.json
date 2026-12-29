@@ -54,7 +54,7 @@
         ]
     },
     "__ScenePrivateArenaReturnToList": {
-        "desc": "仅从战前编队单击返回。列表也有同位置的箭头，等待落点时不补点",
+        "desc": "仅从战前编队点击返回。列表也有同位置的箭头，只在仍为原编队时补点",
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
         "custom_recognition_param": {
@@ -63,9 +63,12 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "click",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateArenaReturnToList",
+            "retry_node": "__ScenePrivateArenaReturnToList",
             "input_after": [
                 "__ScenePrivateArenaListReached"
             ]

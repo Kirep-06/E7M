@@ -29,6 +29,10 @@ func routeArea(arrows []box) box {
 }
 
 func choose(arrows []box, icons []node, blocked []box) (node, bool) {
+	best, _, ok := routes(arrows, icons, blocked)
+	return best, ok
+}
+func routes(arrows []box, icons []node, blocked []box) (node, []node, bool) {
 	var reachable []node
 	for _, a := range arrows {
 		ax, _ := center(a)
@@ -41,7 +45,7 @@ func choose(arrows []box, icons []node, blocked []box) (node, bool) {
 			}
 		}
 		if len(matches) != 1 || slices.Contains(reachable, matches[0]) {
-			return node{}, false
+			return node{}, nil, false
 		}
 		reachable = append(reachable, matches[0])
 	}
@@ -57,7 +61,7 @@ func choose(arrows []box, icons []node, blocked []box) (node, bool) {
 			}
 		}
 		if owners != 1 {
-			return node{}, false
+			return node{}, nil, false
 		}
 	}
 	var best node
@@ -70,7 +74,7 @@ func choose(arrows []box, icons []node, blocked []box) (node, bool) {
 			best = n
 		}
 	}
-	return best, best.kind != ""
+	return best, reachable, best.kind != ""
 }
 func (f *frame) route(s *journal) evidence {
 	if !f.has("MapFooter") || f.has("MapBlocked") || !f.has("InBusinessInputClear") {
@@ -96,12 +100,29 @@ func (f *frame) route(s *journal) evidence {
 	if _, ok := choose(arrows, icons, nil); !ok {
 		return evidence{} // 缺失或冲突的图标不可能由禁止标志消解。
 	}
-	n, ok := choose(arrows, icons, f.forbidden())
+	// Template scores can reorder identical arrows between captures. Bind
+	// every reachable icon to its owner in spatial order, including bans.
+	byPosition := func(a, b box) int {
+		if a[0] != b[0] {
+			return a[0] - b[0]
+		}
+		return a[1] - b[1]
+	}
+	slices.SortFunc(arrows, byPosition)
+	blocked := f.forbidden()
+	slices.SortFunc(blocked, byPosition)
+	n, reachable, ok := routes(arrows, icons, blocked)
 	if !ok {
 		return evidence{}
 	}
 	*s = journal{Clears: s.Clears, Party: s.Party, Route: n.kind}
-	return evidence{Box: n.bounds, Kind: n.kind}
+	p := evidence{Box: n.bounds, Kind: n.kind, Refs: []box{n.bounds}}
+	for i, icon := range reachable {
+		p.Refs = append(p.Refs, arrows[i], icon.bounds)
+		p.Signature += icon.kind + "/"
+	}
+	p.Refs = append(p.Refs, blocked...)
+	return p
 }
 func (f *frame) detail(k string, s *journal) evidence {
 	if k != "Enter"+s.Route || s.Route == "" || !f.active() || !f.has("MapFooter") || f.has("Modal") {

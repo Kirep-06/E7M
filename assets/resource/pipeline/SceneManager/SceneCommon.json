@@ -22,9 +22,12 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "click",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateGrowthExit",
+            "retry_node": "__ScenePrivateGrowthExit",
             "input_after": [
                 "__ScenePrivateForestReached",
                 "__ScenePrivateAnyEnterHomeSuccess"
@@ -114,9 +117,12 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "click",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateForestExit",
+            "retry_node": "__ScenePrivateForestExit",
             "input_after": [
                 "__ScenePrivateSanctuaryReached",
                 "__ScenePrivateAnyEnterHomeSuccess"
@@ -162,9 +168,12 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "click",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateMailboxExit",
+            "retry_node": "__ScenePrivateMailboxExit",
             "input_after": [
                 "__ScenePrivateAnyEnterHomeSuccess"
             ]
@@ -195,12 +204,18 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "center",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateBuffEffectsClose",
+            "retry_node": "__ScenePrivateBuffEffectsClose",
             "input_after": [
                 "__ScenePrivateAnyEnterHomeSuccess"
-            ]
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -228,12 +243,18 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "center",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateFriendshipArrivalClose",
+            "retry_node": "__ScenePrivateFriendshipArrivalClose",
             "input_after": [
                 "__ScenePrivateAnyEnterHomeSuccess"
-            ]
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -256,6 +277,8 @@
         "desc": "返回动作取同帧正向页标识。仅看到箭头时不能据此区分层级。",
         "recognition": "Or",
         "any_of": [
+            "__ScenePrivateMailboxTitle",
+            "__ScenePrivateForestTitle",
             "InArenaTeamReady",
             "InArenaList",
             "InArenaHub",
@@ -265,29 +288,23 @@
             "InForge",
             "InSummon",
             "InSecretShop",
-            "InEpisode",
-            "__ScenePrivateUnknownExitPage"
+            "InEpisode"
         ]
     },
-    "__ScenePrivateUnknownExitPage": {
-        "recognition": "DirectHit"
-    },
     "__ScenePrivateAnyExit": {
-        "desc": "退出当前场景，触屏入口由 ADB 资源覆盖",
+        "desc": "末位回厅。复核亮态箭头后只发一次，回跳重认大厅和当前层。",
         "max_hit": 100,
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateAnyExitSource"
-        ],
-        "box_index": 1,
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateAnyExitSource",
+            "position_risk": "normal"
+        },
+        "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SceneInput",
         "custom_action_param": {
-            "mode": "escape",
+            "mode": "back",
             "input_after": [
                 "__ScenePrivateAnyEnterHomeSuccess"
             ]
@@ -351,9 +368,9 @@
     "__ScenePrivateAnyExitSource": {
         "recognition": "And",
         "all_of": [
+            "__ScenePrivateBackButton",
             "InSceneClear",
-            "InBusinessInputClear",
-            "__ScenePrivateExitPage"
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,

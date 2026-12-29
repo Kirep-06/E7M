@@ -32,18 +32,17 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "click",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "SceneCloseAccountRankUp",
+            "retry_node": "SceneCloseAccountRankUp",
             "input_after": [
                 "EpisodeAdvanced",
                 "__ScenePrivateAnyEnterHomeSuccess"
             ]
         },
-        "target": [
-            637,
-            692
-        ],
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -71,13 +70,19 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "center",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "SceneCloseRewardPopup",
+            "retry_node": "SceneCloseRewardPopup",
             "input_after": [
                 "EpisodeAdvanced",
                 "__ScenePrivateAnyEnterHomeSuccess"
-            ]
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -98,7 +103,7 @@
         "rate_limit": 0
     },
     "SceneCloseBondUnlock": {
-        "desc": "由需要处理解锁缘分的流程调用，单击 OK 后等待该弹窗消失。",
+        "desc": "由需要处理解锁缘分的流程调用，点击 OK 后等待该弹窗消失。",
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
         "custom_recognition_param": {
@@ -107,12 +112,18 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "center",
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "SceneCloseBondUnlock",
+            "retry_node": "SceneCloseBondUnlock",
             "input_after": [
                 "EpisodeAdvanced"
-            ]
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
         },
         "post_delay": 0,
         "rate_limit": 0,

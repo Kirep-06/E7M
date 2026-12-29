@@ -70,7 +70,8 @@
             "action": "Click",
             "position_risk": "normal",
             "wait_node": "__ForestClosePenguin",
-            "retry_node": "__ForestClosePenguin"
+            "retry_node": "__ForestClosePenguin",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -93,7 +94,8 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ForestClaimPenguin",
-            "retry_node": "__ForestClaimPenguin"
+            "retry_node": "__ForestClaimPenguin",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -119,7 +121,8 @@
             "action": "Click",
             "position_risk": "normal",
             "wait_node": "__ForestCloseFlower",
-            "retry_node": "__ForestCloseFlower"
+            "retry_node": "__ForestCloseFlower",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -142,7 +145,8 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ForestClaimFlower",
-            "retry_node": "__ForestClaimFlower"
+            "retry_node": "__ForestClaimFlower",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -168,7 +172,8 @@
             "action": "Click",
             "position_risk": "normal",
             "wait_node": "__ForestCloseMola",
-            "retry_node": "__ForestCloseMola"
+            "retry_node": "__ForestCloseMola",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -191,7 +196,8 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ForestClaimMola",
-            "retry_node": "__ForestClaimMola"
+            "retry_node": "__ForestClaimMola",
+            "input_after": []
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -277,7 +283,8 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ForestCareFrom0",
-            "retry_node": "__ForestCareFrom0"
+            "retry_node": "__ForestCareFrom0",
+            "input_after": []
         },
         "anchor": {
             "ForestCareResult": "__ForestCareTo1",
@@ -330,7 +337,8 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ForestCareFrom1",
-            "retry_node": "__ForestCareFrom1"
+            "retry_node": "__ForestCareFrom1",
+            "input_after": []
         },
         "anchor": {
             "ForestCareResult": "__ForestCareTo2",
@@ -383,7 +391,8 @@
             "action": "Click",
             "position_risk": "irreversible",
             "wait_node": "__ForestCareFrom2",
-            "retry_node": "__ForestCareFrom2"
+            "retry_node": "__ForestCareFrom2",
+            "input_after": []
         },
         "anchor": {
             "ForestCareResult": "__ForestCareTo3",

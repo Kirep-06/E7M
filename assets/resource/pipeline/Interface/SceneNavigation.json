@@ -69,7 +69,7 @@
         ]
     },
     "SceneSkipTutorial": {
-        "desc": "仅由明确允许跳过教学的任务选项启用。单击教学按钮，等待按钮消失再交回原场景。",
+        "desc": "仅由明确允许跳过教学的任务选项启用。点击教学按钮，等待按钮消失再交回原场景。",
         "enabled": false,
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
@@ -79,12 +79,18 @@
         },
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SceneInput",
+        "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
-            "mode": "center",
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "SceneSkipTutorial",
+            "retry_node": "SceneSkipTutorial",
             "input_after": [
                 "EpisodeAdvanced"
-            ]
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
         },
         "post_delay": 0,
         "rate_limit": 0,

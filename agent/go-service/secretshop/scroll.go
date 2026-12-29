@@ -1,7 +1,10 @@
 package secretshop
 
 import (
+	"encoding/json"
+	"fmt"
 	"image"
+	"strings"
 
 	"e7m/agent/go-service/daily"
 	"e7m/agent/go-service/pkg/recogtarget"
@@ -11,8 +14,8 @@ import (
 
 type shopScroll struct{ remember bool }
 type shelfSample struct {
-	coins          [4]maa.Rect
-	prices, titles [4][]byte
+	Coins          [4]maa.Rect
+	Prices, Titles [4][]byte
 	rows           []byte
 }
 
@@ -26,9 +29,9 @@ func sameShelf(a, b shelfSample) bool {
 			return false
 		}
 	}
-	for i, x := range a.coins {
-		if !recogtarget.WithinDrift(recogtarget.RiskNormal, x, b.coins[i]) ||
-			!similar(a.prices[i], b.prices[i], 96) || !similar(a.titles[i], b.titles[i], 80) {
+	for i, x := range a.Coins {
+		if !recogtarget.WithinDrift(recogtarget.RiskNormal, x, b.Coins[i]) ||
+			!similar(a.Prices[i], b.Prices[i], 96) || !similar(a.Titles[i], b.Titles[i], 80) {
 			return false
 		}
 	}
@@ -63,20 +66,20 @@ func readShelf(ctx *maa.Context, img image.Image, name string) (shelfSample, maa
 		if !ok || coin == nil {
 			return s, empty, false
 		}
-		s.coins[i] = coin.Box
+		s.Coins[i] = coin.Box
 		y := coin.Box[1]
-		if i > 0 && (coin.Box[0] != s.coins[0][0] || y != s.coins[0][1]+145*i) {
+		if i > 0 && (coin.Box[0] != s.Coins[0][0] || y != s.Coins[0][1]+145*i) {
 			return s, empty, false
 		}
-		s.prices[i] = ink(img, image.Rect(1122, y, 1234, y+30))
-		s.titles[i] = title(img, y)
-		if s.prices[i] == nil || s.titles[i] == nil {
+		s.Prices[i] = ink(img, image.Rect(1122, y, 1234, y+30))
+		s.Titles[i] = title(img, y)
+		if s.Prices[i] == nil || s.Titles[i] == nil {
 			return s, empty, false
 		}
 	}
-	first := s.coins[0]
+	first := s.Coins[0]
 	// 第一个和最后一个价格须覆盖原顶部到底部的布局范围，手势在标题列与购买列之间。
-	if first[1] < 92 || first[1] >= 201 || s.coins[3][1] < 527 || s.coins[3][1] >= 708 {
+	if first[1] < 92 || first[1] >= 201 || s.Coins[3][1] < 527 || s.Coins[3][1] >= 708 {
 		return s, empty, false
 	}
 	switch name {
@@ -97,7 +100,7 @@ func readShelf(ctx *maa.Context, img image.Image, name string) (shelfSample, maa
 		}
 	case "__SecretShopRetrySlide", "__SecretShopLastSlide":
 		bottom, e := ctx.RunRecognition("__SecretShopBottomLayout", img)
-		if e != nil || bottom == nil || (bottom.Hit && overlap(ctx, img, first[1])) || (!overlap(ctx, img, s.coins[1][1]) && !overlap(ctx, img, s.coins[2][1])) {
+		if e != nil || bottom == nil || (bottom.Hit && overlap(ctx, img, first[1])) || (!overlap(ctx, img, s.Coins[1][1]) && !overlap(ctx, img, s.Coins[2][1])) {
 			return s, empty, false
 		}
 	default:
@@ -106,8 +109,37 @@ func readShelf(ctx *maa.Context, img image.Image, name string) (shelfSample, maa
 	return s, first, true
 }
 
+// 首滑与两次补滑共用三次额度。日切重入仍读原次数，仅已验证到底后由 Pipeline 清除。
+func canSlide(ctx interface{ GetHitCount(string) (uint64, error) }) bool {
+	var total uint64
+	for _, name := range []string{"__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide"} {
+		hits, err := ctx.GetHitCount(name)
+		if err != nil || hits >= 3-total {
+			return false
+		}
+		total += hits
+	}
+	return true
+}
+
 func (s *shopScroll) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	if ctx == nil || arg == nil || s.remember != (arg.CurrentTaskName == "__SecretShopSlide") {
+		return nil, false
+	}
+	// 两个回顶手势只在原四行没有滚动时补滑。轮询只读当前帧，不另取截图或更新基准。
+	if name, retry := strings.CutSuffix(arg.CurrentTaskName, "Retry"); retry && (name == "__SecretShopAlign" || name == "__SecretShopShowRed") {
+		raw, err := ctx.GetNodeJSON(name)
+		var original struct{ Attach struct{ Shelf shelfSample } }
+		if err != nil || json.Unmarshal([]byte(raw), &original) != nil {
+			return nil, false
+		}
+		sample, box, ok := readShelf(ctx, arg.Img, name)
+		if !ok || !sameShelf(original.Attach.Shelf, sample) {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: box}, true
+	}
+	if strings.HasSuffix(arg.CurrentTaskName, "Slide") && !canSlide(ctx) {
 		return nil, false
 	}
 	prior, err := ctx.GetNodeJSON("__SecretShopRows")
@@ -124,6 +156,11 @@ func (s *shopScroll) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 	task := ctx.GetTasker()
 	if err != nil || current != prior || task == nil || task.Stopping() {
 		return nil, false
+	}
+	if arg.CurrentTaskName == "__SecretShopAlign" || arg.CurrentTaskName == "__SecretShopShowRed" {
+		if err := ctx.OverridePipeline(map[string]any{arg.CurrentTaskName: map[string]any{"attach": map[string]any{"shelf": sample}}}); err != nil {
+			return nil, false
+		}
 	}
 	if s.remember {
 		if len(sample.rows) == 0 {
@@ -144,18 +181,6 @@ func (*sameBottom) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cu
 	if ctx == nil || arg == nil || arg.Img == nil {
 		return nil, false
 	}
-	node, err := ctx.GetNode("__SecretShopOpenRefresh")
-	if err != nil || node == nil || node.Action == nil {
-		return nil, false
-	}
-	p, ok := node.Action.Param.(*maa.ClickParam)
-	if !ok || p == nil || p.TargetOffset != (maa.Rect{}) {
-		return nil, false
-	}
-	target, err := p.Target.AsRect()
-	if err != nil || target != (maa.Rect{232, 650, 67, 19}) {
-		return nil, false
-	}
 	label, err := ctx.RunRecognition("__SecretShopUpdateText", arg.Img)
 	if err != nil || label == nil || !label.Hit {
 		return nil, false
@@ -170,4 +195,37 @@ func (*sameBottom) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cu
 		return nil, false
 	}
 	return &maa.CustomRecognitionResult{Box: b}, true
+}
+
+type offerRow struct{}
+
+// 取同行价签、图标和可购标记推导出的按钮框。两屏重叠两行，按实际货架行号绑定原商品。
+func (*offerRow) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	if ctx == nil || arg == nil || arg.Img == nil {
+		return nil, false
+	}
+	for i, page := range []string{"__SecretShopTop", "__SecretShopBottomLayout"} {
+		d, err := ctx.RunRecognition(page, arg.Img)
+		if err != nil || d == nil {
+			return nil, false
+		}
+		if !d.Hit {
+			continue
+		}
+		row, ok := shelfRow(d.Box, arg.Roi, i*2)
+		if !ok {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: arg.Roi, Detail: fmt.Sprintf(`{"InputIdentity":"row-%d"}`, row)}, true
+	}
+	return nil, false
+}
+
+func shelfRow(first, button maa.Rect, offset int) (int, bool) {
+	const spacing = 145
+	y := button[1] - first[1]
+	if y < 0 || y >= 4*spacing || button[3] <= 0 || y%spacing+button[3] > spacing {
+		return 0, false
+	}
+	return offset + y/spacing, true
 }

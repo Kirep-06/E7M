@@ -25,13 +25,22 @@ func (*startupWait) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		return false
 	}
 	deadline := time.Now().Add(time.Duration(*stage.Timeout) * time.Millisecond)
-	task := ctx.GetTasker()
-	local := ctx.Clone()
-	if task == nil || local == nil {
-		return false
+	if entry == "OpenGamePatchRound" {
+		raw, err := ctx.GetAnchor("__E7MPatchDeadline")
+		if err != nil {
+			return false
+		}
+		original, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			return false
+		}
+		if original.Before(deadline) {
+			deadline = original
+		}
 	}
-	// 加载页的中断正文位于另一行，按钮和倒计时与版本检查相同。只扩展本次等待。
-	if local.OverridePipeline(map[string]any{"__ScenePrivateVersion": map[string]any{"any_of": []string{"__ScenePrivateVersionMessage", "OpenGameStartupInterrupted"}}}) != nil {
+	task := ctx.GetTasker()
+	local := startupContext(ctx)
+	if task == nil || local == nil {
 		return false
 	}
 	round, err := local.GetNode(entry)
@@ -80,4 +89,16 @@ func (*startupWait) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	}
 	result, err := ctx.RunTask("OpenGameRecheck")
 	return err == nil && result != nil && result.Status.Success() && !task.Stopping()
+}
+
+func startupContext(ctx *maa.Context) *maa.Context {
+	local := ctx.Clone()
+	if local == nil {
+		return nil
+	}
+	// 加载页的中断正文位于另一行，按钮和倒计时与版本检查相同。只扩展本次等待。
+	if local.OverridePipeline(map[string]any{"__ScenePrivateVersion": map[string]any{"any_of": []string{"__ScenePrivateVersionMessage", "OpenGameStartupInterrupted"}}}) != nil {
+		return nil
+	}
+	return local
 }

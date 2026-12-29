@@ -294,7 +294,7 @@
         "box_index": 1
     },
     "SceneAdvanceKromcruz": {
-        "desc": "主线战后首次展示。对白遮住确认按钮时只点一次底部箭头。",
+        "desc": "主线战后首次展示。对白遮住确认按钮时按原对白复核底部箭头。",
         "max_hit": 1,
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
@@ -303,11 +303,15 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            640,
-            694
-        ],
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "SceneAdvanceKromcruz",
+            "retry_node": "SceneAdvanceKromcruz",
+            "input_after": []
+        },
         "post_delay": 0,
         "rate_limit": 0
     },
@@ -359,8 +363,18 @@
             "position_risk": "irreversible"
         },
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "SceneConfirmKromcruz",
+            "retry_node": "SceneConfirmKromcruz",
+            "input_after": [],
+            "action_param": {
+                "target_method": "Center"
+            }
+        },
         "post_delay": 0,
         "rate_limit": 0
     },

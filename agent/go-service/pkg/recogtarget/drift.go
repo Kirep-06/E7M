@@ -16,21 +16,43 @@ const (
 // WithinDrift 仅比较同一段独立观察从首帧到临发帧的所有实际目标框。
 // 调用方另核业务身份、可操作性和稳定性，成功后只能使用最后一帧的原框。
 func WithinDrift(risk Risk, boxes ...maa.Rect) bool {
-	if len(boxes) < 2 || !validBox(risk, boxes[0]) {
-		return false
+	r := CheckPosition(risk, boxes...)
+	return r.Reason == "" || r.Reason == "moving"
+}
+
+// Position 描述同一业务目标的几何证据，空原因表示通过。DX、DY 为全段极差。
+type Position struct {
+	Reason string
+	DX, DY int
+}
+
+// CheckPosition 不决定对象身份、是否重新观察或是否可以输入。
+func CheckPosition(risk Risk, boxes ...maa.Rect) Position {
+	if len(boxes) < 2 {
+		return Position{Reason: "invalid_box"}
 	}
 	first := boxes[0]
-	w, h := first[2], first[3]
 	minX, maxX, minY, maxY := first[0], first[0], first[1], first[1]
-	for _, b := range boxes {
-		x, y := b[0], b[1]
-		if b[2] != w || b[3] != h || x < 0 || y < 0 || x > 1280-w || y > 720-h {
-			return false
+	sizeChanged, moving := false, false
+	for i, b := range boxes {
+		if !validBox(risk, b) {
+			return Position{Reason: "invalid_box"}
 		}
-		minX, maxX = min(minX, x), max(maxX, x)
-		minY, maxY = min(minY, y), max(maxY, y)
+		sizeChanged = sizeChanged || b[2] != first[2] || b[3] != first[3]
+		minX, maxX = min(minX, b[0]), max(maxX, b[0])
+		minY, maxY = min(minY, b[1]), max(maxY, b[1])
+		moving = moving || Moving(boxes[:i+1])
 	}
-	return maxX-minX <= int(risk) && maxY-minY <= int(risk)
+	r := Position{DX: maxX - minX, DY: maxY - minY}
+	switch {
+	case sizeChanged:
+		r.Reason = "size_changed"
+	case r.DX > int(risk) || r.DY > int(risk):
+		r.Reason = "drift"
+	case moving:
+		r.Reason = "moving"
+	}
+	return r
 }
 
 func validBox(risk Risk, first maa.Rect) bool {

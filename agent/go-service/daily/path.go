@@ -1,6 +1,7 @@
 package daily
 
 import (
+	"encoding/json"
 	"image"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -14,6 +15,17 @@ func SwipeMatches(ctx *maa.Context, name string, from, to image.Point) bool {
 		return false
 	}
 	p, ok := n.Action.Param.(*maa.SwipeParam)
+	if custom, wrapped := n.Action.Param.(*maa.CustomActionParam); wrapped && custom != nil && custom.CustomAction == "RepeatUntilFoundAction" {
+		raw, err := json.Marshal(custom.CustomActionParam)
+		var action struct {
+			Action string          `json:"action"`
+			Param  *maa.SwipeParam `json:"action_param"`
+		}
+		if err != nil || json.Unmarshal(raw, &action) != nil || action.Action != "Swipe" {
+			return false
+		}
+		p, ok = action.Param, true
+	}
 	if !ok || p == nil || len(p.End) != 1 || p.BeginOffset != (maa.Rect{}) || len(p.EndOffset) > 1 || len(p.EndOffset) == 1 && p.EndOffset[0] != (maa.Rect{}) {
 		return false
 	}

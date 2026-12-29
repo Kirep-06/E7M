@@ -4,7 +4,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -41,6 +50,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSelectedRank",
             "__ExplorePickRank"
         ]
     },
@@ -49,7 +59,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "selection",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_wait_freezes": {
             "time": 500,
             "target": [
@@ -77,7 +96,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -95,7 +123,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -117,7 +154,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "normal",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -135,6 +181,10 @@
             "__ExploreChooseEvent",
             "__ExploreNarration",
             "__ExploreMap"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreLeaveRest": {
@@ -142,7 +192,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -159,7 +218,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "normal",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -177,7 +245,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "normal",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -191,8 +268,11 @@
             "__ExploreReadLoot",
             "__ExploreLeaveSupply",
             "__ExploreMap",
-            "__ExploreSupplyLoot",
             "[JumpBack]__ExploreObserveLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreSupplyPopup": {
@@ -200,7 +280,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "normal",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -215,6 +304,10 @@
             "__ExploreLeaveSupply",
             "__ExploreMap",
             "[JumpBack]__ExploreObserveLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreReadLoot": {
@@ -242,6 +335,7 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSelectedLoot",
             "__ExplorePickLoot"
         ]
     },
@@ -250,7 +344,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "normal",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -261,6 +364,10 @@
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreConfirmSupply",
             "__ExploreMap"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreConfirmSupply": {
@@ -268,7 +375,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -285,7 +401,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "selection",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -302,7 +427,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -328,7 +462,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "normal",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_wait_freezes": {
             "time": 500,
             "target": [
@@ -359,6 +502,10 @@
             "__ExploreMap",
             "__ExploreCloseLoot",
             "[JumpBack]__ExploreObserveLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreCloseLevel": {
@@ -366,7 +513,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "normal",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -394,6 +550,10 @@
             "__ExploreBeginBattle",
             "__ExploreMap",
             "[JumpBack]__ExploreObserveLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreBattleLoot": {
@@ -401,7 +561,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -411,6 +580,10 @@
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreReadLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreBattleRank": {
@@ -418,7 +591,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -428,6 +610,10 @@
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreReadRank"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreContinueBattle": {
@@ -435,7 +621,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -453,6 +648,10 @@
             "__ExploreNarration",
             "__ExploreMap",
             "[JumpBack]__ExploreObserveLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreSkipTicket": {
@@ -460,7 +659,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -474,6 +682,10 @@
             "__ExploreNarration",
             "__ExploreChooseEvent",
             "__ExploreMap"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreDiscard": {
@@ -481,7 +693,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -494,6 +715,10 @@
             "__ExploreNarration",
             "__ExploreChooseEvent",
             "__ExploreMap"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreEventRank": {
@@ -501,7 +726,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -511,6 +745,10 @@
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreReadRank"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreAfterRank": {
@@ -518,7 +756,16 @@
         "custom_recognition": "ExploreTarget",
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "ExploreVerify",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -531,6 +778,10 @@
             "__ExploreNarration",
             "__ExploreChooseEvent",
             "__ExploreMap"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
         ]
     },
     "__ExploreResumeLoot": {
@@ -551,5 +802,50 @@
         "custom_action": "ExploreVerify",
         "post_delay": 0,
         "rate_limit": 500
+    },
+    "__ExploreSelectedLoot": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreTakeLoot"
+        ]
+    },
+    "__ExploreSelectedRank": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_wait_freezes": {
+            "time": 500,
+            "target": [
+                350,
+                80,
+                295,
+                500
+            ],
+            "rate_limit": 500,
+            "timeout": 6000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExplorePromote"
+        ]
     }
 }

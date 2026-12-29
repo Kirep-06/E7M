@@ -3,6 +3,7 @@ package forge
 import (
 	"image"
 	"image/color"
+	"strings"
 	"time"
 
 	"e7m/agent/go-service/pkg/recogtarget"
@@ -245,7 +246,14 @@ func retainObservation(name string) bool {
 }
 
 func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
-	if ctx == nil || a == nil || !recogtarget.RoundAvailable(a.TaskID) {
+	if ctx == nil || a == nil || a.Img == nil {
+		return nil, false
+	}
+	name, retry := strings.CutPrefix(a.CurrentTaskName, "__ForgeRetry")
+	if retry {
+		return retryInput(ctx, a, "__Forge"+name)
+	}
+	if !recogtarget.RoundAvailable(a.TaskID) {
 		return nil, false
 	}
 	op, ok := actions[a.CurrentTaskName]
@@ -330,6 +338,45 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 		return nil, false
 	}
 	return &maa.CustomRecognitionResult{Box: last.target}, true
+}
+
+// retryInput 仅检查当前截图，同一笔的库存、技能与战果沿用首击保存的依据。
+// 不能重新调用 save、submitSale 或把一次补点当成新一次 FEVER。
+func retryInput(ctx *maa.Context, a *maa.CustomRecognitionArg, name string) (*maa.CustomRecognitionResult, bool) {
+	source := name + "Source"
+	d, err := ctx.RunRecognition(source, a.Img)
+	if err != nil || d == nil || !d.Hit || d.Name != source {
+		return nil, false
+	}
+	state, ok := loadMemory(ctx)
+	if !ok {
+		return nil, false
+	}
+	box := d.Box
+	switch name {
+	case "__ForgeSell":
+		text, known := readFrame(ctx, a.Img, "ForgeBoxCount")
+		stock, capacity := fraction(text)
+		ok = known && capacity > 0 && stock == state.SaleStock && capacity == state.SaleCapacity && sellEnabled(a.Img)
+	case "__ForgeUpgrade":
+		cards := inspect(a.Img)
+		ok = cards.Target > 0 && cards.PriceHeight > 0 && cards.sameCards(state.Stable) && cards.priceBox() == box
+		box = maa.Rect{box[0], box[1] + box[3]/2 - 8, 50, 16}
+	case "__ForgeFever":
+		flame, known := readFrame(ctx, a.Img, "ForgeFlame")
+		full, read := readFrame(ctx, a.Img, "ForgeFull")
+		ok = known && read && flame == "" && full == ""
+	case "__ForgeWin", "__ForgeStartBattle":
+		box, ok = buttonLabel(a.Img, box)
+	case "__ForgeLoss":
+		box, ok = returnArrow(a.Img)
+	default:
+		return nil, false
+	}
+	if !ok {
+		return nil, false
+	}
+	return &maa.CustomRecognitionResult{Box: box}, true
 }
 
 // 保留原结算页的 300ms 区域等稳，末拍必须位于等稳之后。

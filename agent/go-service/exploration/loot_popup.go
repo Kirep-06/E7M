@@ -9,7 +9,7 @@ import (
 )
 
 // Item and hero cards share the same close control. Hero portraits animate,
-// so use the lower name and stars for initial verification only.
+// so use the lower name and stars for identity verification.
 type lootCard struct {
 	Art, Name, Text sample
 }
@@ -21,13 +21,13 @@ func (a lootCard) same(b lootCard) bool {
 }
 
 type lootClose struct {
-	Card              lootCard
-	Previous          []lootCard
-	Attempts          int
-	RetryAt, Deadline int64
-	Round             int
-	OnlyResult        bool
-	FinalNetwork      bool
+	Card                 lootCard
+	Previous             []lootCard
+	Requested, Delivered bool
+	Deadline             int64
+	Round                int
+	OnlyResult           bool
+	FinalNetwork         bool
 }
 
 // Different text alone can be animation. Require distinct names and, for
@@ -46,7 +46,7 @@ func (a lootCard) distinct(b lootCard) bool {
 }
 
 func (c lootClose) nextCard(card lootCard) bool {
-	return !c.OnlyResult && c.Attempts > 0 && c.RetryAt > 0 && len(c.Previous) < 2 &&
+	return !c.OnlyResult && c.Requested && c.Delivered && len(c.Previous) < 2 &&
 		card.distinct(c.Card) && !slices.ContainsFunc(c.Previous, func(old lootCard) bool { return !old.distinct(card) })
 }
 
@@ -62,43 +62,29 @@ func (c lootClose) expired(now int64) bool {
 	return c.Round > 0 && now >= c.Deadline
 }
 
+// Only a new card can enter the outer graph. The same card (including a
+// hero) can only be retried by Repeat against the original request.
 func (c lootClose) allows(card lootCard, now int64) bool {
-	if c.OnlyResult {
-		return false
-	}
-	if c.Attempts == 0 {
-		return card.same(card)
-	}
-	return c.Attempts < 3 && !c.expired(now) && c.RetryAt > 0 && now >= c.RetryAt &&
-		len(c.Card.Text) != 0 && c.Card.same(card)
+	return !c.OnlyResult && !c.Requested && !c.expired(now) && card.same(card)
 }
 
-// Re-entering a list is not a delivery. Keep the original card and budget.
 func (c *lootClose) issue(card lootCard, now int64) bool {
 	if !c.allows(card, now) {
 		return false
 	}
-	if c.Attempts == 0 {
-		c.Card = card
-	}
-	c.Attempts++
-	c.RetryAt = 0
+	c.Card, c.Requested = card, true
 	return true
 }
 
 func (c *lootClose) receipt(now int64, delivered bool) {
-	c.Round, c.Deadline = 1, now+30_000
-	// A controller error consumes an attempt but cannot authorize another.
-	if delivered {
-		c.RetryAt = now + 3_000
-	}
+	c.Round, c.Deadline, c.Delivered = 1, now+30_000, delivered
 }
 
 // Only the observation action can advance a round. The framework's list
 // timeout restarts on JumpBack, but this deadline survives those returns.
 func (c *lootClose) advance(now int64, resultOnly bool) bool {
 	if resultOnly && !c.OnlyResult {
-		c.OnlyResult, c.RetryAt, c.Round = true, 0, 1
+		c.OnlyResult, c.Round = true, 1
 	} else if !resultOnly && c.expired(now) && c.Round < 3 {
 		c.Round++
 	} else {
@@ -146,7 +132,7 @@ func observeLoot(ctx *maa.Context, task *maa.Tasker, cfg settings, s journal, ca
 	if !cancelled && !c.expired(time.Now().UnixMilli()) {
 		// Before the first click the original parent can have a 30s timeout.
 		// Poll only after its own legal successors missed, with no deadline reset.
-		return c.OnlyResult && c.Attempts == 0 && waitLoot(500*time.Millisecond, task.Stopping)
+		return c.OnlyResult && !c.Requested && waitLoot(500*time.Millisecond, task.Stopping)
 	}
 	only := cancelled
 	if !only && c.Round == 3 {
@@ -166,7 +152,7 @@ func observeLoot(ctx *maa.Context, task *maa.Tasker, cfg settings, s journal, ca
 		}
 		only = f.lateLootResult(cfg, s)
 		if !only {
-			log.Warn().Int("attempts", c.Attempts).Msg("奖励关窗末次复核未见合法后继")
+			log.Warn().Msg("奖励关窗末次复核未见合法后继")
 			return false
 		}
 	}
@@ -176,7 +162,7 @@ func observeLoot(ctx *maa.Context, task *maa.Tasker, cfg settings, s journal, ca
 	if task.Stopping() || !c.advance(time.Now().UnixMilli(), only) {
 		return false
 	}
-	log.Info().Int("attempts", c.Attempts).Int("round", c.Round).Bool("onlyResult", only).Int64("deadline", c.Deadline).Msg("次元探查观察奖励后继")
+	log.Info().Int("round", c.Round).Bool("onlyResult", only).Int64("deadline", c.Deadline).Msg("次元探查观察奖励后继")
 	return save(ctx, s)
 }
 
@@ -222,13 +208,13 @@ func (f *frame) lootPopup(c lootClose) evidence {
 		return evidence{Kind: "unready"}
 	}
 	card := f.visibleCard()
-	if c.Attempts > 0 {
+	if c.Requested {
 		if f.has("LootChoice") || f.has("Tray") || f.has("TicketButton") || f.has("EventContinue") {
 			return evidence{Kind: "unready"}
 		}
 		// E16E5A3C 3014: the close control and HUD remain on the same layer,
 		// while both borders and both possible title rows have disappeared.
-		if c.RetryAt > 0 && !f.lit(box{490, 232, 9, 12}, 90, 1) && !f.lit(box{781, 232, 9, 12}, 90, 1) &&
+		if c.Delivered && !f.lit(box{490, 232, 9, 12}, 90, 1) && !f.lit(box{781, 232, 9, 12}, 90, 1) &&
 			!f.lit(box{524, 281, 232, 58}, 120, 1) && !f.lit(box{538, 498, 204, 44}, 120, 1) &&
 			f.lit(box{0, 0, 400, 75}, 80, 10) && f.lit(box{621, 684, 72, 22}, 85, 20) {
 			return evidence{Kind: "cardGap"}

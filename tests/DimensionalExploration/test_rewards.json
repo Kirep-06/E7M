@@ -7,6 +7,24 @@
     },
     "cases": [
         {
+            "image": "EventRankStable.png",
+            "hits": [
+                "__ExploreEventRankFrame",
+                "__ExploreRankCard",
+                "__ExploreEventContinue",
+                "__ExploreEventRankMark"
+            ]
+        },
+        {
+            "image": "EventRankSettling.png",
+            "hits": [
+                "__ExploreEventRankFrame",
+                "__ExploreRankCard",
+                "__ExploreEventContinue",
+                "__ExploreEventRankMark"
+            ]
+        },
+        {
             "image": "RankOpening.png",
             "hits": [
                 "__ExploreCloseCard"
@@ -23,6 +41,7 @@
         {
             "image": "AllTicket.png",
             "hits": [
+                "__ExploreEventRankFrame",
                 "__ExploreTicketClassAll",
                 "__ExploreTicketIcon",
                 "__ExploreTicketButton",
@@ -33,6 +52,7 @@
         {
             "image": "ThiefTicket.png",
             "hits": [
+                "__ExploreEventRankFrame",
                 "__ExploreTicketClassThief",
                 "__ExploreTicketIcon",
                 "__ExploreTicketButton",
@@ -53,6 +73,7 @@
         {
             "image": "Explore03066.png",
             "hits": [
+                "__ExploreEventRankFrame",
                 "__ExploreTicketClassKnight",
                 "__ExploreTicketIcon",
                 "__ExploreTicketButton"
