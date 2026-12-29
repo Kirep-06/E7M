@@ -767,6 +767,14 @@
                 57
             ],
             "node": "__ScenePrivateEnterNormal"
+        },
+        "gearDelay": {
+            "image": "Gear.png",
+            "holdSeconds": 2
+        },
+        "skyDelay": {
+            "image": "Stone.png",
+            "holdSeconds": 2
         }
     },
     "cases": [
@@ -2151,6 +2159,109 @@
             "result": "failure",
             "failureNode": "__ArenaNpcPick",
             "failedAction": "__ArenaNpcPick"
+        },
+        {
+            "name": "arena-pvp-friend-resume",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaGoldLimit": 0
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "gear",
+                "gearDelay",
+                "friend",
+                "friendDelay",
+                "pvpFight",
+                "gear",
+                "win",
+                "disconnect",
+                "restart",
+                "lobby",
+                "hub",
+                "refresh",
+                "cancelGold",
+                "lossBack",
+                "hubBack",
+                "home"
+            ]
+        },
+        {
+            "name": "arena-npc-sky-resume",
+            "entry": "ArenaNpcStart",
+            "options": {
+                "ArenaSkyLimit": 1,
+                "ArenaFlags": [
+                    "Skystone"
+                ]
+            },
+            "steps": [
+                "npc",
+                "challenge",
+                "fight",
+                "missing",
+                "confirmDelay",
+                "gear",
+                "gearDelay",
+                "selectSky",
+                "sky",
+                "skyDelay",
+                "fight",
+                "missing",
+                "gear",
+                "win",
+                "zero",
+                "noFlags",
+                "cancelSky",
+                "npcBack",
+                "hubBack",
+                "home"
+            ]
+        },
+        {
+            "name": "arena-pvp-sky-resume",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaSkyLimit": 1,
+                "ArenaFlags": [
+                    "Skystone"
+                ]
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "retryPvpFight",
+                "selectSky",
+                "sky",
+                "skyDelay",
+                "pvpFight",
+                "pvpFightStill"
+            ],
+            "result": "failure",
+            "failureNode": "__ArenaPvpStart",
+            "failedAction": "__ArenaPvpStart"
+        },
+        {
+            "name": "arena-npc-friend-resume",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "npc",
+                "challenge",
+                "fight",
+                "missing",
+                "retryMissing",
+                "friend",
+                "friendDelay",
+                "fight",
+                "missing",
+                "missingStill"
+            ],
+            "result": "failure",
+            "failureNode": "__ArenaMissingHeroConfirm",
+            "failedAction": "__ArenaMissingHeroConfirm"
         }
     ]
 }
