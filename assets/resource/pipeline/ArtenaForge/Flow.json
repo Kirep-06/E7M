@@ -284,6 +284,8 @@
         ]
     },
     "__ForgeClaim": {
+        "desc": "暂不处理委托，避免连续领任务打断库存出售、升级和挑战。",
+        "enabled": false,
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,

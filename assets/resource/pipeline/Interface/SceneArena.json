@@ -21,6 +21,8 @@
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateArenaRankClose",
+            "[JumpBack]__ScenePrivateArenaHallClose",
+            "SceneArenaWeekly",
             "__ScenePrivateArenaListReached",
             "__ScenePrivateEnterNormal",
             "__ScenePrivateArenaOpen",
@@ -74,5 +76,60 @@
             "__ScenePrivateRetry",
             "__ScenePrivateNetworkClearReached"
         ]
+    },
+    "SceneArenaWeekly": {
+        "enabled": false,
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateArenaWeeklyTitle"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ScenePrivateArenaWeeklyClaim",
+            "__ScenePrivateArenaWeeklySelect",
+            "[JumpBack]__ScenePrivateArenaRankClose",
+            "[JumpBack]__ScenePrivateArenaHallClose",
+            "__ScenePrivateArenaListReached"
+        ]
+    },
+    "SceneArenaWeeklyIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            515,
+            347,
+            84,
+            77
+        ],
+        "template": "Arena/WeeklySky.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneArenaWeeklyFrame": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            472,
+            312,
+            62,
+            45
+        ],
+        "template": "Arena/WeeklyFrame.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }
