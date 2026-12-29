@@ -13,7 +13,7 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-const usage = "Usage: go-service <identifier>"
+const usage = "Usage: go-service <identifier> (CI sample)"
 
 func main() {
 	if _, ok := os.LookupEnv("GOTRACEBACK"); !ok {

@@ -1,21 +1,4 @@
 {
-    "ArenaPvpStart": {
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "SubTask",
-        "custom_action_param": {
-            "sub": [
-                "ScenePrepareHomeStart"
-            ]
-        },
-        "post_delay": 0,
-        "next": [
-            "ArenaPvp"
-        ],
-        "focus": {
-            "Node.Action.Starting": "$task.ArenaPvp.start"
-        }
-    },
     "ArenaNpcStart": {
         "pre_delay": 0,
         "action": "Custom",
@@ -31,6 +14,23 @@
         ],
         "focus": {
             "Node.Action.Starting": "$task.ArenaNpc.start"
+        }
+    },
+    "ArenaPvpStart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "ScenePrepareHomeStart"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "ArenaPvp"
+        ],
+        "focus": {
+            "Node.Action.Starting": "$task.ArenaPvp.start"
         }
     },
     "ArenaNpc": {
