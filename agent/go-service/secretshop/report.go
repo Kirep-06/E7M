@@ -50,10 +50,7 @@ func (r *report) invalidateBalances() {
 func (r *report) Recovery(name string) {
 	switch name {
 	case "SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait":
-		// 同一笔刷新沿用开窗时核实的单价，等 Fresh 回执再记账。旧余额仍作废。
-		if r.pending != "__SecretShopOpenRefresh" && r.pending != "__SecretShopConfirmRefresh" {
-			r.price = 0
-		}
+		// 网络等待不改变同一笔购买或刷新的标价。旧余额作废，仍须等售罄或刷新回执。
 		r.invalidateBalances()
 	case "__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError":
 		r.invalidate()

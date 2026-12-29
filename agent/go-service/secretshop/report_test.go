@@ -50,6 +50,28 @@ func TestShopPayments(t *testing.T) {
 	}
 }
 
+func TestShopPaymentAfterNetworkWait(t *testing.T) {
+	for _, p := range products {
+		for _, wait := range []string{"SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait"} {
+			var r report
+			r.gold.observe(amount{3104674, true})
+			r.price = p.price
+			action(&r, p.buy)
+			r.Recovery(wait)
+			action(&r, p.pay)
+			action(&r, wait)
+			if r.gold.before.known || r.gold.balance.known || r.gold.spent != 0 {
+				t.Fatalf("%s %s: stale balance or early charge", p.buy, wait)
+			}
+			action(&r, "__SecretShopPurchased")
+			action(&r, "__SecretShopPurchased")
+			if r.gold.spent != p.price || r.price != 0 || r.gold.canRead() {
+				t.Errorf("%s %s: gold = %+v, want %d once", p.buy, wait, r.gold, p.price)
+			}
+		}
+	}
+}
+
 func TestLostTarget(t *testing.T) {
 	for _, name := range []string{"__ScenePrivateLoginContinue", "__ScenePrivateDateClose", "__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError"} {
 		var r report
