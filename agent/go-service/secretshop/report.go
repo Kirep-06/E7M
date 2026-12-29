@@ -36,6 +36,10 @@ var _ userlog.Reporter = (*report)(nil)
 
 func (r *report) invalidate() {
 	r.price = 0
+	r.invalidateBalances()
+}
+
+func (r *report) invalidateBalances() {
 	r.freshSky = amount{}
 	r.gold.invalidate()
 	r.sky.invalidate()
@@ -45,8 +49,13 @@ func (r *report) invalidate() {
 // the nested return-home task. A network wait can still resume the same row.
 func (r *report) Recovery(name string) {
 	switch name {
-	case "SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait",
-		"__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError":
+	case "SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait":
+		// 同一笔刷新沿用开窗时核实的单价，等 Fresh 回执再记账。旧余额仍作废。
+		if r.pending != "__SecretShopOpenRefresh" && r.pending != "__SecretShopConfirmRefresh" {
+			r.price = 0
+		}
+		r.invalidateBalances()
+	case "__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError":
 		r.invalidate()
 	case "SceneLoginRequired", "__ScenePrivateLoginNetworkForeground", "__ScenePrivateDisconnectClose",
 		"SceneRecoverDateChange", "SceneWaitDateHome", "SceneCloseForRestart", "__ScenePrivateDateClose", "__ScenePrivateLoginContinue":

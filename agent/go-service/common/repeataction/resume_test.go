@@ -28,7 +28,8 @@ func TestRetryReentry(t *testing.T) {
 			t.Fatal("missing deadline")
 		}
 		deadline := time.Now().Add(time.Second)
-		u.Pending = &pendingRetry{Source: source, Until: deadline.UnixNano()}
+		blockedUntil := time.Now().Add(20 * time.Second)
+		u.Pending = &pendingRetry{Source: source, Until: deadline.UnixNano(), BlockedUntil: blockedUntil.UnixNano()}
 		if !u.save(r) {
 			t.Fatal("handoff")
 		}
@@ -36,7 +37,7 @@ func TestRetryReentry(t *testing.T) {
 		r.hits["Shop"]++
 		time.Sleep(300 * time.Millisecond)
 		u = p.usage(r, "Home", 3, true)
-		if u.Sent[""] != 1 || !u.remaining(source, time.Second).Equal(deadline) {
+		if u.Sent[""] != 1 || !u.remaining(source, time.Second).Equal(deadline) || u.Pending.BlockedUntil != blockedUntil.UnixNano() {
 			t.Fatal("reentry restored initial budget")
 		}
 		if !u.remaining(label("Home", "Replacement"), time.Second).IsZero() || !u.remaining(source, 500*time.Millisecond).IsZero() {
@@ -81,7 +82,7 @@ func TestResumeObservation(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				reads, stable := 0, 0
 				end := time.Now().Add(tc.remaining)
-				got := resumeObservation(end, func() bool { return false }, func() observation {
+				got := resumeObservation(end, 3*time.Second, func() bool { return false }, func() observation {
 					f := tc.frames[reads]
 					reads++
 					if f == unsatisfied {
@@ -118,7 +119,7 @@ func TestResumeLastFrame(t *testing.T) {
 				stop := false
 				next := 0
 				end := time.Now().Add(1200 * time.Millisecond)
-				got := resumeObservation(end, func() bool { return stop }, func() observation {
+				got := resumeObservation(end, 3*time.Second, func() bool { return stop }, func() observation {
 					x := []int{300, 300, tc.movedX, tc.lastX}[next]
 					next++
 					stop = tc.stop && next == 4
@@ -135,6 +136,24 @@ func TestResumeLastFrame(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestResumeAfterNetwork(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		polls := 0
+		got := resumeObservation(start.Add(200*time.Millisecond), 3*time.Second, func() bool { return false }, func() observation {
+			polls++
+			if polls == 1 {
+				time.Sleep(5 * time.Second)
+				return interrupted
+			}
+			return unsatisfied
+		}, func() bool { return polls >= 3 })
+		if got != unsatisfied || polls != 7 || time.Since(start) != 8*time.Second {
+			t.Fatalf("state=%v polls=%d elapsed=%s", got, polls, time.Since(start))
+		}
+	})
 }
 
 func TestResumeThirdAttempt(t *testing.T) {
@@ -155,7 +174,7 @@ func TestResumeThirdAttempt(t *testing.T) {
 		end := u.remaining(button, 3*time.Second)
 		stopping := func() bool { return false }
 		observe := func() observation { return unsatisfied }
-		if resumeObservation(end, stopping, observe, func() bool { return true }) != unsatisfied || !time.Now().Equal(end) {
+		if resumeObservation(end, 3*time.Second, stopping, observe, func() bool { return true }) != unsatisfied || !time.Now().Equal(end) {
 			t.Fatal("missed terminal sample")
 		}
 		u = p.usage(r, "Tap", 3, false)

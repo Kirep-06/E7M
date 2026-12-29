@@ -382,7 +382,9 @@ def run(suite, case, steps, images, directory):
                 target = case.get("stopDuring")
                 active = not target or (
                     bool(events.actions)
-                    and events.actions[-1][1] == target
+                    and (events.actions[-1][1] == target or (
+                        suite in daily.SUITES and any(name == target for _, name in events.actions)
+                    ))
                     and target not in events.nodes
                     and target not in events.failures
                 )

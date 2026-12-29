@@ -160,6 +160,27 @@
             "image": "Diamond.png",
             "hold": 4
         },
+        "countdown": {
+            "image": "Countdown.png",
+            "hold": 2
+        },
+        "disconnect": {
+            "image": "ReturnTitle.png",
+            "click": [
+                599,
+                431,
+                83,
+                25
+            ],
+            "actions": ["__ScenePrivateDisconnectClose"]
+        },
+        "blackStop": {
+            "image": "Black.png",
+            "stopAfter": 4
+        },
+        "black": {
+            "image": "Black.png"
+        },
         "oldList": {
             "image": "MailboxUnavailable.png",
             "stopAfter": 6
@@ -243,6 +264,71 @@
                 "empty",
                 "home"
             ]
+        },
+        {
+            "name": "mailbox-navigation-retry",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "offline",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateMailboxReached"
+            ]
+        },
+        {
+            "name": "mailbox-navigation-disconnect",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "offline",
+                "disconnect",
+                "lost"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateDisconnectClose"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "mailbox-navigation-countdown",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "countdown",
+                "disconnect",
+                "lost"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateDisconnectClose"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "mailbox-navigation-stop",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "blackStop"
+            ],
+            "stopDuring": "__ScenePrivateOpenMailbox",
+            "result": "stop"
+        },
+        {
+            "name": "mailbox-navigation-timeout",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "black"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateOpenMailbox"
         },
         {
             "name": "mailbox-network",

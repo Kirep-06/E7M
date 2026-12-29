@@ -114,6 +114,12 @@ def check(suite, case, steps, events):
         if failures != [failed] or not expected or expected[-1][1] != failed or failed in completed:
             raise AssertionError(f"expected only the final {failed} to fail: {failures}")
         expected = expected[:-1]
+    # A navigation action remains active while its nested network retry has already completed.
+    running = case.get("stopDuring")
+    if running in watched:
+        if case.get("result") != "stop" or [n for _, n in expected].count(running) != 1 or running in completed:
+            raise AssertionError(f"expected one unfinished {running}: {completed}")
+        expected = [(i, n) for i, n in expected if n != running]
     if suite == "Mailbox":
         if completed != [name for _, name in expected]:
             raise AssertionError(f"incomplete or out-of-order mailbox actions: {completed}")

@@ -1,6 +1,19 @@
 {
     "imageRoot": ".",
     "steps": {
+        "openSkills": {
+            "image": "Forge/SkillsAfterNetwork.png",
+            "click": [
+                46,
+                439,
+                40,
+                40
+            ]
+        },
+        "skillsPanel": {
+            "image": "Forge/Skills.png",
+            "stopAfter": 2
+        },
         "full": {
             "image": "Forge/Full.png",
             "click": [
@@ -142,6 +155,31 @@
         }
     },
     "cases": [
+        {
+            "name": "forge-skills-network-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "openSkills",
+                "diamondBrief",
+                "openSkills",
+                "skillsPanel"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ForgeOpenSkills"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
         {
             "name": "forge-full",
             "maxCaptures": 15,
