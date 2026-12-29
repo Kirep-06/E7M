@@ -148,19 +148,20 @@ func TestSupplyAndMapRetryEvidence(t *testing.T) {
 		t.Fatal("controller failure authorized another opening")
 	}
 
-	r = request{Serial: 2, Step: "Map", Target: evidence{Box: box{898, 146, 89, 89}, Kind: "Shop", Refs: []box{{898, 146, 89, 89}, {921, 121, 20, 20}}, Signature: "Shop/Elite/"}}
-	p = r.retryTarget(r.Target)
-	if !s.accepts("Map", p) {
-		t.Fatal("stable map rejected")
+	route := func(arrowY, shopY int, kind string) evidence {
+		return routeEvidence(
+			[]box{{928, arrowY, 23, 23}, {928, 234, 23, 23}},
+			[]node{{kind, box{898, shopY, 89, 89}}, {"Elite", box{898, 257, 89, 89}}}, nil)
 	}
-	p.Signature = "Shop/Event/"
-	if s.accepts("Map", p) {
+	r = request{Serial: 2, Step: "Map", Target: route(124, 149, "Shop")}
+	if !s.accepts("Map", r.retryTarget(route(130, 149, "Shop"))) {
+		t.Fatal("floating arrow rejected a stable map")
+	}
+	if s.accepts("Map", r.retryTarget(route(130, 149, "Event"))) {
 		t.Fatal("changed reachable branches accepted")
 	}
-	p.Signature = r.Target.Signature
-	p.Refs = []box{{898, 146, 89, 89}, {921, 132, 20, 20}}
-	if s.accepts("Map", p) {
-		t.Fatal("changed arrow accepted")
+	if s.accepts("Map", r.retryTarget(route(130, 160, "Shop"))) {
+		t.Fatal("unselected icon outside map tolerance accepted")
 	}
 }
 
