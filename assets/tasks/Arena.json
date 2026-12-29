@@ -12,9 +12,13 @@
             "pipeline_override": {
                 "StuckRepairAction": {
                     "enabled": false
+                },
+                "SceneArenaWeekly": {
+                    "enabled": true
                 }
             },
             "option": [
+                "ArenaWeekly",
                 "ArenaFlags"
             ]
         },
@@ -30,9 +34,13 @@
             "pipeline_override": {
                 "StuckRepairAction": {
                     "enabled": false
+                },
+                "SceneArenaWeekly": {
+                    "enabled": true
                 }
             },
             "option": [
+                "ArenaWeekly",
                 "ArenaFlags",
                 "ArenaGoldLimit"
             ]
@@ -107,6 +115,59 @@
                     "max_hit": "{Count}"
                 }
             }
+        },
+        "ArenaWeekly": {
+            "type": "select",
+            "label": "$option.ArenaWeekly.label",
+            "cases": [
+                {
+                    "name": "Sky",
+                    "label": "$option.ArenaWeekly.Sky.label",
+                    "pipeline_override": {
+                        "SceneArenaWeeklyIcon": {
+                            "roi": [
+                                515,
+                                347,
+                                84,
+                                77
+                            ],
+                            "template": "Arena/WeeklySky.png"
+                        },
+                        "SceneArenaWeeklyFrame": {
+                            "roi": [
+                                472,
+                                312,
+                                62,
+                                45
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Medal",
+                    "label": "$option.ArenaWeekly.Medal.label",
+                    "pipeline_override": {
+                        "SceneArenaWeeklyIcon": {
+                            "roi": [
+                                678,
+                                347,
+                                84,
+                                77
+                            ],
+                            "template": "Arena/WeeklyMedal.png"
+                        },
+                        "SceneArenaWeeklyFrame": {
+                            "roi": [
+                                635,
+                                312,
+                                62,
+                                45
+                            ]
+                        }
+                    }
+                }
+            ],
+            "default_case": "Sky"
         }
     }
 }

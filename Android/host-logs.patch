@@ -1,0 +1,196 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/log/LogExportService.kt b/app/src/main/java/com/aliothmoon/maafw/log/LogExportService.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/log/LogExportService.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/log/LogExportService.kt
+@@ -103,19 +103,56 @@
+             appendDeviceInfo(out)
+             val skipped = mutableListOf<String>()
+             val ratio = CompressionRatio()
+-            fun append(file: File) {
++            fun append(file: File, maxBytes: Long = Long.MAX_VALUE) {
+                 // 正写着的 maafw.log 拷完会变长，原始大小取拷之前的
+                 val length = file.length()
+                 val before = counter.count
+-                if (appendLogFile(out, file, base, secrets, skipped) && isText(file)) {
+-                    ratio.record(length, counter.count - before)
+-                }
+-            }
+-            plan.required.forEach(::append)
++                val offset = (length - maxBytes).coerceAtLeast(0)
++                if (appendLogFile(out, file, base, secrets, skipped, offset) && isText(file)) {
++                    ratio.record(length - offset, counter.count - before)
++                }
++            }
++            val packed = HashSet<File>()
++            var firstShotBytes = 0L
++            if (limit == Long.MAX_VALUE) {
++                plan.required.forEach { append(it) }
++            } else {
++                // 先放最新失败现场，避免多个当前 maafw.log 挤掉对应的任务和 Agent 记录。
++                val shot = plan.errorShots.firstOrNull()
++                if (shot != null && shot.length() <= (limit - counter.count) / 2) {
++                    val before = counter.count
++                    append(shot)
++                    firstShotBytes = counter.count - before
++                    packed += shot
++                }
++                val runs = plan.optional.filter { it.parentFile?.name == "run" && it.extension == "jsonl" }
++                val nearest = shot?.let { image ->
++                    val time = image.lastModified()
++                    // 会话文件在任务结束时最后写入，选截图后最先结束的一轮。
++                    runs.lastOrNull { it.lastModified() >= time }
++                }
++                val priority = listOfNotNull(
++                    nearest, plan.optional.firstOrNull { it.name == "go-service.log" }, runs.firstOrNull(),
++                ).distinct()
++                // 每份必带日志先留一块上下文，优先完整保留出错任务和 Go 日志。
++                val minimum = BUFFER_SIZE.toLong()
++                val reserved = plan.required.sumOf { minOf(it.length(), minimum) }
++                priority.forEachIndexed { index, file ->
++                    val other = priority.drop(index + 1).sumOf { minOf(it.length(), minimum) }
++                    append(file, (limit - counter.count - reserved - other).coerceAtLeast(minimum))
++                    packed += file
++                }
++                // 再按实测剩余空间平分当前框架日志，较小的文件先写。
++                val logs = plan.required.sortedBy { it.length() }
++                logs.forEachIndexed { index, file ->
++                    val share = (limit - counter.count) / (logs.size - index)
++                    if (isText(file)) append(file, share.coerceAtLeast(minimum)) else append(file)
++                }
++            }
+             // 错图是失败现场，先拿剩下预算的一半；只靠轮流装的话，它得和 focus / manual 截图平分。另一半留给别的目录
+-            val errorShotLimit = counter.count + (limit - counter.count) / 2
+-            val packed = HashSet<File>()
++            val errorShotLimit = counter.count + (limit - counter.count - firstShotBytes) / 2
+             for (file in plan.errorShots) {
++                if (file in packed) continue
+                 if (counter.count + file.length() > errorShotLimit) break
+                 append(file)
+                 packed += file
+@@ -146,12 +183,16 @@
+         base: File,
+         secrets: List<String>,
+         skipped: MutableList<String>,
++        offset: Long,
+     ): Boolean {
+         val name = file.relativeTo(base).invariantSeparatorsPath
+         // .log.gz 里一样有明文，要打码只能解开再写，条目名随之去掉 .gz；坏掉的 gz 走下面的跳过，不原样带出去
+         val gunzip = secrets.isNotEmpty() && isGzippedText(file)
+         return try {
+-            open(file, gunzip).use { input ->
++            open(file, gunzip, offset).use { input ->
++                if (offset > 0) {
++                    skipped += "$name: $OVER_BUDGET, tail only (first $offset bytes and partial line omitted)"
++                }
+                 val entry = ZipEntry(if (gunzip) name.dropLast(".gz".length) else name).apply { time = file.lastModified() }
+                 out.putNextEntry(entry)
+                 if (secrets.isNotEmpty() && (gunzip || isText(file))) {
+@@ -177,11 +218,19 @@
+             file.nameWithoutExtension.substringAfterLast('.', "").lowercase() in TEXT_EXTENSIONS
+
+     /** gzip 头在构造时就读，读坏了要把底下的文件流关掉 */
+-    private fun open(file: File, gunzip: Boolean): InputStream {
++    private fun open(file: File, gunzip: Boolean, offset: Long): InputStream {
+         val raw = file.inputStream()
+-        if (!gunzip) return raw
+         return try {
+-            GZIPInputStream(raw, BUFFER_SIZE)
++            if (gunzip) return GZIPInputStream(raw, BUFFER_SIZE)
++            if (offset == 0L) return raw
++            // 从完整行开始脱敏，不能把截断后的密码片段原样带出去。
++            raw.channel.position(offset - 1)
++            val buffer = raw.buffered(BUFFER_SIZE)
++            while (true) {
++                val b = buffer.read()
++                if (b < 0 || b == '\n'.code) break
++            }
++            buffer
+         } catch (e: IOException) {
+             raw.close()
+             throw e
+diff --git a/app/src/test/java/com/aliothmoon/maafw/log/LogExportServiceTest.kt b/app/src/test/java/com/aliothmoon/maafw/log/LogExportServiceTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/log/LogExportServiceTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/log/LogExportServiceTest.kt
+@@ -207,6 +207,75 @@
+         }
+     }
+
++    @Test
++    fun `limited export keeps failure context and redacted framework tails`() = runTest {
++        val now = System.currentTimeMillis()
++        fun log(path: String, text: String, age: Long = 0) = File(base, path).apply {
++            parentFile!!.mkdirs()
++            writeText(text)
++            setLastModified(now - age)
++        }
++        val logs = listOf("log/maafw.log", "debug/maafw.log", "pi/debug/maafw.log")
++        val text = "start\n" + "line=secret12\n".repeat(20_000) + "end=secret12\n"
++        logs.forEach { log(it, text) }
++        log("log/on_error/failure.png", "shot", 5_000)
++        log("log/run/failed.jsonl", "failed", 4_900)
++        log("log/run/newer.jsonl", "newer")
++        log("pi/debug/go-service.log", "pin=secret12")
++        val service = service(secrets = listOf("secret12"), maxZipBytes = 80_000)
++        val zip = service.exportZip()!!
++        assertTrue(zip.length() <= 80_000)
++        ZipFile(zip).use { archive ->
++            fun read(path: String) = archive.getInputStream(archive.getEntry(path)).readBytes().decodeToString()
++            assertTrue(read("log/on_error/failure.png").startsWith("shot"))
++            assertTrue(read("log/run/failed.jsonl").startsWith("failed"))
++            assertTrue(read("log/run/newer.jsonl").startsWith("newer"))
++            assertEquals("pin=***\n", read("pi/debug/go-service.log"))
++            logs.forEach { path ->
++                val tail = read(path)
++                assertTrue(tail.startsWith("line=***\n"))
++                assertTrue(tail.endsWith("end=***\n"))
++                assertTrue(read("export_skipped.txt").contains("$path: over export size budget, tail only"))
++            }
++        }
++        ZipFile(service.exportZip(sizeLimited = false)!!).use { archive ->
++            assertEquals(null, archive.getEntry("export_skipped.txt"))
++            logs.forEach { path ->
++                val full = archive.getInputStream(archive.getEntry(path)).readBytes().decodeToString()
++                assertEquals(text.replace("secret12", "***"), full)
++                assertEquals(text, File(base, path).readText())
++            }
++        }
++    }
++
++    @Test
++    fun `failed run and go log precede smaller framework logs`() = runTest {
++        val now = System.currentTimeMillis()
++        fun file(path: String, text: String, age: Long = 0) = File(base, path).apply {
++            parentFile!!.mkdirs()
++            writeText(text)
++            setLastModified(now - age)
++        }
++        val run = file("log/run/failed.jsonl", "{\"task\":1}\n".repeat(8_000), 3_000)
++        val agent = file("pi/debug/go-service.log", "go-service\n".repeat(8_000))
++        file("log/run/previous.jsonl", "previous", 5_001)
++        file("log/run/newer.jsonl", "latest")
++        file("log/on_error/failed.png", "shot", 5_000)
++        val framework = file("log/maafw.log", "framework\n".repeat(7_000))
++        file("pi/debug/maafw.log", framework.readText())
++        val zip = service(maxZipBytes = 120_000).exportZip()!!
++        assertTrue(zip.length() <= 120_000)
++        ZipFile(zip).use { archive ->
++            val names = archive.entries().toList().map { it.name }
++            for (log in listOf(run, agent)) {
++                val name = log.relativeTo(base).invariantSeparatorsPath
++                assertTrue(names.indexOf(name) < names.indexOf("log/maafw.log"))
++                assertEquals(log.readText(), archive.getInputStream(archive.getEntry(name)).readBytes().decodeToString())
++            }
++            assertTrue(archive.getEntry("log/maafw.log").size in 1L until framework.length())
++        }
++    }
++
+     /** v6 起轮转备份压成了 .log.gz，里面的明文一样要打码 */
+     @Test
+     fun `gzipped backups are unpacked to mask passwords`() = runTest {
+@@ -252,6 +321,7 @@
+         context = mockk<Context>(),
+         baseDir = { base },
+         roots = { listOf(File(base, "log"), File(base, "debug")) },
++        piLogs = { LogExportCollector.PiLogs(File(base, "pi"), listOf("debug/**/*.log")) },
+         debugMode = { false },
+         deviceInfo = { "device snapshot" },
+         secrets = { secrets },

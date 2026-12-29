@@ -4,10 +4,10 @@
         "open": {
             "image": "Scene/HomeNavigation.png",
             "click": [
-                9,
-                176,
-                98,
-                31
+                36,
+                141,
+                42,
+                43
             ],
             "actions": [
                 "__ScenePrivateOpenSanctuary"

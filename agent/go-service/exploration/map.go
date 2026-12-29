@@ -14,6 +14,20 @@ type node struct {
 	bounds box
 }
 
+// 只缩小路线图标的搜索范围，禁止标志仍覆盖全屏，归属不明时必须停下。
+// 图标最大 91×94。按箭头的中心横距和顶边纵距保留完整模板及邻近重叠框。
+func routeArea(arrows []box) box {
+	left, top, right, bottom := 1280, 620, 0, 60
+	for _, a := range arrows {
+		x, _ := center(a)
+		left, right = min(left, x-22-2*91), max(right, x+22+2*91)
+		top, bottom = min(top, a[1]-94), max(bottom, a[1]+45+2*94)
+	}
+	left, right = max(0, left), min(1280, right)
+	top, bottom = max(60, top), min(620, bottom)
+	return box{left, top, right - left, bottom - top}
+}
+
 func choose(arrows []box, icons []node, blocked []box) (node, bool) {
 	var reachable []node
 	for _, a := range arrows {
@@ -72,11 +86,15 @@ func (f *frame) route(s *journal) evidence {
 	if len(arrows) == 0 {
 		return evidence{}
 	}
+	area := routeArea(arrows)
 	var icons []node
 	for _, k := range priority {
-		for _, b := range f.all("Node" + k) {
+		for _, b := range f.all("Node"+k, area) {
 			icons = append(icons, node{k, b})
 		}
+	}
+	if _, ok := choose(arrows, icons, nil); !ok {
+		return evidence{} // 缺失或冲突的图标不可能由禁止标志消解。
 	}
 	n, ok := choose(arrows, icons, f.forbidden())
 	if !ok {

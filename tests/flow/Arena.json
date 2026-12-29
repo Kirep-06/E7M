@@ -652,6 +652,102 @@
         "npcReplaced": {
             "image": "OtherNpc.png",
             "node": "__ArenaNpcChanged"
+        },
+        "weekly": {
+            "image": "Weekly.png",
+            "click": [
+                523,
+                355,
+                68,
+                61
+            ],
+            "node": "__ScenePrivateArenaWeeklySelect"
+        },
+        "weeklySky": {
+            "image": "WeeklySky.png",
+            "click": [
+                564,
+                510,
+                152,
+                46
+            ],
+            "node": "__ScenePrivateArenaWeeklyClaim"
+        },
+        "weeklyMedal": {
+            "image": "WeeklySky.png",
+            "click": [
+                686,
+                355,
+                68,
+                61
+            ],
+            "node": "__ScenePrivateArenaWeeklySelect"
+        },
+        "weeklyStop": {
+            "image": "Players.png",
+            "stopAfter": 3
+        },
+        "weeklyInterrupted": {
+            "image": "Weekly.png",
+            "stopAfter": 3
+        },
+        "seasonHall": {
+            "image": "SeasonHall.png",
+            "click": [
+                599,
+                552,
+                83,
+                25
+            ],
+            "node": "__ScenePrivateArenaHallClose"
+        },
+        "weeklySwitchSky": {
+            "image": "WeeklyMedal.png",
+            "click": [
+                523,
+                355,
+                68,
+                61
+            ],
+            "node": "__ScenePrivateArenaWeeklySelect"
+        },
+        "weeklySkyAnimated": {
+            "image": "WeeklySkyAnimated.png",
+            "click": [
+                564,
+                510,
+                152,
+                46
+            ],
+            "node": "__ScenePrivateArenaWeeklyClaim"
+        },
+        "weeklyMedalReady": {
+            "image": "WeeklyMedal.png",
+            "click": [
+                564,
+                510,
+                152,
+                46
+            ],
+            "node": "__ScenePrivateArenaWeeklyClaim"
+        },
+        "weeklyNpcStop": {
+            "image": "Npc.png",
+            "stopAfter": 3
+        },
+        "otherClose": {
+            "image": "../Scene/StoryReward.png",
+            "stopAfter": 4
+        },
+        "hubWait": {
+            "image": "Hub.png",
+            "click": [
+                369,
+                640,
+                193,
+                57
+            ],
+            "node": "__ScenePrivateEnterNormal"
         }
     },
     "cases": [
@@ -1775,6 +1871,114 @@
                 "SceneArenaWaitNetworkExit",
                 "__ScenePrivateRetry"
             ]
+        },
+        {
+            "name": "arena-weekly-sky",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "lobby",
+                "hub",
+                "weekly",
+                "weeklySky",
+                "weeklyStop"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateArenaListReached"
+            ]
+        },
+        {
+            "name": "arena-weekly-medal",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaWeekly": "Medal"
+            },
+            "steps": [
+                "weeklyMedal",
+                "weeklyInterrupted"
+            ],
+            "result": "stop",
+            "stopDuring": "__ScenePrivateArenaWeeklySelect"
+        },
+        {
+            "name": "arena-weekly-medal-claim",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaWeekly": "Medal"
+            },
+            "steps": [
+                "weeklyMedal",
+                "weeklyMedalReady",
+                "seasonHall",
+                "weeklyStop"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaListReached"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "arena-weekly-switch-sky",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "rank",
+                "weeklySwitchSky",
+                "weeklySkyAnimated",
+                "network",
+                "seasonHall",
+                "npcTab",
+                "weeklyNpcStop"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "SceneArenaWaitNetworkExit",
+                "__ScenePrivateArenaRankClose",
+                "__ScenePrivateArenaListReached",
+                "__ScenePrivateArenaSelectNpc"
+            ]
+        },
+        {
+            "name": "arena-hall-reentry",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "seasonHall",
+                "rank",
+                "weeklyStop"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaRankClose",
+                "__ScenePrivateArenaListReached"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "arena-hall-from-hub",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "lobby",
+                "hub",
+                "seasonHall",
+                "weekly",
+                "weeklySky",
+                "npcTab",
+                "weeklyNpcStop"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaListReached",
+                "__ScenePrivateArenaSelectNpc"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "arena-hall-unrelated",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "lobby",
+                "hubWait",
+                "otherClose"
+            ],
+            "result": "stop",
+            "stopDuring": "__ScenePrivateEnterNormal"
         }
     ]
 }

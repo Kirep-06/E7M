@@ -1,5 +1,5 @@
 import type { TestCases } from '@nekosu/maa-tools'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +36,20 @@ function resolveHit(hit: RawHit, controller: string, resource: string, image: st
   return { node, box: rect }
 }
 
+function expandImages(directory: string, item: RawGroup['cases'][number]) {
+  if (!item.image.endsWith('-*.png')) return [item]
+  const prefix = item.image.slice(0, -5)
+  const images = readdirSync(directory, { withFileTypes: true })
+    .filter(file => file.isFile() && file.name.startsWith(prefix) && file.name.endsWith('.png'))
+    .map(file => file.name)
+    .sort()
+  if (!images.length) throw new Error(`No test images for ${item.image} in ${directory}`)
+  return images.map(image => {
+    if (!/^[a-z0-9-]+\.png$/.test(image.slice(prefix.length))) throw new Error(`Invalid test image: ${image}`)
+    return { ...item, image }
+  })
+}
+
 export async function fetchCases(): Promise<TestCases[]> {
   const { loadAllTestCases } = await import('@nekosu/maa-tools')
   const root = fileURLToPath(new URL('../', import.meta.url))
@@ -57,6 +71,7 @@ export async function fetchCases(): Promise<TestCases[]> {
     for (const controller of controllers) {
       for (const resource of resources) {
         const imageRoot = join(controller, resource, subdir)
+        const directory = join(root, '..', casesCwd, imageRoot)
         result.push({
           configs: {
             name: `(${controller}-${resource})${configs.name ?? '<unnamed>'}`,
@@ -64,9 +79,9 @@ export async function fetchCases(): Promise<TestCases[]> {
             resource,
             imageRoot,
           },
-          cases: cases.map(item => {
+          cases: cases.flatMap(item => expandImages(directory, item)).map(item => {
             if (!/^[^\\/:]+\.[^\\/.:]+$/.test(item.image)) throw new Error(`Invalid image: ${item.image}`)
-            const file = join(root, '..', casesCwd, imageRoot, item.image)
+            const file = join(directory, item.image)
             if (!existsSync(file)) throw new Error(`Missing test image: ${file}`)
             return { ...item, hits: item.hits.map(hit => resolveHit(hit, controller, resource, item.image)) }
           }),

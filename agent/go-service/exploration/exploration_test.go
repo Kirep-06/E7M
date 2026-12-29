@@ -215,6 +215,25 @@ func TestSettlementOnce(t *testing.T) {
 	}
 }
 
+func TestRouteArea(t *testing.T) {
+	left, right := box{0, 50, 23, 23}, box{1257, 575, 23, 23}
+	if got := routeArea([]box{left, right}); got != (box{0, 60, 1280, 560}) {
+		t.Fatal("map bounds", got)
+	}
+	// Both extremes of the accepted arrow offsets must fit, including the full icon.
+	area := routeArea([]box{{764, 333, 23, 23}})
+	if area[2] >= 1280 || area[3] >= 560 {
+		t.Fatal("single arrow did not narrow search", area)
+	}
+	for _, x := range []int{775 - 21, 775 + 21} {
+		for _, y := range []int{334, 377} {
+			if !inside(area, x-45, y) || !inside(area, x+45, y+93) {
+				t.Fatal("clipped reachable icon", x, y, area)
+			}
+		}
+	}
+}
+
 func TestReachable(t *testing.T) {
 	a, b := box{221, 288, 23, 23}, box{221, 180, 23, 23}
 	rest := node{"Rest", box{194, 310, 80, 84}}
@@ -230,6 +249,7 @@ func TestReachable(t *testing.T) {
 		{"upper", []node{rest, top}, nil, top},
 		{"blocked", []node{rest, event}, []box{point(235, 350)}, event},
 		{"unowned", []node{rest, event}, []box{point(530, 320)}, node{}},
+		{"shared prohibition", []node{rest, event}, []box{point(235, 300)}, node{}},
 		{"ambiguous", []node{rest, event, top}, nil, node{}},
 		{"missing", []node{rest}, nil, node{}},
 	} {

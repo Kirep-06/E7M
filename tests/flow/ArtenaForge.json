@@ -123,6 +123,22 @@
         },
         "levelStillVisible": {
             "image": "Forge/Notice.png"
+        },
+        "questStock": {
+            "image": "Forge/QuestStock.png",
+            "click": [
+                810,
+                610,
+                39,
+                32
+            ],
+            "actions": [
+                "__ForgeOpenBox"
+            ]
+        },
+        "boxStop": {
+            "image": "Forge/Storage.png",
+            "stopAfter": 2
         }
     },
     "cases": [
@@ -274,6 +290,21 @@
                 "ArtenaForge": {
                     "count": 0,
                     "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-quest-stock",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "questStock",
+                "boxStop"
+            ],
+            "result": "stop",
+            "attach": {
+                "ArtenaForge": {
+                    "count": 25,
+                    "minutes": 0
                 }
             }
         }

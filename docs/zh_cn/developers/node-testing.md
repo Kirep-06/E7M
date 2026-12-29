@@ -56,6 +56,12 @@ pnpm test --controller ADB --resource Default
 - `imageRoot` 只填相对子目录，用 `/` 分隔。`image` 只填带扩展名的文件名。测试图使用 1280×720 完整游戏画面的 PNG，不带外框和识别标注。优先使用无损截图，也允许使用[录屏帧](coding-standards.md#截图与录屏帧)，在素材索引或交付记录中注明来源和时间点。入库前按[截图维护指南](../../../.agents/skills/e7m-test-image/SKILL.md)脱敏，遮挡区域不能影响识别。
 - 使用真实易混淆的界面补正反例，例如不同弹窗或同一按钮的不同状态。不要靠修改旧预期掩盖识别回归。
 
+### 新增大厅背景
+
+同一布局、10 个入口都可见的大厅，只需将脱敏后的 1280×720 截图放入 `tests/E7MTestset/ADB/Default/Scene/`，命名为 `HomeBackground-短名.png`。短名使用小写英文字母、数字和连字符，例如 `HomeBackground-winter.png`。缺少入口或有遮挡的截图单独编写用例。
+
+[大厅节点测试](../../../tests/Scene/test_home_backgrounds.json)按 `HomeBackground-*.png` 展开相同的识别预期，登录页单独作反例。[离线流程测试](../../../tests/flow/run.py)为每张图生成 10 条首击用例，核对点击区域后停止。可用 `pnpm test --file tests/Scene/test_home_backgrounds.json` 检查识别，用 `pnpm test:flow mailbox-home-winter` 单测示例图的邮箱入口。
+
 ## 命中与反例
 
 同一文件全部 `hits` 声明的节点并集构成检查范围。每张图只列出应命中的节点，其余节点都应未命中。`hits: []` 表示该图上的所有受测节点都应未命中。每个文件至少要有一条正例，单独筛选反例时仍保留整组节点。

@@ -23,11 +23,20 @@ func (s *journal) credit() bool {
 func (f *frame) settlement(k string, c settings, s *journal) evidence {
 	switch k {
 	case "Defeat":
-		if s.Defeat || !f.has("Defeated") || f.has("Modal") {
+		if s.Defeat {
 			break
 		}
-		a, b := f.find("DefeatMark"), f.find("DefeatOrnament")
-		if abs(b[0]-a[0]+72) > 4 || abs(b[1]-a[1]-98) > 4 {
+		// 与 DefeatCrest 同序。两个模板可能命中同一徽章，不能合并后按两个目标拒绝。
+		// find 遇到多目标会使本帧失效，只有确实未命中时才尝试另一种背景。
+		a := f.find("DefeatMark")
+		if a == (box{}) && !f.invalid {
+			a = f.find("DefeatElite")
+		}
+		if a == (box{}) {
+			break
+		}
+		b := f.find("DefeatOrnament")
+		if abs(b[0]-a[0]+72) > 4 || abs(b[1]-a[1]-98) > 4 || f.has("Modal") {
 			break
 		}
 		s.Defeat = true

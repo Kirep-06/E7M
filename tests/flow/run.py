@@ -560,6 +560,37 @@ def worker(suite, config, case):
     run(suite, case, steps, images, directory)
 
 
+def home_suites():
+    # Independently marked click regions, not the recognition boxes under test.
+    buttons = [
+        ("Arena", "arena", "ArenaNpcStart", [1154, 365, 92, 50], {}),
+        ("ArtenaForge", "forge", "ArtenaForgeStart", [776, 615, 64, 52], {
+            "options": {"ForgeThreshold": 999, "ForgeMinutes": 3},
+            "attach": {"ArtenaForge": {"count": 999, "minutes": 3}},
+        }),
+        ("DailyFreeSummon", "summon", "DailyFreeSummon", [1177, 437, 65, 35], {}),
+        ("DimensionalExploration", "explore", "DimensionalExplorationStart", [1186, 311, 50, 25], {}),
+        ("EpisodePush", "episode", "EpisodePushStart", [1126, 155, 122, 57], {}),
+        ("Forest", "forest", "ForestStart", [36, 141, 42, 43], {}),
+        ("Mailbox", "mailbox", "MailboxClaimAll", [1104, 18, 43, 34], {}),
+        ("SecretShop", "shop", "SecretShopStart", [30, 297, 51, 42], {"book": "Yes", "purchases": 0}),
+        ("ShopEnergy", "energy", "ShopEnergy", [1180, 495, 63, 45], {}),
+        ("WorldBoss", "boss", "WorldBossStart", [1216, 7, 46, 47], {}),
+    ]
+    scene = ROOT / "tests/E7MTestset/ADB/Default/Scene"
+    images = sorted(p.name for p in scene.glob("HomeBackground-*.png", case_sensitive=True)
+                    if p.is_file() and not p.is_symlink())
+    require(images, f"no HomeBackground-*.png images in {scene}")
+    for image in images:
+        background = Path(image).stem.removeprefix("HomeBackground-")
+        require(re.fullmatch(r"[a-z0-9-]+", background), f"invalid background name: {image}")
+        for suite, prefix, entry, click, params in buttons:
+            case = {"name": f"{prefix}-home-{background}", "entry": entry,
+                    "steps": ["home", "pending"], "result": "stop", **params}
+            steps = {"home": {"image": image, "click": click}, "pending": {"image": image, "stopAfter": 1}}
+            yield suite, {"steps": steps, "cases": [case]}
+
+
 def main():
     shop = read(Path(__file__).with_name("SecretShop.json"))
     arena = read(Path(__file__).with_name("Arena.json"))
@@ -573,7 +604,7 @@ def main():
     cases = dict(checks)
     names = []
     extra = [(suite, read(Path(__file__).with_name(f"{suite}.json"))) for suite in daily.SUITES]
-    for suite, config in (("SecretShop", shop), ("Arena", arena), *extra):
+    for suite, config in (("SecretShop", shop), ("Arena", arena), *extra, *home_suites()):
         require(config["cases"], f"empty {suite} suite")
         for case in config["cases"]:
             name = case["name"]

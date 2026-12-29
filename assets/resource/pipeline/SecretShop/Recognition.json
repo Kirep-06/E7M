@@ -148,17 +148,7 @@
     "__SecretShopBottomLayout": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    1068,
-                    165,
-                    38,
-                    36
-                ],
-                "template": "SceneManager/SecretShopCoin.png",
-                "threshold": 0.84
-            },
+            "__SecretShopBottomFirstCoin",
             {
                 "recognition": "TemplateMatch",
                 "roi": [
@@ -194,6 +184,20 @@
             },
             "__SecretShopShelf"
         ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopBottomFirstCoin": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1068,
+            165,
+            38,
+            36
+        ],
+        "template": "SceneManager/SecretShopCoin.png",
+        "threshold": 0.84,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

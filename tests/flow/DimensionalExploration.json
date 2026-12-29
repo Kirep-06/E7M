@@ -304,6 +304,78 @@
         "staleStage": {
             "image": "DimensionalExploration/Explore00022.png",
             "hold": 3
+        },
+        "eliteMap": {
+            "image": "DimensionalExploration/Explore00874.png",
+            "click": [
+                731,
+                362,
+                90,
+                86
+            ],
+            "actions": [
+                "__ExploreResumeMap"
+            ]
+        },
+        "eliteDetail": {
+            "image": "DimensionalExploration/EliteDetail.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreEnterElite"
+            ]
+        },
+        "battleSetup": {
+            "image": "DimensionalExploration/BattleSetup.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreBeginBattle"
+            ]
+        },
+        "eliteDefeat": {
+            "image": "DimensionalExploration/EliteDefeat.png",
+            "click": [
+                550,
+                52,
+                184,
+                216
+            ],
+            "actions": [
+                "__ExploreDefeat"
+            ]
+        },
+        "defeatSummary": {
+            "image": "DimensionalExploration/Explore04704.png",
+            "click": [
+                609,
+                685,
+                15,
+                15
+            ],
+            "actions": [
+                "__ExploreScore"
+            ]
+        },
+        "again": {
+            "image": "DimensionalExploration/Explore00062.png",
+            "click": [
+                1018,
+                637,
+                138,
+                44
+            ],
+            "actions": [
+                "__ExploreAgain"
+            ]
         }
     },
     "cases": [
@@ -632,6 +704,20 @@
                 "first",
                 "confirmFirst",
                 "staleStage",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-elite-defeat",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "eliteDefeat",
+                "defeatSummary",
+                "again",
                 "login"
             ],
             "result": "failure"

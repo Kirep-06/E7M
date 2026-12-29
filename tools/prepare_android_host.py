@@ -28,7 +28,13 @@ def replace(path: Path, old: str, new: str) -> None:
 
 def prepare(host: Path) -> None:
     patches = Path(__file__).resolve().parents[1] / "Android"
-    for name in ("clicker.patch", "host-wait.patch"):
+    for name in (
+        "clicker.patch",
+        "host-wait.patch",
+        "host-permissions.patch",
+        "host-logs.patch",
+        "host-profile-tests.patch",
+    ):
         subprocess.run(["git", "apply", str(patches / name)], cwd=host, check=True)
     app = host / "app/src/main/java/com/aliothmoon/maafw"
     gradle = host / "build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle"

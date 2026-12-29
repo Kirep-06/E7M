@@ -33,23 +33,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ScenePrivateSecretShopButton": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            21,
-            335,
-            72,
-            24
-        ],
-        "template": [
-            "SceneManager/SecretShopButton.png",
-            "SceneManager/SecretShopButtonLight.png"
-        ],
-        "threshold": 0.86,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__ScenePrivateOpenMailbox": {
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
@@ -531,7 +514,6 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateSecretShopIcon",
-            "__ScenePrivateSecretShopButton",
             "InHome",
             "InSceneClear"
         ],
