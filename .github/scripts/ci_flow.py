@@ -50,7 +50,7 @@ def node_dependencies():
     ]
 
 
-def runtime(suite):
+def runtime(suite, arguments):
     image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
     image += [
         os.getenv("ImageOS") or digest(Path("/etc/os-release")),  # noqa: SIM112 - runner variable
@@ -64,7 +64,7 @@ def runtime(suite):
     if not {"install/agent/cpp-algo", "install/agent/go-service"} <= files.keys():
         raise ValueError("missing agent")
     dependencies = node_dependencies() if suite == "nodes" else flow_dependencies()
-    if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != "/".join(sys.argv[2:]):
+    if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != "/".join(arguments[1:]):
         raise ValueError("inconsistent node shard")
     if suite == "flow" and os.getenv("E7M_BALANCE_FLOW") == "true":
         manifest = subprocess.check_output(
@@ -120,19 +120,29 @@ def flow_dependencies():
 def main():
     os.environ.pop("E7M_CI_MAA_NODE", None)
     os.environ.pop("E7M_FLOW_PLAN", None)
-    if sys.argv[1:] == ["--verify-flow"]:
+    if sys.argv[1:2] == ["--verify-shards"]:
         if os.getenv("E7M_BALANCE_FLOW") != "true":
             raise ValueError("unexpected comparison environment")
-        # One complete local runtime per job. Only whole shard fingerprints leave the runner.
-        parts = runtime("flow")
-        keys = [fingerprint(parts, ["flow", str(index), "12"]) for index in range(12)]
+        suite = sys.argv[2]
+        count = {"flow": 12, "nodes": 3}[suite]
+        # One complete local runtime per job. Resolve the dynamic Nodes engine for each shard.
+        keys = []
+        parts = None
+        for i in range(count):
+            arguments = [suite, str(i), str(count)]
+            if suite == "nodes":
+                os.environ.pop("E7M_CI_MAA_NODE", None)
+                os.environ["E7M_NODE_SHARD"] = f"{i}/{count}"
+            if parts is None or suite == "nodes":
+                parts = runtime(suite, arguments)
+            keys.append(fingerprint(parts, arguments))
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-            print(f"runner{int(os.environ['SLOT'])}={json.dumps(keys)}", file=output)
+            print(f"{suite}{int(os.environ['SLOT'])}={json.dumps(keys)}", file=output)
         return
     suite, index, total = sys.argv[1:]
     key = None
     try:
-        key = fingerprint(runtime(suite), sys.argv[1:])
+        key = fingerprint(runtime(suite, sys.argv[1:]), sys.argv[1:])
     except (IndexError, KeyError, ValueError, OSError, TypeError, subprocess.SubprocessError) as exc:
         print(f"No reusable fingerprint ({type(exc).__name__}: {exc})")
     if key and key == os.environ.get("EXPECTED_PROOF"):
