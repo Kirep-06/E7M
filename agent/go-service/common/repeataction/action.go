@@ -323,6 +323,13 @@ func runRepeatUntil(
 			}
 			box = samples.last.Box
 		}
+		// 首击和补点均按最新的完整图标复核，仅在发送时取双问号中下部。
+		if arg.CurrentTaskName == "__ScenePrivateOpenSecretShop" {
+			if box[2] != 45 || box[3] != 32 {
+				return nil, errUnsafeRetry
+			}
+			box = maa.Rect{box[0] + 12, box[1] + 18, 21, 12}
+		}
 		if task.Stopping() {
 			return nil, errUnsafeRetry
 		}

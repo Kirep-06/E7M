@@ -265,6 +265,56 @@
     },
     "cases": [
         {
+            "name": "energy-recovered-buy",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "offline",
+                "sameFree",
+                "lateReward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "rewardMax",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ShopEnergyFree",
+                "__ShopEnergyBuyFriendship",
+                "__ShopEnergyBuyMax"
+            ]
+        },
+        {
+            "name": "energy-shift-buy",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "grid",
+                "moved",
+                "reward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "rewardMax",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFree",
+                "__ShopEnergyBuyFriendship",
+                "__ShopEnergyBuyMax"
+            ]
+        },
+        {
             "name": "energy-sold",
             "maxCaptures": 31,
             "entry": "ShopEnergy",

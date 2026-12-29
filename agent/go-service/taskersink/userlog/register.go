@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"sync"
 
+	"e7m/agent/go-service/taskersink/taskfail"
+
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -67,6 +69,9 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 	if event == maa.EventStatusStarting {
 		if e, ok := entries[d.Entry]; ok {
 			s.tasks[d.TaskID] = &run{id: d.TaskID, business: e.create(), observe: e.observe}
+		} else if taskfail.IsFormalEntry(d.Entry) {
+			// Some tasks have no business reporter, but still share the login exit.
+			s.tasks[d.TaskID] = &run{id: d.TaskID}
 		}
 		return
 	}
@@ -76,7 +81,7 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 	}
 	s.remove(r)
 	// No live context remains. Do not send a second summary or delay cancellation.
-	if event == maa.EventStatusFailed && !d.Status.Cancelled() {
+	if r.business != nil && event == maa.EventStatusFailed && !d.Status.Cancelled() {
 		diag := log.Warn().Int64("task_id", d.TaskID).Str("entry", d.Entry)
 		if p, ok := r.business.(interface{ Partial() Message }); ok {
 			diag.Str("confirmed", plain(p.Partial()))
@@ -108,7 +113,7 @@ func (s *sink) OnContextTask(_ *maa.Context, event maa.EventStatus, d maa.Contex
 func Update(ctx *maa.Context, id int64, change func(Reporter) Message) {
 	active.Lock()
 	var msg Message
-	if r := active.tasks[id]; r != nil {
+	if r := active.tasks[id]; r != nil && r.business != nil {
 		msg = change(r.business)
 	}
 	active.Unlock()
@@ -130,11 +135,32 @@ func (s *sink) OnNodeAction(ctx *maa.Context, event maa.EventStatus, d maa.NodeA
 	if root && starting && r.observe != nil {
 		r.observe(ctx, d)
 	}
+	login := starting && (d.Name == "OpenGameLoginRequired" || d.Name == "SceneLoginRequired")
+	if r.business == nil && !login {
+		return
+	}
+	restricted := false
+	if login && ctx != nil {
+		if task := ctx.GetTasker(); task != nil {
+			if task.Stopping() {
+				return
+			}
+			hit, err := task.GetRecognitionDetail(d.RecognitionID)
+			restricted = err == nil && hit != nil && hit.Hit && hit.Name == d.Name &&
+				len(hit.CombinedResult) == 1 && hit.CombinedResult[0] != nil && hit.CombinedResult[0].Name == "InLoginIpRestricted"
+		}
+	}
 	s.Lock()
 	var msg Message
 	if s.tasks[d.TaskID] == r {
 		msg = r.scene.action(d.Name, starting)
-		if root {
+		if login && len(msg) > 0 {
+			if restricted {
+				msg[0].Text = Text("ipRestricted")
+			}
+			taskfail.LoginReported(r.id)
+		}
+		if root && r.business != nil {
 			msg = append(msg, r.business.Action(d.Name, starting)...)
 		} else if obs, ok := r.business.(interface{ Recovery(string) }); starting && ok {
 			obs.Recovery(d.Name)
@@ -168,7 +194,7 @@ func (s *sink) OnNodePipelineNode(ctx *maa.Context, event maa.EventStatus, d maa
 	s.Lock()
 	r := s.tasks[d.TaskID]
 	s.Unlock()
-	if r == nil || r.id != d.TaskID {
+	if r == nil || r.id != d.TaskID || r.business == nil {
 		return
 	}
 	name := hitName(d, ok)
@@ -186,7 +212,7 @@ func (s *sink) OnNodePipelineNode(ctx *maa.Context, event maa.EventStatus, d maa
 	}
 	s.Lock()
 	var msg Message
-	if s.tasks[d.TaskID] == r {
+	if s.tasks[d.TaskID] == r && !r.scene.login {
 		msg = r.business.Finish(name, ok)
 		// Take the data once. This says nothing about delivery or panel visibility.
 		if len(msg) > 0 {

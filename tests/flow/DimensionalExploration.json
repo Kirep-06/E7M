@@ -390,9 +390,154 @@
             "actions": [
                 "__ExploreAgain"
             ]
+        },
+        "bossMap": {
+            "image": "DimensionalExploration/BossMap.png",
+            "actions": [
+                "__ExploreResumeMap"
+            ],
+            "click": [
+                900,
+                301,
+                82,
+                94
+            ]
+        },
+        "bossDetail": {
+            "image": "DimensionalExploration/BossDetail.png",
+            "actions": [
+                "__ExploreEnterBoss"
+            ],
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ]
+        },
+        "bossSetup": {
+            "image": "DimensionalExploration/BossSetup.png",
+            "actions": [
+                "__ExploreBeginBattle"
+            ],
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ]
+        },
+        "clearSummary": {
+            "image": "DimensionalExploration/ClearSummary.png",
+            "actions": [
+                "__ExploreScore"
+            ],
+            "click": [
+                609,
+                685,
+                15,
+                15
+            ]
+        },
+        "cleared": {
+            "image": "DimensionalExploration/ClearStage.png",
+            "actions": [
+                "__ExploreFinish"
+            ]
+        },
+        "continueAfterClear": {
+            "image": "DimensionalExploration/ClearStage.png",
+            "click": [
+                1018,
+                637,
+                138,
+                44
+            ],
+            "actions": [
+                "__ExploreAgain"
+            ]
+        },
+        "bossCombat": {
+            "image": "DimensionalExploration/BossCombat.png",
+            "hold": 1,
+            "actions": [
+                "__ExploreFighting"
+            ]
         }
     },
     "cases": [
+        {
+            "name": "explore-resume-clear",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "bossMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreScore",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-second-run",
+            "entry": "DimensionalExplorationStart",
+            "options": {
+                "ExploreTarget": 2
+            },
+            "steps": [
+                "bossMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "continueAfterClear",
+                "contract",
+                "choose",
+                "knight",
+                "login"
+            ],
+            "expectedNodes": [
+                "__ExploreScore",
+                "__ExploreAgain",
+                "__ExploreOpenSlot"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-resume-defeat-recruit",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "eliteDefeat",
+                "defeatSummary",
+                "again",
+                "contract",
+                "choose",
+                "knight",
+                "login"
+            ],
+            "expectedNodes": [
+                "__ExploreDefeat",
+                "__ExploreScore",
+                "__ExploreAgain",
+                "__ExploreOpenSlot"
+            ],
+            "result": "failure"
+        },
         {
             "name": "explore-recruit-login",
             "entry": "DimensionalExplorationStart",
@@ -405,11 +550,10 @@
             ],
             "options": {
                 "ExploreTarget": 2,
-                "ExploreKnight": "Ras",
-                "ExploreWarrior": "Helga",
-                "ExploreSoulWeaver": "Montmorancy",
-                "ExploreThief": "Coli",
-                "ExploreFallback": "No",
+                "ExploreFixedKnight": "Ras",
+                "ExploreFixedWarrior": "Helga",
+                "ExploreFixedSoulWeaver": "Montmorancy",
+                "ExploreFixedThief": "Coli",
                 "ExploreShop": "No"
             },
             "attach": {
@@ -439,15 +583,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             },
@@ -482,15 +626,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -515,15 +659,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -547,15 +691,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -578,15 +722,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -611,15 +755,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }

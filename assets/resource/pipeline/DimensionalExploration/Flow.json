@@ -16,15 +16,15 @@
         ],
         "attach": {
             "Target": 1,
-            "Knight": "ShadowRose",
+            "Knight": "Ras",
             "KnightRank": 3,
-            "Warrior": "Wukong",
+            "Warrior": "Helga",
             "WarriorRank": 1,
-            "SoulWeaver": "Destina",
+            "SoulWeaver": "Montmorancy",
             "SoulWeaverRank": 0,
-            "Thief": "SaviorAdin",
+            "Thief": "Coli",
             "ThiefRank": 2,
-            "Fallback": true,
+            "Fallback": false,
             "Shop": true
         }
     },

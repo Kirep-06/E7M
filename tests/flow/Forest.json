@@ -126,6 +126,28 @@
     },
     "cases": [
         {
+            "name": "forest-lobby-delayed-care",
+            "entry": "ForestStart",
+            "steps": [
+                "open",
+                "forest",
+                "claim",
+                "penguin",
+                "network",
+                "care",
+                "mola",
+                "finish",
+                "sanctuary",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ForestAwaitPenguin",
+                "SceneWaitNetworkExit",
+                "__ForestCareDisabled",
+                "__ForestMolaResting"
+            ]
+        },
+        {
             "name": "forest-login",
             "entry": "ForestStart",
             "steps": [

@@ -27,6 +27,7 @@
                 "RepeatUntilNotFoundAction",
                 "RunOnceReset",
                 "SceneInput",
+                "StartupWait",
                 "SubTask",
                 "TextInputAction",
                 "TextInputInitAction"

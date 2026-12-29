@@ -15,6 +15,7 @@ func Register() {
 		maaregister.Recognition("VerifyRound", &verifyRound{})
 	}
 	maaregister.Recognition("SceneNoticeStable", &sceneNoticeStable{})
+	maaregister.Action("StartupWait", &startupWait{})
 	maaregister.Action("SceneInput", &SceneInput{})
 	maaregister.Action("RepeatUntilFoundAction", &RepeatUntilFoundAction{})
 	maaregister.Action("RepeatUntilNotFoundAction", &RepeatUntilNotFoundAction{})

@@ -182,6 +182,37 @@
     },
     "cases": [
         {
+            "name": "summon-already-drawn",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "featured",
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-hero-recovered",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "featured",
+                "free",
+                "network",
+                "hero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonWait",
+                "SceneWaitNetworkExit",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
             "name": "summon-hero",
             "maxCaptures": 19,
             "entry": "DailyFreeSummon",
@@ -330,7 +361,8 @@
                 "__SummonWait"
             ],
             "result": "failure",
-            "failureNode": "SceneLoginRequired"
+            "failureNode": "SceneLoginRequired",
+            "messages": ["请手动登录后重试"]
         },
         {
             "name": "summon-late-stop",

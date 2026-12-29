@@ -194,6 +194,32 @@
                 "EpisodeStart"
             ]
         },
+        "startGlowFirst": {
+            "image": "EpisodePush/StartGlow033.png",
+            "hold": 1
+        },
+        "startGlowFresh": {
+            "image": "EpisodePush/StartGlow267.png",
+            "hold": 1,
+            "click": [
+                1100,
+                649,
+                87,
+                26
+            ],
+            "actions": ["EpisodeStart"]
+        },
+        "startGlowPeak": {
+            "image": "EpisodePush/StartGlow420.png",
+            "hold": 1,
+            "click": [
+                1100,
+                649,
+                87,
+                26
+            ],
+            "actions": ["EpisodeStart"]
+        },
         "defeat": {
             "image": "EpisodePush/FailedMuMu.png",
             "click": [
@@ -1264,6 +1290,63 @@
     },
     "cases": [
         {
+            "name": "episode-story-battle-defeat",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "home",
+                "read",
+                "skip",
+                "confirm",
+                "reward",
+                "prepare",
+                "loading",
+                "support",
+                "start",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "EpisodeAdvanced",
+                "__EpisodeAwaitStart",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-victory-story-battle",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "home",
+                "guard",
+                "loading",
+                "support",
+                "start",
+                "victory",
+                "friendship",
+                "mvp",
+                "heart",
+                "retryHeart",
+                "unlocked",
+                "read",
+                "skip",
+                "confirm",
+                "reward",
+                "prepare",
+                "loading",
+                "support",
+                "start",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "EpisodeVictoryConfirmed",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
             "name": "episode-story",
             "maxCaptures": 7,
             "entry": "EpisodePushStart",
@@ -1457,6 +1540,49 @@
             ],
             "result": "failure",
             "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-start-glow",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "support",
+                "startGlowFirst",
+                "startGlowFresh",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "__EpisodeAwaitStart",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-start-glow-combat",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "support",
+                "startGlowFirst",
+                "startGlowPeak",
+                "combat",
+                "goldFirst",
+                "goldSecond",
+                "goldStill",
+                "mvp",
+                "reward",
+                "read",
+                "login"
+            ],
+            "expectedNodes": [
+                "__EpisodeAwaitStart",
+                "EpisodeRewardsArrived",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
         },
         {
             "name": "episode-start-delayed",

@@ -752,6 +752,95 @@
     },
     "cases": [
         {
+            "name": "arena-pvp-lobby-reconnect",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "lobby",
+                "hub",
+                "localAfterCancel",
+                "localChosen",
+                "pvpFight",
+                "network",
+                "win",
+                "localAfterWin",
+                "localChosenNext",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "SceneArenaWaitNetworkExit",
+                "__ScenePrivateRetry",
+                "__ArenaChanged"
+            ],
+            "local": true
+        },
+        {
+            "name": "arena-weekly-medal-return",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaWeekly": "Medal",
+                "ArenaFlags": []
+            },
+            "steps": [
+                "lobby",
+                "hub",
+                "weeklyMedal",
+                "weeklyMedalReady",
+                "seasonHall",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaWeeklyClaim",
+                "__ArenaCheckFirst"
+            ]
+        },
+        {
+            "name": "arena-weekly-npc-win",
+            "entry": "ArenaNpcStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "lobby",
+                "hub",
+                "weekly",
+                "weeklySky",
+                "npcTab",
+                "npc",
+                "challenge",
+                "quick",
+                "fight",
+                "missing",
+                "gear",
+                "intro",
+                "auto",
+                "battle",
+                "win",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "__ScenePrivateArenaWeeklyClaim",
+                "__ScenePrivateArenaSelectNpc"
+            ]
+        },
+        {
             "name": "arena-npc-win",
             "entry": "ArenaNpcStart",
             "options": {
