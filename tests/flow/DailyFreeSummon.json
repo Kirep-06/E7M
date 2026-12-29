@@ -1,6 +1,18 @@
 {
     "imageRoot": ".",
     "steps": {
+        "shopExit": {
+            "image": "Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
         "home": {
             "image": "Scene/Home.png"
         },
@@ -52,6 +64,19 @@
             "actions": [
                 "__SummonLogHero",
                 "__SummonReturn"
+            ]
+        },
+        "paidAfterShop": {
+            "image": "DailyFreeSummon/Paid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__SummonPaid",
+                "__ScenePrivateAnyExit"
             ]
         },
         "paid": {
@@ -190,6 +215,21 @@
         }
     },
     "cases": [
+        {
+            "name": "summon-from-shop",
+            "entry": "DailyFreeSummon",
+            "homeVisits": 2,
+            "steps": [
+                "shopExit",
+                "open",
+                "featured",
+                "paidAfterShop",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateSummonViaHome"
+            ]
+        },
         {
             "name": "summon-already-drawn",
             "entry": "DailyFreeSummon",

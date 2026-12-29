@@ -15,7 +15,8 @@
             "__ExploreResumeSupply",
             "__ExploreResumeMap",
             "__ExploreStart",
-            "__ExploreOpenBattle"
+            "__ExploreOpenBattle",
+            "[JumpBack]SceneReturnFromBusiness"
         ],
         "attach": {
             "Target": 1,
