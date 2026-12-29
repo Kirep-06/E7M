@@ -591,6 +591,29 @@ def home_suites():
             yield suite, {"steps": steps, "cases": [case]}
 
 
+def balanced_shards(queue, total):
+    # Timings are estimates only. The live suite is the sole source of case names.
+    timings = Path(__file__).with_name("ci_seconds.tsv").read_text(encoding="utf-8")
+    seconds = {}
+    for line in timings.splitlines():
+        if line.startswith("#"):
+            continue
+        name, value = line.split("\t")
+        require(name not in seconds and int(value) > 0, f"invalid timing for {name}")
+        seconds[name] = int(value)
+    loads = [0] * total
+    owners = {}
+    for name in sorted(queue, key=lambda item: (-seconds.get(item, 8), item)):
+        index = min(range(total), key=loads.__getitem__)
+        owners[name] = index
+        loads[index] += seconds.get(name, 8)
+    # Preserve the original relative order within each serial worker.
+    plan = [[name for name in queue if owners[name] == index] for index in range(total)]
+    flat = [name for group in plan for name in group]
+    require(all(plan) and len(flat) == len(set(flat)) and sorted(flat) == sorted(queue), "invalid CI partition")
+    return plan
+
+
 def main():
     shop = read(Path(__file__).with_name("SecretShop.json"))
     arena = read(Path(__file__).with_name("Arena.json"))
@@ -617,6 +640,9 @@ def main():
         worker(*cases[sys.argv[2]])
         return
     requested = sys.argv[1:]
+    plan_only = requested == ["--ci-plan"]
+    if plan_only:
+        requested = []
     shard = None
     if requested[:1] == ["--ci-shard"]:
         require(len(requested) == 3 and requested[2] in ("4", "12")
@@ -639,8 +665,19 @@ def main():
             print(f"SKIP (no {key})", *local, flush=True)
             selected = [name for name in selected if name not in local]
     queue = [*checks, *selected]
-    if shard is not None:
+    if plan_only or (shard is not None and total == 12 and os.getenv("E7M_BALANCE_FLOW") == "true"):
+        plan = balanced_shards(queue, 12)
+        encoded = json.dumps(plan, separators=(",", ":"))
+        if plan_only:
+            print(encoded)
+            return
+        actual = hashlib.sha256(encoded.encode()).hexdigest()
+        require(os.getenv("E7M_FLOW_PLAN", actual) == actual, "CI shard manifest changed")
+        print(f"CI manifest {actual}, {len(queue)} unique cases", flush=True)
+        queue = plan[shard]
+    elif shard is not None:
         queue = queue[shard::total]
+    if shard is not None:
         require(queue, "empty CI shard")
         print(f"CI shard {shard}/{total} ({len(queue)} cases)", *queue, flush=True)
     # Each child owns its framework and Agent. Bound even native connect/stop/disconnect hangs.

@@ -50,7 +50,7 @@ def node_dependencies():
     ]
 
 
-def fingerprint(suite):
+def runtime(suite):
     image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
     image += [
         os.getenv("ImageOS") or digest(Path("/etc/os-release")),  # noqa: SIM112 - runner variable
@@ -66,8 +66,25 @@ def fingerprint(suite):
     dependencies = node_dependencies() if suite == "nodes" else flow_dependencies()
     if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != "/".join(sys.argv[2:]):
         raise ValueError("inconsistent node shard")
-    data = [image, platform.release(), sys.version, os.cpu_count(), files, dependencies, sys.argv[1:]]
+    if suite == "flow" and os.getenv("E7M_BALANCE_FLOW") == "true":
+        manifest = subprocess.check_output(
+            [sys.executable, "-B", "tests/flow/run.py", "--ci-plan"], timeout=60
+        ).splitlines()[-1]
+        plan = json.loads(manifest)
+        if len(plan) != 12 or not all(plan):
+            raise ValueError("incomplete Flow plan")
+        os.environ["E7M_FLOW_PLAN"] = hashlib.sha256(manifest).hexdigest()
+        print("Flow manifest", os.environ["E7M_FLOW_PLAN"], flush=True)
+        dependencies.append(os.environ["E7M_FLOW_PLAN"])
+    data = [image, platform.release(), sys.version, os.cpu_count(), files, dependencies]
+    if not data[3]:
+        raise ValueError("unknown CPU count")
     parts = [hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest() for item in data]
+    return parts
+
+
+def fingerprint(parts, arguments):
+    parts = [*parts, hashlib.sha256(json.dumps(arguments).encode()).hexdigest()]
     print(
         "Runtime hashes (image, kernel, Python, CPUs, agents, dependencies, shard):",
         *(x[:12] for x in parts),
@@ -101,12 +118,22 @@ def flow_dependencies():
 
 
 def main():
-    suite, index, total = sys.argv[1:]
     os.environ.pop("E7M_CI_MAA_NODE", None)
+    os.environ.pop("E7M_FLOW_PLAN", None)
+    if sys.argv[1:] == ["--verify-flow"]:
+        if os.getenv("E7M_BALANCE_FLOW") != "true":
+            raise ValueError("unexpected comparison environment")
+        # One complete local runtime per job. Only whole shard fingerprints leave the runner.
+        parts = runtime("flow")
+        keys = [fingerprint(parts, ["flow", str(index), "12"]) for index in range(12)]
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print(f"runner{int(os.environ['SLOT'])}={json.dumps(keys)}", file=output)
+        return
+    suite, index, total = sys.argv[1:]
     key = None
     try:
-        key = fingerprint(suite)
-    except (KeyError, ValueError, OSError, TypeError, subprocess.SubprocessError) as exc:
+        key = fingerprint(runtime(suite), sys.argv[1:])
+    except (IndexError, KeyError, ValueError, OSError, TypeError, subprocess.SubprocessError) as exc:
         print(f"No reusable fingerprint ({type(exc).__name__}: {exc})")
     if key and key == os.environ.get("EXPECTED_PROOF"):
         print(f"Reusing verified PR {suite} {index}: {key}", flush=True)
