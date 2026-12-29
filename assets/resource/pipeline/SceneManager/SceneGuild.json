@@ -100,7 +100,7 @@
                 "threshold": 0.86
             },
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -281,7 +281,7 @@
             },
             "InHome",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,

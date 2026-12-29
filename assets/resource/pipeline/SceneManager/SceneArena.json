@@ -349,7 +349,7 @@
         "all_of": [
             "InArenaTeamBack",
             "InArenaTeamReady",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -391,7 +391,7 @@
                 "threshold": 0.88
             },
             "InDialogCloseReady",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -465,7 +465,7 @@
             "__ScenePrivateArenaWeeklyTitle",
             "SceneArenaWeeklyIcon",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -492,7 +492,7 @@
             "__ScenePrivateArenaWeeklyClaimLit",
             "SceneArenaWeeklyIcon",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -628,7 +628,7 @@
                 "threshold": 0.88
             },
             "InDialogCloseReady",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",

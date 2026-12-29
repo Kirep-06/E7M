@@ -193,8 +193,8 @@
                 "order_by": "Vertical"
             },
             "InArenaNpc",
-            "InBusinessInputClear",
-            "InSceneClear",
+            "InBusinessClearAfterNetworkAndDate",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ],
         "box_index": 0
@@ -457,8 +457,8 @@
                 "threshold": 0.88
             },
             "__ArenaQuickStillOn",
-            "InSceneClear",
-            "InBusinessInputClear",
+            "InSceneClearAfterBusiness",
+            "InBusinessClearAfterNetworkAndDate",
             "__ArenaNotInterrupted"
         ]
     },
@@ -502,7 +502,7 @@
             "__ArenaNpcReward",
             "InBusinessInputClear",
             "__ArenaNotInterrupted",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ]
     },
     "__ArenaNpcStart": {
@@ -556,7 +556,7 @@
             "InBusinessInputClear",
             "__ArenaNotInterrupted",
             "InArenaTeamReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ]
     },
     "__ArenaPvpStart": {
@@ -609,7 +609,7 @@
             "InBattleMissingHero",
             "InBusinessInputClear",
             "__ArenaNotInterrupted",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ]
     },
     "__ArenaMissingHeroConfirm": {
@@ -660,7 +660,7 @@
             "InBattleUnequippedHero",
             "InBusinessInputClear",
             "__ArenaNotInterrupted",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ]
     },
     "__ArenaEquipConfirm": {
@@ -710,8 +710,8 @@
         "all_of": [
             "__ArenaAutoOff",
             "__ArenaField",
-            "InSceneClear",
-            "InBusinessInputClear",
+            "InSceneClearAfterBusiness",
+            "InBusinessClearAfterNetworkAndDate",
             "__ArenaNotInterrupted"
         ]
     },
@@ -758,7 +758,7 @@
         "all_of": [
             "__ArenaQuickResult",
             "InBusinessInputClear",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ]
     },
@@ -803,7 +803,7 @@
             "__ArenaBattleReport",
             "__ArenaVictory",
             "InBusinessInputClear",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ],
         "pre_wait_freezes": {
@@ -1739,7 +1739,7 @@
             },
             "InBusinessInputClear",
             "__ArenaNotInterrupted",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ]
     },
     "__ArenaRefreshFree": {
@@ -1800,7 +1800,7 @@
                 ]
             },
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             "__ArenaNotInterrupted"
         ]
     },
@@ -1852,7 +1852,7 @@
             },
             "__ArenaRefreshConfirm",
             "InBusinessInputClear",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ]
     },
@@ -1936,7 +1936,7 @@
             "__ArenaFriendOffer",
             "InBusinessInputClear",
             "__ArenaNotInterrupted",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ]
     },
     "__ArenaBuyFriendship": {
@@ -1984,7 +1984,7 @@
             "__ArenaSkyOffer",
             "__ArenaFlagDialog",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             "__ArenaNotInterrupted"
         ],
         "box_index": 1
@@ -2080,7 +2080,7 @@
             "__ArenaOnlySky",
             "InBusinessInputClear",
             "__ArenaNotInterrupted",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ]
     },
     "__ArenaBuySky": {
@@ -2140,7 +2140,7 @@
             },
             "__ArenaFlagDialog",
             "InBusinessInputClear",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted",
             "__ArenaSingleOffer"
         ]
@@ -2189,7 +2189,7 @@
                 ]
             },
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             "__ArenaNotInterrupted"
         ]
     },
@@ -2239,7 +2239,7 @@
             "__ArenaBattleReport",
             "__ArenaDefeat",
             "InBusinessInputClear",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ],
         "pre_wait_freezes": {
@@ -2346,8 +2346,8 @@
             "__ArenaChallenge",
             "__ArenaSelected1",
             "InArenaPvp",
-            "InBusinessInputClear",
-            "InSceneClear",
+            "InBusinessClearAfterNetworkAndDate",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ],
         "pre_delay": 0,
@@ -2360,8 +2360,8 @@
             "__ArenaChallenge",
             "__ArenaSelected2",
             "InArenaPvp",
-            "InBusinessInputClear",
-            "InSceneClear",
+            "InBusinessClearAfterNetworkAndDate",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ],
         "pre_delay": 0,
@@ -2374,8 +2374,8 @@
             "__ArenaChallenge",
             "__ArenaSelected3",
             "InArenaPvp",
-            "InBusinessInputClear",
-            "InSceneClear",
+            "InBusinessClearAfterNetworkAndDate",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ],
         "pre_delay": 0,

@@ -52,7 +52,7 @@
         "all_of": [
             "InForgeLevel",
             "InTouchCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 1,
         "pre_wait_freezes": {

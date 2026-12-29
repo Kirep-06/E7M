@@ -4,7 +4,7 @@
         "all_of": [
             "__ForestPenguinReceiptTitle",
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -32,7 +32,7 @@
         "all_of": [
             "__ForestFlowerReceiptTitle",
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -60,7 +60,7 @@
         "all_of": [
             "__ForestMolaReceiptTitle",
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -107,7 +107,7 @@
             },
             "__ForestCareGreen",
             "InForest",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -137,7 +137,7 @@
             },
             "__ForestCareGreen",
             "InForest",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -167,7 +167,7 @@
             },
             "__ForestCareGreen",
             "InForest",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",

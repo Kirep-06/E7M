@@ -51,6 +51,8 @@ const readFlow = (name) =>
 const resource = (name) =>
     JSON.parse(readFileSync(new URL(`../../assets/resource/pipeline/${name}.json`, import.meta.url), "utf8"));
 
+const businessAfterNetworkAndDate = "InBusinessClearAfterNetworkAndDate";
+const sceneAfterBusiness = "InSceneClearAfterBusiness";
 const businessWait = (date) => ["SceneLoginRequired", network, date, "[JumpBack]SceneHandleCommonPopup"];
 
 // 风险按业务用途声明，单击与可补点操作分别保留各自的次数和回执约束。
@@ -223,6 +225,65 @@ function riskParam(name) {
     return {position_risk: riskByNode.get(name)};
 }
 
+// 仅正向 And 前项能为同帧后项提供证据。Or、反向判断、独立调用和下一帧均不继承。
+function checkSameFrameGuards(nodes) {
+    function blockers(name) {
+        const guard = nodes.get(name);
+        assert.equal(guard.custom_recognition, "NotMatched", name);
+        const blocked = nodes.get(guard.custom_recognition_param.node);
+        assert.equal(blocked.recognition, "Or", name);
+        return blocked.any_of;
+    }
+    const network = blockers("InNetworkClear");
+    assert.deepEqual(network, ["InNetworkDiamond", "InNetworkPrompt"]);
+    assert.equal(nodes.get("InDateChangeClear").custom_recognition, "NotMatched");
+    assert.equal(nodes.get("InDateChangeClear").custom_recognition_param.node, "InDateChange");
+    const common = [...network, "InDateChange"];
+    const [startup, ...scene] = blockers("InSceneClear");
+    assert.equal(nodes.get(startup).recognition, "Or");
+    assert.deepEqual([...nodes.get(startup).any_of, ...scene], [...common, ...blockers(sceneAfterBusiness)]);
+    assert.deepEqual(blockers("InBusinessInputClear"), [...blockers(businessAfterNetworkAndDate), "InDateChange", ...network]);
+
+    // 更新按钮由货架底部布局提供前置检查。保留子节点名和层级供价格证据核对。
+    const uses = new Map([[businessAfterNetworkAndDate, 0], [sceneAfterBusiness, 0], ["__SecretShopUpdate", 0]]);
+    const required = new Set(["InSceneClear", "InBusinessInputClear", "InNetworkClear", "InDateChangeClear"]);
+    function collect(name, path = []) {
+        if (required.has(name)) return new Set([name]);
+        const node = nodes.get(name);
+        const seen = new Set();
+        if (node?.recognition !== "And" || node.inverse) return seen;
+        assert.ok(!path.includes(name), name);
+        for (const child of node.all_of) {
+            if (child === businessAfterNetworkAndDate || child === "__SecretShopUpdate") {
+                if (name === "__SecretShopUpdate") assert.equal(child, businessAfterNetworkAndDate);
+                else assert.ok(seen.has("InSceneClear") || seen.has("InBusinessInputClear") ||
+                    (seen.has("InNetworkClear") && seen.has("InDateChangeClear")), name);
+                seen.add("InBusinessInputClear");
+            } else if (child === sceneAfterBusiness) {
+                assert.ok(seen.has("InBusinessInputClear"), name);
+                seen.add("InSceneClear");
+            } else if (typeof child === "string") {
+                for (const guard of collect(child, [...path, name])) seen.add(guard);
+            }
+        }
+        return seen;
+    }
+    for (const [name, node] of nodes) {
+        const text = JSON.stringify(node);
+        for (const key of uses.keys()) {
+            const count = text.split(`"${key}"`).length - 1;
+            if (!count) continue;
+            assert.equal(node.recognition, "And", name);
+            assert.ok(!node.inverse, name);
+            assert.equal(node.all_of.filter((n) => n === key).length, count, name);
+            if (key === "__SecretShopUpdate") assert.equal(name, "__SecretShopOpenRefreshSource");
+            uses.set(key, uses.get(key) + count);
+            collect(name);
+        }
+    }
+    assert.deepEqual([...uses.values()], [85, 47, 1]);
+}
+
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
     assert.equal(riskByNode.size, 226);
     const assets = new URL("../../assets/", import.meta.url);
@@ -249,6 +310,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
             assert.equal(node.custom_action_param?.position_risk, undefined, key);
         }
     }
+    checkSameFrameGuards(base);
     for (const page of ["ArenaList", "Mailbox", "SecretShop", "Forge", "Guild", "Episode",
         "Sanctuary", "Forest", "Summon", "WorldBoss"]) {
         checkRoundSource(base.get("__ScenePrivate" + page + "Reached"), "In" + page);
@@ -450,12 +512,12 @@ test("日常四十个点击按原用途复核，姓名及调量另绑定本笔�
         assert.deepEqual(Object.keys(flow).filter(k => flow[k].custom_recognition === "VerifyTarget").sort(), expected.sort());
     }
     const summon = resource("DailyFreeSummon/FlowSources");
-    assert.deepEqual(summon.__SummonDismissVoiceSource.all_of, ["__SummonVoice", "__SummonHero", "__SummonName", "InSceneClear"]);
+    assert.deepEqual(summon.__SummonDismissVoiceSource.all_of, ["__SummonVoice", "__SummonHero", "__SummonName", sceneAfterBusiness]);
     assert.deepEqual(summon.__SummonReturnSource.all_of, ["__SummonBack", "__SummonResult", "__SummonName", "InSceneClear"]);
     const mail = resource("Mailbox/FlowSources");
-    assert.deepEqual(mail.__MailboxClaimSource.all_of, ["__MailboxClaimText", "__MailboxClaimLit", "InMailbox", "InBusinessInputClear"]);
-    assert.deepEqual(mail.__MailboxConfirmSource.all_of, ["__MailboxConfirmButton", "__MailboxQuestion", "InSceneClear", "InBusinessInputClear"]);
-    assert.deepEqual(mail.__MailboxCloseSource.all_of, ["SceneDialogClickToClose", "__MailboxReceipt", "InSceneClear", "InBusinessInputClear"]);
+    assert.deepEqual(mail.__MailboxClaimSource.all_of, ["__MailboxClaimText", "__MailboxClaimLit", "InMailbox", businessAfterNetworkAndDate]);
+    assert.deepEqual(mail.__MailboxConfirmSource.all_of, ["__MailboxConfirmButton", "__MailboxQuestion", "InSceneClear", businessAfterNetworkAndDate]);
+    assert.deepEqual(mail.__MailboxCloseSource.all_of, ["SceneDialogClickToClose", "__MailboxReceipt", "InSceneClear", businessAfterNetworkAndDate]);
 });
 
 test("日常后排先核本轮，再取原判据框，不把轮次无效当作反选命中", () => {
@@ -504,7 +566,7 @@ test("秘密商店和体力九个滑动保留路径、时长与上限，仅首�
         const first = step === "Slide";
         const down = step === "Align" || step === "ShowRed";
         const page = first ? "__SecretShopTop" : step === "ShowRed" ? "__SecretShopBottomLayout" : "__SecretShopShelf";
-        assert.deepEqual(shopSources[name + "Source"].all_of, [page, "InBusinessInputClear"]);
+        assert.deepEqual(shopSources[name + "Source"].all_of, [page, businessAfterNetworkAndDate]);
         if (down) {
             const node = shop[name];
             assert.equal(node.custom_action, "RepeatUntilFoundAction");
@@ -523,7 +585,7 @@ test("秘密商店和体力九个滑动保留路径、时长与上限，仅首�
         const page = side ? "__ShopEnergyShop" : {recognition: "Or", any_of: ["__ShopEnergyGeneral", "__ShopEnergyExchange"]};
         for (const back of [true, false]) {
             const name = "__ShopEnergy" + (side ? "Side" : "Shelf") + (back ? "Back" : "Forward");
-            assert.deepEqual(searchSources[name + "Source"].all_of, [page, "InBusinessInputClear", "InSceneClear"]);
+            assert.deepEqual(searchSources[name + "Source"].all_of, [page, "InBusinessInputClear", sceneAfterBusiness]);
             swipe(search[name], "ShopEnergyScroll", back ? start : end, back ? end : start,
                 side ? 480 : 760, side ? 2 : 3, {rate_limit: 200, time: 200, target: side ? [58, 122, 134, 573] : [323, 150, 926, 472]});
         }
@@ -582,7 +644,7 @@ test("每日召唤只提交免费单抽，点击报错仍只等结果，动画�
     assert.equal(draw.custom_action_param.retry_node, "__SummonDraw");
     assert.equal(draw.repeat ?? 1, 1);
     assert.deepEqual(resource("DailyFreeSummon/FlowSources").__SummonDrawSource.all_of, [
-        "__SummonSingle", "__SummonFreeLabel", "__SummonCovenant", "__SummonClear", "InSceneClear",
+        "__SummonSingle", "__SummonFreeLabel", "__SummonCovenant", "__SummonClear", sceneAfterBusiness,
     ]);
     assert.deepEqual(draw.next, ["__SummonWait"]);
     assert.deepEqual(draw.on_error, ["__SummonRecheckDraw"]);
@@ -673,7 +735,7 @@ test("精灵之森启动先处理遗留回执，再尝试导航，关闭次数�
         assert.equal(flow[name].max_hit, 1);
         const source = resource("Forest/FlowSources")[name + "Source"];
         assert.equal(source.box_index, 1);
-        assert.deepEqual(source.all_of.slice(1), ["InDialogCloseReady", "InSceneClear"]);
+        assert.deepEqual(source.all_of.slice(1), ["InDialogCloseReady", sceneAfterBusiness]);
         checkRepeat(flow[name], name, name, name, 0, []);
         assert.deepEqual(flow[name].next, navigate.next);
     }
@@ -718,7 +780,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
             checkRepeat(flow[action], action, action, action, 0, []);
             checkResultRoute(flow, action, "__ForestRecheck" + kind, wait);
         }
-        assert.deepEqual(recognition[ready].all_of.slice(-2), ["InForest", "InBusinessInputClear"]);
+        assert.deepEqual(recognition[ready].all_of.slice(-2), ["InForest", businessAfterNetworkAndDate]);
         assert.deepEqual(flow[wait].next, [...businessWait(stage.date), ...results]);
         assert.ok(pending.includes(ready));
     }
@@ -771,7 +833,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
     const green = recognition.__ForestCareGreen;
     assert.deepEqual(recognition.__ForestCareReady.all_of, [
         {recognition: "OCR", roi: [1112, 534, 133, 45], expected: ["照料[（(]\\s*[012]\\s*/\\s*3[)）]"]},
-        "__ForestCareGreen", "InForest", "InBusinessInputClear",
+        "__ForestCareGreen", "InForest", businessAfterNetworkAndDate,
     ]);
     assert.deepEqual(
         [green.recognition, green.roi, green.method, green.lower, green.upper, green.count],
@@ -779,7 +841,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
     );
     assert.equal(recognition.__ForestCareGray.recognition, "And");
     assert.deepEqual(recognition.__ForestCareGray.all_of, [
-        "InForest", "InBusinessInputClear", absent("__ForestReceiptVisible"), absent("__ForestCareGreen"),
+        "InForest", businessAfterNetworkAndDate, absent("__ForestReceiptVisible"), absent("__ForestCareGreen"),
         {recognition: "ColorMatch", roi: [1082, 542, 31, 25], method: 40, lower: [80, 0, 100], upper: [125, 95, 190], count: 120},
     ]);
     for (const n of [0, 1, 2]) {
@@ -788,7 +850,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
         const source = resource("Forest/FlowSources")[from + "Source"];
         assert.equal(source.recognition, "And");
         assert.deepEqual(source.all_of, [
-            countText(n), "__ForestCareGreen", "InForest", "InBusinessInputClear", absent("__ForestReceiptVisible"),
+            countText(n), "__ForestCareGreen", "InForest", businessAfterNetworkAndDate, absent("__ForestReceiptVisible"),
         ]);
         checkRepeat(flow[from], from, from, from, 0, []);
         assert.deepEqual(flow[from].anchor, {ForestCareResult: to, ForestCareEntry: "__ForestCare"});
@@ -809,7 +871,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
         assert.equal(flow[name].recognition, "And");
         assert.deepEqual(flow[name].all_of, [
             ...(name === "__ForestMolaResting" ? [roundGate] : []),
-            "InForest", "InBusinessInputClear", ...proof,
+            "InForest", businessAfterNetworkAndDate, ...proof,
             absent(ready),
         ]);
         assert.equal(flow[name].action, undefined);
@@ -824,7 +886,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
     assert.deepEqual(flow.__ForestFinish.all_of, [
         roundGate,
         "InForest",
-        "InBusinessInputClear",
+        businessAfterNetworkAndDate,
         {
             recognition: "Custom",
             custom_recognition: "NotMatched",
@@ -1148,7 +1210,7 @@ test("世界首领战按轮次补点，跳过耗尽后仍等待奖励，不重�
         repeat_count: 3,
         interval_ms: 3000,
     });
-    assert.deepEqual(flow.__WorldBossSkipSource.all_of.slice(-3, -1), ["InSceneClear", "InBusinessInputClear"]);
+    assert.deepEqual(flow.__WorldBossSkipSource.all_of.slice(-3, -1), ["InSceneClear", businessAfterNetworkAndDate]);
     assert.deepEqual(skip.next, ["__WorldBossWaitRewards"]);
     assert.deepEqual(skip.on_error, ["__WorldBossSkipExhausted"]);
     assert.deepEqual(flow.__WorldBossSkipExhausted.next, skip.next);
@@ -1273,7 +1335,7 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         assert.equal(submit.anchor?.ArenaPending, undefined);
         if (name.startsWith("Buy")) assert.equal(submit.anchor?.ArenaFlagsPending, undefined);
         const checks = flow[node + "Source"].all_of;
-        assert.ok(checks.includes("InBusinessInputClear") && checks.includes("__ArenaNotInterrupted"));
+        assert.ok(checks.includes(name === "RefreshGold" ? businessAfterNetworkAndDate : "InBusinessInputClear") && checks.includes("__ArenaNotInterrupted"));
         assert.deepEqual(submit.next.slice(0, prefix.length), prefix);
         if (name.startsWith("Refresh")) {
             assert.deepEqual(submit.next.slice(prefix.length), ["__ArenaChanged"]);
@@ -1320,7 +1382,7 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
     const absent = node => ({recognition: "Custom", custom_recognition: "NotMatched", custom_recognition_param: {node}});
     const visible = "__ArenaSelectionVisible";
     const remember = {recognition: "Custom", custom_recognition: "ArenaRememberOpponents"};
-    const clear = ["InArenaPvp", "InBusinessInputClear", "InSceneClear", "__ArenaNotInterrupted"];
+    const clear = ["InArenaPvp", businessAfterNetworkAndDate, sceneAfterBusiness, "__ArenaNotInterrupted"];
     function source(name, conditions, type = "And") {
         const node = recognition[name];
         assert.equal(node.recognition, type, name);
@@ -1477,7 +1539,7 @@ test("竞技场优先友情点和免费刷新，用户次数只绑定外层购�
     const amount = new RegExp(gold[2].expected[0]);
     for (const valid of ["1", "10000", "12,345", "1,000,000"]) assert.match(valid, amount);
     for (const invalid of ["", "0", "00", "-1", "1.5", "1,00", "10天空石", "免费"]) assert.doesNotMatch(invalid, amount);
-    assert.deepEqual(gold.slice(3), ["InSceneClear", "InBusinessInputClear", "__ArenaNotInterrupted"]);
+    assert.deepEqual(gold.slice(3), ["InSceneClear", businessAfterNetworkAndDate, "__ArenaNotInterrupted"]);
     assert.equal(flow.__ArenaRefreshFree.max_hit, undefined);
     for (const [key, node] of [["ArenaSkyLimit", "__ArenaBuySky"], ["ArenaGoldLimit", "__ArenaRefreshGold"]]) {
         assert.equal(option[key].pipeline_override[node].max_hit, "{Count}");
@@ -1563,7 +1625,7 @@ test("主线开战和三种提示各复核原按钮，单项至多三击，报�
         const ready = episode[`__${name}Ready`];
         const checks = [button, "InSceneClear"];
         if (name === "EpisodeStart") checks.push({recognition: "Custom", custom_recognition: "EpisodeEnough"});
-        checks.push("InBusinessInputClear");
+        checks.push(businessAfterNetworkAndDate);
         if (name === "EpisodeStart") checks.push("EpisodeStartLabel");
         assert.deepEqual(ready, {
             recognition: "And", all_of: checks,
@@ -1614,12 +1676,12 @@ test("主线战前先核战果和进展，胜利复核丢帧不代按，进入�
     assert.deepEqual(battle.EpisodeDefeatStop.next.slice(-2), ["__EpisodeDefeatTitle", "EpisodeReturnHome"]);
     checkRoundSource(battle.EpisodeDefeatStop, "__EpisodeDefeatStopSource");
     assert.deepEqual(battle.__EpisodeDefeatStopSource.all_of, ["EpisodeFailed", "InSceneClear"]);
-    assert.deepEqual(battle.__EpisodeVictoryCandidateSource.all_of, ["EpisodeClear", "InSceneClear", "InBusinessInputClear"]);
+    assert.deepEqual(battle.__EpisodeVictoryCandidateSource.all_of, ["EpisodeClear", "InSceneClear", businessAfterNetworkAndDate]);
     assert.deepEqual(battle.__EpisodeCheckVictory.all_of, ["__EpisodeVictoryCandidateSource"]);
     assert.deepEqual(battle.__EpisodeCheckVictory.next, [
         "SceneLoginRequired", "EpisodeVictoryConfirmed", deadline, "__EpisodeAwaitReceipt",
     ]);
-    assert.deepEqual(battle.__EpisodeInCombat.all_of, ["EpisodeCombatVisible", "InBusinessInputClear"]);
+    assert.deepEqual(battle.__EpisodeInCombat.all_of, ["EpisodeCombatVisible", businessAfterNetworkAndDate]);
     checkRoundSource(battle.__EpisodeIntro, {
         recognition: "Or", any_of: ["__EpisodeConfirmStorySource", "__EpisodeSkipStoryVisible", "__EpisodeVideoObserved"],
     });
@@ -1726,7 +1788,7 @@ test("体力选货和调量遇到日切回厅重进，重新识别当前可购�
         assert.deepEqual(params.wait_nodes.slice(0, targets.length), targets.map(t => t + "Source"), name);
         assert.equal(params.retry_node, name);
         const checks = resource("ShopEnergy/FlowSources")[name + "Source"].all_of;
-        assert.equal(checks.at(-1), "InSceneClear", name);
+        assert.equal(checks.at(-1), sceneAfterBusiness, name);
         if (name === "__ShopEnergyMax" || name === "__ShopEnergyPlus") {
             assert.equal(checks[1], "__ShopEnergySingle");
             assert.deepEqual(checks[2].expected, ["^1/[23]$"]);
@@ -1856,7 +1918,7 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(sources.__SecretShopUpdateText.expected, ["^立即更新$"]);
     assert.equal(sources.__SecretShopUpdate.box_index, 1);
     assert.deepEqual(sources.__SecretShopUpdate.all_of, [
-        "InBusinessInputClear", {recognition: "Custom", custom_recognition: "SecretShopSameBottom"},
+        businessAfterNetworkAndDate, {recognition: "Custom", custom_recognition: "SecretShopSameBottom"},
     ]);
     assert.equal(open.custom_action, "RepeatUntilFoundAction");
     assert.equal(open.repeat ?? 1, 1);
@@ -1925,7 +1987,7 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(secret.__SecretShopPurchased.all_of, ["__SecretShopSold", "__SecretShopShelf"]);
     assert.equal(items.__SecretShopSold.roi, "[Anchor]SecretShopOffer");
     assert.equal(secret.__SecretShopPurchased.next, undefined);
-    assert.deepEqual(sources.__SecretShopConfirmRefreshSource.all_of, ["__SecretShopRefreshDialog", "InBusinessInputClear"]);
+    assert.deepEqual(sources.__SecretShopConfirmRefreshSource.all_of, ["__SecretShopRefreshDialog", businessAfterNetworkAndDate]);
     assert.equal(rec.__SecretShopRefreshDialog.box_index, 1);
     assert.equal(rec.__SecretShopShelf.all_of[0].template, "SecretShop/Refresh.png");
     assert.deepEqual(secret.__SecretShopConfirmRefresh.anchor, {SecretShopPendingRefresh: ""});
@@ -2025,7 +2087,7 @@ test("主线执行即连续推进并跳过教学，剧情补点不重复确认�
     checkSceneInput(bond, "center", ["EpisodeAdvanced"]);
     const bondSource = resource("Interface/SceneRewards").SceneCloseBondUnlockSource;
     assert.equal(bondSource.box_index, 3);
-    assert.deepEqual(bondSource.all_of, ["InBondUnlock", "InSceneClear", "InBusinessInputClear", {
+    assert.deepEqual(bondSource.all_of, ["InBondUnlock", "InSceneClear", businessAfterNetworkAndDate, {
         recognition: "TemplateMatch", roi: [599, 499, 82, 32], template: "SceneManager/DialogOKLabel.png", threshold: 0.95,
     }]);
     assert.equal(bond.next.at(-1), "__ScenePrivateBondGone");
@@ -2046,7 +2108,7 @@ test("主线先处理回执再按正文区分开放通知，其他弹窗只在�
     assert.deepEqual(close.InFeatureUnlockNotice.expected, ["^.+现已开放[。.]?$"]);
     const ready = close.__ScenePrivateNoticeReady;
     assert.equal(ready.recognition, "And");
-    assert.deepEqual(ready.all_of, ["InFeatureUnlockNotice", "InDialogCloseReady", "InSceneClear"]);
+    assert.deepEqual(ready.all_of, ["InFeatureUnlockNotice", "InDialogCloseReady", sceneAfterBusiness]);
     assert.equal(ready.box_index, 1);
     assert.equal(ready.action, undefined);
     assert.equal(close.SceneCloseClickNotice.recognition, "Custom");
@@ -2062,7 +2124,7 @@ test("主线先处理回执再按正文区分开放通知，其他弹窗只在�
         const touch = name === "SceneCloseTouchFriendship";
         checkRepeat(close[name], name, name, name, 0, ["EpisodeAdvanced"]);
         assert.equal(close[name + "Source"].box_index, 2);
-        assert.deepEqual(close[name + "Source"].all_of.slice(-2), [touch ? "InTouchCloseReady" : "InDialogCloseReady", "InSceneClear"]);
+        assert.deepEqual(close[name + "Source"].all_of.slice(-2), [touch ? "InTouchCloseReady" : "InDialogCloseReady", sceneAfterBusiness]);
         assert.ok(push.EpisodeSettlement.next.includes("[JumpBack]" + name));
     }
     for (const stage of [
@@ -2123,7 +2185,7 @@ test("主线嵌套回跳优先交还日切，已判败仍失败，回到列表�
         all.__EpisodeVictoryCandidateSource,
         all.EpisodeVictoryConfirmed,
     ])
-        assert.ok(n.all_of.includes("InBusinessInputClear"));
+        assert.ok(n.all_of.includes(businessAfterNetworkAndDate));
     assert.deepEqual(all.__EpisodeDateDefeat.next, ["FailedNode"]);
     assert.deepEqual(all.__EpisodeWaitReconcile.next.slice(-2), ["EpisodeAdvanced", "__EpisodeResumeSeek"]);
     assert.equal(all.EpisodeStoryAlreadyChecked, undefined);
@@ -2188,7 +2250,7 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
     checkRoundSource(flow.__EpisodeCombatReturn, "EpisodeCombatVisible");
     checkRoundSource(flow.EpisodeSkipGone, notMatched("__EpisodeSkipStoryVisible"));
     assert.deepEqual(flow.__EpisodeSkipStoryVisible.all_of, [
-        "EpisodeStorySkip", "InSceneClear", "InBusinessInputClear", notMatched("EpisodeSkipBlocked"),
+        "EpisodeStorySkip", "InSceneClear", businessAfterNetworkAndDate, notMatched("EpisodeSkipBlocked"),
     ]);
     checkRoundSource(flow.EpisodeGoldCandidate, "EpisodeGoldVisible");
     assert.deepEqual(flow.EpisodeGoldCandidate.next, ["SceneLoginRequired", "EpisodeDefeatStop", "EpisodeDismissGold", "EpisodeWaitBattleResult"]);
@@ -2197,28 +2259,28 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
     assert.deepEqual(flow.EpisodeDismissVictory.custom_action_param.action_param.target, [640, 446]);
     assert.deepEqual(flow.__EpisodeDismissVictorySource.all_of, [
         {recognition: "Custom", custom_recognition: "EpisodeClearArea"}, "EpisodeClear", "InSceneClear",
-        notMatched("EpisodeSettlementVisible"), "InBusinessInputClear",
+        notMatched("EpisodeSettlementVisible"), businessAfterNetworkAndDate,
     ]);
     assert.deepEqual(flow.__EpisodeConfirmStorySource.all_of, [
-        "EpisodeStoryConfirm", "EpisodeStoryPrompt", "InSceneClear", "InBusinessInputClear", notMatched("EpisodeSettlementVisible"),
+        "EpisodeStoryConfirm", "EpisodeStoryPrompt", "InSceneClear", businessAfterNetworkAndDate, notMatched("EpisodeSettlementVisible"),
         notMatched("__EpisodeBattleOrResult"),
     ]);
     assert.deepEqual(flow.__EpisodeConfirmMvpSource.all_of, [
         "InBattleMvpBackdrop", "EpisodeMvpLit", "InSceneClear", notMatched("EpisodeSupporterTitle"),
-        "InBusinessInputClear", notMatched("InBattleFriendshipTitle"), textBox("InBattleMvpBackdrop"),
+        businessAfterNetworkAndDate, notMatched("InBattleFriendshipTitle"), textBox("InBattleMvpBackdrop"),
     ]);
     const branches = ["EpisodeVideoHint", "EpisodeVideoDownload"].map(roi => ({
         recognition: "And", all_of: [roi, textBox(roi)], box_index: 1,
     }));
     assert.deepEqual(flow.__EpisodeVideoHoldSource.all_of, [
         {recognition: "And", all_of: [{recognition: "Or", any_of: branches}, noNotice]},
-        "InSceneClear", "InBusinessInputClear", notMatched("EpisodeStoryPrompt"), notMatched("EpisodeStoryConfirm"),
+        "InSceneClear", businessAfterNetworkAndDate, notMatched("EpisodeStoryPrompt"), notMatched("EpisodeStoryConfirm"),
         notMatched("EpisodeSettlementVisible"), notMatched("InSkippableTutorial"), notMatched("EpisodeCombatVisible"),
     ]);
     assert.equal(flow.__EpisodeVideoObserved.action, undefined);
     assert.equal(flow.__EpisodeVideoObserved.recognition, "And");
     assert.deepEqual(flow.__EpisodeVideoObserved.all_of, [
-        "InSceneClear", "InBusinessInputClear",
+        "InSceneClear", businessAfterNetworkAndDate,
         {recognition: "Or", any_of: [
             {recognition: "And", all_of: [
                 {recognition: "Or", any_of: ["EpisodeVideoHint", "EpisodeVideoDownload"]}, noNotice,
@@ -2239,7 +2301,7 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
         assert.ok(!flow[name].next.includes("[JumpBack]EpisodeMotionHold"), name);
     }
     assert.equal(flow.EpisodeMotionHold?.action, undefined);
-    assert.deepEqual(flow.EpisodeVictoryConfirmed.all_of, ["EpisodeClear", "InSceneClear", "InBusinessInputClear"]);
+    assert.deepEqual(flow.EpisodeVictoryConfirmed.all_of, ["EpisodeClear", "InSceneClear", businessAfterNetworkAndDate]);
     // GuardCapture needs the actual candidate name in each outer list.
     assert.equal(flow.EpisodeAdvanced.recognition, "Custom");
     assert.equal(flow.EpisodeAdvanced.custom_recognition, "EpisodeProgress");
@@ -2248,7 +2310,7 @@ test("主线同阶段共用一次长按，战斗复现仅重置跳过和确认�
     }
     assert.equal(flow.EpisodeProgressRow.recognition, "And");
     assert.deepEqual(flow.EpisodeProgressRow.all_of, [
-        "InEpisode", "InBusinessInputClear", notMatched("EpisodeAlbum"), notMatched("EpisodeSettlementVisible"),
+        "InEpisode", businessAfterNetworkAndDate, notMatched("EpisodeAlbum"), notMatched("EpisodeSettlementVisible"),
     ]);
     assert.deepEqual(flow.EpisodeSettlement.next.slice(-3), ["EpisodeReturnFromHome", "EpisodeAdvanced", "[JumpBack]EpisodeVideoHold"]);
     assert.deepEqual(flow.EpisodeReturnFromHome.any_of, ["InLoginSignIn", "InHome"]);
@@ -2278,7 +2340,7 @@ test("标题最多三击，原页未消失时失败，确认到厅才清零", ()
     const key = "__ScenePrivateLoginContinue";
     const title = login[key];
     const exhausted = key + "Exhausted";
-    assert.deepEqual(login[key + "Source"].all_of, ["EnterGame", "InSceneClear", "InBusinessInputClear"]);
+    assert.deepEqual(login[key + "Source"].all_of, ["EnterGame", "InSceneClear", businessAfterNetworkAndDate]);
     assert.equal(title.action, "Click");
     assert.equal(title.repeat ?? 1, 1);
     assert.equal(title.max_hit, 3);
@@ -2311,7 +2373,7 @@ test("双端回厅共用有效箭头，页名只辅助判断换层", () => {
     const common = resource("SceneManager/SceneCommon");
     const key = "__ScenePrivateAnyExit";
     assert.equal(resource("Interface/Scene").SceneAnyEnterHome.next.at(-1), "[JumpBack]" + key);
-    assert.deepEqual(common[key + "Source"].all_of, ["__ScenePrivateBackButton", "InSceneClear", "InBusinessInputClear"]);
+    assert.deepEqual(common[key + "Source"].all_of, ["__ScenePrivateBackButton", "InSceneClear", businessAfterNetworkAndDate]);
     assert.deepEqual(common.__ScenePrivateBackButton.all_of, ["__ScenePrivateArrow", "__ScenePrivateArrowLit"]);
     assert.equal(common[key].post_delay, 1000);
     assert.equal(common[key].max_hit, 100);
@@ -2344,7 +2406,7 @@ test("双端回厅共用有效箭头，页名只辅助判断换层", () => {
     const boss = readPipeline("WorldBoss");
     const recognition = resource("WorldBoss/Recognition");
     for (const page of [pages.InGuild, pages.InWorldBoss]) {
-        assert.deepEqual(page.all_of.slice(-2), ["InSceneClear", "InBusinessInputClear"]);
+        assert.deepEqual(page.all_of.slice(-2), ["InSceneClear", businessAfterNetworkAndDate]);
     }
     for (const [step, source] of [["First", "__WorldBossAssist"], ["Last", "__WorldBossAssist"], ["ConfigureSource", "__WorldBossFormation"]]) {
         const checks = boss["__WorldBoss" + step].all_of;
@@ -2352,7 +2414,7 @@ test("双端回厅共用有效箭头，页名只辅助判断换层", () => {
         assert.deepEqual(recognition[source].all_of.slice(-2), ["InWorldBossTitle", "InBusinessInputClear"]);
     }
     for (const step of ["Skip", "Open", "Loot", "Settle"]) {
-        assert.equal(boss["__WorldBoss" + step + "Source"].all_of.at(-2), "InBusinessInputClear");
+        assert.equal(boss["__WorldBoss" + step + "Source"].all_of.at(-2), step === "Skip" ? businessAfterNetworkAndDate : "InBusinessInputClear");
     }
     const rewards = resource("Interface/SceneRewards");
     checkSceneInput(rewards.SceneCloseAccountRankUp, "click", ["EpisodeAdvanced", homeSuccess]);
@@ -2418,7 +2480,7 @@ test("主线先预览再定位，章节输入保留原滑动和点击，战斗�
         "EpisodePreview", "EpisodeReadStory", "EpisodePrepare", "EpisodeUp", "EpisodeDown",
     ]);
     assert.equal(push.EpisodePreview.action, undefined);
-    assert.deepEqual(push.EpisodePreview.all_of, ["EpisodeAvailable", "InBusinessInputClear"]);
+    assert.deepEqual(push.EpisodePreview.all_of, ["EpisodeAvailable", businessAfterNetworkAndDate]);
     const recognition = resource("EpisodePush/Recognition");
     assert.equal(recognition.EpisodeRowTitle, undefined);
     assert.equal(recognition.EpisodeMission, undefined);
@@ -2432,7 +2494,7 @@ test("主线先预览再定位，章节输入保留原滑动和点击，战斗�
         const name = "Episode" + step;
         const node = push[name];
         const swipe = step === "Up" || step === "Down";
-        const conditions = [row, status, "InBusinessInputClear"];
+        const conditions = [row, status, businessAfterNetworkAndDate];
         if (!swipe) conditions.push({recognition: "Custom", custom_recognition: "EpisodeButtonText", roi: row});
         assert.deepEqual(push["__" + name + "Source"], {
             recognition: "And", all_of: conditions, box_index: swipe ? 0 : 3,
@@ -2466,7 +2528,7 @@ test("主线先预览再定位，章节输入保留原滑动和点击，战斗�
     }
     for (const key of ["EpisodeSpeedSingle", "EpisodeSpeedDouble", "EpisodeAutoIdle"]) {
         assert.equal(settings[key].recognition, "And");
-        assert.deepEqual(settings[key].all_of.slice(-2), ["EpisodeCombatVisible", "InBusinessInputClear"]);
+        assert.deepEqual(settings[key].all_of.slice(-2), ["EpisodeCombatVisible", businessAfterNetworkAndDate]);
     }
 });
 
@@ -2493,7 +2555,7 @@ test("竞技场 NPC 与刷新仅在正式入口复核，等待和金边定位只
     assert.deepEqual(flow.__ArenaNpcChallenge.next.slice(5), ["__ArenaFlagOffer", "[Anchor]ArenaPrepare", "__ArenaNpcChanged", "__ArenaNpcChallenge"]);
     assert.deepEqual(flow.__ArenaNpcPickSource.all_of, [
         {recognition: "TemplateMatch", roi: [297, 164, 70, 355], template: "Arena/NpcBadge.png", threshold: 0.84, order_by: "Vertical"},
-        "InArenaNpc", "InBusinessInputClear", "InSceneClear", "__ArenaNotInterrupted",
+        "InArenaNpc", businessAfterNetworkAndDate, sceneAfterBusiness, "__ArenaNotInterrupted",
     ]);
     const challenge = flow.__ArenaNpcChallengeSource.all_of;
     assert.equal(challenge[0].recognition, "Or");
@@ -2552,12 +2614,14 @@ test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新�
         const after = ["QuickWon", "Won", "Lost"].includes(key) ? ["__ArenaNpcPrepare", "__ArenaPvpPrepare"] :
             ["CancelRefresh", "CancelFlags", "BackFromTeam"].includes(key) ? [] : ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"];
         checkRepeat(flow[name], name, wait, key === "SelectSky" ? "__ArenaRetrySelectSky" : name, 0, after);
-        for (const guard of ["InBusinessInputClear", "InSceneClear", "__ArenaNotInterrupted"]) {
+        const guards = ["SelectSky", "BackFromTeam"].includes(key) ? ["InSceneClear", businessAfterNetworkAndDate] :
+            ["DisableQuick", "EnableAuto"].includes(key) ? [sceneAfterBusiness, businessAfterNetworkAndDate] : ["InBusinessInputClear", sceneAfterBusiness];
+        for (const guard of [...guards, "__ArenaNotInterrupted"]) {
             assert.ok(flow[name + "Source"].all_of.includes(guard), name);
         }
     }
     assert.deepEqual(flow.__ArenaSelectSkySource.all_of, [
-        "__ArenaFriendOffer", "__ArenaSkyOffer", "__ArenaFlagDialog", "InSceneClear", "InBusinessInputClear", "__ArenaNotInterrupted",
+        "__ArenaFriendOffer", "__ArenaSkyOffer", "__ArenaFlagDialog", "InSceneClear", businessAfterNetworkAndDate, "__ArenaNotInterrupted",
     ]);
     const retry = flow.__ArenaRetrySelectSky;
     assert.equal(retry.recognition, "And");
@@ -2612,11 +2676,12 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         checkRepeat(energy[name], name, ["__ShopEnergy" + target, ...daily], name, 0, [direct, after], undefined, "__ShopEnergyDate");
         assert.deepEqual(energy[name].next.slice(-2), [direct, after]);
         assert.deepEqual(resource("ShopEnergy/Search")[after].all_of[0], roundGate);
-        assert.ok(resource("ShopEnergy/FlowSources")[name + "Source"].all_of.includes("InBusinessInputClear"));
+        const checks = resource("ShopEnergy/FlowSources")[name + "Source"].all_of;
+        assert.ok(checks.includes("InBusinessInputClear") || checks.includes(businessAfterNetworkAndDate), name);
     }
     const choose = readPipeline("DailyFreeSummon").__SummonChoose;
     checkRepeat(choose, "__SummonChoose", ["__SummonSelected", ...daily, "__SummonWishEditor"], "__SummonChoose", 0, []);
-    assert.deepEqual(resource("DailyFreeSummon/FlowSources").__SummonChooseSource.all_of, ["__SummonTab", "InSummon", "InBusinessInputClear"]);
+    assert.deepEqual(resource("DailyFreeSummon/FlowSources").__SummonChooseSource.all_of, ["__SummonTab", "InSummon", businessAfterNetworkAndDate]);
 });
 
 test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
@@ -2712,9 +2777,9 @@ test("铁匠复认使用只读入口，等待条件不充当目标，不重复�
         {recognition: "Or", any_of: ["ForgeUpgradeArrow", "ForgeUpgradeNew", "ForgeGate"]}, guard("ForgeSameHints"),
     ]);
     assert.deepEqual(rec.__ForgeRetryCloseSkills.all_of, [
-        "ForgeSkillOutside", "ForgePanelCloseable", "InSceneClear", guard("ForgeSamePanel"),
+        "ForgeSkillOutside", "ForgePanelCloseable", sceneAfterBusiness, guard("ForgeSamePanel"),
     ]);
-    assert.deepEqual(rec.__ForgeRetryHome.all_of.slice(0, 2), ["ForgeReady", "InBusinessInputClear"]);
+    assert.deepEqual(rec.__ForgeRetryHome.all_of.slice(0, 2), ["ForgeReady", businessAfterNetworkAndDate]);
     assert.equal(rec.__ForgeRetryHome.all_of[2].custom_recognition_param.node, "__ForgeRetryOverlay");
     assert.deepEqual(rec.__ForgeRetryOpenGate.all_of.slice(0, 3), ["ForgeChallengeButton", "__ForgeRetryHome", "ForgeGate"]);
 });
@@ -2786,7 +2851,7 @@ test("铁匠五项提交在回执前遇日切回厅失败，确认之后才恢�
         "ForgeBox", "SceneTouchToClose", "InNetworkClear", "InBusinessInputClear", "ForgeBoxCount", "ForgeBelowThreshold",
     ]);
     assert.deepEqual(rec.__ForgeRetryUnderLimit.all_of, [
-        "SceneTouchToClose", "ForgeBoxCloseable", "InSceneClear", "ForgeBelowThreshold",
+        "SceneTouchToClose", "ForgeBoxCloseable", sceneAfterBusiness, "ForgeBelowThreshold",
     ]);
     for (const name of ["ForgeBoxDue", "ForgeBelowThreshold", "ForgeSold"]) {
         assert.equal(rec[name].custom_recognition, name);

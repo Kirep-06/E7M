@@ -4,7 +4,7 @@
         "all_of": [
             "__SummonTab",
             "InSummon",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -17,7 +17,7 @@
             "__SummonFreeLabel",
             "__SummonCovenant",
             "__SummonClear",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -29,7 +29,7 @@
             "__SummonVoice",
             "__SummonHero",
             "__SummonName",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,

@@ -439,7 +439,7 @@
                 "custom_recognition": "VerifyRound"
             },
             "InForest",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -588,7 +588,7 @@
         "recognition": "And",
         "all_of": [
             "InForest",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "ColorMatch",
                 "roi": [
@@ -651,7 +651,7 @@
                 "custom_recognition": "VerifyRound"
             },
             "InForest",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             "__ForestMolaRestText",
             {
                 "recognition": "Custom",

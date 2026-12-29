@@ -5,7 +5,7 @@
             "__MailboxClaimText",
             "__MailboxClaimLit",
             "InMailbox",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -17,7 +17,7 @@
             "__MailboxConfirmButton",
             "__MailboxQuestion",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -29,7 +29,7 @@
             "SceneDialogClickToClose",
             "__MailboxReceipt",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,

@@ -15,7 +15,7 @@
                     "node": "EpisodeSettlementVisible"
                 }
             },
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "box_index": 0
     },
@@ -115,7 +115,7 @@
             },
             "EpisodeSupporterTitle",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "EpisodeCancelSupporter": {
@@ -181,7 +181,7 @@
                     "node": "EpisodeSupporterTitle"
                 }
             },
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -246,7 +246,7 @@
         "all_of": [
             "EpisodeHeroJoin",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "EpisodeButtonText",
