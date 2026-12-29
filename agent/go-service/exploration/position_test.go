@@ -68,10 +68,30 @@ func TestPositionSegment(t *testing.T) {
 	}
 }
 
+func TestMapArrowAndIconMotion(t *testing.T) {
+	frame := func(arrowY, iconY int) evidence {
+		return routeEvidence([]box{{928, arrowY, 23, 23}}, []node{{"Event", box{899, iconY, 81, 83}}}, nil)
+	}
+	for _, step := range []string{"Map", "ResumeMap"} {
+		first := frame(131, 149)
+		c := candidate{first: &first, evidence: frame(127, 149)}
+		if _, stable := c.compare(step, frame(123, 149)); !stable {
+			t.Fatal(step, "floating arrow rejected a stationary icon")
+		}
+		c.evidence = frame(127, 145)
+		if _, stable := c.compare(step, frame(123, 141)); stable {
+			t.Fatal(step, "scrolling map allowed input")
+		}
+		if _, stable := c.compare(step, frame(90, 149)); stable {
+			t.Fatal(step, "unpaired arrow allowed input")
+		}
+	}
+}
+
 func TestMapTargetReferences(t *testing.T) {
 	route := func(delta int) evidence {
 		icon := box{893, 149, 91 + delta, 89 - delta}
-		return evidence{Kind: "Supply", Signature: "Supply/", Box: icon, Refs: []box{icon, {830, 162, 40, 35}, icon}}
+		return evidence{Kind: "Supply", Signature: "Supply/", Box: icon, Refs: []box{icon, icon}}
 	}
 	for _, step := range []string{"Map", "ResumeMap"} {
 		first := route(0)

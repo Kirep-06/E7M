@@ -123,6 +123,18 @@
                 "__MailboxSettled"
             ]
         },
+        "noBatch": {
+            "image": "MailboxNoBatch.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxNoBatch"
+            ]
+        },
         "receipt": {
             "image": "MailboxReceipt.png",
             "click": [
@@ -203,7 +215,7 @@
             "image": "Black.png"
         },
         "oldList": {
-            "image": "MailboxUnavailable.png",
+            "image": "MailboxList.png",
             "stopAfter": 6
         },
         "lost": {
@@ -330,6 +342,17 @@
             ]
         },
         {
+            "name": "mailbox-no-batch",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "claim",
+                "confirm",
+                "noBatch",
+                "home"
+            ]
+        },
+        {
             "name": "mailbox-claim",
             "maxCaptures": 22,
             "entry": "MailboxClaimAll",
@@ -430,6 +453,20 @@
             "expectedNodes": [
                 "SceneWaitNetworkExit",
                 "__ScenePrivateRetry"
+            ]
+        },
+        {
+            "name": "mailbox-network-no-batch",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "offline",
+                "noBatch",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit"
             ]
         },
         {

@@ -49,6 +49,21 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__MailboxNoBatchText": {
+        "recognition": "OCR",
+        "roi": [
+            510,
+            640,
+            260,
+            45
+        ],
+        "expected": [
+            "^无法使用全部领取的邮件。?$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__MailboxClaimTransition": {
         "desc": "确认按钮落点周围的白色点击光圈。只在空列表识别，避免把邮件内容当成特效。",
         "recognition": "And",
