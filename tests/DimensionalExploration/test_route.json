@@ -201,6 +201,29 @@
         {
             "image": "Explore04800.png",
             "hits": []
+        },
+        {
+            "image": "BossMap.png",
+            "hits": [
+                {
+                    "node": "__ExploreResumeMap",
+                    "box": [
+                        900,
+                        301,
+                        82,
+                        94
+                    ]
+                },
+                {
+                    "node": "__ExploreMap",
+                    "box": [
+                        900,
+                        301,
+                        82,
+                        94
+                    ]
+                }
+            ]
         }
     ]
 }

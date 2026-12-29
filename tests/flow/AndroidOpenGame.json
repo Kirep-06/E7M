@@ -82,6 +82,25 @@
     },
     "cases": [
         {
+            "name": "start-title-recovered",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "diamond",
+                "continueTitle",
+                "loading",
+                "fade",
+                "early",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateDiamond",
+                "__ScenePrivateDiamondGone",
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
             "name": "start-secret-shop",
             "entry": "OpenGameToHome",
             "steps": [

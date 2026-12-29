@@ -265,3 +265,5 @@ summon-stop	2
 summon-voice	5
 summon-wish	1
 wrong-price	1
+# Local Windows flow run, rounded up for the one-minute timer and worker startup.
+forge-timed-sale	65

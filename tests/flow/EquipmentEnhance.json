@@ -195,9 +195,49 @@
                 "__EquipmentEvaluate",
                 "__EquipmentDone"
             ]
+        },
+        "network": {
+            "image": "Scene/Diamond.png",
+            "hold": 2
         }
     },
     "cases": [
+        {
+            "name": "equip-powder-network",
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "powderBag",
+                "powderNine",
+                "powderPick12",
+                "powderPreview12",
+                "network",
+                "powderTwelve",
+                "powderPick15",
+                "powderPreview15",
+                "powderRefund",
+                "powderMax"
+            ],
+            "options": {
+                "EquipmentLimit": 1,
+                "EquipmentContinue": "No",
+                "EquipmentSell": "No"
+            },
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 1,
+                    "Continue": false,
+                    "Sell": false
+                }
+            },
+            "messages": [
+                "已检查 1 件，保留 1，建议重铸 0。强化 2 次，出售 0 件",
+                "建议保留，已停止",
+                "当前 +15，副属性分 66.00"
+            ],
+            "expectedNodes": [
+                "__EquipmentNetwork"
+            ]
+        },
         {
             "name": "equip-no-sale",
             "maxCaptures": 5,

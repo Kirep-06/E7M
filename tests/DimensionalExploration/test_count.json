@@ -21,6 +21,12 @@
         {
             "image": "Explore03072.png",
             "hits": []
+        },
+        {
+            "image": "ClearSummary.png",
+            "hits": [
+                "__ExploreBossCount"
+            ]
         }
     ]
 }

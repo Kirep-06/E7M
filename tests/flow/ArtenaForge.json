@@ -1,6 +1,25 @@
 {
     "imageRoot": ".",
     "steps": {
+        "lobby": {
+            "image": "Forge/Lobby.png",
+            "click": [
+                701,
+                620,
+                41,
+                41
+            ],
+            "actions": [
+                "__ScenePrivateOpenForge"
+            ]
+        },
+        "active": {
+            "image": "Forge/FeverActive.png",
+            "actions": [
+                "__ForgeFeverStarted"
+            ],
+            "holdSeconds": 11
+        },
         "openSkills": {
             "image": "Forge/SkillsAfterNetwork.png",
             "click": [
@@ -152,9 +171,54 @@
         "boxStop": {
             "image": "Forge/Storage.png",
             "stopAfter": 2
+        },
+        "stock5": {
+            "image": "Forge/TimedStock5.png",
+            "holdSeconds": 23
+        },
+        "stock6": {
+            "image": "Forge/TimedStock6.png",
+            "holdSeconds": 35
+        },
+        "stock9": {
+            "image": "Forge/TimedStock9.png",
+            "holdSeconds": 47
+        },
+        "stock39": {
+            "image": "Forge/TimedStock39.png"
         }
     },
     "cases": [
+        {
+            "name": "forge-timed-sale",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "lobby",
+                "full200",
+                "storage200",
+                "soldZero",
+                "fever",
+                "early",
+                "active",
+                "stock5",
+                "stock6",
+                "stock9",
+                "stock39"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            },
+            "expectedNodes": [
+                "__ForgeFinish"
+            ]
+        },
         {
             "name": "forge-skills-network-retry",
             "entry": "ArtenaForgeStart",
