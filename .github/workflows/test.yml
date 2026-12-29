@@ -133,6 +133,8 @@ jobs:
     name: Build Go agent
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
+      nodes: ${{ steps.plan.outputs.nodes }}
+      flow: ${{ steps.plan.outputs.flow }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -182,6 +184,7 @@ jobs:
 
       - name: Plan test matrix
         env:
+          JOINT: ${{ (github.ref == 'refs/heads/dev' && github.event_name == 'push' || github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')) && inputs.coverage == 'all' && fromJSON(inputs.proofs || '{}')['flow-0'] != '' }}
           COVERAGE: ${{ inputs.coverage || 'all' }}
         id: plan
         shell: python
@@ -199,10 +202,13 @@ jobs:
               for index in range(total)
           ]
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              if os.environ["JOINT"] == "true":
+                  print("flow=" + json.dumps([s for s in shards if s["suite"] == "flow"]), file=output)
+                  print("nodes=" + json.dumps([s for s in shards if s["suite"] == "nodes"]), file=output)
               print("shards=" + json.dumps(shards), file=output)
 
   verify-flow:
-    if: (github.ref == 'refs/heads/dev' && github.event_name == 'push' || github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')) && inputs.coverage == 'all' && fromJSON(inputs.proofs || '{}')['flow-0'] != ''
+    if: needs.build-go-agent.outputs.flow != '' && needs.build-go-agent.outputs.nodes != ''
     needs: [build-cpp-agent, build-go-agent]
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -210,13 +216,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slot: [0, 1, 2, 3]
+        slot: [0, 1, 2, 3, 4, 5, 6, 7]
         suite: [flow]
     outputs:
       runner0: ${{ steps.verify.outputs.runner0 }}
       runner1: ${{ steps.verify.outputs.runner1 }}
       runner2: ${{ steps.verify.outputs.runner2 }}
       runner3: ${{ steps.verify.outputs.runner3 }}
+      runner4: ${{ steps.verify.outputs.runner4 }}
+      runner5: ${{ steps.verify.outputs.runner5 }}
+      runner6: ${{ steps.verify.outputs.runner6 }}
+      runner7: ${{ steps.verify.outputs.runner7 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -285,7 +295,7 @@ jobs:
         env:
           ACTUAL: ${{ toJSON(needs.verify-flow.outputs) }}
           EXPECTED: ${{ inputs.proofs }}
-          SHARDS: ${{ needs.build-go-agent.outputs.shards }}
+          SHARDS: ${{ needs.build-go-agent.outputs.flow }}
         shell: python
         run: |
           import json, os, re
@@ -293,7 +303,7 @@ jobs:
           shards = json.loads(os.environ["SHARDS"])
           expected = json.loads(os.environ["EXPECTED"])
           actual = json.loads(os.environ["ACTUAL"])
-          reports = [json.loads(actual[f"runner{i}"]) for i in range(4)]
+          reports = [json.loads(actual[f"runner{i}"]) for i in range(8)]
           for report in reports:
               if not isinstance(report, list) or len(report) != 12 or not all(re.fullmatch("[0-9a-f]{64}", x) for x in report):
                   raise ValueError("Invalid runner report")
@@ -306,18 +316,19 @@ jobs:
                   if hits:
                       continue
               pending.append(shard)
-          if pending and any(item["suite"] == "nodes" for item in pending):
-              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-                  print("pending=" + json.dumps(pending), file=output)
+          if [item["index"] for item in shards] != list(range(12)):
+              raise ValueError("Incomplete Flow matrix")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("pending=" + json.dumps(pending), file=output)
 
   maa-tools-test:
     name: maa-tools-test (${{ matrix.suite }}-${{ matrix.index }})
-    needs: [build-cpp-agent, build-go-agent, compare-flow]
+    needs: [build-cpp-agent, build-go-agent]
     if: ${{ !cancelled() && needs.build-cpp-agent.result == 'success' && needs.build-go-agent.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.compare-flow.outputs.pending || needs.build-go-agent.outputs.shards) }}
+        include: ${{ fromJSON(needs.build-go-agent.outputs.flow && needs.build-go-agent.outputs.nodes || needs.build-go-agent.outputs.shards) }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -412,6 +423,82 @@ jobs:
           path: ${{ runner.temp }}/test-proof.txt
           if-no-files-found: error
           retention-days: 1
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: maa-tools-test-logs-${{ matrix.suite }}-${{ matrix.index }}
+          path: tests/maatools
+          retention-days: 3
+
+  pending-flow:
+    name: maa-tools-test (${{ matrix.suite }}-${{ matrix.index }})
+    needs: [build-cpp-agent, build-go-agent, compare-flow]
+    if: ${{ !cancelled() && needs.build-go-agent.outputs.flow != '' && needs.build-go-agent.outputs.nodes != '' && needs.compare-flow.outputs.pending != '[]' && needs.build-cpp-agent.result == 'success' && needs.build-go-agent.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.compare-flow.outputs.pending || needs.build-go-agent.outputs.flow) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/model
+        timeout-minutes: 6
+
+      # custom 识别用例由 install/ 下的 AgentServer 提供；纯内置识别用例不会启动 agent。
+      - name: Download C++ agent
+        timeout-minutes: 4
+        uses: actions/download-artifact@v7
+        with:
+          name: e7m-cpp-algo-linux-x86_64
+          path: install
+
+      - name: Download Go agent
+        timeout-minutes: 4
+        uses: actions/download-artifact@v7
+        with:
+          name: e7m-go-service-linux-x86_64
+          path: install
+
+      # artifact 不保留可执行位；资源目录由仓库软链回 install/ 布局。
+      - name: Prepare agent runtime
+        run: |
+          chmod +x install/agent/cpp-algo install/agent/go-service
+          ln -s ../assets/resource install/resource
+          ln -s ../assets/locales install/locales
+
+      - name: Setup uv for flow tests
+        if: matrix.suite == 'flow'
+        uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Install isolated flow dependencies
+        if: matrix.suite == 'flow'
+        timeout-minutes: 4
+        env:
+          MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
+          UV_HTTP_TIMEOUT: 30
+          UV_HTTP_RETRIES: 2
+        run: |
+          uv venv --python 3.14 "$RUNNER_TEMP/flow-venv"
+          uv pip install --python "$RUNNER_TEMP/flow-venv/bin/python" "maafw==${MAAFW_VERSION#v}" "pillow>=11,<13" json5
+
+      - name: Run test shard
+        timeout-minutes: 45
+        env:
+          MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
+          EXPECTED_PROOF: ${{ fromJSON(inputs.proofs)[format('flow-{0}', matrix.index)] }}
+          E7M_BALANCE_FLOW: "true"
+        run: '"$RUNNER_TEMP/flow-venv/bin/python" -B .github/scripts/ci_flow.py flow ${{ matrix.index }} ${{ matrix.total }}'
 
       - name: Upload logs
         if: failure()

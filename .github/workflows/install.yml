@@ -36,6 +36,73 @@ jobs:
         continue-on-error: true
         run: node .github/scripts/resources.mjs start
 
+      - name: Checkout MFAAvalonia v2.16.6
+        uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
+        with:
+          repository: MaaXYZ/MFAAvalonia
+          ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a
+          path: mfa
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Prepare E7M Windows host
+        run: python tools/prepare_windows_host.py mfa
+
+      # Drop this backport when upstream synchronizes Transceiver::poll and set_timeout.
+      - name: Checkout matching MaaAgentClient source
+        uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
+        with:
+          repository: MaaXYZ/MaaFramework
+          ref: 166dad1d067860fc83b380cba1b2bfc8e226ee56
+          path: framework
+          persist-credentials: false
+
+      - name: Archive corresponding Windows host source
+        if: github.ref_type == 'tag'
+        run: |
+          tar --exclude=.git -czf windows-host.tar.gz -C mfa . -C "$env:GITHUB_WORKSPACE" framework tools/patches/mfa-agent-client
+
+      - uses: actions/upload-artifact@v6
+        if: github.ref_type == 'tag'
+        with:
+          name: E7M-source-windows
+          path: windows-host.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Cache Windows host NuGet packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-win-x64-${{ hashFiles('mfa/**/*.csproj', 'mfa/**/*.props', 'mfa/**/*.targets', 'mfa/**/NuGet.Config') }}
+
+      # Run the pinned host build while Go, the SDK and the native tools are prepared.
+      - name: Start Windows host publish
+        shell: pwsh
+        run: |
+          $script = "$env:RUNNER_TEMP/publish-host.ps1"
+          @'
+          $ErrorActionPreference = 'Stop'
+          dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-x64 > "$env:RUNNER_TEMP/host.out" 2> "$env:RUNNER_TEMP/host.err"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType File -Path "$env:RUNNER_TEMP/host.success" -ErrorAction Stop
+          '@ | Set-Content -LiteralPath $script
+          $proc = Start-Process pwsh -WindowStyle Hidden -WorkingDirectory mfa -PassThru `
+            -ArgumentList @('-NoProfile', '-File', "`"$script`"")
+          "HOST_PID=$($proc.Id)" >> $env:GITHUB_ENV
+          "HOST_START=$($proc.StartTime.Ticks)" >> $env:GITHUB_ENV
+
       - name: Initialize Windows build dependencies
         run: python .github/scripts/ci_git.py submodule update --init --depth 1 agent/cpp-algo/MaaUtils
 
@@ -90,86 +157,43 @@ jobs:
       - name: Select scene test tasks for this build
         run: node tools/pipeline-generate/scene-tests.mjs --ci
 
-      # Drop this backport when upstream synchronizes Transceiver::poll and set_timeout.
-      - name: Checkout matching MaaAgentClient source
-        uses: actions/checkout@v6
-        timeout-minutes: 4
-        env:
-          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
-          GIT_HTTP_LOW_SPEED_TIME: "30"
-        with:
-          repository: MaaXYZ/MaaFramework
-          ref: 166dad1d067860fc83b380cba1b2bfc8e226ee56
-          path: framework
-          persist-credentials: false
-
-      - name: Checkout MFAAvalonia v2.16.6
-        uses: actions/checkout@v6
-        timeout-minutes: 4
-        env:
-          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
-          GIT_HTTP_LOW_SPEED_TIME: "30"
-        with:
-          repository: MaaXYZ/MFAAvalonia
-          ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a
-          path: mfa
-          persist-credentials: false
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Prepare E7M Windows host
-        run: python tools/prepare_windows_host.py mfa
-
-      - name: Archive corresponding Windows host source
-        if: github.ref_type == 'tag'
-        run: |
-          tar --exclude=.git -czf windows-host.tar.gz -C mfa . -C "$env:GITHUB_WORKSPACE" framework tools/patches/mfa-agent-client
-
-      - uses: actions/upload-artifact@v6
-        if: github.ref_type == 'tag'
-        with:
-          name: E7M-source-windows
-          path: windows-host.tar.gz
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Cache Windows host NuGet packages
-        uses: actions/cache@v5
-        with:
-          path: ~/.nuget/packages
-          key: nuget-win-x64-${{ hashFiles('mfa/**/*.csproj', 'mfa/**/*.props', 'mfa/**/*.targets', 'mfa/**/NuGet.Config') }}
-
-      - name: Publish Windows host alongside resources and agents
+      - name: Build Windows client alongside resources and agents
         timeout-minutes: 12
         shell: pwsh
         run: |
           $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
-          $publish = Start-Process dotnet -WorkingDirectory mfa -NoNewWindow -PassThru -ArgumentList @(
-            'publish', 'MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj', '-c', 'Release', '-r', 'win-x64'
+          if ($env:MAAFW_VERSION -ne 'v6.1.0-rc.1') { throw 'Review the MaaAgentClient timeout backport before upgrading' }
+          $build = "$env:RUNNER_TEMP/agent-client"
+          cmake -S tools/patches/mfa-agent-client -B $build -A x64 "-DMAA_HASH_VERSION=$env:MAAFW_VERSION"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $client = Start-Process cmake -NoNewWindow -PassThru -ArgumentList @(
+            '--build', "`"$build`"", '--config', 'RelWithDebInfo', '--target', 'MaaAgentClient'
           )
           try {
             uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
             if ($LASTEXITCODE) { throw "Agent build failed ($LASTEXITCODE)" }
           } finally {
-            if (!$publish.WaitForExit(300000)) {
-              $publish.Kill($true)
-              throw 'Windows host publish timed out'
+            if (!$client.WaitForExit(300000)) {
+              $client.Kill($true)
+              throw 'Windows client build timed out'
             }
           }
-          if ($publish.ExitCode) { throw "Windows host build failed ($($publish.ExitCode))" }
+          if ($client.ExitCode) { throw "Windows client build failed ($($client.ExitCode))" }
+          Copy-Item "$build/bin/RelWithDebInfo/MaaAgentClient.dll" deps/bin/MaaAgentClient.dll -Force
 
-      - name: Build Windows client with atomic Agent cancellation
+      - name: Check Windows host publish
+        timeout-minutes: 6
         shell: pwsh
         run: |
-          if ($env:MAAFW_VERSION -ne 'v6.1.0-rc.1') { throw 'Review the MaaAgentClient timeout backport before upgrading' }
-          $build = "$env:RUNNER_TEMP/agent-client"
-          cmake -S tools/patches/mfa-agent-client -B $build -A x64 "-DMAA_HASH_VERSION=$env:MAAFW_VERSION"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build $build --config RelWithDebInfo --target MaaAgentClient
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item "$build/bin/RelWithDebInfo/MaaAgentClient.dll" deps/bin/MaaAgentClient.dll -Force
+          $proc = Get-Process -Id $env:HOST_PID -ErrorAction SilentlyContinue
+          if ($proc -and $proc.ProcessName -eq 'pwsh' -and $proc.StartTime.Ticks -eq [long]$env:HOST_START -and !$proc.WaitForExit(300000)) {
+            $proc.Kill($true)
+            throw 'Windows host publish timed out'
+          }
+          Get-Content "$env:RUNNER_TEMP/host.out", "$env:RUNNER_TEMP/host.err" -Tail 30
+          if (!(Test-Path -LiteralPath "$env:RUNNER_TEMP/host.success" -PathType Leaf)) {
+            throw 'Windows host publish failed'
+          }
 
       - name: Prepare agent runtimes for tests and packaging
         shell: pwsh
