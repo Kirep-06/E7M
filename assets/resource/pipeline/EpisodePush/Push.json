@@ -285,9 +285,10 @@
                 "recognition": "Custom",
                 "custom_recognition": "EpisodeEnough"
             },
-            "InBusinessInputClear"
+            "InBusinessInputClear",
+            "EpisodeStartLabel"
         ],
-        "box_index": 0
+        "box_index": 4
     },
     "EpisodeStart": {
         "max_hit": 3,

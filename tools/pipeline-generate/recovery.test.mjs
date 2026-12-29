@@ -1442,9 +1442,12 @@ test("主线开战和三种提示各复核原按钮，单项至多三击，报�
         const ready = episode[`__${name}Ready`];
         const checks = [button, "InSceneClear"];
         if (name === "EpisodeStart") checks.push({recognition: "Custom", custom_recognition: "EpisodeEnough"});
+        checks.push("InBusinessInputClear");
+        if (name === "EpisodeStart") checks.push("EpisodeStartLabel");
         assert.deepEqual(ready, {
-            recognition: "And", all_of: [...checks, "InBusinessInputClear"],
-            ...(["EpisodeStart", "EpisodeAcceptWarning"].includes(name) ? {box_index: 0} : {}),
+            recognition: "And", all_of: checks,
+            ...(name === "EpisodeStart" ? {box_index: 4} : {}),
+            ...(name === "EpisodeAcceptWarning" ? {box_index: 0} : {}),
         }, name);
         const node = episode[name];
         assert.equal(node.recognition, "Custom", name);

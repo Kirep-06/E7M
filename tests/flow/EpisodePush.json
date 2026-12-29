@@ -194,6 +194,21 @@
                 "EpisodeStart"
             ]
         },
+        "startGlowFirst": {
+            "image": "EpisodePush/StartGlow033.png",
+            "hold": 1
+        },
+        "startGlowFresh": {
+            "image": "EpisodePush/StartGlow267.png",
+            "hold": 1,
+            "click": [
+                1100,
+                649,
+                87,
+                26
+            ],
+            "actions": ["EpisodeStart"]
+        },
         "defeat": {
             "image": "EpisodePush/FailedMuMu.png",
             "click": [
@@ -1511,6 +1526,24 @@
                 "start",
                 "defeat",
                 "lobby"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-start-glow",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "support",
+                "startGlowFirst",
+                "startGlowFresh",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "__EpisodeAwaitStart",
+                "EpisodeHomeAfterDefeat"
             ],
             "result": "failure",
             "failureNode": "FailedNode"
