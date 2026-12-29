@@ -520,6 +520,7 @@
             "wait_node": "__ArenaNpcStart",
             "position_risk": "irreversible",
             "retry_node": "__ArenaNpcStart",
+            "input_resume": "__ArenaFlagOffer",
             "input_after": [
                 "__ArenaWon",
                 "__ArenaQuickWon",
@@ -573,6 +574,7 @@
             "wait_node": "__ArenaPvpStart",
             "position_risk": "irreversible",
             "retry_node": "__ArenaPvpStart",
+            "input_resume": "__ArenaFlagOffer",
             "input_after": [
                 "__ArenaWon",
                 "__ArenaQuickWon",
@@ -625,6 +627,7 @@
             "wait_node": "__ArenaMissingHeroConfirm",
             "position_risk": "irreversible",
             "retry_node": "__ArenaMissingHeroConfirm",
+            "input_resume": "__ArenaFlagOffer",
             "input_after": [
                 "__ArenaWon",
                 "__ArenaQuickWon",
@@ -675,6 +678,7 @@
             "wait_node": "__ArenaEquipConfirm",
             "position_risk": "irreversible",
             "retry_node": "__ArenaEquipConfirm",
+            "input_resume": "__ArenaFlagOffer",
             "input_after": [
                 "__ArenaWon",
                 "__ArenaQuickWon",

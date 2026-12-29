@@ -1264,7 +1264,12 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         const submit = flow[node];
         const after = name.startsWith("Refresh") ? ["__ArenaChanged"] : name === "BuyFriendship" ? [] :
             ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"];
-        verifiedSubmit(submit, node, {input_after: after});
+        const policy = {input_after: after};
+        // 缺旗后重新开战或确认时只恢复观察窗口，结算前沿用原次数。
+        if (["NpcStart", "PvpStart", "MissingHeroConfirm", "EquipConfirm"].includes(name)) {
+            policy.input_resume = "__ArenaFlagOffer";
+        }
+        verifiedSubmit(submit, node, policy);
         assert.equal(submit.anchor?.ArenaPending, undefined);
         if (name.startsWith("Buy")) assert.equal(submit.anchor?.ArenaFlagsPending, undefined);
         const checks = flow[node + "Source"].all_of;
