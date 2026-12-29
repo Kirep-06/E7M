@@ -151,12 +151,16 @@ def main():
         )
         if result.returncode == 0:
             paths.remove(".gitattributes")
+    dev_push = os.environ.get("GITHUB_EVENT_NAME") == "push" and event["ref"] == "refs/heads/dev"
     jobs, languages = select(paths, release=release)
+    if dev_push:
+        jobs = sorted(ALL)
     # Only narrow isolated test data. Production code, images and shared loaders run both suites.
     coverage = "all"
     if (
         paths
         and not release
+        and not dev_push
         and not probe
         and (pr["base"]["ref"] if pr else event["ref"].removeprefix("refs/heads/")) == "dev"
     ):
@@ -170,7 +174,7 @@ def main():
         ):
             coverage = "flow"
     evidence = {}
-    if not pr and "test" in jobs and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
+    if not pr and not dev_push and "test" in jobs and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
         evidence = ci_evidence.compare(base, probe, paths, coverage)
     proofs = evidence.get("tests", {})
     # Only daily data/agent changes can promote packages. Keep CI, dependency and host changes on the full path.

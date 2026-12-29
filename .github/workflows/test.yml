@@ -15,9 +15,9 @@ on:
 permissions:
   contents: read
 
-# 同一 PR / 分支再次推送时取消上一次运行，旧提交的验证不必跑完
+# dev 的每次推送独立验证，其他分支沿用原取消策略。
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:

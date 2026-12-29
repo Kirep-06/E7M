@@ -8,7 +8,7 @@ on:
   workflow_call:
 
 concurrency:
-  group: install-${{ github.ref }}
+  group: install-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 env:
