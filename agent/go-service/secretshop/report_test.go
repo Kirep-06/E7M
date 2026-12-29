@@ -104,6 +104,33 @@ func TestRefreshReceipt(t *testing.T) {
 	}
 }
 
+func TestRefreshAfterNetworkWait(t *testing.T) {
+	r := report{limit: 5}
+	r.sky.observe(amount{100, true})
+	for i := 1; i <= 5; i++ {
+		action(&r, "__SecretShopRefresh")
+		r.price = refresh.price
+		action(&r, "__SecretShopOpenRefresh")
+		if i == 1 {
+			r.Recovery("__ScenePrivateDiamond")
+		}
+		action(&r, "__SecretShopConfirmRefresh")
+		if i == 1 || i == 4 {
+			r.freshSky = amount{97, true}
+			action(&r, "SceneWaitNetworkExit")
+			r.Recovery("__ScenePrivateRetry")
+			if r.sky.before.known || r.freshSky.known || r.sky.spent != uint64(i-1)*refresh.price {
+				t.Fatalf("stale reading or premature charge at %d: %+v", i, r)
+			}
+		}
+		action(&r, "__SecretShopFresh")
+		action(&r, "__SecretShopFresh")
+	}
+	if r.refreshed != 5 || r.sky.spent != 15 || r.sky.balance.known {
+		t.Fatalf("refresh totals after network wait: %+v", r)
+	}
+}
+
 func TestBalances(t *testing.T) {
 	for _, s := range []string{"", "00", "3,000", "-1", "+3", "1a", " 3", "9223372036854775808"} {
 		if parseAmount(s).known {
