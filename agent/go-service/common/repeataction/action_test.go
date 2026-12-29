@@ -140,6 +140,15 @@ func TestRepeatStopDuringRecognition(t *testing.T) {
 	})
 }
 
+func TestFirstPollDelay(t *testing.T) {
+	for name, ms := range map[string]int{"normal": 200, "selection": 200, "irreversible": 250, "map": 500} {
+		risk := repeatRisk(name)
+		if firstPollDelay(risk, true) != time.Duration(ms)*time.Millisecond || firstPollDelay(risk, false) != 500*time.Millisecond {
+			t.Fatal(name)
+		}
+	}
+}
+
 func TestFastNavigationPollKeepsRetryDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()

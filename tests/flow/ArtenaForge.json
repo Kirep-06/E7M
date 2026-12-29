@@ -207,6 +207,54 @@
         },
         "retryFever": {
             "retry": "fever"
+        },
+        "mapExit": {
+            "image": "DimensionalExploration/EventMap.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "resumeExit": {
+            "image": "DimensionalExploration/ContinueRun.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "portalExit": {
+            "image": "DimensionalExploration/Explore00014.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "cardExit": {
+            "image": "DimensionalExploration/Explore00007.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
         }
     },
     "cases": [
@@ -240,6 +288,37 @@
             "expectedNodes": [
                 "__ForgeFinish"
             ]
+        },
+        {
+            "name": "forge-from-exploration-map",
+            "homeVisits": 1,
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "mapExit",
+                "resumeExit",
+                "portalExit",
+                "cardExit",
+                "lobby",
+                "openSkills",
+                "skillsPanel"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "SceneReturnFromBusiness",
+                "SceneAnyEnterHome",
+                "__ScenePrivateOpenForge",
+                "__ForgeOpenSkills"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
         },
         {
             "name": "forge-skills-network-retry",

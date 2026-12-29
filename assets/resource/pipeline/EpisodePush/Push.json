@@ -67,7 +67,7 @@
         "recognition": "And",
         "all_of": [
             "EpisodeAvailable",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -78,7 +78,7 @@
         "all_of": [
             "EpisodeStageCheck",
             "EpisodeChecked",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "box_index": 0
     },
@@ -117,7 +117,7 @@
         "all_of": [
             "EpisodeStageLock",
             "EpisodeLocked",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "box_index": 0
     },
@@ -156,7 +156,7 @@
         "all_of": [
             "EpisodeStoryStage",
             "EpisodeAvailable",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "EpisodeButtonText",
@@ -218,7 +218,7 @@
         "all_of": [
             "EpisodeFightStage",
             "EpisodeAvailable",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "EpisodeButtonText",
@@ -255,7 +255,7 @@
         "all_of": [
             "EpisodeSupport",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "EpisodeButtonText",
@@ -318,7 +318,7 @@
                 "recognition": "Custom",
                 "custom_recognition": "EpisodeEnough"
             },
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             "EpisodeStartLabel"
         ],
         "box_index": 4
@@ -358,7 +358,7 @@
         "all_of": [
             "InBattleMissingHero",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "__EpisodeConfirmMissingHeroRetry": {
@@ -396,7 +396,7 @@
         "all_of": [
             "InBattleUnequippedHero",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "__EpisodeConfirmEquipmentRetry": {
@@ -434,7 +434,7 @@
         "all_of": [
             "EpisodePowerWarning",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "box_index": 0
     },
@@ -578,7 +578,7 @@
         "recognition": "And",
         "all_of": [
             "InEpisode",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -719,7 +719,7 @@
         "all_of": [
             "EnterGame",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "action": "Custom",

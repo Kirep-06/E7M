@@ -4,7 +4,7 @@
         "all_of": [
             "__ShopEnergyShop",
             "InBusinessInputClear",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -15,7 +15,7 @@
         "all_of": [
             "__ShopEnergyShop",
             "InBusinessInputClear",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -32,7 +32,7 @@
                 ]
             },
             "InBusinessInputClear",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -49,7 +49,7 @@
                 ]
             },
             "InBusinessInputClear",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,

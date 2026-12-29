@@ -1,6 +1,6 @@
 {
     "SceneEnterForge": {
-        "desc": "保留铁匠铺现场，从其他已知业务页回厅。大厅缺少铁砧时不点击其他菜单",
+        "desc": "保留铁匠铺现场，其他页面满足公共返回条件时回厅。大厅缺少铁砧时不点击其他菜单",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 1000,
@@ -52,7 +52,7 @@
         "all_of": [
             "InForgeLevel",
             "InTouchCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 1,
         "pre_wait_freezes": {

@@ -1,31 +1,13 @@
 {
     "SceneReturnFromBusiness": {
-        "desc": "只用作目标页、原地恢复和直达入口之后的 JumpBack 候选。确认可退出的业务页后交公共回厅，返回重认原目标。",
+        "desc": "只用作目标页、原地恢复和直达入口之后的 JumpBack 候选。确认亮态返回箭头且无遮挡后交公共回厅，返回重认原目标。",
         "recognition": "And",
         "all_of": [
             {
                 "recognition": "Custom",
                 "custom_recognition": "VerifyRound"
             },
-            "__ScenePrivateAnyExitSource",
-            {
-                "recognition": "Or",
-                "any_of": [
-                    "InForge",
-                    "InArenaTeamReady",
-                    "InArenaList",
-                    "InArenaHub",
-                    "InMailbox",
-                    "InSecretShop",
-                    "InSummon",
-                    "InForest",
-                    "InSanctuary",
-                    "InEpisode",
-                    "InGuild",
-                    "InWorldBoss",
-                    "InShop"
-                ]
-            }
+            "__ScenePrivateAnyExitSource"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -189,7 +171,7 @@
         "all_of": [
             "InSkippableTutorial",
             "InBusinessInputClear",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -201,7 +183,7 @@
         "recognition": "And",
         "all_of": [
             "OpenGameTitle",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "action": "Custom",

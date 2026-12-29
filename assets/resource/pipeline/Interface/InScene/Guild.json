@@ -6,7 +6,7 @@
             "__ScenePrivateGuildTitle",
             "__ScenePrivateGuildEntry",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -32,7 +32,7 @@
                 "only_rec": true
             },
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,

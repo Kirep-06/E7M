@@ -76,7 +76,7 @@
         "recognition": "And",
         "all_of": [
             "EpisodeCombatVisible",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -186,7 +186,7 @@
         "all_of": [
             "EpisodeClear",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "EpisodeVictoryCandidate": {
@@ -214,7 +214,7 @@
         "all_of": [
             "EpisodeClear",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -237,7 +237,7 @@
         "recognition": "And",
         "all_of": [
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Or",
                 "any_of": [
@@ -313,7 +313,7 @@
                 ]
             },
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -390,7 +390,7 @@
             "EpisodeStoryConfirm",
             "EpisodeStoryPrompt",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -454,7 +454,7 @@
         "all_of": [
             "EpisodeStorySkip",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -569,7 +569,7 @@
             "EpisodeFailedHome",
             "EpisodeFailed",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "box_index": 0
     },

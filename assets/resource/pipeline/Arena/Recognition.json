@@ -853,8 +853,8 @@
         "recognition": "And",
         "all_of": [
             "InArenaPvp",
-            "InBusinessInputClear",
-            "InSceneClear",
+            "InBusinessClearAfterNetworkAndDate",
+            "InSceneClearAfterBusiness",
             "__ArenaNotInterrupted"
         ]
     },
