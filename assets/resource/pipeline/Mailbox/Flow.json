@@ -99,6 +99,7 @@
             "wait_nodes": [
                 "__MailboxCloseSource",
                 "__MailboxEmptyText",
+                "__MailboxNoBatchText",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
@@ -274,7 +275,8 @@
             "__MailboxDateSubmitted",
             "[JumpBack]SceneHandleCommonPopup",
             "__MailboxClose",
-            "__MailboxSettled"
+            "__MailboxSettled",
+            "__MailboxNoBatch"
         ]
     },
     "__MailboxDateFinish": {
@@ -289,6 +291,29 @@
         "custom_action_param": {
             "sub": [
                 "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxNoBatch": {
+        "desc": "确认后明确提示无法批领时回厅，保留余信，不记录已领取。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__MailboxNoBatchText",
+            "__MailboxReturn"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
             ]
         },
         "post_delay": 0,
