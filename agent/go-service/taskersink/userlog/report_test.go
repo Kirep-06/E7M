@@ -2,6 +2,7 @@ package userlog
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -123,6 +124,21 @@ func TestOwnershipAndSingleExit(t *testing.T) {
 	s.OnNodePipelineNode(nil, maa.EventStatusSucceeded, d)
 	if len(s.tasks) != 0 || first.n != 1 {
 		t.Fatal("cancel or reuse leaked state")
+	}
+}
+
+func TestShopIconPaths(t *testing.T) {
+	dir := filepath.Join("..", "..", "..", "..", "assets", "resource")
+	for _, key := range []string{"book", "medal", "points"} {
+		for platform, prefix := range map[string]string{"windows": "", "android": "resource/"} {
+			want := prefix + "userlog/" + key + ".png"
+			if got := iconPath(dir, platform, key); got != want {
+				t.Errorf("%s %s: got %q, want %q", platform, key, got, want)
+			}
+		}
+	}
+	if iconPath(t.TempDir(), "windows", "book") != "" || iconPath(dir, "android", "missing") != "" {
+		t.Error("unavailable icons must be omitted")
 	}
 }
 
