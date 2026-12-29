@@ -25,8 +25,14 @@ def node_dependencies():
     for directory in (root, Path("node_modules")):
         files = {}
         for path in directory.rglob("*"):
+            if path == Path("node_modules/.pnpm-workspace-state-v1.json"):
+                state = json.loads(path.read_bytes())
+                state.pop("lastValidatedTimestamp", None)
+                files[str(path)] = state
+                continue
             if path == Path("node_modules/.modules.yaml"):
-                # pnpm bookkeeping contains the wall-clock prune time, not executable code.
+                # Remove only pnpm's wall-clock prune time. Preserve install settings and paths.
+                files[str(path)] = [line for line in path.read_text().splitlines() if not line.startswith("prunedAt:")]
                 continue
             if path.is_symlink():
                 files[str(path)] = str(path.readlink())
