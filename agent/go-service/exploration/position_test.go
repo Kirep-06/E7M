@@ -68,6 +68,32 @@ func TestPositionSegment(t *testing.T) {
 	}
 }
 
+func TestMapTargetReferences(t *testing.T) {
+	route := func(delta int) evidence {
+		icon := box{893, 149, 91 + delta, 89 - delta}
+		return evidence{Kind: "Supply", Signature: "Supply/", Box: icon, Refs: []box{icon, {830, 162, 40, 35}, icon}}
+	}
+	for _, step := range []string{"Map", "ResumeMap"} {
+		first := route(0)
+		for _, d := range []int{-11, -10, 1, 10, 11} {
+			if first.sameForStep(step, route(d)) != (abs(d) <= 10) {
+				t.Fatal(step, "map size boundary", d)
+			}
+		}
+		c := candidate{first: &first, evidence: route(10)}
+		if _, stable := c.compare(step, route(-1)); stable {
+			t.Fatal(step, "rolling size range")
+		}
+		other := route(1)
+		other.Signature = "Supply/Rest/"
+		mismatch := route(1)
+		mismatch.Refs[0] = first.Box
+		if first.sameForStep(step, other) || first.sameForStep(step, mismatch) || mismatch.sameForStep(step, first) {
+			t.Fatal(step, "changed route or mismatched selected icon")
+		}
+	}
+}
+
 func TestPositionIdentity(t *testing.T) {
 	a := evidence{Box: box{350, 100, 290, 80}, Anchor: box{375, 110, 31, 30}, Role: 1, Value: 2, Picture: sample{15, 90, 35}}
 	b := a

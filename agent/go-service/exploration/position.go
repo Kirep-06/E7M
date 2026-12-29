@@ -54,6 +54,13 @@ func (a evidence) sameObject(step string, b evidence) bool {
 		if a.Signature != b.Signature {
 			return false
 		}
+		// 选中图标同时是第一项参照，原框与路线上的其他参照一起按地图档复核。
+		if len(a.Refs) > 0 {
+			if a.Box != a.Refs[0] || b.Box != b.Refs[0] {
+				return false
+			}
+			a.Box = b.Box
+		}
 	case "EventRank", "BattleRank":
 		if !a.sameRankCard(step, b) {
 			return false
