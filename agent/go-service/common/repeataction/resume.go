@@ -201,8 +201,8 @@ func (u *inputUsage) resumeControl(ctx inputContext, name, identity string, sour
 	if layer == "" && !network || u.Sent[identity] == 0 || u.Sent[identity] >= limit || !u.remaining(source, window).IsZero() {
 		return true
 	}
-	// 同一业务阶段的普通重试和版本重试不是同一按钮。不得覆盖原来源续点。
-	if network && (u.Pending == nil || u.Pending.Source != source) {
+	// 同轮普通/版本提示切换，只能为重新核实的新按钮重建观察，不能恢复额度。
+	if network && (u.Pending == nil || source.Exact == "" || (name != networkRetry && u.Pending.Source != source)) {
 		return false
 	}
 	u.Pending = &pendingRetry{Identity: identity, Source: source, Until: time.Now().Add(window).UnixNano()}

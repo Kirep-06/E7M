@@ -9,6 +9,7 @@
         {
             "image": "Title.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateTitle",
                 {
                     "node": "__ScenePrivateLoginContinueSource",
@@ -26,6 +27,7 @@
         {
             "image": "TitleMotion.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateTitle",
                 {
                     "node": "__ScenePrivateLoginContinueSource",
@@ -43,6 +45,7 @@
         {
             "image": "TitleSky.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateTitle",
                 {
                     "node": "__ScenePrivateLoginContinueSource",
@@ -60,6 +63,7 @@
         {
             "image": "TitleLoading.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -73,6 +77,7 @@
         {
             "image": "Startup.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -86,6 +91,7 @@
         {
             "image": "LoginError.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "SceneLoginRequired",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateHomeStartKnown"
@@ -94,6 +100,7 @@
         {
             "image": "Login.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "SceneLoginRequired",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateHomeStartKnown"
@@ -102,6 +109,7 @@
         {
             "image": "HomeEarly.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "SceneWaitLoadingExitSource",
                 "__ScenePrivateHomeStartKnown"
             ]
@@ -109,6 +117,7 @@
         {
             "image": "HomePartial.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "SceneWaitLoadingExitSource",
                 "__ScenePrivateHomeStartKnown"
             ]
@@ -116,6 +125,7 @@
         {
             "image": "Home.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateAnyEnterHomeSuccessSource",
                 "__ScenePrivateLoginHomeStableSource",
                 "__ScenePrivateHomeStartKnown"
@@ -124,6 +134,7 @@
         {
             "image": "HomeLowRank.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateAnyEnterHomeSuccessSource",
                 "__ScenePrivateLoginHomeStableSource",
                 "__ScenePrivateHomeStartKnown"
@@ -132,6 +143,7 @@
         {
             "image": "HomeLight.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateAnyEnterHomeSuccessSource",
                 "__ScenePrivateLoginHomeStableSource",
                 "__ScenePrivateHomeStartKnown"
@@ -140,6 +152,7 @@
         {
             "image": "HomeTavern.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateAnyEnterHomeSuccessSource",
                 "__ScenePrivateLoginHomeStableSource",
                 "__ScenePrivateHomeStartKnown"
@@ -147,17 +160,21 @@
         },
         {
             "image": "View.png",
-            "hits": []
+            "hits": [
+                "__ScenePrivateNetworkRecoveredSource"
+            ]
         },
         {
             "image": "Menu.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "NoticeLoading.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 {
                     "node": "__ScenePrivateCloseEventPopupSource",
                     "box": [
@@ -175,6 +192,7 @@
         {
             "image": "Notice.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 {
                     "node": "__ScenePrivateCloseEventPopupSource",
                     "box": [
@@ -192,6 +210,7 @@
         {
             "image": "NoticeTraditional.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 {
                     "node": "__ScenePrivateCloseEventPopupSource",
                     "box": [
@@ -209,6 +228,7 @@
         {
             "image": "Novice.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 {
                     "node": "__ScenePrivateSignInConfirmSource",
                     "box": [
@@ -226,6 +246,7 @@
         {
             "image": "NoviceLevelLocked.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 {
                     "node": "__ScenePrivateSignInConfirmSource",
                     "box": [
@@ -243,6 +264,7 @@
         {
             "image": "Meru.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 {
                     "node": "__ScenePrivateSignInConfirmSource",
                     "box": [
@@ -260,6 +282,7 @@
         {
             "image": "Pack.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 {
                     "node": "__ScenePrivatePackCloseSource",
                     "box": [
@@ -286,6 +309,7 @@
         {
             "image": "Diamond.png",
             "hits": [
+                "__ScenePrivateNetworkPending",
                 "__ScenePrivateDiamond",
                 "__ScenePrivateLoginForeground",
                 "InSceneOverlay",
@@ -295,6 +319,7 @@
         {
             "image": "DiamondMotion.png",
             "hits": [
+                "__ScenePrivateNetworkPending",
                 "__ScenePrivateDiamond",
                 "__ScenePrivateLoginForeground",
                 "InSceneOverlay",
@@ -325,6 +350,7 @@
         {
             "image": "Countdown.png",
             "hits": [
+                "__ScenePrivateNetworkPending",
                 "__ScenePrivateNetworkWaitSource",
                 "__ScenePrivateLoginForeground",
                 "__ScenePrivateLoginPrompt",
@@ -335,6 +361,7 @@
         {
             "image": "CountdownThree.png",
             "hits": [
+                "__ScenePrivateNetworkPending",
                 "__ScenePrivateArrow",
                 "__ScenePrivateNetworkWaitSource",
                 "__ScenePrivateLoginForeground",
@@ -346,6 +373,7 @@
         {
             "image": "VersionCountdown.png",
             "hits": [
+                "__ScenePrivateNetworkPending",
                 "__ScenePrivateNetworkWaitSource",
                 "__ScenePrivateVersionRetryButton",
                 "__ScenePrivateLoginForeground",
@@ -464,6 +492,7 @@
         {
             "image": "Mailbox.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateArrow",
                 "__ScenePrivateMailboxTitle",
                 "__ScenePrivateHomeStartKnown"
@@ -472,6 +501,7 @@
         {
             "image": "MailboxReady.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateAnyExitSource",
                 "__ScenePrivateArrow",
                 "__ScenePrivateMailboxTitle",
@@ -490,6 +520,7 @@
         {
             "image": "Growth.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateArrow",
                 {
                     "node": "__ScenePrivateGrowthExitSource",
@@ -515,6 +546,7 @@
         {
             "image": "Forest.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateAnyExitSource",
                 "__ScenePrivateArrow",
                 {
@@ -532,6 +564,7 @@
         {
             "image": "Sanctuary.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateArrow",
                 {
                     "node": "__ScenePrivateAnyExitSource",
@@ -548,6 +581,7 @@
         {
             "image": "BattleDetails.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateArrow",
                 {
                     "node": "SceneClickToClose",
@@ -564,6 +598,7 @@
         {
             "image": "StoryReward.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateArrow",
                 "__ScenePrivateHomeStartKnown",
                 {
@@ -580,6 +615,7 @@
         {
             "image": "BuffEffects.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "InBuffEffects",
                 {
                     "node": "__ScenePrivateBuffEffectsCloseSource",
@@ -607,6 +643,7 @@
         {
             "image": "FriendshipArrival.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "InFriendshipArrival",
                 {
                     "node": "__ScenePrivateFriendshipArrivalCloseSource",
@@ -634,6 +671,7 @@
         {
             "image": "MailboxReceipt.png",
             "hits": [
+                "__ScenePrivateNetworkRecoveredSource",
                 "__ScenePrivateArrow",
                 "__ScenePrivateMailboxTitle",
                 "__ScenePrivateHomeStartKnown",

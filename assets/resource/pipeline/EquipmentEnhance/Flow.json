@@ -5,7 +5,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentStartItem"
         ],
@@ -24,7 +24,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentEvaluate"
         ]
@@ -37,7 +37,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentDone",
             "__EquipmentAuto",
@@ -54,7 +54,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentTier"
         ]
@@ -68,7 +68,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentSubmit"
         ]
@@ -82,7 +82,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentConfirm"
         ]
@@ -96,7 +96,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "[JumpBack]__EquipmentClosePowderRefund",
             "__EquipmentEvaluate"
@@ -145,7 +145,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipPage"
         ]
@@ -159,7 +159,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentReturned"
         ]
@@ -173,7 +173,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentReturned"
         ]
@@ -186,7 +186,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentLost",
             "__EquipmentDone",
@@ -203,7 +203,7 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "[JumpBack]__EquipmentNetwork",
+            "[JumpBack]SceneWaitNetworkExit",
             "__EquipmentDate",
             "__EquipmentStartItem"
         ]
@@ -235,20 +235,5 @@
         "custom_action": "FalseAction",
         "post_delay": 0,
         "rate_limit": 0
-    },
-    "__EquipmentNetwork": {
-        "desc": "等待网络自行恢复，返回当前流程。",
-        "recognition": "Or",
-        "any_of": [
-            "InNetworkPrompt",
-            "InNetworkDiamond"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 1000,
-        "next": [
-            "SceneLoginRequired",
-            "InNetworkClear"
-        ]
     }
 }

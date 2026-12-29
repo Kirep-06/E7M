@@ -21,6 +21,7 @@
                 "FocusOCRAction",
                 "EpisodeResetView",
                 "ForgeResetView",
+                "NetworkRecovered",
                 "PipelineOverride",
                 "PostStop",
                 "RepeatUntilFoundAction",

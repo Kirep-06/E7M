@@ -244,7 +244,7 @@ func runRepeatUntil(
 	if p.TotalMs > 0 {
 		deadline = time.Now().Add(time.Duration(p.TotalMs) * time.Millisecond)
 	}
-	networkControl := arg.CurrentTaskName == "__ScenePrivateRetry" || arg.CurrentTaskName == "__ScenePrivateDisconnectClose"
+	networkControl := arg.CurrentTaskName == networkRetry || arg.CurrentTaskName == networkClose
 	if networkControl {
 		node, err := ctx.GetNode(arg.CurrentTaskName)
 		if err != nil || node == nil {
@@ -258,7 +258,10 @@ func runRepeatUntil(
 			deadline = time.UnixMilli(int64(ms))
 		}
 	}
-	stopping := func() bool { return task.Stopping() || (!deadline.IsZero() && !time.Now().Before(deadline)) }
+	// 网络恢复后允许用新帧核实原结果。业务期限仍约束每一次实际输入。
+	recheckNetwork := false
+	inputExpired := func() bool { return !deadline.IsZero() && !time.Now().Before(deadline) }
+	stopping := func() bool { return task.Stopping() || (!recheckNetwork && inputExpired()) }
 	window := time.Duration(intervalMs) * time.Millisecond
 	samples := retrySamples{risk: risk}
 	sent := 0
@@ -300,7 +303,7 @@ func runRepeatUntil(
 			}
 		}
 	}
-	reached := false
+	reached, networkCleared := false, false
 	// 网络控件自身不得递归进入网络等待。竞技场断线交原业务分流。
 	interruptNode := ""
 	switch {
@@ -310,7 +313,7 @@ func runRepeatUntil(
 		interruptNode = "__WorldBossInterrupted"
 	}
 	recoverable := !networkControl && !slices.Contains(waitNodes, "InArenaDisconnected") && (!untilFound || slices.Contains(waitNodes, "__ScenePrivateNetworkVisible") || slices.Contains(waitNodes, "InNetworkDiamond") && slices.Contains(waitNodes, "InNetworkPrompt"))
-	blocked, pendingUnknown := false, false
+	blocked, pendingUnknown, networkObserved := false, false, false
 	observe := func() observation {
 		f := retryFrame{started: time.Now(), source: retryNode}
 		img := recogtarget.FreshImage(task)
@@ -337,8 +340,10 @@ func runRepeatUntil(
 		}
 		// 先核结果和中断。最后一次发出后只看结果，不再运行补点来源。
 		state := unknown
-		if !untilFound && recoverable {
-			if interruptNode != "" {
+		// 恢复复拍先排除网络，避免前景下透出的业务目标先命中，漏掉新一轮重试。
+		checkAfterOverlay := recoverable && (!untilFound || networkObserved)
+		if checkAfterOverlay {
+			if !untilFound && interruptNode != "" {
 				d, err := ctx.RunRecognition(interruptNode, img)
 				if err != nil || d == nil {
 					samples.reset()
@@ -348,35 +353,67 @@ func runRepeatUntil(
 					return satisfied
 				}
 			}
-			d, err := ctx.RunRecognition("__ScenePrivateNetworkVisible", img)
-			if err != nil || d == nil {
+			d, err := ctx.RunRecognition(networkVisible, img)
+			if err != nil || d == nil || d.Name != networkVisible {
 				samples.reset()
 				return unknown
 			}
 			network = d.Hit
-			if network {
-				pendingUnknown = false
-			}
 		} else {
 			state = checkTargets(waitNodes, untilFound, f.lookup)
 		}
+		if networkControl {
+			// 普通和版本提示可直接切换。原控件已离开，先交回父级重新核实新控件。
+			if state == unsatisfied && arg.CurrentTaskName == networkRetry && !sameBranch(firstDetail, f.detail) {
+				return satisfied
+			}
+			if state == satisfied {
+				clear, err := ctx.RunRecognition(networkRecoveredSource, img)
+				if err != nil || clear == nil || clear.Name != networkRecoveredSource || stopping() {
+					return aborted
+				}
+				if clear.Hit {
+					if !clearNetworkInputs(ctx) {
+						return aborted
+					}
+					networkCleared = true
+				}
+			}
+		}
 		if recoverable && (network || state != satisfied || blocked) {
-			if blocked && !time.Now().Before(blockedUntil) {
+			if network {
+				samples.reset()
+				pendingUnknown = false
+				var stageDeadline time.Time
+				if arg.CurrentTaskName == "OpenGamePatchDownload" {
+					stageDeadline = deadline
+				}
+				result := waitNetwork(ctx, task, arg.CurrentTaskName, waitNodes, stageDeadline)
+				if result == interrupted {
+					// 仅暂停黑屏计时，保留已用时长和业务输入截止。
+					if !blockedUntil.IsZero() {
+						blockedUntil = blockedUntil.Add(time.Since(f.started))
+					}
+					blocked, recheckNetwork, networkObserved = true, true, true
+				}
+				return result
+			}
+			if blocked && !recheckNetwork && !blockedUntil.IsZero() && !time.Now().Before(blockedUntil) {
 				return aborted
 			}
-			const black = "SceneWaitBlackScreenLoadingExitSource"
-			d, err := ctx.RunRecognition(black, img)
-			if err == nil && d != nil && d.Name == black && d.Hit {
+			d, err := ctx.RunRecognition(blackScreen, img)
+			if err == nil && d != nil && d.Name == blackScreen && d.Hit {
 				pendingUnknown = false
 			}
-			if err != nil || d == nil || d.Name != black || stopping() {
+			if err != nil || d == nil || d.Name != blackScreen || stopping() {
 				samples.reset()
-				if blocked {
+				if blocked && !recheckNetwork && !blockedUntil.IsZero() {
 					return interrupted
 				}
 				return unknown
 			}
-			if d.Hit || network {
+			if d.Hit {
+				recheckNetwork = false
 				samples.reset()
 				if blockedUntil.IsZero() {
 					blockedUntil = f.started.Add(20 * time.Second)
@@ -388,20 +425,23 @@ func runRepeatUntil(
 				if !time.Now().Before(blockedUntil) {
 					return aborted
 				}
-				if !d.Hit {
-					if result := waitNetwork(ctx, task, arg.CurrentTaskName, waitNodes, blockedUntil); result != interrupted {
-						return result
-					}
-				}
 				return interrupted
 			}
-			if !untilFound {
-				state = checkTargets(waitNodes, false, f.lookup)
+			if networkObserved {
+				// 同帧已依次排除网络与黑屏，与 networkRecoveredSource 条件一致。
+				if !clearNetworkInputs(ctx) {
+					return aborted
+				}
+				networkObserved = false
+			}
+			if checkAfterOverlay {
+				state = checkTargets(waitNodes, untilFound, f.lookup)
 				// 截图或识别跨过输入截止时仍保留上一张有效帧的转场判断。
 				if state != unknown {
 					pendingUnknown = false
 				}
 				if state == unsatisfied && retryNode == "__ExplorePending" && !f.readEvidence() {
+					recheckNetwork = false
 					samples.reset()
 					// 业务暂失认不等于原目标消失。只在原时限内重建连续观察。
 					if deadline.IsZero() {
@@ -416,6 +456,7 @@ func runRepeatUntil(
 				blocked = false
 				until = time.Now().Add(window)
 				if state != satisfied {
+					recheckNetwork = false
 					return interrupted
 				}
 			}
@@ -475,7 +516,7 @@ func runRepeatUntil(
 		if !valid {
 			return nil, errUnsafeRetry
 		}
-		if stopping() {
+		if task.Stopping() || inputExpired() {
 			return nil, errUnsafeRetry
 		}
 		if policy.After != nil {
@@ -496,7 +537,7 @@ func runRepeatUntil(
 			}
 		}
 		// 锚点跨进程读写也会耗时，发送前复查，已记录的次数不回滚。
-		if stopping() || (!first && !samples.fresh(window)) {
+		if task.Stopping() || inputExpired() || (!first && !samples.fresh(window)) {
 			return nil, errUnsafeRetry
 		}
 		samples.reset()
@@ -511,7 +552,7 @@ func runRepeatUntil(
 		return detail, err
 	}
 	saveWindow := func() bool {
-		if policy.After == nil || source.Exact == "" || sent >= repeatCount || reached || samples.changed {
+		if networkCleared || policy.After == nil || source.Exact == "" || sent >= repeatCount || reached || samples.changed {
 			return true
 		}
 		u := policy.usage(ctx, arg.CurrentTaskName, repeatCount, false)
@@ -526,8 +567,15 @@ func runRepeatUntil(
 		}
 		if retryNode == "__ExplorePending" && p.TotalMs > 0 {
 			remaining := exploreRemaining(arg.CurrentTaskName, deadline, p.TotalMs, pendingUnknown)
+			if remaining <= 0 && recheckNetwork && !pendingUnknown {
+				// 网络恢复时原操作已结束，原后继按新画面分流，不再开放这笔输入。
+				return true
+			}
 			return remaining > 0 && (pendingUnknown || saveWindow()) &&
 				ctx.OverridePipeline(map[string]any{arg.CurrentTaskName: map[string]any{"timeout": remaining}}) == nil
+		}
+		if recheckNetwork && inputExpired() && arg.CurrentTaskName != "OpenGamePatchDownload" {
+			return true
 		}
 		if stopping() || !saveWindow() {
 			return false

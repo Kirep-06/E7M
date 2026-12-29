@@ -16,6 +16,7 @@ func Register() {
 	}
 	maaregister.Recognition("SceneNoticeStable", &sceneNoticeStable{})
 	maaregister.Action("StartupWait", &startupWait{})
+	maaregister.Action("NetworkRecovered", &networkRecovered{})
 	maaregister.Action("SceneInput", &SceneInput{})
 	maaregister.Action("RepeatUntilFoundAction", &RepeatUntilFoundAction{})
 	maaregister.Action("RepeatUntilNotFoundAction", &RepeatUntilNotFoundAction{})
