@@ -1,4 +1,4 @@
-"""Fingerprint the actual offline runtime, inside the same uv environment as the tests."""
+"""Fingerprint the actual offline runtime, including the dynamically resolved Nodes engine."""
 
 import hashlib
 import importlib.metadata
@@ -15,7 +15,36 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def fingerprint():
+def node_dependencies():
+    version, folder = json.loads(subprocess.check_output(["node", ".github/scripts/ci_nodes.mjs"], timeout=90))
+    root = Path(folder)
+    for name in ("maa-node", "maa-node-linux-x64"):
+        if json.loads((root / "@maaxyz" / name / "package.json").read_text())["version"] != version:
+            raise ValueError("unexpected maa-node dependency")
+    trees = []
+    for directory in (root, Path("node_modules")):
+        files = {}
+        for path in directory.rglob("*"):
+            if path == Path("node_modules/.modules.yaml"):
+                # pnpm bookkeeping contains the wall-clock prune time, not executable code.
+                continue
+            if path.is_symlink():
+                files[str(path)] = str(path.readlink())
+            elif path.is_file():
+                files[str(path)] = digest(path)
+        if not files:
+            raise ValueError("empty node dependency tree")
+        trees.append(files)
+    os.environ["E7M_CI_MAA_NODE"] = version
+    return [
+        version,
+        digest(Path(subprocess.check_output(["which", "node"], text=True).strip())),
+        subprocess.check_output(["pnpm", "--version"], text=True),
+        trees,
+    ]
+
+
+def fingerprint(suite):
     image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
     image += [
         os.getenv("ImageOS") or digest(Path("/etc/os-release")),  # noqa: SIM112 - runner variable
@@ -28,6 +57,20 @@ def fingerprint():
     }
     if not {"install/agent/cpp-algo", "install/agent/go-service"} <= files.keys():
         raise ValueError("missing agent")
+    dependencies = node_dependencies() if suite == "nodes" else flow_dependencies()
+    if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != "/".join(sys.argv[2:]):
+        raise ValueError("inconsistent node shard")
+    data = [image, platform.release(), sys.version, os.cpu_count(), files, dependencies, sys.argv[1:]]
+    parts = [hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest() for item in data]
+    print(
+        "Runtime hashes (image, kernel, Python, CPUs, agents, dependencies, shard):",
+        *(x[:12] for x in parts),
+        flush=True,
+    )
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def flow_dependencies():
     packages = {}
     for dist in importlib.metadata.distributions():
         if not dist.name or not dist.version or dist.name in packages:
@@ -48,28 +91,28 @@ def fingerprint():
         )
     if not any(contents):
         raise ValueError("empty dependency tree")
-    data = [image, platform.release(), sys.version, os.cpu_count(), files, [packages, contents], sys.argv[1:]]
-    parts = [hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest() for item in data]
-    print(
-        "Runtime hashes (image, kernel, Python, CPUs, agents, dependencies, shard):",
-        *(x[:12] for x in parts),
-        flush=True,
-    )
-    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+    return [packages, contents]
 
 
 def main():
+    suite, index, total = sys.argv[1:]
+    os.environ.pop("E7M_CI_MAA_NODE", None)
     key = None
     try:
-        key = fingerprint()
-    except (ValueError, OSError, TypeError) as exc:
+        key = fingerprint(suite)
+    except (KeyError, ValueError, OSError, TypeError, subprocess.SubprocessError) as exc:
         print(f"No reusable fingerprint ({type(exc).__name__}: {exc})")
-    if key and key == os.environ.get("EXPECTED_FLOW"):
-        print(f"Reusing verified PR flow {sys.argv[1]}: {key}", flush=True)
+    if key and key == os.environ.get("EXPECTED_PROOF"):
+        print(f"Reusing verified PR {suite} {index}: {key}", flush=True)
         return
-    subprocess.run([sys.executable, "-B", "tests/flow/run.py", "--ci-shard", *sys.argv[1:]], check=True)
+    if suite == "nodes":
+        subprocess.run(["pnpm", "test"], check=True)
+    elif suite == "flow":
+        subprocess.run([sys.executable, "-B", "tests/flow/run.py", "--ci-shard", index, total], check=True)
+    else:
+        raise ValueError(suite)
     if key and os.environ["GITHUB_EVENT_NAME"] == "pull_request":
-        receipt = Path(os.environ["RUNNER_TEMP"]) / "flow-proof.txt"
+        receipt = Path(os.environ["RUNNER_TEMP"]) / "test-proof.txt"
         receipt.write_text(key, encoding="ascii")
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print(f"fingerprint={key}", file=output)

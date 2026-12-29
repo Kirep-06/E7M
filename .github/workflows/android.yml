@@ -99,32 +99,56 @@ jobs:
             agent/go-service/go.mod
             agent/go-service/go.sum
 
+      - name: Identify native build inputs
+        id: native
+        if: needs.meta.outputs.assemble == 'debug'
+        run: |
+          set -euo pipefail
+          key=$({
+            git ls-tree HEAD agent tools .github Android assets/interface.json .gitmodules pyproject.toml uv.lock
+            go version
+            echo "$ImageOS $ImageVersion $RUNNER_ARCH $AGENT_NDK_VERSION $MAAFW_VERSION"
+          } | sha256sum | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Debug agents
+        id: native-cache
+        if: steps.native.outputs.key != ''
+        uses: actions/cache@v5
+        with:
+          path: Android/agent-dist/${{ matrix.abi }}
+          key: debug-agents-${{ matrix.abi }}-${{ steps.native.outputs.key }}
+
       - name: Install native build tools
+        if: steps.native-cache.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
 
       - name: Install Android NDK
+        if: steps.native-cache.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$AGENT_NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$AGENT_NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Cache MaaDeps
+        if: steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v5
         with:
           path: agent/cpp-algo/MaaUtils/MaaDeps
           key: maadeps-v2-android-${{ matrix.abi }}-${{ hashFiles('.gitmodules', 'tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
 
       - name: Cache Android link SDK
-        if: needs.meta.outputs.assemble == 'debug'
+        if: needs.meta.outputs.assemble == 'debug' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v5
         with:
           path: deps-android/${{ matrix.abi }}
           key: android-sdk-${{ matrix.abi }}-${{ env.MAAFW_VERSION }}-${{ hashFiles('tools/build_android_agents.py') }}
 
       - name: Build agents
+        if: steps.native-cache.outputs.cache-hit != 'true'
         timeout-minutes: 12
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -139,11 +163,15 @@ jobs:
 
       - name: Validate agent ELF files
         run: |
-          readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          set -euo pipefail
+          readelf=readelf
+          if [[ '${{ steps.native-cache.outputs.cache-hit }}' != true ]]; then
+            readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          fi
           machine=${{ matrix.abi == 'arm64-v8a' && 'AArch64' || 'X86-64' }}
-          for elf in Android/agent-dist/${{ matrix.abi }}/jniLibs/*.so; do
+          for elf in Android/agent-dist/${{ matrix.abi }}/jniLibs/{libcpp-algo,libgo-service}.so; do
             "$readelf" -h "$elf" | grep -q "Machine:.*$machine"
-            "$readelf" -l "$elf" | grep -q "/system/bin/linker64"
+            "$readelf" -lW "$elf" | grep "/system/bin/linker64"
             "$readelf" -d "$elf" | grep NEEDED
           done
 
@@ -213,13 +241,20 @@ jobs:
         timeout-minutes: 5
         run: sdkmanager "ndk;$BUILD_NDK_VERSION" "build-tools;36.0.0" "cmake;3.22.1" "platforms;android-37.0"
 
+      - name: Identify Android host and build logic
+        id: host
+        if: env.ASSEMBLE == 'debug'
+        run: |
+          key=$(git ls-tree HEAD Android tools/prepare_android_host.py assets/interface.json .github/workflows/android.yml | sha256sum | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
       - name: Cache Gradle
         uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}
+          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}${{ steps.host.outputs.key }}
           restore-keys: |
             gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-
 
@@ -284,7 +319,7 @@ jobs:
             bash gradlew --no-daemon :app:assembleRelease
             apk=app-release-unsigned.apk
           else
-            bash gradlew --no-daemon --build-cache :app:assembleDebug
+            bash gradlew --no-daemon --parallel --build-cache :app:assembleDebug
             apk=app-debug.apk
           fi
           echo "APK_PATH=Android/MaaFwApp/app/build/outputs/apk/$ASSEMBLE/$apk" >> "$GITHUB_ENV"
@@ -309,24 +344,7 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.E7M_DEBUG_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.E7M_DEBUG_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          : "${KEYSTORE_BASE64:?Missing E7M_DEBUG_KEYSTORE_BASE64}"
-          : "${KEYSTORE_PASSWORD:?Missing E7M_DEBUG_KEYSTORE_PASSWORD}"
-          umask 077
-          key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          signed="$RUNNER_TEMP/app-debug.apk"
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias e7m-debug \
-            --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out "$signed" "$APK_PATH"
-          certs=$("$tools/apksigner" verify --print-certs "$signed")
-          actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' <<< "$certs")
-          expected=3aba2f76be372efbfac8faa11a93f9d59ac7f33d385888285e354f3899301f71
-          [[ "$actual" == "$expected" ]] || { echo "::error::Unexpected Debug signing certificate"; exit 1; }
-          "$tools/zipalign" -c -P 16 4 "$signed"
-          mv "$signed" "$APK_PATH"
+        run: bash .github/scripts/sign_debug.sh
 
       - name: Check unsigned Release against inputs
         if: env.ASSEMBLE == 'release'

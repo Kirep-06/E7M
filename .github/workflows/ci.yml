@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       jobs: ${{ steps.scope.outputs.jobs }}
+      windows: ${{ steps.scope.outputs.windows }}
+      android: ${{ steps.scope.outputs.android }}
       coverage: ${{ steps.scope.outputs.coverage }}
       proofs: ${{ steps.scope.outputs.proofs }}
       languages: ${{ steps.scope.outputs.languages }}
@@ -70,14 +72,92 @@ jobs:
     if: contains(fromJSON(needs.scope.outputs.jobs), 'lint')
     uses: ./.github/workflows/lint.yml
 
-  windows:
+  windows-candidate:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'windows')
+    if: needs.scope.outputs.windows != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ready: ${{ steps.fetch.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Verify original PR build
+        id: fetch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.scope.outputs.windows }}
+          PLATFORM: windows
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/ci_candidate.py
+      - uses: actions/upload-artifact@v6
+        if: steps.fetch.outcome == 'success'
+        with:
+          name: E7M-v2-win-x64
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  windows:
+    needs: [scope, windows-candidate]
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.windows-candidate.result != 'failure' && needs.windows-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'windows') }}
     uses: ./.github/workflows/install.yml
 
-  android:
+  android-candidate:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'android')
+    if: needs.scope.outputs.android != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ready: ${{ steps.fetch.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Verify original PR build
+        id: fetch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.scope.outputs.android }}
+          PLATFORM: android
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/ci_candidate.py
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=candidate/app-debug.apk
+          "$tools/apksigner" verify "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep "^package: name='com.aliothmoon.maafw.e7m.debug' "
+      - name: Sign and verify distributable Debug APK
+        if: steps.fetch.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        env:
+          APK_PATH: candidate/app-debug.apk
+          KEYSTORE_BASE64: ${{ secrets.E7M_DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.E7M_DEBUG_KEYSTORE_PASSWORD }}
+        run: bash .github/scripts/sign_debug.sh
+      - uses: actions/upload-artifact@v6
+        if: steps.fetch.outcome == 'success'
+        with:
+          name: E7M-v2-android-arm64-v8a-debug
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  android:
+    needs: [scope, android-candidate]
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.android-candidate.result != 'failure' && needs.android-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'android') }}
     uses: ./.github/workflows/android.yml
     with:
       assemble: ${{ needs.scope.outputs.assemble }}

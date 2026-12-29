@@ -261,12 +261,6 @@ jobs:
         if: matrix.suite == 'nodes'
         run: pnpm install --frozen-lockfile
 
-      - name: Run maa-tools test
-        if: matrix.suite == 'nodes'
-        env:
-          E7M_NODE_SHARD: ${{ matrix.index }}/${{ matrix.total }}
-        run: pnpm test
-
       - name: Setup uv for flow tests
         if: matrix.suite == 'flow'
         uses: astral-sh/setup-uv@v10.3.0
@@ -282,24 +276,29 @@ jobs:
           uv venv --python 3.14 "$RUNNER_TEMP/flow-venv"
           uv pip install --python "$RUNNER_TEMP/flow-venv/bin/python" "maafw==${MAAFW_VERSION#v}" "pillow>=11,<13" json5
 
-      - name: Run offline task flows
-        id: flow
-        if: matrix.suite == 'flow'
+      - name: Run test shard
+        id: shard
         timeout-minutes: 45
         env:
           MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
-          EXPECTED_FLOW: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(inputs.proofs || '{}')[format('{0}', matrix.index)] || '' }}
+          EXPECTED_PROOF: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(inputs.proofs || '{}')[format('{0}-{1}', matrix.suite, matrix.index)] || '' }}
         run: |
-          "$RUNNER_TEMP/flow-venv/bin/python" -B .github/scripts/ci_flow.py ${{ matrix.index }} ${{ matrix.total }}
+          python=python3
+          if [[ '${{ matrix.suite }}' == flow ]]; then
+            python="$RUNNER_TEMP/flow-venv/bin/python"
+          else
+            export E7M_NODE_SHARD=${{ matrix.index }}/${{ matrix.total }}
+          fi
+          "$python" -B .github/scripts/ci_flow.py ${{ matrix.suite }} ${{ matrix.index }} ${{ matrix.total }}
 
-      - name: Record successful flow
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev' && steps.flow.outputs.fingerprint != ''
+      - name: Record successful shard
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev' && steps.shard.outputs.fingerprint != ''
         uses: actions/upload-artifact@v6
         timeout-minutes: 2
         continue-on-error: true
         with:
-          name: flow-v1-${{ matrix.index }}-${{ github.sha }}-${{ steps.flow.outputs.fingerprint }}
-          path: ${{ runner.temp }}/flow-proof.txt
+          name: test-v2-${{ matrix.suite }}-${{ matrix.index }}-${{ github.sha }}-${{ steps.shard.outputs.fingerprint }}
+          path: ${{ runner.temp }}/test-proof.txt
           if-no-files-found: error
           retention-days: 1
 
