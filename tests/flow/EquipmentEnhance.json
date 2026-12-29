@@ -235,7 +235,7 @@
                 "当前 +15，副属性分 66.00"
             ],
             "expectedNodes": [
-                "__EquipmentNetwork"
+                "SceneWaitNetworkExit"
             ]
         },
         {

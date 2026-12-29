@@ -11,6 +11,7 @@ import (
 type inputRecord struct {
 	hits              map[string]uint64
 	key, raw          string
+	anchors           map[string]string
 	readErr, writeErr bool
 }
 
@@ -18,6 +19,9 @@ var errRecord = errors.New("record unavailable")
 
 func (r *inputRecord) GetHitCount(node string) (uint64, error) { return r.hits[node], nil }
 func (r *inputRecord) GetAnchor(key string) (string, error) {
+	if value, ok := r.anchors[key]; ok && !r.readErr {
+		return value, nil
+	}
 	if key != r.key || r.readErr {
 		return "", errRecord
 	}
@@ -28,6 +32,9 @@ func (r *inputRecord) SetAnchor(key, value string) error {
 		return errRecord
 	}
 	r.key, r.raw = key, value
+	if r.anchors != nil {
+		r.anchors[key] = value
+	}
 	return nil
 }
 
@@ -170,7 +177,7 @@ func TestExitAliasDoesNotRefreshBudget(t *testing.T) {
 	}
 }
 
-func TestNetworkReentryKeepsOriginalPrompt(t *testing.T) {
+func TestNetworkReentrySharesBudgetAcrossPrompts(t *testing.T) {
 	const name = "__ScenePrivateRetry"
 	p := inputPolicy{After: []string{}}
 	r := &inputRecord{hits: map[string]uint64{name: 1}}
@@ -187,7 +194,61 @@ func TestNetworkReentryKeepsOriginalPrompt(t *testing.T) {
 	if u == nil || u.Pending == nil || !u.remaining(prompt, time.Second).IsZero() {
 		t.Fatal("lost or renewed original deadline")
 	}
-	if u.resumeControl(r, name, "", retryIdentity{Exact: "version"}, time.Second, 3, true) || !u.resumeControl(r, name, "", prompt, time.Second, 3, true) || u.Sent[""] != 1 {
-		t.Fatal("network prompt or count changed")
+	version := retryIdentity{Exact: "version"}
+	if !u.resumeControl(r, name, "", version, time.Second, 3, true) || u.Sent[""] != 1 ||
+		u.remaining(version, time.Second).IsZero() || !u.remaining(prompt, time.Second).IsZero() {
+		t.Fatal("changed prompt reused old evidence or reset the counter")
+	}
+	if !u.reserve(r, "", 3) || !u.rememberWindow(r, "", version, time.Now(), time.Time{}, true) {
+		t.Fatal("second retry")
+	}
+	r.hits[name]++
+	u = p.usage(r, name, 3, true)
+	if !u.resumeControl(r, name, "", prompt, time.Second, 3, true) || u.Sent[""] != 2 || !u.reserve(r, "", 3) {
+		t.Fatal("third retry")
+	}
+	r.hits[name]++
+	if p.reserve(r, name, "", 3, true) {
+		t.Fatal("prompt transition allowed fourth retry")
+	}
+}
+
+func TestIndependentNetworkRecovery(t *testing.T) {
+	p := inputPolicy{After: []string{}}
+	r := &inputRecord{hits: map[string]uint64{"Pay": 1}, anchors: make(map[string]string)}
+	if !p.reserve(r, "Pay", "", 3, true) {
+		t.Fatal("business input")
+	}
+	for round := range 2 {
+		for _, control := range []string{networkRetry, networkClose} {
+			for i := range 3 {
+				r.hits[control]++
+				u := p.usage(r, control, 3, true)
+				if u == nil || u.Sent[""] != i || i == 0 && (u.Pending != nil || u.Deadlines != nil) {
+					t.Fatalf("round %d %s before attempt %d: %+v", round, control, i+1, u)
+				}
+				u.Deadlines = map[string]int64{"": 1}
+				if !u.reserve(r, "", 3) || !u.rememberWindow(r, "", retryIdentity{Exact: control}, time.Now(), time.Now(), true) {
+					t.Fatal("record network input")
+				}
+				r.hits["__ScenePrivateDiamond"]++
+				r.hits["__ScenePrivateRetryGone"]++
+			}
+			r.hits[control]++
+			if p.reserve(r, control, "", 3, true) {
+				t.Fatal("fourth input in same outage")
+			}
+		}
+		if !clearNetworkInputs(r) || p.usage(r, networkRetry, 3, false) != nil {
+			t.Fatal("old callback reopened on recovery")
+		}
+		u := p.usage(r, "Pay", 3, true)
+		if u == nil || u.Sent[""] != 1 {
+			t.Fatal("network recovery lost original business count")
+		}
+	}
+	r.readErr = true
+	if clearNetworkInputs(r) || p.reserve(r, networkRetry, "", 3, true) {
+		t.Fatal("unreadable record treated as recovery")
 	}
 }
