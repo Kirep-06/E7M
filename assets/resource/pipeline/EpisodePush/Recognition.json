@@ -198,7 +198,8 @@
             57
         ],
         "template": "EpisodePush/StartLabel.png",
-        "threshold": 0.8
+        "green_mask": true,
+        "threshold": 0.74
     },
     "EpisodeReady": {
         "recognition": "And",

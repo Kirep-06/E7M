@@ -56,6 +56,34 @@
         },
         {
             "hits": [
+                "EpisodeReady",
+                {"node": "EpisodeStartLabel", "box": [
+                        1100,
+                        649,
+                        87,
+                        26
+                    ]},
+                "EpisodeMotionExcluded",
+                "EpisodeEnergy"
+            ],
+            "image": "StartGlow420.png"
+        },
+        {
+            "hits": [
+                "EpisodeReady",
+                {"node": "EpisodeStartLabel", "box": [
+                        1105,
+                        643,
+                        87,
+                        26
+                    ]},
+                "EpisodeMotionExcluded",
+                "EpisodeEnergy"
+            ],
+            "image": "EpisodeTwoTeam.png"
+        },
+        {
+            "hits": [
                 "EpisodeStoryStage",
                 "EpisodeStageFocus",
                 "EpisodeMotionExcluded",

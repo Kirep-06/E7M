@@ -209,6 +209,17 @@
             ],
             "actions": ["EpisodeStart"]
         },
+        "startGlowPeak": {
+            "image": "EpisodePush/StartGlow420.png",
+            "hold": 1,
+            "click": [
+                1100,
+                649,
+                87,
+                26
+            ],
+            "actions": ["EpisodeStart"]
+        },
         "defeat": {
             "image": "EpisodePush/FailedMuMu.png",
             "click": [
@@ -1547,6 +1558,31 @@
             ],
             "result": "failure",
             "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-start-glow-combat",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "support",
+                "startGlowFirst",
+                "startGlowPeak",
+                "combat",
+                "goldFirst",
+                "goldSecond",
+                "goldStill",
+                "mvp",
+                "reward",
+                "read",
+                "login"
+            ],
+            "expectedNodes": [
+                "__EpisodeAwaitStart",
+                "EpisodeRewardsArrived",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
         },
         {
             "name": "episode-start-delayed",
