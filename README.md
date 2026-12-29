@@ -62,3 +62,9 @@
 E7M 复用了 [MaaEnd 的工程代码与技术文档](https://github.com/MaaEnd/MaaEnd/tree/261af40c2ae70b96550f8def86d6a6da6d6c28cd)，并针对《第七史诗》进行了适配，感谢所有贡献者。详见[参考版本与适配说明](https://github.com/Kirep-06/E7M/blob/dev/docs/zh_cn/developers/README.md#%E4%B8%8A%E6%B8%B8%E5%8F%82%E8%80%83)。
 
 E7M 采用 [GNU AGPL v3.0](LICENSE) 许可。
+
+### 资源版权声明
+
+- 本项目中涉及《第七史诗》的游戏截图、识别模板、图标及其他游戏素材，其相关权利归原权利人所有。项目的开源许可不代表对上述第三方素材的额外授权。
+- E7M 原创 Logo、品牌标识及其他明确标注的原创美术资源不适用 AGPL-3.0 许可，相关权利由各自权利人保留。未经授权，不得将其用于商业推广或冒充 E7M 官方发布。
+- 第三方代码、文档及其他资源遵循其各自的许可协议。
