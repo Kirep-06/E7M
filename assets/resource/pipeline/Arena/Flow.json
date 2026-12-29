@@ -1,4 +1,5 @@
 {
+    // CI resource sample
     "ArenaNpcStart": {
         "pre_delay": 0,
         "action": "Custom",
