@@ -53,7 +53,7 @@ func (a *RepeatUntilFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionArg)
 	if arg == nil {
 		return false
 	}
-	var p repeatUntilFoundParam
+	p := repeatUntilFoundParam{FastFirstPoll: true}
 	if err := json.Unmarshal([]byte(arg.CustomActionParam), &p); err != nil {
 		log.Error().Err(err).Str("component", "RepeatUntilFoundAction").Msg("failed to parse params")
 		return false
@@ -89,7 +89,7 @@ func (a *RepeatUntilNotFoundAction) Run(ctx *maa.Context, arg *maa.CustomActionA
 		log.Error().Str("component", "RepeatUntilNotFoundAction").Msg("either action or custom_action is required")
 		return false
 	}
-	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.repeatParams, false, false)
+	return runRepeatUntil(ctx, arg, "RepeatUntilNotFoundAction", actionNode, waitNodes, p.repeatParams, false, true)
 }
 
 func (p repeatParams) actionNode() (map[string]any, bool) {
@@ -563,11 +563,8 @@ func runRepeatUntil(
 			return (state == satisfied || pendingUnknown) && finish()
 		}
 	}
-	// 只提前普通导航的首击观察，恢复和补点沿用原节奏。截止时间不变。
-	firstPoll := pollIntervalMs * time.Millisecond
-	if fastFirstPoll && untilFound && risk == recogtarget.RiskNormal && actionNode["type"] == "Click" && sent == 0 {
-		firstPoll = 200 * time.Millisecond
-	}
+	// 只提前首击后的观察。网络处理、重入和补点沿用原节奏。
+	firstPoll := firstPollDelay(risk, fastFirstPoll && !networkControl && sent == 0 && actionNode["type"] == "Click")
 	if !repeat(component, repeatCount-sent, window, firstPoll, stopping, act, observe) {
 		if pendingUnknown {
 			return finish()
@@ -576,7 +573,7 @@ func runRepeatUntil(
 		switch arg.CurrentTaskName {
 		case "__ExploreBuy", "__ExploreCancelPurchase", "__ExploreSupplyLoot", "__ExploreCloseLoot":
 			if sent == repeatCount && !deadline.IsZero() && !stopping() {
-				return observeWindow(deadline, window, firstPoll, unknown, stopping, observe) == satisfied && finish()
+				return observeWindow(deadline, window, pollIntervalMs*time.Millisecond, unknown, stopping, observe) == satisfied && finish()
 			}
 		}
 		return false
@@ -627,6 +624,18 @@ func checkTargets(nodes []string, untilFound bool, recognize func(string) (*maa.
 		}
 	}
 	return result
+}
+
+func firstPollDelay(risk recogtarget.Risk, firstClick bool) time.Duration {
+	if firstClick {
+		switch risk {
+		case recogtarget.RiskNormal, recogtarget.RiskSelection:
+			return 200 * time.Millisecond
+		case recogtarget.RiskIrreversible:
+			return 250 * time.Millisecond
+		}
+	}
+	return pollIntervalMs * time.Millisecond
 }
 
 func repeat(component string, count int, window, firstPoll time.Duration, stopping func() bool,

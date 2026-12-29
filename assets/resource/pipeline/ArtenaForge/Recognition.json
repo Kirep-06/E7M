@@ -811,7 +811,7 @@
         "recognition": "And",
         "all_of": [
             "ForgeReady",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",
@@ -892,7 +892,7 @@
         "all_of": [
             "SceneTouchToClose",
             "ForgeBoxCloseable",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             "ForgeBelowThreshold"
         ]
     },
@@ -901,7 +901,7 @@
         "all_of": [
             "ForgeSkillOutside",
             "ForgePanelCloseable",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             {
                 "recognition": "Custom",
                 "custom_recognition": "ForgeSamePanel"
@@ -1123,7 +1123,7 @@
             "ForgeIncomplete",
             "InNetworkClear",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",

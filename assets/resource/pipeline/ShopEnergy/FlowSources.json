@@ -16,7 +16,7 @@
             },
             "InHome",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -135,7 +135,7 @@
                     "expression": "{__ShopEnergyFriendshipBalance} >= 100"
                 }
             },
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -217,7 +217,7 @@
                     "expression": "{__ShopEnergyConquestBalance} >= 90"
                 }
             },
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -234,7 +234,7 @@
                     "expression": "{__ShopEnergyConquestBalance} >= 60 && {__ShopEnergyConquestBalance} < 90"
                 }
             },
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -251,7 +251,7 @@
                     "expression": "{__ShopEnergyConquestBalance} >= 30 && {__ShopEnergyConquestBalance} < 60"
                 }
             },
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -285,7 +285,7 @@
                     "^1/[23]$"
                 ]
             },
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -319,7 +319,7 @@
                     "^1/[23]$"
                 ]
             },
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,

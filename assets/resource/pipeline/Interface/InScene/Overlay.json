@@ -140,6 +140,32 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "InSceneOtherOverlay": {
+        "recognition": "Or",
+        "any_of": [
+            "InLoginSignIn",
+            "InStarterPack",
+            "InPatchDownload",
+            "InStartupNotice",
+            "InEventNotice",
+            "InBuffEffects",
+            "InFriendshipArrival"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InSceneClearAfterBusiness": {
+        "desc": "只用于同帧 And 前项已通过 InBusinessInputClear 的场景。",
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "InSceneOtherOverlay"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "InSceneClear": {
         "desc": "当前未识别到已知场景遮挡，须另行确认目标页面",
         "recognition": "Custom",

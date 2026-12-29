@@ -90,7 +90,7 @@
                 "only_rec": true
             },
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -115,7 +115,7 @@
                 "only_rec": true
             },
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 2,
         "pre_delay": 0,

@@ -370,7 +370,7 @@
         "all_of": [
             "__ScenePrivateBackButton",
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,

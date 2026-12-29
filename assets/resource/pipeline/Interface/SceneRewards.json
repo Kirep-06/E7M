@@ -183,7 +183,7 @@
         "all_of": [
             "InBondUnlock",
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "TemplateMatch",
                 "roi": [

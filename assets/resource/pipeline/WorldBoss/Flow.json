@@ -492,7 +492,7 @@
                 "count": 275
             },
             "InSceneClear",
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "TemplateMatch",
                 "roi": [
