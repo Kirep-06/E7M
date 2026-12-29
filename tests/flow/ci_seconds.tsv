@@ -267,3 +267,4 @@ summon-wish	1
 wrong-price	1
 # Local Windows flow run, rounded up for the one-minute timer and worker startup.
 forge-timed-sale	65
+forge-finish-skills-retry	75

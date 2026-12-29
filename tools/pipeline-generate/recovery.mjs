@@ -63,7 +63,7 @@ const commonPopup = "[JumpBack]SceneHandleCommonPopup";
 
 export function expandModule(
     files,
-    {entry, entries, date, network = defaultNetwork, interrupt, popup = false, skip = [], stages = {}, jumpBack = []},
+    {entry, entries, date, network = defaultNetwork, interrupt, popup = false, popupWait = "InCommonPopup", skip = [], stages = {}, jumpBack = []},
 ) {
     const nodes = new Map();
     const parsed = files.map((file) => {
@@ -136,6 +136,7 @@ export function expandModule(
             network,
             interrupt,
             popup,
+            popupWait,
             jumpBack,
         }),
     }));
@@ -144,7 +145,7 @@ export function expandModule(
 function expandFile(
     source,
     root,
-    {nodes, dates, selected, skip, date, networks, network: networkNode, interrupt, popup, jumpBack},
+    {nodes, dates, selected, skip, date, networks, network: networkNode, interrupt, popup, popupWait, jumpBack},
 ) {
     const network = "[JumpBack]" + networkNode;
     const changes = [];
@@ -171,7 +172,7 @@ function expandFile(
             for (const stop of [
                 "InLogin",
                 "InDateChange",
-                ...((rule?.popup ?? popup) ? ["InCommonPopup"] : []),
+                ...((rule?.popup ?? popup) ? [popupWait] : []),
             ]) {
                 if (!stops.includes(stop)) throw new Error(`${name} 补点停止条件缺少 ${stop}`);
             }

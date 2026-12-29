@@ -11,6 +11,16 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "InForgeCommonPopup": {
+        "recognition": "Or",
+        "any_of": [
+            "InCommonPopup",
+            "InForgeLevel"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "InForgeLevel": {
         "recognition": "TemplateMatch",
         "roi": [

@@ -127,7 +127,7 @@
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000
@@ -164,7 +164,7 @@
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000
@@ -438,7 +438,7 @@
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000
@@ -620,7 +620,7 @@
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000

@@ -2653,7 +2653,7 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         ["ArenaWeeklyClaim", ["InArenaList", "__ScenePrivateArenaRankCloseSource", "__ScenePrivateArenaHallCloseSource", ...arena]],
         ["ArenaSelectNpc", ["InArenaNpc", ...arena]],
         ["ArenaSelectPvp", ["InArenaPvp", ...arena]],
-        ["OpenForge", ["InForge", ...stop]],
+        ["OpenForge", ["InForge", network, "InDateChange", "InLogin", "InForgeCommonPopup"]],
         ["OpenMailbox", ["InMailbox", ...stop], ["InMailbox"], "__ScenePrivateShopOpenMailbox"],
         ["ShopOpenMailbox", ["InMailbox", ...stop], ["InMailbox"], "__ScenePrivateOpenMailbox"],
         ["OpenSecretShop", ["InSecretShop", ...stop]],
@@ -2766,7 +2766,8 @@ test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能�
 test("铁匠复认使用只读入口，等待条件不充当目标，不重复写入库存、技能和挑战状态", () => {
     const flow = readPipeline("ArtenaForge");
     const rec = resource("ArtenaForge/Recognition");
-    const stop = ["InNetworkDiamond", "InNetworkPrompt", "InDateChange", "InCommonPopup", "InLogin"];
+    assert.deepEqual(resource("Interface/InScene/Forge").InForgeCommonPopup.any_of, ["InCommonPopup", "InForgeLevel"]);
+    const stop = ["InNetworkDiamond", "InNetworkPrompt", "InDateChange", "InForgeCommonPopup", "InLogin"];
     const sale = ["__ForgeSold", "__ForgeUnderLimit"];
     for (const [key, wait, source, box, after, peer] of [
         ["OpenFull", ["ForgeBox", ...stop], "RetryOpenFull", 0, sale, "__ForgeOpenBox"],
@@ -2883,7 +2884,7 @@ test("导航补点不允许在公共弹窗、独立登录或日切期间继续",
     for (const stop of [
         "InLogin",
         "InDateChange",
-        "InCommonPopup",
+        "InForgeCommonPopup",
     ]) {
         const flow = readPipeline("ArtenaForge");
         const param = flow.__ForgeOpenGate.custom_action_param;

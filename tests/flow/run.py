@@ -290,6 +290,12 @@ def options(suite, case):
                 else:
                     current[key] = value
     require(not selected, f"inactive options for {entry}: {selected}")
+    # Replay isolated forge branches with the production recognizer and the real task options.
+    if "startAt" in case:
+        require(suite == "ArtenaForge" and case["startAt"] in {
+            "__ForgeUnderLimit", "__ForgeLeaveGate", "__ForgeStartBattle",
+        }, "unexpected isolated flow entry")
+        entry = case["startAt"]
     return entry, override
 
 
@@ -384,7 +390,7 @@ def run(suite, case, steps, images, directory):
         job = tasker.post_task(entry, override)
         # The shortest enabled forge timer takes a full minute after reaching the forge.
         deadline = time.monotonic() + {
-            "forge-timed-sale": 85, "shop-refresh-31": 1200, "episode-repair-exhausted": 90,
+            "forge-timed-sale": 85, "forge-finish-skills-retry": 85, "shop-refresh-31": 1200, "episode-repair-exhausted": 90,
         }.get(case["name"], 60)
         stopped = False
         while not job.done:
@@ -418,7 +424,7 @@ def run(suite, case, steps, images, directory):
         captures = sum(device.captures)
         elapsed = round((ended - started) * 1000)
         print(f"METRIC {suite} {case['name']} captures={captures} elapsed_ms={elapsed}", flush=True)
-        if case["name"] == "forge-timed-sale":
+        if case["name"] in ("forge-timed-sale", "forge-finish-skills-retry"):
             require(elapsed >= 60000, "forge finished before the configured minute")
         if "expectedCaptures" in case:
             # Include the previous action's read-only receipt on the next screen.
@@ -573,6 +579,9 @@ def worker(suite, config, case):
             )
             # A parent re-entry must also execute the same public action on the retry frame.
             retry = {"image": original["image"], "click": original["click"], "minDelay": 3}
+            if "minDelay" in step:
+                require(step["minDelay"] >= 3, "retry delay below the default observation window")
+                retry["minDelay"] = step["minDelay"]
             if "actions" in step:
                 require(step["actions"] == original["actions"], f"different retry action: {key}")
                 retry["actions"] = original["actions"]
@@ -626,7 +635,7 @@ def worker(suite, config, case):
     for i, step in enumerate(steps):
         if "click" in step:
             last_click = step
-        if "holdSeconds" in step and name == "forge-timed-sale":
+        if "holdSeconds" in step and name in ("forge-timed-sale", "forge-finish-skills-retry"):
             require(last_click == config["steps"]["fever"] and offset < step["holdSeconds"] < 60,
                     "invalid forge production time")
             offset = step["holdSeconds"]
