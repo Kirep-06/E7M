@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
@@ -613,18 +614,24 @@ def main():
         require(queue, "empty CI shard")
         print(f"CI shard {shard}/{total} ({len(queue)} cases)", *queue, flush=True)
     # Each child owns its framework and Agent. Bound even native connect/stop/disconnect hangs.
-    failed = []
-    for name in queue:
+    def run_case(name):
         try:
             command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--worker", name]
             result = subprocess.run(command, timeout=100)
             if not result.returncode:
                 print("PASS", name, flush=True)
-                continue
+                return None
             print(f"{name}: worker {exit_status(result.returncode)}", file=sys.stderr, flush=True)
         except subprocess.TimeoutExpired:
             print(f"{name} exceeded 100s", file=sys.stderr)
-        failed.append(name)
+        return name
+
+    # Only CI shards opt in. Each case has a unique directory and Agent connection.
+    if shard is not None and os.getenv("E7M_FLOW_WORKERS") == "2":
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            failed = list(filter(None, pool.map(run_case, queue)))
+    else:
+        failed = list(filter(None, map(run_case, queue)))
     require(not failed, f"failed: {failed}")
 
 

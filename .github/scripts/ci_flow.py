@@ -66,7 +66,8 @@ def fingerprint(suite):
     dependencies = node_dependencies() if suite == "nodes" else flow_dependencies()
     if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != "/".join(sys.argv[2:]):
         raise ValueError("inconsistent node shard")
-    data = [image, platform.release(), sys.version, os.cpu_count(), files, dependencies, sys.argv[1:]]
+    shard = [*sys.argv[1:], os.environ["E7M_FLOW_WORKERS"]]
+    data = [image, platform.release(), sys.version, os.cpu_count(), files, dependencies, shard]
     parts = [hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest() for item in data]
     print(
         "Runtime hashes (image, kernel, Python, CPUs, agents, dependencies, shard):",
