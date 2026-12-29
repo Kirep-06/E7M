@@ -1,6 +1,6 @@
 # Android 客户端
 
-在 Windows PowerShell 中从仓库根目录运行以下命令。先按[构建环境准备](../docs/zh_cn/developers/android-build-env.md)安装工具并设置环境变量。Windows 和 Linux CI 共用 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp/tree/66ba63ed6f7beb5bfaa712737f8a30715388c227) 子模块、[打包配方](profile.yaml)和两份 Agent 源码。
+在 Windows PowerShell 中从仓库根目录运行以下命令。先按[构建环境准备](../docs/zh_cn/developers/android-build-env.md)安装工具并设置环境变量。Windows 和 Linux CI 共用 [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp/tree/ef25bedca10785e446d8c2d891390f23d6019df6) 子模块、[打包配方](profile.yaml)和两份 Agent 源码。
 
 ## 首次构建
 
@@ -14,6 +14,8 @@ $version = $tag.Substring(1)
 $code = uv run tools/prepare_android_host.py Android/MaaFwApp $tag
 if ($LASTEXITCODE) { throw "宿主适配失败，请检查子模块版本和本地修改" }
 ```
+
+如需运行宿主单元测试，在上面的 `prepare_android_host.py` 命令末尾追加 `--with-tests`，让测试使用 E7M 的包名、资源目录、分辨率和更新来源。构建 APK 无需此参数。
 
 在同一终端生成 `Android/MaaFwApp/local.properties`。已有文件时手动更新下面的字段，保留自己的其他设置。Windows 路径使用正斜杠。
 
@@ -36,6 +38,8 @@ uv run tools/build_android_agents.py --version $version
 uv run Android/MaaFwApp/scripts/setup_maa_framework.py --abi arm64-v8a --tag v6.1.0-rc.1
 .\Android\MaaFwApp\gradlew.bat -p Android/MaaFwApp :app:assembleDebug
 ```
+
+使用 `--with-tests` 准备后，在仓库根目录执行 `.\Android\MaaFwApp\gradlew.bat -p Android/MaaFwApp :app:testDebugUnitTest`。
 
 适配后 Git 会报告 `Android/MaaFwApp` 有本地修改。不要向子模块提交这些改动，也不要在同一份源码上重复应用补丁。宿主或适配脚本更新时，先核对并保留自己的修改，再从干净检出重新准备。版本变化时按新版本更新 `build.versionName` 和 `build.versionCode`，版本规则见[发版流程](../docs/zh_cn/developers/release-process.md)。
 

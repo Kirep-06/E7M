@@ -1,8 +1,7 @@
 diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
-index fee908f..18ee264 100644
 --- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
-@@ -48,7 +48,12 @@ class MaaRunner(
+@@ -54,7 +54,12 @@
      /** Binder stop can arrive while the worker is still preparing native handles. */
      private val lifecycleLock = Any()
      private var running = false
@@ -15,7 +14,7 @@ index fee908f..18ee264 100644
      private val callbackRef = AtomicReference<IMaaRunnerCallback?>()
 
      // native handle
-@@ -137,10 +142,12 @@ class MaaRunner(
+@@ -160,10 +165,12 @@
       */
      fun saveCachedImage(path: String): Boolean {
          val lib = MaaFrameworkLoader.library ?: return false
@@ -30,7 +29,7 @@ index fee908f..18ee264 100644
              if (lib.MaaImageBufferIsEmpty(buffer).toInt() != 0) return false
              val size = lib.MaaImageBufferGetEncodedSize(buffer)
              if (size <= 0) return false
-@@ -211,8 +218,8 @@ class MaaRunner(
+@@ -234,8 +241,8 @@
      /** 立即返回；执行进度与结果走 [IMaaRunnerCallback] */
      fun start(payloadJson: String): Boolean {
          synchronized(lifecycleLock) {
@@ -41,7 +40,7 @@ index fee908f..18ee264 100644
                  return false
              }
              running = true
-@@ -224,7 +231,13 @@ class MaaRunner(
+@@ -247,7 +254,13 @@
                  Ln.e("MaaRunner: bad payload: ${it.message}")
                  return false
              }
@@ -56,7 +55,7 @@ index fee908f..18ee264 100644
          return true
      }
 
-@@ -232,14 +245,21 @@ class MaaRunner(
+@@ -255,15 +268,19 @@
      fun stop(): Boolean {
          val lib = MaaFrameworkLoader.library ?: return false
          synchronized(lifecycleLock) {
@@ -64,10 +63,8 @@ index fee908f..18ee264 100644
 +            if (!running || stopRequested) return true
              stopRequested = true
 -            tasker?.let(lib::MaaTaskerPostStop)
-+            activeTasker?.let {
-+                stopId = lib.MaaTaskerPostStop(it)
-+                Ln.i("MaaRunner: stop requested id=$stopId")
-+            }
++            activeTasker?.let { stopId = lib.MaaTaskerPostStop(it) }
+             webView.cancel()
          }
          return true
      }
@@ -80,7 +77,7 @@ index fee908f..18ee264 100644
          // 跑着的那轮先叫停，worker 才腾得出手来拆
          stop()
          // 拆 native 排到 worker 上：handle 只归它管，而且它一退 child 就被 PDEATHSIG 收走，得拆完再停
-@@ -263,6 +283,8 @@ class MaaRunner(
+@@ -287,6 +304,8 @@
                  reason = PrepareFailureCode.FRAMEWORK_NOT_LOADED
                  return
              }
@@ -89,7 +86,7 @@ index fee908f..18ee264 100644
              val prepared = prepare(lib, payload)
              if (prepared != null) {
                  if (isStopRequested()) {
-@@ -279,7 +301,7 @@ class MaaRunner(
+@@ -303,7 +322,7 @@
              var cancelled = false
              payload.tasks.forEachIndexed { index, task ->
                  if (cancelled) return@forEachIndexed
@@ -98,7 +95,7 @@ index fee908f..18ee264 100644
                      cancelled = true
                      return@forEachIndexed
                  }
-@@ -287,17 +309,20 @@ class MaaRunner(
+@@ -311,17 +330,20 @@
 
                  val overrides = JsonArray(task.pipelineOverrides).toString()
                  val currentTasker = synchronized(lifecycleLock) { tasker }
@@ -123,7 +120,7 @@ index fee908f..18ee264 100644
                  val status = lib.MaaTaskerWait(currentTasker, taskId)
                  val success = status == MaaStatus.SUCCEEDED
                  if (!success) anyFailed = true
-@@ -320,8 +345,14 @@ class MaaRunner(
+@@ -344,8 +366,14 @@
              reason = "${e.javaClass.simpleName}: ${e.message}"
              Ln.e("MaaRunner: run failed: $reason")
          } finally {
@@ -140,7 +137,7 @@ index fee908f..18ee264 100644
              synchronized(lifecycleLock) {
                  running = false
                  stopRequested = false
-@@ -335,29 +366,31 @@ class MaaRunner(
+@@ -359,27 +387,29 @@
          }
      }
 
@@ -175,8 +172,8 @@ index fee908f..18ee264 100644
 
      private fun isStopRequested(): Boolean = synchronized(lifecycleLock) {
          running && stopRequested
-     }
-
+-    }
+-
 -    private fun stopRequested(lib: MaaFrameworkLibrary): Boolean {
 -        val handle = synchronized(lifecycleLock) {
 -            if (!running || !stopRequested) return false
@@ -184,12 +181,10 @@ index fee908f..18ee264 100644
 -        }
 -        if (handle != null) lib.MaaTaskerPostStop(handle)
 -        return true
--    }
--
+     }
+
      /** 返回 null 表示就绪，否则返回失败原因 */
-     private fun prepare(lib: MaaFrameworkLibrary, payload: RunPlanPayload): PrepareFailure? {
-         // bridge 必须先 System.loadLibrary 进本进程，控制单元按名 dlopen 才能命中同一份
-@@ -419,7 +452,7 @@ class MaaRunner(
+@@ -451,7 +481,7 @@
              }
              // Tasker 手里是旧 controller 的裸指针，跟着一起退
              retired = RetiredHandles(controller, takeTasker())
@@ -198,24 +193,7 @@ index fee908f..18ee264 100644
              boundDisplayId = displayId
          }
 
-@@ -622,11 +655,14 @@ class MaaRunner(
-         if (agent.session.isAlive()) {
-             runCatching {
-                 agentLib?.MaaAgentClientSetTimeout(agent.client, AGENT_SHUTDOWN_TIMEOUT_MILLIS)
--                agentLib?.MaaAgentClientDisconnect(agent.client)
--            }
-+                val result = agentLib?.MaaAgentClientDisconnect(agent.client)
-+                Ln.i("MaaRunner: agent disconnect result=$result")
-+            }.onFailure { Ln.w("MaaRunner: agent disconnect failed: ${it.javaClass.simpleName}") }
-         }
-         runCatching { agent.session.close() }
-         runCatching { agentLib?.MaaAgentClientDestroy(agent.client) }
-+            .onSuccess { Ln.i("MaaRunner: agent client destroyed") }
-+            .onFailure { Ln.w("MaaRunner: agent destroy failed: ${it.javaClass.simpleName}") }
-     }
-
-     /**
-@@ -684,23 +720,24 @@ class MaaRunner(
+@@ -718,23 +748,24 @@
       * 登记在它上面的 agent 排在等完之后、销毁之前收：退出前的任务可能还在调 agent
       */
      private fun destroyTasker(lib: MaaFrameworkLibrary, handle: Pointer) {
@@ -244,7 +222,7 @@ index fee908f..18ee264 100644
      }
 
      /** 拆对象前还有 agent 登记在它上面，又没法改登记到别处时，只能连 agent 整批收掉，下一轮重拉 */
-@@ -717,7 +754,10 @@ class MaaRunner(
+@@ -751,7 +782,10 @@
      private fun releaseResource(lib: MaaFrameworkLibrary) {
          releaseTasker(lib)
          releaseAgents()
@@ -257,10 +235,9 @@ index fee908f..18ee264 100644
          loadedResourcePaths = emptyList()
      }
 diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
-index 4ea90df..50bd602 100644
 --- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
-@@ -442,7 +442,7 @@ class RemoteServiceImpl : RemoteService.Stub() {
+@@ -621,7 +621,7 @@
      }
 
      override fun startRun(runPlanJson: String?): Boolean {
@@ -270,10 +247,9 @@ index 4ea90df..50bd602 100644
          val started = runner.start(runPlanJson)
          if (started) {
 diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
-index 561932b..c2c1034 100644
 --- a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
-@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.getAndUpdate
+@@ -43,6 +43,8 @@
  import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.flow.update
  import kotlinx.coroutines.flow.updateAndGet
@@ -282,109 +258,48 @@ index 561932b..c2c1034 100644
  import kotlinx.coroutines.withContext
  import timber.log.Timber
  import java.io.File
-@@ -71,6 +73,8 @@ class MaaFrameworkRunnerPort(
+@@ -78,6 +80,8 @@
+     private val appUid: Int = 0,
  ) : RunnerPort {
 
-     private val _state = MutableStateFlow(RunnerState())
-+    // Binder 的 stopRun 不带执行 ID。按轮复核与投递须一起串行，回调不取这把锁。
++    // stopRun 没有执行 ID，必须把复核与命令投递串行化。
 +    private val commands = Mutex()
+     private val _state = MutableStateFlow(RunnerState())
      override val state: StateFlow<RunnerState> = _state.asStateFlow()
 
-     private val _events = MutableSharedFlow<RunnerEventEnvelope>(
-@@ -111,8 +115,11 @@ class MaaFrameworkRunnerPort(
-         // 都会 destroy 远端，而死亡通知在那之前就解绑了，状态只落到 Disconnected / Connecting
-         scope.launch {
-             servicePort.serviceState.collect { serviceState ->
-+                val id = _state.value.activeExecution?.executionId ?: return@collect
-                 if (remoteGone(serviceState)) {
--                    abortRun(uiTextOf(R.string.msg_fail_privileged_exited), "privileged process gone mid-run ($serviceState), forcing abort")
-+                    commands.withLock {
-+                        abortRun(id, uiTextOf(R.string.msg_fail_privileged_exited), "privileged process gone mid-run ($serviceState), forcing abort")
-+                    }
-                 }
-             }
-         }
-@@ -130,17 +137,21 @@ class MaaFrameworkRunnerPort(
-      * Stopping 也要问：PostStop 之后 onFinished 丢了，phase 会永远停在 Stopping
-      */
-     private suspend fun reconcileWhileRunning() {
--        _state.map { it.phase }.distinctUntilChanged().collectLatest { phase ->
-+        _state.map { it.phase to it.activeExecution?.executionId }.distinctUntilChanged().collectLatest { (phase, id) ->
-+            if (id == null) return@collectLatest
-             if (phase != RunnerPhase.Running && phase != RunnerPhase.Stopping) return@collectLatest
-             while (true) {
-                 delay(RECONCILE_INTERVAL_MS)
-                 if (remoteRunning() != false) continue
-                 delay(RECONCILE_GRACE_MS)
-                 // onFinished 在宽限期内落地了，一切正常
--                if (!_state.value.phase.isBusy) return@collectLatest
--                if (remoteRunning() != false) continue
--                abortRun(uiTextOf(R.string.msg_fail_privileged_reported_finished), "reconciliation found run already finished but result missing, forcing abort")
--                return@collectLatest
-+                commands.withLock {
-+                    if (_state.value.activeExecution?.executionId != id) return@collectLatest
-+                    if (remoteRunning() == false) {
-+                        abortRun(id, uiTextOf(R.string.msg_fail_privileged_reported_finished), "reconciliation found run already finished but result missing, forcing abort")
-+                        return@collectLatest
-+                    }
-+                }
-             }
-         }
-     }
-@@ -166,9 +177,9 @@ class MaaFrameworkRunnerPort(
-      * 用 getAndUpdate 原子判并换：真正的 onFinished 可能刚好抢在前头落地，
-      * 那一份结果比这里编的准，不能覆盖
-      */
--    private fun abortRun(resultReason: UiText, logMessage: String) {
-+    private fun abortRun(id: String, resultReason: UiText, logMessage: String) {
-         val previous = _state.getAndUpdate { current ->
--            if (!current.phase.isBusy) {
-+            if (current.activeExecution?.executionId != id) {
-                 current
-             } else {
-                 RunnerState(
-@@ -180,7 +191,7 @@ class MaaFrameworkRunnerPort(
-                 )
-             }
-         }
--        if (previous.phase.isBusy) {
-+        if (previous.activeExecution?.executionId == id) {
-             previous.activeExecution?.let {
-                 val result = ExecutionResult.Failed(resultReason, it.taskResults)
-                 _events.tryEmit(RunnerEventEnvelope(it.executionId, it.currentTaskLabel, RunnerEvent.ExecutionFinished(result)))
-@@ -326,7 +337,7 @@ class MaaFrameworkRunnerPort(
-                 // Stop 可能在 Preparing 窗口里已经把 phase 打成 Stopping，甚至 onFinished 已收回 Idle
-                 // 无条件写成 Running 会把停止意图丢掉，任务继续跑到结束
-                 val accepted = _state.updateAndGet { current ->
--                    if (current.phase == RunnerPhase.Preparing) {
-+                    if (current.phase == RunnerPhase.Preparing && current.activeExecution?.executionId == executionId) {
-                         current.copy(phase = RunnerPhase.Running)
-                     } else {
-                         current
-@@ -361,14 +372,16 @@ class MaaFrameworkRunnerPort(
-     }
+@@ -191,7 +195,7 @@
+         if (currentTaskName == null && taskResults.isEmpty()) FailureStage.PREPARING else FailureStage.RUNNING
 
-     override suspend fun stop(): RunnerCommandResult {
--        val phase = _state.value.phase
--        if (!phase.isBusy) {
--            // 幂等：没在跑也算受理，UI 不必先查状态
--            return RunnerCommandResult.Accepted
-+        val id = _state.value.activeExecution?.executionId ?: return RunnerCommandResult.Accepted
-+        _state.update { current ->
-+            if (current.activeExecution?.executionId == id) current.copy(phase = RunnerPhase.Stopping) else current
-         }
--        _state.update { it.copy(phase = RunnerPhase.Stopping) }
+     /** 死讯诊断和对账都可能挂起，回来时只能收回原来那轮，且只有抢到终态才做收尾。 */
+-    private fun abortRun(executionId: String, resultReason: UiText, logMessage: String, disconnected: Boolean = false) {
++    private suspend fun abortRun(executionId: String, resultReason: UiText, logMessage: String, disconnected: Boolean = false): Unit = commands.withLock {
+         while (true) {
+             val current = _state.value
+             val execution = current.activeExecution ?: return
+@@ -404,7 +408,12 @@
+         // 幂等：没在跑也算受理，UI 不必先查状态
+         if (!next.phase.isBusy) return RunnerCommandResult.Accepted
          return withContext(MaaDispatchers.IO) {
 -            runCatching { servicePort.serviceOrNull()?.stopRun() }
 +            runCatching {
 +                commands.withLock {
-+                    if (shouldRetryStop(id)) servicePort.serviceOrNull()?.stopRun()
++                    val id = next.activeExecution?.executionId
++                    if (id != null && shouldRetryStop(id)) servicePort.serviceOrNull()?.stopRun()
 +                }
 +            }
                  .fold(
                      onSuccess = { RunnerCommandResult.Accepted },
                      onFailure = {
-@@ -470,12 +483,16 @@ class MaaFrameworkRunnerPort(
+@@ -474,8 +483,6 @@
+                 else -> uiTextOf(R.string.msg_reject_virtual_display)
+             }
+         }
+-
+-        bindRunnerCallback(service, ExecutionCallback(executionId, plan.taskLabelMap()))
+
+         val payload = RunPlanPayload(
+             resourcePaths = plan.resourceBundlePaths().map { File(piRoot, it).absolutePath },
+@@ -499,12 +506,18 @@
                  mapOf(PiAgentEnv.USER_DATA_DIR_KEY to piRoot.absolutePath) + plan.piEnv
              },
          )
@@ -397,7 +312,9 @@ index 561932b..c2c1034 100644
 +        val json = runPlanWireJson.encodeToString(payload)
 +        commands.withLock {
 +            // 准备期间可能已被断连或停止对账收回，不能投出无人接管的旧轮。
-+            if (_state.value.activeExecution?.executionId != executionId || !service.startRun(json)) {
++            if (_state.value.activeExecution?.executionId != executionId) return uiTextOf(R.string.msg_reject_service_rejected)
++            bindRunnerCallback(service, ExecutionCallback(executionId, plan.taskLabelMap()))
++            if (!service.startRun(json)) {
 +                return uiTextOf(R.string.msg_reject_service_rejected)
 +            }
 +            if (shouldRetryStop(executionId)) {
@@ -407,17 +324,7 @@ index 561932b..c2c1034 100644
          }
          return null
      }
-@@ -497,7 +514,7 @@ class MaaFrameworkRunnerPort(
-      */
-     private fun failPreparation(reason: UiText, executionId: String, error: Throwable? = null): RunnerCommandResult {
-         val next = _state.updateAndGet { current ->
--            if (current.phase == RunnerPhase.Preparing) {
-+            if (current.phase == RunnerPhase.Preparing && current.activeExecution?.executionId == executionId) {
-                 RunnerState(phase = RunnerPhase.Idle, latestResult = ExecutionResult.Failed(reason))
-             } else if (current.phase == RunnerPhase.Stopping &&
-                 current.activeExecution?.executionId == executionId
 diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt
-index 3ebd842..3bf15ef 100644
 --- a/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt
 +++ b/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt
 @@ -1,9 +1,16 @@
@@ -437,10 +344,11 @@ index 3ebd842..3bf15ef 100644
  import io.mockk.verify
  import org.junit.Assert.assertEquals
  import org.junit.Assert.assertTrue
-@@ -13,6 +20,28 @@ import java.util.concurrent.atomic.AtomicInteger
+@@ -12,6 +19,28 @@
+ import java.util.concurrent.atomic.AtomicInteger
 
  class MaaRunnerConnectTest {
-
++
 +    @Test
 +    fun `callback registered after start receives the real terminal result`() {
 +        val callback = mockk<IMaaRunnerCallback>(relaxed = true)
@@ -462,19 +370,16 @@ index 3ebd842..3bf15ef 100644
 +            }
 +        }
 +    }
-+
+
      private val client = Pointer.createConstant(1L)
 
-     private class FakeSession(var alive: Boolean = true) : AgentSession {
 diff --git a/app/src/test/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPortTest.kt b/app/src/test/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPortTest.kt
-index 4709b83..7c4ef72 100644
 --- a/app/src/test/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPortTest.kt
 +++ b/app/src/test/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPortTest.kt
-@@ -123,6 +123,28 @@ class MaaFrameworkRunnerPortTest {
-         return runner to servicePort
+@@ -230,6 +230,28 @@
      }
 
-+    @Test
+     @Test
 +    fun `stop then restart and reconnect each accept the current result`() = runTest(dispatcher) {
 +        val (runner, port) = port(this)
 +        val (callbacks, _) = recordCallbacks(runner)
@@ -496,6 +401,7 @@ index 4709b83..7c4ef72 100644
 +        assertTrue(runner.state.value.latestResult is ExecutionResult.Completed)
 +    }
 +
-     @Test
++    @Test
      fun `stop during prepare is retried after start returns`() = runTest(dispatcher) {
          val service = FakePrivilegedService()
+         val hold = CompletableDeferred<Unit>()
