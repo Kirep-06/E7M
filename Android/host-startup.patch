@@ -1,29 +1,20 @@
 diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
-@@ -10,6 +10,7 @@
- import com.aliothmoon.maafw.maa.MaaFrameworkLoader
- import com.aliothmoon.maafw.maa.MaaGlobalOption
- import com.aliothmoon.maafw.maa.MaaLoggingLevel
+@@ -1,5 +1,9 @@
+ package com.aliothmoon.maafw.remote
+
 +import com.aliothmoon.maafw.maa.MaaMsg
- import com.aliothmoon.maafw.maa.MaaStatus
- import com.aliothmoon.maafw.remote.internal.PrimaryDisplayManager
- import com.aliothmoon.maafw.remote.internal.VirtualDisplayManager
-@@ -21,13 +22,36 @@
- import com.aliothmoon.maafw.third.Ln
- import com.sun.jna.Memory
- import com.sun.jna.Pointer
 +import kotlinx.serialization.json.Json
- import kotlinx.serialization.json.JsonArray
 +import kotlinx.serialization.json.JsonObject
 +import kotlinx.serialization.json.JsonPrimitive
- import kotlinx.serialization.json.buildJsonObject
- import kotlinx.serialization.json.put
- import java.io.File
- import java.util.concurrent.Executors
+ import com.aliothmoon.maafw.BuildConfig
+ import com.aliothmoon.maafw.IMaaRunnerCallback
+ import com.aliothmoon.maafw.bridge.NativeBridgeLib
+@@ -35,6 +39,26 @@
  import java.util.concurrent.TimeUnit
  import java.util.concurrent.atomic.AtomicReference
-+
+
 +// 每个 MaaRunner 只投递一个根任务并等待结束。子任务有独立 ID，按投递窗口收集其同步动作事件。
 +internal class LoginBlock {
 +    @Volatile
@@ -43,10 +34,11 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
 +
 +    fun blocksQueue(status: Int) = status == MaaStatus.FAILED && detected
 +}
-
++
  /**
   * 特权进程内的 MaaFramework 执行器
-@@ -54,6 +78,7 @@
+  *
+@@ -60,6 +84,7 @@
      private var activeTasker: Pointer? = null
      private var stopId = INVALID_ID
      private val imageLock = Any()
@@ -54,15 +46,15 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
      private val callbackRef = AtomicReference<IMaaRunnerCallback?>()
 
      // native handle
-@@ -113,6 +138,7 @@
-     private val eventSink = MaaFrameworkLibrary.MaaEventCallback { _, message, detailsJson, _ ->
-         Ln.i("MaaEventCallback on $message")
+@@ -114,6 +139,7 @@
          runCatching {
-+            loginBlock.observe(message, detailsJson)
-             callbackRef.get()?.onEvent(message.orEmpty(), detailsJson.orEmpty())
+             val msg = message.orEmpty()
+             val details = detailsJson.orEmpty()
++            loginBlock.observe(msg, details)
+             if (CallbackFilter.isConsumed(msg, details)) callbackRef.get()?.onEvent(msg, details)
          }.onFailure {
              // 回调穿回 native 会直接崩进程
-@@ -299,12 +325,14 @@
+@@ -320,18 +346,21 @@
 
              var anyFailed = false
              var cancelled = false
@@ -77,7 +69,6 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
                  notify { onTaskStarted(task.taskName, index, payload.tasks.size) }
 
                  val overrides = JsonArray(task.pipelineOverrides).toString()
-@@ -311,6 +339,7 @@
                  val currentTasker = synchronized(lifecycleLock) { tasker }
                  val taskId = synchronized(lifecycleLock) {
                      if (stopRequested) INVALID_ID else {
@@ -85,7 +76,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
                          activeTasker = currentTasker
                          lib.MaaTaskerPostTask(currentTasker, task.entry, overrides)
                      }
-@@ -333,6 +362,8 @@
+@@ -354,6 +383,8 @@
                  // 停止请求晚于任务收尾才到时任务不是 Cancelled，但请求跑完前 Tasker 拒收新任务
                  if (status == MaaStatus.CANCELLED || lib.MaaTaskerStopping(currentTasker).toInt() != 0) {
                      cancelled = true
@@ -139,45 +130,3 @@ diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.
 
      @Test
      fun `callback registered after start receives the real terminal result`() {
-diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
---- a/app/src/main/res/values/strings.xml
-+++ b/app/src/main/res/values/strings.xml
-@@ -536,7 +536,7 @@
-     <string name="msg_fail_agent_launch">Agent 启动失败: %1$s</string>
-     <string name="msg_fail_agent_launch_any">Agent 启动失败</string>
-     <string name="msg_fail_debug_hint">%1$s。在设置里打开调试模式后重试，可记录失败原因</string>
--    <string name="msg_fail_privileged_exited">特权进程已退出</string>
-+    <string name="msg_fail_privileged_exited">服务已断开，请检查 Shizuku 后重试。</string>
-     <string name="msg_fail_privileged_stuck">特权进程无响应，已自动重启，请重新开始</string>
-     <string name="msg_fail_privileged_reported_finished">特权进程报告本轮已结束</string>
-     <string name="msg_reject_already_running">已有执行在进行中</string>
-@@ -997,7 +997,7 @@
-     <string name="notification_run_alert_title">运行中提醒</string>
-     <string name="notification_event_run_time_limit_body">已达到单次运行时长上限，任务已停止</string>
-     <string name="notification_event_service_died">后台服务中断</string>
--    <string name="notification_event_service_died_body">运行中的后台服务意外结束，本轮任务已中止</string>
-+    <string name="notification_event_service_died_body">@string/msg_fail_privileged_exited</string>
-
-     <!-- 推送失败原因；由各渠道产出，展示在测试反馈里 -->
-     <string name="notification_err_network">网络请求失败</string>
-diff --git a/app/src/main/res/values-en/strings.xml b/app/src/main/res/values-en/strings.xml
---- a/app/src/main/res/values-en/strings.xml
-+++ b/app/src/main/res/values-en/strings.xml
-@@ -544,7 +544,7 @@
-     <string name="msg_fail_agent_launch">Agent failed to start: %1$s</string>
-     <string name="msg_fail_agent_launch_any">Agent failed to start</string>
-     <string name="msg_fail_debug_hint">%1$s. Turn on Debug mode in Settings and try again to record the cause</string>
--    <string name="msg_fail_privileged_exited">Privileged process exited</string>
-+    <string name="msg_fail_privileged_exited">Service disconnected. Check Shizuku and try again.</string>
-     <string name="msg_fail_privileged_stuck">Privileged process stopped responding and was restarted. Start again</string>
-     <string name="msg_fail_privileged_reported_finished">Privileged process reported the run already finished</string>
-     <string name="msg_reject_already_running">A run is already in progress</string>
-@@ -1011,7 +1011,7 @@
-     <string name="notification_run_alert_title">Heads-up during the run</string>
-     <string name="notification_event_run_time_limit_body">Reached the per-run time limit; tasks were stopped</string>
-     <string name="notification_event_service_died">Background service stopped</string>
--    <string name="notification_event_service_died_body">The background service ended unexpectedly and this run was aborted</string>
-+    <string name="notification_event_service_died_body">@string/msg_fail_privileged_exited</string>
-
-     <!-- Push failure reasons, produced by each channel and shown in the test feedback -->
-     <string name="notification_err_network">Network request failed</string>

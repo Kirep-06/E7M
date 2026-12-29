@@ -72,7 +72,7 @@ def verify(apk_path: Path, inputs: Path, host: Path, abis: list[str]) -> None:
         other = [
             "libagentexec.so", "libandroidx.graphics.path.so", "libbridge.so",
             "libc++_shared.so", "libdatastore_shared_counter.so", "libjnidispatch.so",
-            "liblauncher.so",
+            "liblauncher.so", "libmeowlog.so",
         ]
         expected = [f"lib/{abi}/{name}" for abi in abis for name in [*FRAMEWORK_LIBS, *names, *other]]
         require(

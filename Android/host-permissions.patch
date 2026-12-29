@@ -1,7 +1,7 @@
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -56,6 +56,7 @@
+@@ -57,6 +57,7 @@
          android:fullBackupContent="@xml/backup_rules"
          android:icon="${appIcon}"
          android:label="${appLabel}"
@@ -12,7 +12,7 @@ diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
-@@ -231,7 +231,7 @@
+@@ -249,7 +249,7 @@
          ExpandToggle(expanded = expanded, onToggle = { expanded = !expanded })
 
          AnimatedVisibility(visible = expanded) {
@@ -21,7 +21,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/
              Column {
                  PermissionRow(
                      label = stringResource(R.string.permission_overlay),
-@@ -239,14 +239,6 @@
+@@ -257,14 +257,6 @@
                      requestText = requestText,
                      onRequest = {
                          onIntent(SessionIntent.RequestSystemPermission(SystemPermission.Overlay))
@@ -36,7 +36,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/
                      },
                  )
                  PermissionRow(
-@@ -258,14 +250,6 @@
+@@ -278,14 +270,6 @@
                          onIntent(
                              SessionIntent.RequestSystemPermission(SystemPermission.BatteryWhitelist),
                          )
@@ -79,7 +79,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/constant/PrivilegedGrant.kt 
 diff --git a/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt b/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
-@@ -40,8 +40,7 @@
+@@ -42,8 +42,7 @@
  /**
   * 提权授权的唯一入口：状态汇总、发起授权、切后端
   *
@@ -89,16 +89,16 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager
   *
   * [RemoteAccessPort] 只汇总两个后端的可用性，不感知持久化；
   * 后端存在哪、什么时候刷新、授权后要不要绑定，都由这一层决定
-@@ -153,7 +152,7 @@
+@@ -157,7 +156,7 @@
          // 特权进程一上线就代授，省掉用户逐个点系统页
          scope.launch {
              serviceConnected.filter { it }.collect {
 -                grantViaPrivileged(PrivilegedGrant.ALL)
 +                grantViaPrivileged(PrivilegedGrant.AUTOMATIC)
-                 enableXiaomiAdbInputIfRoot()
              }
          }
-@@ -198,7 +197,7 @@
+     }
+@@ -199,7 +198,7 @@
       * 这是保活权限的主路径，首页那几个手点入口只是特权进程没起来时的兜底。
       * 走 shell/root 身份直接改 AppOps 与 deviceidle 白名单，用户看不到任何系统弹窗
       *
