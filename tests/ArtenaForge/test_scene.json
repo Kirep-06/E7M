@@ -79,11 +79,29 @@
             ]
         },
         {
+            "image": "SkillsAfterNetwork.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown",
+                "InForge",
+                "ForgeReady",
+                {
+                    "node": "__ForgeOpenSkillsSource",
+                    "box": [
+                        46,
+                        439,
+                        40,
+                        40
+                    ]
+                }
+            ]
+        },
+        {
             "image": "Full.png",
             "hits": [
                 "InForge",
                 "ForgeReady",
                 "__ForgeOpenFullSource",
+                "__ForgeOpenSkillsSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },

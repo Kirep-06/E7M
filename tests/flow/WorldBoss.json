@@ -583,6 +583,7 @@
                 "pendingGuild"
             ],
             "result": "stop",
+            "stopDuring": "__ScenePrivateOpenGuild",
             "expectedNodes": [
                 "SceneWaitNetworkExit",
                 "__ScenePrivateRetryGone"

@@ -3,6 +3,7 @@ package repeataction
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"e7m/agent/go-service/pkg/recogtarget"
@@ -191,7 +192,7 @@ func runRepeatUntil(
 	window := time.Duration(intervalMs) * time.Millisecond
 	samples := retrySamples{risk: risk}
 	sent := 0
-	var resumeUntil, until time.Time
+	var resumeUntil, until, blockedUntil time.Time
 	var source retryIdentity
 	if repeatCount > 1 && (policy.After != nil || retryNode == arg.CurrentTaskName) {
 		source = retrySource(arg.RecognitionDetail, retryNode, matchedText)
@@ -209,9 +210,18 @@ func runRepeatUntil(
 			if resumeUntil.IsZero() {
 				return false
 			}
+			if usage.Pending.BlockedUntil != 0 {
+				blockedUntil = time.Unix(0, usage.Pending.BlockedUntil)
+			}
 		}
 	}
 	reached := false
+	// 竞技场有独立断线分流，等待消失的动作也有自己的回执语义。
+	recoverable := untilFound && !slices.Contains(waitNodes, "InArenaDisconnected") &&
+		(slices.Contains(waitNodes, "__ScenePrivateNetworkVisible") ||
+			slices.Contains(waitNodes, "InNetworkDiamond") && slices.Contains(waitNodes, "InNetworkPrompt"))
+		// 同一击反复遇到遮挡仍共用首次截止时间，未知过渡帧不能续期。
+	blocked := false
 	observe := func() observation {
 		f := retryFrame{started: time.Now(), source: retryNode}
 		img := recogtarget.FreshImage(task)
@@ -220,6 +230,7 @@ func runRepeatUntil(
 			return unknown
 		}
 		f.bounds = img.Bounds()
+		var network bool
 		f.recognize = func(node string) (*maa.RecognitionDetail, error) {
 			d, err := ctx.RunRecognition(sources[node], img)
 			if err == nil && d != nil {
@@ -227,6 +238,7 @@ func runRepeatUntil(
 					return nil, errUnsafeRetry
 				}
 				d.Name = node
+				network = recoverable && d.Hit && (node == "InNetworkDiamond" || node == "InNetworkPrompt" || node == "__ScenePrivateNetworkVisible")
 			}
 			// Found 的首项是目标；命中过目标时不再允许沿旧入口续点。
 			if untilFound && node == waitNodes[0] && err == nil && d != nil && d.Hit {
@@ -236,6 +248,44 @@ func runRepeatUntil(
 		}
 		// 先核结果和中断。最后一次发出后只看结果，不再运行补点来源。
 		state := checkTargets(waitNodes, untilFound, f.lookup)
+		if recoverable && (network || state != satisfied || blocked) {
+			if blocked && !time.Now().Before(blockedUntil) {
+				return aborted
+			}
+			const black = "SceneWaitBlackScreenLoadingExitSource"
+			d, err := ctx.RunRecognition(black, img)
+			if err != nil || d == nil || d.Name != black || task.Stopping() {
+				samples.reset()
+				if blocked {
+					return interrupted
+				}
+				return unknown
+			}
+			if d.Hit || network {
+				samples.reset()
+				if blockedUntil.IsZero() {
+					blockedUntil = f.started.Add(20 * time.Second)
+				}
+				blocked = true
+				if !time.Now().Before(blockedUntil) {
+					return aborted
+				}
+				if !d.Hit {
+					if result := waitNetwork(ctx, task, arg.CurrentTaskName, waitNodes, blockedUntil); result != interrupted {
+						return result
+					}
+				}
+				return interrupted
+			}
+			if blocked {
+				// 从第一张无遮挡画面重新计时，父级回跳也使用这次观察的期限。
+				blocked = false
+				until = time.Now().Add(window)
+				if state != satisfied {
+					return interrupted
+				}
+			}
+		}
 		if state != unsatisfied || sent >= repeatCount || task.Stopping() {
 			samples.reset()
 			return state
@@ -299,13 +349,28 @@ func runRepeatUntil(
 		}
 		samples.reset()
 		sent++
+		blockedUntil = time.Time{}
 		resumeUntil = time.Time{}
 		detail, err := runInput(ctx, box, actionNode)
 		until = time.Now().Add(window)
 		return detail, err
 	}
+	saveWindow := func() bool {
+		if policy.After == nil || source.Exact == "" || sent >= repeatCount || reached || samples.changed || !time.Now().Before(until) {
+			return true
+		}
+		u := policy.usage(ctx, arg.CurrentTaskName, repeatCount, false)
+		if u == nil || u.Sent[""] != sent {
+			return false
+		}
+		u.Pending = &pendingRetry{Source: source, Until: until.UnixNano()}
+		if !blockedUntil.IsZero() {
+			u.Pending.BlockedUntil = blockedUntil.UnixNano()
+		}
+		return u.save(ctx)
+	}
 	if sent > 0 {
-		state := resumeObservation(resumeUntil, task.Stopping, observe, func() bool { return samples.fresh(window) })
+		state := resumeObservation(resumeUntil, window, task.Stopping, observe, func() bool { return samples.fresh(window) })
 		if state != unsatisfied {
 			// 恢复中已经到页或见过变值，旧窗口不再允许再次补发。
 			if reached || samples.changed {
@@ -317,7 +382,7 @@ func runRepeatUntil(
 					return false
 				}
 			}
-			return state == satisfied && !task.Stopping()
+			return state == satisfied && !task.Stopping() && saveWindow()
 		}
 	}
 	// 只提前普通导航的首击观察，恢复和补点沿用原节奏。截止时间不变。
@@ -328,17 +393,7 @@ func runRepeatUntil(
 	if !repeat(component, repeatCount-sent, window, firstPoll, task.Stopping, act, observe) {
 		return false
 	}
-	if policy.After != nil && source.Exact != "" && sent < repeatCount && !reached && !samples.changed && time.Now().Before(until) {
-		u := policy.usage(ctx, arg.CurrentTaskName, repeatCount, false)
-		if u == nil || u.Sent[""] != sent {
-			return false
-		}
-		u.Pending = &pendingRetry{Source: source, Until: until.UnixNano()}
-		if !u.save(ctx) {
-			return false
-		}
-	}
-	return !task.Stopping()
+	return !task.Stopping() && saveWindow()
 }
 
 var errUnsafeRetry = errors.New("没有可确认的补点目标")
@@ -349,6 +404,8 @@ const (
 	unknown observation = iota
 	unsatisfied
 	satisfied
+	interrupted
+	aborted
 )
 
 func checkTargets(nodes []string, untilFound bool, recognize func(string) (*maa.RecognitionDetail, error)) observation {
@@ -385,7 +442,7 @@ func repeat(component string, count int, window, firstPoll time.Duration, stoppi
 		if i == 0 {
 			delay = firstPoll
 		}
-		switch observeWindow(time.Now().Add(window), delay, unknown, stopping, observe) {
+		switch observeWindow(time.Now().Add(window), window, delay, unknown, stopping, observe) {
 		case satisfied:
 			return true
 		case unknown:
@@ -398,8 +455,15 @@ func repeat(component string, count int, window, firstPoll time.Duration, stoppi
 
 // observeWindow 在截止点重新取末帧。常规窗口从首次轮询开始，
 // 父级重入可带入刚复核的结果，但两条路径均只允许提前结束等待，不提前补点。
-func observeWindow(deadline time.Time, delay time.Duration, last observation, stopping func() bool, observe func() observation) observation {
+func observeWindow(deadline time.Time, window, delay time.Duration, last observation, stopping func() bool, observe func() observation) observation {
 	for !stopping() {
+		if last == aborted {
+			return unknown
+		}
+		if last == interrupted {
+			// 遮挡只打断连续观察，已发次数和目标身份仍属于原操作。
+			deadline = time.Now().Add(window)
+		}
 		if remaining := time.Until(deadline); remaining > 0 {
 			time.Sleep(min(delay, remaining))
 			delay = pollIntervalMs * time.Millisecond
@@ -411,6 +475,9 @@ func observeWindow(deadline time.Time, delay time.Duration, last observation, st
 		final := !time.Now().Before(deadline)
 		previous := last
 		last = observe()
+		if last == interrupted || last == aborted {
+			continue
+		}
 		if last == satisfied {
 			if stopping() {
 				return unknown

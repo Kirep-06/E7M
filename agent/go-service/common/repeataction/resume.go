@@ -13,8 +13,9 @@ import (
 // pendingRetry 只允许恢复本次操作的原观察窗口，不把父级重入当作新首击。
 // 摘要只防来源或文字换项，不替代业务自身的页面、目标与回执判断。
 type pendingRetry struct {
-	Source retryIdentity
-	Until  int64
+	Source       retryIdentity
+	Until        int64
+	BlockedUntil int64 `json:"BlockedUntil,omitempty"`
 }
 
 // Exact 沿用严格复认。Path、Value 只用于排除已见变值的重发，
@@ -108,7 +109,11 @@ func (p inputPolicy) observeReentry(ctx inputContext, u *inputUsage, source retr
 	if u.Sent[""] == 0 {
 		return true // 首击预留时一并保存。
 	}
-	u.Pending = &pendingRetry{Source: source, Until: time.Now().Add(window).UnixNano()}
+	if u.Pending == nil {
+		u.Pending = &pendingRetry{}
+	}
+	u.Pending.Source = source
+	u.Pending.Until = time.Now().Add(window).UnixNano()
 	return u.save(ctx)
 }
 
@@ -146,7 +151,7 @@ func (u *inputUsage) matchesWindow(source retryIdentity, deadline, captured time
 
 // 立即复核原结果，再沿原节拍等到末拍。余期不足一次轮询时仍可确认
 // 迟到结果，但不能把相距过近的两张图当作已稳定的补点依据。
-func resumeObservation(deadline time.Time, stopping func() bool, observe func() observation, stable func() bool) observation {
+func resumeObservation(deadline time.Time, window time.Duration, stopping func() bool, observe func() observation, stable func() bool) observation {
 	if stopping() {
 		return unknown
 	}
@@ -161,10 +166,10 @@ func resumeObservation(deadline time.Time, stopping func() bool, observe func() 
 	if first == satisfied {
 		return satisfied
 	}
-	if remaining < pollIntervalMs*time.Millisecond {
+	if first == unsatisfied && remaining < pollIntervalMs*time.Millisecond {
 		first = unknown
 	}
-	state := observeWindow(deadline, pollIntervalMs*time.Millisecond, first, stopping, observe)
+	state := observeWindow(deadline, window, pollIntervalMs*time.Millisecond, first, stopping, observe)
 	if stopping() || (state == unsatisfied && !stable()) {
 		return unknown
 	}

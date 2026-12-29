@@ -297,6 +297,20 @@
         "waitCard": {
             "retry": "lobby"
         },
+        "portalReward": {
+            "image": "Scene/RewardPopup.png",
+            "click": [
+                599,
+                516,
+                82,
+                24
+            ],
+            "actions": ["SceneCloseRewardPopup"]
+        },
+        "portalLoading": {
+            "image": "Scene/Black.png",
+            "hold": 9
+        },
         "noMap": {
             "image": "DimensionalExploration/Explore00062.png",
             "hold": 4
@@ -609,6 +623,34 @@
                     "Shop": true
                 }
             }
+        },
+        {
+            "name": "explore-portal-loading",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "portalLoading",
+                "start",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-portal-loading-popup",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "portalLoading",
+                "portalReward",
+                "portal",
+                "start",
+                "login"
+            ],
+            "result": "failure"
         },
         {
             "name": "explore-lobby-first",
