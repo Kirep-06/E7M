@@ -282,7 +282,6 @@ jobs:
         env:
           MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
           EXPECTED_PROOF: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(inputs.proofs || '{}')[format('{0}-{1}', matrix.suite, matrix.index)] || '' }}
-          E7M_FLOW_WORKERS: ${{ matrix.suite == 'flow' && (github.base_ref == 'dev' || github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/heads/ci/')) && '2' || '1' }}
         run: |
           python=python3
           if [[ '${{ matrix.suite }}' == flow ]]; then
