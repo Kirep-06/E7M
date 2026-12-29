@@ -1,6 +1,12 @@
 name: ci
 
 on:
+  workflow_dispatch:
+    inputs:
+      compare_pr:
+        description: Compare an open PR on its ci/* branch without signing or publishing
+        type: string
+        required: true
   pull_request:
     branches: [dev, main]
   push:
@@ -15,18 +21,30 @@ concurrency:
 
 jobs:
   scope:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     outputs:
       jobs: ${{ steps.scope.outputs.jobs }}
+      coverage: ${{ steps.scope.outputs.coverage }}
+      proofs: ${{ steps.scope.outputs.proofs }}
       languages: ${{ steps.scope.outputs.languages }}
       assemble: ${{ steps.scope.outputs.assemble }}
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           fetch-depth: 0
           sparse-checkout: .github
           persist-credentials: false
       - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/ci_scope.py
 
   resource:
@@ -38,6 +56,9 @@ jobs:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.jobs), 'test')
     uses: ./.github/workflows/test.yml
+    with:
+      coverage: ${{ needs.scope.outputs.coverage }}
+      proofs: ${{ needs.scope.outputs.proofs }}
 
   go:
     needs: scope

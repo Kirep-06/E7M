@@ -69,8 +69,16 @@ jobs:
         abi: ${{ fromJSON(needs.meta.outputs.abis) }}
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/E7MTestset/
 
       - name: Start resource monitor
         continue-on-error: true
@@ -82,7 +90,7 @@ jobs:
           cache-python: true
 
       - name: Initialize MaaUtils submodule
-        run: git submodule update --init --depth 1 agent/cpp-algo/MaaUtils
+        run: python .github/scripts/ci_git.py submodule update --init --depth 1 agent/cpp-algo/MaaUtils
 
       - uses: actions/setup-go@v6
         with:
@@ -92,11 +100,13 @@ jobs:
             agent/go-service/go.sum
 
       - name: Install native build tools
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
 
       - name: Install Android NDK
+        timeout-minutes: 5
         run: |
           echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$AGENT_NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$AGENT_NDK_VERSION" >> "$GITHUB_ENV"
@@ -105,9 +115,17 @@ jobs:
         uses: actions/cache@v5
         with:
           path: agent/cpp-algo/MaaUtils/MaaDeps
-          key: maadeps-android-${{ matrix.abi }}-${{ hashFiles('tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+          key: maadeps-v2-android-${{ matrix.abi }}-${{ hashFiles('.gitmodules', 'tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+
+      - name: Cache Android link SDK
+        if: needs.meta.outputs.assemble == 'debug'
+        uses: actions/cache@v5
+        with:
+          path: deps-android/${{ matrix.abi }}
+          key: android-sdk-${{ matrix.abi }}-${{ env.MAAFW_VERSION }}-${{ hashFiles('tools/build_android_agents.py') }}
 
       - name: Build agents
+        timeout-minutes: 12
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # 外部输入经 env 传入，不直接拼进脚本
@@ -134,6 +152,7 @@ jobs:
         with:
           name: agent-dist-${{ matrix.abi }}
           path: Android/agent-dist
+          compression-level: 1
           if-no-files-found: error
           retention-days: 7
 
@@ -155,9 +174,17 @@ jobs:
       ABIS: ${{ matrix.variant == 'universal' && 'arm64-v8a,x86_64' || matrix.variant }}
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           fetch-depth: 0
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/E7MTestset/
 
       - name: Start resource monitor
         continue-on-error: true
@@ -168,10 +195,12 @@ jobs:
           enable-cache: true
           cache-python: true
 
-      - name: Initialize MaaFwApp with version history and PI models
-        run: |
-          git submodule update --init --filter=blob:none Android/MaaFwApp
-          git submodule update --init --depth 1 assets/resource/model
+      - name: Initialize MaaFwApp with version history
+        timeout-minutes: 5
+        run: python .github/scripts/ci_git.py submodule update --init --filter=blob:none Android/MaaFwApp
+
+      - uses: ./.github/actions/model
+        timeout-minutes: 6
 
       - uses: actions/setup-java@v5
         with:
@@ -181,6 +210,7 @@ jobs:
       - uses: android-actions/setup-android@v4
 
       - name: Install APK build tools
+        timeout-minutes: 5
         run: sdkmanager "ndk;$BUILD_NDK_VERSION" "build-tools;36.0.0" "cmake;3.22.1" "platforms;android-37.0"
 
       - name: Cache Gradle
@@ -189,11 +219,12 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}
+          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}
           restore-keys: |
-            gradle-${{ runner.os }}-
+            gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-
 
       - uses: actions/download-artifact@v7
+        timeout-minutes: 4
         with:
           pattern: agent-dist-${{ matrix.variant == 'universal' && '*' || matrix.variant }}
           path: Android/agent-dist
@@ -222,6 +253,7 @@ jobs:
           retention-days: 7
 
       - name: Deploy MaaFramework
+        timeout-minutes: 5
         working-directory: Android/MaaFwApp
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -245,13 +277,14 @@ jobs:
           cat local.properties
 
       - name: Build APK
+        timeout-minutes: 24
         working-directory: Android/MaaFwApp
         run: |
           if [[ "$ASSEMBLE" == release ]]; then
             bash gradlew --no-daemon :app:assembleRelease
             apk=app-release-unsigned.apk
           else
-            bash gradlew --no-daemon :app:assembleDebug
+            bash gradlew --no-daemon --build-cache :app:assembleDebug
             apk=app-debug.apk
           fi
           echo "APK_PATH=Android/MaaFwApp/app/build/outputs/apk/$ASSEMBLE/$apk" >> "$GITHUB_ENV"

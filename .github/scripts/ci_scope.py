@@ -5,6 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import ci_evidence
+
 ALL = {"resource", "test", "go", "lint", "windows", "android"}
 LANGUAGES = {"c-cpp", "go", "python"}
 BUILD = {"windows", "android"}
@@ -80,7 +82,7 @@ def checks(path, push):
         return {"resource", "test"}
     if path.startswith(".github/workflows/"):
         return WORKFLOWS.get(Path(path).stem, set())
-    if path == ".github/scripts/ci_scope.py":
+    if path.startswith((".github/scripts/ci_", ".github/actions/")):
         return ALL
     if path.startswith(".github/scripts/"):
         if path == ".github/scripts/maintenance.py":
@@ -114,7 +116,15 @@ def select(paths, *, push=False, release=False):
 def main():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     pr = event.get("pull_request")
-    if pr:
+    probe = None
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        if not os.environ["GITHUB_REF"].startswith("refs/heads/ci/"):
+            raise SystemExit("Comparison is restricted to ci/* branches")
+        probe = str(int(event["inputs"]["compare_pr"]))
+        base = ci_evidence.git("rev-parse", "origin/dev")
+        diff = base + "..HEAD"
+        release = False
+    elif pr:
         diff = pr["base"]["sha"] + "..." + pr["head"]["sha"]
         release = (
             pr["base"]["ref"] == "main"
@@ -122,7 +132,8 @@ def main():
             and pr["head"]["repo"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
         )
     else:
-        diff = event["before"] + ".." + event["after"]
+        base = event["before"]
+        diff = base + ".." + event["after"]
         release = False
 
     if not pr and event.get("created"):
@@ -149,7 +160,32 @@ def main():
         if result.returncode == 0:
             paths.remove(".gitattributes")
     jobs, languages = select(paths, push=not pr, release=release)
+    # Only narrow isolated test data. Production code, images and shared loaders run both suites.
+    coverage = "all"
+    if (
+        paths
+        and not release
+        and not probe
+        and (pr["base"]["ref"] if pr else event["ref"].removeprefix("refs/heads/")) == "dev"
+    ):
+        if all(
+            Path(p).match("tests/*/test_*.json") and len(Path(p).parts) == 3 and not p.startswith("tests/flow/")
+            for p in paths
+        ):
+            coverage = "nodes"
+        elif all(
+            Path(p).parent == Path("tests/flow") and Path(p).stem.isalnum() and p.endswith(".json") for p in paths
+        ):
+            coverage = "flow"
+    proofs = {}
+    if not pr and "test" in jobs and coverage != "nodes" and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
+        proofs = ci_evidence.compare(base, probe, paths)
+    if probe and not proofs:
+        raise SystemExit("Comparison requires complete matching PR evidence")
+    print("Test coverage:", coverage, "comparable flow shards:", len(proofs))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        print("proofs=" + json.dumps(proofs), file=output)
+        print("coverage=" + coverage, file=output)
         print("jobs=" + json.dumps(jobs), file=output)
         print("languages=" + json.dumps(languages), file=output)
         print("assemble=" + ("release" if release else "debug"), file=output)

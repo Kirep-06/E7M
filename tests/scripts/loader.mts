@@ -74,5 +74,20 @@ export async function fetchCases(): Promise<TestCases[]> {
       }
     }
   }
-  return result
+  const shard = process.env.E7M_NODE_SHARD
+  if (shard === undefined) return result
+  if (!/^[0-2]\/3$/.test(shard)) throw new Error(`Invalid E7M_NODE_SHARD: ${shard}`)
+
+  const [part, total] = shard.split('/').map(Number)
+
+  // Keep each group's negative checks intact. Glob order can differ across runners.
+  const weighted = result.map(group => {
+    const nodes = new Set(group.cases.flatMap(item => item.hits.map(hit => typeof hit === 'string' ? hit : hit.node)))
+    return { group, checks: nodes.size * group.cases.length, file: group.cases[0].origin.file }
+  })
+  weighted.sort((a, b) => b.checks - a.checks || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+  const selected = weighted.filter((_, index) => index % total === part)
+  if (!selected.length) throw new Error('Empty node shard')
+  console.log(`Node shard ${shard}: ${selected.length} groups, ${selected.reduce((n, item) => n + item.checks, 0)} checks`)
+  return selected.map(item => item.group)
 }
