@@ -9,7 +9,20 @@
         "FirstChosen.png": "6EECC19E760864E3CD3A08B1A2383C3C6734B5F2B597A0F444866BEA2B8762D1",
         "AfterWin.png": "A6EB039C7792AADDC0E865202E5F5E4D2B74662D01984447AC78BFDBBA4D70C2",
         "NextChosen.png": "1302BA086037831A1795F31CCB942240A7537D6DAF36CF3EEF4967EB7E8611FF",
-        "AfterRefresh.png": "2F088CE199016832266BBD204B629179AEE8047CAA35FF4EC9B41A574436E262"
+        "AfterRefresh.png": "2F088CE199016832266BBD204B629179AEE8047CAA35FF4EC9B41A574436E262",
+        "Pvp60-0.png": "3056ACEAE8BE8EE098C98F4B7EDF9064FE6EF74E6213D96254BB5D99DC14508E",
+        "Pvp60-1.5.png": "6BE6B8C8FD3AEA5334CFB35D621C3D3C9BEEE1179CFB60A7B56063B8C8548694",
+        "Pvp60-2.png": "110F02A1F890C7CA74133182263F9EF4B0F128172CB35F289F66CC2D0D722E8C",
+        "Pvp61-2.25.png": "BCE1DB555148A0DD3FE05D9294B34457B289635C833905413151D713F4FB4CCB",
+        "Pvp61-3.15.png": "E583461F178E0FB81347CE7C2E0F74866E161AC18439F107BC63C57DD8FA1CCC",
+        "Pvp61-7.5.png": "E4C8E85298D657C3B83B0F7991D1B0CF60B877ED0D21A4947086964317EE4091",
+        "Pvp61-9.png": "F1ACB39D423B00407CBEF28F230E6BC30CBEDBC99C19744738542FBA0E01DBAD",
+        "Pvp61-30.png": "D10BF7F70299CD583662AFB2D680897B79615613CDAFDC8F4E29C03104E8CF70",
+        "Pvp61-202.5.png": "D7F037A952955480F49056BC5149B5CD7F52E125BC6D1CBFD2591599D6460919",
+        "Pvp61-207.75.png": "DA2057872A4C96AC68EA000F08ACD57155809C2CD07071B64F429C7A25D6D471",
+        "Pvp61-209.png": "0A1B0682C4AD72F53DDD150AF4787A0CB6A1C79E86AD53B51C0BF2A7CDAE8D8D",
+        "Pvp61-215.5.png": "AFB57C1BF9AA117E73DC50EBA9C3EFB419CA4F8A804C7FF6BDCAD08E9730CEE8",
+        "OutOfOrder.png": "5FAEE0E5C98D1A4E9CE4C850E45395DE4DDB7DEEA7A092F5F97994D0F6814C73"
     },
     "steps": {
         "shopExit": {
@@ -455,10 +468,6 @@
             "image": "ThreeLosses.png",
             "stopAfter": 4
         },
-        "samePlayers": {
-            "image": "Players.png",
-            "stopAfter": 4
-        },
         "localRefresh": {
             "image": "OldGroup.png",
             "click": [
@@ -558,8 +567,7 @@
                 80,
                 37
             ],
-            "node": "__ArenaFirst",
-            "before": "__ArenaChanged"
+            "node": "__ArenaFirst"
         },
         "localAfterRefresh": {
             "image": "AfterRefresh.png",
@@ -591,14 +599,6 @@
                 28
             ],
             "node": "__ArenaCheckFirst"
-        },
-        "wrongChosen": {
-            "image": "FirstChosen.png",
-            "node": "__ArenaConflictFirst"
-        },
-        "wrongChosenNext": {
-            "image": "NextChosen.png",
-            "node": "__ArenaConflictFirst"
         },
         "freeAfterGold": {
             "image": "Free.png",
@@ -775,6 +775,140 @@
         "skyDelay": {
             "image": "Stone.png",
             "holdSeconds": 2
+        },
+        "wrongRow": {
+            "image": "ThirdSelected.png",
+            "node": "__ArenaConflictFirst"
+        },
+        "before60": {
+            "image": "Pvp60-0.png",
+            "click": [
+                390,
+                231,
+                80,
+                37
+            ],
+            "node": "__ArenaFirst"
+        },
+        "selected60": {
+            "image": "Pvp60-2.png",
+            "click": [
+                523,
+                630,
+                232,
+                59
+            ],
+            "node": "__ArenaCheckFirst"
+        },
+        "before61": {
+            "image": "Pvp61-2.25.png",
+            "click": [
+                390,
+                231,
+                80,
+                37
+            ],
+            "node": "__ArenaFirst"
+        },
+        "selected61": {
+            "image": "Pvp61-3.15.png",
+            "click": [
+                523,
+                630,
+                232,
+                59
+            ],
+            "node": "__ArenaCheckFirst"
+        },
+        "fight61": {
+            "image": "Pvp61-7.5.png",
+            "click": [
+                782,
+                636,
+                132,
+                49
+            ],
+            "node": "__ArenaPvpStart"
+        },
+        "gear61": {
+            "image": "Pvp61-9.png",
+            "click": [
+                599,
+                532,
+                80,
+                48
+            ],
+            "node": "__ArenaEquipConfirm"
+        },
+        "battle61": {
+            "image": "Pvp61-30.png",
+            "hold": 2
+        },
+        "win61": {
+            "image": "Pvp61-202.5.png",
+            "click": [
+                1105,
+                625,
+                137,
+                60
+            ],
+            "node": "__ArenaWon"
+        },
+        "next61": {
+            "image": "Pvp61-209.png",
+            "click": [
+                523,
+                630,
+                232,
+                59
+            ],
+            "node": "__ArenaCheckFirst"
+        },
+        "fightNext61": {
+            "image": "Pvp61-215.5.png",
+            "click": [
+                782,
+                636,
+                132,
+                49
+            ],
+            "node": "__ArenaPvpStart"
+        },
+        "flash60": {
+            "image": "Pvp60-1.5.png",
+            "hold": 1
+        },
+        "rank61": {
+            "image": "../Scene/SoulRankUp.png",
+            "click": [
+                619,
+                678,
+                36,
+                28
+            ],
+            "node": "SceneCloseAccountRankUp"
+        },
+        "transition61": {
+            "image": "Pvp61-207.75.png",
+            "hold": 1
+        },
+        "outOfOrder": {
+            "image": "OutOfOrder.png",
+            "stopAfter": 12
+        },
+        "rankUp": {
+            "image": "../Scene/AccountRankUp.png",
+            "click": [
+                619,
+                678,
+                36,
+                28
+            ],
+            "node": "SceneCloseAccountRankUp"
+        },
+        "rankMotion": {
+            "image": "../Scene/SoulRankMotion.png",
+            "hold": 1
         }
     },
     "cases": [
@@ -802,8 +936,7 @@
             "expectedNodes": [
                 "__ScenePrivateArenaOpen",
                 "SceneArenaWaitNetworkExit",
-                "__ScenePrivateRetry",
-                "__ArenaChanged"
+                "__ScenePrivateRetry"
             ],
             "local": true
         },
@@ -1662,19 +1795,27 @@
         {
             "name": "arena-pvp-win-old",
             "entry": "ArenaPvpStart",
-            "result": "stop",
             "steps": [
                 "first",
                 "selected",
                 "pvpFight",
                 "network",
+                "rankUp",
                 "win",
-                "samePlayers"
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
             ],
             "expectedNodes": [
                 "SceneArenaWaitNetworkExit",
                 "__ScenePrivateRetry"
-            ]
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-pvp-win",
@@ -1693,9 +1834,6 @@
                 "playersBack",
                 "hubBack",
                 "home"
-            ],
-            "expectedNodes": [
-                "__ArenaChanged"
             ],
             "local": true
         },
@@ -1753,24 +1891,32 @@
             "entry": "ArenaPvpStart",
             "steps": [
                 "localFirst",
-                "wrongChosenNext"
+                "localChosenNext",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "__ArenaConflictFirst",
-            "failedAction": "__ArenaConflictFirst",
-            "local": true
+            "local": true,
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-pvp-mismatch-next",
             "entry": "ArenaPvpStart",
             "steps": [
                 "localNext",
-                "wrongChosen"
+                "localChosen",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "__ArenaConflictFirst",
-            "failedAction": "__ArenaConflictFirst",
-            "local": true
+            "local": true,
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-pvp-mismatch-refresh",
@@ -1779,12 +1925,16 @@
                 "localRefresh",
                 "free",
                 "localFresh",
-                "wrongChosen"
+                "localChosen",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
             ],
-            "result": "failure",
-            "failureNode": "__ArenaConflictFirst",
-            "failedAction": "__ArenaConflictFirst",
-            "local": true
+            "local": true,
+            "options": {
+                "ArenaFlags": []
+            }
         },
         {
             "name": "arena-npc-submit-retry",
@@ -2262,6 +2412,94 @@
             "result": "failure",
             "failureNode": "__ArenaMissingHeroConfirm",
             "failedAction": "__ArenaMissingHeroConfirm"
+        },
+        {
+            "name": "arena-pvp-wrong-row",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "first",
+                "wrongRow"
+            ],
+            "result": "failure",
+            "failureNode": "__ArenaConflictFirst",
+            "failedAction": "__ArenaConflictFirst"
+        },
+        {
+            "name": "arena-pvp-flash",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "before60",
+                "flash60",
+                "selected60",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "local": true
+        },
+        {
+            "name": "arena-pvp-rank-win",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "before61",
+                "selected61",
+                "fight61",
+                "gear61",
+                "battle61",
+                "rankMotion",
+                "rank61",
+                "win61",
+                "transition61",
+                "next61",
+                "fightNext61",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "local": true
+        },
+        {
+            "name": "arena-pvp-out-of-order",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "third",
+                "outOfOrder"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ArenaWaitThird"
+            ],
+            "local": true
+        },
+        {
+            "name": "arena-pvp-loss-regroup",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "loss",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaAfterFirst"
+            ]
         }
     ]
 }

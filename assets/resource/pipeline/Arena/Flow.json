@@ -75,7 +75,7 @@
             "ArenaResume": "ArenaPvp",
             "ArenaPick": "__ArenaPvpList",
             "ArenaPrepare": "__ArenaPvpPrepare",
-            "ArenaAfterWin": "__ArenaChanged",
+            "ArenaAfterWin": "__ArenaPvpList",
             "ArenaStart": "__ArenaPvpStart"
         },
         "post_delay": 0,
@@ -858,7 +858,7 @@
         ]
     },
     "__ArenaPvpList": {
-        "desc": "先等列表动画结束，实际选敌或刷新前同帧记住三行对手。红色表示已败，金色仅表示选中",
+        "desc": "等列表稳定后按行状态顺序选敌。红色表示已败，金色仅表示选中。只有主动刷新核对名单。",
         "recognition": "And",
         "all_of": [
             {
@@ -926,10 +926,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChosenReadyFirst",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaSelectionAllowed"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -949,10 +946,7 @@
         "all_of": [
             "__ArenaCanFirst",
             "__ArenaUnselectedList",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaSelectionAllowed"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1000,7 +994,13 @@
                 "recognition": "Or",
                 "any_of": [
                     "__ArenaOtherFirst",
-                    "__ArenaIdentityLost"
+                    {
+                        "recognition": "Custom",
+                        "custom_recognition": "NotMatched",
+                        "custom_recognition_param": {
+                            "node": "__ArenaSelectionAllowed"
+                        }
+                    }
                 ]
             }
         ]
@@ -1073,7 +1073,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChosenReadyFirst",
-            "__ArenaSavedNames"
+            "__ArenaSelectionAllowed"
         ]
     },
     "__ArenaCheckFirstSettled": {
@@ -1109,8 +1109,7 @@
             "retry_node": "__ArenaCheckFirst",
             "input_after": [
                 "__ArenaWon",
-                "__ArenaLost",
-                "__ArenaChanged"
+                "__ArenaLost"
             ],
             "input_resume": "__ArenaPvpList"
         },
@@ -1135,7 +1134,13 @@
         "recognition": "And",
         "all_of": [
             "__ArenaFullList",
-            "__ArenaRed1"
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaRed1",
+                    "__ArenaUnselectedList"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1153,10 +1158,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChosenReadySecond",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaSelectionAllowed"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1176,10 +1178,7 @@
         "all_of": [
             "__ArenaCanSecond",
             "__ArenaUnselectedList",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaSelectionAllowed"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1227,7 +1226,13 @@
                 "recognition": "Or",
                 "any_of": [
                     "__ArenaOtherSecond",
-                    "__ArenaIdentityLost"
+                    {
+                        "recognition": "Custom",
+                        "custom_recognition": "NotMatched",
+                        "custom_recognition_param": {
+                            "node": "__ArenaSelectionAllowed"
+                        }
+                    }
                 ]
             }
         ]
@@ -1300,7 +1305,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChosenReadySecond",
-            "__ArenaSavedNames"
+            "__ArenaSelectionAllowed"
         ]
     },
     "__ArenaCheckSecondSettled": {
@@ -1336,8 +1341,7 @@
             "retry_node": "__ArenaCheckSecond",
             "input_after": [
                 "__ArenaWon",
-                "__ArenaLost",
-                "__ArenaChanged"
+                "__ArenaLost"
             ],
             "input_resume": "__ArenaPvpList"
         },
@@ -1362,7 +1366,13 @@
         "recognition": "And",
         "all_of": [
             "__ArenaFullList",
-            "__ArenaRed2"
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaRed2",
+                    "__ArenaUnselectedList"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1380,10 +1390,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChosenReadyThird",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaSelectionAllowed"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1403,10 +1410,7 @@
         "all_of": [
             "__ArenaCanThird",
             "__ArenaUnselectedList",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaSelectionAllowed"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1454,7 +1458,13 @@
                 "recognition": "Or",
                 "any_of": [
                     "__ArenaOtherThird",
-                    "__ArenaIdentityLost"
+                    {
+                        "recognition": "Custom",
+                        "custom_recognition": "NotMatched",
+                        "custom_recognition_param": {
+                            "node": "__ArenaSelectionAllowed"
+                        }
+                    }
                 ]
             }
         ]
@@ -1527,7 +1537,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChosenReadyThird",
-            "__ArenaSavedNames"
+            "__ArenaSelectionAllowed"
         ]
     },
     "__ArenaCheckThirdSettled": {
@@ -1563,8 +1573,7 @@
             "retry_node": "__ArenaCheckThird",
             "input_after": [
                 "__ArenaWon",
-                "__ArenaLost",
-                "__ArenaChanged"
+                "__ArenaLost"
             ],
             "input_resume": "__ArenaPvpList"
         },
@@ -1589,7 +1598,13 @@
         "recognition": "And",
         "all_of": [
             "__ArenaFullList",
-            "__ArenaRed3"
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaRed3",
+                    "__ArenaUnselectedList"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -2254,7 +2269,7 @@
         }
     },
     "__ArenaLost": {
-        "desc": "普通战败须同帧命中确认、战斗结果和 DEFEAT。返回后复核对应红框或换组",
+        "desc": "普通战败须同帧命中确认、战斗结果和 DEFEAT。优先识别对应红框，换组后按当前列表重新选行。",
         "recognition": "Custom",
         "custom_recognition": "VerifyTarget",
         "custom_recognition_param": {
@@ -2282,8 +2297,7 @@
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaDefeat",
-            "__ArenaChanged"
+            "[Anchor]ArenaDefeat"
         ],
         "on_error": [
             "__ArenaCheckRecovery"

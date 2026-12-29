@@ -1384,7 +1384,7 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
     const selected = ranks.map((_, i) => "__ArenaSelected" + (i + 1));
     const absent = node => ({recognition: "Custom", custom_recognition: "NotMatched", custom_recognition_param: {node}});
     const visible = "__ArenaSelectionVisible";
-    const remember = {recognition: "Custom", custom_recognition: "ArenaRememberOpponents"};
+    const allowed = "__ArenaSelectionAllowed";
     const clear = ["InArenaPvp", businessAfterNetworkAndDate, sceneAfterBusiness, "__ArenaNotInterrupted"];
     function source(name, conditions, type = "And") {
         const node = recognition[name];
@@ -1399,7 +1399,8 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
     assert.deepEqual(recognition.__ArenaNotInterrupted.custom_recognition_param, {node: "__ArenaInterrupted"});
     source(visible, [...selected, "__ArenaChallenge"], "Or");
     source("__ArenaUnselectedList", ["__ArenaListClear", absent(visible)]);
-    source("__ArenaSameUnselectedList", ["__ArenaUnselectedList", "__ArenaSavedNames"]);
+    assert.deepEqual(recognition[allowed], {recognition: "Custom", custom_recognition: "ArenaSelectionAllowed"});
+    assert.equal(flow.ArenaPvp.anchor.ArenaAfterWin, "__ArenaPvpList");
     assert.deepEqual(recognition.__ArenaSavedNames, {recognition: "Custom", custom_recognition: "ArenaSameOpponents"});
     source("__ArenaIdentityLost", [
         {recognition: "Or", any_of: ["__ArenaFullList", visible]}, absent("__ArenaSavedNames"),
@@ -1444,7 +1445,7 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         ]);
         source(other, selected.filter((_, i) => i !== index), "Or");
         source(chosen, [ready, can, absent(other)]);
-        source(retry, [can, "__ArenaSameUnselectedList"]);
+        source(retry, [can, "__ArenaUnselectedList", allowed]);
         assert.equal(recognition[retry].box_index, 0);
         assert.deepEqual(recognition["__ArenaObserve" + rank], {
             recognition: "Custom", custom_recognition: "ArenaObserveSelection",
@@ -1455,11 +1456,11 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         const wait = "__ArenaWait" + rank;
         const confirmed = [...prefix, check, conflict];
         const pending = [...confirmed, wait, pick];
-        reject(conflict, {recognition: "Or", any_of: [other, "__ArenaIdentityLost"]}, conflict + "Source");
+        reject(conflict, {recognition: "Or", any_of: [other, absent(allowed)]}, conflict + "Source");
         // 已经选中或刚出现金边时，只能核对结果，不能再次点选。
         for (const [name, conditions, next] of [
-            ["__ArenaChosen" + rank, [chosen, remember], confirmed],
-            ["__ArenaTarget" + rank, [can, "__ArenaUnselectedList", remember], pending],
+            ["__ArenaChosen" + rank, [chosen, allowed], confirmed],
+            ["__ArenaTarget" + rank, [can, "__ArenaUnselectedList", allowed], pending],
             [wait, [roundGate, visible], confirmed],
         ]) {
             const node = flow[name];
@@ -1473,8 +1474,11 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         assert.equal(flow[wait].box_index, 1);
         assert.deepEqual(flow[pick + "Source"].all_of, [retry]);
         assert.deepEqual(flow[pick].next, pending);
-        assert.deepEqual(flow[check + "Source"].all_of, [chosen, "__ArenaSavedNames"]);
+        assert.deepEqual(flow[check + "Source"].all_of, [chosen, allowed]);
         assert.equal(flow[check].anchor.ArenaDefeat, "__ArenaAfter" + rank);
+        assert.deepEqual(flow["__ArenaAfter" + rank].all_of, [
+            "__ArenaFullList", {recognition: "Or", any_of: ["__ArenaRed" + (index + 1), "__ArenaUnselectedList"]},
+        ]);
         assert.deepEqual(flow[check].next, [...prefix, "__ArenaFlagOffer", "[Anchor]ArenaPrepare", conflict, check]);
     }
     for (const mode of ["Npc", "Pvp"]) {
@@ -2579,7 +2583,7 @@ test("竞技场 NPC 与刷新仅在正式入口复核，等待和金边定位只
     ]);
 });
 
-test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新开窗跨网络恢复共用次数", () => {
+test("竞技场选行复核可用行和未选状态，挑战、NPC 选敌与刷新开窗跨网络恢复共用次数", () => {
     const flow = readPipeline("Arena");
     const stop = ["SceneArenaWaitNetworkExit", "__ArenaInterrupted", "InCommonPopup", "InDateChange", "InLogin"];
     const picks = {
@@ -2602,7 +2606,7 @@ test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新�
         const progress = {
             NpcPick: ["__ArenaNpcChallenge"], NpcChallenge: ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"],
             Refresh: ["__ArenaChanged"],
-        }[key] ?? ["__ArenaWon", "__ArenaLost", "__ArenaChanged"];
+        }[key] ?? ["__ArenaWon", "__ArenaLost"];
         checkRepeat(flow[name], name, [name + "Settled", ...waits.slice(1), ...stop], retry, 0, progress, undefined,
             npc ? "__ArenaNpcList" : "__ArenaPvpList");
         assert.equal(flow[name].on_error, undefined);

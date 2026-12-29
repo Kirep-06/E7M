@@ -602,6 +602,18 @@
                 "SceneCloseAccountRankUp"
             ]
         },
+        "soulRankUp": {
+            "image": "Scene/SoulRankUp.png",
+            "click": [
+                634,
+                689,
+                7,
+                7
+            ],
+            "actions": [
+                "SceneCloseAccountRankUp"
+            ]
+        },
         "limitUp": {
             "image": "EpisodePush/EnergyLimitUp.png",
             "click": [
@@ -2008,6 +2020,27 @@
                 "start",
                 "combat",
                 "rankUp",
+                "limitUp",
+                "historicalVictory",
+                "mvp",
+                "reward",
+                "read",
+                "login"
+            ],
+            "expectedNodes": [
+                "EpisodeVictoryConfirmed",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "episode-soul-rank",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "start",
+                "combat",
+                "soulRankUp",
                 "limitUp",
                 "historicalVictory",
                 "mvp",

@@ -18,15 +18,15 @@ func Register() {
 	maaregister.Recognition("ArenaStableNpcList", &stableNPCList{})
 	maaregister.Recognition("ArenaNpcTarget", &listTarget{})
 	maaregister.Recognition("ArenaRefreshTarget", &listTarget{})
-	maaregister.Recognition("ArenaRememberOpponents", o)
+	maaregister.Recognition("ArenaSameOpponents", o)
 	maaregister.Recognition("ArenaNewOpponents", o)
 	if maa.AgentServerAddTaskerSink(o) == 0 {
 		log.Error().Msg("竞技场无法监听任务结束，停止注册选人识别")
 		return
 	}
 	if err := maa.AgentServerRegisterCustomRecognition("ArenaObserveSelection", o); err != nil {
-		log.Error().Err(err).Msg("竞技场选中状态观察注册失败，禁用同组挑战")
+		log.Error().Err(err).Msg("竞技场选中状态观察注册失败，禁用玩家选人和挑战")
 		return
 	}
-	maaregister.Recognition("ArenaSameOpponents", o)
+	maaregister.Recognition("ArenaSelectionAllowed", o)
 }

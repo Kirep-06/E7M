@@ -209,7 +209,7 @@ def engine(device, events, directory, suite):
         require({"SubTask", "ClearHitCount"} <= set(client.custom_action_list), "missing Go actions")
         recognition = {
             "SecretShop": {"SecretShopStableTop", "SecretShopRememberRows", "SecretShopStableBottom", "SecretShopOfferRow"},
-            "Arena": {"ArenaRememberOpponents", "ArenaNewOpponents"},
+            "Arena": {"ArenaSelectionAllowed", "ArenaObserveSelection", "ArenaNewOpponents", "ArenaSameOpponents"},
         }.get(suite, set())
         require(recognition <= set(client.custom_recognition_list), f"missing {suite} recognition")
         for path in bundle["path"] + ctrl["attach_resource_path"]:
@@ -332,10 +332,10 @@ def check_arena(events, steps, result, case):
     wins = losses = 0
     scores = []
     for i, step in enumerate(steps):
-        if step["image"] == "Win.png":
+        if step.get("node") == "__ArenaWon":
             wins += 1
             label = "战斗胜利"
-        elif step["image"] == "Loss.png":
+        elif step.get("node") == "__ArenaLost":
             losses += 1
             label = "战斗失败"
         else:
@@ -737,8 +737,8 @@ def main():
         for name in ("arena-pvp-loss", "arena-pvp-retry"):
             selected.remove(name)
             print(f"DEFER {name} (this Alpha only, not passed) "
-                  "Missing same-group third-row selection and defeat evidence. "
-                  "Restore default coverage after verifying continuous frames from the same match.", flush=True)
+                  "Missing third-row selection with both preceding rows defeated. "
+                  "Restore default coverage after verifying selection through defeat.", flush=True)
     require(set(selected) <= set(names), f"unknown case, available: {names}")
     for suite, key in (("Arena", "E7M_ARENA_RAW"), ("DimensionalExploration", "E7M_EXPLORE_RAW")):
         local = [name for name in selected if cases[name][0] == suite and cases[name][2].get("local")]

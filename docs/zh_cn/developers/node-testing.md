@@ -120,9 +120,12 @@ uv run --no-project --python 3.14 --with maafw==6.1.0rc1 --with "pillow>=11,<13"
 
 竞技场从[任务配置](../../../assets/tasks/Arena.json)读取入口覆盖和选项默认值。用例的 `options` 只写需要调整的选项。开启天空石后才能指定 `ArenaSkyLimit`，只有玩家对战能指定 `ArenaGoldLimit`。步骤中的 `node` 核对该帧动作，`before` 核对同帧先发生的条件判断。`retry` 只允许在相同画面和按钮上间隔至少 3 秒补点，补点不另计一次外层动作。胜负通知必须出现在对应的结算帧，正常结束时还要在大厅核对累计场次。
 
-本次 Alpha 暂缓 `arena-pvp-loss` 和 `arena-pvp-retry`。现有截图缺少同一组对手从选中第三排、挑战按钮可用到战败结算的连续证据。默认运行时[测试脚本](../../../tests/flow/run.py)输出 `DEFER`，这两条不计为通过。仍可按名称运行原用例复查失败。补齐并核实同组画面后再恢复默认执行。
+玩家对战按行状态顺序选人，挑战前核对当前行可用、唯一选中和挑战按钮。只有主动刷新用三行昵称确认列表变化。将 `E7M_ARENA_RAW` 指向本机素材库的 `arena/raw` 目录即可运行本机用例。程序按 SHA256 核对原图，未设置目录时默认跳过本机用例，点名执行会报错。原图和相关输出仅留在本机。
 
-玩家换组依赖三行对手昵称。仓库截图已遮挡昵称，只能验证原列表滞留等行为。将环境变量 `E7M_ARENA_RAW` 指向本机素材库的 `arena/raw` 目录后，默认运行还会加入 `arena-pvp-win`、`arena-pvp-free`、`arena-pvp-gold` 和三条选人冲突用例 `arena-pvp-mismatch-first`、`arena-pvp-mismatch-next`、`arena-pvp-mismatch-refresh`。程序按 SHA256 核对原图，缺失或不匹配都会使相关用例失败。未设置变量时默认显示跳过，点名执行这些用例会报错。原图和相关运行输出仅留在本机。
+- `arena-pvp-flash` 使用录屏 60 的点击特效和选中帧。三条 `arena-pvp-mismatch-*` 验证同排换人后仍可挑战。`arena-pvp-wrong-row` 验证错排立即停止，`arena-pvp-out-of-order` 验证前两排未败时不挑战第三排，随后由测试请求停止。
+- `arena-pvp-rank-win` 使用录屏 61 的选人、装备提示、灵魂等级提升、胜利和下一场开战画面，再用已有缺旗和回厅画面完成退出。`episode-soul-rank` 用同一灵魂等级提升画面验证自动推图的公共关闭流程。
+- 公共模板 `RankDiamond.png` 取自 `AccountRankUp.png` 的上方装饰区域 `[573, 131, 130, 60]`。录屏 61 的 197.16 秒和 198.5 秒分别用于动画反例 `SoulRankMotion.png` 和稳定画面 `SoulRankUp.png`。两段录屏均为 1280×720，未缩放。
+- `arena-pvp-loss` 和 `arena-pvp-retry` 仍暂缓。现有第三排选中图的前两排均未战败。待补齐前两排已红、第三排唯一选中且挑战可用到战败结算的画面后，再恢复默认执行。默认输出的 `DEFER` 不计为通过。
 
 正常购买使用同一批货架的上屏、弹窗、售罄和底屏。断网、登录失效、弹窗滞留和刷新等场景由现有画面组合，只验证这些画面下的程序行为。失败时按终端给出的步骤、实际输入和节点排查。框架输出在 `tests/maatools/flow/`。
 

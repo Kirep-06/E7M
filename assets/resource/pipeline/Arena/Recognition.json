@@ -343,12 +343,13 @@
         "rate_limit": 0
     },
     "__ArenaAvailable1": {
+        "desc": "三排只看右上方暗底，避开选中时从下沿扩散的金光。",
         "recognition": "ColorMatch",
         "roi": [
             920,
             191,
             54,
-            64
+            40
         ],
         "method": 40,
         "lower": [
@@ -361,7 +362,7 @@
             55,
             103
         ],
-        "count": 2250,
+        "count": 1800,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -434,7 +435,7 @@
             920,
             319,
             54,
-            64
+            40
         ],
         "method": 40,
         "lower": [
@@ -447,7 +448,7 @@
             55,
             103
         ],
-        "count": 2250,
+        "count": 1800,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -520,7 +521,7 @@
             920,
             447,
             54,
-            64
+            40
         ],
         "method": 40,
         "lower": [
@@ -533,7 +534,7 @@
             55,
             103
         ],
-        "count": 2250,
+        "count": 1800,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -840,7 +841,7 @@
         "rate_limit": 0
     },
     "__ArenaSelectionVisible": {
-        "desc": "任一行出现金边或挑战可用时立即停止选行补点。只有原行及同组复核命中后才能挑战。",
+        "desc": "任一行出现金边或挑战可用时停止选行补点。只有原行可用、唯一选中且挑战按钮可用时才能挑战。",
         "recognition": "Or",
         "any_of": [
             "__ArenaSelected1",
@@ -969,18 +970,16 @@
         "recognition": "Custom",
         "custom_recognition": "ArenaObserveSelection"
     },
-    "__ArenaSameUnselectedList": {
-        "recognition": "And",
-        "all_of": [
-            "__ArenaUnselectedList",
-            "__ArenaSavedNames"
-        ]
+    "__ArenaSelectionAllowed": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaSelectionAllowed"
     },
     "__ArenaRetryFirst": {
         "recognition": "And",
         "all_of": [
             "__ArenaCanFirst",
-            "__ArenaSameUnselectedList"
+            "__ArenaUnselectedList",
+            "__ArenaSelectionAllowed"
         ],
         "box_index": 0
     },
@@ -988,7 +987,8 @@
         "recognition": "And",
         "all_of": [
             "__ArenaCanSecond",
-            "__ArenaSameUnselectedList"
+            "__ArenaUnselectedList",
+            "__ArenaSelectionAllowed"
         ],
         "box_index": 0
     },
@@ -996,7 +996,8 @@
         "recognition": "And",
         "all_of": [
             "__ArenaCanThird",
-            "__ArenaSameUnselectedList"
+            "__ArenaUnselectedList",
+            "__ArenaSelectionAllowed"
         ],
         "box_index": 0
     },
