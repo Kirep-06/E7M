@@ -1,0 +1,53 @@
+{
+    "configs": {
+        "name": "日期变更与同位置关闭提示",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "DateChange.png",
+            "hits": [
+                "__ScenePrivateDateChangeTitle",
+                "__ScenePrivateDateChangeClose",
+                {
+                    "node": "InDateChange",
+                    "box": [
+                        600,
+                        468,
+                        81,
+                        22
+                    ]
+                },
+                "SceneRecoverDateChangeSource",
+                "__ScenePrivateDateCloseSource"
+            ]
+        },
+        {
+            "image": "StoryReward.png",
+            "hits": [
+                "__ScenePrivateDateChangeClose",
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "DateHomeEarly.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "DateSignIn.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        },
+        {
+            "image": "DateHome.png",
+            "hits": [
+                "InDateChangeClear"
+            ]
+        }
+    ]
+}

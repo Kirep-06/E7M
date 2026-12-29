@@ -1,6 +1,41 @@
 {
     "imageRoot": ".",
     "steps": {
+        "dateChange": {
+            "image": "Scene/DateChange.png",
+            "click": [
+                600,
+                468,
+                81,
+                22
+            ],
+            "actions": [
+                "__ScenePrivateDateClose"
+            ]
+        },
+        "dateBlack": {
+            "image": "Scene/Black.png",
+            "hold": 3
+        },
+        "dateEarly": {
+            "image": "Scene/DateHomeEarly.png",
+            "hold": 2
+        },
+        "dateSignIn": {
+            "image": "Scene/DateSignIn.png",
+            "click": [
+                1048,
+                650,
+                47,
+                26
+            ],
+            "actions": [
+                "__ScenePrivateSignInConfirm"
+            ]
+        },
+        "dateHome": {
+            "image": "Scene/DateHome.png"
+        },
         "title": {
             "image": "Scene/Title.png",
             "click": [
@@ -222,6 +257,23 @@
         }
     },
     "cases": [
+        {
+            "name": "start-date-change-home",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "dateChange",
+                "dateBlack",
+                "dateEarly",
+                "dateSignIn",
+                "dateHome"
+            ],
+            "expectedNodes": [
+                "SceneRecoverDateChange",
+                "SceneWaitDateHome",
+                "OpenGameToHome"
+            ],
+            "homeVisits": 2
+        },
         {
             "name": "start-title-recovered",
             "entry": "OpenGameToHome",

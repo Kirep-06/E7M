@@ -241,21 +241,10 @@
             138,
             46
         ],
-        "template": "SceneManager/DateChangeTitle.png",
-        "threshold": 0.9,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__ScenePrivateDateChangeMessage": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            533,
-            341,
-            215,
-            34
+        "template": [
+            "SceneManager/DateChangeTitle.png",
+            "SceneManager/DateChangeTitleWide.png"
         ],
-        "template": "SceneManager/DateChangeMessage.png",
         "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,
@@ -269,21 +258,23 @@
             93,
             34
         ],
-        "template": "SceneManager/DateChangeClose.png",
+        "template": [
+            "SceneManager/DateChangeClose.png",
+            "SceneManager/DateChangeCloseWide.png"
+        ],
         "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "InDateChange": {
-        "desc": "同帧核对“变更日期”“日期变更，将前往大厅。”和“点击关闭”，返回关闭文字位置",
+        "desc": "同帧核对“变更日期”和“点击关闭”，返回关闭文字位置",
         "recognition": "And",
         "all_of": [
             "__ScenePrivateDateChangeTitle",
-            "__ScenePrivateDateChangeMessage",
             "__ScenePrivateDateChangeClose"
         ],
-        "box_index": 2,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
