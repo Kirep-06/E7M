@@ -130,3 +130,101 @@ diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.
 
      @Test
      fun `callback registered after start receives the real terminal result`() {
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+@@ -36,7 +36,7 @@
+     private const val REPIN_SETTLE_MS = 1_000L
+
+     @Volatile
+-    var forceFullscreenOnVirtualDisplay: Boolean = false
++    var forceFullscreenOnVirtualDisplay: Boolean = true
+
+     private val setLaunchWindowingMode by lazy {
+         runCatching {
+@@ -53,12 +53,13 @@
+     @JvmStatic
+     @JvmOverloads
+     fun startActivity(intent: Intent, displayId: Int = 0, forceFullscreen: Boolean = false): Boolean {
++        val fullscreen = forceFullscreenOnVirtualDisplay || forceFullscreen
+         val am = ServiceManager.getActivityManager()
+         try {
+             val launchOptions = ActivityOptions.makeBasic()
+             if (displayId != Display.DEFAULT_DISPLAY) {
+                 launchOptions.launchDisplayId = displayId
+-                if (forceFullscreenOnVirtualDisplay || forceFullscreen) {
++                if (fullscreen) {
+                     runCatching {
+                         setLaunchWindowingMode?.invoke(launchOptions, WINDOWING_MODE_FULLSCREEN)
+                     }.onFailure {
+@@ -74,13 +75,13 @@
+             }
+             if (!isStartResultSuccessful(ret)) {
+                 Ln.w("startActivity returned $ret for ${intent.component?.flattenToShortString()} (display=$displayId), fallback to am command")
+-                return startViaAmCommand(intent, displayId)
++                return startViaAmCommand(intent, displayId, fullscreen)
+             }
+             Ln.i("startActivity ok: ${intent.component?.flattenToShortString()} display=$displayId ret=$ret")
+             return true
+         } catch (e: Exception) {
+             Ln.w("startActivity failed, fallback to am command", e)
+-            return startViaAmCommand(intent, displayId)
++            return startViaAmCommand(intent, displayId, fullscreen)
+         }
+     }
+
+@@ -472,14 +473,18 @@
+             runCatching { taskVisibleField?.getBoolean(task) == true }.getOrDefault(false)
+         }
+
+-    private fun startViaAmCommand(intent: Intent, displayId: Int): Boolean {
++    internal fun amStartArgs(intentUri: String, displayId: Int, fullscreen: Boolean): Array<String> = when {
++        displayId == Display.DEFAULT_DISPLAY -> arrayOf("am", "start", intentUri)
++        fullscreen -> arrayOf(
++            "am", "start", "--display", displayId.toString(),
++            "--windowingMode", WINDOWING_MODE_FULLSCREEN.toString(), intentUri
++        )
++        else -> arrayOf("am", "start", "--display", displayId.toString(), intentUri)
++    }
++
++    private fun startViaAmCommand(intent: Intent, displayId: Int, fullscreen: Boolean): Boolean {
+         try {
+-            val intentUri = intent.toUri(Intent.URI_INTENT_SCHEME)
+-            val args = if (displayId == Display.DEFAULT_DISPLAY) {
+-                arrayOf("am", "start", intentUri)
+-            } else {
+-                arrayOf("am", "start", "--display", displayId.toString(), intentUri)
+-            }
++            val args = amStartArgs(intent.toUri(Intent.URI_INTENT_SCHEME), displayId, fullscreen)
+             Ln.i("startViaAmCommand: displayId=$displayId, exec: ${args.joinToString(" ")}")
+             val process = Runtime.getRuntime().exec(args)
+             val exitCode = process.waitFor()
+diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+@@ -1,10 +1,25 @@
+ package com.aliothmoon.maafw.remote.internal
+
++import org.junit.Assert.assertArrayEquals
+ import org.junit.Assert.assertFalse
+ import org.junit.Assert.assertTrue
+ import org.junit.Test
+
+ class ActivityUtilsTest {
++
++    @Test
++    fun fullscreenDefaultsToVirtualDisplaysOnly() {
++        assertTrue(ActivityUtils.forceFullscreenOnVirtualDisplay)
++        assertArrayEquals(
++            arrayOf("am", "start", "--display", "7", "--windowingMode", "1", "uri"),
++            ActivityUtils.amStartArgs("uri", 7, true)
++        )
++        assertArrayEquals(arrayOf("am", "start", "uri"), ActivityUtils.amStartArgs("uri", 0, true))
++        assertArrayEquals(
++            arrayOf("am", "start", "--display", "7", "uri"),
++            ActivityUtils.amStartArgs("uri", 7, false)
++        )
++    }
+
+     @Test
+     fun startResultSuccessfulFollowsAospRange() {
