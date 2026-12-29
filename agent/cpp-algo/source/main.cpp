@@ -105,7 +105,7 @@ int main(int argc, char** argv)
 #endif
 
     if (argc < 2) {
-        std::cerr << "Usage: cpp-algo <socket_id>" << std::endl;
+        std::cerr << "Usage: cpp-algo <socket_id> (required)" << std::endl;
         std::cerr << "socket_id is provided by AgentIdentifier." << std::endl;
         return -1;
     }
