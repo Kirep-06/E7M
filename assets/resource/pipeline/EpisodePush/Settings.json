@@ -74,7 +74,7 @@
                 "count": 130
             },
             "EpisodeCombatVisible",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "EpisodeSpeedDouble": {
@@ -150,7 +150,7 @@
                 "count": 13
             },
             "EpisodeCombatVisible",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "EpisodeAutoLit": {
@@ -176,7 +176,7 @@
             "EpisodeBattleAuto",
             "EpisodeAutoLit",
             "EpisodeCombatVisible",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ]
     },
     "__EpisodeRetrySpeed": {

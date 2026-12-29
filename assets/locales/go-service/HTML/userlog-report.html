@@ -6,7 +6,7 @@
 {{- else if eq .Style "warn" }}<span style="color:#ef9028">
 {{- else if or (eq .Style "failure") (eq .Style "loss") }}<span style="color:#e34b4b">
 {{- end -}}
-{{- if .Icon }}<img src="data:image/png;base64,{{.Icon}}" width="16" height="16" alt=""> {{ end -}}
+{{- if .Icon }}<img src="{{escapeHTML .Icon}}" width="18" height="18" alt=""> {{ end -}}
 {{- escapeHTML .Text -}}
 {{- if .Style }}</span>{{ end -}}
 {{- if or .Bold (eq .Style "failure") }}</b>{{ end -}}
