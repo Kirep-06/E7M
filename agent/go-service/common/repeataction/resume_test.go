@@ -141,19 +141,31 @@ func TestResumeLastFrame(t *testing.T) {
 func TestResumeAfterNetwork(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
+		const outage = 24 * time.Second
 		polls := 0
 		got := resumeObservation(start.Add(200*time.Millisecond), 3*time.Second, func() bool { return false }, func() observation {
 			polls++
 			if polls == 1 {
-				time.Sleep(5 * time.Second)
+				time.Sleep(outage)
 				return interrupted
 			}
 			return unsatisfied
 		}, func() bool { return polls >= 3 })
-		if got != unsatisfied || polls != 7 || time.Since(start) != 8*time.Second {
+		if got != unsatisfied || polls != 7 || time.Since(start) != outage+3*time.Second {
 			t.Fatalf("state=%v polls=%d elapsed=%s", got, polls, time.Since(start))
 		}
 	})
+}
+
+func TestNetworkInputDeadline(t *testing.T) {
+	if _, ok := networkInput(time.Time{})["attach"]; ok {
+		t.Fatal("ordinary network retry inherited a deadline")
+	}
+	end := time.Now().Add(90 * time.Second)
+	attach, ok := networkInput(end)["attach"].(map[string]any)
+	if !ok || attach[networkDeadlineKey] != end.UnixMilli() {
+		t.Fatal("startup network retry lost the stage deadline")
+	}
 }
 
 func TestResumeThirdAttempt(t *testing.T) {

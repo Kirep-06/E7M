@@ -74,7 +74,8 @@
             "SceneLoginRequired",
             "InArenaDisconnected",
             "__ScenePrivateRetry",
-            "__ScenePrivateNetworkClearReached"
+            "__ScenePrivateNetworkClearReached",
+            "[JumpBack]__ScenePrivateNetworkPending"
         ]
     },
     "SceneArenaWeekly": {
