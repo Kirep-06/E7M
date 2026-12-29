@@ -545,7 +545,7 @@ test("邮箱批领、确认和关闭报错后仍核原结果，旧列表不能�
     for (const node of [date, flow[submitted.date], flow.__MailboxRecheck]) assert.equal(node.on_error, undefined);
     for (const [step, stage, receipts] of [
         ["Claim", pending, ["__MailboxConfirm"]],
-        ["Confirm", submitted, ["__MailboxClose", "__MailboxSettled"]],
+        ["Confirm", submitted, ["__MailboxClose", "__MailboxSettled", "__MailboxNoBatch"]],
         ["Close", finish, ["__MailboxReturn"]],
     ]) {
         const action = "__Mailbox" + step;
@@ -558,6 +558,9 @@ test("邮箱批领、确认和关闭报错后仍核原结果，旧列表不能�
         assert.deepEqual(flow[wait].next, [...businessWait(stage.date), ...receipts]);
     }
     assert.deepEqual(flow.__MailboxSettled.all_of, [roundGate, "__MailboxEmptyText", "__MailboxReturn"]);
+    assert.ok(flow.__MailboxConfirm.custom_action_param.wait_nodes.includes("__MailboxNoBatchText"));
+    assert.deepEqual(flow.__MailboxNoBatch.all_of, [roundGate, "__MailboxNoBatchText", "__MailboxReturn"]);
+    assert.deepEqual(flow.__MailboxNoBatch.custom_action_param.sub, ["SceneAnyEnterHome"]);
     assert.deepEqual(flow.__MailboxReturn.all_of, [
         "InMailbox",
         {recognition: "Custom", custom_recognition: "NotMatched", custom_recognition_param: {node: "__MailboxClaimTransition"}},
