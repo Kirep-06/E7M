@@ -120,7 +120,7 @@ const repeatRisks = {
     "SceneManager/SceneGuild": {normal: ["__ScenePrivateGuildMenu", "__ScenePrivateOpenGuild", "__ScenePrivateOpenWorldBoss"]},
     "SceneManager/SceneLogin": {
         normal: ["__ScenePrivateCloseEventPopup", "__ScenePrivatePackClose", "__ScenePrivateDateClose"],
-        irreversible: ["__ScenePrivateSignInConfirm"],
+        irreversible: ["__ScenePrivateSignInConfirm", "__ScenePrivateLoginSignInConfirm"],
     },
     "SceneManager/SceneNavigation": {
         normal: [
@@ -285,7 +285,7 @@ function checkSameFrameGuards(nodes) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 226);
+    assert.equal(riskByNode.size, 227);
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -327,7 +327,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
         for (const name of Object.values(groups).flat()) sceneTargets.set(name, riskByNode.get(name));
     }
     sceneTargets.set("__ScenePrivateAnyExit", "normal");
-    assert.equal(sceneTargets.size, 46);
+    assert.equal(sceneTargets.size, 47);
     for (const [name, position_risk] of sceneTargets) {
         const target = base.get(name);
         assert.equal(target.custom_recognition, "VerifyTarget", name);
@@ -2711,6 +2711,20 @@ test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
     const node = resource("SceneManager/SceneLogin")[sign];
     checkRepeat(node, sign, sign, sign, 0, []);
     assert.equal(node.max_hit, 1);
+});
+
+test("只有独立启动的登录观察按确认按钮处理连续签到，公共签到仍要求活动标题", () => {
+    const login = resource("SceneManager/SceneLogin");
+    const observe = login.__ScenePrivateLoginObserve;
+    const sign = "__ScenePrivateLoginSignInConfirm";
+    assert.ok(observe.next.includes("[JumpBack][Anchor]LoginSignIn"));
+    assert.equal(observe.anchor.LoginSignIn, "__ScenePrivateSignInConfirm");
+    const {task} = JSON.parse(readFileSync(new URL("../../assets/tasks/AndroidOpenGame.json", import.meta.url), "utf8"));
+    assert.equal(task[0].pipeline_override.__ScenePrivateLoginObserve.anchor.LoginSignIn, sign);
+    assert.deepEqual(login.__ScenePrivateSignInConfirmSource.all_of, ["__ScenePrivateSignInButton", "InLoginSignIn", "InBusinessInputClear"]);
+    assert.deepEqual(login[sign + "Source"].all_of, ["__ScenePrivateSignInButton", "InBusinessInputClear"]);
+    checkRepeat(login[sign], sign, sign, sign, 0, []);
+    assert.equal(login[sign].max_hit, undefined);
 });
 
 test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能沿旧图返回首页或记录进度", () => {

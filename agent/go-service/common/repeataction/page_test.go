@@ -6,18 +6,42 @@ import (
 	"testing"
 )
 
+func readPageBody(t *testing.T, name string) pageBody {
+	t.Helper()
+	f, err := os.Open("../../../../tests/E7MTestset/ADB/Default/" + name + ".png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sampleBody(img)
+}
+
+func TestLoginSignInIdentity(t *testing.T) {
+	meru := readPageBody(t, "Scene/Meru")
+	novice := readPageBody(t, "Scene/Novice")
+	u := inputUsage{Sent: map[string]int{}}
+	a := u.signInIdentity(meru)
+	u.Sent[a] = 3
+	b := u.signInIdentity(novice)
+	u.Sent[b] = 1
+	if a == "" || b == "" || a == b || u.Sent[u.signInIdentity(meru)] != 3 {
+		t.Fatal("consecutive sign-ins must retain independent budgets across reentry")
+	}
+	if u.signInIdentity(nil) != "" || len(u.SignIns) != 2 {
+		t.Fatal("missing evidence created a new sign-in")
+	}
+	if id := u.signInIdentity(readPageBody(t, "Scene/NoviceLevelLocked")); id != "" && id != b {
+		t.Fatal("reward state change created a new sign-in")
+	}
+}
+
 func TestReturnBody(t *testing.T) {
 	read := func(name string) pageBody {
-		f, err := os.Open("../../../../tests/E7MTestset/ADB/Default/" + name + ".png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		img, err := png.Decode(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return sampleBody(img)
+		return readPageBody(t, name)
 	}
 	a, b := read("ShopEnergy/ExchangeSold"), read("ShopEnergy/GeneralSold")
 	if !a.stable(a) || !a.changed(b) {

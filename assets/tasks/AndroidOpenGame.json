@@ -9,6 +9,11 @@
                 "ADB"
             ],
             "pipeline_override": {
+                "__ScenePrivateLoginObserve": {
+                    "anchor": {
+                        "LoginSignIn": "__ScenePrivateLoginSignInConfirm"
+                    }
+                },
                 "OpenGameInGameSource": {
                     "all_of": [
                         {

@@ -230,6 +230,15 @@
             "hits": [
                 "__ScenePrivateNetworkRecoveredSource",
                 {
+                    "node": "__ScenePrivateLoginSignInConfirmSource",
+                    "box": [
+                        1029,
+                        617,
+                        47,
+                        26
+                    ]
+                },
+                {
                     "node": "__ScenePrivateSignInConfirmSource",
                     "box": [
                         1029,
@@ -248,6 +257,15 @@
             "hits": [
                 "__ScenePrivateNetworkRecoveredSource",
                 {
+                    "node": "__ScenePrivateLoginSignInConfirmSource",
+                    "box": [
+                        1029,
+                        617,
+                        47,
+                        26
+                    ]
+                },
+                {
                     "node": "__ScenePrivateSignInConfirmSource",
                     "box": [
                         1029,
@@ -265,6 +283,15 @@
             "image": "Meru.png",
             "hits": [
                 "__ScenePrivateNetworkRecoveredSource",
+                {
+                    "node": "__ScenePrivateLoginSignInConfirmSource",
+                    "box": [
+                        1048,
+                        650,
+                        47,
+                        26
+                    ]
+                },
                 {
                     "node": "__ScenePrivateSignInConfirmSource",
                     "box": [
