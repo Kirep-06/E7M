@@ -8,20 +8,62 @@
     "cases": [
         {
             "image": "Explore04680.png",
-            "hits": [
-                "__ExploreBossCount"
-            ]
+            "hits": []
         },
         {
             "image": "Explore04704.png",
             "hits": [
                 "__ExploreSummary",
-                "__ExploreBossCount",
                 "__ExploreScore"
             ]
         },
         {
             "image": "Explore03072.png",
+            "hits": []
+        },
+        {
+            "image": "EliteDefeat.png",
+            "hits": [
+                {
+                    "node": "__ExploreDefeatElite",
+                    "box": [
+                        550,
+                        52,
+                        184,
+                        216
+                    ]
+                },
+                {
+                    "node": "__ExploreDefeatOrnament",
+                    "box": [
+                        478,
+                        150,
+                        76,
+                        112
+                    ]
+                },
+                "__ExploreDefeated",
+                {
+                    "node": "__ExploreDefeat",
+                    "box": [
+                        550,
+                        52,
+                        184,
+                        216
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BattleSetup.png",
+            "hits": []
+        },
+        {
+            "image": "BattleAllTicket.png",
+            "hits": []
+        },
+        {
+            "image": "BattleDiscardOpening.png",
             "hits": []
         }
     ]

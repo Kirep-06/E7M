@@ -169,11 +169,8 @@ func similar(a, b sample) bool {
 	return (xy - sa*sb/n) > .8*math.Sqrt((x-sa*sa/n)*(y-sb*sb/n))
 }
 func (f *frame) forbidden(roi ...box) []box {
-	var out []box
-	for _, k := range []string{"Forbidden0", "Forbidden1", "Forbidden2"} {
-		out = append(out, f.all(k, roi...)...)
-	}
-	return out
+	// 三组模板共用范围和阈值，合并到一次识别，仍保留所有尺寸的匹配框。
+	return f.all("Forbidden", roi...)
 }
 func (f *frame) enabled(b box) bool {
 	bright := 0
