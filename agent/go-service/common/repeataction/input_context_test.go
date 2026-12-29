@@ -111,6 +111,11 @@ func TestInputContext(t *testing.T) {
 				return false
 			}
 		}
+		// 子任务中恢复网络只清网络操作的次数、待核窗口和期限。
+		if !clearNetworkInputs(ctx) || policy.reserve(ctx, "Child", "", 3, true) {
+			t.Error("network recovery reset the business input budget")
+			return false
+		}
 		return true
 	})))
 	node := map[string]any{"action": "Custom", "custom_action": "Probe", "pre_delay": 0, "post_delay": 0}

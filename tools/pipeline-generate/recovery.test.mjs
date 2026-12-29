@@ -250,7 +250,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
         }
     }
     for (const page of ["ArenaList", "Mailbox", "SecretShop", "Forge", "Guild", "Episode",
-        "Sanctuary", "Forest", "Summon", "WorldBoss", "NetworkClear"]) {
+        "Sanctuary", "Forest", "Summon", "WorldBoss"]) {
         checkRoundSource(base.get("__ScenePrivate" + page + "Reached"), "In" + page);
     }
     const sceneTargets = new Map([
@@ -2323,12 +2323,22 @@ test("双端回厅共用有效箭头，页名只辅助判断换层", () => {
     checkSceneInput(common.__ScenePrivateFriendshipArrivalClose, "center", [homeSuccess]);
     checkSceneInput(resource("SceneManager/SceneArena").__ScenePrivateArenaReturnToList, "click", ["__ScenePrivateArenaListReached"]);
     const net = resource("SceneManager/SceneNetwork");
-    checkSceneInput(net.__ScenePrivateDisconnectClose, "click", [homeSuccess]);
-    checkSceneInput(net.__ScenePrivateRetry, "click", [
-        homeSuccess, "__ScenePrivateArenaListReached", "__ScenePrivateMailboxReached", "__ScenePrivateSecretShopReached",
-        "__ScenePrivateForgeReached", "EpisodeAdvanced", "__ScenePrivateGuildReached", "InWorldBoss", "__ScenePrivateWorldBossReached", "__WorldBossFirst", "__WorldBossLast", "__WorldBossConfigure",
-        "__WorldBossSkip", "__WorldBossOpen", "__WorldBossLoot", "__WorldBossSettle",
-    ]);
+    checkSceneInput(net.__ScenePrivateDisconnectClose, "click", []);
+    checkSceneInput(net.__ScenePrivateRetry, "click", []);
+    checkRoundSource(common.__ScenePrivateNetworkClearReached, "__ScenePrivateNetworkRecoveredSource");
+    assert.equal(common.__ScenePrivateNetworkClearReached.custom_action, "NetworkRecovered");
+    const pending = net.__ScenePrivateNetworkPending;
+    assert.equal(pending.action, "DoNothing");
+    assert.equal(pending.post_delay, 1000);
+    assert.equal(pending.next, undefined);
+    for (const name of ["DiamondGone", "PromptGone", "RetryGone", "DisconnectGone"]) {
+        assert.deepEqual(net["__ScenePrivate" + name].next, ["__ScenePrivateNetworkClearReached", "__ScenePrivateNetworkVisible"]);
+    }
+    for (const name of ["RegularRetry", "VersionRetry", "DisconnectCloseSource"]) {
+        assert.deepEqual(net["__ScenePrivate" + name].all_of.at(-1), {
+            recognition: "Custom", custom_recognition: "NotMatched", custom_recognition_param: {node: "InNetworkDiamond"},
+        });
+    }
     assert.deepEqual(net.__ScenePrivateRetrySource.any_of, ["__ScenePrivateRegularRetry", "__ScenePrivateVersionRetry"]);
     const pages = resource("Interface/InScene/Guild");
     const boss = readPipeline("WorldBoss");

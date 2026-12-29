@@ -8,34 +8,75 @@ import (
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
-const networkDeadlineKey = "network_deadline_ms"
+const (
+	networkDeadlineKey     = "network_deadline_ms"
+	networkRetry           = "__ScenePrivateRetry"
+	networkClose           = "__ScenePrivateDisconnectClose"
+	networkClear           = "__ScenePrivateNetworkClearReached"
+	networkVisible         = "__ScenePrivateNetworkVisible"
+	networkReset           = "NetworkRecovered"
+	networkRecoveredSource = "__ScenePrivateNetworkRecoveredSource"
+	blackScreen            = "SceneWaitBlackScreenLoadingExitSource"
+)
 
-// 父任务的剩余时间必须约束子回调内部的补点。
+type networkRecovered struct{}
+
+var _ maa.CustomActionRunner = &networkRecovered{}
+
+func (*networkRecovered) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+	if ctx == nil || arg == nil || arg.CurrentTaskName != networkClear {
+		return false
+	}
+	task := ctx.GetTasker()
+	return task != nil && !task.Stopping() && clearNetworkInputs(ctx)
+}
+
+// 用明确的恢复标记替换整笔网络记录。读失败依旧不能当作已经恢复。
+func clearNetworkInputs(ctx inputContext) bool {
+	for _, name := range []string{networkRetry, networkClose} {
+		key := "__E7MInput_" + name
+		if got, err := ctx.GetAnchor(key); err == nil && got == networkReset {
+			continue
+		}
+		if err := ctx.SetAnchor(key, networkReset); err != nil {
+			return false
+		}
+		if got, err := ctx.GetAnchor(key); err != nil || got != networkReset {
+			return false
+		}
+	}
+	return true
+}
+
+// 启动与补丁下载另有阶段截止，普通业务输入的截止不限制网络控件。
 func networkInput(deadline time.Time) map[string]any {
-	return map[string]any{"next": []string{}, "attach": map[string]any{networkDeadlineKey: deadline.UnixMilli()}}
+	input := map[string]any{"next": []string{}}
+	if !deadline.IsZero() {
+		input["attach"] = map[string]any{networkDeadlineKey: deadline.UnixMilli()}
+	}
+	return input
 }
 
 // 首帧已看见网络遮挡，直接进入公共等待列表，避免瞬时菱形消失后又等它出现。
 func waitNetwork(ctx *maa.Context, task *maa.Tasker, action string, targets []string, deadline time.Time) observation {
 	const (
-		retry       = "__ScenePrivateRetry"
-		login       = "__ScenePrivateLoginNetworkForeground"
-		disconnect  = "InNetworkDisconnected"
-		closeDialog = "__ScenePrivateDisconnectClose"
+		login      = "__ScenePrivateLoginNetworkForeground"
+		disconnect = "InNetworkDisconnected"
 	)
 	entry := "SceneWaitNetworkExit"
 	if strings.HasPrefix(action, "__Arena") || strings.HasPrefix(action, "__ScenePrivateArena") {
 		entry = "SceneArenaWaitNetworkExit"
 	}
 	start := map[string]any{"recognition": "DirectHit"}
-	override := map[string]any{entry: start, retry: networkInput(deadline)}
+	override := map[string]any{entry: start, networkRetry: networkInput(deadline)}
 	// 只读检查原导航能接手的前景，保持登录、断线关闭及骑士团阻断由外层处理。
 	var foreground []maa.NextItem
 	switch action {
 	case "OpenGameWaitRound", "OpenGamePatchRound", "OpenGamePatchDownload":
-		start["next"] = []string{"SceneLoginRequired", retry, closeDialog, "__ScenePrivateNetworkClearReached"}
+		// 按原阶段余量等待，不让 JumpBack 重置启动和下载的截止。
+		start["next"] = []string{"SceneLoginRequired", networkRetry, networkClose, networkClear}
 		// 识别可能跨过截止时刻，须在实际发出输入前再核同一截止。
-		override[closeDialog] = networkInput(deadline)
+		override[networkClose] = networkInput(deadline)
 	case "__ScenePrivateOpenMailbox", "__ScenePrivateShopOpenMailbox", "__ScenePrivateOpenSecretShop", "__ScenePrivateOpenEpisode", "__ScenePrivateOpenSummon":
 		foreground = []maa.NextItem{{Name: login}, {Name: disconnect}}
 		override[login] = map[string]any{"next": []string{}}
@@ -52,13 +93,18 @@ func waitNetwork(ctx *maa.Context, task *maa.Tasker, action string, targets []st
 		start["next"] = append(foreground, node.Next...)
 	}
 	run := func(name string, params, pipeline map[string]any) string {
-		remaining := time.Until(deadline).Milliseconds()
-		if remaining <= 0 || task.Stopping() {
+		if task.Stopping() {
 			return ""
 		}
-		params["timeout"] = remaining
+		if !deadline.IsZero() {
+			remaining := time.Until(deadline).Milliseconds()
+			if remaining <= 0 {
+				return ""
+			}
+			params["timeout"] = remaining
+		}
 		result, err := ctx.RunTask(name, pipeline)
-		if err != nil || result == nil || !result.Status.Success() || len(result.Nodes) == 0 || !time.Now().Before(deadline) || task.Stopping() {
+		if err != nil || result == nil || !result.Status.Success() || len(result.Nodes) == 0 || (!deadline.IsZero() && !time.Now().Before(deadline)) || task.Stopping() {
 			return ""
 		}
 		last, err := result.Nodes[len(result.Nodes)-1].GetDetail()
@@ -71,17 +117,21 @@ func waitNetwork(ctx *maa.Context, task *maa.Tasker, action string, targets []st
 	switch hit {
 	case login, disconnect, "InArenaDisconnected":
 		return satisfied
-	case retry, closeDialog:
-		// 框架按每段 next 单独计时，重试后仅用同一预算的余量等按钮消失。
+	case networkRetry, networkClose:
+		// 切换提示时交回上层重新识别，只有完整网络遮挡解除才清理次数。
 		gone := "__ScenePrivateRetryGone"
-		if hit == closeDialog {
+		if hit == networkClose {
 			gone = "__ScenePrivateDisconnectGone"
 		}
-		wait := map[string]any{"next": []string{gone}, "rate_limit": 1000}
-		if run("EmptyNode", wait, map[string]any{"EmptyNode": wait}) != gone {
+		wait := map[string]any{"next": []string{gone, networkVisible}, "rate_limit": 1000}
+		if !deadline.IsZero() {
+			// 启动和补丁不能由 Gone 的后继重新开启默认等待期限。
+			wait["next"] = []string{networkClear, networkVisible}
+		}
+		if last := run("EmptyNode", wait, map[string]any{"EmptyNode": wait}); last != networkClear && last != networkVisible {
 			return aborted
 		}
-	case "__ScenePrivateNetworkClearReached":
+	case networkClear:
 	default:
 		return aborted
 	}
