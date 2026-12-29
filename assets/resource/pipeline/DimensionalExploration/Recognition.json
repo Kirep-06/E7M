@@ -635,7 +635,7 @@
         "method": 5,
         "threshold": 0.9
     },
-    "__ExploreForbidden0": {
+    "__ExploreForbidden": {
         "recognition": "TemplateMatch",
         "roi": [
             0,
@@ -652,20 +652,6 @@
             "DimensionalExploration/Forbidden0x85.png",
             "DimensionalExploration/Forbidden0x90.png",
             "DimensionalExploration/Forbidden0x110.png",
-            "DimensionalExploration/Forbidden0x85.png"
-        ],
-        "method": 5,
-        "threshold": 0.88
-    },
-    "__ExploreForbidden1": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            0,
-            0,
-            1280,
-            720
-        ],
-        "template": [
             "DimensionalExploration/Forbidden1.png",
             "DimensionalExploration/Forbidden1x50.png",
             "DimensionalExploration/Forbidden1x60.png",
@@ -674,20 +660,7 @@
             "DimensionalExploration/Forbidden1x85.png",
             "DimensionalExploration/Forbidden1x90.png",
             "DimensionalExploration/Forbidden1x110.png",
-            "DimensionalExploration/Forbidden1x72.png"
-        ],
-        "method": 5,
-        "threshold": 0.88
-    },
-    "__ExploreForbidden2": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            0,
-            0,
-            1280,
-            720
-        ],
-        "template": [
+            "DimensionalExploration/Forbidden1x72.png",
             "DimensionalExploration/Forbidden2.png",
             "DimensionalExploration/Forbidden2x50.png",
             "DimensionalExploration/Forbidden2x60.png",
@@ -1929,10 +1902,17 @@
             "__ExploreContinue"
         ]
     },
+    "__ExploreDefeatCrest": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreDefeatMark",
+            "__ExploreDefeatElite"
+        ]
+    },
     "__ExploreDefeated": {
         "recognition": "And",
         "all_of": [
-            "__ExploreDefeatMark",
+            "__ExploreDefeatCrest",
             "__ExploreDefeatOrnament"
         ]
     },
@@ -2259,6 +2239,18 @@
             "英雄升阶"
         ],
         "only_rec": false
+    },
+    "__ExploreDefeatElite": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            538,
+            40,
+            208,
+            240
+        ],
+        "template": "DimensionalExploration/DefeatElite.png",
+        "method": 5,
+        "threshold": 0.9
     },
     "__ExploreDefeatMark": {
         "recognition": "TemplateMatch",

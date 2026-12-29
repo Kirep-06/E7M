@@ -164,8 +164,9 @@ func (*sameBottom) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cu
 	if !image.Rect(232, 650, 299, 669).In(image.Rect(b[0], b[1], b[0]+b[2], b[1]+b[3])) {
 		return nil, false
 	}
-	layout, err := ctx.RunRecognition("__SecretShopBottomLayout", arg.Img)
-	if err != nil || layout == nil || !layout.Hit || !overlap(ctx, arg.Img, layout.Box[1]) {
+	// 外层已核实本帧四行和刷新价签。只取同一首行锚点，复核翻页前后的重叠商品。
+	first, err := ctx.RunRecognition("__SecretShopBottomFirstCoin", arg.Img)
+	if err != nil || first == nil || !first.Hit || !overlap(ctx, arg.Img, first.Box[1]) {
 		return nil, false
 	}
 	return &maa.CustomRecognitionResult{Box: b}, true

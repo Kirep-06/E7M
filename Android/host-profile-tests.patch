@@ -1,0 +1,39 @@
+diff --git a/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt b/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt
+@@ -13,16 +13,18 @@
+         )
+     }
+
+-    /** 没配 profile 时 BuildConfig 给空数组，列表就是内置两档，第一项是默认 */
+     @Test
+-    fun `未配置时用内置预设`() {
+-        assertEquals(ResolutionPresets.builtIn, ResolutionPresets.available)
+-        assertEquals(ResolutionPresets.builtIn.first(), ResolutionPresets.default)
++    fun `E7M 仅提供 720P 并默认选用该档`() {
++        val preset = ResolutionPreset("720P", DisplayResolution(1280, 720), 240)
++        assertEquals(listOf(preset), ResolutionPresets.available)
++        assertEquals(preset, ResolutionPresets.default)
+     }
+
+     @Test
+     fun `按 id 取预设，找不到或为空落到默认档`() {
+-        assertEquals(ResolutionPresets.builtIn[1], ResolutionPresets.resolve("1920x1080@280"))
++        val preset = ResolutionPreset("720P", DisplayResolution(1280, 720), 240)
++        assertEquals(preset, ResolutionPresets.resolve("1280x720@240"))
++        assertEquals(preset, ResolutionPresets.resolve("1920x1080@280"))
+         assertEquals(ResolutionPresets.default, ResolutionPresets.resolve(""))
+         assertEquals(ResolutionPresets.default, ResolutionPresets.resolve(null))
+         // 同尺寸换了 dpi 就是另一档：profile 改了 dpi，旧选择回到默认
+diff --git a/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt b/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt
+@@ -118,7 +118,7 @@
+         assertEquals("1.0.0", parsedUrl.queryParameter("current_version"))
+         assertEquals("android", parsedUrl.queryParameter("os"))
+         assertEquals("arm64", parsedUrl.queryParameter("arch"))
+-        assertEquals("MaaFwApp", parsedUrl.queryParameter("user_agent"))
++        assertEquals("e7m_android", parsedUrl.queryParameter("user_agent"))
+     }
+
+     @Test

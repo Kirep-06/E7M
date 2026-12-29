@@ -118,7 +118,9 @@
             "retry_node": "__ScenePrivateEnterNormal",
             "wait_nodes": [
                 "InArenaList",
+                "__ScenePrivateArenaWeeklyTitle",
                 "__ScenePrivateArenaRankCloseSource",
+                "__ScenePrivateArenaHallCloseSource",
                 "InArenaDisconnected",
                 "__ScenePrivateNetworkVisible",
                 "InCommonPopup",
@@ -136,6 +138,8 @@
             "__ScenePrivateDateToArena",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateArenaRankClose",
+            "[JumpBack]__ScenePrivateArenaHallClose",
+            "SceneArenaWeekly",
             "__ScenePrivateArenaListReached"
         ]
     },
@@ -150,6 +154,8 @@
             "__ScenePrivateDateToArena",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateArenaRankClose",
+            "[JumpBack]__ScenePrivateArenaHallClose",
+            "SceneArenaWeekly",
             "__ScenePrivateArenaListReached"
         ]
     },
@@ -431,6 +437,244 @@
                 "threshold": 0.88
             },
             "InArenaList"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaWeeklyTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            499,
+            155,
+            284,
+            61
+        ],
+        "template": "Arena/WeeklyTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaWeeklySelectSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateArenaWeeklyTitle",
+            "SceneArenaWeeklyIcon",
+            "InSceneClear",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InArenaDisconnected"
+                }
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "SceneArenaWeeklyFrame"
+                }
+            }
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaWeeklyClaimSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateArenaWeeklyClaimLit",
+            "SceneArenaWeeklyIcon",
+            "InSceneClear",
+            "InBusinessInputClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InArenaDisconnected"
+                }
+            },
+            "SceneArenaWeeklyFrame"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaWeeklySelect": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateArenaWeeklySelectSource",
+            "position_risk": "selection"
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "retry_node": "__ScenePrivateArenaWeeklySelect",
+            "position_risk": "selection",
+            "wait_nodes": [
+                "__ScenePrivateArenaWeeklyClaimSource",
+                "InArenaDisconnected",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "input_after": [
+                "__ScenePrivateArenaWeeklyClaim"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateArenaRankClose",
+            "[JumpBack]__ScenePrivateArenaHallClose",
+            "SceneArenaWeekly",
+            "__ScenePrivateArenaListReached"
+        ]
+    },
+    "__ScenePrivateArenaWeeklyClaim": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateArenaWeeklyClaimSource",
+            "position_risk": "irreversible"
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "retry_node": "__ScenePrivateArenaWeeklyClaim",
+            "position_risk": "irreversible",
+            "wait_nodes": [
+                "InArenaList",
+                "__ScenePrivateArenaRankCloseSource",
+                "__ScenePrivateArenaHallCloseSource",
+                "InArenaDisconnected",
+                "__ScenePrivateNetworkVisible",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ],
+            "input_after": [
+                "__ScenePrivateArenaListReached"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "InArenaDisconnected",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ScenePrivateDateToArena",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateArenaRankClose",
+            "[JumpBack]__ScenePrivateArenaHallClose",
+            "SceneArenaWeekly",
+            "__ScenePrivateArenaListReached"
+        ]
+    },
+    "__ScenePrivateArenaHallClose": {
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateArenaHallCloseSource",
+            "position_risk": "normal"
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateArenaListReached"
+            ],
+            "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateArenaHallClose",
+            "wait_node": "__ScenePrivateArenaHallClose"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaHallCloseSource": {
+        "desc": "仅匹配赛季名誉殿堂固定标题，关闭位置由公共弹窗文字定位。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    546,
+                    109,
+                    290,
+                    84
+                ],
+                "template": "Arena/SeasonHall.png",
+                "threshold": 0.88
+            },
+            "InDialogCloseReady",
+            "InSceneClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "NotMatched",
+                "custom_recognition_param": {
+                    "node": "InArenaDisconnected"
+                }
+            }
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaWeeklyClaimLit": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    554,
+                    500,
+                    172,
+                    66
+                ],
+                "template": "Arena/WeeklyClaim.png",
+                "threshold": 0.9
+            },
+            "__ScenePrivateArenaWeeklyTitle",
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    564,
+                    510,
+                    152,
+                    46
+                ],
+                "method": 40,
+                "lower": [
+                    0,
+                    0,
+                    200
+                ],
+                "upper": [
+                    180,
+                    255,
+                    255
+                ],
+                "count": 1000
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,

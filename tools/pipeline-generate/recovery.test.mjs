@@ -70,9 +70,11 @@ const repeatRisks = {
     "Interface/SceneForge": {normal: ["ForgeCloseLevel"]},
     "Interface/SceneGuild": {normal: ["SceneCloseGuildSupportReceipt", "SceneCloseGuildSignInReceipt"]},
     "SceneManager/SceneArena": {
+        selection: ["__ScenePrivateArenaWeeklySelect"],
+        irreversible: ["__ScenePrivateArenaWeeklyClaim"],
         normal: [
             "__ScenePrivateArenaOpen", "__ScenePrivateEnterNormal", "__ScenePrivateArenaRankClose",
-            "__ScenePrivateArenaSelectNpc", "__ScenePrivateArenaSelectPvp",
+            "__ScenePrivateArenaSelectNpc", "__ScenePrivateArenaSelectPvp", "__ScenePrivateArenaHallClose",
         ],
     },
     "SceneManager/SceneForge": {normal: ["__ScenePrivateOpenForge"]},
@@ -162,7 +164,7 @@ function riskParam(name) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 94); // 次元大厅导航增加七处复核点击。
+    assert.equal(riskByNode.size, 97); // 竞技场周奖和赛季说明窗增加三处复核点击。
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -202,7 +204,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
         if (!/^(Interface|SceneManager)\//.test(file)) continue;
         for (const name of Object.values(groups).flat()) sceneTargets.set(name, riskByNode.get(name));
     }
-    assert.equal(sceneTargets.size, 40);
+    assert.equal(sceneTargets.size, 43);
     for (const [name, position_risk] of sceneTargets) {
         const target = base.get(name);
         assert.equal(target.custom_recognition, "VerifyTarget", name);
@@ -1713,9 +1715,11 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(open.target, [232, 650, 67, 19]);
     assert.deepEqual(sources.__SecretShopOpenRefreshSource.all_of, ["__SecretShopBottomLayout", "__SecretShopUpdate"]);
     assert.equal(sources.__SecretShopOpenRefreshSource.box_index, 1);
+    assert.equal(resource("SecretShop/Recognition").__SecretShopBottomLayout.all_of[0], "__SecretShopBottomFirstCoin");
     assert.deepEqual(sources.__SecretShopUpdateText.expected, ["^立即更新$"]);
+    assert.equal(sources.__SecretShopUpdate.box_index, 1);
     assert.deepEqual(sources.__SecretShopUpdate.all_of, [
-        "__SecretShopUpdateText", "InBusinessInputClear", {recognition: "Custom", custom_recognition: "SecretShopSameBottom"},
+        "InBusinessInputClear", {recognition: "Custom", custom_recognition: "SecretShopSameBottom"},
     ]);
     assert.equal(open.action, "Click");
     assert.equal(open.repeat ?? 1, 1);
@@ -2409,7 +2413,9 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         .map((name) => resource("SceneManager/" + name)));
     for (const [suffix, waits, after = [waits[0]], peer] of [
         ["ArenaOpen", ["InArenaHub", ...arena], ["__ScenePrivateEnterNormal", "InArenaList"]],
-        ["EnterNormal", ["InArenaList", "__ScenePrivateArenaRankCloseSource", ...arena]],
+        ["EnterNormal", ["InArenaList", "__ScenePrivateArenaWeeklyTitle", "__ScenePrivateArenaRankCloseSource", "__ScenePrivateArenaHallCloseSource", ...arena]],
+        ["ArenaWeeklySelect", ["__ScenePrivateArenaWeeklyClaimSource", ...arena], ["__ScenePrivateArenaWeeklyClaim"]],
+        ["ArenaWeeklyClaim", ["InArenaList", "__ScenePrivateArenaRankCloseSource", "__ScenePrivateArenaHallCloseSource", ...arena]],
         ["ArenaSelectNpc", ["InArenaNpc", ...arena]],
         ["ArenaSelectPvp", ["InArenaPvp", ...arena]],
         ["OpenForge", ["InForge", ...stop]],
@@ -2456,7 +2462,7 @@ test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
             "__ForgeSold", "__ForgeClaimed", "__ForgeAdvanced", "__ForgeFeverStarted", "__ForgeWin", "__ForgeLoss",
         ]],
         ["Interface/SceneGuild", {SceneCloseGuildSupportReceipt: 2, SceneCloseGuildSignInReceipt: 2}, []],
-        ["SceneManager/SceneArena", {__ScenePrivateArenaRankClose: 1}, ["__ScenePrivateArenaListReached"]],
+        ["SceneManager/SceneArena", {__ScenePrivateArenaRankClose: 1, __ScenePrivateArenaHallClose: 1}, ["__ScenePrivateArenaListReached"]],
         ["SceneManager/SceneLogin", {
             __ScenePrivateCloseEventPopup: 0, __ScenePrivatePackClose: 0, __ScenePrivateDateClose: 0,
         }, [homeSuccess]],
@@ -2479,6 +2485,7 @@ test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能�
     const flow = readPipeline("ArtenaForge");
     const rec = resource("ArtenaForge/Recognition");
     const pipeline = {UnderLimit: "normal", LeaveGate: "normal"};
+    assert.equal(flow.__ForgeClaim.enabled, false);
     const direct = ["Sell", "Claim", "Fever", "Upgrade", "StartBattle", "Win", "Loss"];
     for (const name of [...repeatRisks["ArtenaForge/Flow"].normal, ...direct.map(step => "__Forge" + step)]) {
         const node = flow[name];

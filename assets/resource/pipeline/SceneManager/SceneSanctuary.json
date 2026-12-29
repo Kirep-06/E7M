@@ -191,21 +191,6 @@
         "recognition": "And",
         "all_of": [
             {
-                "recognition": "OCR",
-                "roi": [
-                    9,
-                    176,
-                    98,
-                    31
-                ],
-                "expected": [
-                    "^圣域$"
-                ]
-            },
-            "InHome",
-            "InSceneClear",
-            "InBusinessInputClear",
-            {
                 "recognition": "TemplateMatch",
                 "roi": [
                     19,
@@ -216,7 +201,10 @@
                 "template": "SceneManager/SanctuaryIconMask.png",
                 "green_mask": true,
                 "threshold": 0.8
-            }
+            },
+            "InHome",
+            "InSceneClear",
+            "InBusinessInputClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,

@@ -91,10 +91,10 @@ sync_inputs
 python3 "$root/tools/check_android_profile.py" --profile "$PI_PROFILE"
 cd "$host"
 printf 'build.releaseAbi=%s\n' "$abi" > local.properties
-# Use the same clicker sources as CI and restore the clean cache even on build failure.
-cp "$root/Android/clicker.patch" "$work/input/Android/clicker.patch"
-git apply "$work/input/Android/clicker.patch"
-trap 'git apply --reverse "$work/input/Android/clicker.patch"' EXIT
+# Keep E7M permission and log export changes in the offline build as well.
+cat "$root/Android/"{clicker,host-permissions,host-logs}.patch > "$work/input/Android/host.patch"
+git apply "$work/input/Android/host.patch"
+trap 'git apply --reverse "$work/input/Android/host.patch"' EXIT
 start=$SECONDS
 bash gradlew --offline --no-daemon --max-workers=4 --console=plain \
     :app:packPiArchive :app:assembleRelease
