@@ -11,15 +11,14 @@
             ],
             "option": [
                 "ExploreTarget",
-                "ExploreKnight",
+                "ExploreFixedKnight",
                 "ExploreKnightRank",
-                "ExploreWarrior",
+                "ExploreFixedWarrior",
                 "ExploreWarriorRank",
-                "ExploreSoulWeaver",
+                "ExploreFixedSoulWeaver",
                 "ExploreSoulWeaverRank",
-                "ExploreThief",
+                "ExploreFixedThief",
                 "ExploreThiefRank",
-                "ExploreFallback",
                 "ExploreShop"
             ]
         }
@@ -44,6 +43,24 @@
                     }
                 }
             }
+        },
+        "ExploreFixedKnight": {
+            "type": "select",
+            "label": "$option.ExploreKnight.label",
+            "cases": [
+                {
+                    "name": "Ras",
+                    "label": "$option.Explore.Ras",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Knight": "Ras"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Ras"
         },
         "ExploreKnight": {
             "type": "select",
@@ -147,6 +164,24 @@
             ],
             "default_case": "Priority3"
         },
+        "ExploreFixedWarrior": {
+            "type": "select",
+            "label": "$option.ExploreWarrior.label",
+            "cases": [
+                {
+                    "name": "Helga",
+                    "label": "$option.Explore.Helga",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Warrior": "Helga"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Helga"
+        },
         "ExploreWarrior": {
             "type": "select",
             "label": "$option.ExploreWarrior.label",
@@ -237,6 +272,24 @@
                 }
             ],
             "default_case": "Priority1"
+        },
+        "ExploreFixedSoulWeaver": {
+            "type": "select",
+            "label": "$option.ExploreSoulWeaver.label",
+            "cases": [
+                {
+                    "name": "Montmorancy",
+                    "label": "$option.Explore.Montmorancy",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "SoulWeaver": "Montmorancy"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Montmorancy"
         },
         "ExploreSoulWeaver": {
             "type": "select",
@@ -339,6 +392,24 @@
                 }
             ],
             "default_case": "Priority0"
+        },
+        "ExploreFixedThief": {
+            "type": "select",
+            "label": "$option.ExploreThief.label",
+            "cases": [
+                {
+                    "name": "Coli",
+                    "label": "$option.Explore.Coli",
+                    "pipeline_override": {
+                        "DimensionalExplorationStart": {
+                            "attach": {
+                                "Thief": "Coli"
+                            }
+                        }
+                    }
+                }
+            ],
+            "default_case": "Coli"
         },
         "ExploreThief": {
             "type": "select",

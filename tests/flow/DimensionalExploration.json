@@ -550,11 +550,10 @@
             ],
             "options": {
                 "ExploreTarget": 2,
-                "ExploreKnight": "Ras",
-                "ExploreWarrior": "Helga",
-                "ExploreSoulWeaver": "Montmorancy",
-                "ExploreThief": "Coli",
-                "ExploreFallback": "No",
+                "ExploreFixedKnight": "Ras",
+                "ExploreFixedWarrior": "Helga",
+                "ExploreFixedSoulWeaver": "Montmorancy",
+                "ExploreFixedThief": "Coli",
                 "ExploreShop": "No"
             },
             "attach": {
@@ -584,15 +583,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             },
@@ -627,15 +626,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -660,15 +659,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -692,15 +691,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -723,15 +722,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
@@ -756,15 +755,15 @@
             "attach": {
                 "DimensionalExplorationStart": {
                     "Target": 1,
-                    "Knight": "ShadowRose",
+                    "Knight": "Ras",
                     "KnightRank": 3,
-                    "Warrior": "Wukong",
+                    "Warrior": "Helga",
                     "WarriorRank": 1,
-                    "SoulWeaver": "Destina",
+                    "SoulWeaver": "Montmorancy",
                     "SoulWeaverRank": 0,
-                    "Thief": "SaviorAdin",
+                    "Thief": "Coli",
                     "ThiefRank": 2,
-                    "Fallback": true,
+                    "Fallback": false,
                     "Shop": true
                 }
             }
