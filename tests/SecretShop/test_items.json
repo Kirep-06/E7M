@@ -130,6 +130,38 @@
         {
             "image": "ShopRetry.png",
             "hits": []
+        },
+        {
+            "image": "ShopPoints.png",
+            "hits": [
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        513,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopPointsSold.png",
+            "hits": []
+        },
+        {
+            "image": "ShopMedalSold.png",
+            "hits": [
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        513,
+                        48,
+                        25
+                    ]
+                }
+            ]
         }
     ]
 }

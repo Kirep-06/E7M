@@ -1264,6 +1264,63 @@
     },
     "cases": [
         {
+            "name": "episode-story-battle-defeat",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "home",
+                "read",
+                "skip",
+                "confirm",
+                "reward",
+                "prepare",
+                "loading",
+                "support",
+                "start",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "EpisodeAdvanced",
+                "__EpisodeAwaitStart",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-victory-story-battle",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "home",
+                "guard",
+                "loading",
+                "support",
+                "start",
+                "victory",
+                "friendship",
+                "mvp",
+                "heart",
+                "retryHeart",
+                "unlocked",
+                "read",
+                "skip",
+                "confirm",
+                "reward",
+                "prepare",
+                "loading",
+                "support",
+                "start",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "EpisodeVictoryConfirmed",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
             "name": "episode-story",
             "maxCaptures": 7,
             "entry": "EpisodePushStart",

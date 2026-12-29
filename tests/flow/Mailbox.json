@@ -187,9 +187,39 @@
         },
         "lost": {
             "image": "Login.png"
+        },
+        "retryLobby": {
+            "image": "HomeNavigation.png",
+            "click": [
+                1104,
+                26,
+                43,
+                25
+            ],
+            "minDelay": 6
         }
     },
     "cases": [
+        {
+            "name": "mailbox-reconnect-claim",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "offline",
+                "retryLobby",
+                "claim",
+                "confirm",
+                "transition",
+                "settled",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateMailboxReached",
+                "SceneWaitNetworkExit",
+                "__ScenePrivateNetworkClearReached"
+            ]
+        },
         {
             "name": "mailbox-exit-same-layer",
             "entry": "MailboxClaimAll",

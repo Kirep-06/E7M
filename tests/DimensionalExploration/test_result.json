@@ -65,6 +65,13 @@
         {
             "image": "BattleDiscardOpening.png",
             "hits": []
+        },
+        {
+            "image": "ClearSummary.png",
+            "hits": [
+                "__ExploreSummary",
+                "__ExploreScore"
+            ]
         }
     ]
 }

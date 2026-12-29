@@ -57,6 +57,9 @@ class Events(ContextEventSink):
         self.device = device
         self.suite = suite
         self.observe = case.get("attach", {})
+        self.sold_frame = f"Shop{case.get('item', 'Book')}Sold.png"
+        self.receipt_frames = []
+        self.gain_frames = []
         self.attach = {}
         self.nodes = []
         self.failures = []
@@ -103,8 +106,11 @@ class Events(ContextEventSink):
             # The Go notification may precede the host callback. Both need a sold frame.
             with self.device.lock:
                 screen = self.device.steps[self.device.index]["image"]
-                if not self.device.reads or screen != "ShopBookSold.png":
+                if not self.device.reads or screen != self.sold_frame:
                     self.device.error = self.device.error or f"premature purchase on {screen}"
+                if receipt:
+                    self.receipt_frames.append(self.device.index)
+                self.gain_frames.extend([self.device.index] * len(gains))
         self.gains.extend(gains)
         if noti_type == NotificationType.Failed:
             self.failures.append(detail.name)
@@ -221,8 +227,13 @@ def engine(device, events, directory, suite):
 def options(suite, case):
     config = read(ASSETS / f"tasks/{suite}.json")
     if suite == "SecretShop":
+        if "item" in case:
+            require("book" not in case and case["item"] in ("Medal", "Points"), "invalid shop item")
+            items = [case["item"]]
+        else:
+            items = ["Book"] if case["book"] == "Yes" else []
         selected = {
-            "SecretShopItems": ["Book"] if case["book"] == "Yes" else [],
+            "SecretShopItems": items,
             "SecretShopRed": case.get("red", "Ignore"), "SecretShopTimes": case.get("refreshes", 0),
         }
     else:
@@ -367,7 +378,8 @@ def run(suite, case, steps, images, directory):
     with engine(device, events, directory, suite) as tasker:
         started = time.monotonic()
         job = tasker.post_task(entry, override)
-        deadline = time.monotonic() + 60
+        # The shortest enabled forge timer takes a full minute after reaching the forge.
+        deadline = time.monotonic() + (85 if case["name"] == "forge-timed-sale" else 60)
         stopped = False
         while not job.done:
             if device.error or time.monotonic() >= deadline:
@@ -400,6 +412,8 @@ def run(suite, case, steps, images, directory):
         captures = sum(device.captures)
         elapsed = round((ended - started) * 1000)
         print(f"METRIC {suite} {case['name']} captures={captures} elapsed_ms={elapsed}", flush=True)
+        if case["name"] == "forge-timed-sale":
+            require(elapsed >= 60000, "forge finished before the configured minute")
         if "maxCaptures" in case:
             limit = case["maxCaptures"]
             require(type(limit) is int and limit > 0, "invalid capture budget")
@@ -451,8 +465,11 @@ def run(suite, case, steps, images, directory):
             return
         if result == "success":
             require("__SecretShopFinish" in events.nodes, "missing shop finish")
-        submits = {"pay": "__SecretShopBookPay", "confirm": "__SecretShopConfirmRefresh"}
-        watched = set(submits.values()) | {"__SecretShopMedalPay", "__SecretShopPointsPay"}
+        submits = {
+            "pay": "__SecretShopBookPay", "confirm": "__SecretShopConfirmRefresh",
+            "medalPay": "__SecretShopMedalPay", "pointsPay": "__SecretShopPointsPay",
+        }
+        watched = set(submits.values())
         expected = [(i, submits[key]) for i, key in enumerate(case["steps"]) if key in submits]
         actions = [(i, name) for i, name in events.actions if name in watched]
         require(actions == expected, f"shop actions by frame: {actions} != {expected}")
@@ -467,7 +484,21 @@ def run(suite, case, steps, images, directory):
         actual = [name for name in events.nodes if name in watched]
         require(actual == completed, f"shop completions: {actual} != {completed}")
         require(events.nodes.count("__SecretShopPurchased") == case["purchases"], "wrong receipt count")
-        require(events.gains == ["已购买圣约书签 ×5"] * case["purchases"], "incorrect purchase notification")
+        if case["purchases"]:
+            # An already sold listing before payment must never count as a new purchase.
+            frames = []
+            pending = False
+            for i, key in enumerate(case["steps"]):
+                if key in ("pay", "medalPay", "pointsPay"):
+                    pending = True
+                elif pending and steps[i]["image"] == events.sold_frame:
+                    frames.append(i)
+                    pending = False
+            require(events.receipt_frames == events.gain_frames == frames,
+                    f"shop receipt frames {events.receipt_frames}, gains {events.gain_frames}, expected {frames}")
+        goods = {"Book": "圣约书签 ×5", "Medal": "神秘奖牌 ×50", "Points": "友情点数 ×50"}
+        message = "已购买" + goods[case.get("item", "Book")]
+        require(events.gains == [message] * case["purchases"], "incorrect purchase notification")
         require(events.nodes.count("__SecretShopFresh") == completed.count(submits["confirm"]), "wrong refresh results")
         slides = ("__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide")
         frames = [i for i, step in enumerate(steps) if "swipe" in step]
@@ -556,8 +587,17 @@ def worker(suite, config, case):
     require(case.get("result", "success") in ("success", "failure", "stop"), "unknown result")
     advances = {"click", "swipe", "longPress", "start_app", "stop_app", "hold", "holdSeconds"}
     require(not (advances & steps[-1].keys()), "last screen must be terminal")
+    # Production frames use cumulative offsets from the FEVER click, not retry windows.
+    last_click = None
+    offset = 0
     for i, step in enumerate(steps):
-        if "holdSeconds" in step:
+        if "click" in step:
+            last_click = step
+        if "holdSeconds" in step and name == "forge-timed-sale":
+            require(last_click == config["steps"]["fever"] and offset < step["holdSeconds"] < 60,
+                    "invalid forge production time")
+            offset = step["holdSeconds"]
+        elif "holdSeconds" in step:
             require(i and "click" in steps[i - 1] and 0 < step["holdSeconds"] < 3, "invalid short delay")
     run(suite, case, steps, images, directory)
 

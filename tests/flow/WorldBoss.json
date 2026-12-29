@@ -409,6 +409,40 @@
     },
     "cases": [
         {
+            "name": "boss-guild-two-rounds",
+            "entry": "WorldBossStart",
+            "steps": [
+                "menu",
+                "guild",
+                "support",
+                "sign",
+                "boss",
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "firstBattle",
+                "firstReward",
+                "firstLoot",
+                "firstResult",
+                "one",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "empty",
+                "done"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateGuildMenu",
+                "__ScenePrivateOpenGuild",
+                "__WorldBossDone"
+            ]
+        },
+        {
             "name": "boss-support",
             "maxCaptures": 19,
             "entry": "WorldBossStart",
