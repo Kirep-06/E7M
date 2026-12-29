@@ -161,9 +161,9 @@ func TestEventCancelledChoices(t *testing.T) {
 			t.Fatal("ambiguous return restarted the choice budget")
 		}
 		changedSize := shift(b)
-		changedSize[2]++
+		changedSize[2] += 3
 		if len(g.choices("page", []box{changedSize}, true)) != 0 || !g.Cancelled {
-			t.Fatal("changed width unlocked an option")
+			t.Fatal("out-of-range width unlocked an option")
 		}
 		available := g.choices("page", moved, true)
 		if abs(offset) > 2 {

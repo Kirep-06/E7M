@@ -2,7 +2,7 @@ package recogtarget
 
 import maa "github.com/MaaXYZ/maa-framework-go/v4"
 
-// Risk 表示一次操作在 1280×720 识别图上允许的最大位置偏差。
+// Risk 表示一次操作在 1280×720 识别图上允许的目标框各维度的最大极差。
 // 调用方按实际操作显式选择，零值和未知档位都不接受。
 type Risk int
 
@@ -32,20 +32,21 @@ func CheckPosition(risk Risk, boxes ...maa.Rect) Position {
 		return Position{Reason: "invalid_box"}
 	}
 	first := boxes[0]
-	minX, maxX, minY, maxY := first[0], first[0], first[1], first[1]
-	sizeChanged, moving := false, false
+	low, high := first, first
+	moving := false
 	for i, b := range boxes {
 		if !validBox(risk, b) {
 			return Position{Reason: "invalid_box"}
 		}
-		sizeChanged = sizeChanged || b[2] != first[2] || b[3] != first[3]
-		minX, maxX = min(minX, b[0]), max(maxX, b[0])
-		minY, maxY = min(minY, b[1]), max(maxY, b[1])
+		for axis, value := range b {
+			low[axis] = min(low[axis], value)
+			high[axis] = max(high[axis], value)
+		}
 		moving = moving || Moving(boxes[:i+1])
 	}
-	r := Position{DX: maxX - minX, DY: maxY - minY}
+	r := Position{DX: high[0] - low[0], DY: high[1] - low[1]}
 	switch {
-	case sizeChanged:
+	case high[2]-low[2] > int(risk) || high[3]-low[3] > int(risk):
 		r.Reason = "size_changed"
 	case r.DX > int(risk) || r.DY > int(risk):
 		r.Reason = "drift"
