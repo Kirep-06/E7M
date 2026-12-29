@@ -16,7 +16,8 @@
         "next": [
             "SceneLoginRequired",
             "__ScenePrivateRetry",
-            "__ScenePrivateNetworkClearReached"
+            "__ScenePrivateNetworkClearReached",
+            "[JumpBack]__ScenePrivateNetworkPending"
         ]
     },
     "SceneWaitNetworkExitSource": {

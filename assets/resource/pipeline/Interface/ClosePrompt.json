@@ -87,7 +87,7 @@
         "all_of": [
             "InFeatureUnlockNotice",
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -235,7 +235,7 @@
             "InBattleFriendshipTitle",
             "InBattleMvpBackdrop",
             "InTouchCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -248,7 +248,7 @@
             "InStoryRewardTitle",
             "InStoryRewardReceipt",
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -289,7 +289,7 @@
                 "only_rec": true
             },
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "box_index": 1
     },
@@ -350,7 +350,7 @@
                 "only_rec": true
             },
             "InSceneClear",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "box_index": 2
     },
@@ -403,7 +403,7 @@
         "recognition": "And",
         "all_of": [
             "InDialogCloseReady",
-            "InSceneClear",
+            "InSceneClearAfterBusiness",
             {
                 "recognition": "Custom",
                 "custom_recognition": "NotMatched",

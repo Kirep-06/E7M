@@ -56,6 +56,18 @@
             "image": "DimensionalExploration/Explore00062.png",
             "stopAfter": 3
         },
+        "forgeExit": {
+            "image": "Forge/SkillsAfterNetwork.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
         "lobby": {
             "image": "Scene/Home.png",
             "click": [
@@ -954,6 +966,7 @@
         {
             "name": "explore-resume-clear",
             "entry": "DimensionalExplorationStart",
+            "homeVisits": 0,
             "steps": [
                 "lobby",
                 "card",
@@ -967,6 +980,29 @@
                 "cleared"
             ],
             "expectedNodes": [
+                "__ExploreScore",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-forge-resume-clear",
+            "entry": "DimensionalExplorationStart",
+            "homeVisits": 1,
+            "steps": [
+                "forgeExit",
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "bossMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "SceneAnyEnterHome",
                 "__ExploreScore",
                 "__ExploreFinish"
             ]

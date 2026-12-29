@@ -12,7 +12,7 @@ import (
 )
 
 // input_after 只列能证明已到达下一阶段的识别（例如已进目标页），不能是
-// Gone、任意父节点或仅表示已发出动作的节点。空数组表示本任务内不重置。
+// Gone、任意父节点或仅表示已发出动作的节点。空数组不随业务节点重置。
 type inputPolicy struct {
 	Identity bool     `json:"input_identity,omitempty"`
 	After    []string `json:"input_after"`
@@ -74,8 +74,9 @@ func (p inputPolicy) usage(ctx inputContext, name string, limit int, first bool)
 	key := "__E7MInput_" + name
 	var u inputUsage
 	raw, err := ctx.GetAnchor(key)
-	if err != nil {
-		if !first || count != 1 {
+	recovered := err == nil && raw == networkReset && (name == networkRetry || name == networkClose)
+	if err != nil || recovered {
+		if !first || (!recovered && count != 1) {
 			return nil
 		}
 		u.Progress = make([]uint64, len(p.After))

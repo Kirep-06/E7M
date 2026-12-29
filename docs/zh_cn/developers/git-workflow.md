@@ -17,7 +17,7 @@
 
 从最新远端 `dev` 创建短分支。提交前检查文件范围和验证结果，按[PR 模板](../../../.github/pull_request_template.md)说明原因、改动和测试方法。
 
-合并前核对目标分支、来源提交、评审意见和[必需检查](#pr-检查)。目标分支前进时，在来源分支同步并重新验证。普通改动使用 Squash，正式版修复回流保留合并提交。合并后核对远端 `dev` 包含预期提交。
+合并前核对目标分支、来源提交、评审意见和[必需检查](#pr-检查)。目标分支前进时，按[合并前同步](#合并前同步)复核。普通改动使用 Squash，正式版修复回流保留合并提交。合并后核对远端 `dev` 包含预期提交。
 
 ## 提交与 PR 标题
 
@@ -57,11 +57,23 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 - 按[开发入门](getting-started.md#按改动验证)运行检查。提交前复核 `git diff --cached` 和 `git diff --cached --check`，另查未跟踪的资源、测试数据和本地配置。
 - PR 描述包含变更原因、影响、验证和未覆盖项。确认目标分支、相关 CI 结果和评审意见后合并。公共历史通过新提交修正，禁止强推或改写已发版 Tag。
 
+## 合并前同步
+
+`main` 始终要求来源分支包含最新目标提交。`dev` 默认也在本任务来源分支同步最新目标、复核差异、补做受影响的独审和测试，重新等待必需检查。公共组件、跨模块、共享资源或契约、构建、依赖、CI 和正式版回流均执行此流程。
+
+仅当线上 `dev` 规则已允许、以下条件全部成立时，单模块 PR 可以免同步。主控与独审者在 PR 中记录结论。GitHub 的宽松检查不会自动判定业务独立性。
+
+1. 用 `git fetch origin dev` 更新基线，核对 `HEAD` 与 GitHub 来源 SHA。用 `git merge-base origin/dev HEAD` 取得分叉点，分别执行 `git diff --name-status --no-renames <分叉点> HEAD` 和 `git diff --name-status --no-renames <分叉点> origin/dev`，核对增删和移动两端。
+2. PR 仅改一个业务模块及其专属测试和资源。两侧无文件交集，逐项核实目标新增改动未影响该模块的入口、调用、公共行为、配置、生成物及测试依赖。路径不同本身不足以证明独立。
+3. 记录分叉点、目标和来源 SHA、独立依据、审计与验证结果。合并前再次核实两个远端 SHA、GitHub 可合并状态为 `MERGEABLE`、评审及全部必需检查通过。任一提交变化重新判定。证据不足须同步，冲突或检查异常先解决。
+
+按队列逐个合并。核实每个合并提交对应的 `dev` 推送 CI，缺跑、取消或失败时暂停后续合入，定位并修复或通过 PR 回退，验证恢复后继续。切换规则前须先在旧保护下完成首次全量回归。
+
 ## PR 检查
 
 以下说明适用于包含 `ci.yml` 的 PR。向 `dev` 或 `main` 提 PR 时，[CI 入口](../../../.github/workflows/ci.yml)用[分流脚本](../../../.github/scripts/ci_scope.py)比较共同祖先与来源提交。混合改动执行各项检查的并集，移动文件同时检查新旧路径。下表列出常见情况。
 
-| 改动 | PR 中的检查 | 合入后 |
+| 改动 | PR 中的检查 | 合入 main 后 |
 | --- | --- | --- |
 | 普通文档、说明、AI 指令 | 标题、格式、范围识别与汇总 | 不打包 |
 | 根目录的 Markdownlint、Prettier 配置，或仅调整 GitHub 语言统计的 `.gitattributes` | 标题、格式、范围识别与汇总 | 不打包 |
@@ -76,17 +88,13 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 
 普通 PR 的 Android 构建生成 arm64-v8a Debug 包。Release 专用验证只在 Release 构建执行。提交 Tag 的[发布流程](release-process.md)独立运行。资源 PR 提前并行构建 Windows 和 Android。PR 的 APK 使用临时签名，分发签名只在受信任分支执行。
 
-`dev` 仅对本仓单次 Squash 核对 6 小时内首次运行成功的 PR。基线、来源提交、合并树、门禁和分片回执都要匹配。节点与流程分片还要核对运行镜像、内核、解释器、CPU 数量、Agent、实际依赖和分片参数。缺少证据或指纹不同就执行测试。
-
-日常 Flow 根据[历史耗时](../../../tests/flow/ci_seconds.tsv)把当前用例分入 12 片，校验清单无重复、无遗漏后并行运行各片，片内串行执行。新增用例沿用默认估时，不依赖历史记录决定是否执行。清单摘要进入每片指纹。完整覆盖的同树对照由 4 台 runner 分别核算全部 Flow 指纹，只有单台 runner 的完整结果与对应回执相等才可复用该片。汇总缺失时恢复原矩阵，逐片独立核对或实跑。发布验证不走联合核验。
-
-仅普通 Pipeline、模板和 Agent 源码变更可沿用同一构建的双端候选。按原上传记录和摘要核验，预检失败后完整构建。签名或上传失败会阻止交付。`ci/*` 的手动对照只验证打开的同仓 PR，不生成分发签名。以 `dev` 对应提交的集成结果为准。
+每次推送到 `dev` 都独立执行资源、完整节点和流程测试、Go、Python、Windows、Android 六项检查，包括仅修改文档或测试的提交。流程按[历史耗时](../../../tests/flow/ci_seconds.tsv)分为 12 片，节点分为 3 片。不复用 PR 分片回执或候选包，连续推送不会互相取消这六项检查。`ci/*` 分支的手动同树对照仍可使用候选证据，不生成分发签名。
 
 合并前按[目标分支的保护规则](#仓库设置)核实 GitHub 必需检查，并查看本次实际触发的 CI。
 
 1. `check-title` 校验标题及子模块声明。只编辑标题会重新检查声明。
 2. `format` 检查仓库格式。
-3. `ci-gate` 仅在 PR 上运行，合入后的推送会跳过。它核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得合并。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
+3. `ci-gate` 在 PR 和 `dev` 推送上运行。它核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得合并。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
 
 CodeQL 按改动语言生成报告。修改分流入口或 CodeQL 工作流、发版 PR 和手动运行 CodeQL 时扫描全部三种语言。CodeQL、clang-tidy 和 golangci-lint 仅提供报告，不参与 `ci-gate` 判定。
 
@@ -108,14 +116,14 @@ CodeQL 按改动语言生成报告。修改分流入口或 CodeQL 工作流、�
 
 ## 仓库设置
 
-GitHub 同时启用两套分支规则。[共享规则](../../../.github/branch-rules.json)覆盖 `dev` 和 `main`。[附加规则](../../../.github/branch-rules-dev.json)只覆盖 `dev`，要求 `ci-gate` 由 GitHub Actions（应用 ID `15368`）报告。
+[主分支规则](../../../.github/branch-rules.json)和[开发分支规则](../../../.github/branch-rules-dev.json)分别生效。`dev` 的 `ci-gate` 须由 GitHub Actions（应用 ID `15368`）报告。
 
 | PR 目标 | 生效规则集 | GitHub 必需检查 |
 | --- | --- | --- |
-| `dev` | [E7M dev and main](https://github.com/Kirep-06/E7M/rules/30528315) 和 [E7M dev ci-gate](https://github.com/Kirep-06/E7M/rules/30549355) | `check-title`、`format`、`ci-gate` |
-| `main` | E7M dev and main | `check-title`、`format` |
+| `dev` | [E7M dev](https://github.com/Kirep-06/E7M/rules/30549355) | `check-title`、`format`、`ci-gate` |
+| `main` | [E7M main](https://github.com/Kirep-06/E7M/rules/30528315) | `check-title`、`format` |
 
-两个分支均须通过 PR 合并，来源分支须包含目标分支最新提交。只允许 Squash 和合并提交，禁止删除和强推，无绕过名单。单人维护期间要求的批准人数为 0。向 `main` 提 PR 时，若未产生 `ci-gate`，无需等待该项。若已运行，仍须按 [PR 检查](#pr-检查)核对结果。发版前的完整验证见[发版流程](release-process.md)。
+两个分支均须通过 PR 合并，同步条件见[合并前同步](#合并前同步)。只允许 Squash 和合并提交，禁止删除和强推，无绕过名单。单人维护期间要求的批准人数为 0。向 `main` 提 PR 时，若未产生 `ci-gate`，无需等待该项。若已运行，仍须按 [PR 检查](#pr-检查)核对结果。发版前的完整验证见[发版流程](release-process.md)。
 
 在 PR 来源分支的工作区运行以下只读命令，分别查看两个分支的生效规则与当前 PR 的必需检查。
 

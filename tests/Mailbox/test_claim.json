@@ -21,12 +21,21 @@
         {
             "image": "MailboxUnavailable.png",
             "hits": [
+                "__MailboxNoBatchText",
                 {"node": "__MailboxClaimSource", "box": [
                         1080,
                         652,
                         93,
                         31
                     ]},
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "MailboxNoBatch.png",
+            "hits": [
+                "__MailboxNoBatchText",
+                "__MailboxClaimSource",
                 "__MailboxReturn"
             ]
         },

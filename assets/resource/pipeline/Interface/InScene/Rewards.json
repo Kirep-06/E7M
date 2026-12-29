@@ -82,6 +82,27 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "InBusinessPopupOrLogin": {
+        "recognition": "Or",
+        "any_of": [
+            "InCommonPopup",
+            "InLogin"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBusinessClearAfterNetworkAndDate": {
+        "desc": "只用于同帧 And 前项已排除网络和日切的场景。",
+        "recognition": "Custom",
+        "custom_recognition": "NotMatched",
+        "custom_recognition_param": {
+            "node": "InBusinessPopupOrLogin"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "InBusinessInputClear": {
         "recognition": "Custom",
         "custom_recognition": "NotMatched",

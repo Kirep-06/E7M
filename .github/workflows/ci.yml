@@ -183,7 +183,7 @@ jobs:
       languages: ${{ needs.scope.outputs.languages }}
 
   ci-gate:
-    if: always() && github.event_name == 'pull_request'
+    if: always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/dev'))
     needs: [scope, resource, test, go, lint, windows, android]
     runs-on: ubuntu-latest
     permissions: {}
@@ -191,6 +191,7 @@ jobs:
       - name: Verify selected checks
         env:
           RESULTS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
         shell: python
         run: |
           import json
@@ -204,6 +205,12 @@ jobs:
           selected = json.loads(scope["outputs"]["jobs"])
           if not isinstance(selected, list):
               sys.exit("Invalid CI scope")
+
+          if os.environ["EVENT"] == "push":
+              if set(selected) != {"resource", "test", "go", "lint", "windows", "android"}:
+                  sys.exit("Incomplete dev regression plan")
+              if scope["outputs"]["coverage"] != "all" or json.loads(scope["outputs"]["proofs"]):
+                  sys.exit("Expected all test shards without reuse")
 
           # An empty selection is valid for docs. A missing selected job is not.
           failed = False

@@ -1,6 +1,18 @@
 {
     "imageRoot": ".",
     "steps": {
+        "shopExit": {
+            "image": "Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
         "home": {
             "image": "Scene/Home.png",
             "click": [
@@ -1305,6 +1317,7 @@
             "name": "episode-story-battle-defeat",
             "entry": "EpisodePushStart",
             "steps": [
+                "shopExit",
                 "home",
                 "read",
                 "skip",

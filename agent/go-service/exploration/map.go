@@ -111,14 +111,22 @@ func (f *frame) route(s *journal) evidence {
 	slices.SortFunc(arrows, byPosition)
 	blocked := f.forbidden()
 	slices.SortFunc(blocked, byPosition)
+	p := routeEvidence(arrows, icons, blocked)
+	if p.Kind != "" {
+		*s = journal{Clears: s.Clears, Party: s.Party, Route: p.Kind}
+	}
+	return p
+}
+
+func routeEvidence(arrows []box, icons []node, blocked []box) evidence {
 	n, reachable, ok := routes(arrows, icons, blocked)
 	if !ok {
 		return evidence{}
 	}
-	*s = journal{Clears: s.Clears, Party: s.Party, Route: n.kind}
 	p := evidence{Box: n.bounds, Kind: n.kind, Refs: []box{n.bounds}}
-	for i, icon := range reachable {
-		p.Refs = append(p.Refs, arrows[i], icon.bounds)
+	// 每帧用箭头确认唯一可达图标。箭头本身会浮动，位置复核只跟踪图标和禁行标志。
+	for _, icon := range reachable {
+		p.Refs = append(p.Refs, icon.bounds)
 		p.Signature += icon.kind + "/"
 	}
 	p.Refs = append(p.Refs, blocked...)

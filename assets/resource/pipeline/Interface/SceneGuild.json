@@ -68,7 +68,8 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateWorldBossReached",
             "__ScenePrivateOpenWorldBoss",
-            "__ScenePrivateToGuild"
+            "__ScenePrivateToGuild",
+            "[JumpBack]SceneReturnFromBusiness"
         ]
     },
     "SceneCloseGuildSupportReceiptSource": {
@@ -89,7 +90,7 @@
                 "only_rec": true
             },
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -114,7 +115,7 @@
                 "only_rec": true
             },
             "InDialogCloseReady",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "box_index": 2,
         "pre_delay": 0,

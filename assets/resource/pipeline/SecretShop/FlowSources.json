@@ -3,7 +3,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopShelf",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -13,7 +13,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopTop",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -23,7 +23,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopShelf",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -33,7 +33,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopShelf",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -43,7 +43,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopBottomLayout",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -53,7 +53,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopRefreshDialog",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -132,10 +132,10 @@
         "rate_limit": 0
     },
     "__SecretShopUpdate": {
-        "desc": "同一帧只读一次立即更新，由 SecretShopSameBottom 返回已核对的文字框。",
+        "desc": "仅接在同帧货架底部布局之后，只读一次立即更新，由 SecretShopSameBottom 返回已核对的文字框。",
         "recognition": "And",
         "all_of": [
-            "InBusinessInputClear",
+            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "SecretShopSameBottom"

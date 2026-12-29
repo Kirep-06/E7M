@@ -1,4 +1,32 @@
 {
+    "SceneReturnFromBusiness": {
+        "desc": "只用作目标页、原地恢复和直达入口之后的 JumpBack 候选。确认亮态返回箭头且无遮挡后交公共回厅，返回重认原目标。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "VerifyRound"
+            },
+            "__ScenePrivateAnyExitSource"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "SceneEnterShopOrHome": {
+        "desc": "已在普通商店时交给业务重新定位分类，其他起点沿用严格回厅，不唤醒、不重启。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateShopReached",
+            "SceneAnyEnterHome"
+        ]
+    },
     "SceneEnterMailbox": {
         "desc": "优先确认邮箱已就绪，入口缺失时留在大厅等待",
         "pre_delay": 0,
@@ -65,7 +93,8 @@
             "[JumpBack]SceneSkipTutorial",
             "__ScenePrivateEpisodeReached",
             "SceneRecoverEpisodeTitle",
-            "__ScenePrivateOpenEpisode"
+            "__ScenePrivateOpenEpisode",
+            "[JumpBack]SceneReturnFromBusiness"
         ]
     },
     "SceneSkipTutorial": {
@@ -142,7 +171,7 @@
         "all_of": [
             "InSkippableTutorial",
             "InBusinessInputClear",
-            "InSceneClear"
+            "InSceneClearAfterBusiness"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -154,7 +183,7 @@
         "recognition": "And",
         "all_of": [
             "OpenGameTitle",
-            "InBusinessInputClear"
+            "InBusinessClearAfterNetworkAndDate"
         ],
         "pre_delay": 0,
         "action": "Custom",

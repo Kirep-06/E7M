@@ -1,6 +1,18 @@
 {
     "imageRoot": ".",
     "steps": {
+        "shopExit": {
+            "image": "Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
         "open": {
             "image": "Scene/HomeNavigation.png",
             "click": [
@@ -120,6 +132,19 @@
             ],
             "actions": [
                 "__ShopEnergyBuyMax"
+            ]
+        },
+        "rewardMaxAfterShop": {
+            "image": "ShopEnergy/ConquestReward.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__ShopEnergyConquestReward",
+                "__ScenePrivateAnyExit"
             ]
         },
         "rewardMax": {
@@ -281,6 +306,7 @@
             "name": "energy-recovered-buy",
             "entry": "ShopEnergy",
             "steps": [
+                "shopExit",
                 "open",
                 "store",
                 "free",
@@ -293,7 +319,7 @@
                 "exchange",
                 "max",
                 "buyMax",
-                "rewardMax",
+                "rewardMaxAfterShop",
                 "home"
             ],
             "expectedNodes": [
@@ -325,6 +351,22 @@
                 "__ShopEnergyFree",
                 "__ShopEnergyBuyFriendship",
                 "__ShopEnergyBuyMax"
+            ]
+        },
+        {
+            "name": "energy-resume-store",
+            "entry": "ShopEnergy",
+            "homeVisits": 1,
+            "steps": [
+                "store",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
             ]
         },
         {

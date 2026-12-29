@@ -179,8 +179,6 @@ export const modules = {
     EquipmentEnhance: {
         entry: "EquipmentEnhanceStart",
         date: "__EquipmentDate",
-        network: "__EquipmentNetwork",
-        skip: ["__EquipmentNetwork"],
         jumpBack: ["__EquipmentClosePowderRefund"],
         stages: {
             navigate: {

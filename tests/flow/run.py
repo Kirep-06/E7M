@@ -630,6 +630,13 @@ def worker(suite, config, case):
             require(last_click == config["steps"]["fever"] and offset < step["holdSeconds"] < 60,
                     "invalid forge production time")
             offset = step["holdSeconds"]
+        elif "holdSeconds" in step and suite == "SecretShop" and name in (
+            "shop-countdown-long", "shop-diamond-long", "shop-payment-countdown-long",
+        ):
+            # Reproduce the 20 s timeout after a shelf swipe or inside a Go input action.
+            require(i and ("click" in steps[i - 1] or "swipe" in steps[i - 1])
+                    and step["image"] in ("Countdown.png", "Diamond.png") and step["holdSeconds"] == 24,
+                    "expected a prolonged network overlay after input")
         elif "holdSeconds" in step:
             require(i and "click" in steps[i - 1] and 0 < step["holdSeconds"] < 3, "invalid short delay")
     run(suite, case, steps, images, directory)
