@@ -69,6 +69,8 @@
     "userlog.red": "Found Level 85 Epic equipment. Stopping refreshes.",
     "userlog.refresh": "Refreshes this run: %d",
     "userlog.refreshUnconfirmed": "Unconfirmed refreshes: %d",
+    "userlog.resolution": "Current resolution is %d×%d. Set the device resolution to %d×%d.",
+    "userlog.resolutionTitle": "Task stopped due to unsupported resolution.",
     "userlog.restart": "Game loading timed out. Trying to restart the game.",
     "userlog.score": "Battles: %d · Wins: %d · Losses: %d",
     "userlog.shop": "Entered the Secret Shop",

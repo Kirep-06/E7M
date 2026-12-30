@@ -251,6 +251,18 @@
         "method": 5,
         "threshold": 0.9
     },
+    "__ExploreDefeatOrnamentElite": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            466,
+            138,
+            100,
+            136
+        ],
+        "template": "DimensionalExploration/DefeatOrnamentElite.png",
+        "method": 5,
+        "threshold": 0.9
+    },
     "__ExploreVictory": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -1909,11 +1921,18 @@
             "__ExploreDefeatElite"
         ]
     },
+    "__ExploreDefeatDecoration": {
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreDefeatOrnament",
+            "__ExploreDefeatOrnamentElite"
+        ]
+    },
     "__ExploreDefeated": {
         "recognition": "And",
         "all_of": [
             "__ExploreDefeatCrest",
-            "__ExploreDefeatOrnament"
+            "__ExploreDefeatDecoration"
         ]
     },
     "__ExploreStory": {

@@ -375,6 +375,18 @@
                 "__ExploreDefeat"
             ]
         },
+        "eliteDefeatGlow": {
+            "image": "DimensionalExploration/EliteDefeatGlow.png",
+            "click": [
+                550,
+                52,
+                184,
+                216
+            ],
+            "actions": [
+                "__ExploreDefeat"
+            ]
+        },
         "defeatSummary": {
             "image": "DimensionalExploration/Explore04704.png",
             "click": [
@@ -1044,6 +1056,33 @@
                 "eliteDetail",
                 "battleSetup",
                 "eliteDefeat",
+                "defeatSummary",
+                "again",
+                "contract",
+                "choose",
+                "knight",
+                "login"
+            ],
+            "expectedNodes": [
+                "__ExploreDefeat",
+                "__ExploreScore",
+                "__ExploreAgain",
+                "__ExploreOpenSlot"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-resume-defeat-glow-recruit",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "eliteDefeatGlow",
                 "defeatSummary",
                 "again",
                 "contract",

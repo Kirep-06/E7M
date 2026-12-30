@@ -69,6 +69,8 @@
     "userlog.red": "レベル85のエピック装備を発見したため、更新を停止します",
     "userlog.refresh": "今回の更新回数：%d回",
     "userlog.refreshUnconfirmed": "うち結果未確認：%d回",
+    "userlog.resolution": "現在の解像度は %d×%d です。端末の解像度を %d×%d に変更してください。",
+    "userlog.resolutionTitle": "解像度が合わないためタスクを停止しました。",
     "userlog.restart": "読み込みがタイムアウトしました。ゲームの再起動を試みています",
     "userlog.score": "全%d戦、%d勝%d敗",
     "userlog.shop": "秘密のショップに入りました",

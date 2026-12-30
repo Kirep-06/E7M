@@ -8,7 +8,7 @@
 
 ## 提交改动
 
-1. 日常改动从 `dev` 开始。确认影响已发布正式版且需要紧急发版时，从 `main` 开始。每个 PR 只解决一个问题。
+1. 维护团队按[本地集成与批量 PR](docs/zh_cn/developers/git-workflow.md#本地集成与批量-pr)从 `dev-local` 开始。单独投稿从 `dev` 开始。确认影响已发布正式版且需要紧急发版时，从 `main` 开始。单独投稿的每个 PR 只解决一个问题。
 2. 遵守[编码规范](docs/zh_cn/developers/coding-standards.md)。流程优先使用 Pipeline，复杂识别或算法再用 Custom。改识别时提供操作前后画面、真实 ROI 和可复验的[节点测试](docs/zh_cn/developers/node-testing.md)。
 3. 按[协作规范](docs/zh_cn/developers/git-workflow.md)检查差异、填写标题和验证结果。界面截图可在 PR 附件展示，仓库中只保留必要的模板和脱敏测试素材。原始录屏、个人工作路径、会话记录和实验输出请保存在仓库外。
 4. 说明还没验证的平台或场景。维护者按[发版流程](docs/zh_cn/developers/release-process.md)决定何时发布。

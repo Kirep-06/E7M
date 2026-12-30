@@ -25,6 +25,7 @@ WORKFLOWS = {
     "install": {"windows", "test"},
     "android": {"android", "test"},
     "release": ALL,
+    "nightly": ALL,
     "ci": ALL,
     "codeql": set(),
 }
@@ -105,11 +106,38 @@ def select(paths, *, release=False):
     return sorted(jobs), sorted(languages)
 
 
+def requires_regression(path):
+    return (
+        path.startswith(
+            (
+                ".github/workflows/",
+                ".github/actions/",
+                ".github/scripts/ci_",
+                "tests/scripts/",
+                "agent/go-service/common/",
+                "agent/go-service/pkg/",
+                "agent/go-service/taskersink/",
+                "agent/cpp-algo/source/Common/",
+                "assets/resource/pipeline/Common/",
+                "assets/resource/pipeline/SceneManager/",
+            )
+        )
+        or (path.startswith("tests/flow/") and not path.endswith(".json"))
+        or (Path(path).parent == Path("agent/go-service") and path.endswith(".go"))
+    )
+
+
 def main():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     pr = event.get("pull_request")
     probe = None
-    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+    dispatch = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    nightly = dispatch and event["inputs"].get("full") == "true"
+    if nightly:
+        if os.environ["GITHUB_REF"] != "refs/heads/dev" or event["inputs"].get("compare_pr"):
+            raise SystemExit("Full regression requires dev without a PR comparison")
+        release = False
+    elif dispatch:
         if not os.environ["GITHUB_REF"].startswith("refs/heads/ci/"):
             raise SystemExit("Comparison is restricted to ci/* branches")
         probe = str(int(event["inputs"]["compare_pr"]))
@@ -128,7 +156,9 @@ def main():
         diff = base + ".." + event["after"]
         release = False
 
-    if not pr and event.get("created"):
+    if nightly:
+        names = b""
+    elif not pr and event.get("created"):
         names = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", event["after"]])
     else:
         names = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", "-z", diff])
@@ -152,15 +182,13 @@ def main():
         if result.returncode == 0:
             paths.remove(".gitattributes")
     dev_push = os.environ.get("GITHUB_EVENT_NAME") == "push" and event["ref"] == "refs/heads/dev"
-    jobs, languages = select(paths, release=release)
-    if dev_push:
-        jobs = sorted(ALL)
+    full = nightly or release or (dev_push and any(map(requires_regression, paths)))
+    jobs, languages = select(paths, release=full)
     # Only narrow isolated test data. Production code, images and shared loaders run both suites.
     coverage = "all"
     if (
         paths
-        and not release
-        and not dev_push
+        and not full
         and not probe
         and (pr["base"]["ref"] if pr else event["ref"].removeprefix("refs/heads/")) == "dev"
     ):
@@ -174,29 +202,18 @@ def main():
         ):
             coverage = "flow"
     evidence = {}
-    if not pr and not dev_push and "test" in jobs and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
+    if (dev_push or probe) and not full and "test" in jobs and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
         evidence = ci_evidence.compare(base, probe, paths, coverage)
     proofs = evidence.get("tests", {})
-    # Only daily data/agent changes can promote packages. Keep CI, dependency and host changes on the full path.
-    ordinary = paths and all(
-        p.startswith(
-            (
-                "assets/resource/pipeline/",
-                "assets/resource_adb/pipeline/",
-                "assets/resource/image/",
-                "agent/cpp-algo/source/",
-            )
-        )
-        or (p.startswith("agent/go-service/") and p.endswith(".go"))
-        for p in paths
-    )
-    packages = evidence.get("packages", {}) if probe or ordinary else {}
+    # Only the manual comparison exercises candidate packages. Rebuild distribution artifacts on dev.
+    packages = evidence.get("packages", {}) if probe else {}
     if probe and not proofs:
         raise SystemExit("Comparison requires complete matching PR evidence")
     print("Test coverage:", coverage, "comparable shards:", len(proofs))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for platform in ("windows", "android"):
             print(f"{platform}={packages.get(platform, '')}", file=output)
+        print("full=" + json.dumps(full), file=output)
         print("proofs=" + json.dumps(proofs), file=output)
         print("coverage=" + coverage, file=output)
         print("jobs=" + json.dumps(jobs), file=output)

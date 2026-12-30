@@ -363,9 +363,8 @@ func retryInput(ctx *maa.Context, a *maa.CustomRecognitionArg, name string) (*ma
 		ok = cards.Target > 0 && cards.PriceHeight > 0 && cards.sameCards(state.Stable) && cards.priceBox() == box
 		box = maa.Rect{box[0], box[1] + box[3]/2 - 8, 50, 16}
 	case "__ForgeFever":
-		flame, known := readFrame(ctx, a.Img, "ForgeFlame")
-		full, read := readFrame(ctx, a.Img, "ForgeFull")
-		ok = known && read && flame == "" && full == ""
+		full, known := readFrame(ctx, a.Img, "ForgeFull")
+		ok = known && full == ""
 	case "__ForgeWin", "__ForgeStartBattle":
 		box, ok = buttonLabel(a.Img, box)
 	case "__ForgeLoss":

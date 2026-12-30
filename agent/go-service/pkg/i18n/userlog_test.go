@@ -40,6 +40,15 @@ func TestUserlogTemplates(t *testing.T) {
 				t.Errorf("%s missing key or placeholders: %s", lang, k)
 			}
 		}
+		resolution := T("userlog.resolution", 1600, 900, 1280, 720)
+		title := "🔴 " + T("userlog.resolutionTitle")
+		warning := RenderHTML("userlog.report", map[string]any{"Lines": []map[string]any{
+			{"Text": title, "Style": "failure"}, {"Text": resolution},
+		}})
+		if warning != `<b><span style="color:#e34b4b">`+title+`</span></b><br>`+resolution ||
+			!strings.Contains(resolution, "1600×900") || !strings.Contains(resolution, "1280×720") || strings.ContainsAny(warning, "\r\n%") {
+			t.Errorf("%s invalid resolution warning: %q", lang, resolution)
+		}
 		var lines []map[string]any
 		for _, item := range []string{"book", "medal", "points", "missing"} {
 			icon := ""

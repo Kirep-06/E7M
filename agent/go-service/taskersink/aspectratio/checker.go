@@ -8,6 +8,7 @@ import (
 	"e7m/agent/go-service/pkg/i18n"
 	"e7m/agent/go-service/pkg/maafocus"
 	"e7m/agent/go-service/pkg/pienv"
+	"e7m/agent/go-service/taskersink/userlog"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -69,15 +70,22 @@ func (*AspectRatioChecker) OnTaskerTask(tasker *maa.Tasker, event maa.EventStatu
 	}
 
 	logger.Error().Bool("stop_task", true).Msg("resolution check failed")
-	requirement := i18n.T("tasker.aspect_ratio_warning.requirement_exact", targetWidth, targetHeight)
-	maafocus.PrintLargeContentTrimNewline(i18n.RenderHTML("tasker.aspect_ratio_warning", map[string]any{
-		"ControllerType":    displayController(pienv.ControllerName(), controlType),
-		"CurrentResolution": fmt.Sprintf("%dx%d", width, height),
-		"FollowUpLines":     []string{requirement},
-	}))
+	maafocus.PrintLargeContentTrimNewline(resolutionWarning(pienv.ClientName(), controlType, width, height))
 	if _, err := tasker.PostStop(); err != nil {
 		logger.Error().Err(err).Msg("failed to submit stop request after resolution check failed")
 	}
+}
+
+func resolutionWarning(client, controlType string, width, height int32) string {
+	if client == "MFAAvalonia" {
+		return userlog.MFAError(userlog.Text("resolutionTitle"), userlog.Text("resolution", width, height, targetWidth, targetHeight))
+	}
+	requirement := i18n.T("tasker.aspect_ratio_warning.requirement_exact", targetWidth, targetHeight)
+	return i18n.RenderHTML("tasker.aspect_ratio_warning", map[string]any{
+		"ControllerType":    displayController(pienv.ControllerName(), controlType),
+		"CurrentResolution": fmt.Sprintf("%dx%d", width, height),
+		"FollowUpLines":     []string{requirement},
+	})
 }
 
 func displayController(name, controlType string) string {

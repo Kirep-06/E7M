@@ -69,6 +69,8 @@
     "userlog.red": "发现 85 级红装，停止刷新",
     "userlog.refresh": "本次刷新 %d 次",
     "userlog.refreshUnconfirmed": "其中未确认 %d 次",
+    "userlog.resolution": "当前为 %d×%d，请将设备分辨率设为 %d×%d。",
+    "userlog.resolutionTitle": "分辨率不符合要求，任务已停止。",
     "userlog.restart": "游戏加载超时，正在尝试重新启动",
     "userlog.score": "共 %d 场，%d 胜 %d 负",
     "userlog.shop": "已进入秘密商店",

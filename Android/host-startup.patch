@@ -228,3 +228,131 @@ diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtil
 
      @Test
      fun startResultSuccessfulFollowsAospRange() {
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+@@ -377,6 +377,26 @@
+         }.getOrNull()
+     }
+
++    // 仅认本轮实际出现在虚拟屏上的启动任务，认证页或其他任务在前台时等待。
++    internal data class LaunchTask(val packageName: String, val taskId: Int, val displayId: Int) {
++        fun canRepin(destination: Int, current: Int, id: Int, gameOnTop: Boolean): Boolean =
++            destination == displayId && current == Display.DEFAULT_DISPLAY && id == taskId && gameOnTop
++    }
++
++    internal fun launchTaskOnDisplay(pkg: String, displayId: Int): LaunchTask? = runCatching {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || displayId <= 0) return null
++        val task = findRecentTask(pkg) ?: return null
++        if (task.taskId < 0 || getTaskDisplayId(task) != displayId) return null
++        LaunchTask(pkg, task.taskId, displayId)
++    }.getOrNull()
++
++    internal fun canRepinLaunch(launch: LaunchTask, displayId: Int): Boolean = runCatching {
++        val task = findRecentTask(launch.packageName) ?: return false
++        val top = task.topActivity ?: return false
++        launch.canRepin(displayId, getTaskDisplayId(task), task.taskId,
++            top.packageName == launch.packageName && top == task.baseActivity)
++    }.getOrDefault(false)
++
+     private fun findRecentTask(packageName: String): ActivityManager.RunningTaskInfo? {
+         val am = FakeContext.get().getSystemService(ActivityManager::class.java) ?: return null
+         @Suppress("DEPRECATION")
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java b/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
+--- a/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
+@@ -5,6 +5,7 @@
+ import android.os.SystemClock;
+
+ import com.aliothmoon.maafw.remote.internal.ActivityUtils;
++import com.aliothmoon.maafw.remote.internal.AppWatchdog;
+ import com.aliothmoon.maafw.remote.internal.GameFpsMonitor;
+ import com.aliothmoon.maafw.remote.internal.PrimaryDisplayManager;
+ import com.aliothmoon.maafw.third.FakeContext;
+@@ -55,6 +56,7 @@
+                 Ln.e(TAG + ": " + target + " could not be pinned on display " + displayId);
+             } else {
+                 // 到这里任务一定在屏上了；startApp 里那次在冷启动时常常还找不到任务
++                AppWatchdog.noteLaunch(target, displayId);
+                 ActivityUtils.excludeFromRecents(target, displayId);
+             }
+         }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt
+@@ -53,6 +53,15 @@
+     @Volatile
+     var targetPackage: String? = null
+         private set
++    // 首次巡检前游戏就可能随认证页离屏。只为这个空档保留启动任务。
++    @Volatile
++    private var launchTask: ActivityUtils.LaunchTask? = null
++
++    @JvmStatic
++    fun noteLaunch(pkg: String, displayId: Int) {
++        launchTask = ActivityUtils.launchTaskOnDisplay(pkg, displayId)
++    }
++
+     private var driftFirstSeenMs = 0L
+     private var driftRepinAttempts = 0
+     private var driftNotified = false
+@@ -94,6 +103,7 @@
+     fun stopWatching() {
+         job?.cancel()
+         job = null
++        launchTask = null
+         _state.value = STATE_IDLE
+     }
+
+@@ -103,9 +113,11 @@
+             _state.value = STATE_IDLE
+             return
+         }
+-        val top = (ActivityUtils.probeDisplay(displayId) as? ActivityUtils.DisplayOccupancy.Occupied)?.topPackage
++        val occupancy = ActivityUtils.probeDisplay(displayId)
++        val top = (occupancy as? ActivityUtils.DisplayOccupancy.Occupied)?.topPackage
+         if (top != null) {
+             if (targetPackage == null) Ln.i("AppWatchdog: target acquired: $top")
++            launchTask = null
+             targetPackage = top
+             // 拉回、重启后换了新任务，或起跑那一下任务还没建好，都靠巡检补；同一任务只试一次
+             ActivityUtils.excludeFromRecents(top, displayId)
+@@ -118,7 +130,8 @@
+             return
+         }
+
+-        val pkg = targetPackage
++        val pending = if (targetPackage == null) launchTask else null
++        val pkg = targetPackage ?: pending?.packageName
+         if (pkg == null) {
+             _state.value = STATE_WATCHING
+             return
+@@ -154,6 +167,9 @@
+         }
+         if (now - driftFirstSeenMs < REPIN_GRACE_MS) return
+
++        if (pending != null && (pending !== launchTask || occupancy != ActivityUtils.DisplayOccupancy.Empty ||
++                !ActivityUtils.canRepinLaunch(pending, displayId))) return
++
+         Ln.w("AppWatchdog: $pkg drifted, repin attempt ${driftRepinAttempts + 1}/$MAX_REPIN_ATTEMPTS")
+         val ok = runCatching { ActivityUtils.repinAppToDisplay(pkg, displayId) }.getOrDefault(false)
+         val back = ok && runCatching { ActivityUtils.isAppOnDisplay(pkg, displayId) }.getOrDefault(true)
+diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+@@ -37,4 +37,15 @@
+         assertTrue(ActivityUtils.isAmStartOutputFailure("", "java.lang.SecurityException: Permission Denial"))
+         assertTrue(ActivityUtils.isAmStartOutputFailure("Warning: Activity not started, unable to resolve Intent", ""))
+     }
++
++    @Test
++    fun repinOnlyOriginalGameTaskAfterAuthentication() {
++        val launch = ActivityUtils.LaunchTask("game", 71, 7)
++        assertTrue(launch.canRepin(7, 0, 71, true))
++        assertFalse(launch.canRepin(7, 0, 71, false))
++        assertFalse(launch.canRepin(7, 7, 71, true))
++        assertFalse(launch.canRepin(7, -1, 71, true))
++        assertFalse(launch.canRepin(7, 0, 72, true))
++        assertFalse(launch.canRepin(8, 0, 71, true))
++    }
+ }

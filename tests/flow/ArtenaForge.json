@@ -33,7 +33,7 @@
             "holdSeconds": 11
         },
         "openSkills": {
-            "image": "Forge/SkillsAfterNetwork.png",
+            "image": "Forge/SaleEarly.png",
             "click": [
                 46,
                 439,
@@ -105,6 +105,87 @@
             "hold": 2,
             "actions": [
                 "__ForgeSold"
+            ]
+        },
+        "fever99Video72": {
+            "image": "Forge/Fever99Video72.png",
+            "hold": 8
+        },
+        "stockVideo72": {
+            "image": "Forge/FeverStockVideo72.png",
+            "click": [
+                810,
+                610,
+                39,
+                32
+            ],
+            "actions": [
+                "__ForgeOpenBox"
+            ]
+        },
+        "boxVideo72": {
+            "image": "Forge/FeverBoxVideo72.png",
+            "click": [
+                586,
+                602,
+                108,
+                39
+            ],
+            "actions": [
+                "__ForgeSell"
+            ]
+        },
+        "soldVideo72": {
+            "image": "Forge/FeverSoldVideo72.png",
+            "hold": 3,
+            "actions": [
+                "__ForgeSold"
+            ]
+        },
+        "feverBeforeSkills": {
+            "image": "Forge/SkillsAfterNetwork.png",
+            "click": [
+                998,
+                653,
+                65,
+                25
+            ],
+            "actions": [
+                "__ForgeFever"
+            ]
+        },
+        "feverChargedVideo72": {
+            "image": "Forge/FeverReadyVideo72.png",
+            "click": [
+                998,
+                653,
+                65,
+                25
+            ],
+            "actions": [
+                "__ForgeFever"
+            ]
+        },
+        "retryChargedVideo72": {
+            "retry": "feverChargedVideo72"
+        },
+        "feverReadyVideo72": {
+            "image": "Forge/FeverEnabledVideo72.png",
+            "click": [
+                998,
+                653,
+                65,
+                25
+            ],
+            "actions": [
+                "__ForgeFever"
+            ]
+        },
+        "feverActiveVideo72": {
+            "image": "Forge/FeverActiveVideo72.png",
+            "stopAfter": 4,
+            "actions": [
+                "__ForgeFeverStarted"
             ]
         },
         "fever": {
@@ -293,7 +374,7 @@
             "minDelay": 6
         },
         "skillsFirst": {
-            "image": "Forge/SkillsAfterNetwork.png",
+            "image": "Forge/SaleEarly.png",
             "click": [
                 46,
                 439,
@@ -604,6 +685,74 @@
                 "ArtenaForge": {
                     "count": 999,
                     "minutes": 3
+                }
+            }
+        },
+        {
+            "name": "forge-fever-before-skills",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "feverBeforeSkills",
+                "early",
+                "started"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ForgeFever",
+                "__ForgeFeverStarted"
+            ],
+            "options": {
+                "ForgeThreshold": 0
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 0
+                }
+            }
+        },
+        {
+            "name": "forge-fever-charged-retry-video72",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "fever99Video72",
+                "feverChargedVideo72",
+                "retryChargedVideo72",
+                "feverActiveVideo72"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ForgeFever",
+                "__ForgeFeverStarted"
+            ]
+        },
+        {
+            "name": "forge-fever-video72",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "fever99Video72",
+                "stockVideo72",
+                "boxVideo72",
+                "soldVideo72",
+                "feverReadyVideo72",
+                "feverActiveVideo72"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ForgeOpenBox",
+                "__ForgeSell",
+                "__ForgeSold",
+                "__ForgeFever",
+                "__ForgeFeverStarted"
+            ],
+            "options": {
+                "ForgeThreshold": 1,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 1,
+                    "minutes": 1
                 }
             }
         },

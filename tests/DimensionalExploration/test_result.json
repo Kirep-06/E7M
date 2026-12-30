@@ -42,6 +42,40 @@
                         112
                     ]
                 },
+                "__ExploreDefeatOrnamentElite",
+                "__ExploreDefeated",
+                {
+                    "node": "__ExploreDefeat",
+                    "box": [
+                        550,
+                        52,
+                        184,
+                        216
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "EliteDefeatGlow.png",
+            "hits": [
+                {
+                    "node": "__ExploreDefeatElite",
+                    "box": [
+                        550,
+                        52,
+                        184,
+                        216
+                    ]
+                },
+                {
+                    "node": "__ExploreDefeatOrnamentElite",
+                    "box": [
+                        478,
+                        150,
+                        76,
+                        112
+                    ]
+                },
                 "__ExploreDefeated",
                 {
                     "node": "__ExploreDefeat",

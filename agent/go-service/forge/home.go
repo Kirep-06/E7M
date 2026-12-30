@@ -30,7 +30,6 @@ type memory struct {
 	Quest                         string
 	NewSeen, Gate, Verified, Lost bool
 	Arrow                         bool
-	FeverDim, AfterSale           bool
 	Stable, Changed               page
 	UpgradeInterrupts             [3]uint64
 }
@@ -64,8 +63,7 @@ func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 	// 战败后须等技能升级才能再挑战。日切只清空画面缓存，不解除这一限制。
 	progress := memory{Count: s.Count, Minutes: s.Minutes, Started: s.Started, Lost: s.Lost, Last: -1}
 	if err := ctx.OverridePipeline(map[string]any{
-		"ArtenaForge":  map[string]any{"attach": progress},
-		"__ForgeFever": map[string]any{"enabled": true},
+		"ArtenaForge": map[string]any{"attach": progress},
 	}); err != nil {
 		log.Error().Err(err).Msg("重置铁匠铺画面记录失败")
 		return false
@@ -117,10 +115,6 @@ func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 func (s memory) save(ctx *maa.Context, a *maa.CustomRecognitionArg, before memory) bool {
 	if s != before {
 		overrides := map[string]any{"ArtenaForge": map[string]any{"attach": s}}
-		// FEVER 只在出售时增加。跳过已确认未满的识别，不给每张截图增加一次 Go 调用。
-		if s.FeverDim != before.FeverDim {
-			overrides["__ForgeFever"] = map[string]any{"enabled": !s.FeverDim}
-		}
 		if err := ctx.OverridePipeline(overrides); err != nil {
 			log.Error().Err(err).Msg("记录铁匠铺画面失败")
 			return false
@@ -186,7 +180,7 @@ func (s *memory) check(a *maa.CustomRecognitionArg, text func(string) string) (m
 	case "ForgeFeverInterval":
 		// 有效命中后框架的 rate_limit 不负责限频。只在当前截图仍可启动时接受下一击。
 		now := time.Now().UnixMilli()
-		if now-s.FeverAt < 1000 || text("ForgeFlame") != "" || text("ForgeFull") != "" {
+		if now-s.FeverAt < 1000 || text("ForgeFull") != "" {
 			return b, false
 		}
 		s.FeverAt = now
@@ -200,7 +194,7 @@ func (s *memory) check(a *maa.CustomRecognitionArg, text func(string) string) (m
 	case "ForgeSaleReady", "ForgeSameHints", "ForgeSamePanel":
 		return b, s.retryCheck(a.CustomRecognitionName, img, text)
 	case "ForgeProgress":
-		return b, s.progress(img, text)
+		return b, s.progress(img)
 	case "ForgeClaimable", "ForgeClaimed":
 		return s.questCheck(a.CustomRecognitionName, b, text)
 	case "ForgeFreshHints", "ForgeCanChallenge", "ForgeLost":
@@ -270,11 +264,11 @@ func (s *memory) sold(stock string) bool {
 	s.SaleStock, s.SaleCapacity = 0, 0
 	s.SaleReady = false
 	s.Verified, s.Gate, s.Capacity = false, false, 0
-	s.FeverDim, s.AfterSale, s.Last = false, true, -1
+	s.Last = -1
 	return true
 }
 
-func (s *memory) progress(img image.Image, text func(string) string) bool {
+func (s *memory) progress(img image.Image) bool {
 	// 右下角短暂飘字会让一次 OCR 高于后续真值。中间装备剩余数值变化也能证明仍在生产。
 	if s.Capacity == 0 {
 		return false
@@ -282,14 +276,6 @@ func (s *memory) progress(img image.Image, text func(string) string) bool {
 	work := ink(img, 559, 552, 164, 25, 155)
 	if s.Stock == s.Last && s.WorkMask == work {
 		return false
-	}
-	// 实测售后首帧仍为 73%，随后才到 100%。等售后新库存增长再采信暗字。
-	// 满值等耐力、画面不明或开启未确认期间持续用新帧判断。
-	if s.AfterSale && s.Last >= 0 && s.Stock > s.Last {
-		s.AfterSale = false
-	}
-	if !s.AfterSale && !s.FeverDim && s.Stock != s.Last && text("ForgeFeverDim") != "" {
-		s.FeverDim = true
 	}
 	s.Last, s.WorkMask = s.Stock, work
 	return true

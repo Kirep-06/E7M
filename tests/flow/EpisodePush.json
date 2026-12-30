@@ -726,9 +726,9 @@
             "image": "EpisodePush/SideStoryNotice.png",
             "click": [
                 590,
-                538,
+                537,
                 100,
-                35
+                36
             ],
             "actions": [
                 "SceneCloseClickNotice"
