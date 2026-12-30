@@ -19,6 +19,7 @@ from pathlib import Path
 import daily
 import numpy as np
 import performance
+import shop_date
 from controller import ScreenController
 from maa.agent_client import AgentClient
 from maa.context import ContextEventSink
@@ -116,6 +117,12 @@ class Events(ContextEventSink):
             self.failures.append(detail.name)
         if noti_type == NotificationType.Succeeded:
             self.nodes.append(detail.name)
+            if self.suite == "SecretShop" and detail.name:
+                # Switch on the next capture, without guessing how many frames OCR needs.
+                with self.device.lock:
+                    step = self.device.steps[self.device.index]
+                    if step.get("afterNode") == detail.name and self.device.reads:
+                        step["hold"] = self.device.reads
 
     def screen(self):
         with self.device.lock:
@@ -391,7 +398,7 @@ def run(suite, case, steps, images, directory):
         # The shortest enabled forge timer takes a full minute after reaching the forge.
         deadline = time.monotonic() + {
             "forge-timed-sale": 85, "forge-finish-skills-retry": 85, "shop-refresh-31": 1200, "episode-repair-exhausted": 90,
-        }.get(case["name"], 60)
+        }.get(case["name"], 120 if case["name"].startswith("shop-date-") else 60)
         stopped = False
         while not job.done:
             if device.error or time.monotonic() >= deadline:
@@ -458,7 +465,7 @@ def run(suite, case, steps, images, directory):
             require(job.failed and failure in events.failures, f"expected failure at {failure}")
         else:
             require(job.succeeded and not stopped, "task failed")
-            if suite in ("SecretShop", "Arena", "Mailbox"):
+            if suite in ("SecretShop", "Arena", "Mailbox") and not case.get("redStop"):
                 require("__ScenePrivateAnyEnterHomeSuccess" in events.nodes, "no return to home")
         if "homeVisits" in case:
             require(events.nodes.count("__ScenePrivateAnyEnterHomeSuccess") == case["homeVisits"], "wrong home visits")
@@ -479,7 +486,10 @@ def run(suite, case, steps, images, directory):
             check_arena(events, steps, result, case)
             return
         if result == "success":
-            require("__SecretShopFinish" in events.nodes, "missing shop finish")
+            finish = case.get("redStop", "__SecretShopFinish")
+            require(finish in events.nodes, f"missing {finish}")
+        if case["name"] == "shop-date-red-marked":
+            require(events.nodes.count("__SecretShopMarkRed") == 2, "red gear not marked again")
         openings = {
             "offer": "__SecretShopBookBuy", "refresh": "__SecretShopOpenRefresh",
             "pointsOffer": "__SecretShopPointsBuy", "medalOffer": "__SecretShopMedalBuy",
@@ -488,7 +498,7 @@ def run(suite, case, steps, images, directory):
         expected = [(i, openings[key]) for i, key in enumerate(case["steps"]) if key in openings]
         actual = [(i, name) for i, name in events.actions if name in openings.values()]
         require(actual == expected, f"shop openings by frame: {actual} != {expected}")
-        require(events.nodes.count("__SecretShopRefresh") == case["steps"].count("refresh"), "wrong reservation count")
+        require(events.nodes.count("__SecretShopRefresh") == refreshes, "wrong reservation count")
         submits = {
             "pay": "__SecretShopBookPay", "confirm": "__SecretShopConfirmRefresh",
             "medalPay": "__SecretShopMedalPay", "pointsPay": "__SecretShopPointsPay",
@@ -499,9 +509,9 @@ def run(suite, case, steps, images, directory):
         require(actions == expected, f"shop actions by frame: {actions} != {expected}")
         completed = [name for _, name in expected]
         interrupted = case.get("failureNode") or case.get("stopDuring")
-        reservations = case["steps"].count("refresh")
-        require(reservations == refreshes, "unexpected number of refresh openings")
-        expected_confirms = reservations - int(interrupted == "__SecretShopOpenRefresh")
+        openings_count = case["steps"].count("refresh")
+        require(openings_count == refreshes + int(case.get("interruptedOpen", False)), "unexpected number of refresh openings")
+        expected_confirms = refreshes - int(interrupted == "__SecretShopOpenRefresh")
         require(completed.count(submits["confirm"]) == expected_confirms, "wrong refresh attempts")
         if case.get("stopDuring") in watched:
             require(result == "stop" and completed.pop() == case["stopDuring"], "wrong interrupted action")
@@ -527,7 +537,13 @@ def run(suite, case, steps, images, directory):
         goods = {"Book": "圣约书签 ×5", "Medal": "神秘奖牌 ×50", "Points": "友情点数 ×50"}
         message = "已购买" + goods[case.get("item", "Book")]
         require(events.gains == [message] * case["purchases"], "incorrect purchase notification")
-        require(events.nodes.count("__SecretShopFresh") == completed.count(submits["confirm"]), "wrong refresh results")
+        fresh = completed.count(submits["confirm"]) - int(case.get("interruptedConfirm", False))
+        require(events.nodes.count("__SecretShopFresh") == fresh, "wrong refresh results")
+        if "dateChange" in case["steps"] and refreshes:
+            totals = [msg for _, msg in events.messages if msg.startswith("本次提交刷新")]
+            require(totals == [f"本次提交刷新 {refreshes}/{refreshes} 次（100%）"], f"wrong total: {totals}")
+            missing = [msg for _, msg in events.messages if msg.startswith("其中未确认")]
+            require(missing == (["其中未确认 1 次"] if fresh < refreshes else []), f"wrong unconfirmed: {missing}")
         slides = ("__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide")
         frames = [i for i, step in enumerate(steps) if "swipe" in step and case["steps"][i] not in ("align", "retryAlign")]
         require([i for i, name in events.actions if name == "__SecretShopAlign"] ==
@@ -535,10 +551,10 @@ def run(suite, case, steps, images, directory):
         attempt = 0
         for i, name in events.actions:
             require(name not in ("__SecretShopReenter", "__SecretShopRestart"), f"unexpected recovery: {name}")
-            if name == "__SecretShopFresh":
+            if name in ("__SecretShopFresh", "__SecretShopTopReady"):
                 attempt = 0
             elif name in slides:
-                require(attempt < len(slides), "fourth slide on the same shelf")
+                require(attempt < len(slides), "fourth slide in the same scan")
                 require(frames and (i, name) == (frames[0], slides[attempt]), f"unexpected slide: {i} {name}")
                 frames.pop(0)
                 attempt += 1
@@ -586,7 +602,7 @@ def worker(suite, config, case):
                 require(step["actions"] == original["actions"], f"different retry action: {key}")
                 retry["actions"] = original["actions"]
             step = retry
-        steps.append(step)
+        steps.append(dict(step) if "afterNode" in step else step)
     if suite == "CloseGame":
         require(
             case["entry"] == "CloseGame"
@@ -638,6 +654,10 @@ def worker(suite, config, case):
         if "holdSeconds" in step and name in ("forge-timed-sale", "forge-finish-skills-retry"):
             require(last_click == config["steps"]["fever"] and offset < step["holdSeconds"] < 60,
                     "invalid forge production time")
+            offset = step["holdSeconds"]
+        elif "holdSeconds" in step and suite == "SecretShop" and case["steps"][i] in ("slowDateBlack", "slowDateEarly"):
+            require(last_click == config["steps"]["dateChange"] and offset < step["holdSeconds"] <= 21,
+                    "invalid date rollover timing")
             offset = step["holdSeconds"]
         elif "holdSeconds" in step and suite == "SecretShop" and name in (
             "shop-countdown-long", "shop-diamond-long", "shop-payment-countdown-long",
@@ -707,6 +727,7 @@ def balanced_shards(queue, total):
 
 def main():
     shop = read(Path(__file__).with_name("SecretShop.json"))
+    shop_date.add_cases(shop)
     arena = read(Path(__file__).with_name("Arena.json"))
     checks = {
         "duplicate": ("SecretShop", shop, {"name": "duplicate", "steps": ["pay", "wait", "sold"],
@@ -776,7 +797,7 @@ def main():
     for name in queue:
         try:
             command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--worker", name]
-            timeout = 1250 if name == "shop-refresh-31" else 100
+            timeout = 1250 if name == "shop-refresh-31" else 160 if name.startswith("shop-date-") else 100
             result = subprocess.run(command, timeout=timeout)
             if not result.returncode:
                 print("PASS", name, flush=True)

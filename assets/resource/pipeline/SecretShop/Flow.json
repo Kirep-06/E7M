@@ -118,6 +118,16 @@
             }
         ],
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "__SecretShopSlide",
+                "__SecretShopRetrySlide",
+                "__SecretShopLastSlide"
+            ],
+            "strict": true
+        },
         "anchor": {
             "SecretShopReturnToRed": "__SecretShopStopRed",
             "SecretShopOffer": ""

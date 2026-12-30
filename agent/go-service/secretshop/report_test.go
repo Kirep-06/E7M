@@ -80,12 +80,14 @@ func TestRefreshReceipt(t *testing.T) {
 	}
 	r.price = refresh.price
 	action(&r, "__SecretShopOpenRefresh")
-	action(&r, "__SecretShopConfirmRefresh")
+	if len(action(&r, "__SecretShopConfirmRefresh")) != 1 || r.Action("__SecretShopConfirmRefresh", false) != nil || r.submitted != 1 {
+		t.Fatal("submission must advance progress exactly once")
+	}
 	if r.sky.balance.known || r.refreshed != 0 || r.sky.spent != 0 {
 		t.Fatal("unconfirmed refresh")
 	}
 	r.freshSky = amount{7, true}
-	if len(action(&r, "__SecretShopFresh")) != 1 || action(&r, "__SecretShopFresh") != nil ||
+	if action(&r, "__SecretShopFresh") != nil || action(&r, "__SecretShopFresh") != nil ||
 		r.refreshed != 1 || r.sky.spent != 3 || r.sky.balance != (amount{7, true}) {
 		t.Fatalf("bad refresh receipt: %+v", r)
 	}
@@ -99,7 +101,7 @@ func TestRefreshReceipt(t *testing.T) {
 	action(&r, "__SecretShopOpenRefresh")
 	action(&r, "__SecretShopConfirmRefresh")
 	action(&r, "__SecretShopFresh")
-	if r.refreshed != 2 || r.sky.spent != 3 || r.sky.balance.known {
+	if r.submitted != 4 || r.refreshed != 2 || r.sky.spent != 3 || r.sky.balance.known {
 		t.Fatal("stale price, duplicate refresh or old balance")
 	}
 }
@@ -177,7 +179,7 @@ func TestBalances(t *testing.T) {
 }
 
 func TestShopExits(t *testing.T) {
-	r := report{limit: 13, refreshed: 2}
+	r := report{limit: 13, submitted: 2, refreshed: 2}
 	for _, name := range []string{"__SecretShopPurchased", "__SecretShopMarkRed", "__SecretShopBookPay", "__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide", "__SecretShopFresh"} {
 		if r.Finish(name, true) != nil || r.Finish(name, false) != nil {
 			t.Errorf("premature exit %s", name)
@@ -197,7 +199,7 @@ func TestShopExits(t *testing.T) {
 
 func TestUnconfirmedExit(t *testing.T) {
 	for _, name := range []string{"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate", "FailedNode"} {
-		r := report{limit: 5, refreshed: 1}
+		r := report{limit: 5, submitted: 1, refreshed: 1}
 		action(&r, products[0].buy)
 		r.price = products[0].price
 		action(&r, products[0].pay)
@@ -215,7 +217,8 @@ func TestUnconfirmedExit(t *testing.T) {
 			t.Fatalf("%s reported success", name)
 		}
 		msg := r.Finish(name, false)
-		if len(msg) != 5 || msg[0].Style != "failure" || msg[3].Icon != "book" ||
+		if len(msg) != 6 || msg[0].Style != "failure" || msg[2].Style != "warn" || msg[4].Icon != "book" ||
+			r.submitted != 2 ||
 			r.pending != "" || r.price != 0 || r.freshSky.known || r.gold.spent != products[0].price {
 			t.Fatalf("%s lost confirmed totals or retained a pending request: %+v", name, msg)
 		}

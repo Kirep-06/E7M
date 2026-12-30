@@ -22,14 +22,14 @@ var products = [...]struct {
 }
 
 type report struct {
-	entered          bool
-	limit, refreshed uint64
-	milestone        userlog.Milestone
-	pending          string
-	items            [len(products)]uint64
-	price            uint64
-	gold, sky        currency
-	freshSky         amount
+	entered                     bool
+	limit, submitted, refreshed uint64
+	milestone                   userlog.Milestone
+	pending                     string
+	items                       [len(products)]uint64
+	price                       uint64
+	gold, sky                   currency
+	freshSky                    amount
 }
 
 var _ userlog.Reporter = (*report)(nil)
@@ -100,7 +100,12 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 		r.pending = name
 	case "__SecretShopConfirmRefresh":
 		if r.pending == "__SecretShopOpenRefresh" {
+			// 一次外层确认只占一次额度。日切可能中断新货架回执，支出仍在 Fresh 记账。
 			r.pending = name
+			r.submitted++
+			if r.limit > 0 && r.milestone.Reached(r.submitted, r.limit) {
+				return userlog.Message{{Style: "progress", Text: userlog.Text("progress", r.submitted, r.limit, r.submitted*100/r.limit)}}
+			}
 		}
 	case "__SecretShopFresh":
 		if r.pending == "__SecretShopConfirmRefresh" {
@@ -110,9 +115,6 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 			r.sky.observe(r.freshSky)
 			r.freshSky = amount{}
 			r.price = 0
-			if r.limit > 0 && r.milestone.Reached(r.refreshed, r.limit) {
-				return userlog.Message{{Style: "progress", Text: userlog.Text("progress", r.refreshed, r.limit, r.refreshed*100/r.limit)}}
-			}
 		}
 	case "__SecretShopPurchased":
 		// 仅在 SecretShopOffer 锚定行售罄且货架可见时记账。
@@ -143,14 +145,14 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 	return nil
 }
 
-// Finish reports confirmed totals only. A failed swipe can still reach BottomReady.
+// Finish reports submitted refreshes separately from confirmed spending.
 func (r *report) Finish(name string, success bool) userlog.Message {
 	var title userlog.Line
 	if success {
 		switch name {
 		case "__SecretShopFinish":
 			key := "done"
-			if r.refreshed < r.limit {
+			if r.submitted < r.limit {
 				key = "end"
 			}
 			title = userlog.Title("SecretShop", key, true)
@@ -177,11 +179,14 @@ func (r *report) Finish(name string, success bool) userlog.Message {
 func (r *report) Partial() userlog.Message { return r.totals(false) }
 
 func (r *report) totals(display bool) userlog.Message {
-	progress := userlog.Line{Text: userlog.Text("refresh", r.refreshed)}
+	progress := userlog.Line{Text: userlog.Text("refresh", r.submitted)}
 	if r.limit > 0 {
-		progress = userlog.Line{Style: "progress", Text: userlog.Text("total", r.refreshed, r.limit, r.refreshed*100/r.limit)}
+		progress = userlog.Line{Style: "progress", Text: userlog.Text("total", r.submitted, r.limit, r.submitted*100/r.limit)}
 	}
 	msg := userlog.Message{progress}
+	if r.submitted > r.refreshed {
+		msg = append(msg, userlog.Line{Style: "warn", Text: userlog.Text("refreshUnconfirmed", r.submitted-r.refreshed)})
+	}
 	if r.items != [len(products)]uint64{} {
 		msg = append(msg, userlog.Line{Bold: true, Text: userlog.Text("items")})
 		for i, n := range r.items {

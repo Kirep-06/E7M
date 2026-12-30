@@ -2019,11 +2019,14 @@ test("秘密商店同批翻底最多三滑，未证到底停止，日切回店�
     assert.deepEqual(stage.nodes, [...slides, ...checks]);
     assert.equal(stage.date, "__SecretShopUnconfirmedDate");
     const bottom = [...businessWait(stage.date), "__SecretShopBottomReady"];
-    assert.equal(flow.__SecretShopBottomReady.custom_action, "ClearHitCount");
-    assert.deepEqual(flow.__SecretShopBottomReady.custom_action_param, {nodes: slides, strict: true});
+    const reset = ["__SecretShopTopReady", "__SecretShopBottomReady"];
+    for (const name of reset) {
+        assert.equal(flow[name].custom_action, "ClearHitCount");
+        assert.deepEqual(flow[name].custom_action_param, {nodes: slides, strict: true});
+    }
     for (const [name, node] of Object.entries(flow)) {
         if (node.custom_action === "ClearHitCount" && node.custom_action_param.nodes.some(n => slides.includes(n))) {
-            assert.equal(name, "__SecretShopBottomReady");
+            assert.ok(reset.includes(name), name);
         }
     }
     assert.deepEqual(flow.__SecretShopBottomReady.all_of, [
@@ -2669,7 +2672,8 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         const name = "__ScenePrivate" + suffix;
         const receipts = after.map(page => /^In(ArenaList|Mailbox|SecretShop|Forge|Guild|Episode|Sanctuary|Forest|Summon)$/.test(page)
             ? "__ScenePrivate" + page.slice(2) + "Reached" : page);
-        checkRepeat(scenes[name], name, waits, name, 0, receipts, peer);
+        const resume = suffix === "OpenSecretShop" ? "__ScenePrivateDateToSecretShop" : undefined;
+        checkRepeat(scenes[name], name, waits, name, 0, receipts, peer, resume);
     }
     assert.deepEqual(scenes.__ScenePrivateOpenForgeSource.all_of, ["__ScenePrivateForgeAnvil", "InHome", "InSceneClear"]);
     assert.deepEqual(scenes.__ScenePrivateEnterNormal.next, scenes.__ScenePrivateArenaListWait.next);

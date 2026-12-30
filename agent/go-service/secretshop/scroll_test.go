@@ -33,7 +33,7 @@ type slideHits map[string]uint64
 
 func (h slideHits) GetHitCount(name string) (uint64, error) { return h[name], nil }
 
-func TestSlideLimitAcrossDateChange(t *testing.T) {
+func TestDateNoticeAloneDoesNotResetSlideLimit(t *testing.T) {
 	h := slideHits{}
 	for _, name := range []string{"__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopSlide"} {
 		if !canSlide(h) {
