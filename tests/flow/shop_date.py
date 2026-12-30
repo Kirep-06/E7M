@@ -37,31 +37,31 @@ def add_cases(shop):
     add("slide-last", ["sold"] * 3, slide)
     add("reserved", ["sold", after("refresh", "__SecretShopRefresh")], scan)
     for name, extra in (("open", []), ("open-retry", ["retryOpenRefresh"]), ("open-network", ["network"])):
-        add("refresh-" + name, ["sold", "refresh"] + extra, slide, interruptedOpen=True)
+        add("refresh-" + name, ["sold", "refresh", *extra], slide, interruptedOpen=True)
     refreshed = ["sold", "refresh", "confirm"]
     for name, extra in (("confirm", []), ("confirm-retry", ["retryConfirm"]), ("confirm-network", ["network"])):
         add("refresh-" + name, refreshed + extra, slide, limit=2, interruptedConfirm=True)
     add("refresh-dialog", ["sold", "refresh", after("confirm", "__SecretShopOpenRefresh")],
         slide, interruptedOpen=True)
     add("last-confirm", refreshed, slide, ["openShop", "sold", "back", "home"], interruptedConfirm=True)
-    add("fresh", refreshed + [after("sold", "__SecretShopFresh")], scan, limit=2)
+    add("fresh", [*refreshed, after("sold", "__SecretShopFresh")], scan, limit=2)
     add("exit", ["sold", "back"], "SceneRecoverDateChange", ["home"], limit=0)
 
     for item in ("Book", "Medal", "Points"):
         prefix = "" if item == "Book" else item.lower()
         top = [] if not prefix else [prefix + "Top"]
         offer, pay, sold = (prefix + x.title() if prefix else x for x in ("offer", "pay", "sold"))
-        ready = top + [offer]
+        ready = [*top, offer]
         bought = [sold, "back", "home"] if not prefix else [sold, "home"]
-        available = ["openShop"] + ready + [pay] + bought
-        gone = ["openShop"] + top + bought
+        available = ["openShop", *ready, pay, *bought]
+        gone = ["openShop", *top, *bought]
         key = item.lower()
         add(key + "-open", ready, purchase, available, item=item, purchases=1, limit=0)
-        add(key + "-dialog", ready + [after(pay, "__SecretShop" + item + "Buy")], purchase,
+        add(key + "-dialog", [*ready, after(pay, "__SecretShop" + item + "Buy")], purchase,
             available, item=item, purchases=1, limit=0)
-        add(key + "-pay-sold", ready + [pay], purchase, gone, item=item, limit=0)
-        add(key + "-pay-available", ready + [pay], purchase, available, item=item, purchases=1, limit=0)
-        add(key + "-receipt", ready + [pay, after(sold, "__SecretShopPurchased")], scan,
+        add(key + "-pay-sold", [*ready, pay], purchase, gone, item=item, limit=0)
+        add(key + "-pay-available", [*ready, pay], purchase, available, item=item, purchases=1, limit=0)
+        add(key + "-receipt", [*ready, pay, after(sold, "__SecretShopPurchased")], scan,
             gone, item=item, purchases=1, limit=0)
     for name, before in (("open-network", ["offer", "network"]), ("open-retry", ["offer", "retryOpenBook"]),
                          ("pay-network", ["offer", "pay", "network"]), ("pay-retry", ["offer", "pay", "retryPay"])):
