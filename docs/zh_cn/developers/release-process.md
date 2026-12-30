@@ -40,7 +40,7 @@ git push origin refs/tags/v2.0.0
 
 公开仓库 `Kirep-06/E7M` 沿用 RID `E7M`。首次正式版为 `v2.0.0`。保持旧 Tag、Release 和附件可用。不要将 V2 退回旧版版本段。Tag 同时决定 GitHub 版本、客户端版本和 Android 升级顺序。
 
-- Alpha 只发 GitHub 内测包，不上传 Mirror 酱，也不同步日志。Android 宿主只支持 stable 和 beta，内测用户手动安装 Alpha。Beta、RC 上传到 beta，正式版和补丁版上传到 stable。
+- Alpha 默认只发 GitHub。仅 `v2.0.0-alpha.1` 允许从 `dev` 手动补发到 Mirror 酱 `beta`，使用已发布的双端附件，两个平台都返回该版本和 `beta` 渠道后再同步日志。禁止为补发重建已发布的 Tag 或重复创建 Release。Beta、RC 上传到 beta，正式版和补丁版上传到 stable。
 - [版本预检](../../../.github/scripts/mirrorchyan.py)核对渠道内可见的既有 Tag。较高的开发预发布不阻塞正式版补丁。公开分发前再查 Windows 和 Android 的 Mirror 酱最新版本。目标版本必须更高，查询异常时停止。用户已安装较高测试版时，请等待更高版本，勿强行降级。
 - 仓库 Secret 为 `MirrorChyanUploadToken`、`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。Android 工作流的 Release 构建只出未签名 APK。发布时缺少签名或证书不符会阻止创建 Release。
 - [统一分发工作流](../../../.github/workflows/mirrorchyan_release.yml)按完整 Tag 校验 Release、预发布标记、双端安装包和两份宿主源码。自动模式仅补缺失平台。两端各自检查后独立上传，一个失败仍允许另一端完成。两端的公开版本都等于目标版本后才同步更新日志。
