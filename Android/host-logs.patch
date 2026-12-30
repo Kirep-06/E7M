@@ -118,3 +118,50 @@ diff --git a/app/src/test/java/com/aliothmoon/maafw/log/LogExportServiceTest.kt 
      /** v6 起轮转备份压成了 .log.gz，里面的明文一样要打码 */
      @Test
      fun `gzipped backups are unpacked to mask passwords`() = runTest {
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 96c7b41..c94aa89 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -440,3 +440,3 @@
+     <string name="schedule_edit_collapse">收起应用</string>
+-    <string name="schedule_edit_collapse_tip">任务跑完或到达时长上限后断开特权进程并关闭界面，排在关闭目标应用、自动熄屏之后。后台模式下目标应用随虚拟屏一并关闭。应用进程保留，下次定时照常触发。手动停止、还有定时在排队时不收起</string>
++    <string name="schedule_edit_collapse_tip">任务跑完或到达时长上限后断开自动化服务并关闭界面，排在关闭目标应用、自动熄屏之后。后台模式下目标应用随虚拟屏一并关闭。应用进程保留，下次定时照常触发。手动停止、还有定时在排队时不收起</string>
+     <string name="schedule_edit_close_app_tip">仅后台模式生效。若「快捷选项 → 任务自动结束时关闭目标应用」已开启，以该开关为准；未开启时才按本策略执行。手动停止任务不会关闭</string>
+@@ -501,4 +501,4 @@
+     <string name="msg_backend_not_running">%1$s 未运行</string>
+-    <string name="msg_backend_connect_failed">连接 %1$s 特权进程失败：%2$s</string>
+-    <string name="msg_backend_connect_failed_brief">连接 %1$s 特权进程失败</string>
++    <string name="msg_backend_connect_failed">连接 %1$s 自动化服务失败：%2$s</string>
++    <string name="msg_backend_connect_failed_brief">连接 %1$s 自动化服务失败</string>
+     <string name="notification_action_open_shizuku">打开 Shizuku</string>
+@@ -513,3 +513,3 @@
+     <string name="notification_shizuku_down_stopped">Shizuku 已停止。已连接的特权服务可继续运行，重新连接前请先启动 Shizuku</string>
+-    <string name="msg_bind_service_failed">连接特权进程失败：%1$s</string>
++    <string name="msg_bind_service_failed">连接自动化服务失败：%1$s</string>
+     <string name="msg_no_executable_tasks">没有可用的任务</string>
+@@ -552,9 +552,9 @@
+     <string name="msg_fail_debug_hint">%1$s。具体原因已写进日志，可在设置里导出；打开调试模式后重试能记下更多细节</string>
+-    <string name="msg_fail_privileged_exited">特权进程已退出</string>
+-    <string name="service_died_shizuku_stopped">特权进程已退出，Shizuku 也已停止。请先启动 Shizuku 再重新连接</string>
+-    <string name="msg_fail_privileged_stuck">特权进程无响应，已自动重启，请重新开始</string>
+-    <string name="msg_fail_privileged_reported_finished">特权进程报告本轮已结束</string>
++    <string name="msg_fail_privileged_exited">自动化服务已退出</string>
++    <string name="service_died_shizuku_stopped">自动化服务已退出，Shizuku 也已停止。请先启动 Shizuku 再重新连接</string>
++    <string name="msg_fail_privileged_stuck">自动化服务无响应，已自动重启，请重新开始</string>
++    <string name="msg_fail_privileged_reported_finished">自动化服务报告本轮已结束</string>
+     <string name="msg_reject_already_running">已有执行在进行中</string>
+     <string name="msg_reject_stop_failed">停止失败</string>
+-    <string name="msg_reject_setup_failed">特权进程初始化失败</string>
++    <string name="msg_reject_setup_failed">自动化服务初始化失败</string>
+     <string name="msg_reject_switch_display_mode">切换显示模式失败：%1$s</string>
+@@ -564,3 +564,3 @@
+     <string name="msg_reject_vdm_display_failed">VDM 独立虚拟屏创建失败，已取消本次启动，请在设置中切回 Legacy 重试</string>
+-    <string name="msg_reject_service_rejected">特权进程拒绝了本次执行</string>
++    <string name="msg_reject_service_rejected">自动化服务拒绝了本次执行</string>
+
+@@ -868,4 +868,4 @@
+     <string name="dialog_enable_debug_title">启用调试模式</string>
+-    <string name="dialog_enable_debug_message">启用后需要重启 App 生效，将记录 MaaFramework 详细日志与 app、特权进程的 logcat。</string>
++    <string name="dialog_enable_debug_message">启用后需要重启 App 生效，将记录 MaaFramework 详细日志与 app、自动化服务的 logcat。</string>
+
+     <!-- PI 解压 -->
