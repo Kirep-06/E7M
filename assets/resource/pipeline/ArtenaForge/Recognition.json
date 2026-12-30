@@ -134,21 +134,7 @@
             37
         ],
         "template": "ArtenaForge/Charged.png",
-        "threshold": 0.91,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "ForgeAwake": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            319,
-            488,
-            54,
-            31
-        ],
-        "template": "ArtenaForge/Awake.png",
-        "threshold": 0.87,
+        "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -366,30 +352,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "ForgeStamina": {
-        "recognition": "ColorMatch",
-        "roi": [
-            384,
-            497,
-            14,
-            38
-        ],
-        "method": 40,
-        "lower": [
-            80,
-            60,
-            180
-        ],
-        "upper": [
-            103,
-            255,
-            255
-        ],
-        "count": 92,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "ForgeFeverLit": {
         "recognition": "ColorMatch",
         "roi": [
@@ -410,30 +372,6 @@
             255
         ],
         "count": 400,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "ForgeFeverDim": {
-        "recognition": "ColorMatch",
-        "roi": [
-            992,
-            678,
-            78,
-            19
-        ],
-        "method": 40,
-        "lower": [
-            5,
-            85,
-            100
-        ],
-        "upper": [
-            32,
-            255,
-            185
-        ],
-        "count": 540,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -667,18 +605,6 @@
         "all_of": [
             "ForgeAuto",
             "InForge"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "ForgeFeverReady": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeCharged",
-            "ForgeAwake",
-            "ForgeStamina",
-            "ForgeFeverLit"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1021,7 +947,7 @@
     "__ForgeFeverSource": {
         "recognition": "And",
         "all_of": [
-            "ForgeFeverReady",
+            "ForgeCharged",
             "ForgeReady",
             "__ForgeRetryHome"
         ]

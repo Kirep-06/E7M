@@ -27,8 +27,7 @@
             "image": "Charged.png",
             "hits": [
                 "ForgeStock",
-                "ForgeCharged",
-                "ForgeFeverReady"
+                "ForgeCharged"
             ]
         },
         {
@@ -51,8 +50,7 @@
         {
             "image": "SaleEarly.png",
             "hits": [
-                "ForgeStock",
-                "ForgeFeverDim"
+                "ForgeStock"
             ]
         },
         {

@@ -31,7 +31,7 @@ git tag -a v2.0.0 "已验收的提交号" -m "E7M v2.0.0"
 git push origin refs/tags/v2.0.0
 ```
 
-1. [发布工作流](../../../.github/workflows/release.yml)检查版本与分支归属，调用资源检查、Windows 构建与节点测试、Android 构建。发布任务使用仓库原有的 Android 签名，验签并比对旧正式证书指纹。通过后自动创建 GitHub Release，附 Windows x64 压缩包和 Android arm64-v8a 已签名 APK 以及两份宿主源码。带阶段后缀的版本标为预发布。推送 Tag 即触发发布，流程没有单独的人工确认步骤。
+1. [发布工作流](../../../.github/workflows/release.yml)检查版本与分支归属，调用资源检查、Windows 构建与节点测试、Android 构建。正式版还须在该 Tag 上独立跑完全部 Linux 节点与流程分片、Go 和 Python 检查，不复用 PR 回执。任一必需检查未通过时不进入签名和发布。发布任务使用仓库原有的 Android 签名，验签并比对旧正式证书指纹。通过后自动创建 GitHub Release，附 Windows x64 压缩包和 Android arm64-v8a 已签名 APK 以及两份宿主源码。带阶段后缀的版本标为预发布。推送 Tag 即触发发布，流程没有单独的人工确认步骤。
 2. 检查 Release 指向的提交、预发布标记、附件和更新日志。私有期间仅仓库有权访问的用户可下载。发布流程不改变仓库可见性。
 
 [git-cliff 配置](../../../.github/cliff.toml)按提交类型分组。首次发版读取当前提交的完整历史，后续从可达的最高正式版本 Tag 之后开始，忽略中间预发布 Tag，避免正式版遗漏候选阶段的改动。合并标题以 `Merge` 开头的提交和标有跳过日志的同步记录会被过滤。

@@ -27,7 +27,7 @@ func TestBoxRecheck(t *testing.T) {
 	}
 }
 
-func TestFeverAfterSale(t *testing.T) {
+func TestProgressAfterSale(t *testing.T) {
 	raw, err := os.ReadFile("../../../tests/E7MTestset/ADB/Default/Forge/SaleEarly.png")
 	if err != nil {
 		t.Fatal(err)
@@ -36,19 +36,17 @@ func TestFeverAfterSale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := memory{FeverDim: true, Verified: true, Gate: true, Capacity: 20, SaleStock: 20, SaleCapacity: 20}
-	if !s.sold("0/20") || s.FeverDim || s.Verified || s.Gate || s.Capacity != 0 {
+	s := memory{Verified: true, Gate: true, Capacity: 20, SaleStock: 20, SaleCapacity: 20}
+	if !s.sold("0/20") || s.Last != -1 || s.Verified || s.Gate || s.Capacity != 0 {
 		t.Fatal("sale did not reset home checks")
 	}
-	reads := 0
-	dim := func(string) string { reads++; return "ForgeFeverDim" }
 	s.Stock, s.Capacity = 1, 20
-	if !s.progress(img, dim) || !s.AfterSale || reads != 0 || s.Last != 1 {
-		t.Fatal("first frame after sale used stale FEVER state")
+	if !s.progress(img) || s.Last != 1 || s.progress(img) {
+		t.Fatal("expected progress only on the first new frame after sale")
 	}
 	s.Stock++
-	if !s.progress(img, dim) || s.AfterSale || !s.FeverDim || reads != 1 {
-		t.Fatal("production did not resume FEVER checks")
+	if !s.progress(img) || s.Last != 2 {
+		t.Fatal("new stock did not advance production")
 	}
 }
 

@@ -75,6 +75,16 @@ func render(msg Message) string {
 	return out
 }
 
+// MFAError marks a single Agent stdout line for MFA's run log before a task stops.
+func MFAError(title, detail string) string {
+	body := render(Message{
+		{Text: "🔴 " + title, Style: "failure"},
+		{Text: detail},
+	})
+	// Keep the plain-text fallback in the same MFA log entry.
+	return "error: " + strings.ReplaceAll(body, "\n", "<br>")
+}
+
 func send(ctx *maa.Context, msg Message) {
 	if len(msg) == 0 {
 		return

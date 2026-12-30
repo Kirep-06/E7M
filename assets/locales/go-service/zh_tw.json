@@ -69,6 +69,8 @@
     "userlog.red": "發現 85 級紅裝，停止更新",
     "userlog.refresh": "本次更新 %d 次",
     "userlog.refreshUnconfirmed": "其中未確認 %d 次",
+    "userlog.resolution": "目前為 %d×%d，請將裝置解析度設為 %d×%d。",
+    "userlog.resolutionTitle": "解析度不符，任務已停止。",
     "userlog.restart": "遊戲載入逾時，正在嘗試重新啟動",
     "userlog.score": "共 %d 場，%d 勝 %d 敗",
     "userlog.shop": "已進入秘密商店",

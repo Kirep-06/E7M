@@ -6,7 +6,11 @@ on:
       compare_pr:
         description: Compare an open PR on its ci/* branch without signing or publishing
         type: string
-        required: true
+        required: false
+      full:
+        description: Run an independent full regression on dev
+        type: boolean
+        default: false
   pull_request:
     branches: [dev, main]
   push:
@@ -27,6 +31,7 @@ jobs:
       pull-requests: read
     runs-on: ubuntu-latest
     outputs:
+      full: ${{ steps.scope.outputs.full }}
       jobs: ${{ steps.scope.outputs.jobs }}
       windows: ${{ steps.scope.outputs.windows }}
       android: ${{ steps.scope.outputs.android }}
@@ -172,8 +177,8 @@ jobs:
     with:
       assemble: ${{ needs.scope.outputs.assemble }}
     secrets:
-      E7M_DEBUG_KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.E7M_DEBUG_KEYSTORE_BASE64 || '' }}
-      E7M_DEBUG_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.E7M_DEBUG_KEYSTORE_PASSWORD || '' }}
+      E7M_DEBUG_KEYSTORE_BASE64: ${{ (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_BASE64 || '' }}
+      E7M_DEBUG_KEYSTORE_PASSWORD: ${{ (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_PASSWORD || '' }}
 
   codeql:
     needs: scope
@@ -183,7 +188,7 @@ jobs:
       languages: ${{ needs.scope.outputs.languages }}
 
   ci-gate:
-    if: always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/dev'))
+    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
     needs: [scope, resource, test, go, lint, windows, android]
     runs-on: ubuntu-latest
     permissions: {}
@@ -191,7 +196,7 @@ jobs:
       - name: Verify selected checks
         env:
           RESULTS: ${{ toJSON(needs) }}
-          EVENT: ${{ github.event_name }}
+          FORCE_FULL: ${{ github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: python
         run: |
           import json
@@ -206,9 +211,9 @@ jobs:
           if not isinstance(selected, list):
               sys.exit("Invalid CI scope")
 
-          if os.environ["EVENT"] == "push":
+          if os.environ["FORCE_FULL"] == "true" or scope["outputs"]["full"] == "true":
               if set(selected) != {"resource", "test", "go", "lint", "windows", "android"}:
-                  sys.exit("Incomplete dev regression plan")
+                  sys.exit("Incomplete regression plan")
               if scope["outputs"]["coverage"] != "all" or json.loads(scope["outputs"]["proofs"]):
                   sys.exit("Expected all test shards without reuse")
 

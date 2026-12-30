@@ -36,6 +36,9 @@ func (f *frame) settlement(k string, c settings, s *journal) evidence {
 			break
 		}
 		b := f.find("DefeatOrnament")
+		if b == (box{}) && !f.invalid {
+			b = f.find("DefeatOrnamentElite")
+		}
 		if abs(b[0]-a[0]+72) > 4 || abs(b[1]-a[1]-98) > 4 || f.has("Modal") {
 			break
 		}
