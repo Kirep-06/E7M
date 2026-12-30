@@ -544,6 +544,9 @@ def run(suite, case, steps, images, directory):
             require(totals == [f"本次提交刷新 {refreshes}/{refreshes} 次（100%）"], f"wrong total: {totals}")
             missing = [msg for _, msg in events.messages if msg.startswith("其中未确认")]
             require(missing == (["其中未确认 1 次"] if fresh < refreshes else []), f"wrong unconfirmed: {missing}")
+        if "goldSpent" in case:
+            costs = [msg for _, msg in events.messages if msg.startswith("金币支出")]
+            require(costs == [f"金币支出（按货架标价）{case['goldSpent']:,}"], f"unexpected gold summary: {costs}")
         slides = ("__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide")
         frames = [i for i, step in enumerate(steps) if "swipe" in step and case["steps"][i] not in ("align", "retryAlign")]
         require([i for i, name in events.actions if name == "__SecretShopAlign"] ==

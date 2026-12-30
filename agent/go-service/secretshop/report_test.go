@@ -23,7 +23,8 @@ func TestShopPayments(t *testing.T) {
 		r.price = p.price
 		action(&r, p.buy)
 		action(&r, p.pay)
-		if len(action(&r, "__SecretShopPurchased")) != 1 || action(&r, "__SecretShopPurchased") != nil {
+		receipt := action(&r, "__SecretShopPurchased")
+		if len(receipt) != 1 || receipt[0].Icon != p.key || action(&r, "__SecretShopPurchased") != nil {
 			t.Fatal("receipt did not consume one payment")
 		}
 	}
@@ -32,7 +33,9 @@ func TestShopPayments(t *testing.T) {
 	}
 	action(&r, products[2].buy)
 	action(&r, products[2].pay) // 无价格证据，数量另计。
-	action(&r, "__SecretShopPurchased")
+	if receipt := action(&r, "__SecretShopPurchased"); len(receipt) != 1 || receipt[0].Icon != "points" {
+		t.Fatalf("unexpected points receipt: %+v", receipt)
+	}
 	if r.items[2] != 50 || r.gold.spent != 648000 || r.gold.canRead() {
 		t.Fatal("missing price should not change known costs or certify the balance")
 	}
@@ -43,6 +46,28 @@ func TestShopPayments(t *testing.T) {
 	for _, line := range r.Partial() {
 		if line.Icon != "" {
 			t.Fatal("diagnostic contains icon")
+		}
+	}
+}
+
+func TestShopPaymentAfterNetworkWait(t *testing.T) {
+	for _, p := range products {
+		for _, wait := range []string{"SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait"} {
+			var r report
+			r.gold.observe(amount{3104674, true})
+			r.price = p.price
+			action(&r, p.buy)
+			r.Recovery(wait)
+			action(&r, p.pay)
+			action(&r, wait)
+			if r.gold.before.known || r.gold.balance.known || r.gold.spent != 0 {
+				t.Fatalf("%s %s: stale balance or early charge", p.buy, wait)
+			}
+			action(&r, "__SecretShopPurchased")
+			action(&r, "__SecretShopPurchased")
+			if r.gold.spent != p.price || r.price != 0 || r.gold.canRead() {
+				t.Errorf("%s %s: gold = %+v, want %d once", p.buy, wait, r.gold, p.price)
+			}
 		}
 	}
 }

@@ -1876,7 +1876,7 @@ test("秘密商店仅找红装时原地停止，开启购买时标记上屏红�
         const key = `__SecretShop${name}Buy`;
         assert.equal(flow[key].enabled, false);
         assert.deepEqual(pipeline_override, {
-            SecretShop: {anchor: {SecretShopTopRed: "__SecretShopMarkRed", SecretShopAfterDate: ""}},
+            SecretShop: {anchor: {SecretShopTopRed: "__SecretShopMarkRed", SecretShopAfterDate: "__SecretShopInactive"}},
             [key]: {enabled: true},
             SecretShopStart: {next: ["__SecretShopPrepare"]},
         });
@@ -1907,7 +1907,10 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(secret[purchase.date].custom_action_param.sub, ["SceneWaitDateHome"]);
     assert.equal(secret[purchase.date].next, undefined);
     assert.equal(secret[purchase.date].anchor.SecretShopAfterDate, "SecretShop");
-    assert.equal(secret.SecretShop.anchor.SecretShopAfterDate, "");
+    assert.equal(secret.__SecretShopInactive.enabled, false);
+    assert.equal(secret.__SecretShopPrepare.anchor.SecretShopPendingRefresh, "__SecretShopInactive");
+    assert.equal(secret.SecretShop.anchor.SecretShopAfterDate, "__SecretShopInactive");
+    assert.ok(!Object.hasOwn(secret.SecretShop.anchor, "SecretShopPendingRefresh"));
     assert.equal(shop.stages.resume.beforeDate, "[Anchor]SecretShopAfterDate");
     for (const name of shop.stages.resume.nodes) assert.equal(secret[name].next[2], shop.stages.resume.beforeDate);
     assert.doesNotMatch(JSON.stringify(secret), /SecretShopResumeScan/);
@@ -1918,7 +1921,7 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.equal(open.custom_action_param.total_ms, 20000);
     assert.deepEqual(open.custom_action_param.input_after, ["__SecretShopRefresh"]);
     assert.equal(secret.__SecretShopRefresh.anchor.SecretShopPendingRefresh, "__SecretShopOpenRefresh");
-    assert.equal(secret.__SecretShopConfirmRefresh.anchor.SecretShopPendingRefresh, "");
+    assert.equal(secret.__SecretShopConfirmRefresh.anchor.SecretShopPendingRefresh, "__SecretShopInactive");
     assert.deepEqual(sources.__SecretShopOpenRefreshSource.all_of, ["__SecretShopBottomLayout", "__SecretShopUpdate"]);
     assert.equal(sources.__SecretShopOpenRefreshSource.box_index, 1);
     assert.equal(resource("SecretShop/Recognition").__SecretShopBottomLayout.all_of[0], "__SecretShopBottomFirstCoin");
@@ -1997,7 +2000,7 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(sources.__SecretShopConfirmRefreshSource.all_of, ["__SecretShopRefreshDialog", businessAfterNetworkAndDate]);
     assert.equal(rec.__SecretShopRefreshDialog.box_index, 1);
     assert.equal(rec.__SecretShopShelf.all_of[0].template, "SecretShop/Refresh.png");
-    assert.deepEqual(secret.__SecretShopConfirmRefresh.anchor, {SecretShopPendingRefresh: ""});
+    assert.deepEqual(secret.__SecretShopConfirmRefresh.anchor, {SecretShopPendingRefresh: "__SecretShopInactive"});
     assert.equal(secret.__SecretShopFresh.all_of[1].custom_recognition, "SecretShopStableTop");
     assert.equal(option.SecretShopTimes.pipeline_override.__SecretShopRefresh.max_hit, "{Count}");
     assert.equal(secret.__SecretShopRefresh.max_hit, 0);

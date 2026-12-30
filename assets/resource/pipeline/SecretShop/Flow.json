@@ -7,6 +7,10 @@
             "Node.Action.Starting": "$task.SecretShop.start"
         }
     },
+    "__SecretShopInactive": {
+        "desc": "没有待恢复的日切或刷新时跳过对应候选",
+        "enabled": false
+    },
     "__SecretShopPrepare": {
         "pre_delay": 0,
         "action": "Custom",
@@ -15,6 +19,9 @@
             "sub": [
                 "ScenePrepareHomeStart"
             ]
+        },
+        "anchor": {
+            "SecretShopPendingRefresh": "__SecretShopInactive"
         },
         "post_delay": 0,
         "next": [
@@ -33,7 +40,7 @@
         },
         "anchor": {
             "SecretShopTopRed": "__SecretShopStopRed",
-            "SecretShopAfterDate": ""
+            "SecretShopAfterDate": "__SecretShopInactive"
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -468,7 +475,7 @@
             "input_resume": "__SecretShopUnconfirmedDate"
         },
         "anchor": {
-            "SecretShopPendingRefresh": ""
+            "SecretShopPendingRefresh": "__SecretShopInactive"
         },
         "post_delay": 0,
         "rate_limit": 100,
