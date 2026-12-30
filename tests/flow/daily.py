@@ -57,7 +57,7 @@ WATCH = {
         "__ForestCareFrom2",
     },
     "WorldBoss": {"__ScenePrivateOpenWorldBoss"},
-    "AndroidOpenGame": {"__ScenePrivateLoginContinue", "StartUpGame", "CloseGame"},
+    "AndroidOpenGame": {"__ScenePrivateLoginContinue", "__ScenePrivateLoginSignInConfirm", "StartUpGame", "CloseGame"},
     "CloseGame": {"StartUpGame", "CloseGame"},
     "EpisodePush": {
         "EpisodePrepare", "EpisodeReadStory", "EpisodeStart", "EpisodePreview", "CloseGame", "StartUpGame",
@@ -106,6 +106,14 @@ def check(suite, case, steps, events):
                           "EpisodeVictoryConfirmed", "EpisodeAdvanced"}.intersection(events.nodes)
             if progressed:
                 raise AssertionError(f"battle progressed after exhausted starts: {progressed}")
+    if suite == "AndroidOpenGame" and case["name"] == "start-signin-resume":
+        _, title, resumed = events.device.boundaries
+        if resumed[1] - title[1] < 3:
+            raise AssertionError("sign-in reentry skipped the retry observation window")
+    if suite == "AndroidOpenGame" and failed == "__ScenePrivateLoginSignInConfirm":
+        if events.failures.count(failed) != 1 or expected[-1][1] != failed:
+            raise AssertionError(f"expected only the last sign-in to fail: {completed}, {events.failures}")
+        expected = expected[:-1]
     if suite == "AndroidOpenGame" and case["name"] == "start-no-response":
         # The shared deadline expires inside Repeat while the prompt is still present.
         if events.failures.count("__ScenePrivateRetry") != 1 or completed:

@@ -209,7 +209,7 @@ def engine(device, events, directory, suite):
         require({"SubTask", "ClearHitCount"} <= set(client.custom_action_list), "missing Go actions")
         recognition = {
             "SecretShop": {"SecretShopStableTop", "SecretShopRememberRows", "SecretShopStableBottom", "SecretShopOfferRow"},
-            "Arena": {"ArenaRememberOpponents", "ArenaNewOpponents"},
+            "Arena": {"ArenaSelectionAllowed", "ArenaObserveSelection", "ArenaNewOpponents", "ArenaSameOpponents"},
         }.get(suite, set())
         require(recognition <= set(client.custom_recognition_list), f"missing {suite} recognition")
         for path in bundle["path"] + ctrl["attach_resource_path"]:
@@ -290,6 +290,12 @@ def options(suite, case):
                 else:
                     current[key] = value
     require(not selected, f"inactive options for {entry}: {selected}")
+    # Replay isolated forge branches with the production recognizer and the real task options.
+    if "startAt" in case:
+        require(suite == "ArtenaForge" and case["startAt"] in {
+            "__ForgeUnderLimit", "__ForgeLeaveGate", "__ForgeStartBattle",
+        }, "unexpected isolated flow entry")
+        entry = case["startAt"]
     return entry, override
 
 
@@ -332,10 +338,10 @@ def check_arena(events, steps, result, case):
     wins = losses = 0
     scores = []
     for i, step in enumerate(steps):
-        if step["image"] == "Win.png":
+        if step.get("node") == "__ArenaWon":
             wins += 1
             label = "战斗胜利"
-        elif step["image"] == "Loss.png":
+        elif step.get("node") == "__ArenaLost":
             losses += 1
             label = "战斗失败"
         else:
@@ -384,7 +390,7 @@ def run(suite, case, steps, images, directory):
         job = tasker.post_task(entry, override)
         # The shortest enabled forge timer takes a full minute after reaching the forge.
         deadline = time.monotonic() + {
-            "forge-timed-sale": 85, "shop-refresh-31": 1200, "episode-repair-exhausted": 90,
+            "forge-timed-sale": 85, "forge-finish-skills-retry": 85, "shop-refresh-31": 1200, "episode-repair-exhausted": 90,
         }.get(case["name"], 60)
         stopped = False
         while not job.done:
@@ -418,7 +424,7 @@ def run(suite, case, steps, images, directory):
         captures = sum(device.captures)
         elapsed = round((ended - started) * 1000)
         print(f"METRIC {suite} {case['name']} captures={captures} elapsed_ms={elapsed}", flush=True)
-        if case["name"] == "forge-timed-sale":
+        if case["name"] in ("forge-timed-sale", "forge-finish-skills-retry"):
             require(elapsed >= 60000, "forge finished before the configured minute")
         if "expectedCaptures" in case:
             # Include the previous action's read-only receipt on the next screen.
@@ -573,6 +579,9 @@ def worker(suite, config, case):
             )
             # A parent re-entry must also execute the same public action on the retry frame.
             retry = {"image": original["image"], "click": original["click"], "minDelay": 3}
+            if "minDelay" in step:
+                require(step["minDelay"] >= 3, "retry delay below the default observation window")
+                retry["minDelay"] = step["minDelay"]
             if "actions" in step:
                 require(step["actions"] == original["actions"], f"different retry action: {key}")
                 retry["actions"] = original["actions"]
@@ -626,7 +635,7 @@ def worker(suite, config, case):
     for i, step in enumerate(steps):
         if "click" in step:
             last_click = step
-        if "holdSeconds" in step and name == "forge-timed-sale":
+        if "holdSeconds" in step and name in ("forge-timed-sale", "forge-finish-skills-retry"):
             require(last_click == config["steps"]["fever"] and offset < step["holdSeconds"] < 60,
                     "invalid forge production time")
             offset = step["holdSeconds"]
@@ -737,8 +746,8 @@ def main():
         for name in ("arena-pvp-loss", "arena-pvp-retry"):
             selected.remove(name)
             print(f"DEFER {name} (this Alpha only, not passed) "
-                  "Missing same-group third-row selection and defeat evidence. "
-                  "Restore default coverage after verifying continuous frames from the same match.", flush=True)
+                  "Missing third-row selection with both preceding rows defeated. "
+                  "Restore default coverage after verifying selection through defeat.", flush=True)
     require(set(selected) <= set(names), f"unknown case, available: {names}")
     for suite, key in (("Arena", "E7M_ARENA_RAW"), ("DimensionalExploration", "E7M_EXPLORE_RAW")):
         local = [name for name in selected if cases[name][0] == suite and cases[name][2].get("local")]

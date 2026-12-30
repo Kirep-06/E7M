@@ -24,6 +24,7 @@ type inputUsage struct {
 	key         string
 	Deadlines   map[string]int64 `json:"Deadlines,omitempty"`
 	Body        pageBody         `json:"Body,omitempty"`
+	SignIns     []pageBody       `json:"SignIns,omitempty"`
 	Layer       string           `json:"Layer,omitempty"`
 	Pending     *pendingRetry    `json:"Pending,omitempty"`
 	ResumeHits  uint64           `json:"ResumeHits,omitempty"`

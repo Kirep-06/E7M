@@ -255,15 +255,253 @@
             "actions": [
                 "__ScenePrivateAnyExit"
             ]
+        },
+        "level123": {
+            "image": "Forge/Level123.png",
+            "click": [
+                583,
+                682,
+                108,
+                21
+            ],
+            "actions": [
+                "ForgeCloseLevel"
+            ]
+        },
+        "level32Reward": {
+            "image": "Forge/Level32Reward.png",
+            "click": [
+                583,
+                682,
+                108,
+                21
+            ],
+            "actions": [
+                "ForgeCloseLevel"
+            ]
+        },
+        "retryLobby": {
+            "retry": "lobby",
+            "minDelay": 6
+        },
+        "retryFull200": {
+            "retry": "full200",
+            "minDelay": 6
+        },
+        "retryQuestStock": {
+            "retry": "questStock",
+            "minDelay": 6
+        },
+        "skillsFirst": {
+            "image": "Forge/SkillsAfterNetwork.png",
+            "click": [
+                46,
+                439,
+                40,
+                40
+            ],
+            "actions": [
+                "__ForgeOpenSkills"
+            ]
+        },
+        "retrySkillsFirst": {
+            "retry": "skillsFirst",
+            "minDelay": 6
+        },
+        "closeSkills": {
+            "image": "Forge/Locked.png",
+            "click": [
+                805,
+                162,
+                43,
+                37
+            ],
+            "actions": [
+                "__ForgeCloseSkills"
+            ]
+        },
+        "finishSkills": {
+            "image": "Forge/Locked.png",
+            "click": [
+                805,
+                162,
+                43,
+                37
+            ],
+            "actions": [
+                "__ForgeFinishSkills"
+            ]
+        },
+        "retryCloseSkills": {
+            "retry": "closeSkills"
+        },
+        "retryFinishSkills": {
+            "retry": "finishSkills"
+        },
+        "homeStop": {
+            "image": "Forge/TimedStock5.png",
+            "stopAfter": 2
+        },
+        "upgrade": {
+            "image": "Forge/UpgradeBefore.png",
+            "click": [
+                123,
+                620,
+                50,
+                16
+            ],
+            "actions": [
+                "__ForgeUpgrade"
+            ]
+        },
+        "retryUpgrade": {
+            "retry": "upgrade"
+        },
+        "upgraded": {
+            "image": "Forge/UpgradeAfter.png",
+            "stopAfter": 5,
+            "actions": [
+                "__ForgeAdvanced"
+            ]
+        },
+        "below": {
+            "image": "Forge/StorageBelow.png",
+            "click": [
+                580,
+                675,
+                121,
+                43
+            ],
+            "actions": [
+                "__ForgeUnderLimit"
+            ]
+        },
+        "retryBelow": {
+            "retry": "below"
+        },
+        "leaveGate": {
+            "image": "Forge/Conditions.png",
+            "click": [
+                585,
+                682,
+                105,
+                21
+            ],
+            "actions": [
+                "__ForgeLeaveGate"
+            ]
+        },
+        "battle": {
+            "image": "Forge/ReadyChallenge.png",
+            "click": [
+                617,
+                620,
+                47,
+                23
+            ],
+            "actions": [
+                "__ForgeStartBattle"
+            ]
+        },
+        "retryBattle": {
+            "retry": "battle"
+        },
+        "win": {
+            "image": "Forge/Victory.png",
+            "click": [
+                617,
+                504,
+                47,
+                23
+            ],
+            "actions": [
+                "__ForgeWin"
+            ]
+        },
+        "retryWin": {
+            "retry": "win"
+        },
+        "loss": {
+            "image": "Forge/DefeatVideo14At609.png",
+            "click": [
+                570,
+                504,
+                22,
+                22
+            ],
+            "actions": [
+                "__ForgeLoss"
+            ]
+        },
+        "retryLoss": {
+            "retry": "loss"
+        },
+        "retryLeaveGate": {
+            "retry": "leaveGate"
         }
     },
     "cases": [
+        {
+            "name": "forge-skills-level",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "openSkills",
+                "level123",
+                "skillsPanel"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ForgeOpenSkills",
+                "ForgeCloseLevel"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-storage-level",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "level32Reward",
+                "storage200",
+                "soldZero",
+                "fever",
+                "early",
+                "started"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ForgeOpenFull",
+                "ForgeCloseLevel",
+                "__ForgeSold",
+                "__ForgeFeverStarted"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
         {
             "name": "forge-timed-sale",
             "entry": "ArtenaForgeStart",
             "steps": [
                 "shopExit",
                 "lobby",
+                "level123",
                 "full200",
                 "storage200",
                 "soldZero",
@@ -286,6 +524,8 @@
                 }
             },
             "expectedNodes": [
+                "__ScenePrivateOpenForge",
+                "ForgeCloseLevel",
                 "__ForgeFinish"
             ]
         },
@@ -511,6 +751,26 @@
             }
         },
         {
+            "name": "forge-quest-stock-level",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "questStock",
+                "level32Reward",
+                "boxStop"
+            ],
+            "result": "stop",
+            "attach": {
+                "ArtenaForge": {
+                    "count": 25,
+                    "minutes": 0
+                }
+            },
+            "expectedNodes": [
+                "__ForgeOpenBox",
+                "ForgeCloseLevel"
+            ]
+        },
+        {
             "name": "forge-sold-fever-retry",
             "entry": "ArtenaForgeStart",
             "steps": [
@@ -534,6 +794,197 @@
                     "minutes": 1
                 }
             }
+        },
+        {
+            "name": "forge-finish-skills-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "full200",
+                "storage200",
+                "soldZero",
+                "fever",
+                "early",
+                "active",
+                "stock5",
+                "stock6",
+                "stock9",
+                "skillsFirst",
+                "retrySkillsFirst",
+                "retrySkillsFirst",
+                "finishSkills",
+                "retryFinishSkills",
+                "stock39"
+            ],
+            "result": "success",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            },
+            "expectedNodes": [
+                "__ForgeFinish"
+            ]
+        },
+        {
+            "name": "forge-entry-full-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "lobby",
+                "retryLobby",
+                "full200",
+                "retryFull200",
+                "storage200",
+                "soldZero",
+                "fever",
+                "early",
+                "started"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 0
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 0
+                }
+            }
+        },
+        {
+            "name": "forge-stock-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "questStock",
+                "retryQuestStock",
+                "boxStop"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 25,
+                "ForgeMinutes": 0
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 25,
+                    "minutes": 0
+                }
+            }
+        },
+        {
+            "name": "forge-upgrade-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "skillsFirst",
+                "retrySkillsFirst",
+                "upgrade",
+                "retryUpgrade",
+                "upgraded"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 0
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 0
+                }
+            },
+            "expectedNodes": [
+                "__ForgeAdvanced"
+            ]
+        },
+        {
+            "name": "forge-close-skills-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "skillsFirst",
+                "closeSkills",
+                "retryCloseSkills",
+                "homeStop"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 0
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 0
+                }
+            }
+        },
+        {
+            "name": "forge-under-limit-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "below",
+                "retryBelow",
+                "homeStop"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 25,
+                "ForgeMinutes": 0
+            },
+            "startAt": "__ForgeUnderLimit"
+        },
+        {
+            "name": "forge-leave-gate-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "leaveGate",
+                "retryLeaveGate",
+                "homeStop"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 0
+            },
+            "startAt": "__ForgeLeaveGate"
+        },
+        {
+            "name": "forge-battle-win-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "battle",
+                "retryBattle",
+                "win",
+                "retryWin",
+                "homeStop"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 0
+            },
+            "startAt": "__ForgeStartBattle"
+        },
+        {
+            "name": "forge-battle-loss-retry",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "battle",
+                "retryBattle",
+                "loss",
+                "retryLoss",
+                "homeStop"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 0
+            },
+            "startAt": "__ForgeStartBattle"
         }
     ]
 }

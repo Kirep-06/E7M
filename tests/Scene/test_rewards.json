@@ -1,6 +1,6 @@
 {
     "configs": {
-        "name": "账号升级与星星奖励关闭位置",
+        "name": "账号及灵魂等级提升与星星奖励关闭位置",
         "controller": "ADB",
         "resource": "Default",
         "imageRoot": "Scene"
@@ -12,10 +12,10 @@
                 {
                     "node": "InAccountRankUp",
                     "box": [
-                        596,
-                        209,
-                        88,
-                        23
+                        573,
+                        131,
+                        130,
+                        60
                     ]
                 },
                 {
@@ -33,6 +33,41 @@
                 "InCommonPopup",
                 "SceneHandleCommonPopupSource",
                 "InBusinessInputBlocked"
+            ]
+        },
+        {
+            "image": "SoulRankUp.png",
+            "hits": [
+                {
+                    "node": "InAccountRankUp",
+                    "box": [
+                        573,
+                        131,
+                        130,
+                        60
+                    ]
+                },
+                {
+                    "node": "SceneCloseAccountRankUpSource",
+                    "box": [
+                        624,
+                        682,
+                        26,
+                        18
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                "InCommonPopup",
+                "SceneHandleCommonPopupSource",
+                "InBusinessInputBlocked"
+            ]
+        },
+        {
+            "image": "SoulRankMotion.png",
+            "hits": [
+                "InBusinessInputClear"
             ]
         },
         {

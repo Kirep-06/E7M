@@ -164,6 +164,37 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ScenePrivateLoginSignInConfirm": {
+        "desc": "仅独立启动的登录观察使用。按弹窗主体区分连续签到，同页沿用已发次数。",
+        "recognition": "Custom",
+        "custom_recognition": "VerifyTarget",
+        "custom_recognition_param": {
+            "source": "__ScenePrivateLoginSignInConfirmSource",
+            "position_risk": "irreversible"
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "retry_node": "__ScenePrivateLoginSignInConfirm",
+            "wait_node": "__ScenePrivateLoginSignInConfirm",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginSignInConfirmSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSignInButton",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ScenePrivateSignInButton": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -204,6 +235,9 @@
     "__ScenePrivateLoginObserve": {
         "desc": "登录期间按秒观察，重回标题时在同一登录流程内重新进入",
         "pre_delay": 0,
+        "anchor": {
+            "LoginSignIn": "__ScenePrivateSignInConfirm"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -216,7 +250,7 @@
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
-            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack][Anchor]LoginSignIn",
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",

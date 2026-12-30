@@ -49,6 +49,17 @@ func (*verifyTarget) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 		if err != nil || selected == nil || selected.Box != d.Box {
 			return nil, maa.Rect{}, false
 		}
+		peer, err := signInPeer(ctx, arg.CurrentTaskName)
+		if err != nil {
+			return nil, maa.Rect{}, false
+		}
+		if peer != "" {
+			next := sampleBody(img)
+			if !next.stable(next) || body != nil && !body.stable(next) {
+				return nil, maa.Rect{}, false
+			}
+			body = next
+		}
 		if arg.CurrentTaskName == anyExit {
 			// 页标仅辅助确认换层，缺失时仍按本轮有效箭头处理。
 			page, err := ctx.RunRecognition("__ScenePrivateExitPage", img)
@@ -111,7 +122,7 @@ func (*verifyTarget) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 		return nil, false
 	}
 	result, ok := recogtarget.Wrap(arg, d)
-	if !ok || arg.CurrentTaskName != anyExit {
+	if !ok || (arg.CurrentTaskName != anyExit && body == nil) {
 		return result, ok
 	}
 	var fields map[string]json.RawMessage

@@ -1,6 +1,41 @@
 {
     "imageRoot": ".",
     "steps": {
+        "dateChange": {
+            "image": "Scene/DateChange.png",
+            "click": [
+                600,
+                468,
+                81,
+                22
+            ],
+            "actions": [
+                "__ScenePrivateDateClose"
+            ]
+        },
+        "dateBlack": {
+            "image": "Scene/Black.png",
+            "hold": 3
+        },
+        "dateEarly": {
+            "image": "Scene/DateHomeEarly.png",
+            "hold": 2
+        },
+        "dateSignIn": {
+            "image": "Scene/DateSignIn.png",
+            "click": [
+                1048,
+                650,
+                47,
+                26
+            ],
+            "actions": [
+                "__ScenePrivateSignInConfirm"
+            ]
+        },
+        "dateHome": {
+            "image": "Scene/DateHome.png"
+        },
         "title": {
             "image": "Scene/Title.png",
             "click": [
@@ -13,6 +48,55 @@
                 "OpenGameTitle",
                 "__ScenePrivateLoginContinue"
             ]
+        },
+        "meru": {
+            "image": "Scene/Meru.png",
+            "click": [
+                1048,
+                650,
+                47,
+                26
+            ],
+            "actions": ["__ScenePrivateLoginSignInConfirm"]
+        },
+        "novice": {
+            "image": "Scene/Novice.png",
+            "click": [
+                1029,
+                617,
+                47,
+                26
+            ],
+            "actions": ["__ScenePrivateLoginSignInConfirm"]
+        },
+        "noviceRetry": {
+            "retry": "novice"
+        },
+        "titleSeen": {
+            "image": "Scene/Title.png",
+            "hold": 2,
+            "actions": ["OpenGameTitle"]
+        },
+        "publicNovice": {
+            "image": "Scene/Novice.png",
+            "click": [
+                1029,
+                617,
+                47,
+                26
+            ],
+            "actions": ["__ScenePrivateSignInConfirm"]
+        },
+        "noviceStill": {
+            "image": "Scene/Novice.png"
+        },
+        "noviceExhausted": {
+            "image": "Scene/Novice.png",
+            "actions": ["__ScenePrivateLoginSignInConfirm"]
+        },
+        "stopSignIn": {
+            "image": "Scene/Novice.png",
+            "stopAfter": 2
         },
         "home": {
             "image": "Scene/Home.png"
@@ -174,6 +258,23 @@
     },
     "cases": [
         {
+            "name": "start-date-change-home",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "dateChange",
+                "dateBlack",
+                "dateEarly",
+                "dateSignIn",
+                "dateHome"
+            ],
+            "expectedNodes": [
+                "SceneRecoverDateChange",
+                "SceneWaitDateHome",
+                "OpenGameToHome"
+            ],
+            "homeVisits": 2
+        },
+        {
             "name": "start-title-recovered",
             "entry": "OpenGameToHome",
             "steps": [
@@ -217,6 +318,89 @@
                 "__ScenePrivateAnyEnterHomeSuccess",
                 "OpenGameToHome"
             ]
+        },
+        {
+            "name": "start-signin-chain",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "meru",
+                "novice",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-signin-network",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "meru",
+                "diamond",
+                "novice",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-signin-stop",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "novice",
+                "stopSignIn"
+            ],
+            "result": "stop",
+            "stopDuring": "__ScenePrivateLoginSignInConfirm"
+        },
+        {
+            "name": "start-signin-resume",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "publicNovice",
+                "continueTitle",
+                "novice",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-signin-reentry",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "publicNovice",
+                "noviceRetry",
+                "noviceRetry",
+                "continueTitle",
+                "noviceExhausted"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateLoginSignInConfirm"
+        },
+        {
+            "name": "start-signin-limit",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "meru",
+                "novice",
+                "noviceRetry",
+                "noviceRetry",
+                "noviceStill"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateLoginSignInConfirm"
         },
         {
             "name": "start-title",

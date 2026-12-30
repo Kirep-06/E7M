@@ -127,6 +127,8 @@
         {
             "image": "Notice.png",
             "hits": [
+                "InForgeCommonPopup",
+                "InForgeLevel",
                 {
                     "node": "ForgeCloseLevelSource",
                     "box": [
@@ -188,6 +190,26 @@
                         21
                     ]
                 }
+            ]
+        },
+        {
+            "image": "Level123.png",
+            "hits": [
+                "InForgeCommonPopup",
+                "InForgeLevel",
+                "ForgeCloseLevelSource",
+                "__ScenePrivateHomeStartKnown",
+                "SceneTouchToClose"
+            ]
+        },
+        {
+            "image": "Level32Reward.png",
+            "hits": [
+                "InForgeCommonPopup",
+                "InForgeLevel",
+                "ForgeCloseLevelSource",
+                "__ScenePrivateHomeStartKnown",
+                "SceneTouchToClose"
             ]
         }
     ]

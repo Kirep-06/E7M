@@ -120,7 +120,7 @@ const repeatRisks = {
     "SceneManager/SceneGuild": {normal: ["__ScenePrivateGuildMenu", "__ScenePrivateOpenGuild", "__ScenePrivateOpenWorldBoss"]},
     "SceneManager/SceneLogin": {
         normal: ["__ScenePrivateCloseEventPopup", "__ScenePrivatePackClose", "__ScenePrivateDateClose"],
-        irreversible: ["__ScenePrivateSignInConfirm"],
+        irreversible: ["__ScenePrivateSignInConfirm", "__ScenePrivateLoginSignInConfirm"],
     },
     "SceneManager/SceneNavigation": {
         normal: [
@@ -285,7 +285,7 @@ function checkSameFrameGuards(nodes) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 226);
+    assert.equal(riskByNode.size, 227);
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -327,7 +327,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
         for (const name of Object.values(groups).flat()) sceneTargets.set(name, riskByNode.get(name));
     }
     sceneTargets.set("__ScenePrivateAnyExit", "normal");
-    assert.equal(sceneTargets.size, 46);
+    assert.equal(sceneTargets.size, 47);
     for (const [name, position_risk] of sceneTargets) {
         const target = base.get(name);
         assert.equal(target.custom_recognition, "VerifyTarget", name);
@@ -1384,7 +1384,7 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
     const selected = ranks.map((_, i) => "__ArenaSelected" + (i + 1));
     const absent = node => ({recognition: "Custom", custom_recognition: "NotMatched", custom_recognition_param: {node}});
     const visible = "__ArenaSelectionVisible";
-    const remember = {recognition: "Custom", custom_recognition: "ArenaRememberOpponents"};
+    const allowed = "__ArenaSelectionAllowed";
     const clear = ["InArenaPvp", businessAfterNetworkAndDate, sceneAfterBusiness, "__ArenaNotInterrupted"];
     function source(name, conditions, type = "And") {
         const node = recognition[name];
@@ -1399,7 +1399,8 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
     assert.deepEqual(recognition.__ArenaNotInterrupted.custom_recognition_param, {node: "__ArenaInterrupted"});
     source(visible, [...selected, "__ArenaChallenge"], "Or");
     source("__ArenaUnselectedList", ["__ArenaListClear", absent(visible)]);
-    source("__ArenaSameUnselectedList", ["__ArenaUnselectedList", "__ArenaSavedNames"]);
+    assert.deepEqual(recognition[allowed], {recognition: "Custom", custom_recognition: "ArenaSelectionAllowed"});
+    assert.equal(flow.ArenaPvp.anchor.ArenaAfterWin, "__ArenaPvpList");
     assert.deepEqual(recognition.__ArenaSavedNames, {recognition: "Custom", custom_recognition: "ArenaSameOpponents"});
     source("__ArenaIdentityLost", [
         {recognition: "Or", any_of: ["__ArenaFullList", visible]}, absent("__ArenaSavedNames"),
@@ -1444,7 +1445,7 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         ]);
         source(other, selected.filter((_, i) => i !== index), "Or");
         source(chosen, [ready, can, absent(other)]);
-        source(retry, [can, "__ArenaSameUnselectedList"]);
+        source(retry, [can, "__ArenaUnselectedList", allowed]);
         assert.equal(recognition[retry].box_index, 0);
         assert.deepEqual(recognition["__ArenaObserve" + rank], {
             recognition: "Custom", custom_recognition: "ArenaObserveSelection",
@@ -1455,11 +1456,11 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         const wait = "__ArenaWait" + rank;
         const confirmed = [...prefix, check, conflict];
         const pending = [...confirmed, wait, pick];
-        reject(conflict, {recognition: "Or", any_of: [other, "__ArenaIdentityLost"]}, conflict + "Source");
+        reject(conflict, {recognition: "Or", any_of: [other, absent(allowed)]}, conflict + "Source");
         // 已经选中或刚出现金边时，只能核对结果，不能再次点选。
         for (const [name, conditions, next] of [
-            ["__ArenaChosen" + rank, [chosen, remember], confirmed],
-            ["__ArenaTarget" + rank, [can, "__ArenaUnselectedList", remember], pending],
+            ["__ArenaChosen" + rank, [chosen, allowed], confirmed],
+            ["__ArenaTarget" + rank, [can, "__ArenaUnselectedList", allowed], pending],
             [wait, [roundGate, visible], confirmed],
         ]) {
             const node = flow[name];
@@ -1473,8 +1474,11 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         assert.equal(flow[wait].box_index, 1);
         assert.deepEqual(flow[pick + "Source"].all_of, [retry]);
         assert.deepEqual(flow[pick].next, pending);
-        assert.deepEqual(flow[check + "Source"].all_of, [chosen, "__ArenaSavedNames"]);
+        assert.deepEqual(flow[check + "Source"].all_of, [chosen, allowed]);
         assert.equal(flow[check].anchor.ArenaDefeat, "__ArenaAfter" + rank);
+        assert.deepEqual(flow["__ArenaAfter" + rank].all_of, [
+            "__ArenaFullList", {recognition: "Or", any_of: ["__ArenaRed" + (index + 1), "__ArenaUnselectedList"]},
+        ]);
         assert.deepEqual(flow[check].next, [...prefix, "__ArenaFlagOffer", "[Anchor]ArenaPrepare", conflict, check]);
     }
     for (const mode of ["Npc", "Pvp"]) {
@@ -2579,7 +2583,7 @@ test("竞技场 NPC 与刷新仅在正式入口复核，等待和金边定位只
     ]);
 });
 
-test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新开窗跨网络恢复共用次数", () => {
+test("竞技场选行复核可用行和未选状态，挑战、NPC 选敌与刷新开窗跨网络恢复共用次数", () => {
     const flow = readPipeline("Arena");
     const stop = ["SceneArenaWaitNetworkExit", "__ArenaInterrupted", "InCommonPopup", "InDateChange", "InLogin"];
     const picks = {
@@ -2602,7 +2606,7 @@ test("竞技场选行只复认同组未选列表，挑战、NPC 选敌与刷新�
         const progress = {
             NpcPick: ["__ArenaNpcChallenge"], NpcChallenge: ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"],
             Refresh: ["__ArenaChanged"],
-        }[key] ?? ["__ArenaWon", "__ArenaLost", "__ArenaChanged"];
+        }[key] ?? ["__ArenaWon", "__ArenaLost"];
         checkRepeat(flow[name], name, [name + "Settled", ...waits.slice(1), ...stop], retry, 0, progress, undefined,
             npc ? "__ArenaNpcList" : "__ArenaPvpList");
         assert.equal(flow[name].on_error, undefined);
@@ -2649,7 +2653,7 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         ["ArenaWeeklyClaim", ["InArenaList", "__ScenePrivateArenaRankCloseSource", "__ScenePrivateArenaHallCloseSource", ...arena]],
         ["ArenaSelectNpc", ["InArenaNpc", ...arena]],
         ["ArenaSelectPvp", ["InArenaPvp", ...arena]],
-        ["OpenForge", ["InForge", ...stop]],
+        ["OpenForge", ["InForge", network, "InDateChange", "InLogin", "InForgeCommonPopup"]],
         ["OpenMailbox", ["InMailbox", ...stop], ["InMailbox"], "__ScenePrivateShopOpenMailbox"],
         ["ShopOpenMailbox", ["InMailbox", ...stop], ["InMailbox"], "__ScenePrivateOpenMailbox"],
         ["OpenSecretShop", ["InSecretShop", ...stop]],
@@ -2713,6 +2717,20 @@ test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
     assert.equal(node.max_hit, 1);
 });
 
+test("只有独立启动的登录观察按确认按钮处理连续签到，公共签到仍要求活动标题", () => {
+    const login = resource("SceneManager/SceneLogin");
+    const observe = login.__ScenePrivateLoginObserve;
+    const sign = "__ScenePrivateLoginSignInConfirm";
+    assert.ok(observe.next.includes("[JumpBack][Anchor]LoginSignIn"));
+    assert.equal(observe.anchor.LoginSignIn, "__ScenePrivateSignInConfirm");
+    const {task} = JSON.parse(readFileSync(new URL("../../assets/tasks/AndroidOpenGame.json", import.meta.url), "utf8"));
+    assert.equal(task[0].pipeline_override.__ScenePrivateLoginObserve.anchor.LoginSignIn, sign);
+    assert.deepEqual(login.__ScenePrivateSignInConfirmSource.all_of, ["__ScenePrivateSignInButton", "InLoginSignIn", "InBusinessInputClear"]);
+    assert.deepEqual(login[sign + "Source"].all_of, ["__ScenePrivateSignInButton", "InBusinessInputClear"]);
+    checkRepeat(login[sign], sign, sign, sign, 0, []);
+    assert.equal(login[sign].max_hit, undefined);
+});
+
 test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能沿旧图返回首页或记录进度", () => {
     const flow = readPipeline("ArtenaForge");
     const rec = resource("ArtenaForge/Recognition");
@@ -2748,7 +2766,8 @@ test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能�
 test("铁匠复认使用只读入口，等待条件不充当目标，不重复写入库存、技能和挑战状态", () => {
     const flow = readPipeline("ArtenaForge");
     const rec = resource("ArtenaForge/Recognition");
-    const stop = ["InNetworkDiamond", "InNetworkPrompt", "InDateChange", "InCommonPopup", "InLogin"];
+    assert.deepEqual(resource("Interface/InScene/Forge").InForgeCommonPopup.any_of, ["InCommonPopup", "InForgeLevel"]);
+    const stop = ["InNetworkDiamond", "InNetworkPrompt", "InDateChange", "InForgeCommonPopup", "InLogin"];
     const sale = ["__ForgeSold", "__ForgeUnderLimit"];
     for (const [key, wait, source, box, after, peer] of [
         ["OpenFull", ["ForgeBox", ...stop], "RetryOpenFull", 0, sale, "__ForgeOpenBox"],
@@ -2865,7 +2884,7 @@ test("导航补点不允许在公共弹窗、独立登录或日切期间继续",
     for (const stop of [
         "InLogin",
         "InDateChange",
-        "InCommonPopup",
+        "InForgeCommonPopup",
     ]) {
         const flow = readPipeline("ArtenaForge");
         const param = flow.__ForgeOpenGate.custom_action_param;

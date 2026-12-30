@@ -110,7 +110,7 @@ func changedRows(before, after names) (int, bool) {
 	return different, true
 }
 
-// 换组允许一位重复，选中后挑战则须三行均与选前一致。单行变化两者都不成立。
+// 主动刷新允许一位重复。单行变化既不能确认刷新成功，也不能补点。
 func matchOpponents(component string, before, after names) (int, bool) {
 	count, valid := changedRows(before, after)
 	if !valid {
@@ -147,8 +147,11 @@ func (o *opponents) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.C
 		}
 		return &maa.CustomRecognitionResult{Box: arg.Roi}, true
 	}
-	if arg.CustomRecognitionName == "ArenaSameOpponents" && o.blocked(arg.TaskID) {
-		return nil, false
+	if arg.CustomRecognitionName == "ArenaSelectionAllowed" {
+		if o.blocked(arg.TaskID) {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: arg.Roi}, true
 	}
 	rows, ok := readNames(arg.Img)
 	if !ok {
@@ -173,11 +176,6 @@ func (o *opponents) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.C
 		if !matched {
 			return nil, false
 		}
-	case "ArenaRememberOpponents":
-		if err := ctx.OverridePipeline(map[string]any{node: map[string]any{"attach": map[string]any{"rows": rows}}}); err != nil {
-			log.Error().Err(err).Msg("保存竞技场对手列表失败")
-			return nil, false
-		}
 	default:
 		return nil, false
 	}
@@ -185,7 +183,7 @@ func (o *opponents) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.C
 }
 
 // Repeat 只把首项命中作为进展，不会把命中时的画面交给父节点。
-// 错排、双亮或名单冲突即使只出现一帧也必须终止本次选人。
+// 错排或双亮即使只出现一帧也必须终止本次选人。
 func (o *opponents) observe(id int64, node string, recognize func(string) (bool, bool)) bool {
 	if o.blocked(id) {
 		return true

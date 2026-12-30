@@ -217,6 +217,21 @@ func runRepeatUntil(
 	if err != nil || firstDetail == nil || firstDetail.Name != arg.CurrentTaskName || firstDetail.Box != arg.Box {
 		return false
 	}
+	var signIn struct{ Body pageBody }
+	peer, err := signInPeer(ctx, arg.CurrentTaskName)
+	if err != nil {
+		return false
+	}
+	if peer != "" {
+		policy.Peer = peer
+		if arg.RecognitionDetail.Results == nil || arg.RecognitionDetail.Results.Best == nil {
+			return false
+		}
+		v, ok := arg.RecognitionDetail.Results.Best.AsCustom()
+		if !ok || v == nil || json.Unmarshal([]byte(v.Detail), &signIn) != nil || !signIn.Body.stable(signIn.Body) {
+			return false
+		}
+	}
 	current := *arg
 	current.RecognitionDetail = firstDetail
 	arg = &current
@@ -273,6 +288,12 @@ func runRepeatUntil(
 	var initial *inputUsage
 	if policy.After != nil {
 		usage := policy.usage(ctx, arg.CurrentTaskName, repeatCount, true)
+		if peer != "" {
+			identity = usage.signInIdentity(signIn.Body)
+			if identity == "" {
+				return false
+			}
+		}
 		if usage != nil && !usage.resumeControl(ctx, arg.CurrentTaskName, identity, source, window, repeatCount, networkControl) {
 			return false
 		}
@@ -459,6 +480,17 @@ func runRepeatUntil(
 					recheckNetwork = false
 					return interrupted
 				}
+			}
+		}
+		if state == unsatisfied && peer != "" {
+			// 下一页也有确认按钮。结束旧动作，交回登录观察重新复核，不能当作补点。
+			body := sampleBody(img)
+			if signIn.Body.changed(body) {
+				return satisfied
+			}
+			if !signIn.Body.stable(body) {
+				samples.reset()
+				return unknown
 			}
 		}
 		if state != unsatisfied || sent >= repeatCount || stopping() {

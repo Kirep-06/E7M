@@ -655,6 +655,7 @@ export const modules = {
     },
     ArtenaForge: {
         popup: true,
+        popupWait: "InForgeCommonPopup",
         entry: "ArtenaForgeStart",
         date: "__ForgeDateChange",
         // 只在提交动作上处理控制器报错，成功与报错都进入同一个结果等待。

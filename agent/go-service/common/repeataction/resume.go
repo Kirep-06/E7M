@@ -198,7 +198,13 @@ func resumeObservation(deadline time.Time, window time.Duration, stopping func()
 func (u *inputUsage) resumeControl(ctx inputContext, name, identity string, source retryIdentity, window time.Duration, limit int, network bool) bool {
 	layer := exitLayer(name)
 	u.enterLayer(layer)
-	if layer == "" && !network || u.Sent[identity] == 0 || u.Sent[identity] >= limit || !u.remaining(source, window).IsZero() {
+	// 公共签到与登录签到的来源不同。已按稳定主体确认是旧页时，
+	// 只恢复该页的观察，不继承另一页的剩余窗口，也不重置次数。
+	signIn := len(u.SignIns) > 0 && (name == loginSignIn || name == publicSignIn)
+	if layer == "" && !network && !signIn || u.Sent[identity] == 0 || u.Sent[identity] >= limit {
+		return true
+	}
+	if (!signIn || u.Pending != nil && u.Pending.Identity == identity) && !u.remaining(source, window).IsZero() {
 		return true
 	}
 	// 同轮普通/版本提示切换，只能为重新核实的新按钮重建观察，不能恢复额度。
