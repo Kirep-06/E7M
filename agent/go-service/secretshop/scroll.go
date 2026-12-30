@@ -109,7 +109,7 @@ func readShelf(ctx *maa.Context, img image.Image, name string) (shelfSample, maa
 	return s, first, true
 }
 
-// 首滑与两次补滑共用三次额度。日切重入仍读原次数，仅已验证到底后由 Pipeline 清除。
+// 首滑与两次补滑共用三次额度。仅在进店顶部稳定或已验证到底后由 Pipeline 清除。
 func canSlide(ctx interface{ GetHitCount(string) (uint64, error) }) bool {
 	var total uint64
 	for _, name := range []string{"__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide"} {

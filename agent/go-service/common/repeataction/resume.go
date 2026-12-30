@@ -107,9 +107,16 @@ func (p inputPolicy) observeReentry(ctx inputContext, u *inputUsage, identity st
 		return true
 	}
 	u.ResumeHits = hits
-	// 重新寻关启动新的战前阶段，战前已用输入次数仍保留。
-	if p.Resume == "EpisodeSeek" {
+	// 重寻关或商店日切重进后重新观察当前操作，保留已发送次数。
+	switch p.Resume {
+	case "EpisodeSeek":
 		delete(u.Deadlines, identity)
+	case "__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate", "__ScenePrivateDateToSecretShop":
+		delete(u.Deadlines, identity)
+		// 日切前的黑屏等待已经结束，重进后不能沿用旧遮挡的截止时间。
+		if u.Pending != nil && u.Pending.Identity == identity {
+			u.Pending.BlockedUntil = 0
+		}
 	}
 	if u.Sent[identity] == 0 {
 		return true // 首击预留时一并保存。

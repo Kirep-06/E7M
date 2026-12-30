@@ -307,7 +307,7 @@ func runRepeatUntil(
 				usage.Deadlines = map[string]int64{}
 			}
 			usage.Deadlines[identity] = deadline.UnixNano()
-			// 重寻关后已有预留，后续补发会再次从根任务读取这笔记录。
+			// 重入后已有预留，后续补发会再次从根任务读取这笔记录。
 			if usage.Sent[identity] > 0 && !usage.save(ctx) {
 				return false
 			}

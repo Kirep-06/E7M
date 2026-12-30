@@ -133,6 +133,7 @@
             "action": "Click",
             "position_risk": "normal",
             "retry_node": "__ScenePrivateOpenSecretShop",
+            "input_resume": "__ScenePrivateDateToSecretShop",
             "wait_nodes": [
                 "InSecretShop",
                 "__ScenePrivateNetworkVisible",

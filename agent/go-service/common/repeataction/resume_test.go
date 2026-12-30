@@ -59,6 +59,35 @@ func TestRetryReentry(t *testing.T) {
 	})
 }
 
+func TestShopDateReentryDeadline(t *testing.T) {
+	for _, resume := range []string{"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate", "__ScenePrivateDateToSecretShop"} {
+		p := inputPolicy{After: []string{"Receipt"}, Resume: resume}
+		ctx := &inputRecord{hits: map[string]uint64{"Open": 1}}
+		u := p.usage(ctx, "Open", 3, true)
+		u.Deadlines = map[string]int64{"row": 1, "other": 2}
+		if !u.reserve(ctx, "row", 3) || !u.reserve(ctx, "row", 3) {
+			t.Fatal("missing first two inputs")
+		}
+		source := retryIdentity{Exact: "target"}
+		u.Pending = &pendingRetry{Identity: "row", Source: source, BlockedUntil: 1}
+		ctx.hits[resume]++
+		if !p.observeReentry(ctx, u, "row", source, time.Second) {
+			t.Fatal("date recovery failed")
+		}
+		u = p.usage(ctx, "Open", 3, false)
+		if u == nil || u.Deadlines["row"] != 0 || u.Deadlines["other"] != 2 || u.Sent["row"] != 2 ||
+			u.remaining(source, time.Second).IsZero() || u.Pending.BlockedUntil != 0 {
+			t.Fatal("wrong deadline or count on reentry")
+		}
+		u.Deadlines["row"] = 3
+		u.Pending.BlockedUntil = 4
+		if !p.observeReentry(ctx, u, "row", source, time.Second) || u.Deadlines["row"] != 3 || u.Pending.BlockedUntil != 4 ||
+			!u.reserve(ctx, "row", 3) || u.reserve(ctx, "row", 3) {
+			t.Fatal("ordinary retry reset deadline or input budget")
+		}
+	}
+}
+
 func TestResumeObservation(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
