@@ -225,7 +225,7 @@
         },
         "oldList": {
             "image": "MailboxList.png",
-            "stopAfter": 6
+            "stopAfter": 3
         },
         "lost": {
             "image": "Login.png"
@@ -505,7 +505,8 @@
                 "oldList"
             ],
             "expectedNodes": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExit",
+                "__ScenePrivateNetworkClearReached"
             ],
             "stopDuring": "__MailboxConfirm",
             "result": "stop"
