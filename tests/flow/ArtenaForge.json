@@ -1,6 +1,19 @@
 {
     "imageRoot": ".",
     "steps": {
+        "cnRightAnvil": {
+            "imageResource": "CN",
+            "image": "Scene/Home12Ready.png",
+            "click": [
+                965,
+                620,
+                41,
+                41
+            ],
+            "actions": [
+                "__ScenePrivateOpenForge"
+            ]
+        },
         "cnQuest36": {
             "image": "Forge/Quest36.png",
             "stopAfter": 10
@@ -931,7 +944,7 @@
             "steps": [
                 "skillsBefore91",
                 "cnLevel28",
-                "lobby",
+                "cnRightAnvil",
                 "skillsBefore91",
                 "upgradeCN",
                 "upgradedCN",

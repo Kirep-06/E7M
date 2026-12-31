@@ -36,7 +36,7 @@
                 "roi": [
                     600,
                     610,
-                    272,
+                    424,
                     62
                 ],
                 "template": "SceneManager/ForgeAnvilMask.png",

@@ -20,6 +20,33 @@
                 },
                 "InHomeArrived",
                 {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        316,
+                        45,
+                        32
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        159,
+                        36,
+                        40
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        965,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
                     "node": "__ScenePrivateOpenMailboxSource",
                     "box": [
                         1110,
@@ -43,6 +70,33 @@
                     ]
                 },
                 "InHomeArrived",
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        316,
+                        45,
+                        32
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        159,
+                        36,
+                        40
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        965,
+                        620,
+                        41,
+                        41
+                    ]
+                },
                 {
                     "node": "__ScenePrivateOpenMailboxSource",
                     "box": [
