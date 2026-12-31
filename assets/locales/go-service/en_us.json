@@ -57,7 +57,6 @@
     "userlog.medal": "Mystic Medals",
     "userlog.minutes": "Planned run time: %d min",
     "userlog.network": "Network connection lost. Waiting to reconnect.",
-    "userlog.noEnergy": "Stage progression ended due to insufficient Energy.",
     "userlog.online": "Reconnected. Resuming the task.",
     "userlog.plan": "Planned refreshes: %d",
     "userlog.points": "Friendship Points",

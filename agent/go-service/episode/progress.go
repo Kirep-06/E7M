@@ -3,7 +3,6 @@ package episode
 import (
 	"encoding/json"
 	"image"
-	"strconv"
 	"strings"
 
 	"e7m/agent/go-service/taskersink/userlog"
@@ -27,18 +26,6 @@ type tracker struct{}
 
 var _ maa.CustomRecognitionRunner = &tracker{}
 
-func text(ctx *maa.Context, img image.Image, node string) string {
-	d, err := ctx.RunRecognition(node, img)
-	if err != nil || d == nil || !d.Hit || d.Results == nil || d.Results.Best == nil {
-		return ""
-	}
-	o, ok := d.Results.Best.AsOCR()
-	if !ok || o == nil {
-		return ""
-	}
-	return strings.Join(strings.Fields(o.Text), "")
-}
-
 func (s *progress) slide(band string, direction int) bool {
 	if band == "" || s.Slides >= 25 {
 		return false
@@ -60,27 +47,6 @@ func (s *progress) slide(band string, direction int) bool {
 	s.Direction, s.LastRow = direction, band
 	s.Slides++
 	return true
-}
-
-func (s *progress) accept(ctx *maa.Context, a *maa.CustomRecognitionArg) bool {
-	switch a.CustomRecognitionName {
-	case "EpisodeEnough", "EpisodeShort":
-		event := log.Debug().Int64("task_id", a.TaskID).Str("component", a.CustomRecognitionName)
-		if s.Kind != fightStage {
-			event.Msg("未进入备战流程，跳过体力判断")
-			return false
-		}
-		cost, balance, ok := strings.Cut(text(ctx, a.Img, "EpisodeEnergy"), "/")
-		required, e1 := strconv.Atoi(cost)
-		left, e2 := strconv.Atoi(balance)
-		if !ok || e1 != nil || e2 != nil || required <= 0 || left < 0 {
-			event.Msg("体力读数无效")
-			return false
-		}
-		event.Int("required", required).Int("remaining", left).Bool("enough", left >= required).Msg("推图体力判断")
-		return (left >= required) == (a.CustomRecognitionName == "EpisodeEnough")
-	}
-	return false
 }
 
 func unchanged(ctx *maa.Context, node, before string) bool {
@@ -201,9 +167,7 @@ func (*tracker) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomR
 		}
 		box = target
 	default:
-		if !s.accept(ctx, a) {
-			return nil, false
-		}
+		return nil, false
 	}
 	if s != n.Attach {
 		task := ctx.GetTasker()

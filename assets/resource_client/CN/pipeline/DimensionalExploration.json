@@ -1,0 +1,26 @@
+{
+    "__ExploreStoryPrompt": {
+        "template": [
+            "EpisodePush/StoryPrompt.png",
+            "EpisodePush/StoryPromptCN.png"
+        ]
+    },
+    "__ExploreConfirm": {
+        "template": [
+            "DimensionalExploration/Confirm.png",
+            "DimensionalExploration/ConfirmCN.png"
+        ]
+    },
+    "__ExploreCancel": {
+        "template": [
+            "DimensionalExploration/Cancel.png",
+            "DimensionalExploration/CancelCN.png"
+        ]
+    },
+    "__ExploreBuyTitle": {
+        "template": [
+            "DimensionalExploration/BuyTitle.png",
+            "SecretShop/DialogCN.png"
+        ]
+    }
+}

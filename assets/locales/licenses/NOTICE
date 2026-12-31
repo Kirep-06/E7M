@@ -44,3 +44,65 @@ Forge/Skills.png  assets/cn/activity/artena_forge/ARTENA_UPGRADES.png  608,274,6
 Forge/Conditions.png  assets/cn/activity/artena_forge/ARTENA_REQUIREMENTS.png  557,339,672,362
 Forge/Challenge.png  tests/fixtures/historical/cn/artena_idle_forge_2026_12_10/artena-before-panel.png  618,119,662,141
 Forge/ExtraReward.png  tests/fixtures/historical/cn/artena_idle_forge_2026_12_10/artena-success.png  829,302,946,333
+
+The CN story confirmation fixture tests/E7MTestset/ADB/CN/Scene/StoryConfirm.png
+is an unchanged copy of tests/fixtures/historical/cn/artena_idle_forge_2026_12_10/artena-confirm.png
+from the AutoEpicSeven revision above (SHA-256 abcbacd179dabf4dff0865353d17c50a159f0cff51c23e97de0b6bec3e76748b).
+The following CN templates use the same frame and coordinate convention.
+
+EpisodePush/StoryPromptCN.png  550,310,730,336
+EpisodePush/ConfirmSkipCN.png  724,449,772,474
+DimensionalExploration/ConfirmCN.png  716,439,782,481
+DimensionalExploration/CancelCN.png  505,439,569,481
+Arky assistant, https://github.com/Kangkangnice/epic7-automation at ab1130098827848659e0e47985e716f372825c33 (LICENSE.Arky).
+Source tests/fixtures/epic7_*.png, area resize to 1280x720. CN crops listed as x y width height.
+SceneManager/ForestTitleCN.png sanctuary/forest_all_done 64 16 113 34
+SceneManager/GrowthAltarTitleCN.png penguin_purchase/altar_popup 77 141 117 37
+Arena/RefreshOK.png arena/free_refresh_confirm_live_20260814 788 481 48 30
+Arena/RefreshCancel.png arena/free_refresh_confirm_live_20260814 461 481 49 30
+Arena/RefreshTitle.png arena/free_refresh_confirm_live_20260814 544 198 193 38
+Arena/Buy.png arena/ticket_exhausted_popup 718 534 52 32
+Arena/Cancel.png arena/ticket_exhausted_popup 506 534 55 32
+Arena/FlagDialog.png arena/ticket_exhausted_popup 571 140 136 40
+Arena/NpcHeading.png arena/npc_list 296 97 171 35
+SceneManager/NetworkCN.png global/network_reconnect 518 311 248 24
+SceneManager/RetryCN.png global/network_reconnect 597 432 86 24
+SceneManager/InterruptedCN.png global/network_disconnected_live_20261004 538 311 207 24
+EpisodePush/FriendshipTitleCN.png global/intimacy_level_up_live_20260815 610 142 294 40
+EpisodePush/SupporterTitleCN.png story/friend_request 525 155 228 36
+EpisodePush/SupporterCancel.png story/friend_request 505 511 56 32
+SceneManager/FriendshipTitleCN.png story/friendship_points_popup 481 98 316 40
+Scene/CNReconnect.png global/network_reconnect crop=600:300:340:214,pad=1280:720:340:214
+Scene/CNReconnectNav.png global/network_reconnect_navigation crop=600:300:340:214,pad=1280:720:340:214
+Scene/CNInterrupted.png global/network_disconnected_live_20261004 crop=600:300:340:214,pad=1280:720:340:214
+Scene/CNSupporter.png story/friend_request drawbox=0:200:1280:290:black:t=fill
+Scene/CNFriendship.png story/friendship_points_popup drawbox=0:160:1280:440:black:t=fill
+Scene/CNRefreshFree.png arena/free_refresh_confirm_live_20260814 null
+Scene/CNRefreshGold.png arena/gold_refresh_confirm_live_20261207 null
+Scene/CNFlags.png arena/ticket_exhausted_popup null
+Scene/CNFlagsFriend.png arena/friendship_ticket_offer_live_20260826 null
+Scene/CNNpc.png arena/npc_list drawbox=0:64:275:656:black:t=fill,drawbox=280:145:710:435:black:t=fill
+Scene/CNForestDone.png sanctuary/forest_all_done null
+Scene/CNForestAfter.png sanctuary/forest_after_penguin null
+Scene/CNSanctuary.png sanctuary/home null
+Scene/CNIntimacy.png global/intimacy_level_up_live_20260815 crop=400:100:570:120,pad=1280:720:570:120
+Scene/CNAltar.png penguin_purchase/altar_popup null
+Scene/CNAltarAlt.png penguin_purchase/emulator_altar_0533_live_20261223 null
+EpisodePush/StartLabelCN.png story/team_green_start_live_20261211 1102 648 87 26
+Scene/CNStart18.png story/team_green_start_live_20261211 crop=250:100:1030:620,pad=1280:720:1030:620
+Scene/CNStart19.png story/team_live_20260809 crop=250:100:1030:620,pad=1280:720:1030:620
+Scene/CNIntimacyShort.png global/intimacy_level_up_short_live_20261216 crop=400:100:570:170,pad=1280:720:570:170
+
+User-provided CN captures, 1280x720 without scaling. Video frames from
+第七史诗(87).mp4 are compressed source material. Scene fixture times in seconds:
+CNMailList 1.5, CNMailConfirm 2.5, CNMailLimited 82 (sender column masked).
+CNShopRetry 28, CNVersionRetry 41, CNVersionRetryAlt 44.25, CNVersionReady 45
+(version screen footer masked). DisconnectControl is a masked copy of the
+existing Default/Scene/Interrupted.png for contrast, not CN footage.
+CNEnergyLeaf and CNEnergyStone are masked MuMu screenshots from 2026-12-31
+at 11:53:15.456 and 11:53:19.450 respectively. CN template crops (x y w h):
+SceneManager/MailboxTitleCN.png CNMailList 64 16 57 34
+SceneManager/MailboxCapacityCN.png CNMailList 861 656 96 25
+SceneManager/VersionCN.png CNVersionRetry 477 150 331 40
+SceneManager/VersionRetryCN.png CNVersionRetry 597 527 86 24
+EpisodePush/EnergyTitleCN.png CNEnergyLeaf 556 137 165 42

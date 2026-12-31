@@ -1585,21 +1585,18 @@ test("次元商店先检查奖励与余额，再允许复核原窗补点", () =>
 test("主线开战和三种提示各复核原按钮，单项至多三击，报错转入只读等待", () => {
     const episode = {...resource("EpisodePush/Push"), ...resource("EpisodePush/Battle")};
     for (const name of ["__EpisodeWaitSupport", "__EpisodeWaitTeam"]) {
-        assert.deepEqual(episode[name].next.slice(-2), ["EpisodeNoEnergy", "EpisodeStart"]);
+        assert.equal(episode[name].next.at(-1), "EpisodeStart");
+        assert.ok(!episode[name].next.includes("EpisodeNoEnergy"));
     }
-    assert.equal(episode.EpisodeNoEnergy.box_index ?? 0, 0);
-    assert.deepEqual(episode.EpisodeNoEnergy.all_of, [
-        "EpisodeReady", {recognition: "Custom", custom_recognition: "EpisodeShort"},
-    ]);
+    const ready = resource("EpisodePush/Recognition").EpisodeReady;
+    assert.equal(ready.box_index ?? 0, 0);
+    assert.equal(ready.all_of[0], "EpisodeStartLabel");
+    assert.equal(resource("EpisodePush/Recognition").EpisodeEnergy, undefined);
     for (const [name, button] of Object.entries(battleButtons)) {
         const ready = episode[`__${name}Ready`];
-        const checks = [button];
-        if (name === "EpisodeStart") checks.push({recognition: "Custom", custom_recognition: "EpisodeEnough"});
-        if (name === "EpisodeStart") checks.push("EpisodeStartLabel");
         assert.deepEqual(ready, {
-            recognition: "And", all_of: checks,
-            ...(name === "EpisodeStart" ? {box_index: 2} : {}),
-            ...(name === "EpisodeAcceptWarning" ? {box_index: 0} : {}),
+            recognition: "And", all_of: [button],
+            ...(name === "EpisodeStart" || name === "EpisodeAcceptWarning" ? {box_index: 0} : {}),
         }, name);
         const node = episode[name];
         assert.equal(node.recognition, "Custom", name);
@@ -1946,14 +1943,19 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
         assert.deepEqual(sources[buy + "Source"].all_of, ["__" + key + "Offer"]);
         assert.deepEqual(sources[pay + "Source"].all_of, [dialog]);
         const offer = items["__" + key + "Offer"];
-        const [price, rowIcon, available, buyBox] = offer.all_of;
+        const [rowIcon, available, price, buyBox] = offer.all_of;
         assert.equal(price.template, "SecretShop/Price" + kind + ".png");
         assert.equal(available.template, "SecretShop/Available.png");
         assert.equal(rowIcon.template, "SecretShop/Icon" + kind + ".png");
-        assert.equal(rowIcon.roi, price.sub_name);
-        assert.deepEqual(rowIcon.roi_offset, [-551, 15, -52, 30]);
-        assert.equal(rowIcon.threshold, kind === "Medal" ? 0.92 : 0.95);
+        const [x, y, w, h] = {Book: [567, 11, 69, 61], Medal: [570, 14, 61, 58], Points: [560, 5, 82, 82]}[kind];
+        assert.deepEqual(rowIcon.roi, [x - 6, 88 + y, w + 12, 527 + h]);
+        assert.equal(rowIcon.method, 10001);
+        assert.equal(rowIcon.threshold, 0.9);
         assert.equal(available.roi, rowIcon.sub_name);
+        assert.deepEqual(available.roi_offset, [1085 - x, 50 - y, 66 - w, 36 - h]);
+        assert.equal(price.roi, rowIcon.sub_name);
+        assert.deepEqual(price.roi_offset, [1116 - x, -6 - y, 125 - w, 42 - h]);
+        assert.equal(price.threshold, 0.976);
         assert.equal(offer.all_of.length, 4);
         assert.equal(offer.box_index, 3);
         assert.deepEqual(buyBox, {recognition: "Custom", custom_recognition: "SecretShopOfferRow", roi: available.sub_name, roi_offset: [79, -1, 8, 1]});

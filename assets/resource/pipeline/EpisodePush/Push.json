@@ -272,24 +272,12 @@
             "__EpisodeWaitTeam"
         ]
     },
-    "EpisodeNoEnergy": {
-        "recognition": "And",
-        "all_of": [
-            "EpisodeReady",
-            {"recognition": "Custom", "custom_recognition": "EpisodeShort"}
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__EpisodeStartReady": {
         "recognition": "And",
         "all_of": [
-            "EpisodeReady",
-            {"recognition": "Custom", "custom_recognition": "EpisodeEnough"},
-            "EpisodeStartLabel"
+            "EpisodeReady"
         ],
-        "box_index": 2
+        "box_index": 0
     },
     "__EpisodeStartRetry": {
         "recognition": "Custom",
@@ -782,7 +770,6 @@
             "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
             "EpisodeContinueSupport",
-            "EpisodeNoEnergy",
             "EpisodeStart"
         ],
         "on_error": [
@@ -804,7 +791,6 @@
             "[JumpBack]SceneCloseStoryReward",
             "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
-            "EpisodeNoEnergy",
             "EpisodeStart"
         ],
         "on_error": [

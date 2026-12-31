@@ -12,7 +12,7 @@ func TestStageReport(t *testing.T) {
 	}
 	for _, node := range []string{"__EpisodeDateSeek", "__EpisodeResumeSeek"} {
 		r.Action(node, false)
-		if r.completed != 1 || len(r.Finish("EpisodeNoEnergy", true)) != 2 || len(r.Finish("EpisodePreview", true)) != 1 {
+		if r.completed != 1 || len(r.Partial()) != 1 || len(r.Finish("EpisodePreview", true)) != 1 {
 			t.Fatal("unexpected stage text or lost progress")
 		}
 	}

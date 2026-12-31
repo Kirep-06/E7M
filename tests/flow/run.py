@@ -227,10 +227,11 @@ def engine(device, events, directory, suite, region):
             require(resource.post_bundle(ASSETS / path).wait().succeeded, f"load {path}")
         if suite == "AndroidOpenGame":
             title = resource.get_node_data("__ScenePrivateTitle")["recognition"]["param"]
-            templates = ["SceneManager/TitleCN.png"] if region == "CN" else [
+            cn_title = region not in ("Default", "Huawei")
+            templates = ["SceneManager/TitleCN.png"] if cn_title else [
                 "SceneManager/Title.png", "SceneManager/TitleSky.png",
             ]
-            require(title["template"] == templates and title["green_mask"] == (region == "CN"),
+            require(title["template"] == templates and title["green_mask"] == cn_title,
                     f"unexpected {region} title: {title}")
         require(tasker.bind(resource, device) and tasker.inited, "cannot bind tasker")
         require(tasker.add_context_sink(events), "cannot observe task events")
@@ -654,7 +655,7 @@ def worker(suite, config, case):
                 path, = Path(os.environ["E7M_ARENA_RAW"]).glob(f"*-{digest[:8]}.png")
             require(hashlib.sha256(path.read_bytes()).hexdigest() == digest.lower(), f"wrong frame {image}")
         else:
-            path = ROOT / "tests/E7MTestset/ADB" / case.get("resource", "Default") / config.get("imageRoot", "Scene") / image
+            path = ROOT / "tests/E7MTestset/ADB" / case.get("imageResource", case.get("resource", "Default")) / config.get("imageRoot", "Scene") / image
         with Image.open(path) as img:
             require(img.size == (1280, 720), f"wrong size: {image}")
             images[image] = np.asarray(img.convert("RGB"))[:, :, ::-1].copy()
@@ -768,6 +769,13 @@ def main():
     names = []
     extra = [(suite, read(Path(__file__).with_name(f"{suite}.json"))) for suite in daily.SUITES]
     for suite, config in (("SecretShop", shop), ("Arena", arena), *extra, *home_suites()):
+        if suite == "AndroidOpenGame":
+            # Replay the two verified title sequences with each channel's actual resource bundle.
+            by_name = {case["name"]: case for case in config["cases"]}
+            for channel in ("Bilibili", "Xiaomi", "Vivo", "OPPO", "HuaweiCN", "Honor", "Huawei"):
+                base = by_name["start-ready-title" if channel == "Huawei" else "start-cn-title"]
+                config["cases"].append({**base, "name": f"start-{channel.lower()}-title", "resource": channel,
+                                        "imageResource": base.get("resource", "Default")})
         require(config["cases"], f"empty {suite} suite")
         for case in config["cases"]:
             name = case["name"]

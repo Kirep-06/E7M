@@ -1,6 +1,22 @@
 {
     "imageRoot": ".",
     "steps": {
+        "cnFinish": {"image": "Scene/CNForestDone.png", "click": [
+                23,
+                15,
+                29,
+                35
+            ], "actions": [
+                "__ForestFinish",
+                "__ScenePrivateForestExit"
+            ]},
+        "cnSanctuary": {"image": "Scene/CNSanctuary.png", "click": [
+                23,
+                15,
+                29,
+                35
+            ], "actions": ["__ScenePrivateAnyExit"]},
+        "cnHome": {"image": "Scene/home.png", "actions": ["__ScenePrivateAnyEnterHomeSuccess"]},
         "reopen": {
             "image": "Scene/HomeNavigation.png",
             "click": [
@@ -185,6 +201,11 @@
         }
     },
     "cases": [
+        {"name": "forest-cn-finished", "resource": "CN", "entry": "ForestStart", "steps": [
+                "cnFinish",
+                "cnSanctuary",
+                "cnHome"
+            ], "expectedNodes": ["__ForestFinish"]},
         {
             "name": "forest-relogin",
             "entry": "ForestStart",

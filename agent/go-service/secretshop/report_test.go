@@ -271,7 +271,7 @@ func TestPriceHit(t *testing.T) {
 		group := &maa.RecognitionDetail{Name: q.node, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{price, nil}}
 		root := &maa.RecognitionDetail{Name: name, Hit: true, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{group}}
 		if q != &refresh {
-			group.CombinedResult = append(group.CombinedResult, nil, nil)
+			group.CombinedResult = []*maa.RecognitionDetail{nil, nil, price, nil}
 		} else {
 			if q.priceHit(root, name) != nil {
 				t.Fatal("refresh without bottom layout")
@@ -283,7 +283,7 @@ func TestPriceHit(t *testing.T) {
 		if q.priceHit(root, name) != best || q.priceHit(root, "other") != nil {
 			t.Fatalf("%s: wrong action or price result", name)
 		}
-		group.CombinedResult[0] = nil
+		group.CombinedResult[q.priceIndex()] = nil
 		if q.priceHit(root, name) != nil {
 			t.Fatalf("%s: missing price accepted", name)
 		}
@@ -305,7 +305,7 @@ func TestPriceNode(t *testing.T) {
 			if q == &refresh {
 				return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("other"))})
 			}
-			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("icon"), maa.Ref("available"), maa.Ref("target"))})
+			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Ref("icon"), maa.Ref("available"), maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("target"))})
 		}
 		if !valid() {
 			t.Fatalf("%s: expected original configuration", q.node)

@@ -1,0 +1,80 @@
+{
+    "EpisodeSupporterTitle": {
+        "template": [
+            "EpisodePush/SupporterTitle.png",
+            "EpisodePush/SupporterTitleCN.png"
+        ]
+    },
+    "__ScenePrivateRetryButton": {
+        "template": [
+            "SceneManager/Retry.png",
+            "SceneManager/RetryCN.png"
+        ]
+    },
+    "InBattleFriendshipTitle": {
+        "roi": [
+            604,
+            136,
+            306,
+            103
+        ],
+        "template": [
+            "EpisodePush/FriendshipTitle.png",
+            "EpisodePush/FriendshipTitleCN.png"
+        ]
+    },
+    "__ScenePrivateInterrupted": {
+        "template": [
+            "SceneManager/Interrupted.png",
+            "SceneManager/InterruptedCN.png"
+        ]
+    },
+    "__ScenePrivateForestTitle": {
+        "template": [
+            "SceneManager/ForestTitle.png",
+            "SceneManager/ForestTitleCN.png"
+        ]
+    },
+    "__ScenePrivateGrowthTitle": {
+        "template": [
+            "SceneManager/GrowthAltarTitle.png",
+            "SceneManager/GrowthAltarTitleCN.png"
+        ]
+    },
+    "__ScenePrivateNetwork": {
+        "template": [
+            "SceneManager/Network.png",
+            "SceneManager/NetworkCN.png"
+        ]
+    },
+    "InFriendshipArrival": {
+        "template": [
+            "SceneManager/FriendshipTitle.png",
+            "SceneManager/FriendshipTitleCN.png"
+        ]
+    },
+    "__ScenePrivateMailboxTitle": {
+        "template": [
+            "SceneManager/MailboxTitle.png",
+            "SceneManager/MailboxTitleCN.png"
+        ]
+    },
+    "__ScenePrivateMailboxCapacity": {
+        "template": [
+            "SceneManager/MailboxCapacity.png",
+            "SceneManager/MailboxCapacityCN.png"
+        ]
+    },
+    "__ScenePrivateVersionMessage": {
+        "template": [
+            "SceneManager/Version.png",
+            "SceneManager/VersionCN.png"
+        ]
+    },
+    "__ScenePrivateVersionRetryButton": {
+        "template": [
+            "SceneManager/VersionRetry.png",
+            "SceneManager/VersionRetryCN.png"
+        ]
+    }
+}
