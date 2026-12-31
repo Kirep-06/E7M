@@ -1,0 +1,31 @@
+{
+    "__WorldBossLootSource": {
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    585,
+                    604,
+                    110,
+                    44
+                ],
+                "expected": [
+                    "^确认$"
+                ],
+                "only_rec": true
+            },
+            "__WorldBossRewardTitle",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    585,
+                    604,
+                    110,
+                    44
+                ],
+                "template": "WorldBoss/Loot.png",
+                "threshold": 0.9
+            }
+        ]
+    }
+}

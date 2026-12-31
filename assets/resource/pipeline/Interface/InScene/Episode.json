@@ -3,21 +3,10 @@
         "recognition": "And",
         "all_of": [
             "InEpisodeChapter",
-            {
-                "recognition": "Or",
-                "any_of": [
+            {"recognition": "Or", "any_of": [
                     "EpisodePrepareMenu",
                     "EpisodeWatchMenu"
-                ]
-            },
-            "InSceneClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InSkippableTutorial"
-                }
-            }
+                ]}
         ],
         "pre_delay": 0,
         "post_delay": 0,

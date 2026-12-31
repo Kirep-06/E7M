@@ -11,7 +11,7 @@ import (
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
-// 纯 Pipeline 条件走 VerifyTarget。需要任务状态或结算等稳的操作在此用同一个复核组件。
+// 纯 Pipeline 条件直接识别。任务状态在此读取，结算保留业务等稳。
 type input struct{}
 
 type operation struct {
@@ -279,6 +279,12 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 		if err != nil || d == nil || !d.Hit || d.ID <= 0 || d.ID == firstID || d.Name != name {
 			return proposal{}, maa.Rect{}, false
 		}
+		if name == "__ForgeStartBattleSource" {
+			incomplete, err := ctx.RunRecognition("ForgeIncomplete", img)
+			if err != nil || incomplete == nil || incomplete.Hit {
+				return proposal{}, maa.Rect{}, false
+			}
+		}
 		selected, err := recogtarget.SelectDetail(ctx, name, d)
 		if err != nil || selected == nil || selected.Box != d.Box {
 			return proposal{}, maa.Rect{}, false
@@ -305,15 +311,16 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 			if !hit && retainObservation(op.check) {
 				observed = &p.state
 			}
-		} else if hit && op.check == "ForgeBoxDue" {
-			// 只在末拍读取一次，供售后判断，不作为出售条件。
+		}
+		if hit && op.check == "ForgeBoxDue" {
+			// 只在当前帧读取一次，供售后判断，不作为出售条件。
 			boxCount, _ = readFrame(ctx, img, "ForgeBoxCount")
 		}
 		return p, p.anchor, hit
 	}
 	var last proposal
 	if op.freeze == (maa.Rect{}) {
-		last, _, ok = recogtarget.Verify(ctx, a, op.risk, read, op.compare(before))
+		last, _, ok = read(a.Img)
 	} else {
 		last, _, ok = recogtarget.VerifySeries(ctx, a, op.risk, read, sameProposal, func() image.Image { return settledFrame(ctx, op.freeze) })
 	}

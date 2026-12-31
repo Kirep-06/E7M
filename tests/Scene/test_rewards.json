@@ -66,9 +66,7 @@
         },
         {
             "image": "SoulRankMotion.png",
-            "hits": [
-                "InBusinessInputClear"
-            ]
+            "hits": []
         },
         {
             "image": "RewardPopup.png",
@@ -151,22 +149,19 @@
         {
             "image": "Home.png",
             "hits": [
-                "EpisodeMotionExcluded",
-                "InBusinessInputClear"
+                "EpisodeMotionExcluded"
             ]
         },
         {
             "image": "Pack.png",
             "hits": [
-                "EpisodeMotionExcluded",
-                "InBusinessInputClear"
+                "EpisodeMotionExcluded"
             ]
         },
         {
             "image": "BuffEffects.png",
             "hits": [
-                "EpisodeMotionExcluded",
-                "InBusinessInputClear"
+                "EpisodeMotionExcluded"
             ]
         },
         {
@@ -182,7 +177,6 @@
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
-                "InBusinessInputClear",
                 {
                     "node": "SceneDialogClickToClose",
                     "box": [

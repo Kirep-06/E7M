@@ -29,7 +29,7 @@ func (f *frame) read(key string, roi ...box) *maa.RecognitionDetail {
 		return nil
 	}
 	name := prefix + key
-	if key == "InBusinessInputClear" || key == "InNetworkDiamond" || key == "InNetworkPrompt" {
+	if key == "InNetworkDiamond" || key == "InNetworkPrompt" {
 		name = key
 	}
 	var overrides []any
@@ -61,12 +61,13 @@ func (f *frame) recognize(name string, overrides ...any) *maa.RecognitionDetail 
 	return d
 }
 func (f *frame) has(k string) bool {
-	if k != "InBusinessInputClear" {
-		return f.read(k) != nil
-	}
+	return f.read(k) != nil
+}
+
+func (f *frame) inputClear() bool {
 	// 仅复用本次回调同一原图上无覆盖参数的净空结果。复拍创建独立 frame。
 	if !f.clearChecked && !f.invalid {
-		f.clear = f.read(k) != nil
+		f.clear = f.recognize("InBusinessInputBlocked") == nil && !f.invalid
 		f.clearChecked = !f.invalid
 	}
 	return !f.invalid && f.clear

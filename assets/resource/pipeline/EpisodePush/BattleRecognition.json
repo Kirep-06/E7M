@@ -172,6 +172,8 @@
             "EpisodePauseIcon",
             "EpisodeBattlePause",
             "EpisodeBattleAuto",
+            "InBattleMvpConfirm",
+            "InNetworkDisconnected",
             "EpisodeVideoHint",
             "EpisodeVideoDownload",
             "EpisodeStorySkip",
@@ -272,15 +274,7 @@
         "recognition": "And",
         "all_of": [
             "EpisodeGoldClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeAnyMission"
-                }
-            },
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+            {"recognition": "Custom", "custom_recognition": "EpisodeGoldResult"}
         ]
     }
 }

@@ -1,0 +1,109 @@
+{
+    "configs": {
+        "name": "国服竞技场",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "Lobby.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateArenaOpenSource",
+                    "box": [
+                        1167,
+                        377,
+                        68,
+                        24
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Hub.png",
+            "hits": [
+                "InArenaHub",
+                {
+                    "node": "__ScenePrivateEnterNormalSource",
+                    "box": [
+                        457,
+                        654,
+                        80,
+                        31
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Players.png",
+            "hits": [
+                "InArenaList",
+                "__ScenePrivateArenaSelectNpcSource",
+                "__ArenaPoints1",
+                "__ArenaPoints2",
+                "__ArenaPoints3",
+                "__ArenaRow1"
+            ]
+        },
+        {
+            "image": "Foes2.png",
+            "hits": [
+                "InArenaList",
+                "InArenaPvp",
+                "__ScenePrivateArenaSelectNpcSource",
+                "__ArenaPoints2",
+                "__ArenaPoints3"
+            ]
+        },
+        {
+            "image": "Chosen.png",
+            "hits": [
+                "InArenaList",
+                "__ScenePrivateArenaSelectNpcSource",
+                "__ArenaChallenge",
+                "__ArenaPoints2",
+                "__ArenaPoints3",
+                "__ArenaRow1",
+                "__ArenaSelected1"
+            ]
+        },
+        {
+            "image": "WTitle.png",
+            "hits": [
+                "__ScenePrivateArenaWeeklyTitle",
+                "__ScenePrivateArenaWeeklySelectSource"
+            ]
+        },
+        {
+            "image": "Claim.png",
+            "hits": [
+                "SceneArenaWeeklyFrame"
+            ]
+        },
+        {
+            "image": "Team.png",
+            "hits": [
+                "InArenaTeamReady",
+                "__ArenaFight",
+                {
+                    "node": "__ArenaPvpStartSource",
+                    "box": [
+                        802,
+                        641,
+                        88,
+                        38
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Settled.png",
+            "hits": [
+                "__ArenaWinVisible",
+                "__ArenaResultButton",
+                "__ArenaWonSource"
+            ]
+        }
+    ]
+}

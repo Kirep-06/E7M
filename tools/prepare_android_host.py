@@ -34,6 +34,7 @@ def prepare(host: Path, *, with_tests: bool = False) -> None:
         "host-permissions.patch",
         "host-logs.patch",
         "host-startup.patch",
+        "host-debug-recording.patch",
     ):
         subprocess.run(["git", "apply", str(patches / name)], cwd=host, check=True)
     if with_tests:

@@ -6,6 +6,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonDateRelogin",
             "__SummonDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonWishPrompt",
@@ -26,6 +27,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonDateRelogin",
             "__SummonDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonWishPrompt",
@@ -36,12 +38,8 @@
         ]
     },
     "__SummonChoose": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__SummonChooseSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__SummonChooseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -66,6 +64,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonDateRelogin",
             "__SummonUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonWishPrompt",
@@ -123,12 +122,8 @@
     },
     "__SummonDraw": {
         "desc": "免费单抽仅在原免费页持续可用时补点，动画及结算交给原等待。",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__SummonDrawSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__SummonDrawSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -158,6 +153,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonUnconfirmedDateRelogin",
             "__SummonUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonLogArtifact",
@@ -180,10 +176,11 @@
             "focus": "每日免费召唤获得神器「%s」"
         },
         "post_delay": 0,
-        "rate_limit": 500,
+        "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDateRelogin",
             "__SummonFinishDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonReturn"
@@ -204,10 +201,11 @@
             "focus": "每日免费召唤获得英雄「%s」"
         },
         "post_delay": 0,
-        "rate_limit": 500,
+        "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDateRelogin",
             "__SummonFinishDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonDismissVoice",
@@ -215,12 +213,8 @@
         ]
     },
     "__SummonDismissVoice": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__SummonDismissVoiceBound",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__SummonDismissVoiceBound"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -244,18 +238,15 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDateRelogin",
             "__SummonFinishDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonReturn"
         ]
     },
     "__SummonReturn": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__SummonReturnBound",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__SummonReturnBound"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -275,10 +266,11 @@
             "total_ms": 20000
         },
         "post_delay": 0,
-        "rate_limit": 500,
+        "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__SummonFinishDateRelogin",
             "__SummonFinishDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__SummonExit"
@@ -299,10 +291,7 @@
     },
     "__SummonDate": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -319,10 +308,7 @@
     },
     "__SummonUnconfirmedDate": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -339,10 +325,7 @@
     },
     "__SummonFinishDate": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -357,5 +340,47 @@
         "next": [
             "__SummonWait"
         ]
+    },
+    "__SummonDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "DailyFreeSummon"
+        ]
+    },
+    "__SummonUnconfirmedDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
+    },
+    "__SummonFinishDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

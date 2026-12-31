@@ -46,39 +46,26 @@
     "__ArenaFight": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     785,
                     621,
                     134,
                     74
-                ],
-                "template": "Arena/Fight.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "template": "Arena/Fight.png", "threshold": 0.88},
+            {"recognition": "ColorMatch", "roi": [
                     677,
                     657,
                     228,
                     36
-                ],
-                "method": 40,
-                "lower": [
+                ], "method": 40, "lower": [
                     40,
                     90,
                     65
-                ],
-                "upper": [
+                ], "upper": [
                     80,
                     255,
                     255
-                ],
-                "count": 1000
-            },
-            "InNetworkClear"
+                ], "count": 1000}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -89,14 +76,10 @@
         "recognition": "And",
         "all_of": [
             "__ArenaQuick",
-            {
-                "recognition": "Or",
-                "any_of": [
+            {"recognition": "Or", "any_of": [
                     "__ArenaNpcReward",
                     "InArenaTeamReady"
-                ]
-            },
-            "InBusinessInputClear"
+                ]}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -104,20 +87,12 @@
     },
     "__ArenaQuick": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+        "all_of": [{"recognition": "TemplateMatch", "roi": [
                     785,
                     621,
                     134,
                     74
-                ],
-                "template": "Arena/Quick.png",
-                "threshold": 0.88
-            },
-            "InNetworkClear"
-        ],
+                ], "template": "Arena/Quick.png", "threshold": 0.88}],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -139,39 +114,26 @@
     "__ArenaChallenge": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     543,
                     612,
                     200,
                     98
-                ],
-                "template": "Arena/Challenge.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "template": "Arena/Challenge.png", "threshold": 0.88},
+            {"recognition": "ColorMatch", "roi": [
                     535,
                     673,
                     202,
                     18
-                ],
-                "method": 40,
-                "lower": [
+                ], "method": 40, "lower": [
                     40,
                     95,
                     76
-                ],
-                "upper": [
+                ], "upper": [
                     82,
                     255,
                     255
-                ],
-                "count": 1200
-            },
-            "InNetworkClear"
+                ], "count": 1200}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -192,43 +154,29 @@
         "rate_limit": 0
     },
     "__ArenaAutoOff": {
-        "desc": "暂停图标仅供首击确认战场。补点仍须同时看到静止的自动图标和可操作技能栏金边，防止误关已开启的自动战斗。",
+        "desc": "静止的自动图标和可操作技能栏金边同时出现才是手动候选，头像栏开启信号优先。",
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1096,
                     6,
                     64,
                     56
-                ],
-                "template": "Arena/AutoOff.png",
-                "threshold": 0.92
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "template": "Arena/AutoOff.png", "threshold": 0.92},
+            {"recognition": "ColorMatch", "roi": [
                     1173,
                     700,
                     86,
                     13
-                ],
-                "method": 40,
-                "lower": [
+                ], "method": 40, "lower": [
                     12,
                     72,
                     95
-                ],
-                "upper": [
+                ], "upper": [
                     32,
                     255,
                     255
-                ],
-                "count": 108
-            },
-            "InNetworkClear",
-            "InBusinessInputClear"
+                ], "count": 108}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -236,20 +184,12 @@
     },
     "__ArenaResultButton": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+        "all_of": [{"recognition": "TemplateMatch", "roi": [
                     1095,
                     607,
                     158,
                     99
-                ],
-                "template": "Arena/ResultOK.png",
-                "threshold": 0.88
-            },
-            "InNetworkClear"
-        ],
+                ], "template": "Arena/ResultOK.png", "threshold": 0.88}],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -285,19 +225,13 @@
     "__ArenaQuickResult": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     679,
                     590,
                     160,
                     99
-                ],
-                "template": "Arena/QuickOK.png",
-                "threshold": 0.88
-            },
-            "__ArenaQuickVictory",
-            "InNetworkClear"
+                ], "template": "Arena/QuickOK.png", "threshold": 0.88},
+            "__ArenaQuickVictory"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -578,10 +512,7 @@
     "__ArenaRefreshDialogVisible": {
         "desc": "取消刷新后观察原弹窗标题和确认按钮，取消按钮只定位首击。",
         "recognition": "And",
-        "all_of": [
-            "__ArenaRefreshConfirm",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["__ArenaRefreshConfirm"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -589,29 +520,18 @@
     "__ArenaRefreshConfirm": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     759,
                     461,
                     105,
                     71
-                ],
-                "template": "Arena/RefreshOK.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+                ], "template": "Arena/RefreshOK.png", "threshold": 0.88},
+            {"recognition": "TemplateMatch", "roi": [
                     502,
                     167,
                     280,
                     81
-                ],
-                "template": "Arena/RefreshTitle.png",
-                "threshold": 0.88
-            },
-            "InNetworkClear"
+                ], "template": "Arena/RefreshTitle.png", "threshold": 0.88}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -620,10 +540,7 @@
     "__ArenaFlagDialogVisible": {
         "desc": "取消购旗后观察原弹窗标题和购买按钮，取消按钮只定位首击。",
         "recognition": "And",
-        "all_of": [
-            "__ArenaFlagDialog",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["__ArenaFlagDialog"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -632,18 +549,12 @@
         "recognition": "And",
         "all_of": [
             "__ArenaBuy",
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     540,
                     97,
                     197,
                     99
-                ],
-                "template": "Arena/FlagDialog.png",
-                "threshold": 0.88
-            },
-            "InNetworkClear"
+                ], "template": "Arena/FlagDialog.png", "threshold": 0.88}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -652,38 +563,21 @@
     "__ArenaFriendOffer": {
         "recognition": "And",
         "all_of": [
-            "__ArenaFriendSelected",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ArenaSkySelected"
-                }
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "Custom", "custom_recognition": "ArenaFriendCurrency"},
+            {"recognition": "TemplateMatch", "roi": [
                     378,
                     308,
                     117,
                     114
-                ],
-                "template": "Arena/Heart.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+                ], "template": "Arena/Heart.png", "threshold": 0.88},
+            {"recognition": "TemplateMatch", "roi": [
                     509,
                     304,
                     111,
                     129
-                ],
-                "template": "Arena/Five.png",
-                "threshold": 0.88
-            }
+                ], "template": "Arena/Five.png", "threshold": 0.88}
         ],
-        "box_index": 2,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -852,24 +746,13 @@
     },
     "__ArenaListClear": {
         "recognition": "And",
-        "all_of": [
-            "InArenaPvp",
-            "InBusinessClearAfterNetworkAndDate",
-            "InSceneClearAfterBusiness",
-            "__ArenaNotInterrupted"
-        ]
+        "all_of": ["InArenaPvp"]
     },
     "__ArenaUnselectedList": {
         "recognition": "And",
         "all_of": [
             "__ArenaListClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ArenaSelectionVisible"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ArenaIdleList"}
         ]
     },
     "__ArenaSavedNames": {
@@ -879,20 +762,11 @@
     "__ArenaIdentityLost": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "Or",
-                "any_of": [
+            {"recognition": "Or", "any_of": [
                     "__ArenaFullList",
                     "__ArenaSelectionVisible"
-                ]
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ArenaSavedNames"
-                }
-            }
+                ]},
+            {"recognition": "Custom", "custom_recognition": "ArenaRosterUnconfirmed"}
         ]
     },
     "__ArenaOtherFirst": {
@@ -906,14 +780,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChallengeReady1",
-            "__ArenaCanFirst",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ArenaOtherFirst"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ArenaFirstOnly"}
         ]
     },
     "__ArenaObserveFirst": {
@@ -931,14 +798,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChallengeReady2",
-            "__ArenaCanSecond",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ArenaOtherSecond"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ArenaSecondOnly"}
         ]
     },
     "__ArenaObserveSecond": {
@@ -956,14 +816,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaChallengeReady3",
-            "__ArenaCanThird",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ArenaOtherThird"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ArenaThirdOnly"}
         ]
     },
     "__ArenaObserveThird": {
@@ -1029,18 +882,12 @@
         "recognition": "And",
         "all_of": [
             "__ArenaQuickVictory",
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     452,
                     590,
                     164,
                     99
-                ],
-                "template": "Arena/Report.png",
-                "threshold": 0.85
-            },
-            "InBusinessInputClear"
+                ], "template": "Arena/Report.png", "threshold": 0.85}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1050,8 +897,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaVictory",
-            "__ArenaBattleReport",
-            "InBusinessInputClear"
+            "__ArenaBattleReport"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1061,8 +907,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaDefeat",
-            "__ArenaBattleReport",
-            "InBusinessInputClear"
+            "__ArenaBattleReport"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1096,15 +941,18 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ArenaNotInterrupted": {
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "__ArenaInterrupted"
-        },
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
+    "__ArenaInputInterrupted": {
+        "recognition": "Or",
+        "any_of": [
+            {
+                "recognition": "And",
+                "all_of": [
+                    "EnterGame",
+                    "InBusinessInputClear"
+                ]
+            },
+            "InArenaDisconnected"
+        ]
     },
     "__ArenaFriendSelected": {
         "recognition": "ColorMatch",
@@ -1131,14 +979,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaSkySelected",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ArenaFriendSelected"
-                }
-            },
-            "__ArenaSkyOffer"
+            {"recognition": "Custom", "custom_recognition": "ArenaSkyCurrency"}
         ]
     },
     "__ArenaSingleOffer": {

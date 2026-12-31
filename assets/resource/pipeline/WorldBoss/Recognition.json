@@ -159,21 +159,13 @@
     "__WorldBossAssist": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     23,
                     79,
                     212,
                     49
-                ],
-                "expected": [
-                    "^选择辅助队伍$"
-                ],
-                "only_rec": true
-            },
-            "InWorldBossTitle",
-            "InBusinessInputClear"
+                ], "expected": ["^选择辅助队伍$"], "only_rec": true},
+            "InWorldBossTitle"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -233,21 +225,13 @@
     "__WorldBossFormation": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     111,
                     636,
                     105,
                     39
-                ],
-                "expected": [
-                    "^自动配置$"
-                ],
-                "only_rec": true
-            },
-            "InWorldBossTitle",
-            "InBusinessInputClear"
+                ], "expected": ["^自动配置$"], "only_rec": true},
+            "InWorldBossTitle"
         ],
         "pre_delay": 0,
         "post_delay": 0,

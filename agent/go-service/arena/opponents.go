@@ -114,11 +114,13 @@ func changedRows(before, after names) (int, bool) {
 func matchOpponents(component string, before, after names) (int, bool) {
 	count, valid := changedRows(before, after)
 	if !valid {
-		return -1, false
+		return -1, component == "ArenaRosterUnconfirmed"
 	}
 	switch component {
 	case "ArenaSameOpponents":
 		return count, count == 0
+	case "ArenaRosterUnconfirmed":
+		return count, count > 0
 	case "ArenaNewOpponents":
 		return count, count >= 2
 	default:
@@ -147,27 +149,38 @@ func (o *opponents) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.C
 		}
 		return &maa.CustomRecognitionResult{Box: arg.Roi}, true
 	}
-	if arg.CustomRecognitionName == "ArenaSelectionAllowed" {
-		if o.blocked(arg.TaskID) {
+	if arg.CustomRecognitionName == "ArenaSelectionAllowed" || arg.CustomRecognitionName == "ArenaSelectionRejected" {
+		if o.blocked(arg.TaskID) != (arg.CustomRecognitionName == "ArenaSelectionRejected") {
 			return nil, false
 		}
 		return &maa.CustomRecognitionResult{Box: arg.Roi}, true
 	}
 	rows, ok := readNames(arg.Img)
 	if !ok {
+		if arg.CustomRecognitionName == "ArenaRosterUnconfirmed" {
+			return &maa.CustomRecognitionResult{Box: arg.Roi}, true
+		}
 		return nil, false
 	}
 	const node = "__ArenaPvpList"
 	switch arg.CustomRecognitionName {
-	case "ArenaNewOpponents", "ArenaSameOpponents":
+	case "ArenaNewOpponents", "ArenaSameOpponents", "ArenaRosterUnconfirmed":
+		// A missing or invalid snapshot ends the refresh attempt as a conflict.
+		unconfirmed := arg.CustomRecognitionName == "ArenaRosterUnconfirmed"
 		data, err := ctx.GetNodeJSON(node)
 		if err != nil {
 			log.Error().Err(err).Msg("读取竞技场对手列表失败")
+			if unconfirmed {
+				return &maa.CustomRecognitionResult{Box: arg.Roi}, true
+			}
 			return nil, false
 		}
 		var saved struct{ Attach struct{ Rows names } }
 		if err = json.Unmarshal([]byte(data), &saved); err != nil {
 			log.Error().Err(err).Msg("解析竞技场对手列表失败")
+			if unconfirmed {
+				return &maa.CustomRecognitionResult{Box: arg.Roi}, true
+			}
 			return nil, false
 		}
 		count, matched := matchOpponents(arg.CustomRecognitionName, saved.Attach.Rows, rows)

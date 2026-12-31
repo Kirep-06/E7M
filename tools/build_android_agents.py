@@ -433,6 +433,8 @@ def build_go(*, ndk: Path, abi: str, api: int, version: str, out_so: Path) -> No
     )
     out_so.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
+        sys.executable,
+        str(ROOT / "tools" / "go_events.py"),
         go,
         "build",
         "-mod=readonly",

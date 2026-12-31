@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"image"
 
+	"e7m/agent/go-service/pkg/battleauto"
 	"e7m/agent/go-service/pkg/recogtarget"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -57,7 +58,7 @@ func (*speedSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 		}
 		return &maa.CustomRecognitionResult{Box: box}, true
 	}
-	_, box, ok := recogtarget.Verify(ctx, a, recogtarget.RiskNormal, read, func(a, b bool) bool { return a && b })
+	_, box, ok := read(a.Img)
 	if alreadyDouble && !task.Stopping() && unchanged(ctx, "EpisodeSetSpeed", data) {
 		if err := ctx.OverridePipeline(map[string]any{"EpisodeSetSpeed": map[string]any{"enabled": false}}); err != nil {
 			log.Error().Err(err).Msg("停止复核战斗倍速失败")
@@ -145,21 +146,25 @@ func (*autoSwitch) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	if err != nil || json.Unmarshal([]byte(data), &n) != nil {
 		return nil, false
 	}
-	if a.CurrentTaskName == "__EpisodeRetryAuto" {
+	if a.CurrentTaskName == "__EpisodeRetryAuto" || n.Attach.AutoClicked {
+		on, valid := battleauto.Check(ctx, a.Img, "EpisodeCombatVisible")
+		if !valid || on || a.CurrentTaskName != "__EpisodeRetryAuto" || !n.Attach.AutoClicked || n.Attach.Arrow == (arrowMask{}) {
+			return nil, false
+		}
 		d, err := ctx.RunRecognition("EpisodeAutoIdle", a.Img)
-		if err != nil || d == nil || !d.Hit || !n.Attach.AutoClicked || n.Attach.Arrow == (arrowMask{}) || autoArrow(a.Img) != n.Attach.Arrow {
+		if err != nil || d == nil || !d.Hit || autoArrow(a.Img) != n.Attach.Arrow {
 			return nil, false
 		}
 		return &maa.CustomRecognitionResult{Box: d.Box}, true
-	}
-	if n.Attach.AutoClicked {
-		return nil, false
 	}
 	ctrl := task.GetController()
 	if ctrl == nil {
 		return nil, false
 	}
 	read := func(frame image.Image) (image.Image, maa.Rect, bool) {
+		if on, valid := battleauto.Check(ctx, frame, "EpisodeCombatVisible"); !valid || on {
+			return nil, maa.Rect{}, false
+		}
 		idle, err := ctx.RunRecognition("EpisodeAutoIdle", frame)
 		if err != nil || idle == nil || !idle.Hit {
 			return nil, maa.Rect{}, false

@@ -1,6 +1,9 @@
 package secretshop
 
 import (
+	"image"
+	"image/png"
+	"os"
 	"testing"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -47,5 +50,27 @@ func TestDateNoticeAloneDoesNotResetSlideLimit(t *testing.T) {
 	}
 	if canSlide(slideHits{"__SecretShopSlide": 1, "__SecretShopRetrySlide": 1, "__SecretShopLastSlide": 1}) {
 		t.Fatal("last slide did not consume the remaining attempt")
+	}
+}
+
+func TestShelfIconFlash(t *testing.T) {
+	load := func(name string) image.Image {
+		f, err := os.Open("../../../tests/E7MTestset/ADB/Default/Scene/" + name + ".png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		img, err := png.Decode(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	sold, book := load("ShopBookSold"), load("ShopBook")
+	if iconStable(sold, sold, 95) || iconStable(sold, book, 95) || iconStable(book, sold, 530) {
+		t.Fatal("flash or changing icon treated as stable")
+	}
+	if !iconStable(book, book, 95) || !iconStable(sold, sold, 530) {
+		t.Fatal("stable icon rejected")
 	}
 }

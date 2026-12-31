@@ -5,21 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"e7m/agent/go-service/pkg/maaregister"
-	"e7m/agent/go-service/pkg/recogtarget"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
-
-// Register 注册只读判据，不执行记名或调量动作。
-func Register() {
-	maaregister.Recognition("SummonSameHero", &summonResult{voice: true})
-	maaregister.Recognition("SummonSameResult", &summonResult{})
-	maaregister.Recognition("ShopEnergyAfterPlus", &quantity{prior: "__ShopEnergyPlus"})
-	maaregister.Recognition("ShopEnergyAfterMax", &quantity{prior: "__ShopEnergyMax"})
-}
-
-type summonResult struct{ voice bool }
-type quantity struct{ prior string }
 
 // GetLatestNode 可能取到上次任务。仅接受当前根实际完成的唯一对应节点。
 func previous(ctx *maa.Context, names ...string) *maa.RecognitionDetail {
@@ -41,10 +28,7 @@ func previous(ctx *maa.Context, names ...string) *maa.RecognitionDetail {
 		if result != nil || !n.RunCompleted || n.Name != name || n.Recognition == nil || !n.Recognition.Hit || n.Recognition.Name != name {
 			return nil
 		}
-		result, err = recogtarget.Unwrap(ctx, n.Recognition)
-		if err != nil {
-			return nil
-		}
+		result = n.Recognition
 	}
 	return result
 }

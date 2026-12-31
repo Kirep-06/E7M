@@ -13,7 +13,7 @@ import (
 )
 
 // The roster and refresh button can stay identical while a row turns gold.
-// Verify calls this same pure source on both frames, before saving any rows.
+// The refresh recognizer checks the choice on the same frame before saving rows.
 func TestRefreshSourceRejectsNewChoice(t *testing.T) {
 	nodes := map[string]struct {
 		Recognition string
@@ -30,17 +30,12 @@ func TestRefreshSourceRejectsNewChoice(t *testing.T) {
 		}
 	}
 	source := nodes["__ArenaRefreshSource"]
-	var veto struct {
-		Kind  string                `json:"custom_recognition"`
-		Param struct{ Node string } `json:"custom_recognition_param"`
-	}
-	if source.Recognition != "And" || len(source.AllOf) != 3 ||
-		string(source.AllOf[0]) != `"__ArenaCanRefresh"` || string(source.AllOf[1]) != `"__ArenaListClear"` ||
-		json.Unmarshal(source.AllOf[2], &veto) != nil || veto.Kind != "NotMatched" || veto.Param.Node != "__ArenaChoiceVisible" {
-		t.Fatal("refresh must exclude every visible choice on the final frame")
+	if source.Recognition != "And" || len(source.AllOf) != 2 ||
+		string(source.AllOf[0]) != `"__ArenaCanRefresh"` || string(source.AllOf[1]) != `"__ArenaListClear"` {
+		t.Fatal("refresh must require the refresh button and the opponent list")
 	}
 	for name, conflicts := range map[string][]string{
-		veto.Param.Node:           {"__ArenaSelectionVisible", "__ArenaCanFirst", "__ArenaCanSecond", "__ArenaCanThird"},
+		refreshConflict:           {"__ArenaSelectionVisible", "__ArenaCanFirst", "__ArenaCanSecond", "__ArenaCanThird"},
 		"__ArenaSelectionVisible": {"__ArenaSelected1", "__ArenaSelected2", "__ArenaSelected3", "__ArenaChallenge"},
 	} {
 		for _, conflict := range conflicts {
@@ -139,6 +134,10 @@ func TestMatchOpponents(t *testing.T) {
 				t.Fatal("刷新前两次名单复核不一致")
 			}
 			_, fresh := matchOpponents("ArenaNewOpponents", tc.before, tc.after)
+			_, conflict := matchOpponents("ArenaRosterUnconfirmed", tc.before, tc.after)
+			if conflict == same {
+				t.Fatal("opponent mismatch did not stop refresh")
+			}
 			if same != tc.same || fresh != tc.fresh {
 				t.Fatalf("same=%v fresh=%v, want %v %v", same, fresh, tc.same, tc.fresh)
 			}

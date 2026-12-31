@@ -77,7 +77,7 @@ func routes(arrows []box, icons []node, blocked []box) (node, []node, bool) {
 	return best, reachable, best.kind != ""
 }
 func (f *frame) route(s *journal) evidence {
-	if !f.has("MapFooter") || f.has("MapBlocked") || !f.has("InBusinessInputClear") {
+	if !f.has("MapFooter") || f.has("MapBlocked") || !f.inputClear() {
 		return evidence{}
 	}
 	// Dark, almost constant patches can produce high normalized correlation.

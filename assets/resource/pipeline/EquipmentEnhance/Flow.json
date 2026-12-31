@@ -105,30 +105,19 @@
     "__EquipPowderRefundReady": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     562,
                     137,
                     156,
                     60
-                ],
-                "template": "SceneManager/RewardPopupTitle.png",
-                "threshold": 0.9
-            },
-            {
-                "recognition": "OCR",
-                "roi": [
+                ], "template": "SceneManager/RewardPopupTitle.png", "threshold": 0.9},
+            {"recognition": "OCR", "roi": [
                     468,
                     221,
                     344,
                     40
-                ],
-                "expected": ["^超过上限的经验值已作为强化粉末返还[。.]?$"],
-                "only_rec": true
-            },
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+                ], "expected": ["^超过上限的经验值已作为强化粉末返还[。.]?$"], "only_rec": true},
+            "InDialogCloseReady"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -217,10 +206,7 @@
     },
     "__EquipmentDate": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "FalseAction",

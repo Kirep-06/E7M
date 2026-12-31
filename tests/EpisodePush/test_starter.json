@@ -60,6 +60,7 @@
         {
             "image": "StarterAuto.png",
             "hits": [
+                "BattleAutoEnabled",
                 "EpisodeStarterUnlocked"
             ]
         },

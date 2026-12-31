@@ -19,3 +19,30 @@ func Recognition(name string, recognition maa.CustomRecognitionRunner) {
 		log.Error().Err(err).Str("component", name).Msg("failed to register custom recognition")
 	}
 }
+
+// OnFrame registers a fixed business decision. The module owns all inputs.
+// A failed read invalidates the decision even if the predicate would accept a miss.
+func OnFrame(name string, decide func(hit func(string) bool) bool) {
+	Recognition(name, maa.CustomRecognitionFunc(func(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+		if ctx == nil || a == nil || a.Img == nil {
+			return nil, false
+		}
+		valid := true
+		hit := func(node string) bool {
+			if !valid {
+				return false
+			}
+			d, err := ctx.RunRecognition(node, a.Img)
+			if err != nil || d == nil {
+				valid = false
+				log.Warn().Err(err).Str("component", name).Str("node", node).Msg("业务状态识别失败")
+				return false
+			}
+			return d.Hit
+		}
+		if !decide(hit) || !valid {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: a.Roi}, true
+	}))
+}

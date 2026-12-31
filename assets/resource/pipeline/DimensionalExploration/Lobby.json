@@ -77,31 +77,18 @@
     "__ExploreOpenBattleSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1160,
                     292,
                     100,
                     66
-                ],
-                "template": "DimensionalExploration/BattleLobby.png",
-                "green_mask": true,
-                "method": 5,
-                "threshold": 0.9
-            },
-            "InHome",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "template": "DimensionalExploration/BattleLobby.png", "green_mask": true, "method": 5, "threshold": 0.9},
+            "InHome"
         ]
     },
     "__ExploreOpenBattle": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExploreOpenBattleSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ExploreOpenBattleSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -109,7 +96,7 @@
             "action": "Click",
             "position_risk": "normal",
             "retry_node": "__ExploreOpenBattle",
-            "input_after": [],
+            "input_after": ["__ExploreOpenCard"],
             "wait_nodes": [
                 "__ExploreOpenCardSource",
                 "InNetworkDiamond",
@@ -125,6 +112,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreOpenCard",
@@ -134,40 +122,23 @@
     "__ExploreOpenCardSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     39,
                     170,
                     200,
                     64
-                ],
-                "template": "DimensionalExploration/BattleCard.png",
-                "method": 5,
-                "threshold": 0.9
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+                ], "template": "DimensionalExploration/BattleCard.png", "method": 5, "threshold": 0.9},
+            {"recognition": "TemplateMatch", "roi": [
                     52,
                     6,
                     88,
                     56
-                ],
-                "template": "DimensionalExploration/BattleTab.png",
-                "method": 5,
-                "threshold": 0.9
-            },
-            "InBusinessInputClear"
+                ], "template": "DimensionalExploration/BattleTab.png", "method": 5, "threshold": 0.9}
         ]
     },
     "__ExploreOpenCard": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExploreOpenCardSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ExploreOpenCardSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -175,7 +146,7 @@
             "action": "Click",
             "position_risk": "selection",
             "retry_node": "__ExploreOpenCard",
-            "input_after": [],
+            "input_after": ["__ExploreOpenPortal"],
             "wait_nodes": [
                 "__ExploreOpenPortalSource",
                 "InNetworkDiamond",
@@ -191,6 +162,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreOpenPortal",
@@ -200,40 +172,23 @@
     "__ExploreOpenPortalSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1012,
                     624,
                     150,
                     72
-                ],
-                "template": "DimensionalExploration/Portal.png",
-                "method": 5,
-                "threshold": 0.9
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+                ], "template": "DimensionalExploration/Portal.png", "method": 5, "threshold": 0.9},
+            {"recognition": "TemplateMatch", "roi": [
                     794,
                     616,
                     100,
                     95
-                ],
-                "template": "DimensionalExploration/PortalIcon.png",
-                "method": 5,
-                "threshold": 0.9
-            },
-            "InBusinessInputClear"
+                ], "template": "DimensionalExploration/PortalIcon.png", "method": 5, "threshold": 0.9}
         ]
     },
     "__ExploreOpenPortal": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExploreOpenPortalSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ExploreOpenPortalSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -241,7 +196,13 @@
             "action": "Click",
             "position_risk": "normal",
             "retry_node": "__ExploreOpenPortal",
-            "input_after": [],
+            "input_after": [
+                "__ExploreResumeRun",
+                "__ExploreStart",
+                "__ExploreOpenStages",
+                "__ExploreFinish",
+                "__ExploreAgain"
+            ],
             "wait_nodes": [
                 "__ExploreBridge",
                 "InNetworkDiamond",
@@ -257,8 +218,11 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ExploreSettledFinish",
+            "[Anchor]ExploreSettledAgain",
             "__ExploreResumeRun",
             "__ExploreStart",
             "__ExploreOpenStages",
@@ -268,41 +232,24 @@
     "__ExploreResumeRunSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1020,
                     623,
                     136,
                     70
-                ],
-                "template": "DimensionalExploration/ResumeRun.png",
-                "method": 5,
-                "threshold": 0.9
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+                ], "template": "DimensionalExploration/ResumeRun.png", "method": 5, "threshold": 0.9},
+            {"recognition": "TemplateMatch", "roi": [
                     726,
                     624,
                     125,
                     70
-                ],
-                "template": "DimensionalExploration/AbandonRun.png",
-                "method": 5,
-                "threshold": 0.9
-            },
-            "__ExploreBridge",
-            "InBusinessInputClear"
+                ], "template": "DimensionalExploration/AbandonRun.png", "method": 5, "threshold": 0.9},
+            "__ExploreBridge"
         ]
     },
     "__ExploreResumeRun": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExploreResumeRunSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ExploreResumeRunSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -310,7 +257,10 @@
             "action": "Click",
             "position_risk": "normal",
             "retry_node": "__ExploreResumeRun",
-            "input_after": [],
+            "input_after": [
+                "__ExploreResumeSupply",
+                "__ExploreResumeMap"
+            ],
             "wait_nodes": [
                 "__ExploreMapFooter",
                 "__ExploreSupplyKind",
@@ -327,6 +277,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreResumeSupply",
@@ -337,37 +288,19 @@
     "__ExploreOpenStagesSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1183,
                     557,
                     82,
                     65
-                ],
-                "template": "DimensionalExploration/ChangeStage.png",
-                "method": 5,
-                "threshold": 0.9
-            },
+                ], "template": "DimensionalExploration/ChangeStage.png", "method": 5, "threshold": 0.9},
             "__ExploreBridge",
-            "__ExploreStartButton",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ExploreStageOne"
-                }
-            },
-            "InBusinessInputClear"
+            {"recognition": "Custom", "custom_recognition": "ExploreStageSwitch"}
         ]
     },
     "__ExploreOpenStages": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExploreOpenStagesSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ExploreOpenStagesSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -391,6 +324,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreConfirmStage",
@@ -403,54 +337,31 @@
         "recognition": "And",
         "all_of": [
             "__ExploreStageList",
-            "__ExploreSelectStage",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ExploreFirstRow"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ExploreFirstPreview"
-                }
-            },
-            "InBusinessInputClear"
+            {"recognition": "Custom", "custom_recognition": "ExploreStageScroll"}
         ]
     },
     "__ExploreScrollStages": {
         "max_hit": 3,
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExploreScrollStagesSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ExploreScrollStagesSource"],
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "RepeatUntilNotFoundAction",
-        "custom_action_param": {
-            "action": "Swipe",
-            "action_param": {
-                "begin": [
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {"action": "Swipe", "action_param": {"begin": [
                     902,
                     122
-                ],
-                "end": [
+                ], "end": [
                     902,
                     535
-                ],
-                "duration": 360
-            },
-            "position_risk": "normal",
-            "wait_node": "__ExploreScrollStages",
-            "retry_node": "__ExploreScrollStages",
-            "input_after": [],
-            "total_ms": 30000
-        },
+                ], "duration": 360}, "position_risk": "normal", "retry_node": "__ExploreScrollStages", "input_after": [], "total_ms": 30000, "wait_nodes": [
+                "__ExploreFirstRow",
+                "__ExploreFirstPreview",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InCommonPopup",
+                "InLogin",
+                "InDateChange"
+            ]},
         "post_wait_freezes": {
             "time": 300,
             "target": [
@@ -467,6 +378,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreConfirmStage",
@@ -479,24 +391,12 @@
         "all_of": [
             "__ExploreFirstRow",
             "__ExploreStageList",
-            "__ExploreSelectStage",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ExploreFirstPreview"
-                }
-            },
-            "InBusinessInputClear"
+            {"recognition": "Custom", "custom_recognition": "ExploreStageChoice"}
         ]
     },
     "__ExplorePickFirst": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExplorePickFirstSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ExplorePickFirstSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -520,6 +420,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreConfirmStage",
@@ -530,17 +431,12 @@
         "recognition": "And",
         "all_of": [
             "__ExploreSelectStage",
-            "__ExploreSelectedFirst",
-            "InBusinessInputClear"
+            "__ExploreSelectedFirst"
         ]
     },
     "__ExploreConfirmStage": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ExploreConfirmStageSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ExploreConfirmStageSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -564,6 +460,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreStart",

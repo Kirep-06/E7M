@@ -1,0 +1,41 @@
+{
+    "configs": {
+        "name": "国服剧情跳过与购买弹窗互斥",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "StoryConfirm.png",
+            "hits": [
+                "EpisodeStoryPrompt",
+                "EpisodeStoryConfirm",
+                {"node": "__EpisodeConfirmStorySource", "box": [
+                        724,
+                        449,
+                        48,
+                        25
+                    ]},
+                {"node": "__ExploreSkipQuestion", "box": [
+                        716,
+                        439,
+                        66,
+                        42
+                    ]},
+                "__ExploreModal"
+            ]
+        },
+        {
+            "image": "ShopBookDialog.png",
+            "hits": [
+                "__ExploreBuyTitle",
+                "__ExploreModal"
+            ]
+        },
+        {
+            "image": "home.png",
+            "hits": []
+        }
+    ]
+}

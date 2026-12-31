@@ -5,18 +5,18 @@ import (
 	"strings"
 	"time"
 
+	"e7m/agent/go-service/taskersink/userlog"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
 const (
-	networkDeadlineKey     = "network_deadline_ms"
-	networkRetry           = "__ScenePrivateRetry"
-	networkClose           = "__ScenePrivateDisconnectClose"
-	networkClear           = "__ScenePrivateNetworkClearReached"
-	networkVisible         = "__ScenePrivateNetworkVisible"
-	networkReset           = "NetworkRecovered"
-	networkRecoveredSource = "__ScenePrivateNetworkRecoveredSource"
-	blackScreen            = "SceneWaitBlackScreenLoadingExitSource"
+	networkDeadlineKey = "network_deadline_ms"
+	networkRetry       = "__ScenePrivateRetry"
+	networkClose       = "__ScenePrivateDisconnectClose"
+	networkClear       = "__ScenePrivateNetworkClearReached"
+	networkVisible     = "__ScenePrivateNetworkVisible"
+	networkReset       = "NetworkRecovered"
+	blackScreen        = "SceneWaitBlackScreenLoadingExitSource"
 )
 
 type networkRecovered struct{}
@@ -136,4 +136,29 @@ func waitNetwork(ctx *maa.Context, task *maa.Tasker, action string, targets []st
 		return aborted
 	}
 	return interrupted
+}
+
+type businessRelogin struct{}
+
+var _ maa.CustomActionRunner = &businessRelogin{}
+
+func (*businessRelogin) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
+	if ctx == nil || arg == nil || (arg.CurrentTaskName != "__ScenePrivateLoginContinue" && !strings.HasSuffix(arg.CurrentTaskName, "Relogin") && arg.CurrentTaskName != "__EpisodeTitle" && arg.CurrentTaskName != "__EpisodeDefeatTitle") {
+		return false
+	}
+	task := ctx.GetTasker()
+	if task == nil || task.Stopping() || !userlog.ReserveRelogin(arg.TaskID) {
+		return false
+	}
+	if arg.CurrentTaskName == "__ScenePrivateLoginContinue" {
+		d := arg.RecognitionDetail
+		if d == nil || !d.Hit || d.Name != arg.CurrentTaskName || d.Box != arg.Box || task.Stopping() {
+			return false
+		}
+		result, err := runInput(ctx, arg.Box, map[string]any{"type": "Click"})
+		return err == nil && result != nil && result.Success
+	}
+	// Keep the original task's anchors and input history. Only the login loop is nested.
+	result, err := ctx.RunTask("SceneWaitDateHome")
+	return err == nil && result != nil && result.Status.Success() && !task.Stopping()
 }

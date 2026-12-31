@@ -8,6 +8,9 @@
                 "ScenePrepareEpisodeStart"
             ]
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -50,6 +53,9 @@
             "__EpisodeDateSeek",
             "[JumpBack]SceneSkipTutorial",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
             "EpisodeTutorialStop",
             "EpisodePreview",
@@ -65,10 +71,7 @@
     },
     "EpisodePreview": {
         "recognition": "And",
-        "all_of": [
-            "EpisodeAvailable",
-            "InBusinessClearAfterNetworkAndDate"
-        ],
+        "all_of": ["EpisodeAvailable"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -77,8 +80,7 @@
         "recognition": "And",
         "all_of": [
             "EpisodeStageCheck",
-            "EpisodeChecked",
-            "InBusinessClearAfterNetworkAndDate"
+            "EpisodeChecked"
         ],
         "box_index": 0
     },
@@ -116,8 +118,7 @@
         "recognition": "And",
         "all_of": [
             "EpisodeStageLock",
-            "EpisodeLocked",
-            "InBusinessClearAfterNetworkAndDate"
+            "EpisodeLocked"
         ],
         "box_index": 0
     },
@@ -156,14 +157,9 @@
         "all_of": [
             "EpisodeStoryStage",
             "EpisodeAvailable",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "EpisodeButtonText",
-                "roi": "EpisodeStoryStage"
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeButtonText", "roi": "EpisodeStoryStage"}
         ],
-        "box_index": 3
+        "box_index": 2
     },
     "EpisodeReadStory": {
         "enabled": false,
@@ -199,6 +195,7 @@
             "__EpisodeDateSubmitted",
             "[JumpBack]SceneSkipTutorial",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
             "__EpisodeTitle",
             "[JumpBack]SceneCloseBondUnlock",
             "[JumpBack]SceneCloseStoryReward",
@@ -218,14 +215,9 @@
         "all_of": [
             "EpisodeFightStage",
             "EpisodeAvailable",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "EpisodeButtonText",
-                "roi": "EpisodeFightStage"
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeButtonText", "roi": "EpisodeFightStage"}
         ],
-        "box_index": 3
+        "box_index": 2
     },
     "EpisodePrepare": {
         "enabled": false,
@@ -254,23 +246,13 @@
         "recognition": "And",
         "all_of": [
             "EpisodeSupport",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "EpisodeButtonText",
-                "roi": "EpisodeSupport"
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeButtonText", "roi": "EpisodeSupport"}
         ],
-        "box_index": 3
+        "box_index": 1
     },
     "EpisodeContinueSupport": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__EpisodeContinueSupportSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__EpisodeContinueSupportSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -290,38 +272,12 @@
             "__EpisodeWaitTeam"
         ]
     },
-    "EpisodeNoEnergy": {
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "EpisodeReady",
-            "InSceneClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "EpisodeShort"
-            }
-        ],
-        "box_index": 1,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__EpisodeStartReady": {
         "recognition": "And",
         "all_of": [
-            "EpisodeReady",
-            "InSceneClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "EpisodeEnough"
-            },
-            "InBusinessClearAfterNetworkAndDate",
-            "EpisodeStartLabel"
+            "EpisodeReady"
         ],
-        "box_index": 4
+        "box_index": 0
     },
     "__EpisodeStartRetry": {
         "recognition": "Custom",
@@ -355,11 +311,7 @@
     },
     "__EpisodeConfirmMissingHeroReady": {
         "recognition": "And",
-        "all_of": [
-            "InBattleMissingHero",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
-        ]
+        "all_of": ["InBattleMissingHero"]
     },
     "__EpisodeConfirmMissingHeroRetry": {
         "recognition": "Custom",
@@ -393,11 +345,7 @@
     },
     "__EpisodeConfirmEquipmentReady": {
         "recognition": "And",
-        "all_of": [
-            "InBattleUnequippedHero",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
-        ]
+        "all_of": ["InBattleUnequippedHero"]
     },
     "__EpisodeConfirmEquipmentRetry": {
         "recognition": "Custom",
@@ -431,11 +379,7 @@
     },
     "__EpisodeAcceptWarningReady": {
         "recognition": "And",
-        "all_of": [
-            "EpisodePowerWarning",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
-        ],
+        "all_of": ["EpisodePowerWarning"],
         "box_index": 0
     },
     "__EpisodeAcceptWarningRetry": {
@@ -479,6 +423,7 @@
             "__EpisodeDateSubmitted",
             "[JumpBack]SceneSkipTutorial",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
             "__EpisodeTitle",
             "[JumpBack]SceneCloseBondUnlock",
             "[JumpBack]EpisodeCancelSupporter",
@@ -522,6 +467,9 @@
             ],
             "strict": true
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -542,14 +490,7 @@
     },
     "EpisodeStoryObserved": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            {
-                "recognition": "Or",
-                "any_of": [
+        "all_of": [{"recognition": "Or", "any_of": [
                     "InAccountRankUp",
                     "InRewardPopup",
                     "EpisodeStorySkip",
@@ -559,14 +500,8 @@
                     "InStoryRewardTitle",
                     "InFeatureUnlockNotice",
                     "InBondUnlock",
-                    {
-                        "recognition": "Custom",
-                        "custom_recognition": "EpisodeStoryMotion"
-                    }
-                ]
-            }
-        ],
-        "box_index": 1,
+                    {"recognition": "Custom", "custom_recognition": "EpisodeStoryMotion"}
+                ]}],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -578,29 +513,12 @@
         "recognition": "And",
         "all_of": [
             "InEpisode",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeAlbum"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeSettlementVisible"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeMissionList"}
         ]
     },
     "__EpisodeDateSeek": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "EpisodeResetView",
@@ -627,10 +545,7 @@
     },
     "__EpisodeDateSubmitted": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -641,10 +556,7 @@
     "__EpisodeDateUnwind": {
         "desc": "剧情或结算子链只退出回跳，由原等待优先接管。",
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "anchor": {
             "EpisodeDatePending": "__EpisodeReconcile"
@@ -674,10 +586,7 @@
     },
     "__EpisodeDateDefeat": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -695,14 +604,7 @@
     "__EpisodeResumeSeek": {
         "desc": "日切后先由 EpisodeAdvanced 核已有战果。未推进时从当前列表重新寻关，不增加完成数。",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "EpisodeProgressRow"
-        ],
-        "box_index": 1,
+        "all_of": ["EpisodeProgressRow"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "EpisodeResetView",
@@ -716,19 +618,10 @@
         "desc": "仅连续推图。亮态标题交给公共回厅，战斗正常帧在此之前返回。",
         "enabled": false,
         "recognition": "And",
-        "all_of": [
-            "EnterGame",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
-        ],
+        "all_of": ["EnterGame"],
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "SubTask",
-        "custom_action_param": {
-            "sub": [
-                "SceneAnyEnterHome"
-            ]
-        },
+        "custom_action": "BusinessRelogin",
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -824,7 +717,7 @@
         "recognition": "Or",
         "any_of": [
             "InLoginSignIn",
-            "InHome"
+            "InHomeArrived"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -852,6 +745,9 @@
             "[JumpBack]SceneSkipTutorial",
             "EpisodeStoryObserved",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle"
         ],
         "on_error": [
@@ -869,9 +765,11 @@
             "__EpisodeDateSubmitted",
             "[JumpBack]SceneSkipTutorial",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
             "EpisodeContinueSupport",
-            "EpisodeNoEnergy",
             "EpisodeStart"
         ],
         "on_error": [
@@ -889,8 +787,10 @@
             "__EpisodeDateSubmitted",
             "[JumpBack]SceneSkipTutorial",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
-            "EpisodeNoEnergy",
             "EpisodeStart"
         ],
         "on_error": [
@@ -908,6 +808,9 @@
             "__EpisodeDateSubmitted",
             "[JumpBack]SceneSkipTutorial",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
             "EpisodeAdvanced",
             "__EpisodeResumeSeek"
@@ -933,5 +836,49 @@
     "__EpisodeRetryPrepare": {
         "recognition": "Custom",
         "custom_recognition": "EpisodeRemember"
+    },
+    "__EpisodeDateSubmittedRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__EpisodeSubmittedReloginResume"
+        ]
+    },
+    "__EpisodeDateUnwindRelogin": {
+        "desc": "仅结束剧情或结算回跳，由原等待复核标题并执行专用重登。",
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EpisodeSubmittedReloginResume": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterEpisode"
+            ]
+        },
+        "anchor": {
+            "EpisodeDatePending": ""
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__EpisodeWaitReconcile"
+        ]
     }
 }

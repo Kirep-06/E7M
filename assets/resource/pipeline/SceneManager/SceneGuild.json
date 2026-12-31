@@ -30,14 +30,7 @@
     "__ScenePrivateGuildBlocked": {
         "desc": "标题出现就停止导航补点。完整回执优先关闭，无法确认到账或关闭位置时仍阻断。",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateGuildBlockedSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateGuildBlockedSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "FalseAction",
@@ -77,30 +70,18 @@
     "__ScenePrivateGuildMenuReady": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1052,
                     351,
                     55,
                     48
-                ],
-                "template": "SceneManager/GuildShield.png",
-                "threshold": 0.86
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+                ], "template": "SceneManager/GuildShield.png", "threshold": 0.86},
+            {"recognition": "TemplateMatch", "roi": [
                     1212,
                     3,
                     57,
                     57
-                ],
-                "template": "SceneManager/GuildMenuClose.png",
-                "threshold": 0.86
-            },
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "template": "SceneManager/GuildMenuClose.png", "threshold": 0.86}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -108,12 +89,8 @@
     },
     "__ScenePrivateGuildMenu": {
         "desc": "仅从就绪大厅打开快捷菜单。",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateGuildMenuSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateGuildMenuSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -141,17 +118,14 @@
             "[JumpBack]SceneCloseGuildSignInReceipt",
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToGuildRelogin",
             "__ScenePrivateOpenGuild"
         ]
     },
     "__ScenePrivateOpenGuild": {
         "desc": "点击盾牌图标。骑士团标题出现即停止补点，仍须确认无遮挡的骑士团。",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateOpenGuildSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateOpenGuildSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -164,6 +138,7 @@
             "retry_node": "__ScenePrivateOpenGuild",
             "wait_nodes": [
                 "__ScenePrivateGuildTitle",
+                "InDialogCloseReady",
                 "__ScenePrivateGuildBlockedSource",
                 "__ScenePrivateNetworkVisible",
                 "InCommonPopup",
@@ -180,19 +155,37 @@
             "[JumpBack]SceneCloseGuildSignInReceipt",
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToGuildRelogin",
+            "[JumpBack]__ScenePrivateGuildEntryClose",
             "__ScenePrivateGuildReached"
         ]
     },
+    "__ScenePrivateGuildEntryCloseSource": {
+        "recognition": "And",
+        "all_of": ["InDialogCloseReady"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGuildEntryClose": {
+        "recognition": "And",
+        "all_of": ["__ScenePrivateGuildEntryCloseSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "input_after": [],
+            "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateGuildEntryClose",
+            "wait_node": "__ScenePrivateGuildEntryClose"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ScenePrivateToGuild": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateToGuildSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateToGuildSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -209,17 +202,14 @@
             "[JumpBack]SceneCloseGuildSignInReceipt",
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToWorldBossRelogin",
             "__ScenePrivateOpenWorldBoss"
         ]
     },
     "__ScenePrivateOpenWorldBoss": {
         "desc": "首领战入口只负责导航。",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateOpenWorldBossSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateOpenWorldBossSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -249,6 +239,7 @@
             "[JumpBack]SceneCloseGuildSignInReceipt",
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToWorldBossRelogin",
             "__ScenePrivateWorldBossReached"
         ]
     },
@@ -268,20 +259,13 @@
     "__ScenePrivateGuildMenuSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1214,
                     8,
                     54,
                     50
-                ],
-                "template": "SceneManager/HomeQuickMenu.png",
-                "threshold": 0.86
-            },
-            "InHome",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "template": "SceneManager/HomeQuickMenu.png", "threshold": 0.86},
+            "InHome"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -315,5 +299,33 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ScenePrivateDateToGuildRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterGuild"
+        ]
+    },
+    "__ScenePrivateDateToWorldBossRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterWorldBoss"
+        ]
     }
 }

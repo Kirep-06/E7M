@@ -28,36 +28,20 @@ type report struct {
 	pending                     string
 	items                       [len(products)]uint64
 	price                       uint64
-	gold, sky                   currency
-	freshSky                    amount
+	goldSpent, skySpent         uint64
 }
 
 var _ userlog.Reporter = (*report)(nil)
 
-func (r *report) invalidate() {
-	r.price = 0
-	r.invalidateBalances()
-}
-
-func (r *report) invalidateBalances() {
-	r.freshSky = amount{}
-	r.gold.invalidate()
-	r.sky.invalidate()
-}
-
-// Recovery invalidates observations even when the interruption was handled by
-// the nested return-home task. A network wait can still resume the same row.
+// Recovery clears stale prices after interruptions. A network wait can resume the same transaction.
 func (r *report) Recovery(name string) {
 	switch name {
-	case "SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait":
-		// 网络等待不改变同一笔购买或刷新的标价。旧余额作废，仍须等售罄或刷新回执。
-		r.invalidateBalances()
 	case "__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError":
-		r.invalidate()
+		r.price = 0
 	case "SceneLoginRequired", "__ScenePrivateLoginNetworkForeground", "__ScenePrivateDisconnectClose",
 		"SceneRecoverDateChange", "SceneWaitDateHome", "SceneCloseForRestart", "__ScenePrivateDateClose", "__ScenePrivateLoginContinue":
 		r.pending = ""
-		r.invalidate()
+		r.price = 0
 	}
 }
 
@@ -66,17 +50,10 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 	if starting {
 		r.Recovery(name)
 		switch name {
-		case "SecretShop", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate":
+		case "SecretShop", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate",
+			"__SecretShopDateChangeRelogin", "__SecretShopDateExitPurchaseRelogin", "__SecretShopUnconfirmedDateRelogin":
 			r.pending = ""
-			r.invalidate()
-		case "__SecretShopConfirmRefresh":
-			r.freshSky = amount{}
-			r.sky.begin()
-		}
-		for _, p := range products {
-			if name == p.pay {
-				r.gold.begin()
-			}
+			r.price = 0
 		}
 		return nil
 	}
@@ -108,9 +85,7 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 		if r.pending == "__SecretShopConfirmRefresh" {
 			r.pending = ""
 			r.refreshed++
-			r.sky.confirm(r.price)
-			r.sky.observe(r.freshSky)
-			r.freshSky = amount{}
+			r.skySpent += r.price
 			r.price = 0
 		}
 	case "__SecretShopPurchased":
@@ -120,7 +95,7 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 		for i, p := range products {
 			if paid == p.pay {
 				r.items[i] += p.quantity
-				r.gold.confirm(r.price)
+				r.goldSpent += r.price
 				r.price = 0
 				return userlog.Message{{Style: "gain", Icon: p.key, Text: userlog.Text("bought", userlog.Text(p.key), p.quantity)}}
 			}
@@ -161,9 +136,10 @@ func (r *report) Finish(name string, success bool) userlog.Message {
 	} else {
 		switch name {
 		case "SecretShopStart", "__SecretShopPrepare", "SecretShop", "__SecretShopFinish", "FailedNode",
-			"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate":
+			"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate",
+			"__SecretShopDateChangeRelogin", "__SecretShopDateExitPurchaseRelogin", "__SecretShopUnconfirmedDateRelogin":
 			r.pending = ""
-			r.invalidate()
+			r.price = 0
 			title = userlog.Title("SecretShop", "failed", false)
 		default:
 			return nil
@@ -198,17 +174,11 @@ func (r *report) totals(display bool) userlog.Message {
 			msg = append(msg, line)
 		}
 	}
-	if r.gold.spent != 0 {
-		msg = append(msg, userlog.Line{Text: userlog.Text("goldSpent", grouped(r.gold.spent))})
+	if r.goldSpent != 0 {
+		msg = append(msg, userlog.Line{Text: userlog.Text("goldSpent", grouped(r.goldSpent))})
 	}
-	if r.sky.spent != 0 {
-		msg = append(msg, userlog.Line{Text: userlog.Text("skySpent", grouped(r.sky.spent))})
-	}
-	if display && r.gold.balance.known {
-		msg = append(msg, userlog.Line{Text: userlog.Text("goldBalance", grouped(r.gold.balance.value))})
-	}
-	if display && r.sky.balance.known {
-		msg = append(msg, userlog.Line{Text: userlog.Text("skyBalance", grouped(r.sky.balance.value))})
+	if r.skySpent != 0 {
+		msg = append(msg, userlog.Line{Text: userlog.Text("skySpent", grouped(r.skySpent))})
 	}
 	return msg
 }

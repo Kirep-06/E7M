@@ -15,6 +15,7 @@ import (
 type target struct {
 	mu          sync.Mutex
 	rounds      map[int64]round
+	motion      map[int64]sample
 	loot        map[int64]lootChanges
 	eventRounds map[int64]int
 	rechecks    map[int64]recheckSummary
@@ -115,7 +116,7 @@ type round struct {
 	invalid             bool
 }
 
-// Mixed lists share the same first screenshot with VerifyTarget.
+// Mixed lists share the first screenshot with native recognitions.
 func (t *target) available(id int64) bool {
 	t.mu.Lock()
 	r, active := t.rounds[id]
@@ -176,6 +177,7 @@ func (t *target) OnTaskerTask(task *maa.Tasker, status maa.EventStatus, d maa.Ta
 		t.mu.Lock()
 		pending, ok := t.rechecks[d.TaskID]
 		delete(t.rechecks, d.TaskID)
+		delete(t.motion, d.TaskID)
 		delete(t.rounds, d.TaskID)
 		delete(t.loot, d.TaskID)
 		delete(t.eventRounds, d.TaskID)
@@ -192,7 +194,11 @@ func (t *target) OnTaskerTask(task *maa.Tasker, status maa.EventStatus, d maa.Ta
 	}
 }
 
-func (*target) OnNodePipelineNode(*maa.Context, maa.EventStatus, maa.NodePipelineNodeDetail)       {}
+func (*target) OnNodePipelineNode(*maa.Context, maa.EventStatus, maa.NodePipelineNodeDetail) {}
+
+// E7MSkipEmptyNodeEvents 仅允许构建适配跳过下方三个空回调。增加处理逻辑时移除此声明。
+func (*target) E7MSkipEmptyNodeEvents() {}
+
 func (*target) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecognitionNodeDetail) {}
 func (*target) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail)           {}
 func (*target) OnNodeRecognition(*maa.Context, maa.EventStatus, maa.NodeRecognitionDetail)         {}

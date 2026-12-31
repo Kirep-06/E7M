@@ -22,7 +22,7 @@
         return (o.method === 40 ? 'HSV' : '颜色方法 ' + o.method) + ' ' + fmt(o.lower) + ' 至 ' +
           fmt(o.upper) + ' · 至少 ' + o.count + ' 像素' + (detail?.count == null ? '' : ' · 实测 ' + detail.count)
       case 'Custom':
-        return o.custom_recognition === 'NotMatched' ? '排除 ' + o.custom_recognition_param.node : o.custom_recognition
+        return o.custom_recognition
       case 'OCR': return '文字匹配 ' + [].concat(o.expected ?? []).join(' 或 ')
       case 'DirectHit': return '直接定位 ' + roi
       default: return o.recognition
@@ -43,11 +43,6 @@
     if (key && F[key]) {
       const path = source + F[key].replaceAll('\\', '/')
       head += ' <a target="_blank" href="' + esc(path) + '">源码 ↗</a>'
-    }
-    if (o.custom_recognition === 'NotMatched') {
-      const target = o.custom_recognition_param.node
-      parts.push('<details><summary>查看排除条件配置</summary><pre>' +
-        esc(JSON.stringify(config(target), null, 2)) + '</pre></details>')
     }
     const body = parts.length ? '<div style="padding-left:14px;border-left:1px solid #446274">' + parts.join('') + '</div>' : ''
     return depth && body ? '<details><summary>' + head + '</summary>' + body + '</details>' : '<div>' + head + body + '</div>'

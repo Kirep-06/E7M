@@ -2,14 +2,7 @@
     "SceneReturnFromBusiness": {
         "desc": "只用作目标页、原地恢复和直达入口之后的 JumpBack 候选。确认亮态返回箭头且无遮挡后交公共回厅，返回重认原目标。",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateAnyExitSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateAnyExitSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -100,12 +93,8 @@
     "SceneSkipTutorial": {
         "desc": "仅由明确允许跳过教学的任务选项启用。点击教学按钮，等待按钮消失再交回原场景。",
         "enabled": false,
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneSkipTutorialSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["SceneSkipTutorialSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -168,11 +157,7 @@
     },
     "SceneSkipTutorialSource": {
         "recognition": "And",
-        "all_of": [
-            "InSkippableTutorial",
-            "InBusinessInputClear",
-            "InSceneClearAfterBusiness"
-        ],
+        "all_of": ["InSkippableTutorial"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -181,10 +166,7 @@
         "desc": "仅连续推图开启。导航中退回标题，确认回厅后从头进入章节。",
         "enabled": false,
         "recognition": "And",
-        "all_of": [
-            "OpenGameTitle",
-            "InBusinessClearAfterNetworkAndDate"
-        ],
+        "all_of": ["OpenGameTitle"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",

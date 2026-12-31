@@ -5,20 +5,21 @@
     "properties": {
         "custom_recognition": {
             "enum": [
+                "ArenaAutoSwitch",
+                "BattleAutoConfirmed",
                 "ExploreTarget",
                 "CurrencyAmount",
                 "EpisodeAutoSwitch",
                 "EpisodeButtonText",
                 "EpisodeClearArea",
-                "EpisodeEnough",
                 "EpisodeProgress",
                 "EpisodeRemember",
                 "EpisodeSeekDown",
                 "EpisodeSeekUp",
-                "EpisodeShort",
                 "EpisodeSpeedSwitch",
                 "EpisodeStarterSkill",
                 "EpisodeStoryMotion",
+                "EpisodeVideoMotion",
                 "EpisodeSubmitExpired",
                 "EpisodeSubmitStable",
                 "EquipmentGridRecognition",
@@ -63,14 +64,42 @@
                 "ForgeUpgradeTarget",
                 "IsWin32FrontController",
                 "ListCompleteRecognition",
-                "NotMatched",
+                "ArenaFirstOnly",
+                "ArenaFriendCurrency",
+                "ArenaIdleList",
+                "ArenaRosterUnconfirmed",
+                "ArenaSecondOnly",
+                "ArenaSkyCurrency",
+                "ArenaThirdOnly",
+                "ArenaWeeklyChoice",
+                "EpisodeGoldResult",
+                "EpisodeMissionList",
+                "EpisodeMvpInput",
+                "EpisodeSkipInput",
+                "EpisodeStageComplete",
+                "EpisodeStageLocked",
+                "EpisodeStagePlayable",
+                "EpisodeStoryInput",
+                "EpisodeSupportReady",
+                "EpisodeTeamReady",
+                "EpisodeVictoryInput",
+                "EpisodeVideoInput",
+                "ForestCareCooling",
+                "ForestFinished",
+                "ForestMolaAvailable",
+                "ForgeHomeVisible",
+                "ForgeMissingRequirements",
+                "MailboxSettled",
+                "SceneHomeLoading",
+                "SceneEpisodeClear",
+                "BusinessInputClear",
+                "ShopEnergyFreeOffer",
+                "SummonFreeSingle",
                 "ProcessRunningRecognition",
                 "RunOnce",
                 "ScrollbarCompleteRecognition",
                 "ScrollbarRecognition",
                 "SceneNoticeStable",
-                "VerifyTarget",
-                "VerifyRound",
                 "ArenaNewOpponents",
                 "ArenaNpcTarget",
                 "ArenaStableNpcList",
@@ -78,6 +107,7 @@
                 "ArenaRefreshTarget",
                 "ArenaSameOpponents",
                 "ArenaSelectionAllowed",
+                "ArenaSelectionRejected",
                 "SummonSameHero",
                 "SummonSameResult",
                 "ShopEnergyAfterPlus",
@@ -91,54 +121,16 @@
                 "SecretShopStableTop",
                 "ShopGrid",
                 "TextInputExhaustedRecognition",
-                "WindowOcclusion"
+                "WindowOcclusion",
+                "ExploreStageSwitch",
+                "ExploreStageChoice",
+                "ExploreStageScroll",
+                "SceneGeneralNotice",
+                "SummonHeroResult"
             ]
         }
     },
     "allOf": [
-        {
-            "if": {
-                "type": "object",
-                "required": [
-                    "custom_recognition"
-                ],
-                "properties": {
-                    "custom_recognition": {
-                        "const": "VerifyTarget"
-                    }
-                }
-            },
-            "then": {
-                "type": "object",
-                "required": [
-                    "custom_recognition_param"
-                ],
-                "properties": {
-                    "custom_recognition_param": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                            "source",
-                            "position_risk"
-                        ],
-                        "properties": {
-                            "source": {
-                                "type": "string",
-                                "minLength": 1
-                            },
-                            "position_risk": {
-                                "enum": [
-                                    "map",
-                                    "normal",
-                                    "selection",
-                                    "irreversible"
-                                ]
-                            }
-                        }
-                    }
-                }
-            }
-        },
         {
             "if": {
                 "type": "object",
@@ -391,41 +383,6 @@
                 "properties": {
                     "custom_recognition_param": {
                         "type": "object",
-                        "additionalProperties": false
-                    }
-                }
-            }
-        },
-        {
-            "if": {
-                "type": "object",
-                "required": [
-                    "custom_recognition"
-                ],
-                "properties": {
-                    "custom_recognition": {
-                        "const": "NotMatched"
-                    }
-                }
-            },
-            "then": {
-                "type": "object",
-                "required": [
-                    "custom_recognition_param"
-                ],
-                "properties": {
-                    "custom_recognition_param": {
-                        "type": "object",
-                        "required": [
-                            "node"
-                        ],
-                        "properties": {
-                            "node": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "Positive recognition node to exclude on the same frame."
-                            }
-                        },
                         "additionalProperties": false
                     }
                 }

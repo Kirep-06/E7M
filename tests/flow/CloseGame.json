@@ -9,6 +9,13 @@
         },
         "closed": {
             "closed": true
+        },
+        "cn-home": {
+            "image": "home.png",
+            "stop_app": "com.zlongame.cn.epicseven",
+            "actions": [
+                "CloseGame"
+            ]
         }
     },
     "cases": [
@@ -18,6 +25,16 @@
             "entry": "CloseGame",
             "steps": [
                 "home",
+                "closed"
+            ]
+        },
+        {
+            "name": "close-cn-game",
+            "resource": "CN",
+            "maxCaptures": 1,
+            "entry": "CloseGame",
+            "steps": [
+                "cn-home",
                 "closed"
             ]
         }

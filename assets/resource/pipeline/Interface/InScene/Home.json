@@ -1,4 +1,15 @@
 {
+    "InHomeArrived": {
+        "desc": "启动、回厅和主线复用大厅的英雄亮态与 Episode 判断，排除前景遮挡。",
+        "recognition": "And",
+        "all_of": [
+            "InHome",
+            {"recognition": "Custom", "custom_recognition": "SceneEpisodeClear"}
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "InHome": {
         "desc": "英雄图标亮态且 Episode 已出现，低等级大厅可能没有圣域",
         "recognition": "And",

@@ -14,12 +14,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateGrowthExit": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateGrowthExitSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateGrowthExitSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -109,12 +105,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateForestExit": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateForestExitSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateForestExitSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -160,12 +152,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateMailboxExit": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateMailboxExitSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateMailboxExitSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -196,12 +184,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateBuffEffectsClose": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateBuffEffectsCloseSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateBuffEffectsCloseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -235,12 +219,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateFriendshipArrivalClose": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateFriendshipArrivalCloseSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateFriendshipArrivalCloseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -292,22 +272,16 @@
         ]
     },
     "__ScenePrivateAnyExit": {
-        "desc": "末位回厅。复核亮态箭头后只发一次，回跳重认大厅和当前层。",
+        "desc": "末位回厅。识别亮态箭头后点击一次，回跳重认大厅和当前层。",
         "max_hit": 100,
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateAnyExitSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateAnyExitSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SceneInput",
         "custom_action_param": {
             "mode": "back",
-            "input_after": [
-                "__ScenePrivateAnyEnterHomeSuccess"
-            ]
+            "input_after": ["__ScenePrivateAnyEnterHomeSuccess"]
         },
         "post_delay": 1000
     },
@@ -315,8 +289,7 @@
         "recognition": "And",
         "all_of": [
             "SceneClickToClose",
-            "__ScenePrivateGrowthTitle",
-            "InSceneClear"
+            "__ScenePrivateGrowthTitle"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -326,8 +299,7 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateBackButton",
-            "__ScenePrivateForestTitle",
-            "InSceneClear"
+            "__ScenePrivateForestTitle"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -337,8 +309,7 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateBackButton",
-            "__ScenePrivateMailboxTitle",
-            "InSceneClear"
+            "__ScenePrivateMailboxTitle"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -369,8 +340,15 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateBackButton",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ScenePrivateExitPage",
+                    {
+                        "recognition": "DirectHit"
+                    }
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -378,14 +356,8 @@
     },
     "__ScenePrivateNetworkClearReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateNetworkRecoveredSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateNetworkBlocked"],
+        "inverse": true,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "NetworkRecovered",
@@ -394,154 +366,78 @@
     },
     "__ScenePrivateBusinessInputClearReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InBusinessInputClear"
-        ],
-        "box_index": 1,
+        "all_of": ["InBusinessInputBlocked"],
+        "inverse": true,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateArenaListReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InArenaList"
-        ],
-        "box_index": 1,
+        "all_of": ["InArenaList"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateMailboxReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InMailbox"
-        ],
-        "box_index": 1,
+        "all_of": ["InMailbox"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateSecretShopReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InSecretShop"
-        ],
-        "box_index": 1,
+        "all_of": ["InSecretShop"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateForgeReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InForge"
-        ],
-        "box_index": 1,
+        "all_of": ["InForge"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateEpisodeReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InEpisode"
-        ],
-        "box_index": 1,
+        "all_of": ["InEpisode"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateSummonReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InSummon"
-        ],
-        "box_index": 1,
+        "all_of": ["InSummon"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateGuildReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InGuild"
-        ],
-        "box_index": 1,
+        "all_of": ["InGuild"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateForestReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InForest"
-        ],
-        "box_index": 1,
+        "all_of": ["InForest"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateSanctuaryReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InSanctuary"
-        ],
-        "box_index": 1,
+        "all_of": ["InSanctuary"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateWorldBossReached": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InWorldBoss"
-        ],
-        "box_index": 1,
+        "all_of": ["InWorldBoss"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

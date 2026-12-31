@@ -27,27 +27,20 @@
         {
             "image": "StoryReward.png",
             "hits": [
-                "__ScenePrivateDateChangeClose",
-                "InDateChangeClear"
+                "__ScenePrivateDateChangeClose"
             ]
         },
         {
             "image": "DateHomeEarly.png",
-            "hits": [
-                "InDateChangeClear"
-            ]
+            "hits": []
         },
         {
             "image": "DateSignIn.png",
-            "hits": [
-                "InDateChangeClear"
-            ]
+            "hits": []
         },
         {
             "image": "DateHome.png",
-            "hits": [
-                "InDateChangeClear"
-            ]
+            "hits": []
         }
     ]
 }

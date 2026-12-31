@@ -90,7 +90,7 @@ func (*check) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 		read := func(img image.Image) (candidate, maa.Rect, bool) {
 			return s.candidate(frame{ctx, img}, name)
 		}
-		last, target, ok := recogtarget.Verify(ctx, a, risk, read, sameCandidate)
+		last, target, ok := read(a.Img)
 		if !ok {
 			return nil, false
 		}
@@ -199,8 +199,14 @@ func (s *batch) match(f frame, name string) (maa.Rect, bool) {
 	}
 	switch name {
 	case "EquipmentStartItem", "EquipmentSelect", "EquipmentReturned":
-		if name != "EquipmentStartItem" && (f.hit("__EquipBag") == nil || f.hit("InBusinessInputClear") == nil) {
-			return no, false
+		if name != "EquipmentStartItem" {
+			if f.hit("__EquipBag") == nil {
+				return no, false
+			}
+			blocked, err := f.ctx.RunRecognition("InBusinessInputBlocked", f.img)
+			if err != nil || blocked == nil || blocked.Hit {
+				return no, false
+			}
 		}
 		return s.bag(f, name)
 	case "EquipmentConfirm":

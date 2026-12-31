@@ -11,6 +11,7 @@
                 "AutoAltSwipeAction",
                 "AutoCtrlClickAction",
                 "AutoSwipeClickAction",
+                "BusinessRelogin",
                 "ClearHitCount",
                 "CountDownAction",
                 "EveryNthHitReset",

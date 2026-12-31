@@ -1,0 +1,94 @@
+{
+    "configs": {
+        "name": "国服每日免费召唤",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "DailyFreeSummon"
+    },
+    "cases": [
+        {
+            "image": "Featured.png",
+            "hits": [
+                "InSummon",
+                {
+                    "node": "__SummonChooseSource",
+                    "box": [
+                        50,
+                        525,
+                        116,
+                        35
+                    ]
+                },
+                "__SummonStopTap",
+                "__ScenePrivateBackButton",
+                "__ScenePrivateSummonTitle",
+                "__SummonTab",
+                "__SummonSingle"
+            ]
+        },
+        {
+            "image": "Free.png",
+            "hits": [
+                "InSummon",
+                {
+                    "node": "__SummonDrawSource",
+                    "box": [
+                        888,
+                        648,
+                        89,
+                        30
+                    ]
+                },
+                "__SummonStopTap",
+                "__ScenePrivateBackButton",
+                "__ScenePrivateSummonTitle",
+                "__SummonSelected",
+                "__SummonSingle",
+                "__SummonFreeLabel"
+            ]
+        },
+        {
+            "image": "Artifact.png",
+            "hits": [
+                "__SummonLogArtifact",
+                {
+                    "node": "__SummonReturnSource",
+                    "box": [
+                        125,
+                        643,
+                        66,
+                        34
+                    ]
+                },
+                "__SummonStopTap",
+                "__SummonBack",
+                "__SummonArtifactGrade"
+            ]
+        },
+        {
+            "image": "Animation.png",
+            "hits": []
+        },
+        {
+            "image": "Remaining.png",
+            "hits": [
+                "InSummon",
+                {
+                    "node": "__SummonDrawSource",
+                    "box": [
+                        888,
+                        648,
+                        89,
+                        30
+                    ]
+                },
+                "__SummonStopTap",
+                "__ScenePrivateBackButton",
+                "__ScenePrivateSummonTitle",
+                "__SummonSelected",
+                "__SummonSingle",
+                "__SummonFreeLabel"
+            ]
+        }
+    ]
+}
