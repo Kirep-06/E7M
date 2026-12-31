@@ -31,5 +31,17 @@
             "EpisodePush/EnergyTitle.png",
             "EpisodePush/EnergyTitleCN.png"
         ]
+    },
+    "EpisodePrepareButton": {
+        "template": [
+            "EpisodePush/PrepareButton.png",
+            "EpisodePush/PrepareButtonCN.png"
+        ]
+    },
+    "EpisodeWatchButton": {
+        "template": [
+            "EpisodePush/WatchButton.png",
+            "EpisodePush/WatchButtonCN.png"
+        ]
     }
 }

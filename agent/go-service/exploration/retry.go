@@ -44,6 +44,11 @@ func (s journal) identity(step string, p evidence) string {
 		// 重登导航不代表完成选路。原地图同一目标仍属原请求。
 		next = !r.Target.sameForStep(step, p)
 	}
+	if s.Route == "Shop" && s.Results.Groups > r.Before.Results.Groups && (step == "SupplyPopup" || step == "CloseLoot" || step == "ClosePurchase") {
+		// A stable shelf acknowledged the previous group, even if a later
+		// popup has the same appearance as the last one we closed.
+		next = true
+	}
 	if !next {
 		switch step {
 		case "Fill":
@@ -78,7 +83,7 @@ func (s journal) accepts(step string, p candidate) bool {
 		return s.Route == "Supply" && s.Supply.selecting() && s.Supply.Layers == 0 && similar(s.Supply.Menu, p.Picture)
 	}
 	if step == "Buy" {
-		return s.Payment && s.Route == "Shop" && s.Price == 50 && s.Offer >= s.Price && p.Kind == "Investment" && s.Price == p.Value
+		return s.Payment && s.Route == "Shop" && s.Price > 0 && s.Offer >= s.Price && p.Kind == "Investment" && s.Price == p.Value
 	}
 	if step == "CancelPurchase" {
 		return s.Cancel && !s.Payment
@@ -169,7 +174,7 @@ func (t *target) pending(task int64, f *frame, cfg settings, s journal) (*maa.Cu
 	step := r.Step
 	switch step {
 	case "Buy":
-		if !cfg.Shop || f.shop("ClosePurchase", cfg, &s).Box != (box{}) || f.shop("CheckBalance", cfg, &s).Box != (box{}) {
+		if !cfg.Shop || f.successor(cfg, s) {
 			return nil, false
 		}
 	case "PickHero":

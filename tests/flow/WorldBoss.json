@@ -197,7 +197,16 @@
             "hold": 3
         },
         "returnTitle": {
-            "image": "Scene/ReturnTitle.png"
+            "image": "Scene/ReturnTitle.png",
+            "click": [
+                599,
+                431,
+                83,
+                25
+            ],
+            "actions": [
+                "__ScenePrivateDisconnectClose"
+            ]
         },
         "pendingGuild": {
             "image": "Scene/GuildMenu.png",
@@ -208,7 +217,15 @@
             "stopAfter": 3
         },
         "pendingOpen": {
-            "image": "WorldBoss/FirstReward.png"
+            "image": "WorldBoss/FirstReward.png",
+            "minDelay": 27,
+            "stop_app": "com.stove.epic7.google",
+            "actions": ["CloseGame"]
+        },
+        "relaunch": {
+            "image": "Scene/Black.png",
+            "start_app": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity",
+            "actions": ["StartUpGame"]
         },
         "signDiamondBrief": {
             "image": "Scene/Diamond.png",
@@ -219,7 +236,16 @@
             "hold": 1
         },
         "otherReward": {
-            "image": "Scene/RewardPopup.png"
+            "image": "Scene/RewardPopup.png",
+            "click": [
+                599,
+                516,
+                82,
+                24
+            ],
+            "actions": [
+                "SceneCloseRewardPopup"
+            ]
         },
         "noAttempts": {
             "image": "WorldBoss/Empty.png",
@@ -511,6 +537,18 @@
             ],
             "actions": [
                 "__ScenePrivateGuildEntryClose"
+            ]
+        },
+        "dateChange": {
+            "image": "Scene/DateChange.png",
+            "click": [
+                600,
+                468,
+                81,
+                22
+            ],
+            "actions": [
+                "__ScenePrivateDateClose"
             ]
         }
     },
@@ -822,10 +860,15 @@
             "steps": [
                 "support",
                 "diamond",
-                "otherReward"
+                "otherReward",
+                "boss",
+                "noAttempts",
+                "done"
             ],
-            "result": "failure",
-            "failureNode": "__ScenePrivateGuildBlocked"
+            "expectedNodes": [
+                "SceneCloseRewardPopup",
+                "__WorldBossDone"
+            ]
         },
         {
             "name": "boss-login",
@@ -955,12 +998,16 @@
                 "networkRetry",
                 "recoveredOpen",
                 "retryFirstReward",
-                "pendingOpen"
+                "pendingOpen",
+                "relaunch",
+                "login"
             ],
             "result": "failure",
             "failureNode": "__WorldBossFirst",
             "expectedNodes": [
                 "__WorldBossWaitLoot",
+                "SceneObserveUnknown",
+                "__RestartClose",
                 "SceneWaitNetworkExit",
                 "__ScenePrivateRetryGone",
                 "__WorldBossRecheckOpen"
@@ -1005,12 +1052,18 @@
             "steps": [
                 "guild",
                 "networkCountdown",
-                "returnTitle"
+                "returnTitle",
+                "reloginTitle",
+                "menu",
+                "guild",
+                "boss",
+                "noAttempts",
+                "done"
             ],
-            "result": "failure",
-            "failureNode": "__ScenePrivateToGuild",
             "expectedNodes": [
-                "SceneWaitNetworkExit"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateDateToGuildRelogin",
+                "__WorldBossDone"
             ]
         },
         {
@@ -1041,12 +1094,16 @@
                 "diamond",
                 "recoveredOpen",
                 "retryFirstReward",
-                "pendingOpen"
+                "pendingOpen",
+                "relaunch",
+                "login"
             ],
             "result": "failure",
             "failureNode": "__WorldBossFirst",
             "expectedNodes": [
                 "__WorldBossWaitLoot",
+                "SceneObserveUnknown",
+                "__RestartClose",
                 "__WorldBossRecheckOpen"
             ],
             "failedAction": "__WorldBossOpen"
@@ -1056,15 +1113,31 @@
             "entry": "WorldBossStart",
             "steps": [
                 "two",
-                "unfinishedAssist",
+                "firstAssist",
                 "firstFormation",
                 "firstReady",
-                "returnTitle"
+                "returnTitle",
+                "reloginTitle",
+                "menu",
+                "guild",
+                "boss",
+                "one",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "empty",
+                "done"
             ],
-            "result": "failure",
-            "failureNode": "__WorldBossInterrupted",
             "expectedNodes": [
-                "__WorldBossWaitBattle"
+                "__ScenePrivateDisconnectClose",
+                "__WorldBossRoundRelogin",
+                "__WorldBossFirstReceipt",
+                "__WorldBossLastReceipt",
+                "__WorldBossDone"
             ]
         },
         {
@@ -1072,10 +1145,19 @@
             "entry": "WorldBossStart",
             "steps": [
                 "guild",
-                "returnTitle"
+                "returnTitle",
+                "reloginTitle",
+                "menu",
+                "guild",
+                "boss",
+                "noAttempts",
+                "done"
             ],
-            "result": "failure",
-            "failureNode": "__ScenePrivateGuildBlocked"
+            "expectedNodes": [
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateDateToGuildRelogin",
+                "__WorldBossDone"
+            ]
         },
         {
             "name": "boss-launch-network-same-stage",
@@ -1318,6 +1400,123 @@
             ],
             "expectedNodes": [
                 "__ScenePrivateGuildEntryClose"
+            ]
+        },
+        {
+            "name": "boss-round-date",
+            "entry": "WorldBossStart",
+            "steps": [
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "dateChange",
+                "menu",
+                "guild",
+                "boss",
+                "noAttempts",
+                "done"
+            ],
+            "expectedNodes": [
+                "__WorldBossRoundDate",
+                "__ScenePrivateDateClose",
+                "__WorldBossDone"
+            ]
+        },
+        {
+            "name": "boss-guild-date",
+            "entry": "WorldBossStart",
+            "steps": [
+                "guild",
+                "dateChange",
+                "menu",
+                "guild",
+                "boss",
+                "noAttempts",
+                "done"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateDateToGuild",
+                "__ScenePrivateDateClose",
+                "__WorldBossDone"
+            ]
+        },
+        {
+            "name": "boss-relogin-date-two",
+            "entry": "WorldBossStart",
+            "steps": [
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "reloginTitle",
+                "menu",
+                "guild",
+                "boss",
+                "dateChange",
+                "menu",
+                "guild",
+                "boss",
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "firstBattle",
+                "firstReward",
+                "firstLoot",
+                "firstResult",
+                "one",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "empty",
+                "done"
+            ],
+            "expectedNodes": [
+                "__WorldBossRoundRelogin",
+                "__ScenePrivateDateClose",
+                "__ScenePrivateDateToWorldBoss",
+                "__WorldBossFirstReceipt",
+                "__WorldBossLastReceipt",
+                "__WorldBossDone"
+            ]
+        },
+        {
+            "name": "boss-relogin-date-one",
+            "entry": "WorldBossStart",
+            "steps": [
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "reloginTitle",
+                "menu",
+                "guild",
+                "dateChange",
+                "menu",
+                "guild",
+                "boss",
+                "oneAfterReceipt",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "empty",
+                "done"
+            ],
+            "expectedNodes": [
+                "__WorldBossRoundRelogin",
+                "__ScenePrivateDateClose",
+                "__ScenePrivateDateToGuild",
+                "__WorldBossLastReceipt",
+                "__WorldBossDone"
             ]
         }
     ]

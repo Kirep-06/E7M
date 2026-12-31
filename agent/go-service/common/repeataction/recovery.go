@@ -64,19 +64,17 @@ func waitNetwork(ctx *maa.Context, task *maa.Tasker, action string, targets []st
 		disconnect = "InNetworkDisconnected"
 	)
 	entry := "SceneWaitNetworkExit"
-	if strings.HasPrefix(action, "__Arena") || strings.HasPrefix(action, "__ScenePrivateArena") {
+	if strings.HasPrefix(action, "__Arena") || strings.HasPrefix(action, "__ScenePrivateArena") || slices.Contains(targets, "InArenaDisconnected") {
 		entry = "SceneArenaWaitNetworkExit"
 	}
 	start := map[string]any{"recognition": "DirectHit"}
-	override := map[string]any{entry: start, networkRetry: networkInput(deadline)}
+	override := map[string]any{entry: start, networkRetry: networkInput(deadline), networkClose: networkInput(deadline)}
 	// 只读检查原导航能接手的前景，保持登录、断线关闭及骑士团阻断由外层处理。
 	var foreground []maa.NextItem
 	switch action {
 	case "OpenGameWaitRound", "OpenGamePatchRound", "OpenGamePatchDownload":
 		// 按原阶段余量等待，不让 JumpBack 重置启动和下载的截止。
 		start["next"] = []string{"SceneLoginRequired", networkRetry, networkClose, networkClear}
-		// 识别可能跨过截止时刻，须在实际发出输入前再核同一截止。
-		override[networkClose] = networkInput(deadline)
 	case "__ScenePrivateOpenMailbox", "__ScenePrivateShopOpenMailbox", "__ScenePrivateOpenSecretShop", "__ScenePrivateOpenEpisode", "__ScenePrivateOpenSummon":
 		foreground = []maa.NextItem{{Name: login}, {Name: disconnect}}
 		override[login] = map[string]any{"next": []string{}}

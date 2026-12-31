@@ -5,6 +5,7 @@
     "countdown.message.done": "Waiting complete. Resuming task. Wait time: %s",
     "countdown.message.step": "Please wait %s ...",
     "countdown.message.stop": "Task stopped",
+    "exploration.costExceeded": "Recruiting %s exceeds the party cost limit. Substitution is off or unavailable. Returned to class selection.",
     "expressionrecognition.focus_matched": "%s matched",
     "expressionrecognition.focus_unmatched": "%s not matched",
     "tasker.aspect_ratio_warning.controller_label": "Current controller:",

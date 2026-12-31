@@ -12,122 +12,81 @@ func (f *frame) shop(k string, c settings, s *journal) evidence {
 			return tap(f.find("Confirm"))
 		}
 	case "CancelPurchase", "Buy":
-		if !f.has("BuyTitle") || !f.has("BuyControl") || !f.has("BuyCancel") {
+		if s.Payment || s.Cancel || !f.has("BuyTitle") {
 			break
 		}
-		// A resumed dialog predates our selection. After payment only a receipt
-		// or the same verified offer can advance the original transaction.
-		if s.Price != 0 && (!c.Shop || s.Price != 50 || s.Offer < s.Price) {
-			break
-		}
-		area := box{680, 489, 48, 34}
-		if k == "CancelPurchase" {
-			if s.Payment || s.Cancel {
+		// A cold dialog is only dismissible. Reject a different item or a red
+		// price before reading digits, as in EAB _purchase_future_investment.
+		reason, cost := "Resumed", -1
+		if s.Price != 0 {
+			if !c.Shop || s.Price < 0 || s.Offer < s.Price {
 				break
 			}
-			// Read digits without PayCost's exact-50 filter to distinguish a
-			// changed amount from an unreadable price.
-			cost := f.number("Balance", area)
-			reason := "Resumed"
-			if s.Price != 0 {
-				reason = purchaseMismatch(f.has("ShopInvestmentConfirmItem"), f.forbidden(), f.redPrice(area), cost, s.Price)
-			}
-			if reason != "" {
-				p := evidence{Box: f.find("BuyCancel"), Kind: reason, Value: cost, Picture: f.sample(box{480, 300, 320, 115})}
-				return p
-			}
-		} else if s.Price == 50 && !s.Cancel && !s.Payment && f.has("Investment") {
-			cost := f.number("PayCost")
-			if cost == s.Price && purchaseMismatch(f.has("ShopInvestmentConfirmItem"), f.forbidden(), f.redPrice(area), cost, s.Price) == "" {
-				return evidence{Box: f.find("BuyControl"), Value: s.Price, Kind: "Investment"}
+			area := box{680, 489, 48, 34}
+			item := len(f.rewardMatches("ShopInvestmentConfirmItem", .1, box{})) > 0
+			reason = purchaseMismatch(item, f.forbidden(), f.redPrice(area), cost, s.Price)
+			if reason == "" {
+				cost = f.shopNumber("PayCost", area)
+				if cost < 0 {
+					break
+				}
+				reason = purchaseMismatch(true, nil, false, cost, s.Price)
 			}
 		}
+		if k == "CancelPurchase" && reason != "" {
+			return evidence{Box: f.find("BuyCancel"), Kind: reason, Value: cost, Picture: f.sample(box{480, 300, 320, 115})}
+		}
+		if k == "Buy" && reason == "" && cost == s.Price {
+			return evidence{Box: f.find("BuyControl"), Value: cost, Kind: "Investment"}
+		}
 	case "ClosePurchase":
-		if c.Shop && s.Offer >= 50 && s.Price == 50 && !f.has("Modal") && f.has("EventLootClose") && !f.has("RankResultArrow") {
+		if c.Shop && s.Payment && s.Offer >= s.Price && s.Price > 0 && !f.has("Modal") && f.has("EventLootClose") && !f.has("RankResultArrow") {
 			p := f.lootPopup(lootClose{})
-			if p.Box != (box{}) && len(p.Card.Text) > 0 && len(f.all("ShopName", box{524, 281, 232, 58})) == 1 {
+			if p.Box != (box{}) && len(p.Card.Text) > 0 && len(f.all("ShopName", box{524, 281, 232, 58})) == 1 && s.Results.layer("CloseLoot", false) {
 				p.Kind = "Investment"
 				p.Value = s.Price
 				return p
 			}
 		}
+	case "PurchaseShelf":
+		if s.Payment && s.Results.Layers > 0 && f.shopLeave() != (box{}) {
+			return mark()
+		}
 	case "CheckBalance", "ExitBought":
-		if s.Price != 50 || !f.active() || !f.has("Shop") || f.has("Modal") || f.has("EventLootClose") {
+		if !s.Payment || s.Price <= 0 || s.Results.Layers != 0 {
 			break
 		}
-		after := f.number("Balance")
-		if after < 0 || after == s.Offer {
+		leave := f.shopLeave()
+		if leave == (box{}) {
 			break
 		}
-		if k == "CheckBalance" {
+		if k == "ExitBought" {
+			return tap(leave)
+		}
+		if f.insufficientNotice() {
+			break
+		}
+		if after := f.currencyMask(); currencyMatch(s.Currency, after, true) {
 			p := mark()
-			p.Value = after
+			p.Digits = after
 			return p
 		}
-		return evidence{Box: f.find("Leave"), Value: after}
 	case "OpenOffer", "ExitShop":
-		if !f.active() || !f.has("Shop") || f.has("Modal") {
+		leave := f.shopLeave()
+		if leave == (box{}) {
 			break
 		}
-		// Cancellation of our own offer returns to the shelf solely to leave.
-		if s.Price != 0 {
-			if k == "ExitShop" && !s.Payment {
-				return tap(f.find("Leave"))
-			}
-			break
-		}
-		if !c.Shop {
+		if f.insufficientNotice() || !c.Shop || s.Price != 0 && s.Cancel {
 			if k == "ExitShop" {
-				return tap(f.find("Leave"))
+				return tap(leave)
 			}
 			break
 		}
-		icons := f.all("ShopIcon")
-		titles := f.all("ShopName")
-		if len(icons) == 0 && len(titles) == 0 && k == "ExitShop" {
-			return tap(f.find("Leave"))
-		}
-		if len(icons) != 1 || len(titles) != 1 {
-			break
-		}
-		x, y := center(icons[0])
-		tx, ty := center(titles[0])
-		if abs(tx-x) > 18 || abs(y-ty-86) > 15 {
-			break
-		}
-		cost := box{x - 4, y + 77, 38, 34}
-		blocked := f.redPrice(cost)
-		for _, b := range f.forbidden() {
-			bx, by := center(b)
-			if abs(x-bx) < 80 && abs(y-by) < 89 {
-				blocked = true
-			}
-		}
-		// Red digits or a forbidden product already settle the decision.
-		balance := -1
-		if !blocked {
-			balance = f.number("Balance")
-			if balance < 0 {
-				break
-			}
-		}
-		if blocked || balance < 50 {
-			if k == "ExitShop" {
-				return evidence{Box: f.find("Leave"), Value: balance}
-			}
-			break
-		}
-		if k == "OpenOffer" && f.hasPrice(cost) {
-			s.Cancel = false
-			s.Price = 50
-			s.Offer = balance
-			return evidence{Box: point(x, y+94), Anchor: icons[0], Kind: "Investment", Value: balance}
+		if s.Price == 0 {
+			return f.investment(k, s, leave)
 		}
 	}
 	return evidence{}
-}
-func (f *frame) hasPrice(b box) bool {
-	return f.read("ShopPrice", box{b[0] - 7, b[1] - 7, b[2] + 14, b[3] + 14}) != nil && f.number("OfferCost", b) == 50
 }
 
 // EAB 7d08d2e exploration.py confirms the item, forbidden icons inside the

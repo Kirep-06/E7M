@@ -49,14 +49,15 @@ func (f *frame) settlement(k string, c settings, s *journal) evidence {
 		s.Defeat = true
 		return tap(a)
 	case "Score":
-		if !f.has("Summary") || f.has("Modal") || f.has("Defeated") {
+		closeBox := f.summaryClose()
+		if closeBox == (box{}) || f.has("Modal") || f.has("Defeated") {
 			break
 		}
-		count := f.number("BossCount")
-		if !s.closeRound(count) {
+		count, ok := s.score(func() int { return f.number("BossCount") })
+		if !ok {
 			break
 		}
-		return evidence{Box: f.find("SummaryClose"), Value: count, Picture: f.sample(box{180, 555, 915, 96})}
+		return evidence{Box: closeBox, Value: count, Picture: f.sample(box{180, 555, 915, 96})}
 	default:
 		if !f.has("Home") || !f.active() || f.has("Modal") || !f.inputClear() {
 			break
@@ -68,7 +69,7 @@ func (f *frame) settlement(k string, c settings, s *journal) evidence {
 			if err != nil || visits > 0 && !f.has("StageOne") {
 				return evidence{}
 			}
-			if s.Settled || s.Clears != 0 || s.Route != "" {
+			if s.Settled || s.Clears >= c.Target || s.Clears != 0 && !c.dateStart || s.Route != "" {
 				break
 			}
 		} else {

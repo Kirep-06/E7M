@@ -1,6 +1,6 @@
 {
     "WorldBossStart": {
-        "desc": "严格入口。主任务只走 2→1→0、1→0 或 0，不向初始分支回跳。",
+        "desc": "严格入口。按当前次数走 2→1→0、1→0 或 0。跨日后重新识别次数。",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -12,14 +12,45 @@
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "__WorldBossAwaitCount"
+        ]
+    },
+    "__WorldBossUnknown": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "WorldBossStart"
+        ]
+    },
+    "__WorldBossAwaitCount": {
+        "desc": "已按当前日期重新进入首领页，清除内层导航日切标记。",
+        "pre_delay": 0,
+        "anchor": {
+            "WorldBossNavigationDate": "",
+            "SceneRecoveryWait": "__WorldBossAwaitCount"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossDateRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossExit",
             "__WorldBossChooseTwo",
             "__WorldBossChooseOne"
+        ],
+        "on_error": [
+            "__WorldBossUnknown"
         ]
     },
     "__WorldBossChooseTwoSource": {
@@ -62,10 +93,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossDateRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossFirst"
         ]
     },
@@ -86,10 +117,11 @@
         "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossFirstRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]WorldBossNavigationDate",
             "__WorldBossFirstReceipt",
             "[Anchor]WorldBossReselect"
         ]
@@ -105,10 +137,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossOneRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossChooseOne"
         ]
     },
@@ -152,10 +184,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossOneRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossLast"
         ]
     },
@@ -176,10 +208,11 @@
         "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossLastRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]WorldBossNavigationDate",
             "__WorldBossLastReceipt",
             "[Anchor]WorldBossReselect"
         ]
@@ -194,10 +227,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossEmptyRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossExit"
         ]
     },
@@ -224,12 +257,12 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossExitRelogin",
             "__WorldBossDate",
             "[JumpBack]SceneCloseGuildSupportReceipt",
             "[JumpBack]SceneCloseGuildSignInReceipt",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossDone"
         ]
     },
@@ -247,10 +280,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossPrepareRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossCompose"
         ]
     },
@@ -305,10 +338,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossPrepareRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossConfigure"
         ]
     },
@@ -354,10 +387,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossPrepareRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossFilled"
         ]
     },
@@ -384,10 +417,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossPrepareRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossLaunch"
         ]
     },
@@ -444,17 +477,24 @@
     "__WorldBossWaitBattle": {
         "desc": "只观察跳过或战斗级别奖励，沿用竞技场战斗等待上限，不重发开战。",
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__WorldBossWaitBattle",
+            "SceneRecoveryReenter": "__WorldBossRoundReloginResume"
+        },
         "post_delay": 0,
         "timeout": 300000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossRoundRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossOpen",
             "__WorldBossSkip"
+        ],
+        "on_error": [
+            "SceneResumeBusiness"
         ]
     },
     "__WorldBossSkipSource": {
@@ -519,16 +559,23 @@
     },
     "__WorldBossWaitRewards": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__WorldBossWaitRewards",
+            "SceneRecoveryReenter": "__WorldBossRoundReloginResume"
+        },
         "post_delay": 0,
         "timeout": 300000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossRoundRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossOpen"
+        ],
+        "on_error": [
+            "SceneResumeBusiness"
         ]
     },
     "__WorldBossOpenSource": {
@@ -584,15 +631,22 @@
     },
     "__WorldBossWaitLoot": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__WorldBossWaitLoot",
+            "SceneRecoveryReenter": "__WorldBossRoundReloginResume"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossRoundRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossLoot"
+        ],
+        "on_error": [
+            "SceneResumeBusiness"
         ]
     },
     "__WorldBossLootSource": {
@@ -633,10 +687,10 @@
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossRoundRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "__WorldBossSettle"
         ]
     },
@@ -690,35 +744,58 @@
         "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossRoundRelogin",
-            "__WorldBossDate",
+            "__WorldBossRoundDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "InWorldBoss"
         ]
     },
     "__WorldBossInterrupted": {
+        "desc": "开战补点的只读中断判据，由原阶段处理断线和公共弹窗。",
         "recognition": "Or",
         "any_of": [
             "InNetworkDisconnected",
             "InCommonPopup"
         ],
         "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__WorldBossRoundDate": {
+        "desc": "跨日后结束单场子任务，父任务从大厅重新核对新一天的次数。",
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "FalseAction",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "anchor": {
+            "WorldBossReselect": "WorldBossStart"
+        },
         "post_delay": 0,
         "rate_limit": 0
     },
     "__WorldBossDate": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
-        "custom_action": "FalseAction",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
         "post_delay": 0,
-        "rate_limit": 0
+        "rate_limit": 0,
+        "next": [
+            "WorldBossStart"
+        ]
     },
     "__WorldBossDateRelogin": {
         "recognition": "And",
@@ -863,10 +940,10 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "[Anchor]WorldBossChoiceRecovery",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
             "[Anchor]WorldBossChoice"
         ]
     },
@@ -883,10 +960,11 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossFirstRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]WorldBossNavigationDate",
             "__WorldBossFirstReceipt"
         ]
     },
@@ -903,10 +981,11 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossLastRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]WorldBossNavigationDate",
             "__WorldBossLastReceipt"
         ]
     },
@@ -923,10 +1002,11 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossOneRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]WorldBossNavigationDate",
             "__WorldBossChooseOne"
         ]
     },
@@ -943,10 +1023,11 @@
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
-            "__WorldBossInterrupted",
             "[JumpBack]SceneWaitNetworkExit",
             "__WorldBossEmptyRelogin",
             "__WorldBossDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]WorldBossNavigationDate",
             "__WorldBossExit"
         ]
     }

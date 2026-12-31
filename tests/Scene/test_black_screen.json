@@ -1,0 +1,28 @@
+{
+    "configs": {
+        "name": "公共黑屏加载与黑底剧情",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Black.png",
+            "hits": [
+                "SceneWaitBlackScreenLoadingExitSource",
+                "__ScenePrivateNetworkBlocked"
+            ]
+        },
+        {
+            "image": "TitleFade.png",
+            "hits": [
+                "SceneWaitBlackScreenLoadingExitSource",
+                "__ScenePrivateNetworkBlocked"
+            ]
+        },
+        {
+            "image": "IntroDarkSkip.png",
+            "hits": ["EpisodeStorySkip"]
+        }
+    ]
+}

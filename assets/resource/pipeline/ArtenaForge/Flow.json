@@ -118,6 +118,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -127,6 +130,7 @@
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeSell",
             "__ForgeUnderLimit"
         ]
@@ -156,6 +160,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -165,6 +172,7 @@
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeSell",
             "__ForgeUnderLimit"
         ]
@@ -230,6 +238,9 @@
     },
     "__ForgeWaitSell": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitSell"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -240,6 +251,9 @@
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSold"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeSold": {
@@ -294,6 +308,9 @@
     },
     "__ForgeWaitClaim": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitClaim"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -304,6 +321,9 @@
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeClaimed"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeClaimed": {
@@ -359,6 +379,9 @@
     },
     "__ForgeWaitFever": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitFever"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -369,6 +392,9 @@
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeFeverStarted"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeFeverStarted": {
@@ -410,6 +436,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
+        },
         "post_delay": 0,
         "rate_limit": 400,
         "next": [
@@ -419,6 +448,7 @@
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeInspect"
         ]
     },
@@ -477,6 +507,9 @@
     },
     "__ForgeWaitUpgrade": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitUpgrade"
+        },
         "post_delay": 0,
         "rate_limit": 300,
         "next": [
@@ -487,6 +520,9 @@
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeAdvanced"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeAdvanced": {
@@ -588,6 +624,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -597,6 +636,7 @@
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeStartBattle",
             "__ForgeLeaveGate"
         ]
@@ -636,6 +676,9 @@
     },
     "__ForgeWaitStartBattle": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitStartBattle"
+        },
         "post_delay": 0,
         "timeout": 120000,
         "rate_limit": 1000,
@@ -648,6 +691,9 @@
             "[JumpBack]ForgeCloseLevel",
             "__ForgeWin",
             "__ForgeLoss"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeWin": {

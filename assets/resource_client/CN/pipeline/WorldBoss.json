@@ -27,5 +27,114 @@
                 "threshold": 0.9
             }
         ]
+    },
+    "__WorldBossSkipSource": {
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1045,
+                    14,
+                    60,
+                    40
+                ],
+                "expected": [
+                    "^跳过$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1222,
+                    14,
+                    40,
+                    38
+                ],
+                "method": 6,
+                "lower": [
+                    202
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 275
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1045,
+                    14,
+                    60,
+                    40
+                ],
+                "template": [
+                    "WorldBoss/Skip.png",
+                    "WorldBoss/SkipCN.png"
+                ],
+                "threshold": 0.9
+            }
+        ]
+    },
+    "__WorldBossSettleSource": {
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1121,
+                    639,
+                    65,
+                    42
+                ],
+                "expected": [
+                    "^确认$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1047,
+                    21,
+                    101,
+                    39
+                ],
+                "expected": [
+                    "^战斗结果$"
+                ],
+                "only_rec": true
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1030,
+                    17,
+                    140,
+                    40
+                ],
+                "method": 6,
+                "lower": [
+                    190
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 250
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1121,
+                    639,
+                    65,
+                    42
+                ],
+                "template": [
+                    "WorldBoss/Confirm.png",
+                    "WorldBoss/ConfirmAlt.png"
+                ],
+                "threshold": 0.9
+            }
+        ]
     }
 }

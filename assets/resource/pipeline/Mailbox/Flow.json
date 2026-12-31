@@ -70,6 +70,9 @@
     },
     "__MailboxAwaitConfirm": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxAwaitConfirm"
+        },
         "post_delay": 0,
         "rate_limit": 200,
         "next": [
@@ -79,7 +82,8 @@
             "__MailboxDatePending",
             "[JumpBack]SceneHandleCommonPopup",
             "__MailboxConfirm"
-        ]
+        ],
+        "on_error": ["__MailboxRecoverPending"]
     },
     "__MailboxConfirm": {
         "recognition": "And",
@@ -134,9 +138,13 @@
             "input_after": [],
             "total_ms": 20000
         },
+        "anchor": {
+            "SceneOperationReenter": "EmptyNode"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneOperationHome",
             "__MailboxAwaitList"
         ],
         "on_error": [
@@ -145,6 +153,9 @@
     },
     "__MailboxAwaitList": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxAwaitList"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -154,6 +165,9 @@
             "__MailboxDateFinish",
             "[JumpBack]SceneHandleCommonPopup",
             "__MailboxReturn"
+        ],
+        "on_error": [
+            "__MailboxRecoverList"
         ]
     },
     "__MailboxReturn": {
@@ -212,6 +226,9 @@
     },
     "__MailboxRecheck": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxRecheck"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -222,7 +239,8 @@
             "[JumpBack]SceneHandleCommonPopup",
             "__MailboxSettled",
             "__MailboxConfirm"
-        ]
+        ],
+        "on_error": ["__MailboxRecoverPending"]
     },
     "__MailboxDateSubmitted": {
         "recognition": "And",
@@ -244,6 +262,9 @@
     },
     "__MailboxResult": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxResult"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -255,7 +276,8 @@
             "__MailboxClose",
             "__MailboxSettled",
             "__MailboxNoBatch"
-        ]
+        ],
+        "on_error": ["__MailboxRecoverSubmitted"]
     },
     "__MailboxDateFinish": {
         "recognition": "And",
@@ -416,6 +438,52 @@
         "rate_limit": 0,
         "next": [
             "__MailboxResult"
+        ]
+    },
+    "__MailboxRecoverPending": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "__MailboxPendingReloginResume"
+        ]
+    },
+    "__MailboxRecoverSubmitted": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "__MailboxSubmittedReloginResume"
+        ]
+    },
+    "__MailboxRecoverList": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "EmptyNode"
         ]
     }
 }

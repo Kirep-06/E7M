@@ -43,6 +43,8 @@
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToGuildRelogin",
+            "__ScenePrivateDateToGuild",
+            "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateGuildReached",
             "__ScenePrivateOpenGuild",
             "__ScenePrivateGuildMenu"
@@ -51,6 +53,9 @@
     "SceneEnterWorldBoss": {
         "desc": "首领页就绪即返回，不触碰选择队伍或管理辅助队伍。",
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterWorldBoss"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -60,10 +65,15 @@
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToWorldBossRelogin",
+            "__ScenePrivateDateToWorldBoss",
+            "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateWorldBossReached",
             "__ScenePrivateOpenWorldBoss",
             "__ScenePrivateToGuild",
             "[JumpBack]SceneReturnFromBusiness"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverWorldBoss"
         ]
     },
     "SceneCloseGuildSupportReceiptSource": {

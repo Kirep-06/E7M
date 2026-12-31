@@ -1,0 +1,20 @@
+{
+    "__ArenaQuick": {
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    785,
+                    621,
+                    134,
+                    74
+                ],
+                "template": [
+                    "Arena/Quick.png",
+                    "Arena/QuickCN.png"
+                ],
+                "threshold": 0.88
+            }
+        ]
+    }
+}

@@ -5,6 +5,7 @@
     "countdown.message.done": "대기가 완료되었습니다. 작업을 계속합니다. 대기 시간: %s",
     "countdown.message.step": "잠시만 기다려 주세요 %s ...",
     "countdown.message.stop": "작업이 중지되었습니다",
+    "exploration.costExceeded": "%s 영입 시 파티 코스트를 초과했습니다. 대체 영웅이 없거나 자동 대체가 꺼져 있어 직업 선택으로 돌아왔습니다.",
     "expressionrecognition.focus_matched": "%s 일치",
     "expressionrecognition.focus_unmatched": "%s 불일치",
     "tasker.aspect_ratio_warning.controller_label": "현재 컨트롤러:",

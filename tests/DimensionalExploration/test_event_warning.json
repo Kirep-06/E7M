@@ -1,0 +1,37 @@
+{
+    "configs": {
+        "name": "DimensionalExploration event warning",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "EventWarningEN.png",
+            "hits": [
+                {
+                    "node": "__ExploreEventConfirmFrame",
+                    "box": [
+                        649,
+                        465,
+                        198,
+                        60
+                    ]
+                },
+                {
+                    "node": "__ExploreEventCancelFrame",
+                    "box": [
+                        434,
+                        465,
+                        198,
+                        60
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Explore00519.png",
+            "hits": []
+        }
+    ]
+}

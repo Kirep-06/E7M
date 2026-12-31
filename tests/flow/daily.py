@@ -99,9 +99,9 @@ def check(suite, case, steps, events):
             raise AssertionError(f"expected one public start and one result wait: {events.nodes}, {events.failures}")
         if exhausted_start:
             expected = [(i, node) for i, node in expected if node != "EpisodeStart"]
-            failures = [n for n in events.failures if n in watched or n in {failed, "__EpisodeSubmitExpired"}]
-            if failures != ["EpisodeStart", failed] or failed in events.nodes:
-                raise AssertionError(f"expected exhausted start and one terminal failure: {failures}")
+            # The recovery subtask fails first, then __EpisodeTimeout propagates failure to its caller.
+            if events.failures != ["EpisodeStart", failed, "__EpisodeTimeout", failed] or failed in events.nodes:
+                raise AssertionError(f"expected exhausted start and nested recovery failure: {events.failures}")
             progressed = {"__EpisodeInCombat", "EpisodeWaitBattleResult", "EpisodeDefeatStop",
                           "EpisodeVictoryConfirmed", "EpisodeAdvanced"}.intersection(events.nodes)
             if progressed:
@@ -119,6 +119,11 @@ def check(suite, case, steps, events):
         if events.failures.count("__ScenePrivateRetry") != 1 or completed:
             raise AssertionError(f"expected one timed-out retry: {events.failures}")
         expected = [(i, node) for i, node in expected if node != "__ScenePrivateRetry"]
+    if suite == "EpisodePush" and failed == "__ScenePrivateOpenEpisode":
+        # The first action reached the title. Reentering the same operation must fail without a fourth click.
+        if events.failures.count(failed) != 1 or completed.count(failed) != 1 or expected[-1] != (len(steps) - 1, failed):
+            raise AssertionError(f"unexpected chapter reentry: {completed}, {events.failures}")
+        expected = expected[:-1]
     if suite in ("WorldBoss", "ArtenaForge") and "failedAction" in case:
         action = case["failedAction"]
         if events.failures.count(action) != 1 or [n for _, n in expected].count(action) != 1 or action in completed:
@@ -129,7 +134,7 @@ def check(suite, case, steps, events):
         "__ShopEnergyBuyFriendship",
         "__ShopEnergyBuyMax",
     }) or (suite == "EpisodePush" and failed in {"EpisodeSkipStory", "EpisodeConfirmMvp"})
-    exhausted = exhausted or (suite == "DimensionalExploration" and failed == "__ExploreStart")
+    exhausted = exhausted or (suite == "DimensionalExploration" and failed in {"__ExploreStart", "__ExploreBuy"})
     if case.get("result") == "failure" and exhausted:
         failures = [n for n in events.failures if n in watched]
         if failures != [failed] or not expected or expected[-1][1] != failed or failed in completed:
@@ -147,6 +152,11 @@ def check(suite, case, steps, events):
                  if "__ScenePrivateAnyExit" in steps[index].get("actions", [])]
         if any(b - a < 1 for a, b in pairwise(exits)):
             raise AssertionError("missing post-delay between back arrows")
+        # Disconnect handling runs inside the pending claim confirmation. Input order is checked above.
+        if case["name"] == "mailbox-submitted-disconnect":
+            if completed != ["__MailboxClaim", "__ScenePrivateDisconnectClose", "__MailboxConfirm", "__MailboxSettled"]:
+                raise AssertionError(f"unexpected nested disconnect order: {completed}")
+            return
         if completed != [name for _, name in expected]:
             raise AssertionError(f"incomplete or out-of-order mailbox actions: {completed}")
         return

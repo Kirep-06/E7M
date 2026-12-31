@@ -72,7 +72,7 @@ func TestMotionWaitBoundaries(t *testing.T) {
 	start := func(name string) {
 		s.OnNodeNextList(nil, maa.EventStatusStarting, maa.NodeNextListDetail{TaskID: 1, Name: name})
 	}
-	for _, phase := range []string{"__EpisodeWaitStory", "EpisodeStoryReturn", "__EpisodeAwaitStart", "EpisodeWaitBattleResult"} {
+	for _, phase := range []string{"__EpisodeWaitStory", "EpisodeStoryReturn", "__EpisodeAwaitStart", "__EpisodeWaitExpired", "EpisodeWaitBattleResult"} {
 		for i, value := range []uint8{2, 4, 6} {
 			start(phase)
 			if s.observe(1, motionFrame(value)) || s.observations[1].changes != i {

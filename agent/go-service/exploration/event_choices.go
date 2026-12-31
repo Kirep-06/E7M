@@ -47,9 +47,10 @@ func (f *frame) eventSignature() string {
 // Keep the original eligible positions. A cancelled warning can remove an
 // option, but returning from it cannot add a new one or move the anchors.
 type eventGroup struct {
-	Signature string
-	Remaining []box
-	Cancelled bool
+	WarningAfter string `json:",omitempty"`
+	Signature    string
+	Remaining    []box
+	Cancelled    bool
 }
 
 func (g eventGroup) index(b box) int {

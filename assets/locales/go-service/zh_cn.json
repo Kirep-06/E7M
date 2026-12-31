@@ -5,6 +5,7 @@
     "countdown.message.done": "等待完成，继续任务，等待时间： %s",
     "countdown.message.step": "请稍后 %s ...",
     "countdown.message.stop": "任务已停止",
+    "exploration.costExceeded": "次元探查招募 %s 时队伍费用超限，未启用替补或没有可用替补，已返回职业选择。",
     "expressionrecognition.focus_matched": "%s 匹配",
     "expressionrecognition.focus_unmatched": "%s 不匹配",
     "tasker.aspect_ratio_warning.controller_label": "当前控制器：",

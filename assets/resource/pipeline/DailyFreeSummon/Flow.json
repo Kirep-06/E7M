@@ -145,8 +145,11 @@
         ]
     },
     "__SummonWait": {
-        "desc": "抽取后只等英雄或神器结果。动画和未知画面不点击，超时失败，不重抽。",
+        "desc": "抽取后只等英雄或神器结果。超时后有界续等原回执，不重抽。",
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__SummonWait"
+        },
         "post_delay": 0,
         "timeout": 20000,
         "rate_limit": 500,
@@ -159,6 +162,9 @@
             "__SummonLogArtifact",
             "__SummonLogHero",
             "__SummonWishPrompt"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__SummonLogArtifact": {
@@ -233,6 +239,9 @@
             "input_after": [],
             "total_ms": 20000
         },
+        "anchor": {
+            "SceneOperationReenter": "__SummonExit"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -241,6 +250,7 @@
             "__SummonFinishDateRelogin",
             "__SummonFinishDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__SummonReturn"
         ]
     },

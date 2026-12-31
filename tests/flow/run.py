@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import uuid
+from collections import Counter
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
@@ -58,7 +59,7 @@ class Events(ContextEventSink):
         self.device = device
         self.suite = suite
         self.observe = case.get("attach", {})
-        self.forge_starts = [] if case["name"] == "forge-relogin" else None
+        self.forge_starts = [] if case["name"] in ("forge-relogin", "forge-skills-level-lobby-video91") else None
         self.sold_frame = f"Shop{case.get('item', 'Book')}Sold.png"
         self.receipt_frames = []
         self.gain_frames = []
@@ -98,6 +99,11 @@ class Events(ContextEventSink):
                     self.scores.append((self.screen(), message))
         if noti_type == NotificationType.Starting and detail.name:
             self.actions.append((self.screen(), detail.name))
+            if self.suite in ("EpisodePush", "ArtenaForge") and detail.name == "SceneObserveUnknown":
+                with self.device.lock:
+                    step = self.device.steps[self.device.index]
+                    if step.get("afterNode") == detail.name:
+                        step["hold"] = self.device.reads + 1
             if self.profile:
                 self.segments.append((detail.name, time.monotonic(), sum(self.device.captures), len(self.recognitions)))
             if self.forge_starts is not None and detail.name == "__ForgeOpenSkills":
@@ -121,7 +127,7 @@ class Events(ContextEventSink):
             self.failures.append(detail.name)
         if noti_type == NotificationType.Succeeded:
             self.nodes.append(detail.name)
-            if self.suite == "SecretShop" and detail.name:
+            if self.suite in ("SecretShop", "Mailbox", "EpisodePush", "DailyFreeSummon") and detail.name:
                 # Switch on the next capture, without guessing how many frames OCR needs.
                 with self.device.lock:
                     step = self.device.steps[self.device.index]
@@ -396,6 +402,18 @@ def check_long_press(events, steps):
     require([event for event in events.device.inputs if event[0] == "touch_down"] == downs, "wrong long press touches")
 
 
+# These end-to-end replays include several full-screen, multi-scale forbidden
+# item scans, then continue through the boss and settlement. Bound the whole
+# replay separately from the production deadlines for each input.
+LONG_EXPLORATION = {
+    "explore-rest-rank-recover",
+    "explore-investment-clip-retry", "explore-investment-clip-network",
+    "explore-battle-rank-complete", "explore-battle-rank-recover", "explore-battle-english-loot-login",
+    "explore-investment-popups", "explore-investment-popup-groups", "explore-investment-battle-popups",
+    "explore-investment-insufficient-after-pay", "explore-investment-wrong-item",
+}
+
+
 def run(suite, case, steps, images, directory):
     device = ScreenController(steps, images)
     events = Events(device, suite, case)
@@ -412,8 +430,11 @@ def run(suite, case, steps, images, directory):
         job = tasker.post_task(entry, override)
         # The shortest enabled forge timer takes a full minute after reaching the forge.
         deadline = time.monotonic() + {
-            "forge-timed-sale": 85, "forge-finish-skills-retry": 85, "shop-refresh-31": 1200, "episode-repair-exhausted": 90,
-        }.get(case["name"], 120 if case["name"].startswith("shop-date-") else 60)
+            "forge-timed-sale": 85, "forge-finish-skills-retry": 85, "forge-skills-level-finish-video91": 85,
+            "shop-refresh-31": 1200, "episode-repair-exhausted": 90, "episode-story-restart-limit": 90,
+            # Keep the initial wait and the full 90 s recovery window inside the replay deadline.
+            "mailbox-navigation-timeout": 150, "episode-start-exhausted": 150,
+        }.get(case["name"], 120 if case["name"].startswith("shop-date-") or case["name"] in LONG_EXPLORATION else 60)
         stopped = False
         while not job.done:
             if device.error or time.monotonic() >= deadline:
@@ -446,7 +467,7 @@ def run(suite, case, steps, images, directory):
         captures = sum(device.captures)
         elapsed = round((ended - started) * 1000)
         print(f"METRIC {suite} {case['name']} captures={captures} elapsed_ms={elapsed}", flush=True)
-        if case["name"] in ("forge-timed-sale", "forge-finish-skills-retry"):
+        if case["name"] in ("forge-timed-sale", "forge-finish-skills-retry", "forge-skills-level-finish-video91"):
             require(elapsed >= 60000, "forge finished before the configured minute")
         if "expectedCaptures" in case:
             # Include the previous action's read-only receipt on the next screen.
@@ -484,8 +505,8 @@ def run(suite, case, steps, images, directory):
                 require("__ScenePrivateAnyEnterHomeSuccess" in events.nodes, "no return to home")
         if "homeVisits" in case:
             require(events.nodes.count("__ScenePrivateAnyEnterHomeSuccess") == case["homeVisits"], "wrong home visits")
-        for node in case.get("expectedNodes", []):
-            require(events.nodes.count(node) == 1, f"expected {node} once")
+        for node, count in Counter(case.get("expectedNodes", [])).items():
+            require(events.nodes.count(node) == count, f"expected {node} {count} times, got {events.nodes.count(node)}")
         if suite == "DailyFreeSummon":
             for frame, node in events.actions:
                 if node in ("__SummonLogHero", "__SummonLogArtifact"):
@@ -655,7 +676,8 @@ def worker(suite, config, case):
                 path, = Path(os.environ["E7M_ARENA_RAW"]).glob(f"*-{digest[:8]}.png")
             require(hashlib.sha256(path.read_bytes()).hexdigest() == digest.lower(), f"wrong frame {image}")
         else:
-            path = ROOT / "tests/E7MTestset/ADB" / case.get("imageResource", case.get("resource", "Default")) / config.get("imageRoot", "Scene") / image
+            region = step.get("imageResource", case.get("imageResource", case.get("resource", "Default")))
+            path = ROOT / "tests/E7MTestset/ADB" / region / config.get("imageRoot", "Scene") / image
         with Image.open(path) as img:
             require(img.size == (1280, 720), f"wrong size: {image}")
             images[image] = np.asarray(img.convert("RGB"))[:, :, ::-1].copy()
@@ -671,14 +693,15 @@ def worker(suite, config, case):
     require(case.get("result", "success") in ("success", "failure", "stop"), "unknown result")
     advances = {"click", "swipe", "longPress", "start_app", "stop_app", "hold", "holdSeconds"}
     require(not (advances & steps[-1].keys()), "last screen must be terminal")
-    # Production frames use cumulative offsets from the FEVER click, not retry windows.
+    # Production frames use cumulative offsets from the initiating click, not retry windows.
     last_click = None
     offset = 0
     for i, step in enumerate(steps):
         if "click" in step:
             last_click = step
-        if "holdSeconds" in step and name in ("forge-timed-sale", "forge-finish-skills-retry"):
-            require(last_click == config["steps"]["fever"] and offset < step["holdSeconds"] < 60,
+        if "holdSeconds" in step and name in ("forge-timed-sale", "forge-finish-skills-retry", "forge-skills-level-finish-video91"):
+            origin = "lobby" if name == "forge-skills-level-finish-video91" else "fever"
+            require(last_click == config["steps"][origin] and offset < step["holdSeconds"] < 60,
                     "invalid forge production time")
             offset = step["holdSeconds"]
         elif "holdSeconds" in step and suite == "SecretShop" and case["steps"][i] in ("slowDateBlack", "slowDateEarly"):
@@ -692,6 +715,9 @@ def worker(suite, config, case):
             require(i and ("click" in steps[i - 1] or "swipe" in steps[i - 1])
                     and step["image"] in ("Countdown.png", "Diamond.png") and step["holdSeconds"] == 24,
                     "expected a prolonged network overlay after input")
+        elif "holdSeconds" in step and name == "episode-dialogue-story":
+            require(i == 1 and case["steps"][0] == "read" and step["image"] == "EpisodePush/Dialogue.png"
+                    and step["holdSeconds"] == 23, "expected dialogue beyond the 20 s timeout")
         elif "holdSeconds" in step:
             require(i and "click" in steps[i - 1] and 0 < step["holdSeconds"] < 3, "invalid short delay")
     run(suite, case, steps, images, directory)
@@ -833,7 +859,9 @@ def main():
     for name in queue:
         try:
             command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--worker", name]
-            timeout = 1250 if name == "shop-refresh-31" else 160 if name.startswith("shop-date-") else 100
+            timeout = 1250 if name == "shop-refresh-31" else 160 if name.startswith("shop-date-") or name in LONG_EXPLORATION else 100
+            if name in ("mailbox-navigation-timeout", "episode-start-exhausted"):
+                timeout = 190
             result = subprocess.run(command, timeout=timeout)
             if not result.returncode:
                 print("PASS", name, flush=True)

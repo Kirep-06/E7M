@@ -6,6 +6,7 @@
         "controller": "ADB"
     },
     "cases": [
+        {"image": "Dialogue.png", "hits": ["EpisodeWaitDialogue"]},
         {"image": "SkipGuards.png", "hits": [
                 "EpisodeStorySkip",
                 {"node": "__EpisodeSkipStoryVisible", "box": [

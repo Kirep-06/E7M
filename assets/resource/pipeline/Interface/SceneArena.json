@@ -3,6 +3,9 @@
         "desc": "从大厅进入普通竞技场，保留游戏记住的页签",
         "recognition": "DirectHit",
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterArena"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -27,6 +30,9 @@
             "__ScenePrivateArenaOpen",
             "__ScenePrivateArenaReturnToList",
             "[JumpBack]__ScenePrivateArenaViaHome"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverArena"
         ]
     },
     "SceneEnterArenaNpc": {
@@ -60,7 +66,7 @@
         ]
     },
     "SceneArenaWaitNetworkExit": {
-        "desc": "倒计时转断线关闭时交回竞技场决定是否重启",
+        "desc": "倒计时转断线时交回竞技场，通过公共登录流程关闭提示并返回大厅",
         "recognition": "Or",
         "any_of": [
             "InNetworkDiamond",

@@ -109,6 +109,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterArena"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -118,6 +121,7 @@
             "__ScenePrivateDateToArena",
             "__ScenePrivateDateToArenaRelogin",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "[JumpBack]__ScenePrivateArenaRankClose",
             "[JumpBack]__ScenePrivateArenaHallClose",
             "SceneArenaWeekly",
@@ -183,6 +187,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterArenaNpc"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -192,6 +199,7 @@
             "__ScenePrivateDateToArenaNpc",
             "__ScenePrivateDateToArenaNpcRelogin",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "InArenaNpc"
         ]
     },
@@ -219,6 +227,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterArenaPvp"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -228,6 +239,7 @@
             "__ScenePrivateDateToArenaPvp",
             "__ScenePrivateDateToArenaPvpRelogin",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "InArenaPvp"
         ]
     },

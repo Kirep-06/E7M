@@ -14,16 +14,32 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ShopEnergyToGeneralSource": {
+    "__ShopEnergyToGeneralSelected": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "OCR", "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     49,
                     87,
                     149,
                     633
-                ], "expected": ["^商店$"]},
+                ], "template": "ShopEnergy/GeneralSelectedTab.png", "threshold": 0.8},
             "__ShopEnergyShop"
+        ],
+        "rate_limit": 0
+    },
+    "__ShopEnergyToGeneralSource": {
+        "recognition": "Or",
+        "any_of": [
+            "__ShopEnergyToGeneralSelected",
+            {"recognition": "And", "all_of": [
+                    {"recognition": "TemplateMatch", "roi": [
+                            49,
+                            87,
+                            149,
+                            633
+                        ], "template": "ShopEnergy/GeneralTab.png", "threshold": 0.8},
+                    "__ShopEnergyShop"
+                ]}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -125,16 +141,32 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ShopEnergyToExchangeSource": {
+    "__ShopEnergyToExchangeSelected": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "OCR", "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     49,
                     87,
                     149,
                     633
-                ], "expected": ["^交易所[·：]?$"]},
+                ], "template": "ShopEnergy/ExchangeSelectedTab.png", "threshold": 0.8},
             "__ShopEnergyShop"
+        ],
+        "rate_limit": 0
+    },
+    "__ShopEnergyToExchangeSource": {
+        "recognition": "Or",
+        "any_of": [
+            "__ShopEnergyToExchangeSelected",
+            {"recognition": "And", "all_of": [
+                    {"recognition": "TemplateMatch", "roi": [
+                            49,
+                            87,
+                            149,
+                            633
+                        ], "template": "ShopEnergy/ExchangeTab.png", "threshold": 0.8},
+                    "__ShopEnergyShop"
+                ]}
         ],
         "pre_delay": 0,
         "post_delay": 0,

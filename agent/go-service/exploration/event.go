@@ -85,22 +85,9 @@ func (f *frame) event(k string, s *journal) evidence {
 	}
 	s.Steps++
 	if k == "CancelWarning" || k == "ConfirmDeparture" {
-		if !f.has("Confirm") || !f.has("Cancel") || f.has("DiscardPrompt") || f.has("ExitPrompt") || f.has("BuyTitle") {
-			return evidence{}
-		}
-		if k == "CancelWarning" && s.LastChoice && len(s.Page) > 0 && s.Event.cancel(s.Choice) {
-			return tap(f.find("Cancel"))
-		}
-		if k == "ConfirmDeparture" && len(s.Departure) > 0 && s.Departure[len(s.Departure)-1] == s.Choice &&
-			f.has("DeparturePage") && !f.has("RankTitle") && f.gold(s.Choice) {
-			portrait := f.sample(face(s.Choice))
-			if similar(s.Portrait, portrait) {
-				return evidence{Box: f.find("Confirm"), Choices: []box{s.Choice}, Picture: portrait}
-			}
-		}
-		return evidence{}
+		return f.eventWarning(k, s)
 	}
-	if f.has("Modal") {
+	if f.has("Modal") || f.eventDialogVisible() {
 		return evidence{}
 	}
 	switch k {
@@ -167,6 +154,7 @@ func (f *frame) event(k string, s *journal) evidence {
 		}
 		s.Page = page
 		s.LastChoice = true
+		s.Event.WarningAfter = k
 		s.endBattle()
 		s.Continued = false
 		s.Ranked = false
@@ -216,6 +204,7 @@ func (f *frame) departure(k string, s *journal) evidence {
 		}
 		if f.active() {
 			if k == "ExecuteDeparture" {
+				s.Event.WarningAfter = k
 				return evidence{Box: point(1085, 654), Refs: []box{f.find("DepartureAction")}, Choices: []box{s.Choice}, Picture: f.sample(face(s.Choice))}
 			}
 			return evidence{}
@@ -228,6 +217,7 @@ func (f *frame) departure(k string, s *journal) evidence {
 	if k != "PickDeparture" || len(pool) == 0 {
 		return evidence{}
 	}
+	s.Event.WarningAfter = ""
 	var pictures sample
 	var refs []box
 	for _, b := range pool {
@@ -299,6 +289,7 @@ func (f *frame) consume(k string, s *journal) evidence {
 	}
 	if len(filled) == len(slots) {
 		if k == "Consume" && f.light(box{490, 649, 55, 36}) > 48 {
+			s.Event.WarningAfter = k
 			kind := "TrayActive"
 			ref := f.find(kind)
 			if ref == (box{}) {

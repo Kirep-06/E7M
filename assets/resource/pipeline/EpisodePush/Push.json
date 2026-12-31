@@ -45,6 +45,9 @@
     },
     "EpisodeSeek": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -58,6 +61,10 @@
             "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
             "EpisodeTutorialStop",
+            "[JumpBack]EpisodeWaitDialogue",
+            "[JumpBack]EpisodeConfirmStory",
+            "[JumpBack]EpisodeSkipStory",
+            "[Anchor]EpisodeDialogueBattle",
             "EpisodePreview",
             "EpisodeReadStory",
             "EpisodePrepare",
@@ -178,6 +185,7 @@
             ],
             "input_resume": "EpisodeSeek"
         },
+        "anchor": {"EpisodeDialogueBattle": "", "EpisodeDialogueReturn": "", "EpisodeDialogueBattleVisible": ""},
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -186,6 +194,9 @@
     },
     "EpisodeStoryReturn": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "EpisodeStoryReturn"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -202,6 +213,7 @@
             "[JumpBack]SceneCloseClickNotice",
             "[JumpBack]EpisodeConfirmStory",
             "[JumpBack]EpisodeSkipStory",
+            "[JumpBack]EpisodeWaitDialogue",
             "EpisodeAdvanced",
             "[JumpBack]EpisodeVideoHold"
         ],
@@ -236,6 +248,7 @@
             ],
             "input_resume": "EpisodeSeek"
         },
+        "anchor": {"EpisodeDialogueBattle": "", "EpisodeDialogueReturn": "", "EpisodeDialogueBattleVisible": ""},
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -414,6 +427,9 @@
     },
     "EpisodeSettlement": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "EpisodeSettlement"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -437,7 +453,9 @@
             "[JumpBack]EpisodeConfirmStory",
             "[JumpBack]EpisodeSkipStory",
             "EpisodeReturnFromHome",
+            "[JumpBack]EpisodeWaitDialogue",
             "EpisodeAdvanced",
+            "[Anchor]EpisodeDialogueReturn",
             "[JumpBack]EpisodeVideoHold"
         ],
         "on_error": [
@@ -491,6 +509,7 @@
     "EpisodeStoryObserved": {
         "recognition": "And",
         "all_of": [{"recognition": "Or", "any_of": [
+                    "EpisodeWaitDialogue",
                     "InAccountRankUp",
                     "InRewardPopup",
                     "EpisodeStorySkip",
@@ -629,53 +648,25 @@
         ]
     },
     "__EpisodeTimeout": {
-        "desc": "超时后用新帧复核。严格子任务失败时不得重入主线。",
+        "desc": "原等待超时后由公共场景复核。仍有进展则续等，回厅后重新寻关。",
         "enabled": false,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
         "custom_action_param": {
             "sub": [
-                "__EpisodeRepairCheck",
-                "SceneAnyEnterHome"
+                "SceneRecoverUnknown"
             ]
         },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "[Anchor]SceneRecoveryRetry",
             "__EpisodeResetAfterRecovery"
         ],
         "on_error": [
             "FailedNode"
         ]
-    },
-    "__EpisodeRepairCheck": {
-        "desc": "标题已恢复则直接回厅，已知画面不关闭。只有未知画面可申请一次公共启动修复。",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "SceneLoginRequired",
-            "OpenGameTitle",
-            "__EpisodeKnownStop",
-            "StuckRepairAction",
-            "FailedNode"
-        ]
-    },
-    "__EpisodeKnownStop": {
-        "recognition": "Or",
-        "any_of": [
-            "InHomeWakeKnown",
-            "EpisodeMotionExcluded",
-            "InLogin",
-            "InDateChange",
-            "InCommonPopup"
-        ],
-        "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "FalseAction",
-        "post_delay": 0,
-        "rate_limit": 0
     },
     "__EpisodeResetAfterRecovery": {
         "desc": "保留已确认进度和搜索次数，退出中断关卡，重新寻关。",
@@ -736,6 +727,9 @@
     },
     "__EpisodeWaitStory": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitStory"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -757,6 +751,9 @@
     },
     "__EpisodeWaitSupport": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitSupport"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -779,6 +776,9 @@
     },
     "__EpisodeWaitTeam": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitTeam"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -800,6 +800,9 @@
     },
     "__EpisodeWaitReconcile": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitReconcile"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -812,6 +815,10 @@
             "[JumpBack]SceneCloseStoryReward",
             "[JumpBack]SceneCloseClickNotice",
             "__EpisodeTitle",
+            "[JumpBack]EpisodeWaitDialogue",
+            "[JumpBack]EpisodeConfirmStory",
+            "[JumpBack]EpisodeSkipStory",
+            "[Anchor]EpisodeDialogueBattle",
             "EpisodeAdvanced",
             "__EpisodeResumeSeek"
         ],
@@ -880,5 +887,19 @@
         "next": [
             "__EpisodeWaitReconcile"
         ]
+    },
+    "__EpisodeRestartUnknown": {
+        "max_hit": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "StuckRepairAction",
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

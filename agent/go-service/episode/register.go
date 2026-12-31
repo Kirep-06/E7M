@@ -11,9 +11,12 @@ import (
 
 // Register registers the EP detectors.
 func Register() {
-	maaregister.OnFrame("EpisodeVideoInput", func(hit func(string) bool) bool { return !hit("__EpisodeVideoBlocked") })
+	maaregister.Recognition("EpisodeVideoInput", maa.CustomRecognitionFunc(videoInput))
 	maaregister.OnFrame("EpisodeStoryInput", func(hit func(string) bool) bool {
 		return hit("EpisodeStoryPrompt") && !hit("EpisodeSettlementVisible") && !hit("__EpisodeBattleOrResult")
+	})
+	maaregister.OnFrame("EpisodeDialogueOnly", func(hit func(string) bool) bool {
+		return !hit("EpisodeStorySkip") && !hit("EpisodeSkipBlocked")
 	})
 	maaregister.OnFrame("EpisodeSkipInput", func(hit func(string) bool) bool { return !hit("EpisodeSkipBlocked") })
 	maaregister.OnFrame("EpisodeGoldResult", func(hit func(string) bool) bool { return !hit("EpisodeAnyMission") && !hit("EpisodeSettlementVisible") })

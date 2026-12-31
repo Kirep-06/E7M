@@ -7,6 +7,32 @@
     },
     "cases": [
         {
+            "image": "RestUpgrade.png",
+            "hits": [
+                "__ExploreRest",
+                {
+                    "node": "__ExploreUpgrade",
+                    "box": [
+                        905,
+                        148,
+                        330,
+                        94
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "RestCompleted.png",
+            "hits": [
+                {"node": "__ExploreRest", "box": [
+                        938,
+                        628,
+                        300,
+                        64
+                    ]}
+            ]
+        },
+        {
             "image": "EventRankStable.png",
             "hits": [
                 "__ExploreEventRankFrame",

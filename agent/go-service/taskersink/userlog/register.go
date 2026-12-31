@@ -4,6 +4,7 @@ package userlog
 import (
 	"encoding/json"
 	"sync"
+	"time"
 
 	"e7m/agent/go-service/taskersink/taskfail"
 
@@ -24,14 +25,17 @@ type entry struct {
 }
 
 type run struct {
-	id         int64
-	business   Reporter
-	observe    func(*maa.Context, maa.NodeActionDetail)
-	scene      recovery
-	relogins   int
-	loggingIn  bool
-	loginEpoch uint64
-	standalone bool
+	id            int64
+	business      Reporter
+	observe       func(*maa.Context, maa.NodeActionDetail)
+	scene         recovery
+	relogins      int
+	loggingIn     bool
+	loginEpoch    uint64
+	standalone    bool
+	episode       bool
+	recoveryUntil time.Time
+	stalledStage  string
 }
 
 type sink struct {
@@ -78,6 +82,7 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 			s.tasks[d.TaskID] = &run{id: d.TaskID}
 		}
 		if r := s.tasks[d.TaskID]; r != nil {
+			r.episode = d.Entry == "EpisodePushStart"
 			r.standalone = d.Entry == "OpenGameToHome" || d.Entry == "CloseGame" || d.Entry == "EquipmentEnhanceStart"
 		}
 		return
@@ -87,6 +92,9 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 		return
 	}
 	s.remove(r)
+	if !r.recoveryUntil.IsZero() {
+		log.Info().Int64("task_id", r.id).Str("stage", r.stalledStage).Bool("success", event == maa.EventStatusSucceeded).Bool("cancelled", d.Status.Cancelled()).Msg("恢复后任务结束")
+	}
 	// No live context remains. Do not send a second summary or delay cancellation.
 	if r.business != nil && event == maa.EventStatusFailed && !d.Status.Cancelled() {
 		diag := log.Warn().Int64("task_id", d.TaskID).Str("entry", d.Entry)
@@ -140,6 +148,11 @@ func (s *sink) OnNodeAction(ctx *maa.Context, event maa.EventStatus, d maa.NodeA
 			r.loggingIn = false
 		} else if businessProgress(d.Name) {
 			r.relogins, r.loggingIn = 0, false
+		}
+		if (businessProgress(d.Name) || d.Name == "EpisodeVictoryConfirmed") && !r.recoveryUntil.IsZero() {
+			log.Info().Int64("task_id", r.id).Str("stage", r.stalledStage).Str("progress", d.Name).Msg("恢复后已确认业务进展")
+			r.recoveryUntil = time.Time{}
+			r.stalledStage = ""
 		}
 	}
 	s.Unlock()
@@ -245,3 +258,27 @@ func (*sink) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecogn
 func (*sink) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail)           {}
 func (*sink) OnNodeRecognition(*maa.Context, maa.EventStatus, maa.NodeRecognitionDetail)         {}
 func (*sink) OnNodeNextList(*maa.Context, maa.EventStatus, maa.NodeNextListDetail)               {}
+
+// RecoveryWindow 共用根任务的无进展预算。回厅、画面变化、重登和换阶段均不续时。
+func RecoveryWindow(id int64, stage string, now time.Time, wait time.Duration) (time.Time, bool, bool) {
+	active.Lock()
+	defer active.Unlock()
+	r := active.tasks[id]
+	if r == nil || r.standalone || stage == "" {
+		return time.Time{}, false, false
+	}
+	if r.recoveryUntil.IsZero() {
+		r.recoveryUntil = now.Add(max(90*time.Second, wait+15*time.Second))
+	}
+	repeated := r.stalledStage == stage
+	r.stalledStage = stage
+	return r.recoveryUntil, repeated, r.episode
+}
+
+// RecoveryExpired 让回厅中的加载自循环遵守同一个截止时刻。
+func RecoveryExpired(id int64, now time.Time) bool {
+	active.Lock()
+	defer active.Unlock()
+	r := active.tasks[id]
+	return r != nil && !r.recoveryUntil.IsZero() && !now.Before(r.recoveryUntil)
+}

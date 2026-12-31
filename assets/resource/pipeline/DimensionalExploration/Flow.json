@@ -3,7 +3,8 @@
         "pre_delay": 0,
         "anchor": {
             "BattleAutoState": "BattleAutoEnabled",
-            "__ExploreJournal": "DimensionalExplorationStart"
+            "__ExploreJournal": "DimensionalExplorationStart",
+            "SceneRecoveryWait": "__ExploreRetryEntry"
         },
         "post_delay": 0,
         "timeout": 30000,
@@ -31,6 +32,9 @@
             "__ExploreOpenBattle",
             "[JumpBack]SceneReturnFromBusiness"
         ],
+        "on_error": [
+            "__ExploreUnknown"
+        ],
         "attach": {
             "Target": 1,
             "Knight": "Ras",
@@ -44,6 +48,48 @@
             "Fallback": false,
             "Shop": true
         }
+    },
+    "__ExploreUnknown": {
+        "desc": "仅首次入口等待超时后复核。重启回厅后沿用原探查记录。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "__ExploreReloginResume"
+        ]
+    },
+    "__ExploreKnownScreen": {
+        "desc": "供公共恢复逐帧排除次元业务画面。只使用静态识别，不读取或改写任务记录。",
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreBridge",
+            "__ExploreStageList",
+            "__ExploreOpenCardSource",
+            "__ExploreOpenPortalSource",
+            "__ExploreMapFooter",
+            "__ExploreMapBlocked",
+            "__ExploreSetup",
+            "__ExploreBattleUi",
+            "__ExploreBattleOverlay",
+            "__ExploreContract",
+            "__ExploreRecruitActive",
+            "__ExploreTeamEntry",
+            "__ExploreFilterOpen",
+            "__ExploreShop",
+            "__ExploreRest",
+            "__ExploreSupplyKind",
+            "__ExploreLootChoice",
+            "__ExploreRankResult",
+            "__ExploreEventIntroPanel",
+            "__ExploreDeparturePage"
+        ]
     },
     "__ExploreResumeSupply": {
         "recognition": "Custom",
@@ -74,10 +120,13 @@
                 "SceneWaitDateHome"
             ]
         },
+        "anchor": {
+            "ExploreDateEntry": "__ExploreDate"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
-            "FailedNode"
+            "__ExploreReloginResume"
         ]
     },
     "__ExploreTap": {
@@ -219,6 +268,41 @@
             "__ExploreDateRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreOpenBattle"
+        ]
+    },
+    "__ExploreRetryEntry": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ExploreRetryEntry"
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreResumeSupply",
+            "__ExploreResumeMap",
+            "__ExploreResumeRoom",
+            "__ExploreChooseTheme",
+            "__ExploreContractCard",
+            "__ExploreJoin",
+            "__ExploreOpenSlot",
+            "__ExploreDefeat",
+            "__ExploreScore",
+            "__ExploreSkipStory",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreBeginBattle",
+            "__ExploreStart",
+            "__ExploreOpenBattle",
+            "[JumpBack]SceneReturnFromBusiness"
+        ],
+        "on_error": [
+            "__ExploreUnknown"
         ]
     }
 }

@@ -51,8 +51,9 @@
             "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ExploreCancelPurchase",
-            "__ExploreBuy"
+            "__ExploreExitShop",
+            "__ExploreBuy",
+            "__ExploreCancelPurchase"
         ]
     },
     "__ExploreBuy": {
@@ -80,6 +81,9 @@
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreClosePurchase",
+            "__ExploreSupplyPopup",
+            "__ExploreCloseLoot",
+            "__ExploreExitShop",
             "__ExploreCheckBalance"
         ]
     },
@@ -107,6 +111,30 @@
             "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSupplyPopup",
+            "__ExploreCloseLoot",
+            "__ExplorePurchaseShelf"
+        ]
+    },
+    "__ExplorePurchaseShelf": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreClosePurchase",
+            "__ExploreSupplyPopup",
+            "__ExploreCloseLoot",
+            "__ExploreExitShop",
             "__ExploreCheckBalance"
         ]
     },

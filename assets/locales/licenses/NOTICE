@@ -5,6 +5,29 @@ assets/resource/image/DimensionalExploration are adapted from pelierze/EAB
 https://github.com/pelierze/EAB/tree/7d08d2e1e1e4bfb0086df218c339e225c6e688c5
 (src/chaos and images/chaos, GPL-3.0, see LICENSE.EAB).
 
+The masked references in agent/go-service/exploration/rest_edges.rgb and
+its Go matching logic use the same EAB revision and license. The test
+fixture RestCompleted.png is derived from EAB's
+images/chaos/node_progression/raw/rest_completed_live.png.
+
+The supply, event dialog, recruitment, battle reward, rank selection,
+shop, level-up and summary matchers and their embedded reference data
+also use that revision. Sources include src/chaos/node_layout.json,
+recruitment_layout.json, node_observer.py, template_masks.py, bot.py and
+exploration.py. Resized, masked or cropped assets include the ticket
+icons, hero names, action frames, statistics icons, shop controls and
+images/chaos/hero_selection/templates/controls/level_frame.png.
+
+Test screens adapted from EAB at the same revision include the screen
+arrays in tests/fixtures/exploration/english_event_choice_warning_20261025,
+english_supply_background_20261025 and english_battle_rewards_20261026
+(.npz), and the following images under images/chaos/node_progression/raw:
+expedition_summary_live.png, event_loot_popup_live.png,
+battle/victory_rank_reward_live.png, battle/victory_levelup_arrow_live.png,
+battle/victory_rank_complete_warrior_local_live.png,
+shop/future_investment_purchased.png, shop/shop_not_enough_message.png,
+shop/future_investment_available.png and shop/future_investment_confirm.png.
+
 The E7M implementation uses MaaFramework Pipeline and Go, with additional
 crops from local Simplified Chinese gameplay. Epic Seven artwork remains
 the property of its respective rights holders.
@@ -106,3 +129,40 @@ SceneManager/MailboxCapacityCN.png CNMailList 861 656 96 25
 SceneManager/VersionCN.png CNVersionRetry 477 150 331 40
 SceneManager/VersionRetryCN.png CNVersionRetry 597 527 86 24
 EpisodePush/EnergyTitleCN.png CNEnergyLeaf 556 137 165 42
+
+Additional CN fixtures from Arky ab1130098827848659e0e47985e716f372825c33
+(LICENSE.Arky), tests/fixtures/epic7_*.png, scaled to 1280x720 using area
+resampling. Rectangles below are x y width height. Fixture names are relative
+to tests/E7MTestset/ADB/CN/Scene. All masks are opaque.
+
+CNArenaQuick.png arena/quick_battle_selected_live_20260826
+CNArenaQuickAlt.png arena/quick_vs_after_click_live_20261209
+CNArenaNormal.png arena/normal_battle_ready_live_20260826
+Arena masks 264 0 1016 64 and 0 64 1280 545
+CNWatch.png story/story_watch_next_ep4 mask 550 0 610 62
+CNTutorial.png global/tutorial_skip_emulator_live_20261122 masks 0 0 1028 720 and 1028 106 252 614
+CNBossSkip.png world_boss/battle_live_skip masks 0 0 1030 720 and 1030 60 250 660
+CNBossResult.png world_boss/battle_result_a_plus_live_20261210
+CNBossResultOriginal.png world_boss/battle_result
+CNBossSkill.png world_boss/battle_skill_anim
+Result and skill masks 0 0 1020 720 and 1020 68 260 544
+
+Additional CN template crops from these fixtures
+Arena/QuickCN.png CNArenaQuick 803 641 88 38
+EpisodePush/WatchButtonCN.png CNWatch 1068 646 106 32
+SceneManager/SkipTutorialCN.png CNTutorial 1117 19 94 29
+WorldBoss/SkipCN.png CNBossSkip 1058 23 42 21
+WorldBoss/ConfirmAlt.png CNBossResult 1133 649 40 20
+
+The 1280x720 test frames tests/E7MTestset/ADB/Default/Forge/SkillsUpgradeCN1.png
+and SkillsUpgradeCN2.png are metadata-stripped copies of artena-recovery-1.png
+and artena-recovery-2.png in tests/fixtures/historical/cn/artena_idle_forge_2026_12_10/
+from Rea1-ms/AutoEpicSeven at 37c6c4b62eeacfa01e7c92045efa8163307e662a
+(GPL-3.0, see LICENSE.AutoEpicSeven). The source SHA-256 hashes follow in order.
+6168659db353d5a1f039424315791e7923dc755334b2ba3f99cd32e3aced7209
+88e27f1bf01a2920dce3cba9c1ec43b5f012c49256c4b42769ce8d5d5eddeda4
+SkillsBeforeVideo91.png and SkillsReturnVideo91.png
+in the same test directory are user-provided CN recording frames from
+第七史诗(91).mp4 at 89.10 and 94.75 seconds, respectively.
+Stock8Video91.png, Stock15Video91.png, Stock17Video91.png and Stock18Video91.png
+are frames from the same recording at 0, 6.5, 12 and 17 seconds, respectively.

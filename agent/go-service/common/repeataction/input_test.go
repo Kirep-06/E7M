@@ -252,3 +252,52 @@ func TestIndependentNetworkRecovery(t *testing.T) {
 		t.Fatal("unreadable record treated as recovery")
 	}
 }
+
+func TestVideoHoldRecoveryBudget(t *testing.T) {
+	r := &inputRecord{hits: map[string]uint64{}}
+	if !videoHoldAvailable(r) {
+		t.Fatal("first hold blocked")
+	}
+	r.key = "__E7MInput_EpisodeVideoHold"
+	r.raw = `{"Progress":[0,0,0],"Sent":{"":3}}`
+	if videoHoldAvailable(r) {
+		t.Fatal("cleared node hits restored spent holds")
+	}
+	r.hits["EpisodeVictoryConfirmed"] = 1
+	if !videoHoldAvailable(r) {
+		t.Fatal("victory must enable next stage")
+	}
+	r.hits["EpisodeVictoryConfirmed"] = 0
+	if videoHoldAvailable(r) {
+		t.Fatal("read-only check changed the ledger")
+	}
+}
+
+func TestOperationInterruptedBeforeFirstInput(t *testing.T) {
+	const name = "__ScenePrivateOpenSecretShop"
+	p := inputPolicy{After: []string{"arrived"}, Resume: "__ScenePrivateDateToSecretShop"}
+	r := &inputRecord{hits: map[string]uint64{name: 1}}
+	u := p.usage(r, name, 3, true)
+	u.AwaitingFirst = true
+	if !u.save(r) || p.usage(r, name, 3, true) != nil {
+		t.Fatal("missing deadline accepted")
+	}
+	u.Deadlines = map[string]int64{"": 123}
+	if !u.save(r) {
+		t.Fatal("pending record")
+	}
+	r.hits[name]++
+	r.hits[p.Resume]++
+	u = p.usage(r, name, 3, true)
+	if u == nil || !p.observeReentry(r, u, "", retryIdentity{}, time.Second) || u.Deadlines[""] != 123 || !u.reserve(r, "", 3) {
+		t.Fatal("lost original window")
+	}
+	u = p.usage(r, name, 3, true)
+	if u == nil || u.AwaitingFirst || u.Sent[""] != 1 {
+		t.Fatal("wrong first reservation")
+	}
+	r.hits["arrived"]++
+	if u = p.usage(r, name, 3, true); u == nil || len(u.Deadlines) != 0 || len(u.Sent) != 0 {
+		t.Fatal("progress did not release operation")
+	}
+}

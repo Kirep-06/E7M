@@ -1,0 +1,328 @@
+{
+    "SceneRecoverUnknown": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoverySource": "SceneRecoverUnknown",
+            "SceneRecoveryRetry": "",
+            "SceneRecoveryDecision": "FailedNode"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneObserveUnknown"
+        ]
+    },
+    "SceneBusinessRestart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneCloseForRestart",
+                "OpenGame",
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneObserveUnknown": {
+        "desc": "业务等待超时后持续复拍。确认仍为同一未知静止画面才可申请整项关闭额度。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ObserveUnknown",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]SceneRecoveryDecision",
+            "FailedNode"
+        ]
+    },
+    "SceneRecoveryKnown": {
+        "recognition": "Or",
+        "any_of": [
+            "InHomeWakeKnown",
+            "InBusinessInputBlocked",
+            "InHomeArrived",
+            "InMailbox",
+            "InSecretShop",
+            "InShop",
+            "InSummon",
+            "InSanctuary",
+            "InForest",
+            "InGuild",
+            "InWorldBoss",
+            "InWorldBossTitle",
+            "InForge",
+            "InArenaHub",
+            "InArenaList",
+            "InArenaTeamBack",
+            "__ArenaField",
+            "__ArenaResultButton",
+            "__ArenaQuickWinVisible",
+            "__ArenaBattleReport",
+            "__ArenaFlagDialogVisible",
+            "__ArenaRefreshDialogVisible",
+            "EpisodeMotionExcluded",
+            "__ExploreKnownScreen",
+            "__MailboxConfirmSource",
+            "__MailboxCloseSource",
+            "__ScenePrivateGuildSupportTitle",
+            "__ScenePrivateGuildSignInTitle",
+            "__ScenePrivateAnyExitSource"
+        ]
+    },
+    "__ScenePrivateRecoverMailbox": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterMailbox"
+        ]
+    },
+    "__ScenePrivateRecoverSecretShop": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSecretShop"
+        ]
+    },
+    "__ScenePrivateRecoverSummon": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSummon"
+        ]
+    },
+    "__ScenePrivateRecoverForge": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterForge"
+        ]
+    },
+    "__ScenePrivateRecoverForest": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterForest"
+        ]
+    },
+    "__ScenePrivateRecoverSanctuary": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSanctuary"
+        ]
+    },
+    "__ScenePrivateRecoverWorldBoss": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterWorldBoss"
+        ]
+    },
+    "SceneRecoveryCanReturn": {
+        "recognition": "And",
+        "all_of": [
+            "InBusinessInputClear",
+            "__ScenePrivateAnyExitSource",
+            "__ScenePrivateExitPage"
+        ]
+    },
+    "__ScenePrivateRecoverHome": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateRecoverEpisode": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterEpisode"
+        ]
+    },
+    "__ScenePrivateRecoverArena": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverNavigation"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArena"
+        ]
+    },
+    "SceneRecoverNavigation": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoverySource": "SceneRecoverNavigation",
+            "SceneRecoveryRetry": "",
+            "SceneRecoveryDecision": "FailedNode"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneObserveUnknown"
+        ]
+    },
+    "SceneRecoverOperation": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoverySource": "SceneRecoverOperation",
+            "SceneRecoveryRetry": "",
+            "SceneRecoveryDecision": "FailedNode"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneObserveUnknown"
+        ]
+    },
+    "SceneOperationKnown": {
+        "recognition": "Or",
+        "any_of": ["SceneRecoveryKnown"]
+    },
+    "SceneOperationHome": {
+        "recognition": "And",
+        "all_of": ["InHomeArrived"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]SceneOperationReenter"
+        ]
+    },
+    "SceneOperationPopup": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "SceneHandleCommonPopup",
+            "EmptyNode"
+        ]
+    },
+    "SceneRecoverReceipt": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoverySource": "SceneRecoverReceipt",
+            "SceneRecoveryRetry": "",
+            "SceneRecoveryDecision": "FailedNode"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneObserveUnknown"
+        ]
+    },
+    "SceneWaitForReceipt": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverReceipt"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "FailedNode"
+        ]
+    },
+    "SceneResumeBusiness": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "[Anchor]SceneRecoveryReenter"
+        ]
+    }
+}

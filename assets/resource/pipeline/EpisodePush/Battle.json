@@ -54,10 +54,41 @@
         "recognition": "Custom",
         "custom_recognition": "EpisodeSubmitExpired",
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitExpired"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "[Anchor]EpisodeExpiredRecovery",
+            "FailedNode"
+        ]
+    },
+    "__EpisodeWaitExpired": {
+        "desc": "战前请求已超时，续等只接受战果、战斗或剧情，不再提交。",
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitExpired"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "EpisodeDefeatStop",
+            "EpisodeVictoryCandidate",
+            "__EpisodeInCombat",
+            "[JumpBack]SceneSkipTutorial",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "__EpisodeTitle",
+            "__EpisodeIntro"
+        ],
+        "on_error": [
+            "__EpisodeTimeout",
             "FailedNode"
         ]
     },
@@ -89,6 +120,7 @@
     "__EpisodeIntro": {
         "recognition": "And",
         "all_of": [{"recognition": "Or", "any_of": [
+                    "EpisodeWaitDialogue",
                     "__EpisodeConfirmStorySource",
                     "__EpisodeSkipStoryVisible",
                     "__EpisodeVideoObserved"
@@ -111,12 +143,16 @@
             "EpisodeVideoHint",
             "EpisodeVideoDownload",
             "EpisodeEnergyTitle",
+            "EpisodeWaitDialogue",
             "InSkippableTutorial"
         ]
     },
     "EpisodeWaitBattleResult": {
         "desc": "已进入战场或剧情，优先判断战果，不再提交战前请求。",
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "EpisodeWaitBattleResult"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -139,6 +175,7 @@
             "[Anchor]EpisodeStarterTurn",
             "[JumpBack]__EpisodeCombatReturn",
             "[JumpBack]SceneCloseClickNotice",
+            "[JumpBack]EpisodeWaitDialogue",
             "[JumpBack]EpisodeVideoHold"
         ],
         "on_error": [
@@ -219,45 +256,46 @@
             }
         ]
     },
+    "__EpisodeVideoHoldVisual": {
+        "recognition": "Or",
+        "any_of": [
+            {
+                "recognition": "And",
+                "all_of": [
+                    "EpisodeVideoHint",
+                    {
+                        "recognition": "Custom",
+                        "custom_recognition": "EpisodeButtonText",
+                        "roi": "EpisodeVideoHint"
+                    }
+                ],
+                "box_index": 1
+            },
+            {
+                "recognition": "And",
+                "all_of": [
+                    "EpisodeVideoDownload",
+                    {
+                        "recognition": "Custom",
+                        "custom_recognition": "EpisodeButtonText",
+                        "roi": "EpisodeVideoDownload"
+                    }
+                ],
+                "box_index": 1
+            },
+            {"recognition": "Custom", "custom_recognition": "EpisodeVideoMotion"}
+        ]
+    },
     "__EpisodeVideoHoldSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "Or",
-                "any_of": [
-                    {
-                        "recognition": "And",
-                        "all_of": [
-                            "EpisodeVideoHint",
-                            {
-                                "recognition": "Custom",
-                                "custom_recognition": "EpisodeButtonText",
-                                "roi": "EpisodeVideoHint"
-                            }
-                        ],
-                        "box_index": 1
-                    },
-                    {
-                        "recognition": "And",
-                        "all_of": [
-                            "EpisodeVideoDownload",
-                            {
-                                "recognition": "Custom",
-                                "custom_recognition": "EpisodeButtonText",
-                                "roi": "EpisodeVideoDownload"
-                            }
-                        ],
-                        "box_index": 1
-                    },
-                    {"recognition": "Custom", "custom_recognition": "EpisodeVideoMotion"}
-                ]
-            },
+            "__EpisodeVideoHoldVisual",
             {"recognition": "Custom", "custom_recognition": "EpisodeVideoInput"}
         ],
         "box_index": 0
     },
     "EpisodeVideoHold": {
-        "desc": "提示、下载标记或剧情及战斗等待中连续三次变化的未知画面共用长按额度。同阶段含补点最多长按三次，战斗复现后重新计数。",
+        "desc": "提示、下载标记或剧情及战斗等待中连续三次变化的未知画面共用额度。中心点击后复核并长按 3.5 秒计一次，同阶段含补点最多三次，战斗复现后重新计数。",
         "max_hit": 3,
         "recognition": "And",
         "all_of": ["__EpisodeVideoHoldSource"],
@@ -279,7 +317,7 @@
                     640,
                     360
                 ],
-                "duration": 3000
+                "duration": 3500
             },
             "input_resume": "EpisodeSeek"
         },
@@ -527,6 +565,9 @@
     "__EpisodeWaitGoldReceipt": {
         "desc": "战果图案消失后只等待结算回执。",
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitGoldReceipt"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -561,6 +602,9 @@
     },
     "__EpisodeWaitVictory": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitVictory"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -595,6 +639,7 @@
             "EpisodeStoryConfirm",
             "EpisodeSettlementVisible",
             "InSkippableTutorial",
+            "EpisodeWaitDialogue",
             "EpisodeCombatVisible"
         ]}
 }

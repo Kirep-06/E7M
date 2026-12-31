@@ -25,9 +25,13 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 	if f.has("Modal") {
 		return evidence{}
 	}
+	opened := s.Results.Opened
+	if s.Route == "Supply" {
+		opened = s.Supply.Opened
+	}
 	switch k {
 	case "SupplyPopup":
-		if s.Route != "Supply" || !s.Supply.Opened {
+		if !opened {
 			break
 		}
 		level, rank := f.has("LevelPopup"), f.has("RankResult")
@@ -39,20 +43,19 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 			kind = "CloseLevel"
 		}
 		p := f.reward(kind, c, s)
-		if p.Box != (box{}) && s.Supply.layer(kind, lootCard{}) {
+		if p.Box != (box{}) && s.rewardLayer(kind, p) {
 			p.Kind = kind
 			return p
 		}
 	case "CloseLevel":
-		if f.has("LevelPopup") {
-			// The chevron bobs vertically. Tap the fixed close label above it.
-			return evidence{Box: point(640, 639), Refs: []box{f.find("Level"), f.find("LevelClose")}}
-		}
+		return f.levelControls()
 	case "CompletedRank":
-		if s.Ranked && s.Battle > 0 && s.RankRole > 0 && s.RankRole <= len(roles) && !s.Continued && f.has("VictoryPage") && !f.has("LevelPopup") && f.has("BattleRankComplete"+roles[s.RankRole-1]) && f.light(box{490, 649, 55, 36}) >= 50 {
-			s.Continued = true
-			s.endBattle()
-			return tap(f.find("Continue"))
+		if s.Ranked && s.Battle > 0 {
+			for _, role := range roles {
+				if len(f.rewardMatches("BattleRankComplete"+role, .1, box{})) == 1 {
+					return f.battleAction(k, s)
+				}
+			}
 		}
 	case "CloseRank":
 		if f.has("RankResult") && f.rankPair() {
@@ -60,33 +63,32 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		}
 	case "CloseLoot":
 		p := f.lootPopup(s.Close)
-		if s.Route == "Supply" && p.Box != (box{}) && (!s.Close.Requested || p.Kind == "nextCard") &&
-			!s.Supply.layer(k, p.Card) {
+		if (s.Route == "Supply" || opened) && p.Box != (box{}) && (!s.Close.Requested || p.Kind == "nextCard") &&
+			!s.rewardLayer(k, p) {
 			return evidence{Kind: "unready"}
 		}
 		return p
 	case "RestRank", "LeaveRest":
-		if s.Route != "Rest" || !f.active() || !f.has("Rest") {
+		if s.Route != "Rest" {
 			break
 		}
-		done := f.has("RestDone")
-		l := f.light(box{925, 150, 260, 88})
-		if k == "RestRank" && !done && l > 50 {
-			return tap(f.find("Upgrade"))
+		menu := f.restMenu(false)
+		if k == "RestRank" {
+			return tap(menu.upgrade)
 		}
-		if k == "LeaveRest" && done && l < 44 {
-			return tap(f.find("Leave"))
+		if menu.done {
+			return tap(menu.leave)
 		}
 	case "SupplyLoot", "LeaveSupply":
 		if s.Route == "Supply" {
 			return f.supplyMenu(k, &s.Supply)
 		}
 	case "ReadRank":
-		if f.has("RankTitle") && f.has("RankLabel") && f.has("EventHeroRankMark") {
+		if f.rankMenu() != (rankRows{}) {
 			return mark()
 		}
 	case "PickRank", "Promote":
-		if !f.has("RankTitle") || !f.has("RankLabel") || len(f.forbidden(box{330, 70, 330, 535})) != 0 {
+		if len(f.forbidden()) != 0 {
 			break
 		}
 		return f.promotion(k, c, s)
@@ -145,59 +147,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		s.Continued = true
 		return evidence{Box: f.unique(next), Choices: []box{recruit}, Picture: f.sample(box{585, 145, 115, 110})}
 	case "BattleLoot", "BattleRank", "ContinueBattle":
-		if s.Continued || !f.has("VictoryPage") || f.has("LevelPopup") || f.light(box{490, 649, 55, 36}) < 50 {
-			break
-		}
-		loot, rank, hero := f.find("OpenLoot"), f.find("RankReward"), f.find("ExtraHero")
-		buttons := f.all("RewardEdge")
-		for _, button := range buttons {
-			x, _ := center(button)
-			matches := 0
-			for _, action := range []box{loot, rank, hero} {
-				if cx, _ := center(action); action != (box{}) && abs(cx-x) < 110 {
-					matches++
-				}
-			}
-			if matches > 1 {
-				f.invalid = true
-				return evidence{}
-			}
-			if matches == 0 {
-				return evidence{}
-			}
-		}
-		if loot != (box{}) {
-			if k == "BattleLoot" && !s.Claimed {
-				p := f.battleReward(loot, "BattleLootIcon", buttons)
-				if p.Box != (box{}) {
-					s.Claimed = true
-				}
-				return p
-			}
-			break
-		}
-		if rank != (box{}) {
-			if k == "BattleRank" && !s.Ranked {
-				p := f.battleReward(rank, "BattleRankIcon", buttons)
-				if p.Box != (box{}) {
-					s.Ranked = true
-				}
-				return p
-			}
-			break
-		}
-		if k == "ContinueBattle" && f.has("Claimed") {
-			s.Pending = hero != (box{})
-			s.Continued = true
-			s.endBattle()
-			p := tap(f.find("Continue"))
-			if s.Pending {
-				// An extra recruit changes the intent of Continue to a discard.
-				p.Choices = []box{hero}
-				p.Picture = f.sample(hero)
-			}
-			return p
-		}
+		return f.battleAction(k, s)
 	}
 	return evidence{}
 }
@@ -267,76 +217,50 @@ func (f *frame) rankPair() bool {
 
 func face(b box) box { return box{b[0] + 160, b[1] + 6, 120, 65} }
 func (f *frame) promotion(k string, c settings, s *journal) evidence {
+	rows := f.rankMenu()
+	if rows == (rankRows{}) || f.invalid {
+		return evidence{}
+	}
+	if k == "Promote" {
+		// Selection changes the card art. Verify the locked class and its
+		// gold edges, without reranking OCR results on the selected image.
+		if s.RankRole < 1 || s.RankRole > len(rows) || s.Rank < 1 || s.Rank >= 5 {
+			return evidence{}
+		}
+		icon := rows[s.RankRole-1]
+		if icon == (box{}) {
+			return evidence{}
+		}
+		row := (icon[1] - 75) / 105
+		for j := range 4 {
+			if f.rankSelected(j) != (j == row) {
+				return evidence{}
+			}
+		}
+		button := f.maskedButton(box{930, 620, 320, 80}, 300, 64, 18, 6, restRefs.exit)
+		return evidence{Box: button, Refs: []box{button, icon}, Role: s.RankRole, Value: s.Rank, Picture: f.sample(face(box{350, icon[1] - 10, 290, 80}))}
+	}
 	ranks := []int{c.KnightRank, c.WarriorRank, c.SoulWeaverRank, c.ThiefRank}
 	order := []int{0, 1, 2, 3}
 	if slices.Max(ranks) > 0 {
 		order = slices.DeleteFunc(order, func(i int) bool { return ranks[i] == 0 })
 		sort.SliceStable(order, func(i, j int) bool { return ranks[order[i]] < ranks[order[j]] })
 	}
-	// A missed higher-priority class must not silently promote the next row.
-	var classes [4][]box
-	for i, role := range roles {
-		classes[i] = f.all("Class" + role)
+	i, rank, name := rankChoice(order, func(i int) (int, box) {
+		return readRank(rows[i], func() box { return f.rankName(s.Party[i], rows[i]) }, f.rankDigit)
+	})
+	if i < 0 || name == (box{}) || f.invalid {
+		return evidence{}
 	}
-	// A manually recruited mage can occupy a row outside the four target roles.
-	mages := f.all("ClassMage")
-	for _, mark := range f.all("EventHeroRankMark") {
-		owners := 0
-		for _, row := range mages {
-			if abs(row[1]+37-mark[1]) <= 6 {
-				owners++
-			}
-		}
-		for _, list := range classes {
-			for _, row := range list {
-				if abs(row[1]+37-mark[1]) <= 6 {
-					owners++
-				}
-			}
-		}
-		if owners != 1 {
-			return evidence{}
+	icon := rows[i]
+	p := evidence{Box: name, Anchor: name, Role: i + 1, Value: rank}
+	if icon != (box{}) {
+		p.Refs = []box{name, icon}
+		if f.rankSelected((icon[1] - 75) / 105) {
+			p.Kind = "observe"
 		}
 	}
-	for _, i := range order {
-		rows := classes[i]
-		if len(rows) == 0 {
-			continue
-		}
-		if len(rows) > 1 {
-			pictures := f.all("Hero"+s.Party[i], box{350, 75, 305, 530})
-			if len(pictures) != 1 {
-				return evidence{}
-			}
-			rows = slices.DeleteFunc(rows, func(b box) bool { return abs(b[1]-pictures[0][1]) > 36 })
-			if len(rows) != 1 {
-				return evidence{}
-			}
-		}
-		a := rows[0]
-		rank := f.number("RankDigit", box{a[0] + 13, a[1] + 35, 17, 26})
-		if rank < 1 || rank > 5 {
-			return evidence{}
-		}
-		if rank == 5 {
-			continue
-		}
-		b := box{350, a[1] - 10, 290, 80}
-		picture := f.sample(face(b))
-		if k == "PickRank" {
-			s.Choice = b
-			s.RankRole = i + 1
-			s.Rank = rank
-			s.Portrait = picture
-			if f.gold(b) {
-				return evidence{Box: b, Kind: "observe", Role: i + 1, Value: rank, Picture: picture}
-			}
-			return evidence{Box: b, Anchor: a, Role: i + 1, Value: rank, Picture: picture}
-		}
-		if s.Rank == rank && s.RankRole == i+1 && s.Choice == b && similar(picture, s.Portrait) && f.gold(b) && f.active() {
-			return evidence{Box: f.find("RankButton"), Role: i + 1, Value: rank, Picture: picture}
-		}
-		break
-	}
-	return evidence{}
+	p.Picture = f.sample(face(box{350, name[1] - 10, 290, 80}))
+	s.Choice, s.RankRole, s.Rank, s.Portrait = name, i+1, rank, p.Picture
+	return p
 }

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
@@ -71,6 +72,9 @@ func TestRecovery(t *testing.T) {
 	}
 	if r.action("SceneWaitNetworkExit", true) == nil || r.action("__ScenePrivateNetworkClearReached", false) == nil {
 		t.Fatal("second interruption lost")
+	}
+	if r.action("SceneWaitDateHome", true) != nil || r.date {
+		t.Fatal("a shared wait after disconnect is not a date change")
 	}
 	if r.action("SceneRecoverDateChange", true) == nil || r.action("SceneWaitDateHome", true) != nil || r.action("__ScenePrivateAnyEnterHomeSuccess", false) == nil || r.date {
 		t.Fatal("date recovery")
@@ -230,5 +234,36 @@ func TestReloginNavigationEntries(t *testing.T) {
 		if ReserveRelogin(d.TaskID) {
 			t.Fatal("navigation leaked login budget", entry)
 		}
+	}
+}
+
+func TestRecoveryWindow(t *testing.T) {
+	old := active
+	active = &sink{tasks: map[int64]*run{}}
+	defer func() { active = old }()
+	start := maa.TaskerTaskDetail{TaskID: 101, Entry: "EpisodePushStart"}
+	active.OnTaskerTask(nil, maa.EventStatusStarting, start)
+	active.OnContextTask(nil, maa.EventStatusStarting, maa.ContextTaskDetail{TaskID: 102, ContextEventDetail: maa.ContextEventDetail{ParentTaskID: 101}})
+	t0 := time.Now()
+	until, again, episode := RecoveryWindow(102, "EpisodeStoryReturn", t0, 20*time.Second)
+	if again || !episode || until != t0.Add(90*time.Second) {
+		t.Fatal("missing root window")
+	}
+	for _, name := range []string{"EpisodeVideoHold", "__ScenePrivateAnyEnterHomeSuccess", "SceneWaitLoadingExit", "SceneObserveUnknown"} {
+		active.OnNodeAction(nil, maa.EventStatusSucceeded, maa.NodeActionDetail{TaskID: 102, Name: name})
+		if next, _, _ := RecoveryWindow(101, "SceneAnyEnterHome", t0.Add(89*time.Second), 20*time.Second); next != until {
+			t.Fatalf("%s extended deadline", name)
+		}
+	}
+	if !RecoveryExpired(102, until) || RecoveryExpired(101, until.Add(-time.Millisecond)) {
+		t.Fatal("deadline boundary")
+	}
+	active.OnNodeAction(nil, maa.EventStatusSucceeded, maa.NodeActionDetail{TaskID: 101, Name: "EpisodeVictoryConfirmed"})
+	if RecoveryExpired(102, until) {
+		t.Fatal("confirmed victory did not clear deadline")
+	}
+	active.OnTaskerTask(nil, maa.EventStatusCancelled, start)
+	if d, _, _ := RecoveryWindow(102, "orphan", t0, time.Second); !d.IsZero() {
+		t.Fatal("orphan recovery")
 	}
 }

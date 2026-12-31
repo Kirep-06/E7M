@@ -60,7 +60,7 @@ func TestRecruitPortraitSequence(t *testing.T) {
 	observe := func(x, button int) evidence {
 		return evidence{Box: box{button, 642, 110, 37}, Kind: "Ras", Role: 1, Choices: []box{{x, 84, 135, 47}}}
 	}
-	for _, step := range []string{"Hire", "Fallback"} {
+	for _, step := range []string{"Hire", "Fallback", "CostReturn"} {
 		first := observe(496, 1036)
 		c := candidate{first: &first, evidence: observe(499, 1038)}
 		if _, stable := c.compare(step, observe(496, 1036)); !stable {

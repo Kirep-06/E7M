@@ -22,7 +22,7 @@ arena-npc-network-resume	19
 arena-npc-pending	4
 arena-npc-pick-interrupted	9
 arena-npc-ready	17
-arena-npc-restart	9
+arena-npc-disconnect-relogin	9
 arena-npc-retry	18
 arena-npc-sky	11
 arena-npc-sky-exhausted	13
@@ -55,19 +55,21 @@ arena-weekly-medal-claim	4
 arena-weekly-sky	4
 arena-weekly-switch-sky	5
 boss-entry-diamond-version-retry	4
-boss-guild-countdown-return-title	22
+# WorldBoss *-return-title, *-date, boss-relogin-date-* and boss-receipt-overlay use local recovery flow estimates (2026-12-31).
+boss-guild-countdown-return-title	26
+boss-guild-date	6
 boss-guild-network	4
 boss-guild-network-arrival	5
 boss-guild-network-countdown	4
 boss-guild-network-pending	4
-boss-guild-return-title	2
+boss-guild-return-title	17
 boss-home-tavern	2
 boss-home-wolf	2
 boss-launch-diamond-pending	6
 boss-launch-network	7
 boss-launch-network-pending	5
 boss-launch-network-same-stage	3
-boss-launch-return-title	3
+boss-launch-return-title	19
 boss-login	2
 boss-network-direct-cross-round	8
 boss-network-first-arrival	1
@@ -76,10 +78,13 @@ boss-open-diamond-timeout	25
 boss-open-network	6
 boss-open-network-pending	24
 boss-receipt-network-same-stage	4
-boss-receipt-overlay	2
+boss-receipt-overlay	6
 boss-receipts	5
 boss-receipts-independent	18
+boss-relogin-date-one	29
+boss-relogin-date-two	49
 boss-return-receipt	3
+boss-round-date	7
 boss-sign	3
 boss-sign-black-reentry	8
 boss-sign-blocked	2
@@ -99,6 +104,7 @@ disabled	4
 dropped-swipe	11
 duplicate	1
 energy-buy	20
+energy-exchange-lobby-resume	27
 energy-free-cooldown-reward	23
 energy-free-late	20
 energy-free-network-cooldown	21
@@ -116,6 +122,7 @@ energy-old-max	21
 energy-pending-friend	18
 energy-pending-max	30
 energy-sold	10
+episode-navigation-title-limit	25
 episode-confirm-over-skip	12
 episode-default-no-skills	4
 episode-defeat	3
@@ -188,6 +195,7 @@ explore-lobby-no-restart	5
 explore-lobby-retry	8
 explore-lobby-stage-not-applied	6
 explore-partial-lobby-stop	1
+explore-portal-lobby-resume	12
 explore-recruit-login	1
 explore-start-stop	2
 forest-claim-retry	20
@@ -201,6 +209,14 @@ forge-full	5
 forge-home-tavern	1
 forge-home-wolf	1
 forge-level-diamond-reentry	9
+forge-cn-skills-level-home-video91	15
+forge-skills-level-applied-video91	8
+forge-skills-level-delayed-video91	23
+forge-skills-level-exhausted-video91	21
+forge-skills-level-finish-video91	71
+forge-skills-level-lobby-video91	14
+forge-skills-level-retry-video91	15
+forge-skills-level-unknown-video91	23
 forge-pending-sale	4
 forge-quest-stock	2
 forge-sold-fever	3
@@ -268,3 +284,8 @@ wrong-price	1
 # Local Windows flow run, rounded up for the one-minute timer and worker startup.
 forge-timed-sale	65
 forge-finish-skills-retry	75
+# Recovery cases use local flow estimates (2026-12-31).
+episode-start-expired-progress	28
+episode-story-restart-limit	75
+episode-story-timeout-moving	49
+summon-delayed-artifact	32

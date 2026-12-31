@@ -75,8 +75,12 @@ func TestShopDateReentryDeadline(t *testing.T) {
 			t.Fatal("date recovery failed")
 		}
 		u = p.usage(ctx, "Open", 3, false)
-		if u == nil || u.Deadlines["row"] != 0 || u.Deadlines["other"] != 2 || u.Sent["row"] != 2 ||
-			u.remaining(source, time.Second).IsZero() || u.Pending.BlockedUntil != 0 {
+		var expected int64
+		if resume == "__ScenePrivateDateToSecretShop" {
+			expected = 1
+		}
+		if u == nil || u.Deadlines["row"] != expected || u.Deadlines["other"] != 2 || u.Sent["row"] != 2 ||
+			u.remaining(source, time.Second).IsZero() || u.Pending.BlockedUntil != expected {
 			t.Fatal("wrong deadline or count on reentry")
 		}
 		u.Deadlines["row"] = 3

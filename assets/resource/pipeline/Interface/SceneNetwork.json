@@ -10,6 +10,7 @@
             "SceneLoginRequired",
             "[JumpBack]__ScenePrivateNetworkDiamondPending",
             "__ScenePrivateRetry",
+            "__ScenePrivateDisconnectClose",
             "__ScenePrivateNetworkClearReached",
             "[JumpBack]__ScenePrivateNetworkPending"
         ]

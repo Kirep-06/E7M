@@ -30,7 +30,7 @@
     "__ScenePrivateGuildBlocked": {
         "desc": "标题出现就停止导航补点。完整回执优先关闭，无法确认到账或关闭位置时仍阻断。",
         "recognition": "And",
-        "all_of": ["__ScenePrivateGuildBlockedSource"],
+        "all_of": ["__ScenePrivateGuildReceiptPending"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "FalseAction",
@@ -119,6 +119,8 @@
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToGuildRelogin",
+            "__ScenePrivateDateToGuild",
+            "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateOpenGuild"
         ]
     },
@@ -147,6 +149,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterGuild"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -156,6 +161,9 @@
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToGuildRelogin",
+            "__ScenePrivateDateToGuild",
+            "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "[JumpBack]__ScenePrivateGuildEntryClose",
             "__ScenePrivateGuildReached"
         ]
@@ -203,6 +211,8 @@
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToWorldBossRelogin",
+            "__ScenePrivateDateToWorldBoss",
+            "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateOpenWorldBoss"
         ]
     },
@@ -231,6 +241,9 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterWorldBoss"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -240,6 +253,9 @@
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToWorldBossRelogin",
+            "__ScenePrivateDateToWorldBoss",
+            "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__ScenePrivateWorldBossReached"
         ]
     },
@@ -249,6 +265,15 @@
             "InNetworkDisconnected",
             "InDateChange",
             "InCommonPopup",
+            "__ScenePrivateGuildReceiptPending"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGuildReceiptPending": {
+        "recognition": "Or",
+        "any_of": [
             "__ScenePrivateGuildSupportTitle",
             "__ScenePrivateGuildSignInTitle"
         ],
@@ -300,6 +325,26 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ScenePrivateDateToGuild": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "anchor": {
+            "WorldBossNavigationDate": "WorldBossStart"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterGuild"
+        ]
+    },
     "__ScenePrivateDateToGuildRelogin": {
         "recognition": "And",
         "all_of": [
@@ -312,6 +357,26 @@
         "rate_limit": 0,
         "next": [
             "SceneEnterGuild"
+        ]
+    },
+    "__ScenePrivateDateToWorldBoss": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "anchor": {
+            "WorldBossNavigationDate": "WorldBossStart"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterWorldBoss"
         ]
     },
     "__ScenePrivateDateToWorldBossRelogin": {

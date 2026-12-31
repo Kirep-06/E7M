@@ -72,6 +72,15 @@ func (f *frame) team(k string, s *journal) evidence {
 			next = button
 		}
 	}
+	if s.CostFailed {
+		if k == "CostFailed" && slot == s.Slot && s.Request != nil && s.Request.Step == "CostReturn" {
+			p := mark()
+			p.Box = next
+			p.Role = slot + 1
+			return p
+		}
+		return evidence{}
+	}
 	if k == "Join" && slot < 0 && f.active() {
 		return tap(f.find("TeamEntry"))
 	}
@@ -121,7 +130,36 @@ func (f *frame) recruit(k string, c settings, s *journal) evidence {
 		if k == "ChooseTheme" && lit > 80 && f.active() && f.has("Choose") && f.has("SelectedContract") {
 			return tap(f.find("Choose"))
 		}
-	case "OpenSlot", "Join":
+	case "Hire", "CostReturn":
+		// EAB bot.py:_wait_recruit_action. Never turn an exhausted search
+		// into a cost failure. The caller checks three consecutive frames.
+		if s.Choice == (box{}) || f.has("FilterOpen") {
+			return evidence{}
+		}
+		portraits, valid := f.recruitCopies(id, s.Choice)
+		if !valid {
+			return evidence{}
+		}
+		selected := f.selectedCopy(portraits, s.Choice)
+		if selected == (box{}) {
+			return evidence{}
+		}
+		// The recruit button shares EAB's caption-free action_frame.
+		active := f.maskedButton(box{930, 615, 320, 90}, 300, 64, 18, 6, restRefs.exit)
+		if k == "Hire" {
+			if active == (box{}) {
+				return evidence{}
+			}
+			slot := s.Slot
+			s.Hired |= 1 << slot
+			s.Slot = min(3, s.Slot+1)
+			return evidence{Box: active, Kind: id, Role: slot + 1, Choices: []box{selected}}
+		}
+		if active != (box{}) {
+			return evidence{}
+		}
+		return s.costReturn(c.Fallback, selected, f.find("RecruitBack"))
+	case "OpenSlot", "Join", "CostFailed":
 		return f.team(k, s)
 	case "SelectElement", "CloseFilter":
 		if !f.has("FilterOpen") {
@@ -147,54 +185,44 @@ func (f *frame) recruit(k string, c settings, s *journal) evidence {
 		if k == "FilterList" {
 			return evidence{Box: filter, Kind: id, Role: s.Slot + 1}
 		}
-		var selected []box
-		var choice box
-		if k == "Hire" || k == "Fallback" {
-			choice = s.Choice
-		}
-		portraits, valid := f.recruitCopies(id, choice)
+		portraits, valid := f.recruitCopies(id, box{})
 		if !valid {
 			return evidence{}
 		}
-		if len(portraits) == 0 {
-			if !s.searching(k) {
-				break
-			}
-			if k != "Fallback" {
-				s.Swipes++
-				return evidence{Box: point(900, 335), Kind: id, Role: s.Slot + 1, Refs: []box{filter}, Picture: f.sample(box{350, 78, 890, 515})}
-			}
-		} else {
+		if len(portraits) > 0 {
 			if k == "PickHero" {
 				s.Choice = firstCopy(portraits)
 				return evidence{Box: s.Choice, Kind: id, Role: s.Slot + 1}
 			}
-			b := f.selectedCopy(portraits, choice)
-			if b == (box{}) {
-				break
-			}
-			selected = []box{b}
-			if f.active() {
-				if k == "Hire" {
-					slot := s.Slot
-					s.Hired |= 1 << slot
-					s.Slot = min(3, s.Slot+1)
-					return evidence{Box: f.find("RecruitActive"), Kind: id, Role: slot + 1, Choices: selected}
-				}
-				break
-			}
-			// Only the verified disabled state allows the cost fallback.
-			if f.light(box{945, 633, 68, 50}) < 35 {
-				break
-			}
+			return evidence{}
 		}
-		if k == "Fallback" && c.Fallback {
+		if !s.searching(k) {
+			break
+		}
+		if k != "Fallback" {
+			s.Swipes++
+			return evidence{Box: point(900, 335), Kind: id, Role: s.Slot + 1, Refs: []box{filter}, Picture: f.sample(box{350, 78, 890, 515})}
+		}
+		if c.Fallback {
 			other := substitute(s.Slot, id)
 			if other != id && f.has("RecruitBack") {
 				s.Party[s.Slot] = other
-				return evidence{Box: f.find("RecruitBack"), Kind: id, Role: s.Slot + 1, Choices: selected}
+				return evidence{Box: f.find("RecruitBack"), Kind: id, Role: s.Slot + 1}
 			}
 		}
 	}
 	return evidence{}
+}
+
+func (s *journal) costReturn(fallback bool, selected, back box) evidence {
+	if selected == (box{}) || back == (box{}) || s.Choice == (box{}) || s.CostFailed {
+		return evidence{}
+	}
+	id := s.Party[s.Slot]
+	other := substitute(s.Slot, id)
+	s.CostFailed = !fallback || other == id
+	if !s.CostFailed {
+		s.Party[s.Slot] = other
+	}
+	return evidence{Box: back, Kind: id, Role: s.Slot + 1, Choices: []box{selected}}
 }

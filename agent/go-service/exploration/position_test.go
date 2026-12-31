@@ -11,7 +11,7 @@ func TestPositionRisk(t *testing.T) {
 		radius int
 		steps  string
 	}{
-		{2, "Start Again ChooseTheme Hire Fallback Join EnterBattle EnterElite EnterBoss EnterRest EnterSupply EnterEvent EnterShop BeginBattle SkipStory ConfirmStory RestRank Promote CompletedRank LeaveRest ConfirmSupply TakeLoot BattleLoot BattleRank ContinueBattle SkipTicket Discard EventRank AfterRank ChooseEvent Narration ExecuteDeparture ConfirmDeparture Consume Buy ClosePurchase ExitBought ExitShop ConfirmExit Defeat Score"},
+		{2, "Start Again ChooseTheme Hire Fallback CostReturn Join EnterBattle EnterElite EnterBoss EnterRest EnterSupply EnterEvent EnterShop BeginBattle SkipStory ConfirmStory RestRank Promote CompletedRank LeaveRest ConfirmSupply TakeLoot BattleLoot BattleRank ContinueBattle SkipTicket Discard EventRank AfterRank ChooseEvent Narration ExecuteDeparture ConfirmDeparture Consume Buy ClosePurchase ExitBought ExitShop ConfirmExit Defeat Score"},
 		{3, "ContractCard OpenSlot SelectElement PickHero PickRank PickLoot PickDeparture Fill OpenOffer"},
 		{5, "FilterList CloseFilter ScrollForward ScrollBack Auto CancelWarning CancelSupply SupplyLoot LeaveSupply SupplyPopup CloseRank CloseLevel CloseLoot CancelPurchase"},
 		{10, "Map ResumeMap"},
@@ -23,8 +23,26 @@ func TestPositionRisk(t *testing.T) {
 			seen[step] = true
 		}
 	}
-	if len(seen) != 66 || positionRisk("Unknown") != 0 || positionRisk("CheckBalance") != 0 {
+	if len(seen) != 67 || positionRisk("Unknown") != 0 || positionRisk("CheckBalance") != 0 {
 		t.Fatal("unexpected input coverage")
+	}
+}
+
+func TestFirstInputChecks(t *testing.T) {
+	for _, tc := range []struct {
+		checks int
+		steps  string
+	}{
+		{0, "CancelSupply"},
+		{1, "FilterList CloseFilter Auto CancelWarning SupplyLoot LeaveSupply SupplyPopup CloseRank CloseLevel CloseLoot CancelPurchase"},
+		{1, "EventRank BattleRank"},
+		{2, "ScrollForward ScrollBack Map ResumeMap OpenOffer Buy ClosePurchase PickHero CostReturn Hire"},
+	} {
+		for _, step := range strings.Fields(tc.steps) {
+			if got := firstInputChecks(step); got != tc.checks {
+				t.Errorf("%s: got %d checks after initial frame, want %d", step, got, tc.checks)
+			}
+		}
 	}
 }
 

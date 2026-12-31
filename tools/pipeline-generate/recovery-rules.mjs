@@ -12,6 +12,7 @@ export const sceneTestExceptions = {
 // 默认管理模块目录下的 Flow.json。普通识别等待自动继承，输入和特殊等待按阶段确认一次。
 export const modules = {
     DimensionalExploration: {
+        skip: ["__ExploreUnknown", "__ExploreRetryEntry"],
         entry: "DimensionalExplorationStart",
         files: [
             "Flow.json",
@@ -59,6 +60,7 @@ export const modules = {
                     "__ExplorePickHero",
                     "__ExploreHire",
                     "__ExploreFallback",
+                    "__ExploreCostReturn",
                     "__ExploreJoin",
                 ],
             },
@@ -101,6 +103,7 @@ export const modules = {
                 nodes: [
                     "__ExploreBuy",
                     "__ExploreClosePurchase",
+                    "__ExplorePurchaseShelf",
                     "__ExploreCheckBalance",
                     "__ExploreExitBought",
                     "__ExploreExitShop",
@@ -160,6 +163,9 @@ export const modules = {
             "__MailboxClaim",
             "__MailboxConfirm",
             "__MailboxClose",
+            "__MailboxRecoverList",
+            "__MailboxRecoverPending",
+            "__MailboxRecoverSubmitted",
             "__MailboxRecheckClaim",
             "__MailboxRecheckConfirm",
             "__MailboxRecheckClose",
@@ -281,12 +287,14 @@ export const modules = {
             },
         },
     },
-    // 世界首领战遇到明确异常即停，网络菱形只能等消失。提交失败和成功共用回执等待。
+    // 世界首领按所在轮次恢复，提交失败和成功共用回执等待。
     WorldBoss: {
         entry: "WorldBossStart",
-        interrupt: "__WorldBossInterrupted",
+        popup: true,
         date: "__WorldBossDate",
         skip: [
+            "WorldBossStart",
+            "__WorldBossUnknown",
             "__WorldBossLaunch",
             "__WorldBossSkip",
             "__WorldBossSkipExhausted",
@@ -297,7 +305,7 @@ export const modules = {
         stages: {
             navigate: {
                 nodes: [
-                    "WorldBossStart",
+                    "__WorldBossAwaitCount",
                     "__WorldBossChooseTwo",
                 ],
             },
@@ -309,10 +317,11 @@ export const modules = {
                 ],
             },
             empty: {relogin: "__WorldBossEmptyRelogin", nodes: ["__WorldBossLastReceipt"]},
-            exit: {relogin: "__WorldBossExitRelogin", nodes: ["__WorldBossExit"]},
+            exit: {beforePopup: ["[JumpBack]SceneCloseGuildSupportReceipt", "[JumpBack]SceneCloseGuildSignInReceipt"], relogin: "__WorldBossExitRelogin", nodes: ["__WorldBossExit"]},
             first: {relogin: "__WorldBossFirstRelogin", nodes: ["__WorldBossFirst"]},
             last: {relogin: "__WorldBossLastRelogin", nodes: ["__WorldBossLast"]},
             prepare: {
+                date: "__WorldBossRoundDate",
                 relogin: "__WorldBossPrepareRelogin",
                 nodes: [
                     "WorldBossRound",
@@ -322,6 +331,7 @@ export const modules = {
                 ],
             },
             settlement: {
+                date: "__WorldBossRoundDate",
                 relogin: "__WorldBossRoundRelogin",
                 nodes: [
                     "__WorldBossWaitBattle",
@@ -346,6 +356,7 @@ export const modules = {
             "ArenaPvpStart",
             "__ArenaInterrupted",
             "__ArenaRecover",
+            "__ArenaHomeResume",
         ],
         stages: {
             navigate: {
@@ -390,7 +401,7 @@ export const modules = {
                 ],
             },
             recover: {
-                nodes: ["__ArenaCheckRecovery"],
+                nodes: ["__ArenaCheckRecovery", "__ArenaCheckWin", "__ArenaCheckLoss"],
             },
             exit: {
                 nodes: [
@@ -432,8 +443,8 @@ export const modules = {
             "__EpisodeIntro",
             "__EpisodeSubmitExpired",
             "__EpisodeDeadlineCheck",
-            "__EpisodeKnownStop",
-            "__EpisodeRepairCheck",
+            "__EpisodeWaitExpired",
+            "__EpisodeRestartUnknown",
             "__EpisodeTimeout",
             "__EpisodeTitle",
             "__EpisodeDefeatTitle",

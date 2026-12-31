@@ -76,5 +76,11 @@
             "SceneManager/VersionRetry.png",
             "SceneManager/VersionRetryCN.png"
         ]
+    },
+    "InSkippableTutorial": {
+        "template": [
+            "SceneManager/SkipTutorial.png",
+            "SceneManager/SkipTutorialCN.png"
+        ]
     }
 }
