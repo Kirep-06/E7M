@@ -1,6 +1,48 @@
 {
     "imageRoot": ".",
     "steps": {
+        "openLower": {
+            "image": "Scene/HomePartial.png",
+            "click": [
+                39,
+                159,
+                36,
+                40
+            ],
+            "actions": [
+                "__ScenePrivateOpenSanctuary"
+            ]
+        },
+        "cnOpenSanctuary": {
+            "image": "Scene/Home12Ready.png",
+            "click": [
+                39,
+                159,
+                36,
+                40
+            ],
+            "actions": [
+                "__ScenePrivateOpenSanctuary"
+            ]
+        },
+        "cnOpenForest": {
+            "image": "Scene/CNSanctuary.png",
+            "click": [
+                1119,
+                148,
+                143,
+                54
+            ],
+            "actions": [
+                "__ScenePrivateOpenForest"
+            ]
+        },
+        "cnReturned": {
+            "image": "Scene/Home12Ready.png",
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
         "cnFinish": {"image": "Scene/CNForestDone.png", "click": [
                 23,
                 15,
@@ -201,6 +243,24 @@
         }
     },
     "cases": [
+        {
+            "name": "forest-cn-lobby-return",
+            "resource": "CN",
+            "entry": "ForestStart",
+            "steps": [
+                "cnOpenSanctuary",
+                "cnOpenForest",
+                "cnFinish",
+                "cnSanctuary",
+                "cnReturned"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenSanctuary",
+                "__ScenePrivateOpenForest",
+                "__ForestFinish",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
         {"name": "forest-cn-finished", "resource": "CN", "entry": "ForestStart", "steps": [
                 "cnFinish",
                 "cnSanctuary",
@@ -341,7 +401,7 @@
             "name": "forest-collect",
             "entry": "ForestStart",
             "steps": [
-                "open",
+                "openLower",
                 "forest",
                 "claim",
                 "penguin",

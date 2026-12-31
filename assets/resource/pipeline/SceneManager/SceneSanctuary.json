@@ -162,7 +162,7 @@
                     19,
                     133,
                     77,
-                    54
+                    70
                 ], "template": "SceneManager/SanctuaryIconMask.png", "green_mask": true, "threshold": 0.8},
             "InHome"
         ],

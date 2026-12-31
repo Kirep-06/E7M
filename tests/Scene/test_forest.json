@@ -52,6 +52,27 @@
             ]
         },
         {
+            "image": "HomePartial.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        159,
+                        36,
+                        40
+                    ]
+                },
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeHeroLocked.png",
+            "hits": [
+                "InHome"
+            ]
+        },
+        {
             "image": "HomeLowRank.png",
             "hits": [
                 "InHome"

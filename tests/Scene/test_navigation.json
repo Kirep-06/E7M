@@ -108,11 +108,45 @@
         },
         {
             "image": "HomeEarly.png",
-            "hits": []
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        316,
+                        45,
+                        32
+                    ]
+                }
+            ]
         },
         {
             "image": "HomePartial.png",
-            "hits": []
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        316,
+                        45,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomeHeroLocked.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenMailboxSource",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                }
+            ]
         },
         {
             "image": "Mailbox.png",
