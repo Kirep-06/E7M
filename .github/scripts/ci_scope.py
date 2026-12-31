@@ -202,24 +202,25 @@ def main():
         ):
             coverage = "flow"
     evidence = {}
-    if (dev_push or probe) and not full and "test" in jobs and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
-        evidence = ci_evidence.compare(base, probe, paths, coverage)
+    if (dev_push or probe) and jobs and not nightly and not release and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
+        evidence = ci_evidence.compare(base, probe, coverage)
     proofs = evidence.get("tests", {})
-    # Only the manual comparison exercises candidate packages. Rebuild distribution artifacts on dev.
-    packages = evidence.get("packages", {}) if probe else {}
+    packages = evidence.get("packages", {})
+    reused = sorted(set(jobs).intersection(evidence.get("checks", []))) if dev_push else []
     if probe and not proofs:
         raise SystemExit("Comparison requires complete matching PR evidence")
     print("Test coverage:", coverage, "comparable shards:", len(proofs))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for platform in ("windows", "android"):
-            print(f"{platform}={packages.get(platform, '')}", file=output)
+            print(f"{platform}={packages.get(platform, '') if platform in jobs else ''}", file=output)
+        print("reused=" + json.dumps(reused), file=output)
         print("full=" + json.dumps(full), file=output)
         print("proofs=" + json.dumps(proofs), file=output)
         print("coverage=" + coverage, file=output)
         print("jobs=" + json.dumps(jobs), file=output)
         print("languages=" + json.dumps(languages), file=output)
         print("assemble=" + ("release" if release else "debug"), file=output)
-    print("Checks:", jobs, "CodeQL:", languages)
+    print("Checks:", jobs, "Verified PR checks:", reused, "CodeQL:", languages)
 
 
 if __name__ == "__main__":

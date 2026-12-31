@@ -97,9 +97,13 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 
 普通 PR 的 Android 构建生成 arm64-v8a Debug 包。Release 专用验证只在 Release 构建执行。提交 Tag 的[发布流程](release-process.md)独立运行。资源 PR 提前并行构建 Windows 和 Android。PR 的 APK 使用临时签名，分发签名只在受信任分支执行。
 
-推送到 `dev` 时按推送前后的实际差异选择检查。普通文档只做范围识别与汇总，平台改动只构建受影响的平台。工作流、CI 分流脚本、公共 Agent 组件、公共场景和测试框架等高影响改动按 [分流脚本](../../../.github/scripts/ci_scope.py) 的 `requires_regression` 规则独立跑全量。连续推送的六项检查互不取消。
+推送到 `dev` 时按推送前后的实际差异选择检查。普通文档只做范围识别与汇总，平台改动只检查受影响的平台。工作流、CI 分流脚本、公共 Agent 组件、公共场景和测试框架等高影响改动按 [分流脚本](../../../.github/scripts/ci_scope.py) 的 `requires_regression` 规则覆盖全部六项。连续推送的六项检查互不取消。
 
-普通 `dev` 推送首次运行时，可核对同仓单次 Squash 对应的 [PR 测试回执](../../../.github/scripts/ci_evidence.py)。要求基线、来源、合并文件树一致，首次 PR 运行在六小时内成功，所需分片回执齐全。证据不足时实跑所选测试，运行环境指纹不匹配的分片也要实跑。双端按影响范围重新构建，Android 保留分发签名。`ci/*` 手动对照可核验候选包，不生成分发签名。
+`dev` 推送首次运行时，可复用同仓单次 Squash 对应的 [PR 回执](../../../.github/scripts/ci_evidence.py)，包括高影响改动。要求 PR 首次运行成功且距启动不超过六小时，测试合并提交的两个父提交分别匹配原基线和 PR 头，文件树与 `dev` 合并结果一致。缺少可信证据时执行原检查。
+
+- 格式检查单独核验。资源、Go 和 Python 检查逐项核实 PR 作业及关键步骤。节点和流程测试仍要求完整分片回执，运行环境指纹不匹配的分片重新执行。
+- Windows 和 Android 分别核实原构建记录、产物编号、摘要及包结构。Android 在受信任的 `dev` 上重签并验证 Debug 证书。候选包缺失或校验未通过时重新构建该平台。签名或上传失败会阻止通过。`ci/*` 手动对照不生成分发签名。
+- 排查复用问题时可重新运行全部作业，重新执行的范围识别不会复用 PR 回执。
 
 [凌晨回归](../../../.github/workflows/nightly.yml) 随工作流进入默认分支 `main` 后生效。每天北京时间 03:17（前一天 UTC 19:17）从 `main` 调度 `dev` 上的 `ci.yml`，也可在 `dev` 手动选择 `full` 并留空 `compare_pr`。调度成功只说明已发起，回归结果看对应的 `ci` 运行及 `ci-gate`。凌晨、发版 PR 和[正式版 Tag 发布前](release-process.md)均独立跑资源、节点与流程、Go、Python、Windows、Android 六项，不复用 PR 回执。流程按[历史耗时](../../../tests/flow/ci_seconds.tsv)分为 12 片，节点分为 3 片。
 
@@ -107,7 +111,7 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 
 1. `check-title` 校验标题及子模块声明。只编辑标题会重新检查声明。
 2. `format` 检查仓库格式。
-3. `ci-gate` 在 PR、`dev` 推送和 `dev` 全量调度时运行。它核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得合并。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
+3. `ci-gate` 在 PR、`dev` 推送和 `dev` 全量调度时运行。它核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。仅 `dev` 首次推送允许用已验证的 PR 检查或成功上传的候选包替代对应作业。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得通过。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
 
 CodeQL 按改动语言生成报告。修改分流入口或 CodeQL 工作流、发版 PR 和手动运行 CodeQL 时扫描全部三种语言。CodeQL、clang-tidy 和 golangci-lint 仅提供报告，不参与 `ci-gate` 判定。
 
