@@ -321,8 +321,13 @@ func runRepeatUntil(
 			}
 		}
 	}
+	shopTab := name == "__ShopEnergyToGeneral" || name == "__ShopEnergyToExchange"
 	arenaAuto := name == "__ArenaEnableAuto"
 	autoSent := resumeInput
+	// 其他普通点击在末次轮询的同一帧取补点位置。导航、重登和自动开关已有专门复核。
+	normalClick := operation == "" && !resumeInput && !arenaAuto && p.PositionRisk == "normal" && p.Action == "Click" && p.RetryNode != ""
+	var normalSent bool
+	var lastNormal *retryFrame
 	resumedSamples := retrySamples{risk: repeatRisk(p.PositionRisk)}
 	autoSamples := retrySamples{risk: repeatRisk(p.PositionRisk)}
 	batch := shopObservation(name, untilFound, waitNodes)
@@ -342,8 +347,25 @@ func runRepeatUntil(
 			rejected = true
 			return nil, nil
 		}
+		if normalClick && normalSent {
+			if lastNormal == nil {
+				rejected = true
+				return nil, nil
+			}
+			target, ok := lastNormal.target(arg)
+			lastNormal = nil
+			if !ok {
+				rejected = true
+				return nil, nil
+			}
+			box, ok = inputBox(name, target)
+			if !ok {
+				rejected = true
+				return nil, nil
+			}
+		}
 		resumedSamples.reset()
-		if name == "__ScenePrivateOpenEpisode" {
+		if name == "__ScenePrivateOpenEpisode" && (operation == "" || usage.Sent[identity] > 0) {
 			observed := episodeBoxes
 			episodeBoxes = nil
 			if len(observed) == 0 {
@@ -460,6 +482,7 @@ func runRepeatUntil(
 				return tap, nil
 			}
 		}
+		normalSent = normalClick
 		result, err := runInput(ctx, box, current)
 		if custom && (err != nil || result == nil || !result.Success) {
 			rejected = true
@@ -469,6 +492,7 @@ func runRepeatUntil(
 	recoverable := !networkControl && !slices.Contains(waitNodes, "InArenaDisconnected") && (!untilFound || slices.Contains(waitNodes, networkVisible) || slices.Contains(waitNodes, "InNetworkDiamond") && slices.Contains(waitNodes, "InNetworkPrompt"))
 	var blackUntil time.Time
 	observe := func() (result observation) {
+		lastNormal = nil
 		var frame retryFrame
 		if resumeInput || operation != "" {
 			frame.started = time.Now()
@@ -494,12 +518,30 @@ func runRepeatUntil(
 			return unknown
 		}
 		job.Wait()
-		if ((batch != nil || operation != "" || resumeInput || arenaAuto || name == "__ScenePrivateOpenEpisode") && !job.Success()) || (batch != nil && stopping()) {
+		if ((batch != nil || operation != "" || resumeInput || normalClick || arenaAuto || name == "__ScenePrivateOpenEpisode") && !job.Success()) || (batch != nil && stopping()) {
 			return unknown
 		}
 		img, err := ctrl.CacheImage()
 		if err != nil || img == nil {
 			return unknown
+		}
+		if normalClick {
+			// 包括商店批量识别直接返回的未到页结果。中断、遮挡和失败帧不参与补点。
+			defer func() {
+				if result != unsatisfied {
+					return
+				}
+				frame.source, frame.bounds = p.RetryNode, img.Bounds()
+				// 等待节点和点击目标不同时，只在实际补点前读取最后一次轮询的缓存图。
+				frame.recognize = func(node string) (*maa.RecognitionDetail, error) {
+					cached, err := ctrl.CacheImage()
+					if err != nil || cached == nil {
+						return nil, err
+					}
+					return ctx.RunRecognition(node, cached)
+				}
+				lastNormal = &frame
+			}()
 		}
 		if !untilFound && (name == "__WorldBossLaunch" || name == "__ArenaNpcStart" || name == "__ArenaPvpStart") {
 			interrupt := "__ArenaInputInterrupted"
@@ -570,7 +612,7 @@ func runRepeatUntil(
 		state := checkTargets(targets, untilFound, func(node string) (*maa.RecognitionDetail, error) {
 			d, err := ctx.RunRecognition(node, img)
 			if err == nil && d != nil && d.Hit {
-				if resumeInput && node == p.RetryNode {
+				if (resumeInput || normalClick) && node == p.RetryNode {
 					frame.detail = d
 				}
 				if custom && node == "__ExplorePending" {
@@ -670,6 +712,16 @@ func runRepeatUntil(
 			if err != nil || clear == nil || !clear.Hit {
 				return unknown
 			}
+			// 标题 OCR 漏识时，商店内已选的侧栏同样表明切页完成。
+			if shopTab {
+				selected, err := frame.recognize(name + "Selected")
+				if err != nil || selected == nil {
+					return unknown
+				}
+				if selected.Hit {
+					return satisfied
+				}
+			}
 			target, ok := frame.target(arg)
 			if !ok || p.Identity && inputIdentity(frame.detail) != identity || custom && !frame.readEvidence() {
 				return unknown
@@ -693,6 +745,20 @@ func runRepeatUntil(
 			usage.AwaitingFirst = true
 			if !usage.save(ctx) {
 				return false
+			}
+		}
+		// 侧栏也显示已选分类。在入口缓存帧上匹配选中态，避免重复切换。
+		if usage.Sent[""] == 0 && shopTab {
+			img, err := ctrl.CacheImage()
+			if err != nil || img == nil || stopping() {
+				return false
+			}
+			selected, err := ctx.RunRecognition(name+"Selected", img)
+			if err != nil || selected == nil || stopping() {
+				return false
+			}
+			if selected.Hit {
+				return true
 			}
 		}
 		window := time.Duration(intervalMs) * time.Millisecond

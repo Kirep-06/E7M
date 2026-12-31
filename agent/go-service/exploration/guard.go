@@ -170,6 +170,24 @@ func supplyMenuStep(step string) bool {
 	return step == "SupplyLoot" || step == "LeaveSupply"
 }
 
+// Count observations after the candidate frame. Normal taps use EAB's
+// stable pair without a third pre-click capture. The supply warning's
+// cancel button is already actionable on the first frame (_supply).
+func firstInputChecks(step string) int {
+	switch step {
+	case "CancelSupply":
+		return 0
+	case "ScrollForward", "ScrollBack":
+		return 2
+	case "EventRank", "BattleRank":
+		return 1
+	}
+	if positionRisk(step) == recogtarget.RiskNormal {
+		return 1
+	}
+	return 2
+}
+
 // A miss keeps the caller's next list alive. A final control conflict or
 // capture error retains the hit without Next so the action fails closed.
 func (c *candidate) cancelOnTransition(step string, fresh evidence, next journal, valid, clear bool) bool {
@@ -353,14 +371,13 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 				return nil, false // Keep legal successors in the original list available.
 			}
 		}
-		checks := 2
-		if step == "EventRank" || step == "BattleRank" {
-			checks = 1
+		checks := firstInputChecks(step)
+		if checks == 0 {
+			p.Next = &first
 		}
 		searching := s.searching(step)
-		if !searching && (eventRound > 0 || step == "CloseLoot" || step == "OpenOffer" || step == "Buy" || step == "CancelPurchase" || s.Close.OnlyResult || supplyMenuStep(step)) {
-			// EAB _guarded_tap and _dismiss_popup both require two observations
-			// one poll apart, plus another capture immediately before input.
+		if checks > 0 && !searching && (eventRound > 0 || step == "CloseLoot" || step == "OpenOffer" || step == "Buy" || step == "CancelPurchase" || s.Close.OnlyResult || supplyMenuStep(step)) {
+			// Preserve the poll interval between the two business observations.
 			if task == nil || !waitLoot(500*time.Millisecond, task.Stopping) {
 				return nil, false
 			}
@@ -410,8 +427,8 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 				t.reject(arg.TaskID, step, p, now, reason, cancel, reads, i+2, started)
 			}
 			if cancel {
-				if step == "CloseLoot" && clear && (i == 1 || now.Kind == "otherCard") && !s.Close.expired(time.Now().UnixMilli()) {
-					t.changed(arg.TaskID, closing && p.Kind != "nextCard", now.Kind == "otherCard", i == 1)
+				if step == "CloseLoot" && clear && (i == checks-1 || now.Kind == "otherCard") && !s.Close.expired(time.Now().UnixMilli()) {
+					t.changed(arg.TaskID, closing && p.Kind != "nextCard", now.Kind == "otherCard", i == checks-1)
 				}
 				t.invalidate(arg.TaskID, arg.CurrentTaskName)
 				if eventRound > 0 && eventRound < maxEventRounds {

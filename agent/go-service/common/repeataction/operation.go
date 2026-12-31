@@ -4,7 +4,6 @@ import (
 	"slices"
 	"time"
 
-	"e7m/agent/go-service/pkg/recogtarget"
 	"e7m/agent/go-service/taskersink/userlog"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
@@ -85,19 +84,9 @@ func runOperation(ctx *maa.Context, arg *maa.CustomActionArg, op operationWindow
 		next = time.Now().Add(window)
 		return !stopping() && usage.rememberWindow(ctx, "", retryIdentity{}, next, time.Time{}, false)
 	}
-	if usage.Sent[""] == 0 && time.Now().Before(deadline) {
-		// 候选已给出首帧。临发复拍沿用业务只读来源，不再次消耗首击识别状态。
-		switch observe() {
-		case satisfied:
-			return !stopping()
-		case unsatisfied:
-			if samples.last != nil && recogtarget.WithinDrift(samples.risk, arg.Box, samples.last.Box) && time.Now().Before(deadline) && !send() {
-				return false
-			}
-		case aborted:
-			return false
-		}
-		next = time.Now().Add(window)
+	// 普通导航首击使用入口刚识别的目标，补点仍由下方的最新观察决定。
+	if usage.Sent[""] == 0 && !send() {
+		return false
 	}
 	const poll = pollIntervalMs * time.Millisecond
 	// 以采集开始计轮询间隔，识别耗时不重复叠加到下一次等待。

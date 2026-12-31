@@ -521,7 +521,18 @@
         },
         "manualBeforeAuto": {
             "image": "Turn.png",
-            "hold": 2
+            "hold": 1
+        },
+        "manualAtDecision": {
+            "image": "Turn.png",
+            "hold": 2,
+            "click": [
+                1102,
+                12,
+                54,
+                52
+            ],
+            "node": "__ArenaEnableAuto"
         },
         "autoSkillsOff": {
             "image": "AutoSkillsOff.png",
@@ -2781,6 +2792,32 @@
             ],
             "expectedNodes": [
                 "__ArenaAutoOn",
+                "__ArenaAfterFirst"
+            ]
+        },
+        {
+            "name": "arena-pvp-auto-first-frame",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "manualAtDecision",
+                "autoSkillsOff",
+                "skillAfterAuto",
+                "loss",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaEnableAuto",
                 "__ArenaAfterFirst"
             ]
         },

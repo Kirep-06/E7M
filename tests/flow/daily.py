@@ -99,9 +99,9 @@ def check(suite, case, steps, events):
             raise AssertionError(f"expected one public start and one result wait: {events.nodes}, {events.failures}")
         if exhausted_start:
             expected = [(i, node) for i, node in expected if node != "EpisodeStart"]
-            failures = [n for n in events.failures if n in watched or n in {failed, "__EpisodeSubmitExpired"}]
-            if failures != ["EpisodeStart", failed] or failed in events.nodes:
-                raise AssertionError(f"expected exhausted start and one terminal failure: {failures}")
+            # The recovery subtask fails first, then __EpisodeTimeout propagates failure to its caller.
+            if events.failures != ["EpisodeStart", failed, "__EpisodeTimeout", failed] or failed in events.nodes:
+                raise AssertionError(f"expected exhausted start and nested recovery failure: {events.failures}")
             progressed = {"__EpisodeInCombat", "EpisodeWaitBattleResult", "EpisodeDefeatStop",
                           "EpisodeVictoryConfirmed", "EpisodeAdvanced"}.intersection(events.nodes)
             if progressed:

@@ -394,6 +394,10 @@
                 "__ForgeOpenBox"
             ]
         },
+        "boxAfterLevelStop": {
+            "image": "Forge/Storage.png",
+            "stopAfter": 3
+        },
         "boxStop": {
             "image": "Forge/Storage.png",
             "stopAfter": 2
@@ -1378,7 +1382,7 @@
             "steps": [
                 "questStock",
                 "level32Reward",
-                "boxStop"
+                "boxAfterLevelStop"
             ],
             "result": "stop",
             "attach": {

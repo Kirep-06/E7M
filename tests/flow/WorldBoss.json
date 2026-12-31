@@ -217,7 +217,15 @@
             "stopAfter": 3
         },
         "pendingOpen": {
-            "image": "WorldBoss/FirstReward.png"
+            "image": "WorldBoss/FirstReward.png",
+            "minDelay": 27,
+            "stop_app": "com.stove.epic7.google",
+            "actions": ["CloseGame"]
+        },
+        "relaunch": {
+            "image": "Scene/Black.png",
+            "start_app": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity",
+            "actions": ["StartUpGame"]
         },
         "signDiamondBrief": {
             "image": "Scene/Diamond.png",
@@ -990,12 +998,16 @@
                 "networkRetry",
                 "recoveredOpen",
                 "retryFirstReward",
-                "pendingOpen"
+                "pendingOpen",
+                "relaunch",
+                "login"
             ],
             "result": "failure",
             "failureNode": "__WorldBossFirst",
             "expectedNodes": [
                 "__WorldBossWaitLoot",
+                "SceneObserveUnknown",
+                "__RestartClose",
                 "SceneWaitNetworkExit",
                 "__ScenePrivateRetryGone",
                 "__WorldBossRecheckOpen"
@@ -1082,12 +1094,16 @@
                 "diamond",
                 "recoveredOpen",
                 "retryFirstReward",
-                "pendingOpen"
+                "pendingOpen",
+                "relaunch",
+                "login"
             ],
             "result": "failure",
             "failureNode": "__WorldBossFirst",
             "expectedNodes": [
                 "__WorldBossWaitLoot",
+                "SceneObserveUnknown",
+                "__RestartClose",
                 "__WorldBossRecheckOpen"
             ],
             "failedAction": "__WorldBossOpen"

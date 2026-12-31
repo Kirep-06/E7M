@@ -134,6 +134,19 @@
                 "__ShopEnergyToExchange"
             ]
         },
+        "alreadyGeneral": {
+            "image": "ShopEnergy/GeneralSold.png",
+            "click": [
+                58,
+                679,
+                92,
+                35
+            ],
+            "actions": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange"
+            ]
+        },
         "exchange": {
             "image": "ShopEnergy/Exchange.png",
             "click": [
@@ -377,6 +390,28 @@
             ]
         },
         {
+            "name": "energy-selected-relogin",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "alreadyGeneral",
+                "offline",
+                "reloginTitle",
+                "reopen",
+                "store",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold",
+                "__ShopEnergyDateRelogin",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
+        {
             "name": "energy-recovered-buy",
             "entry": "ShopEnergy",
             "steps": [
@@ -439,6 +474,20 @@
             ],
             "expectedNodes": [
                 "__ShopEnergyToGeneral",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
+        {
+            "name": "energy-resume-general",
+            "entry": "ShopEnergy",
+            "homeVisits": 1,
+            "steps": [
+                "alreadyGeneral",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
                 "__ShopEnergyFreeSold",
                 "__ShopEnergyFriendshipSold"
             ]

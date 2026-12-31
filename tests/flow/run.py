@@ -432,8 +432,8 @@ def run(suite, case, steps, images, directory):
         deadline = time.monotonic() + {
             "forge-timed-sale": 85, "forge-finish-skills-retry": 85, "forge-skills-level-finish-video91": 85,
             "shop-refresh-31": 1200, "episode-repair-exhausted": 90, "episode-story-restart-limit": 90,
-            # Mailbox navigation waits through the initial black screen and at least 90 s of recovery.
-            "mailbox-navigation-timeout": 150,
+            # Keep the initial wait and the full 90 s recovery window inside the replay deadline.
+            "mailbox-navigation-timeout": 150, "episode-start-exhausted": 150,
         }.get(case["name"], 120 if case["name"].startswith("shop-date-") or case["name"] in LONG_EXPLORATION else 60)
         stopped = False
         while not job.done:
@@ -860,7 +860,7 @@ def main():
         try:
             command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--worker", name]
             timeout = 1250 if name == "shop-refresh-31" else 160 if name.startswith("shop-date-") or name in LONG_EXPLORATION else 100
-            if name == "mailbox-navigation-timeout":
+            if name in ("mailbox-navigation-timeout", "episode-start-exhausted"):
                 timeout = 190
             result = subprocess.run(command, timeout=timeout)
             if not result.returncode:

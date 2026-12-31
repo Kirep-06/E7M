@@ -28,6 +28,24 @@ func TestPositionRisk(t *testing.T) {
 	}
 }
 
+func TestFirstInputChecks(t *testing.T) {
+	for _, tc := range []struct {
+		checks int
+		steps  string
+	}{
+		{0, "CancelSupply"},
+		{1, "FilterList CloseFilter Auto CancelWarning SupplyLoot LeaveSupply SupplyPopup CloseRank CloseLevel CloseLoot CancelPurchase"},
+		{1, "EventRank BattleRank"},
+		{2, "ScrollForward ScrollBack Map ResumeMap OpenOffer Buy ClosePurchase PickHero CostReturn Hire"},
+	} {
+		for _, step := range strings.Fields(tc.steps) {
+			if got := firstInputChecks(step); got != tc.checks {
+				t.Errorf("%s: got %d checks after initial frame, want %d", step, got, tc.checks)
+			}
+		}
+	}
+}
+
 func TestPositionSegment(t *testing.T) {
 	for _, tc := range []struct {
 		step, kind string
