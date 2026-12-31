@@ -8,7 +8,6 @@ import (
 
 	"e7m/agent/go-service/pkg/fsutil"
 	"e7m/agent/go-service/pkg/pienv"
-	"e7m/agent/go-service/pkg/recogtarget"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
@@ -46,10 +45,6 @@ func (q *quote) match(ctx *maa.Context, action maa.NodeActionDetail) uint64 {
 	if err != nil {
 		return 0
 	}
-	d, err = recogtarget.Unwrap(ctx, d)
-	if err != nil {
-		return 0
-	}
 	best := q.priceHit(d, action.Name)
 	if best == nil {
 		return 0
@@ -74,7 +69,7 @@ func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.Recognition
 		if len(d.CombinedResult) != 1 && !(len(d.CombinedResult) == 2 && d.CombinedResult[1] != nil && d.CombinedResult[1].Name == "__SecretShopUpdate" && d.CombinedResult[1].Box == d.Box) {
 			return nil
 		}
-	} else if len(d.CombinedResult) != 2 || d.CombinedResult[1] == nil || d.CombinedResult[1].Name != "InBusinessInputClear" {
+	} else if len(d.CombinedResult) != 1 {
 		return nil
 	}
 	sub := d.CombinedResult[0]
@@ -94,12 +89,12 @@ func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.Recognition
 	return price.Results.Best
 }
 
-// 刷新底栏有两项，商品行依次为标价、同排图标、可购标记、相对点击框和货架。
+// 刷新底栏有两项，商品行依次为标价、同排图标、可购标记、含货架复核的相对点击框。
 func (q *quote) parts() int {
 	if q == &refresh {
 		return 2
 	}
-	return 5
+	return 4
 }
 
 // 当前生效的节点可能被覆盖，核对价格模板和匹配方式后才能采用原单价。

@@ -3,6 +3,7 @@ package secretshop
 import (
 	"encoding/json"
 	"image"
+	"image/draw"
 	"math/bits"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -85,8 +86,59 @@ func overlap(ctx *maa.Context, img image.Image, first int) bool {
 	return similar(rows[:mid], title(img, first), 80) && similar(rows[mid:], title(img, first+145), 80)
 }
 
+// 沿用 shop-icons-a681 的 59×50 图标窗口。低对比度和图标变化只能触发复核，
+// 不能仅凭白光断言整页未加载，也不能用它排除商品。
+func iconStable(a, b image.Image, y int) bool {
+	r := image.Rect(567, y+20, 626, y+70)
+	if !r.In(a.Bounds()) || !r.In(b.Bounds()) {
+		return false
+	}
+	var sum, squares, diff int64
+	gray := func(img image.Image, x, y int) int64 {
+		if im, ok := img.(*image.RGBA); ok {
+			c := im.RGBAAt(x, y)
+			return (4899*int64(c.R) + 9617*int64(c.G) + 1868*int64(c.B) + 8192) >> 14
+		}
+		red, green, blue, _ := img.At(x, y).RGBA()
+		return (4899*int64(red>>8) + 9617*int64(green>>8) + 1868*int64(blue>>8) + 8192) >> 14
+	}
+	n := int64(r.Dx() * r.Dy())
+	for j := r.Min.Y; j < r.Max.Y; j++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			v := gray(b, x, j)
+			sum += v
+			squares += v * v
+			delta := gray(a, x, j) - v
+			diff += max(delta, -delta)
+		}
+	}
+	return n*squares-sum*sum >= 100*n*n && diff <= 8*n
+}
+
+// 仅在图标不确定时批量检查同排三种价签。接近原阈值也等下一轮，
+// 正常画面不传图。即使无候选，选购时仍按新帧执行原有的全部判断。
+func uncertainOffer(ctx *maa.Context, img image.Image, y int) bool {
+	r := image.Rect(1116, y-6, 1241, y+36)
+	if !r.In(img.Bounds()) {
+		return true
+	}
+	strip := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
+	draw.Draw(strip, strip.Bounds(), img, r.Min, draw.Src)
+	var templates []string
+	for _, p := range products {
+		templates = append(templates, "SecretShop/"+p.file)
+	}
+	d, err := ctx.RunRecognitionDirect(maa.RecognitionTypeTemplateMatch, &maa.TemplateMatchParam{
+		ROI:       maa.NewTargetRect(maa.Rect{0, 0, r.Dx(), r.Dy()}),
+		Template:  templates,
+		Threshold: []float64{0.95, 0.95, 0.95},
+		Method:    maa.TemplateMatchMethodCCOEFF_NORMED,
+	}, strip)
+	return err != nil || d == nil || d.Algorithm != "TemplateMatch" || d.Hit
+}
+
 // Pipeline 已在第一帧核实完整布局。只再取一帧，失败时不读取旧缓存。
-// 顶部只判价格稳定，底部另核对原第 3、4 行，避免短滑漏掉第 6 行。
+// 上下屏核对价格与候选图标稳定性。底部另核对原第 3、4 行，避免短滑漏掉第 6 行。
 func (s *stableShelf) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	if arg == nil || arg.Img == nil {
 		return nil, false
@@ -132,8 +184,13 @@ func (s *stableShelf) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 		logger.Debug().Msg("货架底部重叠行未通过校验")
 		return nil, false
 	}
+	for i := 0; i < 4; i++ {
+		y := first + i*145
+		if !iconStable(arg.Img, img, y) && uncertainOffer(ctx, img, y) {
+			logger.Debug().Int("row", i+1).Msg("候选商品图标尚未稳定")
+			return nil, false
+		}
+	}
 	logger.Debug().Str("node", layout).Msg("货架稳定性校验通过")
-	// 货架判定到此已完成。两张原帧只供报告使用，读数缺失也返回原命中框。
-	observeBalances(ctx, arg.TaskID, t, arg.Img, img)
 	return &maa.CustomRecognitionResult{Box: d.Box}, true
 }

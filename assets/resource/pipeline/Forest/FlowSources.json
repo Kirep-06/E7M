@@ -3,8 +3,7 @@
         "recognition": "And",
         "all_of": [
             "__ForestPenguinReceiptTitle",
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+            "InDialogCloseReady"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -13,16 +12,7 @@
     },
     "__ForestClaimPenguinSource": {
         "recognition": "And",
-        "all_of": [
-            "__ForestPenguinReady",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            }
-        ],
+        "all_of": ["__ForestPenguinReady"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -31,8 +21,7 @@
         "recognition": "And",
         "all_of": [
             "__ForestFlowerReceiptTitle",
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+            "InDialogCloseReady"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -41,16 +30,7 @@
     },
     "__ForestClaimFlowerSource": {
         "recognition": "And",
-        "all_of": [
-            "__ForestFlowerReady",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            }
-        ],
+        "all_of": ["__ForestFlowerReady"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -59,8 +39,7 @@
         "recognition": "And",
         "all_of": [
             "__ForestMolaReceiptTitle",
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+            "InDialogCloseReady"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -71,20 +50,7 @@
         "recognition": "And",
         "all_of": [
             "__ForestMolaReady",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestMolaRestText"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ForestMolaAvailable"}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -93,28 +59,14 @@
     "__ForestCareFrom0Source": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     1112,
                     534,
                     133,
                     45
-                ],
-                "expected": [
-                    "^照料[（(]\\s*0\\s*/\\s*3[)）]$"
-                ]
-            },
+                ], "expected": ["^照料[（(]\\s*0\\s*/\\s*3[)）]$"]},
             "__ForestCareGreen",
-            "InForest",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            }
+            "InForest"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -123,28 +75,14 @@
     "__ForestCareFrom1Source": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     1112,
                     534,
                     133,
                     45
-                ],
-                "expected": [
-                    "^照料[（(]\\s*1\\s*/\\s*3[)）]$"
-                ]
-            },
+                ], "expected": ["^照料[（(]\\s*1\\s*/\\s*3[)）]$"]},
             "__ForestCareGreen",
-            "InForest",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            }
+            "InForest"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -153,28 +91,14 @@
     "__ForestCareFrom2Source": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     1112,
                     534,
                     133,
                     45
-                ],
-                "expected": [
-                    "^照料[（(]\\s*2\\s*/\\s*3[)）]$"
-                ]
-            },
+                ], "expected": ["^照料[（(]\\s*2\\s*/\\s*3[)）]$"]},
             "__ForestCareGreen",
-            "InForest",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            }
+            "InForest"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -182,16 +106,7 @@
     },
     "__ForestCareSource": {
         "recognition": "And",
-        "all_of": [
-            "__ForestCareReady",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            }
-        ],
+        "all_of": ["__ForestCareReady"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

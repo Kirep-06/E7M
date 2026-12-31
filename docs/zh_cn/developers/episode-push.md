@@ -32,7 +32,11 @@
 
 ## 战斗与进度
 
-[战斗流程](../../../assets/resource/pipeline/EpisodePush/Battle.json)优先检查战果。普通胜利连续两帧核对三个任务标题，金色胜利核对完整图案和遮挡。战败要求「大厅」和「重新进行」同帧出现，回厅后返回失败。特殊剧情先核对长按提示或资源下载提示，单有画面运动时继续观察。
+[战斗流程](../../../assets/resource/pipeline/EpisodePush/Battle.json)优先检查战果。普通胜利连续两帧核对三个任务标题，金色胜利核对完整图案和遮挡。战败要求「大厅」和「重新进行」同帧出现，回厅后返回失败。特殊剧情先核对长按提示或资源下载提示。
+
+无提示时，只有 `EpisodeStoryReturn` 和 `EpisodeWaitBattleResult` 可根据画面变化长按。复用 [剧情观察](../../../agent/go-service/episode/motion.go) 和每轮已有截图，排除已知页面后，连续三次相邻帧 RGB 平均绝对差达到 2 才在中心长按 3000 毫秒。静止帧打断连续计数，弹窗、已知页面或阶段切换清除观察。战前和纯剧情初次观察只判断进展，结算仍要求明确提示。三种来源共用同阶段最多三次长按，普通跳过和确认各保留五次。
+
+启用公共弹窗的推图等待节点复用加成、剧情奖励和功能开放处理，保留战果、教学等优先级。战前只读回执不关闭弹窗。MVP 确认按钮短暂消失时，只要战利品标题或确认按钮仍在，就退回结算继续观察。同一确认跨重入累计最多三击，仍由原按钮可用性判断授权。
 
 ## 回到列表与日切
 
@@ -49,6 +53,8 @@
 
 [截图用例](../../../tests/EpisodePush/test_recognition.json)覆盖页面和行态识别。连续运行时另查锁定纠偏、教学遮挡、缺体、战败、剧情回图和跨日恢复，核对计数与实际推进是否一致。
 
+`episode-motion-buff` 交替使用两张无提示动画真帧，验证弹窗中断后重新观察、长按、领奖和推进。两帧来自亚服2 2026-12-31 09:49:24 的超时现场，测试顺序不能证明原动画在实际采样间隔内连续变化。`episode-mvp-buff-return` 覆盖加成遮挡后再次确认。两项都以预设登录中断结束。
+
 ## 素材来源
 
-素材来源为 [Kirep-06/Bria `02ac0f2ac`](https://github.com/Kirep-06/Bria/tree/02ac0f2acb32d9edf913b2102c89cf3bb2ae98a7)（仓库 GPL-3.0，保留原作者署名和来源）。取 assets/templates/battle 下 mainline_victory_task_dark、mainline_victory_task_light，story 下 special_story_resource_loading_marker、special_story_skip_hint_marker，abyss 下 abyss_defeat_retry_text。两张视频用例来自 assets/raw/story 同名场景。均为游戏截图或裁片，发布前另核分发权限。
+素材来源为 [Kirep-06/Bria `02ac0f2ac`](https://github.com/Kirep-06/Bria/tree/02ac0f2acb32d9edf913b2102c89cf3bb2ae98a7)（仓库 GPL-3.0，保留原作者署名和来源）。取 assets/templates/battle 下 mainline_victory_task_dark、mainline_victory_task_light，story 下 special_story_resource_loading_marker、special_story_skip_hint_marker，abyss 下 abyss_defeat_retry_text。长按提示和下载提示两张用例来自 assets/raw/story 同名场景。动态判据参考同版本 `app/flows/story_fallback.py` 和 `app/flows/auto_push.py`，V2 沿用自身阶段和输入上限。均为游戏截图或裁片，发布前另核分发权限。

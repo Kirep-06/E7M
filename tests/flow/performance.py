@@ -103,11 +103,13 @@ def recognition_counts(tasker, events):
         cumulative.append(frames.total())
     if not frames:
         raise AssertionError("missing OCR events")
-    return frames, cumulative
+    return frames, cumulative, len(seen)
 
 
 def check(tasker, case, device, events, started, ended):
-    ocr, cumulative = recognition_counts(tasker, events)
+    ocr, cumulative, recognized = recognition_counts(tasker, events)
+    print("PERF_TOTAL", case["name"], sum(device.captures), recognized, ocr.total(),
+          round((ended - started) * 1000), flush=True)
     stamp, captures, reads = started, 0, 0
     totals = {}
     last = ("end", ended, sum(device.captures), len(events.recognitions))

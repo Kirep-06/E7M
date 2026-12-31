@@ -1,6 +1,15 @@
 {
     "imageRoot": ".",
     "steps": {
+        "reloginTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
         "shopExit": {
             "image": "Scene/SecretShop.png",
             "click": [
@@ -212,9 +221,111 @@
         },
         "retryDismissed": {
             "retry": "dismissed"
+        },
+        "cn-open": {
+            "image": "Scene/home.png",
+            "click": [
+                1177,
+                437,
+                65,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateOpenSummon"
+            ]
+        },
+        "cn-tab": {
+            "image": "DailyFreeSummon/Featured.png",
+            "click": [
+                50,
+                525,
+                116,
+                35
+            ],
+            "actions": [
+                "__SummonChoose"
+            ]
+        },
+        "cn-free": {
+            "image": "DailyFreeSummon/Free.png",
+            "click": [
+                888,
+                648,
+                89,
+                30
+            ],
+            "actions": [
+                "__SummonDraw"
+            ]
+        },
+        "cn-animation": {
+            "image": "DailyFreeSummon/Animation.png",
+            "hold": 2
+        },
+        "cn-artifact": {
+            "image": "DailyFreeSummon/Artifact.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogArtifact",
+                "__SummonReturn"
+            ]
+        },
+        "cn-remaining": {
+            "image": "DailyFreeSummon/Remaining.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "cn-home": {
+            "image": "Scene/HomeBackground-tavern.png"
         }
     },
     "cases": [
+        {
+            "name": "summon-relogin",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "featured",
+                "network",
+                "reloginTitle",
+                "open",
+                "featured",
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonDateRelogin",
+                "__ScenePrivateLoginContinue"
+            ]
+        },
+        {
+            "name": "summon-pending-relogin",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "wait",
+                "black",
+                "reloginTitle",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonUnconfirmedDateRelogin",
+                "__SummonWait"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
         {
             "name": "summon-from-shop",
             "entry": "DailyFreeSummon",
@@ -442,6 +553,25 @@
                 "retryDismissed",
                 "after",
                 "home"
+            ]
+        },
+        {
+            "name": "summon-cn-artifact",
+            "resource": "CN",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "cn-open",
+                "cn-tab",
+                "cn-free",
+                "cn-animation",
+                "cn-artifact",
+                "cn-remaining",
+                "cn-home"
+            ],
+            "expectedNodes": [
+                "__SummonDraw",
+                "__SummonLogArtifact",
+                "__ScenePrivateAnyEnterHomeSuccess"
             ]
         }
     ]

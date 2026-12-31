@@ -20,9 +20,9 @@ func TestInputPlans(t *testing.T) {
 	}
 	var flow map[string]struct {
 		Action       string
-		CustomAction string              `json:"custom_action"`
-		Recognition  string              `json:"custom_recognition"`
-		Binding      recogtarget.Binding `json:"custom_recognition_param"`
+		CustomAction string            `json:"custom_action"`
+		Recognition  string            `json:"custom_recognition"`
+		Sources      []json.RawMessage `json:"all_of"`
 		Param        struct {
 			Risk string `json:"position_risk"`
 		} `json:"custom_action_param"`
@@ -56,8 +56,8 @@ func TestInputPlans(t *testing.T) {
 			if n.Recognition != "ForgeInput" || op.risk != risk {
 				t.Errorf("%s bypasses business check", name)
 			}
-		} else if n.Recognition != "VerifyTarget" || n.Binding.PositionRisk != want || n.Binding.Source != name+"Source" {
-			t.Errorf("%s missing source or risk", name)
+		} else if n.Recognition != "" || len(n.Sources) != 1 || string(n.Sources[0]) != `"`+name+`Source"` {
+			t.Errorf("%s missing native source", name)
 		}
 	}
 	if normal != 8 || irreversible != 7 {

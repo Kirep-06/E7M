@@ -1,0 +1,21 @@
+{
+    "EpisodeStartLabel": {
+        "template": [
+            "EpisodePush/StartLabel.png",
+            "EpisodePush/StartShared.png"
+        ]
+    },
+    "EpisodeStorySkip": {
+        "template": [
+            "EpisodePush/StorySkip.png",
+            "EpisodePush/SkipCN.png",
+            "EpisodePush/SkipShared.png"
+        ]
+    },
+    "EpisodeStoryConfirm": {
+        "template": [
+            "EpisodePush/ConfirmSkip.png",
+            "EpisodePush/ConfirmShared.png"
+        ]
+    }
+}

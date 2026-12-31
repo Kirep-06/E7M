@@ -20,6 +20,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreReadRank"
@@ -48,6 +49,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSelectedRank",
@@ -86,6 +88,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExplorePromote"
@@ -112,6 +115,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreCloseRank",
@@ -133,12 +137,16 @@
             "input_identity": true,
             "total_ms": 30000
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreScore",
@@ -170,6 +178,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreLeaveRest",
@@ -208,6 +217,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreMap"
@@ -234,6 +244,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSupplyLoot",
@@ -261,6 +272,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSupplyPopup",
@@ -296,6 +308,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSupplyPopup",
@@ -333,6 +346,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSelectedLoot",
@@ -360,6 +374,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreConfirmSupply",
@@ -391,6 +406,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreMap"
@@ -417,6 +433,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreTakeLoot"
@@ -443,6 +460,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSupplyPopup",
@@ -489,6 +507,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSupplyPopup",
@@ -529,6 +548,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreDefeat",
@@ -577,6 +597,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreReadLoot"
@@ -607,6 +628,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreReadRank"
@@ -631,12 +653,16 @@
             "input_identity": true,
             "total_ms": 30000
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreDiscard",
@@ -675,6 +701,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreDiscard",
@@ -709,11 +736,17 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ExploreReadEvent",
             "__ExploreNarration",
             "__ExploreChooseEvent",
+            "__ExploreScore",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreCloseLevel",
+            "__ExploreCloseRank",
             "__ExploreMap"
         ],
         "on_error": [
@@ -742,6 +775,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreReadRank"
@@ -772,6 +806,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ExploreReadEvent",
@@ -815,6 +850,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreTakeLoot"
@@ -843,6 +879,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExplorePromote"

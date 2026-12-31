@@ -25,6 +25,68 @@
         "OutOfOrder.png": "5FAEE0E5C98D1A4E9CE4C850E45395DE4DDB7DEEA7A092F5F97994D0F6814C73"
     },
     "steps": {
+        "cnRefreshObscured": {
+            "image": "Players.png",
+            "stopAfter": 12
+        },
+        "cnLobby": {
+            "image": "Lobby.png",
+            "click": [
+                1167,
+                377,
+                68,
+                24
+            ]
+        },
+        "cnHub": {
+            "image": "Hub.png",
+            "click": [
+                457,
+                654,
+                80,
+                31
+            ]
+        },
+        "cnPlayers": {
+            "image": "Foes2.png",
+            "stopAfter": 3
+        },
+        "cnNpcTab": {
+            "image": "Foes2.png",
+            "click": [
+                1071,
+                202,
+                94,
+                30
+            ]
+        },
+        "cnNpcPending": {
+            "image": "Foes2.png",
+            "stopAfter": 1
+        },
+        "cnWeekly": {
+            "image": "WTitle.png",
+            "click": [
+                523,
+                355,
+                68,
+                61
+            ],
+            "node": "__ScenePrivateArenaWeeklySelect"
+        },
+        "cnWeeklyBlocked": {
+            "image": "Claim.png",
+            "stopAfter": 3
+        },
+        "reloginTitle": {
+            "image": "../Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
         "shopExit": {
             "image": "../Scene/SecretShop.png",
             "click": [
@@ -346,6 +408,16 @@
             ],
             "node": "__ArenaCancelFlags"
         },
+        "returnToList": {
+            "image": "TeamBack.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "node": "__ScenePrivateArenaReturnToList"
+        },
         "teamBack": {
             "image": "TeamBack.png",
             "click": [
@@ -439,6 +511,21 @@
         "intro": {
             "image": "Intro.png",
             "hold": 2
+        },
+        "retryAuto": {
+            "retry": "auto"
+        },
+        "manualBeforeAuto": {
+            "image": "Turn.png",
+            "hold": 2
+        },
+        "autoSkillsOff": {
+            "image": "AutoSkillsOff.png",
+            "hold": 3
+        },
+        "skillAfterAuto": {
+            "image": "Skill.png",
+            "hold": 5
         },
         "battle": {
             "image": "Auto.png",
@@ -913,6 +1000,110 @@
     },
     "cases": [
         {
+            "name": "arena-cn-refresh-obscured",
+            "resource": "CN",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "cnLobby",
+                "cnHub",
+                "cnRefreshObscured"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "__ScenePrivateEnterNormal"
+            ]
+        },
+        {
+            "name": "arena-cn-pvp-list",
+            "resource": "CN",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "cnLobby",
+                "cnHub",
+                "cnPlayers"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "__ScenePrivateEnterNormal",
+                "__ScenePrivateArenaListReached"
+            ]
+        },
+        {
+            "name": "arena-cn-npc-tab",
+            "resource": "CN",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "cnLobby",
+                "cnHub",
+                "cnNpcTab",
+                "cnNpcPending"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "arena-cn-weekly-obscured",
+            "resource": "CN",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "cnLobby",
+                "cnHub",
+                "cnWeekly",
+                "cnWeeklyBlocked"
+            ],
+            "result": "stop",
+            "stopDuring": "__ScenePrivateArenaWeeklySelect"
+        },
+        {
+            "name": "arena-npc-relogin",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "npc",
+                "network",
+                "reloginTitle",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaDateResumeRelogin",
+                "__ScenePrivateLoginContinue",
+                "SceneArenaWaitNetworkExit"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
+        },
+        {
+            "name": "arena-pvp-relogin",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "first",
+                "reloginTitle",
+                "lobby",
+                "hub",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaDateResumeRelogin",
+                "__ScenePrivateLoginContinue"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
+        },
+        {
             "name": "arena-pvp-lobby-reconnect",
             "entry": "ArenaPvpStart",
             "options": {
@@ -988,6 +1179,7 @@
                 "intro",
                 "auto",
                 "battle",
+                "skillAfterAuto",
                 "win",
                 "zero",
                 "noFlags",
@@ -1793,6 +1985,26 @@
             ]
         },
         {
+            "name": "arena-pvp-team-return",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "returnToList",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaListWait",
+                "__ScenePrivateArenaListReached"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
+        },
+        {
             "name": "arena-pvp-win-old",
             "entry": "ArenaPvpStart",
             "steps": [
@@ -2478,6 +2690,83 @@
                 "__ArenaWaitThird"
             ],
             "local": true
+        },
+        {
+            "name": "arena-pvp-auto-already-on",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "autoSkillsOff",
+                "skillAfterAuto",
+                "loss",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaAutoOn",
+                "__ArenaAfterFirst"
+            ]
+        },
+        {
+            "name": "arena-pvp-auto-switch-before-click",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "manualBeforeAuto",
+                "autoSkillsOff",
+                "skillAfterAuto",
+                "loss",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaAutoOn",
+                "__ArenaAfterFirst"
+            ]
+        },
+        {
+            "name": "arena-pvp-auto-retry",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "auto",
+                "retryAuto",
+                "autoSkillsOff",
+                "skillAfterAuto",
+                "loss",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaAfterFirst"
+            ]
         },
         {
             "name": "arena-pvp-loss-regroup",

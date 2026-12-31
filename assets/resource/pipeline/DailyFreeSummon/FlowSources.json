@@ -3,8 +3,7 @@
         "recognition": "And",
         "all_of": [
             "__SummonTab",
-            "InSummon",
-            "InBusinessClearAfterNetworkAndDate"
+            "InSummon"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -14,10 +13,8 @@
         "recognition": "And",
         "all_of": [
             "__SummonSingle",
-            "__SummonFreeLabel",
             "__SummonCovenant",
-            "__SummonClear",
-            "InSceneClearAfterBusiness"
+            {"recognition": "Custom", "custom_recognition": "SummonFreeSingle"}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -28,8 +25,7 @@
         "all_of": [
             "__SummonVoice",
             "__SummonHero",
-            "__SummonName",
-            "InSceneClearAfterBusiness"
+            "__SummonName"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -53,8 +49,7 @@
         "all_of": [
             "__SummonBack",
             "__SummonResult",
-            "__SummonName",
-            "InSceneClear"
+            "__SummonName"
         ],
         "pre_delay": 0,
         "post_delay": 0,

@@ -52,14 +52,7 @@
     "SceneWaitLoadingExit": {
         "desc": "Episode 出现后等待底栏就绪，前景变化时交回上层",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "SceneWaitLoadingExitSource"
-        ],
-        "box_index": 1,
+        "all_of": ["SceneWaitLoadingExitSource"],
         "next": [
             "SceneLoginRequired",
             "InCommonPopup",
@@ -70,14 +63,7 @@
     "SceneWaitBlackScreenLoadingExit": {
         "desc": "等待渐暗标题或黑屏消失，不凭单帧黑屏重启",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "SceneWaitBlackScreenLoadingExitSource"
-        ],
-        "box_index": 1,
+        "all_of": ["SceneWaitBlackScreenLoadingExitSource"],
         "pre_delay": 0,
         "post_delay": 500,
         "rate_limit": 1000,
@@ -92,14 +78,7 @@
     "SceneRecoverDateChange": {
         "desc": "日切强制回厅。只处理前景和加载，避免对过渡期间的原页面发送返回键",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "SceneRecoverDateChangeSource"
-        ],
-        "box_index": 1,
+        "all_of": ["SceneRecoverDateChangeSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -109,12 +88,8 @@
     },
     "SceneCloseStartupNotice": {
         "desc": "关闭启动公告，网络或日切遮挡时停止补点，交回原流程重新识别",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseStartupNoticeSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseStartupNoticeSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -173,8 +148,7 @@
         "recognition": "And",
         "all_of": [
             "InHomeEpisode",
-            "__ScenePrivateHomeNotReady",
-            "InSceneClear"
+            {"recognition": "Custom", "custom_recognition": "SceneHomeLoading"}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -202,20 +176,14 @@
     },
     "SceneRecoverDateChangeSource": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "SceneCloseStartupNoticeSource": {
         "recognition": "And",
-        "all_of": [
-            "InStartupNotice",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["InStartupNotice"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

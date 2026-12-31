@@ -67,6 +67,7 @@ export const modules = {
                     "__ExploreMap",
                     "__ExploreResumeMap",
                     "__ExploreResumeSupply",
+                    "__ExploreResumeRoom",
                     "__ExploreEnterBattle",
                     "__ExploreEnterElite",
                     "__ExploreEnterBoss",
@@ -269,9 +270,10 @@ export const modules = {
         ],
         stages: {
             navigate: {nodes: ["DailyFreeSummon", "__SummonEnter"]},
+            choose: {date: "__SummonUnconfirmedDate", relogin: "__SummonDateRelogin", nodes: ["__SummonChoose"]},
             submitted: {
                 date: "__SummonUnconfirmedDate",
-                nodes: ["__SummonChoose", "__SummonWait"],
+                nodes: ["__SummonWait"],
             },
             confirmed: {
                 date: "__SummonFinishDate",
@@ -296,25 +298,35 @@ export const modules = {
             navigate: {
                 nodes: [
                     "WorldBossStart",
-                    "__WorldBossExit",
+                    "__WorldBossChooseTwo",
                 ],
             },
-            prepare: {
+            one: {
+                relogin: "__WorldBossOneRelogin",
                 nodes: [
-                    "__WorldBossChooseTwo",
                     "__WorldBossChooseOne",
+                    "__WorldBossFirstReceipt",
+                ],
+            },
+            empty: {relogin: "__WorldBossEmptyRelogin", nodes: ["__WorldBossLastReceipt"]},
+            exit: {relogin: "__WorldBossExitRelogin", nodes: ["__WorldBossExit"]},
+            first: {relogin: "__WorldBossFirstRelogin", nodes: ["__WorldBossFirst"]},
+            last: {relogin: "__WorldBossLastRelogin", nodes: ["__WorldBossLast"]},
+            prepare: {
+                relogin: "__WorldBossPrepareRelogin",
+                nodes: [
+                    "WorldBossRound",
                     "__WorldBossCompose",
                     "__WorldBossConfigure",
-                ],
-            },
-            submit: {
-                nodes: [
-                    "__WorldBossFirst",
-                    "__WorldBossLast",
+                    "__WorldBossFilled",
                 ],
             },
             settlement: {
+                relogin: "__WorldBossRoundRelogin",
                 nodes: [
+                    "__WorldBossWaitBattle",
+                    "__WorldBossWaitRewards",
+                    "__WorldBossWaitLoot",
                     "__WorldBossLoot",
                     "__WorldBossSettle",
                 ],
@@ -369,6 +381,7 @@ export const modules = {
             },
             settle: {
                 nodes: [
+                    "__ArenaAutoOn",
                     "__ArenaEnableAuto",
                     "__ArenaQuickWon",
                     "__ArenaWon",
@@ -401,7 +414,7 @@ export const modules = {
             "Starter.json",
         ],
         date: "__EpisodeDateSeek",
-        popup: true,
+        popup: ["SceneCloseBuffEffects", "SceneCloseStoryReward", "SceneCloseClickNotice"],
         skip: [
             "EpisodePushStart",
             "EpisodeStarterUnlocked",

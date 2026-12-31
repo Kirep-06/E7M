@@ -14,12 +14,16 @@
             "input_identity": true,
             "total_ms": 30000
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreEnterBattle",
@@ -50,12 +54,16 @@
             "input_identity": true,
             "total_ms": 30000
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreEnterBattle",
@@ -88,6 +96,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSkipStory",
@@ -115,6 +124,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSkipStory",
@@ -142,6 +152,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSkipStory",
@@ -169,6 +180,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSkipStory",
@@ -197,6 +209,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSkipStory",
@@ -226,6 +239,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSkipStory",
@@ -237,7 +251,8 @@
             "__ExploreConsume",
             "__ExploreEventRank",
             "__ExploreSkipTicket",
-            "__ExploreBeginBattle"
+            "__ExploreBeginBattle",
+            "__ExploreCloseLoot"
         ]
     },
     "__ExploreEnterShop": {
@@ -261,6 +276,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSkipStory",

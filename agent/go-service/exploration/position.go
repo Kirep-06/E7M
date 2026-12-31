@@ -50,6 +50,12 @@ func (a evidence) sameObject(step string, b evidence) bool {
 		return false
 	}
 	switch step {
+	case "Hire", "Fallback":
+		// A missing hero fallback has no portrait. Never mix it with a disabled hire.
+		if len(a.Choices) != len(b.Choices) || len(a.Choices) > 1 {
+			return false
+		}
+		a.Choices = b.Choices
 	case "Map", "ResumeMap":
 		if a.Signature != b.Signature {
 			return false
@@ -109,6 +115,16 @@ func (c candidate) compare(step string, fresh evidence) (same, stable bool) {
 func (c candidate) position(step string, fresh evidence) (recogtarget.Position, int) {
 	if !c.sameObject(step, fresh) || c.first != nil && !c.first.sameObject(step, fresh) {
 		return recogtarget.Position{Reason: "identity"}, 0
+	}
+	// The selected portrait and the actual button have separate drift limits.
+	if (step == "Hire" || step == "Fallback") && len(fresh.Choices) == 1 {
+		portraits := []box{c.Choices[0], fresh.Choices[0]}
+		if c.first != nil {
+			portraits = []box{c.first.Choices[0], c.Choices[0], fresh.Choices[0]}
+		}
+		if r := recogtarget.CheckPosition(recogtarget.RiskSelection, portraits...); r.Reason != "" {
+			return r, 0
+		}
 	}
 	a, b := c.targetBoxes(), fresh.targetBoxes()
 	risk := positionRisk(step)

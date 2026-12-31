@@ -149,6 +149,39 @@ func TestReadLootHandoff(t *testing.T) {
 	}
 }
 
+func TestStoryBattleResume(t *testing.T) {
+	cold := journal{Story: true}
+	cold.observeBattle(sample{20}, 100)
+	if cold.Story || cold.Battle != 100 || cold.Progress != 100 || !cold.HasMotion || cold.canTryAuto(111) || !cold.canTryAuto(112) {
+		t.Fatal("story entry must start monitoring from the first battle frame")
+	}
+	s := journal{Battle: 100, Progress: 105, Story: true, Motion: sample{0}, HasMotion: true, ProgressHits: 1, Auto: true}
+	if s.battleExpired(200) || !s.battleExpired(1300) {
+		t.Fatal("story may suspend idle detection but not the overall deadline")
+	}
+	s.observeBattle(sample{20}, 200)
+	if s.Story || s.Battle != 100 || s.Progress != 200 || s.ProgressHits != 1 || !s.Auto || s.canTryAuto(212) || !s.battleExpired(290) {
+		t.Fatal("story must preserve battle history and restart only the idle timer")
+	}
+	s.observeBattle(sample{20}, 210)
+	if s.Progress != 200 || s.ProgressHits != 1 {
+		t.Fatal("unchanged post-story frame counted as progress")
+	}
+}
+
+func TestNextBattleAuto(t *testing.T) {
+	s := journal{Battle: 100, Auto: true, ProgressHits: 2}
+	s.endBattle()
+	if s.canTryAuto(150) {
+		t.Fatal("not in combat")
+	}
+	s.Story = true
+	s.observeBattle(sample{20}, 200)
+	if s.canTryAuto(211) || !s.canTryAuto(212) {
+		t.Fatal("new battle must use its own idle window and toggle budget")
+	}
+}
+
 func TestBattleDeadline(t *testing.T) {
 	const start = 10000
 	for _, tc := range []struct {
@@ -173,6 +206,21 @@ func TestBattleDeadline(t *testing.T) {
 		if s.canTryAuto(now) {
 			t.Fatal("repeat auto attempt")
 		}
+	}
+	var observed journal
+	observed.Battle = 1
+	observed.observeBattle(sample{0, 0}, 1)
+	observed.observeBattle(sample{8, 8}, 2)
+	if observed.Progress != 1 || !observed.canTryAuto(13) {
+		t.Fatal("initial view and exact threshold must not count")
+	}
+	observed.observeBattle(sample{8, 9}, 14)
+	if !observed.canTryAuto(26) {
+		t.Fatal("one advance cannot verify auto")
+	}
+	observed.observeBattle(sample{0, 0}, 27)
+	if observed.canTryAuto(39) || !observed.battleExpired(117) {
+		t.Fatal("verified auto still needs a stall deadline")
 	}
 	var inactive journal
 	if inactive.battleExpired(start) || inactive.canTryAuto(start) {

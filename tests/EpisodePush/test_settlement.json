@@ -7,6 +7,19 @@
     },
     "cases": [
         {
+            "image": "MvpBuffEffects.png",
+            "hits": [
+                "InBuffEffects",
+                "__ScenePrivateBuffEffectsCloseSource",
+                "SceneCloseBuffEffects",
+                "InBattleLoot",
+                "__EpisodeMvpPending",
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded"
+            ]
+        },
+        {
             "image": "CatalystUnlock.png",
             "hits": [
                 "InFeatureUnlockNotice",
@@ -83,6 +96,8 @@
                     ]
                 },
                 "InBattleMvpBackdrop",
+                "InBattleLoot",
+                "__EpisodeMvpPending",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
@@ -101,6 +116,8 @@
             "image": "Mvp.png",
             "hits": [
                 "InBattleMvpBackdrop",
+                "InBattleLoot",
+                "__EpisodeMvpPending",
                 "__EpisodeConfirmMvpSource",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
@@ -147,6 +164,8 @@
                     ]
                 },
                 "InBattleMvpBackdrop",
+                "InBattleLoot",
+                "__EpisodeMvpPending",
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded"

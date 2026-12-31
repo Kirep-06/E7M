@@ -97,6 +97,12 @@ func (*recognition) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cus
 		return nil, false
 	}
 	s := before
+	if a.CustomRecognitionName == "ForgeSold" {
+		full, err := ctx.RunRecognition("ForgeFull", a.Img)
+		if err != nil || full == nil || full.Hit {
+			return nil, false
+		}
+	}
 	if a.CustomRecognitionName == "ForgeAdvanced" && !s.resumeUpgrade(ctx.GetHitCount) {
 		return nil, false
 	}

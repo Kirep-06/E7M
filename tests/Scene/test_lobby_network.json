@@ -10,8 +10,6 @@
             "image": "Home.png",
             "hits": [
                 "InHome",
-                "InSceneClear",
-                "InBusinessInputClear",
                 {
                     "node": "__ScenePrivateOpenEpisodeSource",
                     "box": [
@@ -74,7 +72,8 @@
                 "InNetworkPrompt",
                 "__ScenePrivateNetworkVisible",
                 "InStartupOverlay",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "InBusinessInputBlocked"
             ]
         },
         {
@@ -83,7 +82,8 @@
                 "InNetworkPrompt",
                 "__ScenePrivateNetworkVisible",
                 "InStartupOverlay",
-                "InSceneOverlay"
+                "InSceneOverlay",
+                "InBusinessInputBlocked"
             ]
         }
     ]

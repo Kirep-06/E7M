@@ -1,0 +1,83 @@
+{
+    "configs": {
+        "name": "国服秘密商店货架与刷新确认",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "ShopLobby.png",
+            "hits": []
+        },
+        {
+            "image": "ShopTop.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopTop"
+            ]
+        },
+        {
+            "image": "ShopBottom.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible",
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        512,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": [
+                {
+                    "node": "__SecretShopRefreshDialog",
+                    "box": [
+                        725,
+                        445,
+                        45,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopFresh.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf"
+            ]
+        },
+        {
+            "image": "ShopEnd.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible",
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        513,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopReturn.png",
+            "hits": []
+        }
+    ]
+}

@@ -51,7 +51,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 	case "CompletedRank":
 		if s.Ranked && s.Battle > 0 && s.RankRole > 0 && s.RankRole <= len(roles) && !s.Continued && f.has("VictoryPage") && !f.has("LevelPopup") && f.has("BattleRankComplete"+roles[s.RankRole-1]) && f.light(box{490, 649, 55, 36}) >= 50 {
 			s.Continued = true
-			s.Battle = 0
+			s.endBattle()
 			return tap(f.find("Continue"))
 		}
 	case "CloseRank":
@@ -189,7 +189,7 @@ func (f *frame) reward(k string, c settings, s *journal) evidence {
 		if k == "ContinueBattle" && f.has("Claimed") {
 			s.Pending = hero != (box{})
 			s.Continued = true
-			s.Battle = 0
+			s.endBattle()
 			p := tap(f.find("Continue"))
 			if s.Pending {
 				// An extra recruit changes the intent of Continue to a discard.

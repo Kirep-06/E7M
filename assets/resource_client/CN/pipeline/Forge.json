@@ -1,0 +1,32 @@
+{
+    "__ScenePrivateForgeTitle": {
+        "template": "Forge/Title.png"
+    },
+    "InForgeLevel": {
+        "template": "Forge/Level.png"
+    },
+    "ForgeAuto": {
+        "template": "Forge/Auto.png"
+    },
+    "ForgeFull": {
+        "template": "Forge/Full.png"
+    },
+    "ForgeStorageTitle": {
+        "template": "Forge/Storage.png"
+    },
+    "ForgeSellButton": {
+        "template": "Forge/Sell.png"
+    },
+    "ForgeSkillTitle": {
+        "template": "Forge/Skills.png"
+    },
+    "ForgeChallengeButton": {
+        "template": "Forge/Challenge.png"
+    },
+    "ForgeConditions": {
+        "template": "Forge/Conditions.png"
+    },
+    "ForgeExtraReward": {
+        "template": "Forge/ExtraReward.png"
+    }
+}

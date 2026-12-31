@@ -6,17 +6,6 @@ import (
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
-// Verify 在原识别轮内以当前图和一次新截图复核同一操作。
-// read 须只读，逐帧确认页面、意图、可用性、无遮挡和业务条件，返回样本及真实目标框。
-// same 核对业务身份和状态。复核通过后，调用方才可用末样检查版本并提交一次。
-func Verify[T any](ctx *maa.Context, arg *maa.CustomRecognitionArg, risk Risk,
-	read func(image.Image) (T, maa.Rect, bool), same func(T, T) bool,
-) (T, maa.Rect, bool) {
-	return VerifySeries(ctx, arg, risk, read, same, func() image.Image {
-		return FreshImage(ctx.GetTasker())
-	})
-}
-
 // FreshImage 仅返回本次成功复拍的图。失败或停止时禁止回退到控制器旧缓存。
 func FreshImage(task *maa.Tasker) image.Image {
 	if task == nil || task.Stopping() {

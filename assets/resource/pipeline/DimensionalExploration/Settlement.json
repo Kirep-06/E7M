@@ -20,6 +20,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreScore"
@@ -44,12 +45,18 @@
             "input_identity": true,
             "total_ms": 30000
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled",
+            "ExploreSettledFinish": "__ExploreFinish",
+            "ExploreSettledAgain": "__ExploreAgain"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreFinish",

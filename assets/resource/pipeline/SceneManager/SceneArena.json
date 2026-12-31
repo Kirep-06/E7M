@@ -14,12 +14,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateArenaOpen": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaOpenSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaOpenSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -49,18 +45,15 @@
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArena",
+            "__ScenePrivateDateToArenaRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateEnterNormal"
         ]
     },
     "__ScenePrivateArenaReturnToList": {
         "desc": "仅从战前编队点击返回。列表也有同位置的箭头，只在仍为原编队时补点",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaReturnToListSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaReturnToListSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -80,20 +73,8 @@
     },
     "__ScenePrivateArenaViaHome": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ScenePrivateArenaViaHomeSource"
-                }
-            }
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateArenaViaHomeSource"],
+        "inverse": true,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -102,12 +83,8 @@
         ]
     },
     "__ScenePrivateEnterNormal": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateEnterNormalSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateEnterNormalSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -139,6 +116,7 @@
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArena",
+            "__ScenePrivateDateToArenaRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateArenaRankClose",
             "[JumpBack]__ScenePrivateArenaHallClose",
@@ -149,12 +127,13 @@
     "__ScenePrivateArenaListWait": {
         "pre_delay": 0,
         "post_delay": 0,
-        "rate_limit": 500,
+        "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArena",
+            "__ScenePrivateDateToArenaRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateArenaRankClose",
             "[JumpBack]__ScenePrivateArenaHallClose",
@@ -163,12 +142,8 @@
         ]
     },
     "__ScenePrivateArenaRankClose": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaRankCloseSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaRankCloseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -185,12 +160,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateArenaSelectNpc": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaSelectNpcSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaSelectNpcSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -219,17 +190,14 @@
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArenaNpc",
+            "__ScenePrivateDateToArenaNpcRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "InArenaNpc"
         ]
     },
     "__ScenePrivateArenaSelectPvp": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaSelectPvpSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaSelectPvpSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -258,16 +226,14 @@
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArenaPvp",
+            "__ScenePrivateDateToArenaPvpRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "InArenaPvp"
         ]
     },
     "__ScenePrivateDateToArena": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -284,10 +250,7 @@
     },
     "__ScenePrivateDateToArenaNpc": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -304,10 +267,7 @@
     },
     "__ScenePrivateDateToArenaPvp": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -325,20 +285,13 @@
     "__ScenePrivateArenaOpenSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1100,
                     345,
                     170,
                     88
-                ],
-                "template": "Arena/Lobby.png",
-                "green_mask": true,
-                "threshold": 0.9
-            },
-            "InHome",
-            "InSceneClear"
+                ], "template": "Arena/Lobby.png", "green_mask": true, "threshold": 0.9},
+            "InHome"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -348,8 +301,7 @@
         "recognition": "And",
         "all_of": [
             "InArenaTeamBack",
-            "InArenaTeamReady",
-            "InBusinessClearAfterNetworkAndDate"
+            "InArenaTeamReady"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -379,26 +331,13 @@
     "__ScenePrivateArenaRankCloseSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     523,
                     100,
                     232,
                     86
-                ],
-                "template": "Arena/Rank.png",
-                "threshold": 0.88
-            },
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InArenaDisconnected"
-                }
-            }
+                ], "template": "Arena/Rank.png", "threshold": 0.88},
+            "InDialogCloseReady"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -462,26 +401,10 @@
     "__ScenePrivateArenaWeeklySelectSource": {
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateArenaWeeklyTitle",
             "SceneArenaWeeklyIcon",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InArenaDisconnected"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "SceneArenaWeeklyFrame"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ArenaWeeklyChoice"}
         ],
-        "box_index": 1,
+        "box_index": 0,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -491,15 +414,6 @@
         "all_of": [
             "__ScenePrivateArenaWeeklyClaimLit",
             "SceneArenaWeeklyIcon",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InArenaDisconnected"
-                }
-            },
             "SceneArenaWeeklyFrame"
         ],
         "pre_delay": 0,
@@ -507,12 +421,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateArenaWeeklySelect": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaWeeklySelectSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaWeeklySelectSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -540,6 +450,7 @@
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArena",
+            "__ScenePrivateDateToArenaRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateArenaRankClose",
             "[JumpBack]__ScenePrivateArenaHallClose",
@@ -548,12 +459,8 @@
         ]
     },
     "__ScenePrivateArenaWeeklyClaim": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaWeeklyClaimSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaWeeklyClaimSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -583,6 +490,7 @@
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArena",
+            "__ScenePrivateDateToArenaRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateArenaRankClose",
             "[JumpBack]__ScenePrivateArenaHallClose",
@@ -591,12 +499,8 @@
         ]
     },
     "__ScenePrivateArenaHallClose": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateArenaHallCloseSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateArenaHallCloseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -616,26 +520,13 @@
         "desc": "仅匹配赛季名誉殿堂固定标题，关闭位置由公共弹窗文字定位。",
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     546,
                     109,
                     290,
                     84
-                ],
-                "template": "Arena/SeasonHall.png",
-                "threshold": 0.88
-            },
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InArenaDisconnected"
-                }
-            }
+                ], "template": "Arena/SeasonHall.png", "threshold": 0.88},
+            "InDialogCloseReady"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -682,5 +573,47 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ScenePrivateDateToArenaRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArena"
+        ]
+    },
+    "__ScenePrivateDateToArenaNpcRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArenaNpc"
+        ]
+    },
+    "__ScenePrivateDateToArenaPvpRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterArenaPvp"
+        ]
     }
 }

@@ -1,8 +1,7 @@
 {
     "SceneEnterArena": {
         "desc": "从大厅进入普通竞技场，保留游戏记住的页签",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyRound",
+        "recognition": "DirectHit",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -72,6 +71,7 @@
         "rate_limit": 1000,
         "next": [
             "SceneLoginRequired",
+            "[JumpBack]__ScenePrivateNetworkDiamondPending",
             "InArenaDisconnected",
             "__ScenePrivateRetry",
             "__ScenePrivateNetworkClearReached",
@@ -81,14 +81,7 @@
     "SceneArenaWeekly": {
         "enabled": false,
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateArenaWeeklyTitle"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateArenaWeeklyTitle"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -97,6 +90,7 @@
             "InArenaDisconnected",
             "[JumpBack]SceneArenaWaitNetworkExit",
             "__ScenePrivateDateToArena",
+            "__ScenePrivateDateToArenaRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateArenaWeeklyClaim",
             "__ScenePrivateArenaWeeklySelect",

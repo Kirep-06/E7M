@@ -1,11 +1,7 @@
 {
     "SceneCloseGuildSupportReceipt": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseGuildSupportReceiptSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseGuildSupportReceiptSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -20,12 +16,8 @@
         "rate_limit": 0
     },
     "SceneCloseGuildSignInReceipt": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseGuildSignInReceiptSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseGuildSignInReceiptSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -40,7 +32,7 @@
         "rate_limit": 0
     },
     "SceneEnterGuild": {
-        "desc": "仅从大厅、快捷菜单或骑士团开始。只关闭已到账的支援与签到回执，仍须确认骑士团就绪。",
+        "desc": "仅从大厅、快捷菜单或骑士团开始。支援和签到分别核对回执，点击骑士团入口后也处理其他「点击关闭」弹窗，仍须确认骑士团就绪。",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -50,6 +42,7 @@
             "[JumpBack]SceneCloseGuildSignInReceipt",
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToGuildRelogin",
             "__ScenePrivateGuildReached",
             "__ScenePrivateOpenGuild",
             "__ScenePrivateGuildMenu"
@@ -66,6 +59,7 @@
             "[JumpBack]SceneCloseGuildSignInReceipt",
             "__ScenePrivateGuildBlocked",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToWorldBossRelogin",
             "__ScenePrivateWorldBossReached",
             "__ScenePrivateOpenWorldBoss",
             "__ScenePrivateToGuild",
@@ -76,21 +70,13 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateGuildSupportTitle",
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     480,
                     225,
                     320,
                     46
-                ],
-                "expected": [
-                    "^已领取骑士团同伴支援的资源[。.]?$"
-                ],
-                "only_rec": true
-            },
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+                ], "expected": ["^已领取骑士团同伴支援的资源[。.]?$"], "only_rec": true},
+            "InDialogCloseReady"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -101,21 +87,13 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateGuildSignInTitle",
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     480,
                     225,
                     320,
                     46
-                ],
-                "expected": [
-                    "^已获得昨天的签到达成度奖励[。.]?$"
-                ],
-                "only_rec": true
-            },
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+                ], "expected": ["^已获得昨天的签到达成度奖励[。.]?$"], "only_rec": true},
+            "InDialogCloseReady"
         ],
         "box_index": 2,
         "pre_delay": 0,

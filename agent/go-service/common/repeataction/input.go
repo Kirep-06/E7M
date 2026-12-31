@@ -5,8 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"e7m/agent/go-service/pkg/recogtarget"
-
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
@@ -27,7 +25,9 @@ type inputUsage struct {
 	SignIns     []pageBody       `json:"SignIns,omitempty"`
 	Layer       string           `json:"Layer,omitempty"`
 	Pending     *pendingRetry    `json:"Pending,omitempty"`
+	LoginEpoch  uint64           `json:"LoginEpoch,omitempty"`
 	ResumeHits  uint64           `json:"ResumeHits,omitempty"`
+	ChangedNPC  string           `json:"ChangedNPC,omitempty"`
 	Progress    []uint64
 	Sent        map[string]int
 	NoticeUntil map[string]int64 `json:"NoticeUntil,omitempty"`
@@ -49,6 +49,19 @@ func (p inputPolicy) usage(ctx inputContext, name string, limit int, first bool)
 	count, err := ctx.GetHitCount(name)
 	if err != nil || count == 0 {
 		return nil
+	}
+	// 同一目标的正常选路和重登选路共用输入记录。
+	if name == "__ExploreMap" || name == "__ExploreResumeMap" {
+		alias := "__ExploreResumeMap"
+		if name == alias {
+			alias = "__ExploreMap"
+		}
+		hits, err := ctx.GetHitCount(alias)
+		if err != nil {
+			return nil
+		}
+		count += hits
+		name = "__ExploreMap"
 	}
 	if name == anyExit || exitLayer(name) != "" {
 		for _, alias := range []string{anyExit, "__ScenePrivateForestExit", "__ScenePrivateMailboxExit", "__ScenePrivateArenaReturnToList"} {
@@ -101,6 +114,7 @@ func (p inputPolicy) usage(ctx inputContext, name string, limit int, first bool)
 			u.Layer = ""
 			u.Body = nil
 			u.Pending = nil
+			u.ChangedNPC = ""
 			u.Progress[i] = hits
 		}
 	}
@@ -170,8 +184,8 @@ func (*SceneInput) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		return false
 	}
 	task := ctx.GetTasker()
-	d, err := recogtarget.Unwrap(ctx, arg.RecognitionDetail)
-	if err != nil || task == nil || task.Stopping() || d == nil || !d.Hit || d.Name != arg.CurrentTaskName {
+	d := arg.RecognitionDetail
+	if task == nil || task.Stopping() || d == nil || !d.Hit || d.Name != arg.CurrentTaskName {
 		return false
 	}
 	box := arg.Box
@@ -182,18 +196,25 @@ func (*SceneInput) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	var body pageBody
 	switch p.Mode {
 	case "back":
-		if d.Name != anyExit || d.Box != box || arg.RecognitionDetail.Results == nil || arg.RecognitionDetail.Results.Best == nil {
+		if d.Name != anyExit || d.Box != box {
 			return false
 		}
-		v, ok := arg.RecognitionDetail.Results.Best.AsCustom()
-		var meta struct {
-			Layer string
-			Body  pageBody
-		}
-		if !ok || v == nil || json.Unmarshal([]byte(v.Detail), &meta) != nil {
+		img, err := task.GetController().CacheImage()
+		if err != nil || img == nil {
 			return false
 		}
-		layer, body = meta.Layer, meta.Body
+		source := child(d, "__ScenePrivateAnyExitSource")
+		if source == nil || len(source.CombinedResult) != 2 || source.CombinedResult[1] == nil {
+			return false
+		}
+		// 页标与返回箭头在同一帧识别。只有箭头时沿用画面比较。
+		page := child(source.CombinedResult[1], "__ScenePrivateExitPage")
+		if page != nil && page.Hit && len(page.CombinedResult) > 0 {
+			if last := page.CombinedResult[len(page.CombinedResult)-1]; last != nil && last.Box == page.Box {
+				layer = last.Name
+			}
+		}
+		body = sampleBody(img)
 	case "notice":
 		if d.Results == nil || d.Results.Best == nil || d.Box != arg.Box {
 			return false

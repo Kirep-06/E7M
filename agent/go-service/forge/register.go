@@ -7,6 +7,8 @@ import (
 
 // Register 注册铁匠铺跨帧识别和画面缓存重置，页面操作与跳转由 Pipeline 执行。
 func Register() {
+	maaregister.OnFrame("ForgeHomeVisible", func(hit func(string) bool) bool { return !hit("__ForgeRetryOverlay") })
+	maaregister.OnFrame("ForgeMissingRequirements", func(hit func(string) bool) bool { return hit("ForgeIncomplete") && !hit("ForgeRequirements") })
 	userlog.RegisterEntry("ArtenaForgeStart", func() userlog.Reporter { return &timeReport{} }, nil)
 	maaregister.Action("ForgeResetView", &resetView{})
 	maaregister.Recognition("ForgeAdvanced", &recognition{})

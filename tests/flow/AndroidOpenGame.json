@@ -57,7 +57,9 @@
                 47,
                 26
             ],
-            "actions": ["__ScenePrivateLoginSignInConfirm"]
+            "actions": [
+                "__ScenePrivateLoginSignInConfirm"
+            ]
         },
         "novice": {
             "image": "Scene/Novice.png",
@@ -67,7 +69,9 @@
                 47,
                 26
             ],
-            "actions": ["__ScenePrivateLoginSignInConfirm"]
+            "actions": [
+                "__ScenePrivateLoginSignInConfirm"
+            ]
         },
         "noviceRetry": {
             "retry": "novice"
@@ -75,7 +79,9 @@
         "titleSeen": {
             "image": "Scene/Title.png",
             "hold": 2,
-            "actions": ["OpenGameTitle"]
+            "actions": [
+                "OpenGameTitle"
+            ]
         },
         "publicNovice": {
             "image": "Scene/Novice.png",
@@ -85,14 +91,18 @@
                 47,
                 26
             ],
-            "actions": ["__ScenePrivateSignInConfirm"]
+            "actions": [
+                "__ScenePrivateSignInConfirm"
+            ]
         },
         "noviceStill": {
             "image": "Scene/Novice.png"
         },
         "noviceExhausted": {
             "image": "Scene/Novice.png",
-            "actions": ["__ScenePrivateLoginSignInConfirm"]
+            "actions": [
+                "__ScenePrivateLoginSignInConfirm"
+            ]
         },
         "stopSignIn": {
             "image": "Scene/Novice.png",
@@ -254,9 +264,117 @@
                 30
             ],
             "minDelay": 3
+        },
+        "cn-launch": {
+            "image": "Scene/launch.png",
+            "start_app": "com.zlongame.cn.epicseven/kr.supercreative.epic7.AppActivity",
+            "actions": [
+                "StartUpGame"
+            ]
+        },
+        "cn-intro": {
+            "image": "Scene/intro.png",
+            "hold": 2
+        },
+        "cn-account": {
+            "image": "Scene/account.png",
+            "hold": 2
+        },
+        "cn-welcome": {
+            "image": "Scene/welcome.png",
+            "hold": 2
+        },
+        "cn-version": {
+            "image": "Scene/version.png",
+            "hold": 2
+        },
+        "cn-dark": {
+            "image": "Scene/dark.png",
+            "hold": 2
+        },
+        "cn-title": {
+            "image": "Scene/title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ],
+            "actions": [
+                "OpenGameTitle",
+                "__ScenePrivateLoginContinue"
+            ]
+        },
+        "cn-fade": {
+            "image": "Scene/fade.png",
+            "hold": 2
+        },
+        "cn-early": {
+            "image": "Scene/early.png",
+            "hold": 2
+        },
+        "cn-home": {
+            "image": "Scene/home.png"
+        },
+        "cn-continue": {
+            "image": "Scene/title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ],
+            "actions": [
+                "__ScenePrivateLoginContinue"
+            ]
+        },
+        "cn-still": {
+            "image": "Scene/title.png"
+        },
+        "partial": {
+            "image": "Scene/HomePartial.png",
+            "hold": 2
         }
     },
     "cases": [
+        {
+            "name": "start-ready-home",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "home"
+            ],
+            "expectedNodes": [
+                "OpenGameInGame",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-ready-title",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "early",
+                "partial",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-ready-return",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "shopExit",
+                "partial",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "OpenGameToHome"
+            ]
+        },
         {
             "name": "start-date-change-home",
             "entry": "OpenGameToHome",
@@ -609,6 +727,74 @@
                 "patchAgain",
                 "home"
             ]
+        },
+        {
+            "name": "start-cn-launch",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cn-launch",
+                "cn-intro",
+                "cn-account",
+                "cn-welcome",
+                "cn-version",
+                "cn-dark",
+                "cn-title",
+                "cn-fade",
+                "cn-early",
+                "cn-home"
+            ],
+            "homeVisits": 2,
+            "expectedNodes": [
+                "StartUpGame",
+                "StartUpGameWait",
+                "OpenGameTitle",
+                "__ScenePrivateLoginContinue",
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-cn-title",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cn-title",
+                "cn-fade",
+                "cn-early",
+                "cn-home"
+            ],
+            "homeVisits": 2,
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-cn-home",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cn-home"
+            ],
+            "homeVisits": 1,
+            "expectedNodes": [
+                "OpenGameInGame",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-cn-limit",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cn-title",
+                "cn-continue",
+                "cn-continue",
+                "cn-still"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateLoginContinueExhausted"
         }
     ]
 }

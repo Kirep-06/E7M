@@ -3,19 +3,13 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateBackButton",
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     57,
                     10,
                     106,
                     47
-                ],
-                "template": "Arena/Hub.png",
-                "threshold": 0.88
-            },
-            "__ScenePrivateArenaNormal",
-            "InSceneClear"
+                ], "template": "Arena/Hub.png", "threshold": 0.88},
+            "__ScenePrivateArenaNormal"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -25,18 +19,12 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateBackButton",
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     1045,
                     577,
                     156,
                     65
-                ],
-                "template": "Arena/Tabs.png",
-                "threshold": 0.88
-            },
-            "InSceneClear"
+                ], "template": "Arena/Tabs.png", "threshold": 0.88}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -135,10 +123,7 @@
     },
     "InArenaTeamBack": {
         "recognition": "And",
-        "all_of": [
-            "__ScenePrivateBackButton",
-            "InSceneClear"
-        ],
+        "all_of": ["__ScenePrivateBackButton"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

@@ -134,6 +134,10 @@ func (r *candidateRound) contains(ctx *maa.Context, name string) bool {
 }
 
 func (*roundSink) OnNodePipelineNode(*maa.Context, maa.EventStatus, maa.NodePipelineNodeDetail) {}
+
+// E7MSkipEmptyNodeEvents 仅允许构建适配跳过下方三个空回调。增加处理逻辑时移除此声明。
+func (*roundSink) E7MSkipEmptyNodeEvents() {}
+
 func (*roundSink) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecognitionNodeDetail) {
 }
 func (*roundSink) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail)   {}

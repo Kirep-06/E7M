@@ -15,8 +15,16 @@
             ]
         },
         {
+            "image": "ShopRefreshOpening.png",
+            "hits": [
+                "__SecretShopRefreshQuestion",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
             "image": "ShopRefreshDialog.png",
             "hits": [
+                "__SecretShopRefreshQuestion",
                 {
                     "node": "__SecretShopRefreshDialog",
                     "box": [

@@ -1,6 +1,10 @@
 package exploration
 
-import "time"
+import (
+	"time"
+
+	"e7m/agent/go-service/pkg/battleauto"
+)
 
 func (s *journal) closeRound(bosses int) bool {
 	if s.Settled || bosses < 0 || bosses > 3 {
@@ -54,7 +58,7 @@ func (f *frame) settlement(k string, c settings, s *journal) evidence {
 		}
 		return evidence{Box: f.find("SummaryClose"), Value: count, Picture: f.sample(box{180, 555, 915, 96})}
 	default:
-		if !f.has("Home") || !f.active() || f.has("Modal") || !f.has("InBusinessInputClear") {
+		if !f.has("Home") || !f.active() || f.has("Modal") || !f.inputClear() {
 			break
 		}
 		if k == "Start" {
@@ -85,12 +89,71 @@ func (f *frame) settlement(k string, c settings, s *journal) evidence {
 	return evidence{}
 }
 
+// Keep the two RGB strips out of the serialized journal and recognition logs.
+// Only a committed Fighting observation replaces the immutable reference.
+func (t *target) loadMotion(id int64, s *journal) {
+	if !s.HasMotion {
+		return
+	}
+	t.mu.Lock()
+	s.Motion = t.motion[id]
+	t.mu.Unlock()
+}
+
+// EAB node_observer.py progress_signature excludes skill and battlefield animations.
+func (f *frame) battleSignature() sample {
+	view := make(sample, 0, 3*(72*375+280*35))
+	for _, area := range []box{{0, 115, 72, 375}, {205, 628, 280, 35}} {
+		for y := area[1]; y < area[1]+area[3]; y++ {
+			for x := area[0]; x < area[0]+area[2]; x++ {
+				r, g, b := f.rgb(x, y)
+				view = append(view, byte(r), byte(g), byte(b))
+			}
+		}
+	}
+	return view
+}
+
+func (s *journal) observeBattle(view sample, now int64) {
+	// EAB _battle: the first frame after a story is a new reference,
+	// not evidence of progress or permission to toggle auto again.
+	if s.Story {
+		if s.Battle == 0 {
+			s.Battle = now
+			s.ProgressHits = 0
+		}
+		s.Story = false
+		s.Motion = nil
+	}
+	if len(s.Motion) == len(view) {
+		total := 0
+		for i, v := range view {
+			total += abs(int(v) - int(s.Motion[i]))
+		}
+		if total <= 8*len(view) {
+			return
+		}
+		s.ProgressHits++
+	}
+	s.HasMotion = true
+	s.Progress = now
+	s.Motion = view
+}
+
+// Only a confirmed reward or return to the event ends a battle. Story and
+// network interruptions keep both the attempted toggle and the progress count.
+func (s *journal) endBattle() {
+	s.Battle = 0
+	s.Auto = false
+	s.ProgressHits = 0
+}
+
 func (s *journal) battleExpired(now int64) bool {
-	return s.Battle > 0 && (now-s.Battle >= 1200 || now-s.Progress >= 90)
+	return s.Battle > 0 && (now-s.Battle >= 1200 || !s.Story && now-s.Progress >= 90)
 }
 
 func (s *journal) canTryAuto(now int64) bool {
-	return s.Battle > 0 && !s.Auto && now-s.Progress >= 12 && !s.battleExpired(now)
+	return s.Battle > 0 && !s.Story && !s.Auto && s.ProgressHits < 2 && now-s.Progress >= 12 && !s.battleExpired(now)
 }
 
 func (f *frame) combat(k string, s *journal) evidence {
@@ -101,9 +164,11 @@ func (f *frame) combat(k string, s *journal) evidence {
 			break
 		}
 		s.Battle = now
+		s.Story = false
 		s.Progress = now
 		s.Motion = nil
-		s.Auto = false
+		s.HasMotion = false
+		s.ProgressHits = 0
 		s.Claimed = false
 		s.Ranked = false
 		s.Continued = false
@@ -127,19 +192,28 @@ func (f *frame) combat(k string, s *journal) evidence {
 			return mark()
 		}
 	case "Fighting", "Auto":
-		if s.Battle == 0 || !f.has("BattleUi") || f.has("BattleOverlay") {
+		if (s.Battle == 0 && !s.Story) || !f.has("BattleUi") || f.has("BattleOverlay") {
 			break
 		}
-		view := f.sample(box{90, 100, 1100, 450})
-		if diff(view, s.Motion) >= 8 {
-			s.Progress = now
-			s.Motion = view
+		s.observeBattle(f.battleSignature(), now)
+		// The skill bar can appear after the manual controls disappear.
+		if f.invalid {
+			break
 		}
+		on, valid := battleauto.Check(f.ctx, f.img, "")
 		if k == "Fighting" {
 			return mark()
 		}
+		if !valid {
+			f.invalid = true
+			break
+		}
+		if on {
+			break
+		}
 		if s.canTryAuto(now) && f.has("AutoOff") && !f.has("AutoControls") {
 			s.Auto = true
+			s.Progress = now
 			return tap(f.find("AutoOff"))
 		}
 	}

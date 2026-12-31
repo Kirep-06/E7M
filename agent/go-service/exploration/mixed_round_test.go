@@ -49,15 +49,15 @@ func TestMixedRounds(t *testing.T) {
 
 func TestFrameClearScope(t *testing.T) {
 	f := frame{clearChecked: true, clear: true}
-	if !f.has("InBusinessInputClear") {
+	if !f.inputClear() {
 		t.Fatal("lost same-frame evidence")
 	}
 	f.invalid = true
-	if f.has("InBusinessInputClear") {
+	if f.inputClear() {
 		t.Fatal("invalid frame reused")
 	}
 	blocked := frame{clearChecked: true}
-	if blocked.has("InBusinessInputClear") {
+	if blocked.inputClear() {
 		t.Fatal("another frame inherited clearance")
 	}
 }

@@ -11,14 +11,25 @@ import (
 
 // Register registers the list comparison recognizers.
 func Register() {
+	maaregister.OnFrame("ArenaFriendCurrency", func(hit func(string) bool) bool { return hit("__ArenaFriendSelected") && !hit("__ArenaSkySelected") })
+	maaregister.OnFrame("ArenaSkyCurrency", func(hit func(string) bool) bool { return hit("__ArenaSkyOffer") && !hit("__ArenaFriendSelected") })
+	maaregister.OnFrame("ArenaIdleList", func(hit func(string) bool) bool { return !hit("__ArenaSelectionVisible") })
+	maaregister.OnFrame("ArenaFirstOnly", func(hit func(string) bool) bool { return hit("__ArenaCanFirst") && !hit("__ArenaOtherFirst") })
+	maaregister.OnFrame("ArenaSecondOnly", func(hit func(string) bool) bool { return hit("__ArenaCanSecond") && !hit("__ArenaOtherSecond") })
+	maaregister.OnFrame("ArenaThirdOnly", func(hit func(string) bool) bool { return hit("__ArenaCanThird") && !hit("__ArenaOtherThird") })
+	maaregister.OnFrame("ArenaWeeklyChoice", func(hit func(string) bool) bool {
+		return hit("__ScenePrivateArenaWeeklyTitle") && !hit("SceneArenaWeeklyFrame")
+	})
 	for _, task := range []string{"ArenaNpc", "ArenaPvp"} {
 		userlog.RegisterEntry(task+"Start", func() userlog.Reporter { return &battleReport{task: task} }, nil)
 	}
 	o := &opponents{}
+	maaregister.Recognition("ArenaAutoSwitch", &autoSwitch{})
 	maaregister.Recognition("ArenaStableNpcList", &stableNPCList{})
 	maaregister.Recognition("ArenaNpcTarget", &listTarget{})
 	maaregister.Recognition("ArenaRefreshTarget", &listTarget{})
 	maaregister.Recognition("ArenaSameOpponents", o)
+	maaregister.Recognition("ArenaRosterUnconfirmed", o)
 	maaregister.Recognition("ArenaNewOpponents", o)
 	if maa.AgentServerAddTaskerSink(o) == 0 {
 		log.Error().Msg("竞技场无法监听任务结束，停止注册选人识别")
@@ -29,4 +40,5 @@ func Register() {
 		return
 	}
 	maaregister.Recognition("ArenaSelectionAllowed", o)
+	maaregister.Recognition("ArenaSelectionRejected", o)
 }

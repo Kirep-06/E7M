@@ -11,6 +11,28 @@ import (
 
 // Register registers the EP detectors.
 func Register() {
+	maaregister.OnFrame("EpisodeVideoInput", func(hit func(string) bool) bool { return !hit("__EpisodeVideoBlocked") })
+	maaregister.OnFrame("EpisodeStoryInput", func(hit func(string) bool) bool {
+		return hit("EpisodeStoryPrompt") && !hit("EpisodeSettlementVisible") && !hit("__EpisodeBattleOrResult")
+	})
+	maaregister.OnFrame("EpisodeSkipInput", func(hit func(string) bool) bool { return !hit("EpisodeSkipBlocked") })
+	maaregister.OnFrame("EpisodeGoldResult", func(hit func(string) bool) bool { return !hit("EpisodeAnyMission") && !hit("EpisodeSettlementVisible") })
+	maaregister.OnFrame("EpisodeMissionList", func(hit func(string) bool) bool {
+		return !hit("EpisodeAlbum") && !hit("EpisodeSettlementVisible") && !hit("InSkippableTutorial")
+	})
+	maaregister.OnFrame("EpisodeSupportReady", func(hit func(string) bool) bool { return hit("EpisodeSupportTitle") && !hit("EpisodeSupportLoading") })
+	maaregister.OnFrame("EpisodeTeamReady", func(hit func(string) bool) bool {
+		return !hit("EpisodeEnergyTitle") && !hit("EpisodePowerWarning") && !hit("InBattleTeamWarning")
+	})
+	maaregister.OnFrame("EpisodeStageComplete", func(hit func(string) bool) bool { return hit("EpisodeClearedMark") && !hit("EpisodeStageLock") })
+	maaregister.OnFrame("EpisodeStageLocked", func(hit func(string) bool) bool { return !hit("EpisodeStageCheck") && !hit("EpisodeClearedMark") })
+	maaregister.OnFrame("EpisodeStagePlayable", func(hit func(string) bool) bool {
+		return !hit("EpisodeStageCheck") && !hit("EpisodeClearedMark") && !hit("EpisodeStageLock")
+	})
+	maaregister.OnFrame("EpisodeVictoryInput", func(hit func(string) bool) bool { return hit("EpisodeClear") && !hit("EpisodeSettlementVisible") })
+	maaregister.OnFrame("EpisodeMvpInput", func(hit func(string) bool) bool {
+		return hit("EpisodeMvpLit") && !hit("EpisodeSupporterTitle") && !hit("InBattleFriendshipTitle")
+	})
 	userlog.RegisterEntry("EpisodePushStart", func() userlog.Reporter { return &stageReport{} }, nil)
 	maaregister.Action("EpisodeResetView", &resetView{})
 	maaregister.Recognition("EpisodeStarterSkill", &starterSkill{})
@@ -23,6 +45,8 @@ func Register() {
 		log.Error().Str("component", "EpisodeStoryMotion").Msg("failed to register story observation sinks")
 	} else if err := maa.AgentServerRegisterCustomRecognition("EpisodeStoryMotion", motion); err != nil {
 		log.Error().Err(err).Str("component", "EpisodeStoryMotion").Msg("failed to register story motion recognition")
+	} else {
+		maaregister.Recognition("EpisodeVideoMotion", motion)
 	}
 	maaregister.Recognition("EpisodeSeekUp", &tracker{})
 	maaregister.Recognition("EpisodeSeekDown", &tracker{})

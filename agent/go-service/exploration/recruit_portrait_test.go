@@ -36,6 +36,45 @@ func TestRecruitCopies(t *testing.T) {
 	}
 }
 
+func TestSelectedPortrait(t *testing.T) {
+	if portraitROI(box{499, 84, 135, 47}) != (box{487, 72, 159, 71}) ||
+		portraitROI(box{0, 0, 100, 46}) != (box{0, 0, 112, 58}) ||
+		portraitROI(box{1180, 674, 100, 46}) != (box{1168, 662, 112, 58}) {
+		t.Fatal("selected portrait search bounds")
+	}
+	f := frame{img: loadRecruitImage(t, "../../../tests/E7MTestset/ADB/Default/DimensionalExploration/Clip48Hire.png")}
+	hit := box{534, 88, 100, 46}
+	for _, dx := range []int{-12, -4, -3, 0, 3, 4, 12} {
+		choice := hit
+		choice[0] += dx
+		if (f.selectedCopy([]box{hit}, choice) == hit) != (abs(dx) <= 3) {
+			t.Fatal("selected portrait displacement", dx)
+		}
+	}
+	if f.selectedCopy(nil, hit) != (box{}) || f.selectedCopy([]box{{534, 193, 100, 46}}, hit) != (box{}) {
+		t.Fatal("missing or different row authorized recruitment")
+	}
+}
+
+func TestRecruitPortraitSequence(t *testing.T) {
+	observe := func(x, button int) evidence {
+		return evidence{Box: box{button, 642, 110, 37}, Kind: "Ras", Role: 1, Choices: []box{{x, 84, 135, 47}}}
+	}
+	for _, step := range []string{"Hire", "Fallback"} {
+		first := observe(496, 1036)
+		c := candidate{first: &first, evidence: observe(499, 1038)}
+		if _, stable := c.compare(step, observe(496, 1036)); !stable {
+			t.Fatal(step, "boundary")
+		}
+		if _, stable := c.compare(step, observe(502, 1036)); stable {
+			t.Fatal(step, "portrait drift")
+		}
+		if _, stable := c.compare(step, observe(496, 1039)); stable {
+			t.Fatal(step, "button drift")
+		}
+	}
+}
+
 func TestRecruitSearch(t *testing.T) {
 	for n := 0; n <= 25; n++ {
 		s := journal{Swipes: n}
@@ -74,20 +113,22 @@ func TestRecruitSearch(t *testing.T) {
 	}
 }
 
-func TestRecruitColors(t *testing.T) {
-	load := func(path string) image.Image {
-		t.Helper()
-		file, err := os.Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer file.Close()
-		img, err := png.Decode(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return img
+func loadRecruitImage(t *testing.T, path string) image.Image {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer file.Close()
+	img, err := png.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img
+}
+
+func TestRecruitColors(t *testing.T) {
+	load := func(path string) image.Image { return loadRecruitImage(t, path) }
 	ref := func(id string) image.Image {
 		return load("../../../assets/resource/image/DimensionalExploration/Hero" + id + ".png")
 	}
@@ -115,6 +156,24 @@ func TestRecruitColors(t *testing.T) {
 			t.Fatal("variant", id)
 		}
 	}
+	// USB recording 2026-12-31 10:05, before the tap and at recognition timeout.
+	const dir = "../../../tests/E7MTestset/ADB/Default/DimensionalExploration/"
+	top, lower := box{499, 84, 135, 47}, box{499, 189, 135, 47}
+	before := frame{img: load(dir + "RasCopies.png")}
+	after := frame{img: load(dir + "RasSelected.png")}
+	both := []box{lower, top}
+	if before.selectedCopy(both, top) != (box{}) || after.selectedCopy(both, top) != top ||
+		after.selectedCopy(both, lower) != (box{}) || after.selectedCopy([]box{lower}, top) != (box{}) {
+		t.Fatal("only the selected Ras row may authorize hire")
+	}
+	for id := range elements {
+		portrait := ref(id)
+		w, h := portrait.Bounds().Dx(), portrait.Bounds().Dy()
+		// Align each real portrait at the same card's right edge.
+		if after.portraitColor(box{634 - w, 84, w, h}, portrait) != (id == "Ras") || after.invalid {
+			t.Fatal("wrong hero on highlighted Ras card", id)
+		}
+	}
 	// Account frames stay outside the repository.
 	if base := os.Getenv("E7M_D7_RECRUIT"); base != "" {
 		top, lower := box{499, 84, 135, 47}, box{499, 189, 135, 47}
@@ -123,12 +182,12 @@ func TestRecruitColors(t *testing.T) {
 		after := frame{img: load(filepath.Join(base, "alpha-837a136", "evidence", "042923-519284-9-__ExplorePickHero-1.png"))}
 		ras := ref("Ras")
 		for _, b := range both {
-			if !before.portraitColor(b, ras) || before.selectedCopy(both, b) {
+			if !before.portraitColor(b, ras) || before.selectedCopy(both, b) != (box{}) {
 				t.Fatal("initial copies", b)
 			}
 		}
-		if !after.portraitColor(top, ras) || !after.selectedCopy(both, top) ||
-			after.selectedCopy(both, lower) || after.selectedCopy([]box{lower}, top) {
+		if !after.portraitColor(top, ras) || after.selectedCopy(both, top) != top ||
+			after.selectedCopy(both, lower) != (box{}) || after.selectedCopy([]box{lower}, top) != (box{}) {
 			t.Fatal("only the clicked copy can authorize hire")
 		}
 	}

@@ -2,20 +2,13 @@
     "__ForestPenguinReady": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     968,
                     248,
                     143,
                     31
-                ],
-                "expected": [
-                    "领取奖励"
-                ]
-            },
-            "InForest",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "expected": ["领取奖励"]},
+            "InForest"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -24,20 +17,13 @@
     "__ForestFlowerReady": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     968,
                     364,
                     143,
                     31
-                ],
-                "expected": [
-                    "领取奖励"
-                ]
-            },
-            "InForest",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "expected": ["领取奖励"]},
+            "InForest"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -47,21 +33,14 @@
         "desc": "只看照料按钮左半部的绿色底，右侧次数文字在冷却时仍为绿色。",
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     1112,
                     534,
                     133,
                     45
-                ],
-                "expected": [
-                    "照料[（(]\\s*[012]\\s*/\\s*3[)）]"
-                ]
-            },
+                ], "expected": ["照料[（(]\\s*[012]\\s*/\\s*3[)）]"]},
             "__ForestCareGreen",
-            "InForest",
-            "InBusinessClearAfterNetworkAndDate"
+            "InForest"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -70,20 +49,13 @@
     "__ForestMolaReady": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     968,
                     480,
                     143,
                     31
-                ],
-                "expected": [
-                    "领取奖励"
-                ]
-            },
-            "InForest",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "expected": ["领取奖励"]},
+            "InForest"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -205,42 +177,21 @@
         "recognition": "And",
         "all_of": [
             "InForest",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestReceiptVisible"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForestCareGreen"
-                }
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "Custom", "custom_recognition": "ForestCareCooling"},
+            {"recognition": "ColorMatch", "roi": [
                     1082,
                     542,
                     31,
                     25
-                ],
-                "method": 40,
-                "lower": [
+                ], "method": 40, "lower": [
                     80,
                     0,
                     100
-                ],
-                "upper": [
+                ], "upper": [
                     125,
                     95,
                     190
-                ],
-                "count": 120
-            }
+                ], "count": 120}
         ],
         "pre_delay": 0,
         "post_delay": 0,

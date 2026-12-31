@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"e7m/agent/go-service/pkg/recogtarget"
 	"e7m/agent/go-service/taskersink/userlog"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -114,24 +113,19 @@ func visibleStageRail(img image.Image) bool {
 
 func (s *progress) verifyRow(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa.Rect, bool) {
 	var direction int
-	risk := recogtarget.RiskNormal
 	switch a.CurrentTaskName {
 	case "EpisodeUp":
 		direction = 1
 	case "EpisodeDown":
 		direction = -1
-	case "EpisodePrepare":
-		risk = recogtarget.RiskSelection
-	case "EpisodeReadStory":
-		risk = recogtarget.RiskIrreversible
+	case "EpisodePrepare", "EpisodeReadStory":
 	default:
 		return maa.Rect{}, false
 	}
 	if s.Kind != "" {
 		return maa.Rect{}, false
 	}
-	// Take the baseline before the final capture so reading counts cannot
-	// delay dispatch after verifying the button.
+	// Record the current receipts before dispatch.
 	var before receipts
 	snapshot := direction == 0
 	source := "__" + a.CurrentTaskName + "Source"
@@ -154,7 +148,7 @@ func (s *progress) verifyRow(ctx *maa.Context, a *maa.CustomRecognitionArg) (maa
 		}
 		return band, d.Box, true
 	}
-	last, box, ok := recogtarget.Verify(ctx, a, risk, read, func(x, y string) bool { return x == y })
+	last, box, ok := read(a.Img)
 	if !ok {
 		return maa.Rect{}, false
 	}

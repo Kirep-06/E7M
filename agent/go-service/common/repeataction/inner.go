@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 
-	"e7m/agent/go-service/pkg/recogtarget"
-
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
@@ -66,11 +64,7 @@ func InnerArg(ctx *maa.Context, arg *maa.CustomActionArg) (*maa.CustomActionArg,
 }
 
 func innerAction(ctx *maa.Context, arg *maa.CustomActionArg, action map[string]any, source string, id int64) (map[string]any, bool) {
-	b, err := recogtarget.Resolve(ctx, source)
-	if err != nil {
-		return nil, false
-	}
-	return bindInner(action, innerSample{arg.TaskID, id, arg.CurrentTaskName, b.Source})
+	return bindInner(action, innerSample{arg.TaskID, id, arg.CurrentTaskName, source})
 }
 
 // inputIdentity 只接受一个业务标识。组合识别不能从未命中的候选取值。

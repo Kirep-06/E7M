@@ -103,8 +103,7 @@
         "all_of": [
             "__SummonSelected",
             "__SummonSingle",
-            "InSummon",
-            "InBusinessClearAfterNetworkAndDate"
+            "InSummon"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -193,8 +192,7 @@
         "recognition": "And",
         "all_of": [
             "__SummonBack",
-            "__SummonHeroDetails",
-            "InBusinessInputClear"
+            "__SummonHeroDetails"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -204,8 +202,7 @@
         "recognition": "And",
         "all_of": [
             "__SummonBack",
-            "__SummonArtifactGrade",
-            "InBusinessInputClear"
+            "__SummonArtifactGrade"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -253,31 +250,11 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__SummonClear": {
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "__SummonDrawBlocked"
-        },
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__SummonVoiceGone": {
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "__SummonVoice"
-        },
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__SummonHeroReady": {
         "recognition": "And",
         "all_of": [
             "__SummonHero",
-            "__SummonVoiceGone"
+            {"recognition": "Custom", "custom_recognition": "SummonHeroResult"}
         ],
         "pre_delay": 0,
         "post_delay": 0,

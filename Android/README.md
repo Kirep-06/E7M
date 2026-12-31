@@ -43,6 +43,18 @@ uv run Android/MaaFwApp/scripts/setup_maa_framework.py --abi arm64-v8a --tag v6.
 
 适配后 Git 会报告 `Android/MaaFwApp` 有本地修改。不要向子模块提交这些改动，也不要在同一份源码上重复应用补丁。宿主或适配脚本更新时，先核对并保留自己的修改，再从干净检出重新准备。版本变化时按新版本更新 `build.versionName` 和 `build.versionCode`，版本规则见[发版流程](../docs/zh_cn/developers/release-process.md)。
 
+## Debug 虚拟屏录制
+
+在 Android Debug 包中使用后台虚拟屏，打开任务页的「快捷选项」，开启「开发录制」后启动任务。开关默认关闭，在本次应用进程内持续有效，关掉后从下一轮生效。每轮任务计划共用一段录像，正常完成或手动停止后异步收尾。主屏模式和正式包没有录制入口。
+
+文件保存在手机的 `Android/data/com.aliothmoon.maafw.e7m.debug/files/recordings/<开始时间毫秒>/`，与普通日志分开。画面可能包含账号信息，原件仅留本机。使用 USB 提取时一并保留同一轮 `files/log/` 下的运行日志。
+
+- `record.mp4` 录制 1280×720 虚拟屏，目标上限 30 FPS，AVC 硬编目标码率 12 Mbps，无音频。画面不变时不重复编码。等待 `record.partial.mp4` 改名后再取文件，进程被强杀时未封装的视频可能不可播放。
+- `frames/*.png` 从虚拟屏帧缓冲无损保存。任务开始、节点完成或失败、点击和滑动成功时择取，间隔至少 500 毫秒，写入繁忙时跳过。图片反映回调后采样的画面，可能与触发识别的那一帧不同。
+- `timeline.jsonl` 按 `elapsedUs` 排序。用 `atMillis` 对齐手机日志，用 `png.eventUs` 查触发事件的 `elapsedUs`。用 `frame.ptsUs` 关联 `sample.ptsUs`，`sample.videoUs` 从首个编码样本计时。定位节点时，用节点的 `elapsedUs` 减去首个样本的 `ptsUs`。首帧前的事件没有对应画面。
+
+空间不足约 512 MiB 或硬件编码不可用时停止录制，任务继续运行。时间轴的 `error`、`pngError`、`pngTimeout` 和 `end` 可用于检查异常、跳帧与丢弃事件。录像没有自动清理，采集结束后请关闭开关。
+
 ## 真机调试
 
 打开 USB 调试并在手机上授权。多台设备同时在线时，先从 `adb devices -l` 找到目标序列号，再设置 `ANDROID_SERIAL`，避免安装到其他设备。

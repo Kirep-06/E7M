@@ -1,5 +1,14 @@
 {
     "steps": {
+        "reloginTitle": {
+            "image": "Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
         "npcStuck": {
             "image": "../Arena/Npc.png",
             "click": [
@@ -216,7 +225,7 @@
         },
         "oldList": {
             "image": "MailboxList.png",
-            "stopAfter": 6
+            "stopAfter": 3
         },
         "lost": {
             "image": "Login.png"
@@ -266,6 +275,23 @@
         }
     },
     "cases": [
+        {
+            "name": "mailbox-relogin",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "offline",
+                "reloginTitle",
+                "lobby",
+                "settled",
+                "home"
+            ],
+            "expectedNodes": [
+                "__MailboxDateSubmittedRelogin",
+                "__MailboxSubmittedReloginResume"
+            ]
+        },
         {
             "name": "mailbox-reconnect-claim",
             "entry": "MailboxClaimAll",
@@ -479,7 +505,8 @@
                 "oldList"
             ],
             "expectedNodes": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExit",
+                "__ScenePrivateNetworkClearReached"
             ],
             "stopDuring": "__MailboxConfirm",
             "result": "stop"

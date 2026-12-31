@@ -1,7 +1,7 @@
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -76,6 +76,7 @@
+@@ -76,7 +76,11 @@
              android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
              android:exported="true"
              android:launchMode="singleTop"
@@ -9,6 +9,10 @@ diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
              android:supportsPictureInPicture="true"
              android:theme="@style/Theme.MaaFwApp.Starting"
              android:windowSoftInputMode="adjustResize">
++            <property
++                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
++                android:value="true" />
+             <intent-filter>
 diff --git a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
 --- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
 +++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
@@ -1023,7 +1027,46 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
  import com.aliothmoon.maafw.util.Misc
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.withContext
-@@ -176,6 +179,7 @@
+@@ -169,3 +172,38 @@
+ }
+
++@Composable
++private fun AssistantOrientation(fullscreen: Boolean) {
++    val activity = LocalContext.current.findActivity() ?: return
++    val landscape = !fullscreen && LocalConfiguration.current.orientation ==
++        android.content.res.Configuration.ORIENTATION_LANDSCAPE
++    // 正常切换不消耗纠偏机会。新 Activity 重新核对目标，系统忽略请求时不循环重试。
++    var pending by remember(activity, fullscreen) { mutableStateOf(false) }
++    var corrected by rememberSaveable(fullscreen) { mutableStateOf(false) }
++    LifecycleStartEffect(activity) {
++        onStopOrDispose {
++            pending = false
++            if (!activity.isChangingConfigurations) corrected = false
++        }
++    }
++    androidx.lifecycle.compose.LifecycleResumeEffect(activity, landscape) {
++        val target = if (fullscreen) {
++            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++        } else {
++            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++        }
++        if (activity.requestedOrientation != target) {
++            if (!pending) {
++                pending = true
++                activity.requestedOrientation = target
++            }
++        } else if (!landscape) {
++            pending = false
++        } else if (!pending && !corrected && !activity.isInMultiWindowMode) {
++            corrected = true
++            activity.requestedOrientation = target
++        }
++        onPauseOrDispose { }
++    }
++}
++
+ private enum class TopDestination(
+@@ -176,6 +214,7 @@
      Home(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home),
      Tasks(R.string.nav_tasks, Icons.Outlined.Checklist, Icons.Filled.Checklist),
      Schedule(R.string.nav_schedule, Icons.Outlined.Schedule, Icons.Filled.Schedule),
@@ -1031,7 +1074,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
      Settings(R.string.nav_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
  }
 
-@@ -270,6 +274,8 @@
+@@ -270,6 +309,8 @@
          // 预览面的所有权在这一层：全屏宿主必须在 Scaffold 之外才能盖住底部 tab 栏，
          // 而 movableContent 要求内嵌与全屏两处调用点同属一棵组合树
          var previewFullscreen by rememberSaveable { mutableStateOf(false) }
@@ -1040,7 +1083,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
          var previewSurfaceReady by remember { mutableStateOf(false) }
          // pipEligible 已排除全屏态，但 setPictureInPictureParams 要跨进程生效，
          // 点开全屏后立刻按 Home 仍可能带着全屏态进小窗，进去就退掉；同时切换 20 FPS 限频
-@@ -286,13 +292,13 @@
+@@ -286,13 +327,13 @@
          val previewContent = state.previewResolution?.let { resolution ->
              rememberMovablePreview(
                  resolution = resolution,
@@ -1056,7 +1099,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
                              onSubPage ||
                              screenSaverShowingState.value
                      )
-@@ -301,8 +307,10 @@
+@@ -301,8 +342,10 @@
                  onSurfaceCreated = { previewSurfaceReady = true },
                  onSurfaceAvailable = {
                      viewModel.onIntent(SessionIntent.AttachPreviewSurface(it))
@@ -1067,7 +1110,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
                      previewSurfaceReady = false
                      viewModel.onIntent(SessionIntent.DetachPreviewSurface)
                  },
-@@ -565,6 +573,10 @@
+@@ -565,6 +608,10 @@
                  }
              },
          ) { padding ->
@@ -1078,7 +1121,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
              HorizontalPager(
                  state = pagerState,
                  // 不预组合的话，整页的首次组合与测量全落在切页动画的第一帧里：
-@@ -590,7 +602,7 @@
+@@ -590,7 +637,7 @@
                          state = state,
                          previewSurfaceReady = previewSurfaceReady,
                          // 全屏时这里让位，同一份 previewContent 搬到下面的全屏宿主
@@ -1087,7 +1130,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
                          // settledPage 只在滑动落定后翻页，手势中途弹回去仍是旧页——组合≠可见
                          isActivePage = pagerState.settledPage == page,
                          screenSaverShowing = screenSaverShowingState.value,
-@@ -618,6 +630,12 @@
+@@ -618,6 +665,12 @@
                          modifier = Modifier.fillMaxSize(),
                      )
 
@@ -1100,7 +1143,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
                      TopDestination.Settings -> SettingsScreen(
                          state = state,
                          onIntent = viewModel::onIntent,
-@@ -673,6 +691,7 @@
+@@ -673,6 +726,7 @@
                  composable(Routes.HOME) {}
                  composable(Routes.TASKS) {}
                  composable(Routes.SCHEDULE) {}
@@ -1108,6 +1151,17 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
                  composable(Routes.SETTINGS) {}
                  subPage(
                      route = Routes.SCHEDULE_EDIT,
+@@ -803,3 +857,4 @@
+         val fullscreenResolution = state.previewResolution
+         if (previewFullscreen && previewContent != null && fullscreenResolution != null) {
++            if (!isInPip) AssistantOrientation(fullscreen = true)
+             val canInjectInput by viewModel.previewCanInjectInput.collectAsStateWithLifecycle()
+@@ -829,3 +884,5 @@
+                 content = previewContent,
+             )
++        } else if (!isInPip) {
++            AssistantOrientation(fullscreen = false)
+         }
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt b/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
@@ -1160,6 +1214,30 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt b/app/src
                          }
                          items(group.tasks, key = { "${group.groupName}/${it.taskName}" }) { item ->
                              CatalogRow(
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+@@ -6,6 +6,4 @@
+ import android.content.Context
+ import android.content.ContextWrapper
+-import android.content.pm.ActivityInfo
+-import android.content.res.Configuration
+ import android.graphics.Rect
+ import androidx.activity.compose.BackHandler
+@@ -286,13 +284,4 @@
+     }
+
+-    // 虚拟屏是横的，竖着看只有中间一条；退出时还原用户原本的方向设置
+-    DisposableEffect(activity) {
+-        val original = activity?.requestedOrientation
+-        if (activity?.resources?.configuration?.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+-        }
+-        onDispose { if (original != null) activity.requestedOrientation = original }
+-    }
+-
+     BackHandler {
+         if (isInputBarVisible) {
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt
 new file mode 100644
 --- /dev/null

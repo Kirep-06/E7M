@@ -3,7 +3,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopShelf",
-            "InBusinessClearAfterNetworkAndDate"
+            "__SecretShopScrollCoins"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -13,7 +13,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopTop",
-            "InBusinessClearAfterNetworkAndDate"
+            "__SecretShopScrollCoins"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -23,7 +23,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopShelf",
-            "InBusinessClearAfterNetworkAndDate"
+            "__SecretShopScrollCoins"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -33,7 +33,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopShelf",
-            "InBusinessClearAfterNetworkAndDate"
+            "__SecretShopScrollCoins"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -43,7 +43,7 @@
         "recognition": "And",
         "all_of": [
             "__SecretShopBottomLayout",
-            "InBusinessClearAfterNetworkAndDate"
+            "__SecretShopScrollCoins"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -52,8 +52,7 @@
     "__SecretShopConfirmRefreshSource": {
         "recognition": "And",
         "all_of": [
-            "__SecretShopRefreshDialog",
-            "InBusinessClearAfterNetworkAndDate"
+            "__SecretShopRefreshDialog"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -62,8 +61,7 @@
     "__SecretShopBookBuySource": {
         "recognition": "And",
         "all_of": [
-            "__SecretShopBookOffer",
-            "InBusinessInputClear"
+            "__SecretShopBookOffer"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -81,8 +79,7 @@
     "__SecretShopMedalBuySource": {
         "recognition": "And",
         "all_of": [
-            "__SecretShopMedalOffer",
-            "InBusinessInputClear"
+            "__SecretShopMedalOffer"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -100,8 +97,7 @@
     "__SecretShopPointsBuySource": {
         "recognition": "And",
         "all_of": [
-            "__SecretShopPointsOffer",
-            "InBusinessInputClear"
+            "__SecretShopPointsOffer"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -135,13 +131,12 @@
         "desc": "仅接在同帧货架底部布局之后，只读一次立即更新，由 SecretShopSameBottom 返回已核对的文字框。",
         "recognition": "And",
         "all_of": [
-            "InBusinessClearAfterNetworkAndDate",
             {
                 "recognition": "Custom",
                 "custom_recognition": "SecretShopSameBottom"
             }
         ],
-        "box_index": 1,
+        "box_index": 0,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -182,6 +177,26 @@
     "__SecretShopShowRedRetry": {
         "recognition": "Custom",
         "custom_recognition": "SecretShopScroll",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopUpdateEvidence": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopUpdateText",
+            "__SecretShopBottomFirstCoin"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopOfferPage": {
+        "recognition": "Or",
+        "any_of": [
+            "__SecretShopTop",
+            "__SecretShopBottomLayout"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

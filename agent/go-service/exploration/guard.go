@@ -36,7 +36,9 @@ type journal struct {
 	Hired, Slot, Swipes                 int
 	Route                               string
 	Battle, Progress                    int64
-	Motion                              sample
+	Motion                              sample `json:"-"`
+	ProgressHits                        int
+	HasMotion                           bool
 	Auto, Story, LastChoice             bool
 	Offer, Price, RankRole, Rank        int
 	Pending, Claimed, Ranked, Continued bool
@@ -215,6 +217,12 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 		}
 		return nil, false
 	}
+	if step == "Fighting" || step == "Auto" || step == "Pending" {
+		t.loadMotion(arg.TaskID, &s)
+		if step == "Pending" && s.Request != nil && s.Request.Step == "Auto" {
+			t.loadMotion(arg.TaskID, &s.Request.Before)
+		}
+	}
 	f := frame{ctx: ctx, img: arg.Img}
 	if step == "Pending" {
 		return t.pending(arg.TaskID, &f, cfg, s)
@@ -247,13 +255,13 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 	if (step == "PickRank" || step == "PickLoot") && selected != (p.Kind == "observe") {
 		return nil, false
 	}
-	if step == "CloseLoot" && closing && !f.invalid && f.has("InBusinessInputClear") && !t.observeCard(arg.TaskID, p.evidence) {
+	if step == "CloseLoot" && closing && !f.invalid && f.inputClear() && !t.observeCard(arg.TaskID, p.evidence) {
 		return nil, false
 	}
 	if f.invalid || p.Kind == "unready" && !s.Close.Requested {
 		t.invalidate(arg.TaskID, arg.CurrentTaskName)
 	}
-	if f.invalid || p.Box == (box{}) || !f.has("InBusinessInputClear") {
+	if f.invalid || p.Box == (box{}) || !f.inputClear() {
 		return nil, false
 	}
 	if step == "ResumeSupply" {
@@ -270,7 +278,7 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 			return nil, false
 		}
 		current := fresh.resumeSupply()
-		if !p.same(current) || !fresh.has("InBusinessInputClear") || fresh.invalid || task.Stopping() {
+		if !p.same(current) || !fresh.inputClear() || fresh.invalid || task.Stopping() {
 			t.invalidate(arg.TaskID, arg.CurrentTaskName)
 			return nil, false
 		}
@@ -320,7 +328,7 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 			}
 			next := s
 			now := fresh.evaluate(step, cfg, &next)
-			clear := fresh.has("InBusinessInputClear")
+			clear := fresh.inputClear()
 			valid := !fresh.invalid && !task.Stopping()
 			if step == "CloseLoot" && closing && valid && clear && !t.observeCard(arg.TaskID, now) {
 				now.Box = box{}
@@ -491,13 +499,16 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	if f == nil {
 		return false
 	}
+	if step == "Fighting" {
+		v.target.loadMotion(arg.TaskID, &s)
+	}
 	p := f.evaluate(step, cfg, &s)
 	// JumpBack only observes the battle or event text. A transition between frames is
 	// normal here. Keep the old deadline and let the caller inspect the result.
 	if (step == "Fighting" || step == "ReadEvent") && !f.invalid && !seen.same(p) {
 		return !task.Stopping()
 	}
-	if f.invalid || !seen.sameForStep(step, p) || !f.has("InBusinessInputClear") || task.Stopping() {
+	if f.invalid || !seen.sameForStep(step, p) || !f.inputClear() || task.Stopping() {
 		log.Warn().Str("step", step).Interface("before", seen.Box).Interface("after", p.Box).Int("value", p.Value).Int("change", diff(p.Picture, seen.Picture)).Msg("目标改变或前景遮挡，取消输入")
 		return false
 	}
@@ -508,7 +519,15 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	if handoff {
 		v.target.progress(arg.TaskID)
 	}
-	if step != "Fighting" {
+	if step == "Fighting" {
+		t := v.target
+		t.mu.Lock()
+		if t.motion == nil {
+			t.motion = make(map[int64]sample)
+		}
+		t.motion[arg.TaskID] = s.Motion
+		t.mu.Unlock()
+	} else {
 		log.Info().Str("step", step).Str("route", s.Route).Int("clears", s.Clears).Int("target", cfg.Target).Interface("box", p.Box).Str("kind", p.Kind).Int("value", p.Value).Msg("次元探查复核通过")
 	}
 	return true
@@ -516,7 +535,7 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 
 // A short gap between cards may end during post_wait_freezes.
 func (t *target) checkGap(ctx *maa.Context, task *maa.Tasker, id int64, cfg settings, s *journal) {
-	if f := capture(ctx, task); f != nil && f.has("InBusinessInputClear") {
+	if f := capture(ctx, task); f != nil && f.inputClear() {
 		current := *s
 		p := f.reward("CloseLoot", cfg, &current)
 		if !f.invalid && !task.Stopping() {
@@ -641,6 +660,47 @@ func afterInput(step string, pending bool, d *maa.ActionDetail, err error) bool 
 }
 
 func (f *frame) evaluate(k string, c settings, s *journal) evidence {
+	if k == "ResumeRoom" {
+		if c.Started {
+			return evidence{}
+		}
+		// A cold start has no original price. Recognize the investment dialog only
+		// to return to the shelf. Buy still requires a verified OpenOffer.
+		if f.has("Investment") && f.has("ShopInvestmentConfirmItem") {
+			s.Route = "Shop"
+			p := mark()
+			p.Role = 6
+			p.Picture = f.sample(box{480, 300, 320, 115})
+			return p
+		}
+		if f.has("Modal") {
+			return evidence{}
+		}
+		p := mark()
+		switch {
+		case f.has("BattleUi") && !f.has("BattleOverlay"):
+			s.Battle = time.Now().Unix()
+			s.Progress = s.Battle
+			p.Role = 1
+		case f.has("Rest") && f.active():
+			s.Route = "Rest"
+			p.Role = 2
+		case f.has("Shop") && f.active() && !f.has("EventLootClose"):
+			s.Route = "Shop"
+			p.Role = 3
+		case f.has("EventContinue") && f.has("EventRankMark") && f.has("EventRankFrame") && f.has("RankCard"):
+			s.Route = "Event"
+			s.EventStart = time.Now().Unix()
+			p.Role = 5
+		case f.has("EventSide") && !f.has("EventContinue") && !f.has("Tray") && !f.has("CloseCard"):
+			s.Route = "Event"
+			s.EventStart = time.Now().Unix()
+			p.Role = 4
+		default:
+			return evidence{}
+		}
+		return p
+	}
 	if k == "ResumeSupply" {
 		if c.Started {
 			return evidence{}

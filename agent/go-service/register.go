@@ -15,7 +15,6 @@ import (
 	"e7m/agent/go-service/common/falseaction"
 	"e7m/agent/go-service/common/focusocr"
 	"e7m/agent/go-service/common/listcomplete"
-	"e7m/agent/go-service/common/notmatched"
 	"e7m/agent/go-service/common/pipelineoverride"
 	"e7m/agent/go-service/common/poststop"
 	"e7m/agent/go-service/common/processrunning"
@@ -62,7 +61,6 @@ func registerAll() {
 	runonce.Register()
 	pipelineoverride.Register()
 	expressionrecognition.Register()
-	notmatched.Register()
 	focusocr.Register()
 	listcomplete.Register()
 	expendable.Register()

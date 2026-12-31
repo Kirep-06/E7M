@@ -1,0 +1,808 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -22,6 +22,12 @@
+
+ android {
+     namespace = "com.aliothmoon.maafw"
++    buildTypes.getByName("debug").externalNativeBuild.cmake.arguments += "-DE7M_RECORD=ON"
++    sourceSets.configureEach {
++        if (name == "release" || name.startsWith("benchmarkRelease") || name.startsWith("nonMinified")) {
++            kotlin.srcDir("src/noRecording/java")
++        }
++    }
+
+     defaultConfig {
+         externalNativeBuild {
+diff --git a/app/src/debug/java/com/aliothmoon/maafw/recording/Recording.kt b/app/src/debug/java/com/aliothmoon/maafw/recording/Recording.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/debug/java/com/aliothmoon/maafw/recording/Recording.kt
+@@ -0,0 +1,240 @@
++package com.aliothmoon.maafw.recording
++
++import android.graphics.Bitmap
++import android.os.Process
++import androidx.compose.runtime.mutableStateOf
++import com.aliothmoon.maafw.bridge.NativeBridgeLib
++import com.aliothmoon.maafw.remote.internal.BackgroundDisplay
++import com.aliothmoon.maafw.remote.internal.DisplayLifecycle
++import com.aliothmoon.maafw.third.Ln
++import java.io.BufferedWriter
++import java.io.File
++import java.util.concurrent.Executors
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicBoolean
++import java.util.concurrent.atomic.AtomicReference
++import java.util.concurrent.locks.LockSupport
++import kotlin.concurrent.thread
++import kotlinx.serialization.json.JsonObjectBuilder
++import kotlinx.serialization.json.buildJsonObject
++import kotlinx.serialization.json.put
++
++internal object Recording {
++    // UI process only. No preference on disk; a fresh app process starts disarmed.
++    val enabled = mutableStateOf(false)
++    private val active = AtomicReference<Session?>()
++
++    fun start(root: String?, display: Int) {
++        if (root == null || display <= 0) return
++        val screen = synchronized(DisplayLifecycle.lock) {
++            if (BackgroundDisplay.displayId() != display) return
++            Screen(display, DisplayLifecycle.generation)
++        }
++        val session = Session(File(root, "recordings"), screen)
++        if (!active.compareAndSet(null, session)) {
++            Ln.w("Recording skipped: previous encoder still closing")
++            return
++        }
++        try {
++            thread(name = "E7M-video", isDaemon = true) {
++                try {
++                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
++                    session.run()
++                } catch (failure: Throwable) {
++                    Ln.w("Recording stopped: $failure")
++                } finally {
++                    active.compareAndSet(session, null)
++                }
++            }
++        } catch (failure: Throwable) {
++            active.compareAndSet(session, null)
++            throw failure
++        }
++    }
++
++    fun event(message: String, details: String) {
++        val session = active.get() ?: return
++        if (session.outcome == null) session.timeline.offer(message, details)
++    }
++
++    fun finish(outcome: String) {
++        active.get()?.stop(outcome)
++    }
++}
++
++private class Session(root: File, private val screen: Screen) {
++    val timeline = Timeline()
++    private val dir = File(root, timeline.origin.wall.toString())
++    private val frames = File(dir, "frames")
++    private val busy = AtomicBoolean()
++    private val png = Executors.newSingleThreadExecutor { task ->
++        Thread(task, "E7M-PNG").apply { isDaemon = true }
++    }
++    private lateinit var writer: BufferedWriter
++    private var missedTicks = 0L
++    private var missedKeys = 0
++    private var firstPts: Long? = null
++    @Volatile private var stopTime: Stamp? = null
++    @Volatile var outcome: String? = null
++        private set
++    private var pngClosed = false
++
++    private fun current() = synchronized(DisplayLifecycle.lock) {
++        screen.current(BackgroundDisplay.displayId(), DisplayLifecycle.generation, outcome != null)
++    }
++
++    fun stop(result: String) {
++        if (outcome == null) {
++            stopTime = Stamp()
++            outcome = result
++        }
++    }
++
++    @Synchronized
++    private fun line(type: String, stamp: Stamp, fields: JsonObjectBuilder.() -> Unit = {}) {
++        val json = buildJsonObject {
++            put("type", type)
++            put("atMillis", stamp.wall)
++            put("elapsedUs", timeline.us(stamp))
++            fields()
++        }
++        writer.write(json.toString())
++        writer.newLine()
++    }
++
++    fun run() {
++        check(frames.mkdirs()) { "Cannot create $frames" }
++        File(dir, "timeline.jsonl").bufferedWriter().use { output ->
++            writer = output
++            line("start", timeline.origin) {
++                put("width", 1280)
++                put("height", 720)
++                put("display", screen.id)
++                put("generation", screen.generation)
++            }
++            output.flush()
++            try {
++                check(dir.usableSpace > RESERVE) { "Storage low" }
++                val video = Video(dir) { pts ->
++                    val base = firstPts ?: pts.also { firstPts = it }
++                    line("sample", Stamp()) {
++                        put("ptsUs", pts)
++                        put("videoUs", pts - base)
++                    }
++                }
++                video.record({ timeline.us(stopTime ?: Stamp()) }) { loop(video) }
++            } catch (failure: Throwable) {
++                line("error", Stamp()) { put("reason", failure.toString()) }
++                throw failure
++            } finally {
++                png.shutdown()
++                val finished = png.awaitTermination(2, TimeUnit.SECONDS)
++                synchronized(this) {
++                    pngClosed = true
++                    if (!finished) line("pngTimeout", Stamp())
++                }
++                events(false)
++                line("end", Stamp()) {
++                    put("outcome", outcome ?: "recording_stopped")
++                    put("stopUs", timeline.us(stopTime ?: Stamp()))
++                    put("missedTicks", missedTicks)
++                    put("missedKeys", missedKeys)
++                    put("droppedEvents", timeline.dropped.get())
++                }
++            }
++        }
++    }
++
++    private fun loop(video: Video) {
++        var next = System.nanoTime()
++        var checkAt = next
++        val watch = FrameWatch(next)
++        while (current()) {
++            val now = System.nanoTime()
++            if (now < next) {
++                LockSupport.parkNanos(next - now)
++                continue
++            }
++            val late = (now - next) / PERIOD
++            missedTicks += late
++            next += (late + 1) * PERIOD
++            if (now >= checkAt) {
++                check(dir.usableSpace > RESERVE) { "Storage low" }
++                synchronized(this) { writer.flush() }
++                checkAt = now + 1_000_000_000L
++            }
++            events(true)
++            val at = synchronized(DisplayLifecycle.lock) {
++                if (!current()) return
++                if (video.acquire()) Stamp() else null
++            }
++            if (at != null) {
++                video.draw(at.ns - timeline.origin.ns)
++                watch.submitted()
++                line("frame", at) { put("ptsUs", timeline.us(at)) }
++            } else {
++                video.poll()
++                check(!watch.timedOut(now)) { "No display frames" }
++            }
++        }
++    }
++
++    private fun events(capture: Boolean) {
++        repeat(if (capture) 24 else 128) {
++            val event = timeline.poll() ?: return
++            val data = event.fields()
++            line(event.type, event.time) { put("node", data) }
++            if (!timeline.key(event, data)) return@repeat
++            val time = timeline.us(event.time)
++            if (!capture || !busy.compareAndSet(false, true)) {
++                missedKeys++
++                line("pngSkipped", Stamp()) { put("eventUs", time) }
++            } else {
++                png.execute { save(time) }
++            }
++        }
++    }
++
++    private fun save(time: Long) {
++        try {
++            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
++            check(current())
++            val at = Stamp()
++            val bitmap = checkNotNull(NativeBridgeLib.getFrameBufferBitmap())
++            try {
++                check(bitmap.width == 1280 && bitmap.height == 720 && current())
++                val target = File(frames, "$time.png")
++                val temp = File(frames, "$time.tmp")
++                try {
++                    temp.outputStream().buffered().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
++                    synchronized(this) {
++                        if (pngClosed) return
++                        check(temp.renameTo(target))
++                        line("png", at) {
++                            put("eventUs", time)
++                            put("file", "frames/${target.name}")
++                        }
++                    }
++                } finally {
++                    temp.delete()
++                }
++            } finally {
++                bitmap.recycle()
++            }
++        } catch (failure: Throwable) {
++            synchronized(this) {
++                if (!pngClosed) line("pngError", Stamp()) {
++                    put("eventUs", time)
++                    put("reason", failure.toString())
++                }
++            }
++        } finally {
++            busy.set(false)
++        }
++    }
++
++    companion object {
++        const val PERIOD = 1_000_000_000L / 30
++        const val RESERVE = 512L * 1024 * 1024
++    }
++}
+diff --git a/app/src/debug/java/com/aliothmoon/maafw/recording/Timeline.kt b/app/src/debug/java/com/aliothmoon/maafw/recording/Timeline.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/debug/java/com/aliothmoon/maafw/recording/Timeline.kt
+@@ -0,0 +1,67 @@
++package com.aliothmoon.maafw.recording
++
++import java.util.concurrent.ArrayBlockingQueue
++import java.util.concurrent.atomic.AtomicInteger
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.buildJsonObject
++import kotlinx.serialization.json.jsonObject
++import kotlinx.serialization.json.jsonPrimitive
++import kotlinx.serialization.json.put
++
++internal data class Stamp(val ns: Long = System.nanoTime(), val wall: Long = System.currentTimeMillis())
++
++// Encoder output may be delayed until EOS when the first screen stays still.
++internal class FrameWatch(private val startNs: Long) {
++    private var submitted = false
++    fun submitted() { submitted = true }
++    fun timedOut(nowNs: Long) = !submitted && nowNs - startNs >= 5_000_000_000L
++}
++
++internal fun endPresentationUs(lastPts: Long, stopUs: Long): Long = maxOf(lastPts + 1, stopUs)
++
++internal data class Screen(val id: Int, val generation: Long) {
++    fun current(display: Int, epoch: Long, stopped: Boolean) =
++        !stopped && id > 0 && display == id && generation == epoch
++}
++
++internal data class Event(val time: Stamp, val type: String, val details: String) {
++    fun fields(): JsonObject = runCatching {
++        val data = Json.parseToJsonElement(details).jsonObject
++        buildJsonObject {
++            for (key in listOf("task_id", "node_id", "action_id", "reco_id", "name", "entry")) {
++                data[key]?.let { put(key, it.jsonPrimitive) }
++            }
++            val action = (data["action_details"] as? JsonObject)?.get("action")
++            if (action != null) put("action", action.jsonPrimitive)
++        }
++    }.getOrElse { buildJsonObject { put("invalidDetails", true) } }
++}
++
++internal class Timeline(val origin: Stamp = Stamp()) {
++    private val events = ArrayBlockingQueue<Event>(128)
++    val dropped = AtomicInteger()
++    private var lastKeyUs: Long? = null
++
++    // Called from the framework callback. Never parse, copy pixels, do I/O or wait for space here.
++    fun offer(type: String, details: String) {
++        if (!type.startsWith("Tasker.Task.") && !type.startsWith("Node.PipelineNode.") &&
++            !type.startsWith("Node.Action.") && type != "Node.Recognition.Succeeded") return
++        if (details.length > 131072 || !events.offer(Event(Stamp(), type, details))) dropped.incrementAndGet()
++    }
++
++    fun poll(): Event? = events.poll()
++    fun us(at: Stamp): Long = (at.ns - origin.ns) / 1000
++    fun key(event: Event, fields: JsonObject): Boolean {
++        val candidate = when (event.type) {
++            "Node.PipelineNode.Succeeded", "Node.PipelineNode.Failed", "Tasker.Task.Starting" -> true
++            "Node.Action.Succeeded" -> fields["action"]?.jsonPrimitive?.content in listOf("Click", "Swipe")
++            else -> false
++        }
++        if (!candidate) return false
++        val now = us(event.time)
++        if (lastKeyUs?.let { now - it < 500_000 } == true) return false
++        lastKeyUs = now
++        return true
++    }
++}
+diff --git a/app/src/debug/java/com/aliothmoon/maafw/recording/Video.kt b/app/src/debug/java/com/aliothmoon/maafw/recording/Video.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/debug/java/com/aliothmoon/maafw/recording/Video.kt
+@@ -0,0 +1,116 @@
++package com.aliothmoon.maafw.recording
++
++import android.media.MediaCodec
++import android.media.MediaCodecInfo
++import android.media.MediaCodecList
++import android.media.MediaFormat
++import android.media.MediaMuxer
++import android.os.Build
++import android.view.Surface
++import java.io.File
++
++/** Used only on the recording thread. Surface timestamps use the session clock. */
++internal class Video(private val dir: File, private val sample: (Long) -> Unit) {
++    private external fun open(target: Surface): Long
++    private external fun acquire(handle: Long): Boolean
++    private external fun submit(handle: Long, pts: Long): Long
++    private external fun close(handle: Long)
++
++    private val info = MediaCodec.BufferInfo()
++    private var track = -1
++    private lateinit var muxer: MediaMuxer
++    private lateinit var codec: MediaCodec
++    private var handle = 0L
++    private var frames = 0
++    private var lastPts = -1L
++
++    fun record(endUs: () -> Long, loop: () -> Unit) {
++        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 1280, 720).apply {
++            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
++            setInteger(MediaFormat.KEY_FRAME_RATE, 30)
++            setInteger(MediaFormat.KEY_BIT_RATE, 12_000_000)
++            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
++        }
++        val encoder = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull {
++            it.isEncoder && hardware(it) && it.supportedTypes.any { type ->
++                type.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true) &&
++                    it.getCapabilitiesForType(type).isFormatSupported(format)
++            }
++        } ?: error("No hardware AVC encoder for 720p")
++        val pending = File(dir, "record.partial.mp4")
++        var input: Surface? = null
++        codec = MediaCodec.createByCodecName(encoder.name)
++        try {
++            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
++            val surface = codec.createInputSurface()
++            input = surface
++            codec.start()
++            handle = open(surface)
++            check(handle != 0L) { "EGL setup failed" }
++            muxer = MediaMuxer(pending.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
++            try {
++                loop()
++            } finally {
++                codec.signalEndOfInputStream()
++                drain(true)
++                check(frames > 0) { "No virtual display frames" }
++                // The duration of a static final image is not the previous frame interval.
++                val eos = MediaCodec.BufferInfo().apply {
++                    set(0, 0, endPresentationUs(lastPts, endUs()), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
++                }
++                muxer.writeSampleData(track, java.nio.ByteBuffer.allocateDirect(1), eos)
++                muxer.stop()
++                check(pending.renameTo(File(dir, "record.mp4"))) { "MP4 rename failed" }
++            }
++        } finally {
++            if (handle != 0L) runCatching { close(handle) }
++            runCatching { input?.release() }
++            runCatching { codec.stop() }
++            runCatching { codec.release() }
++            if (::muxer.isInitialized) runCatching { muxer.release() }
++        }
++    }
++
++    private fun hardware(info: MediaCodecInfo): Boolean =
++        if (Build.VERSION.SDK_INT >= 29) info.isHardwareAccelerated
++        else !info.name.startsWith("OMX.google.", true) && !info.name.startsWith("c2.android.", true)
++
++    fun acquire(): Boolean = acquire(handle)
++
++    fun draw(elapsedNs: Long) {
++        val result = submit(handle, elapsedNs)
++        check(result >= 0) { "Virtual display changed or EGL draw failed" }
++        drain(false)
++    }
++
++    fun poll() = drain(false)
++
++    private fun drain(ending: Boolean) {
++        val deadline = System.nanoTime() + 2_000_000_000L
++        while (true) {
++            check(System.nanoTime() < deadline) { "AVC drain timeout" }
++            val index = codec.dequeueOutputBuffer(info, if (ending) 10_000L else 0L)
++            when (index) {
++                MediaCodec.INFO_TRY_AGAIN_LATER -> if (!ending) return
++                MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
++                    check(track < 0)
++                    track = muxer.addTrack(codec.outputFormat)
++                    muxer.start()
++                }
++                else -> if (index >= 0) {
++                    try {
++                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
++                            muxer.writeSampleData(track, checkNotNull(codec.getOutputBuffer(index)), info)
++                            lastPts = info.presentationTimeUs
++                            sample(lastPts)
++                            frames++
++                        }
++                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
++                    } finally {
++                        codec.releaseOutputBuffer(index, false)
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/app/src/debug/native/record.cpp b/app/src/debug/native/record.cpp
+new file mode 100644
+--- /dev/null
++++ b/app/src/debug/native/record.cpp
+@@ -0,0 +1,150 @@
++#include "bridge_capture.h"
++#include "bridge_frame_buffer.h"
++#include <android/native_window_jni.h>
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <GLES2/gl2.h>
++#include <GLES2/gl2ext.h>
++
++// Only the recorder thread owns this context. Never replace the preview Surface
++// or terminate the process-wide EGLDisplay used by bridge_preview.cpp.
++namespace {
++struct Encoder {
++    EGLDisplay display = EGL_NO_DISPLAY;
++    EGLContext context = EGL_NO_CONTEXT;
++    EGLSurface surface = EGL_NO_SURFACE;
++    ANativeWindow *window = nullptr;
++    GLuint program = 0;
++    GLint position = -1, uv = -1;
++    int64_t lastFrame = -1;
++    ImagePtr pending;
++    PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC client = nullptr;
++    PFNEGLCREATEIMAGEKHRPROC create = nullptr;
++    PFNEGLDESTROYIMAGEKHRPROC destroy = nullptr;
++    PFNGLEGLIMAGETARGETTEXTURE2DOESPROC bind = nullptr;
++    PFNEGLPRESENTATIONTIMEANDROIDPROC present = nullptr;
++
++    ~Encoder() {
++        if (display != EGL_NO_DISPLAY) {
++            eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++            if (surface != EGL_NO_SURFACE) eglDestroySurface(display, surface);
++            if (context != EGL_NO_CONTEXT) eglDestroyContext(display, context);
++            eglReleaseThread();
++        }
++        if (window) ANativeWindow_release(window);
++    }
++
++    void shader(GLenum type, const char *source) {
++        GLuint id = glCreateShader(type);
++        glShaderSource(id, 1, &source, nullptr);
++        glCompileShader(id);
++        glAttachShader(program, id);
++        glDeleteShader(id);
++    }
++
++    bool init(JNIEnv *env, jobject target) {
++        window = ANativeWindow_fromSurface(env, target);
++        display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
++        if (!window || display == EGL_NO_DISPLAY || !eglInitialize(display, nullptr, nullptr)) return false;
++        const EGLint configAttrs[] = {
++            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
++            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
++            EGL_RECORDABLE_ANDROID, EGL_TRUE, EGL_NONE
++        };
++        EGLConfig config;
++        EGLint count = 0;
++        if (!eglChooseConfig(display, configAttrs, &config, 1, &count) || !count) return false;
++        const EGLint attrs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
++        context = eglCreateContext(display, config, EGL_NO_CONTEXT, attrs);
++        surface = eglCreateWindowSurface(display, config, window, nullptr);
++        if (!context || !surface || !eglMakeCurrent(display, surface, surface, context)) return false;
++        client = reinterpret_cast<decltype(client)>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
++        create = reinterpret_cast<decltype(create)>(eglGetProcAddress("eglCreateImageKHR"));
++        destroy = reinterpret_cast<decltype(destroy)>(eglGetProcAddress("eglDestroyImageKHR"));
++        bind = reinterpret_cast<decltype(bind)>(eglGetProcAddress("glEGLImageTargetTexture2DOES"));
++        present = reinterpret_cast<decltype(present)>(eglGetProcAddress("eglPresentationTimeANDROID"));
++        if (!client || !create || !destroy || !bind || !present) return false;
++        program = glCreateProgram();
++        shader(GL_VERTEX_SHADER, "attribute vec2 p,t; varying vec2 v;"
++               "void main(){gl_Position=vec4(p,0.,1.);v=t;}");
++        shader(GL_FRAGMENT_SHADER, "#extension GL_OES_EGL_image_external : require\n"
++               "precision mediump float; varying vec2 v; uniform samplerExternalOES s;"
++               "void main(){gl_FragColor=texture2D(s,v);}");
++        glLinkProgram(program);
++        glUseProgram(program);
++        position = glGetAttribLocation(program, "p");
++        uv = glGetAttribLocation(program, "t");
++        GLuint texture;
++        glGenTextures(1, &texture);
++        glBindTexture(GL_TEXTURE_EXTERNAL_OES, texture);
++        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++        return position >= 0 && uv >= 0 && glGetError() == GL_NO_ERROR;
++    }
++
++    // Only this pointer snapshot runs under DisplayLifecycle.lock.
++    bool acquire() {
++        const auto id = GetFrameCount();
++        if (id == lastFrame) return false;
++        pending = PeekLatestImage();
++        if (!pending) return false;
++        lastFrame = id;
++        return true;
++    }
++
++    int64_t submit(int64_t pts) {
++        auto frame = std::move(pending);
++        if (!frame) return -1;
++        int32_t w = 0, h = 0;
++        AImage_getWidth(frame.get(), &w);
++        AImage_getHeight(frame.get(), &h);
++        if (w != 1280 || h != 720) return -1;
++        AHardwareBuffer *buffer = nullptr;
++        if (AImage_getHardwareBuffer(frame.get(), &buffer) != AMEDIA_OK || !buffer) return -1;
++        const EGLint attrs[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
++        auto image = create(display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, client(buffer), attrs);
++        if (image == EGL_NO_IMAGE_KHR) return -1;
++        bind(GL_TEXTURE_EXTERNAL_OES, image);
++        static constexpr GLfloat vertices[] = {-1,1, -1,-1, 1,1, 1,-1};
++        static constexpr GLfloat tex[] = {0,0, 0,1, 1,0, 1,1};
++        glViewport(0, 0, w, h);
++        glEnableVertexAttribArray(position);
++        glEnableVertexAttribArray(uv);
++        glVertexAttribPointer(position, 2, GL_FLOAT, GL_FALSE, 0, vertices);
++        glVertexAttribPointer(uv, 2, GL_FLOAT, GL_FALSE, 0, tex);
++        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++        // Finish sampling before returning the ImageReader slot. Never pin it
++        // across a potentially slow encoder swap.
++        glFinish();
++        destroy(display, image);
++        frame.reset();
++        if (glGetError() != GL_NO_ERROR || !present(display, surface, pts) ||
++            !eglSwapBuffers(display, surface)) return -1;
++        return 1;
++    }
++};
++}
++
++extern "C" JNIEXPORT jlong JNICALL
++Java_com_aliothmoon_maafw_recording_Video_open(JNIEnv *env, jobject, jobject target) {
++    auto encoder = std::make_unique<Encoder>();
++    if (!encoder->init(env, target)) return 0;
++    return reinterpret_cast<jlong>(encoder.release());
++}
++
++extern "C" JNIEXPORT jboolean JNICALL
++Java_com_aliothmoon_maafw_recording_Video_acquire(JNIEnv *, jobject, jlong handle) {
++    return reinterpret_cast<Encoder *>(handle)->acquire();
++}
++
++extern "C" JNIEXPORT jlong JNICALL
++Java_com_aliothmoon_maafw_recording_Video_submit(JNIEnv *, jobject, jlong handle, jlong pts) {
++    return reinterpret_cast<Encoder *>(handle)->submit(pts);
++}
++
++extern "C" JNIEXPORT void JNICALL
++Java_com_aliothmoon_maafw_recording_Video_close(JNIEnv *, jobject, jlong handle) {
++    delete reinterpret_cast<Encoder *>(handle);
++}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+@@ -1,4 +1,6 @@
+ package com.aliothmoon.maafw.remote
++
++import com.aliothmoon.maafw.recording.Recording
+
+ import com.aliothmoon.maafw.maa.MaaMsg
+ import kotlinx.serialization.json.Json
+@@ -141,6 +143,7 @@
+             val details = detailsJson.orEmpty()
+             loginBlock.observe(msg, details)
+             if (CallbackFilter.isConsumed(msg, details)) callbackRef.get()?.onEvent(msg, details)
++            if (BuildConfig.DEBUG) runCatching { Recording.event(msg, details) }
+         }.onFailure {
+             // 回调穿回 native 会直接崩进程
+             Ln.w("MaaRunner: event dispatch failed: ${it.message}")
+@@ -220,7 +223,10 @@
+      * 不设 LOG_DIR 时 MaaFramework 按进程 CWD 解析 `maa.log` 与 Screencap 动作的落点，
+      * 特权进程的 CWD 不可写，Screencap 会直接失败
+      */
++    private var recordingRoot: String? = null
++
+     fun applyGlobalOptions(logDir: String, debug: Boolean) {
++        if (BuildConfig.DEBUG) recordingRoot = java.io.File(logDir).parent
+         val lib = MaaFrameworkLoader.library ?: return
+         if (!setStringOption(lib, MaaGlobalOption.LOG_DIR, logDir)) {
+             Ln.w("MaaRunner: set LOG_DIR failed: $logDir")
+@@ -344,6 +350,10 @@
+                 return
+             }
+
++            if (BuildConfig.DEBUG && payload.recordDisplay && payload.displayMode == DisplayMode.BACKGROUND) {
++                runCatching { Recording.start(recordingRoot, BackgroundDisplay.displayId()) }
++                    .onFailure { Ln.w("Recording unavailable: $it") }
++            }
+             var anyFailed = false
+             var cancelled = false
+             var loginRequired = false
+@@ -405,6 +415,7 @@
+             runCatching {
+                 tasker?.let { awaitIdle(checkNotNull(MaaFrameworkLoader.library), it, pending) }
+             }.onFailure { Ln.w("MaaRunner: waiting for tasker to stop aborted: $it") }
++            if (BuildConfig.DEBUG) Recording.finish(outcome.toString())
+             synchronized(lifecycleLock) {
+                 running = false
+                 stopRequested = false
+diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPort.kt
+@@ -1,4 +1,6 @@
+ package com.aliothmoon.maafw.runner
++
++import com.aliothmoon.maafw.recording.Recording
+
+ import android.os.Process
+ import com.aliothmoon.maafw.R
+@@ -489,6 +491,8 @@
+             screenWidth = width,
+             screenHeight = height,
+             displayMode = mode.displayMode,
++            recordDisplay = com.aliothmoon.maafw.BuildConfig.DEBUG &&
++                mode == RunMode.BACKGROUND && Recording.enabled.value,
+             tasks = plan.tasks.map {
+                 RuntimeTaskPayload(
+                     taskName = it.taskName,
+diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/RunPlanPayload.kt b/app/src/main/java/com/aliothmoon/maafw/runner/RunPlanPayload.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/runner/RunPlanPayload.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/runner/RunPlanPayload.kt
+@@ -22,6 +22,9 @@
+     /** [com.aliothmoon.maafw.constant.DisplayMode] 取值；决定 Runner 找谁要屏幕尺寸 */
+     val displayMode: Int = DisplayMode.BACKGROUND,
+     val tasks: List<RuntimeTaskPayload>,
++    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
++    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
++    val recordDisplay: Boolean = false,
+     /** PI 声明的 agent，按声明顺序；空表示本次不起 agent */
+     val agents: List<AgentPayload> = emptyList(),
+     /** 特权进程从这个 APK 里读 agent 运行时的 assets；它自己解析包路径不如 app 侧直接给可靠 */
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksRunnerBar.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksRunnerBar.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksRunnerBar.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksRunnerBar.kt
+@@ -1,4 +1,6 @@
+ package com.aliothmoon.maafw.ui.tasks
++
++import com.aliothmoon.maafw.recording.Recording
+
+ import com.aliothmoon.maafw.settings.search.SettingAnchors
+ import com.aliothmoon.maafw.ui.components.MaaSingleChoiceFlow
+@@ -264,6 +266,14 @@
+
+                     GroupLabel(stringResource(R.string.quick_settings_title))
+                     if (state.runMode == RunMode.BACKGROUND) {
++                        if (com.aliothmoon.maafw.BuildConfig.DEBUG) {
++                            SettingToggleRow(
++                                icon = Icons.Outlined.PhotoCamera,
++                                label = "开发录制 · 从下次任务开始（视频、PNG、时间轴）",
++                                checked = Recording.enabled.value,
++                                onCheckedChange = { Recording.enabled.value = it },
++                            )
++                        }
+                         SettingSearchTarget(SettingAnchors.SCREEN_SAVER) {
+                             SettingToggleRow(
+                                 icon = Icons.Outlined.Nightlight,
+diff --git a/app/src/main/native/CMakeLists.txt b/app/src/main/native/CMakeLists.txt
+--- a/app/src/main/native/CMakeLists.txt
++++ b/app/src/main/native/CMakeLists.txt
+@@ -47,6 +47,10 @@
+         SUFFIX ".so"
+         LINKER_LANGUAGE C)
+
++if (E7M_RECORD)
++    target_sources(bridge PRIVATE ../../debug/native/record.cpp)
++    target_include_directories(bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
++endif ()
+ target_link_libraries(bridge log android jnigraphics mediandk EGL GLESv2)
+ target_link_libraries(launcher log)
+
+diff --git a/app/src/noRecording/java/com/aliothmoon/maafw/recording/Recording.kt b/app/src/noRecording/java/com/aliothmoon/maafw/recording/Recording.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/noRecording/java/com/aliothmoon/maafw/recording/Recording.kt
+@@ -0,0 +1,9 @@
++package com.aliothmoon.maafw.recording
++
++// Release and benchmark variants have no encoder, native capture or recording UI.
++internal object Recording {
++    val enabled = androidx.compose.runtime.mutableStateOf(false)
++    fun start(root: String?, display: Int) = Unit
++    fun event(message: String, details: String) = Unit
++    fun finish(outcome: String) = Unit
++}
+diff --git a/app/src/testDebug/java/com/aliothmoon/maafw/recording/RecordingTest.kt b/app/src/testDebug/java/com/aliothmoon/maafw/recording/RecordingTest.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/testDebug/java/com/aliothmoon/maafw/recording/RecordingTest.kt
+@@ -0,0 +1,61 @@
++package com.aliothmoon.maafw.recording
++
++import com.aliothmoon.maafw.runner.RunPlanPayload
++import com.aliothmoon.maafw.runner.runPlanWireJson
++import org.junit.Assert.*
++import org.junit.Test
++
++class RecordingTest {
++    @Test fun staticFirstFrameSurvivesDelayedCodecOutput() {
++        val watch = FrameWatch(0)
++        assertFalse(watch.timedOut(4_999_999_999L))
++        watch.submitted()
++        assertFalse(watch.timedOut(8_000_000_000L))
++        assertTrue(FrameWatch(0).timedOut(5_000_000_000L))
++    }
++
++    @Test fun staticTailExtendsThroughStop() {
++        assertEquals(10_000_000L, endPresentationUs(20_000L, 10_000_000L))
++        assertEquals(20_001L, endPresentationUs(20_000L, 20_000L))
++    }
++
++    @Test fun noImagesAfterStopOrDisplayReplacement() {
++        val screen = Screen(7, 2)
++        assertTrue(screen.current(7, 2, false))
++        assertFalse(screen.current(7, 3, false))
++        assertFalse(screen.current(7, 2, true))
++        assertFalse(screen.current(8, 2, false))
++    }
++
++    @Test fun optInOnly() {
++        val plan = RunPlanPayload(emptyList(), 1280, 720, tasks = emptyList())
++        val old = runPlanWireJson.encodeToString(plan)
++        assertFalse(old.contains("recordDisplay"))
++        assertFalse(runPlanWireJson.decodeFromString<RunPlanPayload>(old).recordDisplay)
++        val enabled = runPlanWireJson.encodeToString(plan.copy(recordDisplay = true))
++        assertTrue(runPlanWireJson.decodeFromString<RunPlanPayload>(enabled).recordDisplay)
++    }
++
++    @Test fun monotonicTimelineThrottlesBurstsDespiteClockChange() {
++        val clock = Timeline(Stamp(10_000L, 3000))
++        fun click(us: Long) = Event(Stamp(10_000L + us * 1000, 1000), "Node.Action.Succeeded",
++            """{"action_details":{"action":"Click"},"task_id":2,"name":"Shop","text":"private"}""")
++        val data = click(0).fields()
++        assertFalse(data.containsKey("text"))
++        assertEquals("2", data["task_id"].toString())
++        assertTrue(clock.key(click(0), data))
++        assertFalse(clock.key(click(499999), data))
++        assertTrue(clock.key(click(500000), data))
++        assertEquals(500000L, clock.us(click(500000).time))
++    }
++
++    @Test fun boundedQueueDoesNotRetainRawPayloadsForever() {
++        val timeline = Timeline()
++        timeline.offer("Node.Recognition.Starting", "{}")
++        assertNull(timeline.poll())
++        timeline.offer("Node.Action.Starting", "x".repeat(131073))
++        repeat(130) { timeline.offer("Node.PipelineNode.Failed", "{") }
++        assertEquals(3, timeline.dropped.get())
++        assertTrue(timeline.poll()!!.fields().containsKey("invalidDetails"))
++    }
++}

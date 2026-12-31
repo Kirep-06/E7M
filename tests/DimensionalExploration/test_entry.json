@@ -7,6 +7,12 @@
     },
     "cases": [
         {
+            "image": "KnightLevel.png",
+            "hits": [
+                "__ExploreFilter"
+            ]
+        },
+        {
             "image": "Explore00062.png",
             "hits": [
                 "__ExploreStart"

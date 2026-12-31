@@ -42,8 +42,7 @@
         "all_of": [
             "__ScenePrivateBackButton",
             "__ScenePrivateMailboxTitle",
-            "__ScenePrivateMailboxCapacity",
-            "InSceneClear"
+            "__ScenePrivateMailboxCapacity"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -68,8 +67,7 @@
         "all_of": [
             "__ScenePrivateBackButton",
             "__ScenePrivateSecretShopTitle",
-            "__ScenePrivateSecretShopCoin",
-            "InSceneClear"
+            "__ScenePrivateSecretShopCoin"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -107,8 +105,7 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateBackButton",
-            "__ScenePrivateSummonTitle",
-            "InSceneClear"
+            "__ScenePrivateSummonTitle"
         ],
         "pre_delay": 0,
         "post_delay": 0,

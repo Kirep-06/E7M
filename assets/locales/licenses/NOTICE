@@ -8,3 +8,39 @@ https://github.com/pelierze/EAB/tree/7d08d2e1e1e4bfb0086df218c339e225c6e688c5
 The E7M implementation uses MaaFramework Pipeline and Go, with additional
 crops from local Simplified Chinese gameplay. Epic Seven artwork remains
 the property of its respective rights holders.
+
+Epic Seven CN client
+
+Selected templates in assets/resource_client/CN/image were cropped at native
+resolution from Rea1-ms/AutoEpicSeven and its contributors' resources.
+https://github.com/Rea1-ms/AutoEpicSeven/tree/37c6c4b62eeacfa01e7c92045efa8163307e662a
+See LICENSE.AutoEpicSeven for the upstream GPL-3.0 license. Epic Seven
+artwork and trademarks remain the property of their respective owners.
+
+Paths below are relative to that revision. The four coordinates are left,
+top, right and bottom in the original 1280x720 frame, excluding right and bottom.
+
+Arena/QuickOK.png  assets/cn/arena/FAST_BATTLE_RESULT_CONFIRM.png  727,609,766,628
+Arena/RetryNpc.png  assets/cn/arena/CHALLENGE.2.png  600,651,680,671
+SceneManager/SignInConfirm.png  assets/cn/login/popup/CHECK_IN_CONFIRM.png  1052,653,1092,673
+WorldBoss/Choose.png  assets/cn/dungeon/action/CHOOSE_TEAM.png  1045,648,1126,669
+WorldBoss/Compose.png  assets/cn/knights/world_boss/flow/FORM_A_TEAM.png  1027,646,1067,667
+WorldBoss/Configure.png  assets/cn/knights/world_boss/flow/AUTO_CONFIG.png  123,643,204,665
+WorldBoss/Open.png  assets/cn/knights/world_boss/flow/OPEN_ALL_BOX.png  600,616,679,638
+WorldBoss/Loot.png  assets/cn/knights/world_boss/flow/OPEN_ALL_BOX_CONFIRM.png  619,616,660,637
+WorldBoss/Confirm.png  assets/cn/knights/world_boss/flow/BATTLE_RESULT_CONFIRM.png  1134,649,1173,669
+WorldBoss/Skip.png  assets/cn/activity/artena_forge/ARTENA_SKIP.png  1189,28,1231,49
+EpisodePush/SkipCN.png  assets/cn/activity/artena_forge/ARTENA_SKIP.png  1187,24,1255,50
+EpisodePush/SkipShared.png  assets/share/dungeon/episode/story/EPISODE_STORY_SKIP.png  1187,26,1254,50
+EpisodePush/ConfirmShared.png  assets/share/dungeon/episode/story/EPISODE_STORY_SKIP_CONFIRM.png  729,451,766,471
+EpisodePush/StartShared.png  assets/share/dungeon/episode/battle/EPISODE_BATTLE_START.png  1102,648,1187,671
+Forge/Title.png  assets/cn/activity/artena_forge/ARTENA_CHECK.png  67,19,260,46
+Forge/Level.png  assets/cn/activity/artena_forge/ARTENA_LEVEL_UP.png  572,140,707,170
+Forge/Auto.png  assets/cn/activity/artena_forge/OCR_ARTENA_AUTOMATIC.png  1123,663,1229,691
+Forge/Full.png  assets/share/activity/artena_forge/ARTENA_FULL.png  892,573,965,597
+Forge/Storage.png  assets/cn/activity/artena_forge/ARTENA_BOX.png  602,87,676,115
+Forge/Sell.png  assets/cn/activity/artena_forge/ARTENA_SELL.png  592,608,688,635
+Forge/Skills.png  assets/cn/activity/artena_forge/ARTENA_UPGRADES.png  608,274,659,302
+Forge/Conditions.png  assets/cn/activity/artena_forge/ARTENA_REQUIREMENTS.png  557,339,672,362
+Forge/Challenge.png  tests/fixtures/historical/cn/artena_idle_forge_2026_12_10/artena-before-panel.png  618,119,662,141
+Forge/ExtraReward.png  tests/fixtures/historical/cn/artena_idle_forge_2026_12_10/artena-success.png  829,302,946,333

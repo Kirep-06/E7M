@@ -221,3 +221,44 @@ func (u *inputUsage) resumeControl(ctx inputContext, name, identity string, sour
 	u.Pending = &pendingRetry{Identity: identity, Source: source, Until: time.Now().Add(window).UnixNano()}
 	return u.save(ctx)
 }
+
+// observeWindow 在截止点重新取末帧。常规窗口从首次轮询开始，
+// 父级重入可带入刚复核的结果，但两条路径均只允许提前结束等待，不提前补点。
+func observeWindow(deadline time.Time, window, delay time.Duration, last observation, stopping func() bool, observe func() observation) observation {
+	for !stopping() {
+		if last == aborted {
+			return unknown
+		}
+		if last == interrupted {
+			// 遮挡只打断连续观察，已发次数和目标身份仍属于原操作。
+			deadline = time.Now().Add(window)
+		}
+		if remaining := time.Until(deadline); remaining > 0 {
+			time.Sleep(min(delay, remaining))
+			delay = pollIntervalMs * time.Millisecond
+		}
+		if stopping() {
+			return unknown
+		}
+		// 识别耗时可能跨过截止时间。截止前拍到的画面不能替代窗口末帧。
+		final := !time.Now().Before(deadline)
+		previous := last
+		last = observe()
+		if last == interrupted || last == aborted {
+			continue
+		}
+		if last == satisfied {
+			if stopping() {
+				return unknown
+			}
+			return satisfied
+		}
+		if final {
+			if previous == unsatisfied && last == unsatisfied {
+				return unsatisfied
+			}
+			return unknown
+		}
+	}
+	return unknown
+}

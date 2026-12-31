@@ -9,19 +9,18 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ScenePrivateNetworkPending": {
-        "desc": "菱形或倒计时期间无输入回跳，重试和断线关闭就绪后交回原分支",
+    "__ScenePrivateNetworkDiamondPending": {
+        "desc": "仅等待菱形消失，网络恢复由外层统一确认一次。",
         "recognition": "And",
-        "all_of": [
-            "__ScenePrivateNetworkVisible",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ScenePrivateNetworkReady"
-                }
-            }
-        ],
+        "all_of": ["InNetworkDiamond"],
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNetworkPending": {
+        "desc": "网络提示仍可见时的只读等待。优先执行前面的就绪或恢复节点。",
+        "recognition": "And",
+        "all_of": ["__ScenePrivateNetworkVisible"],
         "pre_delay": 0,
         "action": "DoNothing",
         "post_delay": 1000,
@@ -57,14 +56,7 @@
     "__ScenePrivateNetworkWait": {
         "desc": "倒计时或按钮未就绪时只观察，条件改变后交回上层重新截图",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateNetworkWaitSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateNetworkWaitSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 1000,
@@ -86,20 +78,8 @@
     },
     "__ScenePrivatePromptGone": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ScenePrivatePromptGoneSource"
-                }
-            }
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivatePromptGoneSource"],
+        "inverse": true,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -109,12 +89,8 @@
         ]
     },
     "__ScenePrivateRetry": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateRetrySource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateRetrySource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -151,14 +127,7 @@
         "all_of": [
             "__ScenePrivateRetryButton",
             "__ScenePrivateRegularMessage",
-            "__ScenePrivateRegularClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InNetworkDiamond"
-                }
-            }
+            "__ScenePrivateRegularClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -218,14 +187,7 @@
         "all_of": [
             "__ScenePrivateVersionRetryButton",
             "__ScenePrivateVersion",
-            "__ScenePrivateVersionClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InNetworkDiamond"
-                }
-            }
+            "__ScenePrivateVersionClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -271,12 +233,8 @@
         "rate_limit": 0
     },
     "__ScenePrivateDisconnectClose": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateDisconnectCloseSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateDisconnectCloseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -390,34 +348,14 @@
         "all_of": [
             "__ScenePrivateDisconnectButton",
             "__ScenePrivateDisconnectMessage",
-            "__ScenePrivateDisconnectClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InNetworkDiamond"
-                }
-            }
+            "__ScenePrivateDisconnectClear"
         ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ScenePrivateNetworkRecoveredSource": {
-        "desc": "黑屏转场期间保留本轮次数，画面恢复后再判断网络是否已解除",
-        "recognition": "And",
-        "all_of": [
-            "InNetworkClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "SceneWaitBlackScreenLoadingExitSource"
-                }
-            }
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    }
+    "__ScenePrivateNetworkBlocked": {"desc": "网络提示或黑屏时继续等待。", "recognition": "Or", "any_of": [
+            "__ScenePrivateNetworkVisible",
+            "SceneWaitBlackScreenLoadingExitSource"
+        ], "pre_delay": 0, "post_delay": 0, "rate_limit": 0}
 }

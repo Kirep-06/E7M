@@ -737,14 +737,7 @@
         "recognition": "And",
         "all_of": [
             "ForgeReady",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ForgeRetryOverlay"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ForgeHomeVisible"}
         ]
     },
     "__ForgeRetryOverlay": {
@@ -803,14 +796,7 @@
         "all_of": [
             "ForgeChallengeButton",
             "__ForgeRetryHome",
-            "ForgeGate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "ForgeUpgradeArrow"
-                }
-            }
+            "ForgeGate"
         ]
     },
     "__ForgeRetryUnderLimit": {
@@ -818,7 +804,6 @@
         "all_of": [
             "SceneTouchToClose",
             "ForgeBoxCloseable",
-            "InSceneClearAfterBusiness",
             "ForgeBelowThreshold"
         ]
     },
@@ -827,20 +812,13 @@
         "all_of": [
             "ForgeSkillOutside",
             "ForgePanelCloseable",
-            "InSceneClearAfterBusiness",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ForgeSamePanel"
-            }
+            {"recognition": "Custom", "custom_recognition": "ForgeSamePanel"}
         ]
     },
     "ForgePanelCloseable": {
         "desc": "技能标题、面板边框及遮挡用于等待，补点另复核面板外的点击区域。",
         "recognition": "And",
-        "all_of": [
-            "ForgePanel",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["ForgePanel"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -848,10 +826,7 @@
     "ForgeBoxCloseable": {
         "desc": "保管箱标题和出售按钮共同确认原面板，补点另复核库存及关闭提示。",
         "recognition": "And",
-        "all_of": [
-            "ForgeBox",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["ForgeBox"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -861,8 +836,7 @@
         "recognition": "And",
         "all_of": [
             "ForgeConditions",
-            "ForgeIncomplete",
-            "InBusinessInputClear"
+            "ForgeIncomplete"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -920,8 +894,6 @@
         "all_of": [
             "ForgeBox",
             "SceneTouchToClose",
-            "InNetworkClear",
-            "InBusinessInputClear",
             "ForgeBoxCount",
             "ForgeBelowThreshold"
         ],
@@ -931,9 +903,7 @@
         "recognition": "And",
         "all_of": [
             "ForgeSellButton",
-            "ForgeStorageTitle",
-            "InNetworkClear",
-            "InBusinessInputClear"
+            "ForgeStorageTitle"
         ]
     },
     "__ForgeClaimSource": {
@@ -972,8 +942,7 @@
         "recognition": "And",
         "all_of": [
             "ForgePanel",
-            "ForgeUpgradeTarget",
-            "InBusinessInputClear"
+            "ForgeUpgradeTarget"
         ],
         "box_index": 1
     },
@@ -982,7 +951,6 @@
         "all_of": [
             "ForgeSkillOutside",
             "ForgeSkillTitle",
-            "InBusinessInputClear",
             "ForgeSkillFrame"
         ]
     },
@@ -991,7 +959,6 @@
         "all_of": [
             "ForgeSkillOutside",
             "ForgeSkillTitle",
-            "InBusinessInputClear",
             "ForgeSkillFrame"
         ]
     },
@@ -1010,16 +977,7 @@
             "ForgeStartButton",
             "ForgeEnabledStart",
             "ForgeRequirements",
-            "ForgeChallengePanel",
-            "InNetworkClear",
-            "InBusinessInputClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "ForgeIncomplete"
-                }
-            }
+            "ForgeChallengePanel"
         ]
     },
     "__ForgeWinSource": {
@@ -1027,18 +985,14 @@
         "all_of": [
             "ForgeConfirm",
             "ForgeVictory",
-            "ForgeExtraReward",
-            "InNetworkClear",
-            "InBusinessInputClear"
+            "ForgeExtraReward"
         ]
     },
     "__ForgeLossSource": {
         "recognition": "And",
         "all_of": [
             "ForgeReturn",
-            "ForgeDefeat",
-            "InNetworkClear",
-            "InBusinessInputClear"
+            "ForgeDefeat"
         ]
     },
     "__ForgeLeaveGateSource": {
@@ -1046,17 +1000,7 @@
         "all_of": [
             "ForgeConditions",
             "SceneTouchToClose",
-            "ForgeIncomplete",
-            "InNetworkClear",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "ForgeRequirements"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "ForgeMissingRequirements"}
         ],
         "box_index": 1
     }
