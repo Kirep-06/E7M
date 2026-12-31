@@ -51,6 +51,65 @@
             "image": "Foes2.png",
             "stopAfter": 3
         },
+        "cnPvpTab": {
+            "image": "../Scene/CNNpc.png",
+            "click": [
+                1069,
+                100,
+                94,
+                30
+            ],
+            "node": "__ScenePrivateArenaSelectPvp"
+        },
+        "cnFirst": {
+            "image": "PvpList.png",
+            "click": [
+                390,
+                231,
+                80,
+                37
+            ],
+            "node": "__ArenaFirst"
+        },
+        "cnSelected": {
+            "image": "PvpSelected.png",
+            "click": [
+                615,
+                647,
+                52,
+                28
+            ],
+            "node": "__ArenaCheckFirst"
+        },
+        "cnPvpFight": {
+            "image": "Team.png",
+            "click": [
+                802,
+                641,
+                88,
+                38
+            ],
+            "node": "__ArenaPvpStart"
+        },
+        "cnTeamBack": {
+            "image": "Team.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "node": "__ArenaBackFromTeam"
+        },
+        "cnPlayersBack": {
+            "image": "PvpList.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ]
+        },
         "cnNpcTab": {
             "image": "Foes2.png",
             "click": [
@@ -63,6 +122,87 @@
         "cnNpcPending": {
             "image": "Foes2.png",
             "stopAfter": 1
+        },
+        "cnNpc": {
+            "image": "NpcList.png",
+            "click": [
+                309,
+                180,
+                29,
+                29
+            ],
+            "node": "__ArenaNpcPick"
+        },
+        "cnChallenge": {
+            "image": "NpcSelected.png",
+            "click": [
+                615,
+                647,
+                52,
+                28
+            ],
+            "node": "__ArenaNpcChallenge"
+        },
+        "cnQuick": {
+            "image": "NpcQuick.png",
+            "click": [
+                932,
+                640,
+                42,
+                42
+            ],
+            "node": "__ArenaDisableQuick"
+        },
+        "cnFight": {
+            "image": "NpcFight.png",
+            "click": [
+                802,
+                641,
+                88,
+                38
+            ],
+            "node": "__ArenaNpcStart"
+        },
+        "cnWin": {
+            "image": "Settled.png",
+            "click": [
+                1144,
+                644,
+                53,
+                32
+            ],
+            "node": "__ArenaWon"
+        },
+        "cnCancel": {
+            "image": "../Scene/CNFlags.png",
+            "click": [
+                506,
+                534,
+                55,
+                32
+            ],
+            "node": "__ArenaCancelFlags"
+        },
+        "cnNpcBack": {
+            "image": "NpcList.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ]
+        },
+        "cnHubBack": {
+            "image": "Hub.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ]
+        },
+        "cnHome": {
+            "image": "Lobby.png"
         },
         "cnWeekly": {
             "image": "WTitle.png",
@@ -244,6 +384,61 @@
                 52
             ],
             "node": "__ArenaEnableAuto"
+        },
+        "promotion": {
+            "image": "Promotion.png",
+            "click": [
+                517,
+                630,
+                242,
+                64
+            ],
+            "node": "__ArenaPromotionConfirm"
+        },
+        "retryPromotion": {
+            "retry": "promotion"
+        },
+        "promotionStill": {
+            "image": "Promotion.png"
+        },
+        "promotionInterrupted": {
+            "image": "Promotion.png",
+            "hold": 2
+        },
+        "promotionFade": {
+            "image": "PromotionFade.png",
+            "hold": 2
+        },
+        "promotionReward": {
+            "image": "PromotionReward.png",
+            "click": [
+                598,
+                509,
+                84,
+                24
+            ],
+            "node": "__ArenaPromotionReward"
+        },
+        "promotionRewardBeforeClick": {
+            "before": "__ArenaPromotionConfirm",
+            "image": "PromotionReward.png",
+            "click": [
+                598,
+                509,
+                84,
+                24
+            ],
+            "node": "__ArenaPromotionReward"
+        },
+        "promotionReturn": {
+            "image": "PromotionReturn.png",
+            "click": [
+                517,
+                630,
+                242,
+                64
+            ],
+            "node": "__ArenaPromotionConfirm"
         },
         "win": {
             "image": "Win.png",
@@ -1109,6 +1304,32 @@
             ]
         },
         {
+            "name": "arena-cn-npc-to-pvp",
+            "resource": "CN",
+            "entry": "ArenaPvpStart",
+            "options": {"ArenaFlags": []},
+            "steps": [
+                "cnLobby",
+                "cnHub",
+                "cnPvpTab",
+                "cnFirst",
+                "cnSelected",
+                "cnPvpFight",
+                "cnCancel",
+                "cnTeamBack",
+                "cnPlayersBack",
+                "cnHubBack",
+                "cnHome"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "__ScenePrivateEnterNormal",
+                "__ScenePrivateArenaSelectPvp",
+                "InArenaPvp",
+                "__ArenaFinish"
+            ]
+        },
+        {
             "name": "arena-cn-npc-tab",
             "resource": "CN",
             "entry": "ArenaNpcStart",
@@ -1119,6 +1340,37 @@
                 "cnNpcPending"
             ],
             "result": "stop"
+        },
+        {
+            "name": "arena-cn-npc-win",
+            "resource": "CN",
+            "entry": "ArenaNpcStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "cnLobby",
+                "cnHub",
+                "cnNpcTab",
+                "cnNpc",
+                "cnChallenge",
+                "cnQuick",
+                "cnFight",
+                "cnWin",
+                "cnNpc",
+                "cnChallenge",
+                "cnCancel",
+                "cnNpcBack",
+                "cnHubBack",
+                "cnHome"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateArenaOpen",
+                "__ScenePrivateEnterNormal",
+                "__ScenePrivateArenaSelectNpc",
+                "__ArenaNpcPrepare",
+                "__ArenaFinish"
+            ]
         },
         {
             "name": "arena-cn-weekly-obscured",
@@ -2124,6 +2376,90 @@
             "options": {
                 "ArenaFlags": []
             }
+        },
+        {
+            "name": "arena-pvp-promotion",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "win",
+                "promotion",
+                "promotionReward",
+                "promotionFade",
+                "promotionReturn",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ]
+        },
+        {
+            "name": "arena-pvp-promotion-interrupted",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "win",
+                "promotionInterrupted",
+                "promotionRewardBeforeClick",
+                "promotionReturn",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ]
+        },
+        {
+            "name": "arena-pvp-promotion-retry",
+            "entry": "ArenaPvpStart",
+            "options": {
+                "ArenaFlags": []
+            },
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "win",
+                "promotion",
+                "retryPromotion",
+                "network",
+                "first",
+                "selected",
+                "cancel",
+                "playersBack",
+                "hubBack",
+                "home"
+            ]
+        },
+        {
+            "name": "arena-pvp-promotion-exhausted",
+            "entry": "ArenaPvpStart",
+            "steps": [
+                "first",
+                "selected",
+                "pvpFight",
+                "win",
+                "promotion",
+                "retryPromotion",
+                "retryPromotion",
+                "promotionStill"
+            ],
+            "result": "failure",
+            "failureNode": "__ArenaPromotionConfirm",
+            "failedAction": "__ArenaPromotionConfirm"
         },
         {
             "name": "arena-pvp-win-old",

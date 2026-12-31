@@ -268,7 +268,7 @@ func TestPriceHit(t *testing.T) {
 	price := &maa.RecognitionDetail{Results: &maa.RecognitionResults{Best: best}}
 	for _, name := range []string{"__SecretShopBookBuy", "__SecretShopOpenRefresh"} {
 		q := priceFor(name)
-		group := &maa.RecognitionDetail{Name: q.node, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{price, nil}}
+		group := &maa.RecognitionDetail{Name: q.node, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{price}}
 		root := &maa.RecognitionDetail{Name: name, Hit: true, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{group}}
 		if q != &refresh {
 			group.CombinedResult = []*maa.RecognitionDetail{nil, nil, price, nil}
@@ -303,7 +303,7 @@ func TestPriceNode(t *testing.T) {
 		}
 		valid := func() bool {
 			if q == &refresh {
-				return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("other"))})
+				return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)))})
 			}
 			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Ref("icon"), maa.Ref("available"), maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("target"))})
 		}

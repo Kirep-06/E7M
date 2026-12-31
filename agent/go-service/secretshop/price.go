@@ -99,7 +99,7 @@ func (q *quote) priceIndex() int {
 
 func (q *quote) parts() int {
 	if q == &refresh {
-		return 2
+		return 1
 	}
 	return 4
 }

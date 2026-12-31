@@ -13,8 +13,7 @@
                 "template": "SecretShop/Refresh.png",
                 "method": 10001,
                 "threshold": 0.9
-            },
-            "InSecretShop"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,

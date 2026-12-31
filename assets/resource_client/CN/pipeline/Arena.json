@@ -16,5 +16,69 @@
                 "threshold": 0.88
             }
         ]
+    },
+    "__ArenaNpcReward": {
+        "template": [
+            "Arena/NpcReward.png",
+            "Arena/NpcRewardCN.png"
+        ]
+    },
+    "__ScenePrivateArenaSelectPvpSource": {
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
+                    {
+                        "recognition": "TemplateMatch",
+                        "roi": [
+                            1040,
+                            80,
+                            153,
+                            74
+                        ],
+                        "template": "Arena/PvpTab.png",
+                        "threshold": 0.88
+                    },
+                    {
+                        "recognition": "And",
+                        "all_of": [
+                            {
+                                "recognition": "TemplateMatch",
+                                "roi": [
+                                    1040,
+                                    80,
+                                    153,
+                                    74
+                                ],
+                                "template": "Arena/PvpTabCN.png",
+                                "threshold": 0.88
+                            },
+                            {
+                                "recognition": "ColorMatch",
+                                "roi": [
+                                    1015,
+                                    92,
+                                    15,
+                                    48
+                                ],
+                                "method": 40,
+                                "lower": [
+                                    100,
+                                    145,
+                                    50
+                                ],
+                                "upper": [
+                                    115,
+                                    215,
+                                    80
+                                ],
+                                "count": 540
+                            }
+                        ]
+                    }
+                ]
+            },
+            "InArenaList"
+        ]
     }
 }

@@ -734,6 +734,8 @@
             "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ArenaPromotionReward",
+            "[JumpBack]__ArenaPromotionConfirm",
             "__ArenaNpcList"
         ],
         "on_error": [
@@ -792,11 +794,137 @@
             "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ArenaPromotionReward",
+            "[JumpBack]__ArenaPromotionConfirm",
             "[Anchor]ArenaAfterWin"
         ],
         "on_error": [
             "__ArenaCheckWin"
         ]
+    },
+    "__ArenaPromotionRewardSource": {
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "TemplateMatch", "roi": [
+                    580,
+                    500,
+                    120,
+                    48
+                ], "template": "Arena/PromotionClose.png", "threshold": 0.9},
+            {
+                "recognition": "OCR",
+                "roi": [
+                    537,
+                    140,
+                    208,
+                    68
+                ],
+                "expected": [
+                    "^升级奖励$"
+                ]
+            }
+        ]
+    },
+    "__ArenaPromotionReward": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaPromotionRewardSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaPromotionReward",
+            "position_risk": "normal",
+            "retry_node": "__ArenaPromotionReward",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ArenaPromotionConfirmSource": {
+        "desc": "奖励遮罩下仍可匹配底层确认，复核同一按钮下沿的亮绿色。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    509,
+                    622,
+                    258,
+                    80
+                ],
+                "template": "Arena/PromotionConfirm.png",
+                "threshold": 0.95
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    550,
+                    676,
+                    180,
+                    14
+                ],
+                "method": 40,
+                "lower": [
+                    45,
+                    130,
+                    83
+                ],
+                "upper": [
+                    90,
+                    255,
+                    255
+                ],
+                "count": 1800
+            }
+        ],
+        "pre_wait_freezes": {
+            "time": 100,
+            "target": [
+                509,
+                622,
+                258,
+                80
+            ],
+            "rate_limit": 100
+        },
+        "pre_delay": 0
+    },
+    "__ArenaPromotionConfirm": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaPromotionConfirmSource"
+        ],
+        "pre_wait_freezes": {
+            "time": 100,
+            "target": [
+                509,
+                622,
+                258,
+                80
+            ],
+            "rate_limit": 100
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaPromotionConfirm",
+            "position_risk": "normal",
+            "retry_node": "__ArenaPromotionConfirm",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500
     },
     "__ArenaPvpListSource": {
         "recognition": "And",
@@ -2153,6 +2281,8 @@
             "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ArenaPromotionReward",
+            "[JumpBack]__ArenaPromotionConfirm",
             "[Anchor]ArenaAfterWin",
             "__ArenaHomeResume"
         ],

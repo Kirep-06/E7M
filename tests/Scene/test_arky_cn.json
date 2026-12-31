@@ -75,7 +75,16 @@
         {
             "image": "CNNpc.png",
             "hits": [
-                "InArenaNpc"
+                "InArenaNpc",
+                {
+                    "node": "__ScenePrivateArenaSelectPvpSource",
+                    "box": [
+                        1069,
+                        100,
+                        94,
+                        30
+                    ]
+                }
             ]
         },
         {

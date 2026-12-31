@@ -323,6 +323,7 @@ func runRepeatUntil(
 	}
 	shopTab := name == "__ShopEnergyToGeneral" || name == "__ShopEnergyToExchange"
 	arenaAuto := name == "__ArenaEnableAuto"
+	promotion := arenaPromotion(name)
 	autoSent := resumeInput
 	// 原生点击补点复用最后一次轮询。导航、重登和自动开关已有专门复核。
 	latestClick := operation == "" && !resumeInput && !arenaAuto && p.Action == "Click" && p.RetryNode != "" && p.PositionRisk != ""
@@ -343,7 +344,7 @@ func runRepeatUntil(
 			rejected = operation == ""
 			return nil, nil
 		}
-		if resumeInput && !arenaAuto && !resumedSamples.fresh(time.Duration(intervalMs)*time.Millisecond) {
+		if (resumeInput || promotion) && !arenaAuto && !resumedSamples.fresh(time.Duration(intervalMs)*time.Millisecond) {
 			rejected = true
 			return nil, nil
 		}
@@ -448,7 +449,7 @@ func runRepeatUntil(
 	observe := func() (result observation) {
 		lastClick = nil
 		frame := retryFrame{started: time.Now(), source: p.RetryNode}
-		if resumeInput || operation != "" {
+		if resumeInput || operation != "" || promotion {
 			defer func() {
 				if result != unsatisfied {
 					resumedSamples.reset()
@@ -637,10 +638,13 @@ func runRepeatUntil(
 			}
 		}
 		// 重登后只用原轮询帧重新确认同一操作；等待节点已经识别过的目标不再重复识别。
-		if (operation != "" || resumeInput) && !arenaAuto && state == unsatisfied {
+		if (operation != "" || resumeInput || promotion) && !arenaAuto && state == unsatisfied {
 			frame.bounds = img.Bounds()
 			frame.recognize = func(node string) (*maa.RecognitionDetail, error) { return ctx.RunRecognition(node, img) }
 			if !inputClear(operation, targets, frame.recognize) {
+				if promotion {
+					return satisfied // 遮挡交回外层优先分流，不向底层发出点击。
+				}
 				return unknown
 			}
 			// 标题 OCR 漏识时，商店内已选的侧栏同样表明切页完成。
@@ -664,10 +668,13 @@ func runRepeatUntil(
 			latest, ok := inputBox(name, target)
 			// 耗尽后的只读恢复保留连续观察，给迟到的结果留出原有窗口。
 			accept := resumedSamples.accept
-			if operation != "" && (usage.Sent[""] >= limit || expired()) {
+			if promotion || operation != "" && (usage.Sent[""] >= limit || expired()) {
 				accept = resumedSamples.record
 			}
 			if !ok || !accept(&frame) {
+				if promotion && resumedSamples.rebuilding && !clickSent && !resumeInput {
+					return satisfied // 首击前位置发生变化，丢弃本轮候选。
+				}
 				return unknown
 			}
 			box = latest
@@ -707,6 +714,30 @@ func runRepeatUntil(
 		return runOperation(ctx, arg, operationWindow{
 			waits: waitNodes, retry: p.RetryNode, usage: usage, limit: limit, deadline: deadline, window: window,
 		}, stopping, act, observe, &resumedSamples)
+	}
+	// 晋升确认可能被奖励盖住。首击与补点共用只读复拍，转场交回胜利分支重新识别。
+	if promotion && !resumeInput {
+		if usage == nil {
+			return false
+		}
+		img, err := ctrl.CacheImage()
+		if err != nil || img == nil || !resumedSamples.record(&retryFrame{detail: detail, bounds: img.Bounds(), started: time.Now()}) {
+			return false
+		}
+		switch observe() {
+		case satisfied, networkResumed, interrupted:
+			// 首次命中已计入框架，未发出时也要保留空记录，供回跳后继续复核。
+			if len(usage.Sent) == 0 {
+				usage.AwaitingFirst = true
+				if !usage.save(ctx) {
+					return false
+				}
+			}
+			return !stopping()
+		case unsatisfied:
+		default:
+			return false
+		}
 	}
 	if usage != nil {
 		if previous := usage.Sent[identity]; previous > 0 {

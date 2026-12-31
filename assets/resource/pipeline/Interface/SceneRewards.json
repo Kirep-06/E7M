@@ -59,7 +59,7 @@
         "custom_action_param": {
             "action": "Click",
             "position_risk": "normal",
-            "wait_node": "SceneCloseRewardPopup",
+            "wait_node": "InRewardPopup",
             "retry_node": "SceneCloseRewardPopup",
             "input_after": [
                 "EpisodeAdvanced",

@@ -1056,6 +1056,32 @@
                 "SceneCloseRewardPopup"
             ]
         },
+        "starPopup": {
+            "image": "Scene/RewardPopup.png",
+            "click": [
+                599,
+                516,
+                82,
+                24
+            ],
+            "actions": [
+                "SceneCloseRewardPopup"
+            ]
+        },
+        "starCloseMiss": {
+            "image": "EpisodePush/GuardStars.png",
+            "hold": 1
+        },
+        "starCloseRetry": {
+            "image": "Scene/RewardPopup.png",
+            "minDelay": 3,
+            "click": [
+                599,
+                516,
+                82,
+                24
+            ]
+        },
         "nextChapter": {
             "image": "EpisodePush/ChapterSix.png",
             "click": [
@@ -2852,6 +2878,26 @@
             "expectedNodes": [
                 "__EpisodeSupporterGone",
                 "__ScenePrivateTutorialGone",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "episode-star-close-retry",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "start",
+                "victory",
+                "mvp",
+                "starPopup",
+                "starCloseMiss",
+                "starCloseRetry",
+                "nextChapter",
+                "login"
+            ],
+            "expectedNodes": [
+                "SceneCloseRewardPopup",
                 "EpisodeAdvanced"
             ],
             "result": "failure"

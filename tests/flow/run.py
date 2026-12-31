@@ -406,7 +406,7 @@ def check_long_press(events, steps):
 # item scans, then continue through the boss and settlement. Bound the whole
 # replay separately from the production deadlines for each input.
 LONG_EXPLORATION = {
-    "explore-rest-rank-recover",
+    "explore-rest-rank-recover", "explore-event-rank-recover",
     "explore-investment-clip-retry", "explore-investment-clip-network",
     "explore-battle-rank-complete", "explore-battle-rank-recover", "explore-battle-english-loot-login",
     "explore-investment-popups", "explore-investment-popup-groups", "explore-investment-battle-popups",
@@ -420,6 +420,10 @@ def run(suite, case, steps, images, directory):
     refreshes = case.get("refreshes", 0)
     result = case.get("result", "success")
     entry, override = options(suite, case)
+    if case["name"] == "episode-star-close-retry":
+        # Only the log survived the missed close prompt. Separate two real frames
+        # (1.0 vs 0.99975) for this test only, keeping the popup body detector intact.
+        override["SceneRewardClickToClose"] = {"threshold": 0.9999}
     if suite == "AndroidOpenGame" and case.get("shortStartupWait"):
         # Exercise the real timeout path within the worker's 60-second limit.
         startup = read(ASSETS / "resource/pipeline/OpenGame.json")
