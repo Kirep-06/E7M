@@ -58,12 +58,12 @@ type operationWindow struct {
 	window   time.Duration
 }
 
-// 弹窗和网络中断只重建稳定观察，不延长整笔期限。耗尽后仍能接收迟到结果。
+// 弹窗和网络中断重新观察，不延长整笔期限。耗尽后仍能接收迟到结果。
 func runOperation(ctx *maa.Context, arg *maa.CustomActionArg, op operationWindow, stopping func() bool, act func() (*maa.ActionDetail, error), observe func() observation, samples *retrySamples) bool {
 	name := arg.CurrentTaskName
 	usage, limit, window, deadline := op.usage, op.limit, op.window, op.deadline
 	next := time.Now().Add(window)
-	// 回跳、回厅和重登都沿用实际发送后的窗口。重新取证仍须连续稳定。
+	// 回跳、回厅和重登都沿用实际发送后的窗口。到窗时再用当前帧确认目标。
 	if usage.Pending != nil {
 		next = time.Unix(0, usage.Pending.Until)
 	}
@@ -115,26 +115,16 @@ func runOperation(ctx *maa.Context, arg *maa.CustomActionArg, op operationWindow
 			if usage.Sent[""] >= limit || !time.Now().Before(deadline) {
 				break
 			}
-			// 临发再拍。若切页或目标漂移，不能沿用上一个窗口的框。
-			if stopping() {
+			// 用窗口到期后的第一张有效轮询帧。识别耗时跨窗时立即取新帧。
+			if samples.started.Before(next) {
+				pollAt = time.Now()
+				continue
+			}
+			report("原目标仍可操作，按最新框补点")
+			if !send() {
 				return false
 			}
-			switch observe() {
-			case satisfied:
-				return !stopping()
-			case aborted:
-				return false
-			case networkResumed:
-				next = time.Now().Add(window)
-			case unsatisfied:
-				if samples.fresh(window) && time.Now().Before(deadline) {
-					report("原目标仍可操作，按最新框补点")
-					if !send() {
-						return false
-					}
-					pollAt = time.Now().Add(poll)
-				}
-			}
+			pollAt = time.Now().Add(poll)
 		}
 		if usage.Sent[""] >= limit && !time.Now().Before(next) {
 			break
@@ -167,4 +157,15 @@ func runOperation(ctx *maa.Context, arg *maa.CustomActionArg, op operationWindow
 		}
 	}
 	return false
+}
+
+// 仅在导航轮询已排除网络、公共弹窗、登录和日切时，复用同帧结论。
+// 重登或候选不完整时仍走完整检查。
+func inputClear(popup string, targets []string, recognize func(string) (*maa.RecognitionDetail, error)) bool {
+	if (popup == "InCommonPopup" || popup == "InForgeCommonPopup") && slices.Contains(targets, "InLogin") && slices.Contains(targets, "InBusinessDateOrTitle") {
+		d, err := recognize("InSceneOverlay")
+		return err == nil && d != nil && !d.Hit
+	}
+	d, err := recognize("InBusinessInputClear")
+	return err == nil && d != nil && d.Hit
 }

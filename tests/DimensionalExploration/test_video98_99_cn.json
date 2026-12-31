@@ -1,0 +1,172 @@
+{
+    "configs": {
+        "name": "国服次元探查阶段、剧情与未通关结算（录屏 98、99）",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Video98StageTwo.png",
+            "hits": [
+                "__ExploreHome",
+                "__ExploreTitle",
+                "__ExploreEntrySymbol",
+                "__ExploreDifficulty",
+                {
+                    "node": "__ExploreStartButton",
+                    "box": [
+                        1017,
+                        637,
+                        138,
+                        44
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Video98Start.png",
+            "hits": [
+                "__ExploreHome",
+                "__ExploreTitle",
+                "__ExploreEntrySymbol",
+                "__ExploreDifficulty",
+                {
+                    "node": "__ExploreStartButton",
+                    "box": [
+                        1017,
+                        637,
+                        138,
+                        44
+                    ]
+                },
+                "__ExploreStageOne"
+            ]
+        },
+        {
+            "image": "Video98Story.png",
+            "hits": [
+                "__ExploreStory",
+                {
+                    "node": "__ExploreStoryHistory",
+                    "box": [
+                        1081,
+                        19,
+                        38,
+                        39
+                    ]
+                },
+                {
+                    "node": "__ExploreSkip",
+                    "box": [
+                        1236,
+                        23,
+                        20,
+                        30
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Video98SkipPrompt.png",
+            "hits": [
+                {
+                    "node": "__ExploreStoryHistory",
+                    "box": [
+                        1081,
+                        19,
+                        38,
+                        39
+                    ]
+                },
+                "__ExploreSkipQuestion",
+                "__ExploreModal",
+                {
+                    "node": "__ExploreConfirm",
+                    "box": [
+                        716,
+                        439,
+                        66,
+                        42
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Video99ScoreA.png",
+            "hits": [
+                {
+                    "node": "__ExploreSummaryClose",
+                    "box": [
+                        610,
+                        685,
+                        15,
+                        15
+                    ]
+                },
+                "__ExploreExpeditionSummary",
+                "__ExploreSummaryFragmentsIcon",
+                "__ExploreSummaryNodesIcon",
+                "__ExploreSummaryLootIcon",
+                "__ExploreBossCount"
+            ]
+        },
+        {
+            "image": "Video99ReturnA.png",
+            "hits": [
+                "__ExploreHome",
+                "__ExploreTitle",
+                "__ExploreEntrySymbol",
+                "__ExploreDifficulty",
+                {
+                    "node": "__ExploreStartButton",
+                    "box": [
+                        1017,
+                        637,
+                        138,
+                        44
+                    ]
+                },
+                "__ExploreStageOne"
+            ]
+        },
+        {
+            "image": "Video99ScoreB.png",
+            "hits": [
+                {
+                    "node": "__ExploreSummaryClose",
+                    "box": [
+                        610,
+                        685,
+                        15,
+                        15
+                    ]
+                },
+                "__ExploreExpeditionSummary",
+                "__ExploreSummaryFragmentsIcon",
+                "__ExploreSummaryNodesIcon",
+                "__ExploreSummaryLootIcon",
+                "__ExploreBossCount"
+            ]
+        },
+        {
+            "image": "Video99ReturnB.png",
+            "hits": [
+                "__ExploreHome",
+                "__ExploreTitle",
+                "__ExploreEntrySymbol",
+                "__ExploreDifficulty",
+                {
+                    "node": "__ExploreStartButton",
+                    "box": [
+                        1017,
+                        637,
+                        138,
+                        44
+                    ]
+                },
+                "__ExploreStageOne"
+            ]
+        }
+    ]
+}

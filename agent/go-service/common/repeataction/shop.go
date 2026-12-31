@@ -68,3 +68,28 @@ func shopOpenPending(d *maa.RecognitionDetail, nodes []string) bool {
 	}
 	return true
 }
+
+// 侧栏 Source 的 Or 优先匹配已选模板。v4.1.0 的子项没有 Hit，
+// 只有完整命中的末分支可作证据，缺少组合详情时沿用同帧识别。
+func selectedTab(d *maa.RecognitionDetail, recognize func(string) (*maa.RecognitionDetail, error)) (bool, bool) {
+	if d == nil || !d.Hit {
+		return false, false
+	}
+	name := d.Name + "Selected"
+	if source := child(d, d.Name+"Source"); source != nil && source.Algorithm == "Or" {
+		items := source.CombinedResult
+		if len(items) > 0 && items[0] != nil && items[0].Name == name {
+			if len(items) == 1 && items[0].Box == d.Box && d.Box[2] > 0 && d.Box[3] > 0 {
+				return true, true
+			}
+			if len(items) == 2 && items[0].Box == (maa.Rect{}) && items[1] != nil && items[1].Box == d.Box && d.Box[2] > 0 && d.Box[3] > 0 {
+				return false, true
+			}
+		}
+	}
+	selected, err := recognize(name)
+	if err != nil || selected == nil {
+		return false, false
+	}
+	return selected.Hit, true
+}

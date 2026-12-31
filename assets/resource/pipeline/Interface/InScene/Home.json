@@ -1,6 +1,6 @@
 {
     "InHomeArrived": {
-        "desc": "启动、回厅和主线复用大厅的英雄亮态与 Episode 判断，排除前景遮挡。",
+        "desc": "启动、回厅和主线复用白星与菜单颜色判断，排除前景遮挡。",
         "recognition": "And",
         "all_of": [
             "InHome",
@@ -11,13 +11,9 @@
         "rate_limit": 0
     },
     "InHome": {
-        "desc": "英雄图标亮态且 Episode 已出现，低等级大厅可能没有圣域",
-        "recognition": "And",
-        "all_of": [
-            "__ScenePrivateHomeHero",
-            "__ScenePrivateHomeHeroBright",
-            "InHomeEpisode"
-        ],
+        "desc": "白星与菜单颜色联合确认大厅，识别框仅标识白星",
+        "recognition": "Custom",
+        "custom_recognition": "SceneHome",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -32,26 +28,6 @@
         ],
         "template": "SceneManager/Hero.png",
         "threshold": 0.8,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__ScenePrivateHomeHeroBright": {
-        "recognition": "ColorMatch",
-        "roi": [
-            963,
-            628,
-            40,
-            37
-        ],
-        "method": 6,
-        "lower": [
-            205
-        ],
-        "upper": [
-            255
-        ],
-        "count": 40,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

@@ -324,19 +324,19 @@ func runRepeatUntil(
 	shopTab := name == "__ShopEnergyToGeneral" || name == "__ShopEnergyToExchange"
 	arenaAuto := name == "__ArenaEnableAuto"
 	autoSent := resumeInput
-	// 其他普通点击在末次轮询的同一帧取补点位置。导航、重登和自动开关已有专门复核。
-	normalClick := operation == "" && !resumeInput && !arenaAuto && p.PositionRisk == "normal" && p.Action == "Click" && p.RetryNode != ""
-	var normalSent bool
-	var lastNormal *retryFrame
+	// 原生点击补点复用最后一次轮询。导航、重登和自动开关已有专门复核。
+	latestClick := operation == "" && !resumeInput && !arenaAuto && p.Action == "Click" && p.RetryNode != "" && p.PositionRisk != ""
+	var clickSent bool
+	var lastClick *retryFrame
 	resumedSamples := retrySamples{risk: repeatRisk(p.PositionRisk)}
 	autoSamples := retrySamples{risk: repeatRisk(p.PositionRisk)}
-	batch := shopObservation(name, untilFound, waitNodes)
-	checkWindowEnd := batch != nil || resumeInput || arenaAuto || name == "__ArenaBuyFriendship" || name == "__ExploreConfirmStage"
-	// 首击沿用候选帧作为观察起点，补点在原等待窗口内重新积累连续证据。
-	var episodeBoxes []maa.Rect
-	if name == "__ScenePrivateOpenEpisode" {
-		episodeBoxes = []maa.Rect{box}
+	batchNodes := waitNodes
+	if untilFound && strings.HasPrefix(name, "__SecretShop") {
+		// 批量观察首项已覆盖两种网络提示，保留原列表给异常分流。
+		batchNodes = slices.DeleteFunc(slices.Clone(waitNodes), func(n string) bool { return n == "InNetworkDiamond" || n == "InNetworkPrompt" })
 	}
+	batch := shopObservation(name, untilFound, batchNodes)
+	checkWindowEnd := batch != nil || resumeInput || arenaAuto || name == "__ArenaBuyFriendship" || name == "__ExploreConfirmStage"
 
 	act := func() (*maa.ActionDetail, error) {
 		if expired() {
@@ -347,14 +347,13 @@ func runRepeatUntil(
 			rejected = true
 			return nil, nil
 		}
-		if normalClick && normalSent {
-			if lastNormal == nil {
+		if latestClick && clickSent {
+			if lastClick == nil {
 				rejected = true
 				return nil, nil
 			}
-			target, ok := lastNormal.target(arg)
-			lastNormal = nil
-			if !ok {
+			target, ok := lastClick.target(arg)
+			if !ok || p.Identity && inputIdentity(lastClick.detail) != identity {
 				rejected = true
 				return nil, nil
 			}
@@ -365,51 +364,6 @@ func runRepeatUntil(
 			}
 		}
 		resumedSamples.reset()
-		if name == "__ScenePrivateOpenEpisode" && (operation == "" || usage.Sent[identity] > 0) {
-			observed := episodeBoxes
-			episodeBoxes = nil
-			if len(observed) == 0 {
-				return nil, nil
-			}
-			// 复用本轮借用的控制器，再次 GetController 会使后续观察的句柄失效。
-			job, err := ctrl.PostScreencap()
-			if err != nil || job == nil || !job.Wait().Success() {
-				return nil, nil
-			}
-			img, err := ctrl.CacheImage()
-			if err != nil || img == nil || stopping() {
-				return nil, nil
-			}
-			d, err := ctx.RunRecognition(p.RetryNode, img)
-			if err != nil || d == nil || !d.Hit || recogtarget.CheckPosition(recogtarget.RiskNormal, append(observed, d.Box)...).Reason != "" {
-				return nil, nil
-			}
-			box = d.Box
-		}
-		if arenaAuto && autoSent {
-			// Recheck the switch immediately before sending the click. A transition
-			// returns to observation without consuming the input budget.
-			job, err := ctrl.PostScreencap()
-			if err != nil || job == nil || !job.Wait().Success() || stopping() {
-				return nil, nil
-			}
-			img, err := ctrl.CacheImage()
-			if err != nil || img == nil {
-				return nil, nil
-			}
-			if on, valid := battleauto.Check(ctx, img, "__ArenaField"); !valid || on {
-				return nil, nil
-			}
-			d, err := ctx.RunRecognition("__ArenaEnableAutoSource", img)
-			observed := autoSamples.boxes
-			if len(observed) == 0 {
-				observed = []maa.Rect{box}
-			}
-			if err != nil || d == nil || !d.Hit || recogtarget.CheckPosition(recogtarget.RiskNormal, append(observed, d.Box)...).Reason != "" {
-				return nil, nil
-			}
-			box = d.Box
-		}
 		current := actionNode
 		if custom {
 			if detail == nil {
@@ -426,6 +380,10 @@ func runRepeatUntil(
 			rejected = stopping() || operation == ""
 			return nil, nil
 		}
+		// 自动开关的末次轮询已核对战场、开关和位置。样本不足时不占用输入次数。
+		if arenaAuto && autoSent && !autoSamples.fresh(time.Duration(intervalMs)*time.Millisecond) {
+			return nil, nil
+		}
 		if usage != nil {
 			if !usage.reserve(ctx, identity, limit) || stopping() {
 				rejected = true
@@ -433,10 +391,6 @@ func runRepeatUntil(
 			}
 		}
 		if arenaAuto {
-			// 截图失败或复核不足时只观察，不能沿用上次的点击框。
-			if autoSent && !autoSamples.fresh(time.Duration(intervalMs)*time.Millisecond) {
-				return nil, nil
-			}
 			autoSent = true
 			autoSamples.reset()
 		}
@@ -482,7 +436,7 @@ func runRepeatUntil(
 				return tap, nil
 			}
 		}
-		normalSent = normalClick
+		clickSent = latestClick
 		result, err := runInput(ctx, box, current)
 		if custom && (err != nil || result == nil || !result.Success) {
 			rejected = true
@@ -492,11 +446,9 @@ func runRepeatUntil(
 	recoverable := !networkControl && !slices.Contains(waitNodes, "InArenaDisconnected") && (!untilFound || slices.Contains(waitNodes, networkVisible) || slices.Contains(waitNodes, "InNetworkDiamond") && slices.Contains(waitNodes, "InNetworkPrompt"))
 	var blackUntil time.Time
 	observe := func() (result observation) {
-		lastNormal = nil
-		var frame retryFrame
+		lastClick = nil
+		frame := retryFrame{started: time.Now(), source: p.RetryNode}
 		if resumeInput || operation != "" {
-			frame.started = time.Now()
-			frame.source = p.RetryNode
 			defer func() {
 				if result != unsatisfied {
 					resumedSamples.reset()
@@ -510,37 +462,28 @@ func runRepeatUntil(
 				}
 			}()
 		}
-		// 网络、遮挡、截图失败或入口消失都中断本段观察。
-		previous := episodeBoxes
-		episodeBoxes = nil
 		job, err := ctrl.PostScreencap()
 		if err != nil || job == nil {
 			return unknown
 		}
 		job.Wait()
-		if ((batch != nil || operation != "" || resumeInput || normalClick || arenaAuto || name == "__ScenePrivateOpenEpisode") && !job.Success()) || (batch != nil && stopping()) {
+		if ((batch != nil || operation != "" || resumeInput || latestClick || arenaAuto) && !job.Success()) || (batch != nil && stopping()) {
 			return unknown
 		}
 		img, err := ctrl.CacheImage()
 		if err != nil || img == nil {
 			return unknown
 		}
-		if normalClick {
+		if latestClick {
 			// 包括商店批量识别直接返回的未到页结果。中断、遮挡和失败帧不参与补点。
 			defer func() {
 				if result != unsatisfied {
 					return
 				}
-				frame.source, frame.bounds = p.RetryNode, img.Bounds()
-				// 等待节点和点击目标不同时，只在实际补点前读取最后一次轮询的缓存图。
-				frame.recognize = func(node string) (*maa.RecognitionDetail, error) {
-					cached, err := ctrl.CacheImage()
-					if err != nil || cached == nil {
-						return nil, err
-					}
-					return ctx.RunRecognition(node, cached)
-				}
-				lastNormal = &frame
+				frame.bounds = img.Bounds()
+				// 等待节点和点击目标不同时，补点也只读当前轮询帧。
+				frame.recognize = func(node string) (*maa.RecognitionDetail, error) { return ctx.RunRecognition(node, img) }
+				lastClick = &frame
 			}()
 		}
 		if !untilFound && (name == "__WorldBossLaunch" || name == "__ArenaNpcStart" || name == "__ArenaPvpStart") {
@@ -555,12 +498,12 @@ func runRepeatUntil(
 		// 只在正常命中或开窗完整未命中时复用同帧结果。网络、遮挡、异常返回原观察链，沿用同一张图。
 		if recoverable && batch != nil && !resumeInput {
 			result, err := ctx.RunRecognitionDirect(batch.Type, batch.Param, img)
-			if err == nil && untilFound && shopOpenPending(result, waitNodes) {
+			if err == nil && untilFound && shopOpenPending(result, batchNodes) {
 				blackUntil = time.Time{}
 				recovered = false
 				return unsatisfied
 			}
-			if err == nil && shopObserved(result, untilFound, waitNodes[0]) {
+			if err == nil && shopObserved(result, untilFound, batchNodes[0]) {
 				if !untilFound {
 					blackUntil = time.Time{}
 				}
@@ -574,7 +517,7 @@ func runRepeatUntil(
 		}
 		if recoverable || operation != "" {
 			visible, err := ctx.RunRecognition(networkVisible, img)
-			if operation != "" && (err != nil || visible == nil) {
+			if (operation != "" || arenaAuto || latestClick || resumeInput) && (err != nil || visible == nil) {
 				return unknown
 			}
 			if visible != nil && err == nil && visible.Hit {
@@ -612,7 +555,7 @@ func runRepeatUntil(
 		state := checkTargets(targets, untilFound, func(node string) (*maa.RecognitionDetail, error) {
 			d, err := ctx.RunRecognition(node, img)
 			if err == nil && d != nil && d.Hit {
-				if (resumeInput || normalClick) && node == p.RetryNode {
+				if node == p.RetryNode {
 					frame.detail = d
 				}
 				if custom && node == "__ExplorePending" {
@@ -637,18 +580,18 @@ func runRepeatUntil(
 					field, err := ctx.RunRecognition("__ArenaField", img)
 					if err != nil || field == nil || !field.Hit {
 						autoSamples.reset()
-					} else if autoSamples.record(&retryFrame{detail: d, bounds: img.Bounds(), started: time.Now()}) {
+					} else if autoSamples.accept(&retryFrame{detail: d, bounds: img.Bounds(), started: frame.started}) {
 						box = d.Box
 					}
-				}
-				if node == "__ShopEnergyFree" {
-					box = d.Box
 				}
 			}
 			return d, err
 		})
 		if operation == "" && recoverable && (state != satisfied || !untilFound) {
 			black, err := ctx.RunRecognition(blackScreen, img)
+			if (arenaAuto || latestClick || resumeInput) && (err != nil || black == nil) {
+				return unknown
+			}
 			if err == nil && black != nil && black.Hit {
 				if blackUntil.IsZero() {
 					blackUntil = time.Now().Add(20 * time.Second)
@@ -675,18 +618,7 @@ func runRepeatUntil(
 			if !d.Hit {
 				return satisfied
 			}
-			box = d.Box
-		}
-		if state == unsatisfied && name == "__ScenePrivateOpenEpisode" {
-			d, err := ctx.RunRecognition(p.RetryNode, img)
-			if err != nil || d == nil || !d.Hit {
-				return unknown
-			}
 			frame.detail = d
-			episodeBoxes = append(previous, d.Box)
-			if len(previous) > 0 && recogtarget.CheckPosition(recogtarget.RiskNormal, episodeBoxes...).Reason != "" {
-				episodeBoxes = []maa.Rect{d.Box}
-			}
 		}
 		if state == unsatisfied && signPage != nil {
 			body := sampleBody(img)
@@ -699,7 +631,7 @@ func runRepeatUntil(
 		}
 		if state == unsatisfied && name == "__ArenaNpcPick" {
 			if d, err := ctx.RunRecognition(p.RetryNode, img); err == nil && d != nil && d.Hit && inputIdentity(d) == identity {
-				box = d.Box
+				frame.detail = d
 			} else {
 				return aborted
 			}
@@ -708,17 +640,20 @@ func runRepeatUntil(
 		if (operation != "" || resumeInput) && !arenaAuto && state == unsatisfied {
 			frame.bounds = img.Bounds()
 			frame.recognize = func(node string) (*maa.RecognitionDetail, error) { return ctx.RunRecognition(node, img) }
-			clear, err := frame.recognize("InBusinessInputClear")
-			if err != nil || clear == nil || !clear.Hit {
+			if !inputClear(operation, targets, frame.recognize) {
 				return unknown
 			}
 			// 标题 OCR 漏识时，商店内已选的侧栏同样表明切页完成。
 			if shopTab {
-				selected, err := frame.recognize(name + "Selected")
-				if err != nil || selected == nil {
+				d, err := frame.lookup(p.RetryNode)
+				if err != nil || d == nil || !d.Hit {
 					return unknown
 				}
-				if selected.Hit {
+				selected, valid := selectedTab(d, frame.recognize)
+				if !valid {
+					return unknown
+				}
+				if selected {
 					return satisfied
 				}
 			}
@@ -727,7 +662,12 @@ func runRepeatUntil(
 				return unknown
 			}
 			latest, ok := inputBox(name, target)
-			if !ok || !resumedSamples.record(&frame) {
+			// 耗尽后的只读恢复保留连续观察，给迟到的结果留出原有窗口。
+			accept := resumedSamples.accept
+			if operation != "" && (usage.Sent[""] >= limit || expired()) {
+				accept = resumedSamples.record
+			}
+			if !ok || !accept(&frame) {
 				return unknown
 			}
 			box = latest
@@ -749,15 +689,17 @@ func runRepeatUntil(
 		}
 		// 侧栏也显示已选分类。在入口缓存帧上匹配选中态，避免重复切换。
 		if usage.Sent[""] == 0 && shopTab {
-			img, err := ctrl.CacheImage()
-			if err != nil || img == nil || stopping() {
+			selected, valid := selectedTab(arg.RecognitionDetail, func(node string) (*maa.RecognitionDetail, error) {
+				img, err := ctrl.CacheImage()
+				if err != nil || img == nil || stopping() {
+					return nil, err
+				}
+				return ctx.RunRecognition(node, img)
+			})
+			if !valid || stopping() {
 				return false
 			}
-			selected, err := ctx.RunRecognition(name+"Selected", img)
-			if err != nil || selected == nil || stopping() {
-				return false
-			}
-			if selected.Hit {
+			if selected {
 				return true
 			}
 		}
@@ -775,6 +717,7 @@ func runRepeatUntil(
 			if signPage != nil || resumeInput {
 				// 重登或重入同一签到页，重新观察完整窗口后才允许再发。
 				repeatCount++
+				clickSent = latestClick
 				act = skipInitial(act)
 			}
 		}

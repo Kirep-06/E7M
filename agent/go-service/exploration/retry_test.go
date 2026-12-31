@@ -34,6 +34,56 @@ func TestRetryUsesOriginalRequest(t *testing.T) {
 	}
 }
 
+func TestRetryUsesLatestButton(t *testing.T) {
+	r := request{Serial: 1, Step: "FilterList", Target: evidence{Box: box{700, 24, 21, 18}, Kind: "Ras", Role: 1}}
+	s := journal{Request: &r}
+	fresh := r.Target
+	fresh.Box = box{713, 18, 28, 21}
+	p := r.retryTarget(fresh)
+	if !s.accepts(r.Step, p) || p.Box != fresh.Box {
+		t.Fatal("retry lost latest button")
+	}
+	for _, change := range []func(*candidate){
+		func(p *candidate) { p.Kind = "Helga" }, func(p *candidate) { p.Role++ },
+		func(p *candidate) { p.Box[0] = -1 }, func(p *candidate) { p.Box[1] = 710 },
+		func(p *candidate) { p.Box[2] = 0 }, func(p *candidate) { p.InputIdentity = "2" },
+	} {
+		bad := p
+		change(&bad)
+		if s.accepts(r.Step, bad) {
+			t.Fatal("different request, hero, slot or invalid box accepted")
+		}
+	}
+}
+
+func TestRetryPopupControls(t *testing.T) {
+	old := evidence{Box: box{484, 436, 135, 42}, Refs: []box{{669, 436, 135, 42}}}
+	fresh := evidence{Box: box{494, 436, 142, 42}, Refs: []box{{679, 436, 142, 42}}}
+	if !old.sameForStep("CancelWarning", fresh) {
+		t.Fatal("paired buttons moved together")
+	}
+	fresh.Refs[0] = box{}
+	if old.sameForStep("CancelWarning", fresh) {
+		t.Fatal("missing confirm button")
+	}
+
+	old = evidence{Box: box{1050, 140, 32, 32}, Kind: "CloseRank"}
+	fresh = old
+	fresh.Box[0] += 12
+	if !old.sameForStep("SupplyPopup", fresh) {
+		t.Fatal("rank close button moved")
+	}
+	level := evidence{Box: box{582, 624, 116, 28}, Kind: "CloseLevel", Refs: []box{{520, 600, 216, 70}, {590, 625, 20, 20}}}
+	if old.sameForStep("SupplyPopup", level) || !level.sameForStep("SupplyPopup", level) {
+		t.Fatal("wrong popup identity")
+	}
+	fresh = level
+	fresh.Box[0]++
+	if level.sameForStep("SupplyPopup", fresh) {
+		t.Fatal("level tap point moved")
+	}
+}
+
 func TestRetryLocksRandomChoiceAndPrice(t *testing.T) {
 	pool := []box{{70, 520, 362, 131}, {450, 520, 362, 131}}
 	e := evidence{Box: pool[1], Choices: pool, Refs: pool, Signature: "caption+price"}
@@ -101,6 +151,22 @@ func TestRetryLootCardAndReadOnlyHandoff(t *testing.T) {
 		if g.awaitingCard(10, s) || s.accepts(r.Step, r.retryTarget(r.Target)) {
 			t.Fatal("result-only window reopened inputs")
 		}
+	}
+}
+
+func TestLootControlKeepsRequestStateSeparate(t *testing.T) {
+	button := box{1050, 140, 32, 32}
+	card := lootCard{Art: sample{5, 90, 20}, Name: sample{15, 40, 80}}
+	f := frame{lootControl: &lootControl{button: button, card: card}}
+	if p := f.lootPopup(lootClose{OnlyResult: true}); p.Box != (box{}) || p.Kind != "unready" {
+		t.Fatal("result-only observation authorized a click")
+	}
+	if p := f.lootPopup(lootClose{}); p.Box != button || !p.Card.same(card) {
+		t.Fatal("original request lost the current control")
+	}
+	f.invalid = true
+	if p := f.lootPopup(lootClose{}); p.Box != (box{}) {
+		t.Fatal("invalid frame reused the control")
 	}
 }
 

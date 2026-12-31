@@ -32,7 +32,10 @@
         },
         {
             "image": "DateHomeEarly.png",
-            "hits": []
+            "hits": [
+                "InHome",
+                "InHomeArrived"
+            ]
         },
         {
             "image": "DateSignIn.png",
@@ -40,7 +43,10 @@
         },
         {
             "image": "DateHome.png",
-            "hits": []
+            "hits": [
+                "InHome",
+                "InHomeArrived"
+            ]
         }
     ]
 }

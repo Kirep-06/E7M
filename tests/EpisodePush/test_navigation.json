@@ -9,12 +9,14 @@
         {
             "image": "HomeEarly.png",
             "hits": [
+                "__ScenePrivateOpenEpisodeSource",
                 "__ScenePrivateHomeTryWakeKnown"
             ]
         },
         {
             "image": "HomePartial.png",
             "hits": [
+                "__ScenePrivateOpenEpisodeSource",
                 "__ScenePrivateHomeTryWakeKnown"
             ]
         },

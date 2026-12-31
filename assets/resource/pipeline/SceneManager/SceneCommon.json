@@ -283,7 +283,21 @@
             "mode": "back",
             "input_after": ["__ScenePrivateAnyEnterHomeSuccess"]
         },
+        "anchor": {
+            "SceneHomeArrival": "__ScenePrivateReturnHomeSeen"
+        },
         "post_delay": 1000
+    },
+    "__ScenePrivateReturnHomeSeen": {
+        "desc": "返回箭头后首次看到大厅，短暂确认后回跳，由公共回厅重新截图并优先处理遮挡。",
+        "recognition": "And",
+        "all_of": ["InHomeArrived"],
+        "pre_delay": 0,
+        "post_delay": 100,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
     },
     "__ScenePrivateGrowthExitSource": {
         "recognition": "And",

@@ -33,8 +33,8 @@ func TestFirstInputChecks(t *testing.T) {
 		checks int
 		steps  string
 	}{
-		{0, "CancelSupply"},
-		{1, "FilterList CloseFilter Auto CancelWarning SupplyLoot LeaveSupply SupplyPopup CloseRank CloseLevel CloseLoot CancelPurchase"},
+		{0, "FilterList CloseFilter Auto CancelWarning CancelSupply SupplyPopup CloseRank CloseLevel"},
+		{1, "SupplyLoot LeaveSupply CloseLoot CancelPurchase"},
 		{1, "EventRank BattleRank"},
 		{2, "ScrollForward ScrollBack Map ResumeMap OpenOffer Buy ClosePurchase PickHero CostReturn Hire"},
 	} {

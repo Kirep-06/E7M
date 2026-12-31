@@ -1,4 +1,9 @@
 {
+    "DimensionalExplorationStart": {
+        "attach": {
+            "CNLayout": true
+        }
+    },
     "__ExploreStoryPrompt": {
         "template": [
             "EpisodePush/StoryPrompt.png",
@@ -21,6 +26,60 @@
         "template": [
             "DimensionalExploration/BuyTitle.png",
             "SecretShop/DialogCN.png"
+        ]
+    },
+    "__ExploreDifficulty": {
+        "template": [
+            "DimensionalExploration/Difficulty.png",
+            "DimensionalExploration/DifficultyCN.png"
+        ]
+    },
+    "__ExploreExpeditionSummary": {
+        "roi": [
+            797,
+            122,
+            96,
+            110
+        ]
+    },
+    "__ExploreSummaryNodesIcon": {
+        "roi": [
+            619,
+            128,
+            96,
+            96
+        ]
+    },
+    "__ExploreSummaryFragmentsIcon": {
+        "roi": [
+            974,
+            130,
+            84,
+            88
+        ]
+    },
+    "__ExploreSummaryLootIcon": {
+        "roi": [
+            1147,
+            128,
+            96,
+            96
+        ]
+    },
+    "__ExploreBossCount": {
+        "roi": [
+            263,
+            219,
+            29,
+            29
+        ]
+    },
+    "__ExploreStoryHistory": {
+        "roi": [
+            1071,
+            9,
+            58,
+            59
         ]
     }
 }

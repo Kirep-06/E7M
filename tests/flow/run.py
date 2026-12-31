@@ -533,6 +533,7 @@ def run(suite, case, steps, images, directory):
         openings = {
             "offer": "__SecretShopBookBuy", "refresh": "__SecretShopOpenRefresh",
             "pointsOffer": "__SecretShopPointsBuy", "medalOffer": "__SecretShopMedalBuy",
+            "cnPointsOffer": "__SecretShopPointsBuy",
         }
         # The controller validates each click including retries. Each opening has one outer action.
         expected = [(i, openings[key]) for i, key in enumerate(case["steps"]) if key in openings]
@@ -825,12 +826,6 @@ def main():
         shard, total = map(int, requested[1:])
         requested = []
     selected = requested or names.copy()
-    if not requested:
-        for name in ("arena-pvp-loss", "arena-pvp-retry"):
-            selected.remove(name)
-            print(f"DEFER {name} (this Alpha only, not passed) "
-                  "Missing third-row selection with both preceding rows defeated. "
-                  "Restore default coverage after verifying selection through defeat.", flush=True)
     require(set(selected) <= set(names), f"unknown case, available: {names}")
     for suite, key in (("Arena", "E7M_ARENA_RAW"), ("DimensionalExploration", "E7M_EXPLORE_RAW")):
         local = [name for name in selected if cases[name][0] == suite and cases[name][2].get("local")]

@@ -1,0 +1,86 @@
+{
+    "configs": {
+        "name": "国服新布局大厅、观赏模式及网络遮挡",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Home12Ready.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        1252,
+                        212,
+                        10,
+                        9
+                    ]
+                },
+                "InHomeArrived",
+                {
+                    "node": "__ScenePrivateOpenMailboxSource",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Mail95Home.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        1252,
+                        212,
+                        10,
+                        9
+                    ]
+                },
+                "InHomeArrived",
+                {
+                    "node": "__ScenePrivateOpenMailboxSource",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Home12.png",
+            "hits": []
+        },
+        {
+            "image": "CNShopRetry.png",
+            "hits": []
+        },
+        {
+            "image": "CNVersionRetry.png",
+            "hits": []
+        },
+        {
+            "image": "Mail95List.png",
+            "hits": []
+        },
+        {
+            "image": "Mail95Confirm.png",
+            "hits": []
+        },
+        {
+            "image": "Mail95Receipt.png",
+            "hits": []
+        },
+        {
+            "image": "Title12.png",
+            "hits": []
+        }
+    ]
+}

@@ -88,7 +88,7 @@ func verifySeries[T any](img image.Image, risk Risk,
 		return zero, maa.Rect{}, false
 	}
 	first, box, ok := read(img)
-	if !ok || stopping() || !validBox(risk, box) {
+	if !ok || stopping() || !ValidBox(risk, box) {
 		return zero, maa.Rect{}, false
 	}
 	boxes := make([]maa.Rect, 1, len(next)+1)

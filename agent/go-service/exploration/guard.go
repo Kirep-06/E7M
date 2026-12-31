@@ -24,6 +24,7 @@ var _ maa.CustomRecognitionRunner = (*target)(nil)
 var _ maa.CustomActionRunner = (*verify)(nil)
 
 type settings struct {
+	CNLayout                                           bool
 	Target                                             int
 	Knight, Warrior, SoulWeaver, Thief                 string
 	KnightRank, WarriorRank, SoulWeaverRank, ThiefRank int
@@ -93,6 +94,21 @@ func (a evidence) sameForStep(step string, b evidence) bool {
 	}
 	if a.Kind == "observe" {
 		return a.same(b) && slices.Equal(a.Refs, b.Refs)
+	}
+	// 普通按钮按本轮有效框补点。固定点、菜单动画及交易仍核对原参照。
+	switch step {
+	case "FilterList", "Auto", "CancelSupply", "CloseRank", "CloseLoot", "CancelWarning", "SupplyPopup":
+		if step == "SupplyPopup" && a.Kind != "CloseRank" {
+			break
+		}
+		valid := func(b box) bool { return recogtarget.ValidBox(recogtarget.RiskNormal, b) }
+		if step == "CancelWarning" {
+			if len(a.Refs) != 1 || len(b.Refs) != 1 || !valid(a.Refs[0]) || !valid(b.Refs[0]) {
+				return false
+			}
+			a.Refs, b.Refs = nil, nil // 已在各自画面配对取消和确认按钮。
+		}
+		return valid(a.Box) && valid(b.Box) && a.sameObject(step, b)
 	}
 	_, stable := (candidate{evidence: a}).compare(step, b)
 	return stable
@@ -170,20 +186,17 @@ func supplyMenuStep(step string) bool {
 	return step == "SupplyLoot" || step == "LeaveSupply"
 }
 
-// Count observations after the candidate frame. Normal taps use EAB's
-// stable pair without a third pre-click capture. The supply warning's
-// cancel button is already actionable on the first frame (_supply).
+// Count only observations needed after the candidate frame. Keep the
+// second sample for supply animation, card and purchase changes.
 func firstInputChecks(step string) int {
 	switch step {
-	case "CancelSupply":
-		return 0
 	case "ScrollForward", "ScrollBack":
 		return 2
-	case "EventRank", "BattleRank":
+	case "EventRank", "BattleRank", "SupplyLoot", "LeaveSupply", "CloseLoot", "CancelPurchase":
 		return 1
 	}
 	if positionRisk(step) == recogtarget.RiskNormal {
-		return 1
+		return 0
 	}
 	return 2
 }
@@ -216,7 +229,7 @@ func (c *candidate) cancelOnTransition(step string, fresh evidence, next journal
 	} else if step == "CloseLoot" || step == "ClosePurchase" {
 		// The close icon can appear before the card or outlive it.
 		return true
-	} else if step == "ChooseEvent" || step == "Narration" || step == "ScrollForward" || step == "ScrollBack" || step == "CloseLevel" {
+	} else if step == "ChooseEvent" || step == "Narration" || step == "ScrollForward" || step == "ScrollBack" {
 		// A new caption or a settling list requires another full observation.
 		return true
 	}
@@ -880,7 +893,7 @@ func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 	}
 	switch k {
 	case "BeginBattle", "Auto", "Fighting", "Stalled", "SkipStory", "ConfirmStory":
-		return f.combat(k, s)
+		return f.combat(k, c, s)
 	case "ContractCard", "ChooseTheme", "OpenSlot", "FilterList", "SelectElement", "CloseFilter", "ScrollForward", "ScrollBack", "PickHero", "Hire", "Fallback", "CostReturn", "CostFailed", "Join":
 		return f.recruit(k, c, s)
 	case "OpenOffer", "Buy", "CancelPurchase", "PurchaseShelf", "CheckBalance", "ExitShop", "ExitBought", "ConfirmExit", "ClosePurchase":

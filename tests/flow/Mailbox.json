@@ -1,5 +1,66 @@
 {
     "steps": {
+        "cn95Returned": {
+            "image": "Mail95Home.png"
+        },
+        "cn95Home": {
+            "image": "Mail95Home.png",
+            "actions": ["__ScenePrivateOpenMailbox"],
+            "click": [
+                1110,
+                33,
+                31,
+                13
+            ]
+        },
+        "cn95List": {
+            "image": "Mail95List.png",
+            "click": [
+                1080,
+                652,
+                93,
+                31
+            ],
+            "actions": [
+                "__MailboxClaim"
+            ]
+        },
+        "cn95Confirm": {
+            "image": "Mail95Confirm.png",
+            "click": [
+                714,
+                439,
+                64,
+                39
+            ],
+            "actions": [
+                "__MailboxConfirm"
+            ]
+        },
+        "cn95Receipt": {
+            "image": "Mail95Receipt.png",
+            "click": [
+                598,
+                512,
+                84,
+                29
+            ],
+            "actions": [
+                "__MailboxClose"
+            ]
+        },
+        "cn95After": {
+            "image": "Mail95After.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxReturn"
+            ]
+        },
         "unknownUntilRecovery": {"image": "View.png", "afterNode": "SceneRecoverNavigation"},
         "unknownSample": {"image": "View.png", "hold": 4},
         "unknownStop": {"image": "View.png", "stopAfter": 4},
@@ -327,6 +388,25 @@
         }
     },
     "cases": [
+        {
+            "name": "mailbox-cn-claim-remaining",
+            "resource": "CN",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "cn95Home",
+                "cn95List",
+                "cn95Confirm",
+                "cn95Receipt",
+                "cn95After",
+                "cn95Returned"
+            ],
+            "expectedNodes": [
+                "__MailboxClaim",
+                "__MailboxConfirm",
+                "__MailboxClose",
+                "__MailboxReturn"
+            ]
+        },
         {
             "name": "mailbox-unknown-progress",
             "entry": "MailboxClaimAll",
@@ -845,5 +925,21 @@
             ],
             "homeVisits": 2
         }
-    ]
+    ],
+    "sources": {
+        "第七史诗(95).mp4": {
+            "controller": "ADB",
+            "resource": "CN",
+            "resolution": "1280×720",
+            "scaled": false,
+            "privacy": "Mail95Home [0,0,252,109], other frames reviewed clean",
+            "seconds": {
+                "Mail95Home.png": 36.5,
+                "Mail95List.png": 38.1,
+                "Mail95Confirm.png": 39.1,
+                "Mail95Receipt.png": 40.5,
+                "Mail95After.png": 41.45
+            }
+        }
+    }
 }

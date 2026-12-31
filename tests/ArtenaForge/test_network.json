@@ -30,7 +30,9 @@
         },
         {
             "image": "HomeEarly.png",
-            "hits": []
+            "hits": [
+                "InHome"
+            ]
         },
         {
             "image": "Diamond.png",

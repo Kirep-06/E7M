@@ -22,6 +22,7 @@ type frame struct {
 	invalid             bool
 	clearChecked, clear bool
 	reads               recognitionCounts
+	lootControl         *lootControl
 }
 
 func (f *frame) read(key string, roi ...box) *maa.RecognitionDetail {

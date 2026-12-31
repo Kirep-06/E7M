@@ -104,14 +104,16 @@
         {
             "image": "HomeEarly.png",
             "hits": [
-                "SceneWaitLoadingExitSource",
+                "__ScenePrivateAnyEnterHomeSuccessSource",
+                "__ScenePrivateLoginHomeStableSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "HomePartial.png",
             "hits": [
-                "SceneWaitLoadingExitSource",
+                "__ScenePrivateAnyEnterHomeSuccessSource",
+                "__ScenePrivateLoginHomeStableSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -126,7 +128,8 @@
         {
             "image": "HomeHeroLocked.png",
             "hits": [
-                "SceneWaitLoadingExitSource",
+                "__ScenePrivateAnyEnterHomeSuccessSource",
+                "__ScenePrivateLoginHomeStableSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },

@@ -101,14 +101,34 @@
         {
             "image": "HomeEarly.png",
             "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        1252,
+                        212,
+                        10,
+                        9
+                    ]
+                },
                 "InHomeEpisode",
+                "OpenGameInGameSource",
                 "OpenGameWaitingSource"
             ]
         },
         {
             "image": "HomePartial.png",
             "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        1252,
+                        212,
+                        10,
+                        9
+                    ]
+                },
                 "InHomeEpisode",
+                "OpenGameInGameSource",
                 "OpenGameWaitingSource"
             ]
         },
@@ -118,10 +138,10 @@
                 {
                     "node": "InHome",
                     "box": [
-                        963,
-                        628,
-                        40,
-                        37
+                        1252,
+                        212,
+                        10,
+                        9
                     ]
                 },
                 "__ScenePrivateHomeHero",
@@ -136,10 +156,10 @@
                 {
                     "node": "InHome",
                     "box": [
-                        963,
-                        628,
-                        40,
-                        37
+                        1252,
+                        212,
+                        10,
+                        9
                     ]
                 },
                 "__ScenePrivateHomeHero",
@@ -154,10 +174,10 @@
                 {
                     "node": "InHome",
                     "box": [
-                        963,
-                        628,
-                        40,
-                        37
+                        1252,
+                        212,
+                        10,
+                        9
                     ]
                 },
                 "__ScenePrivateHomeHero",
@@ -172,10 +192,10 @@
                 {
                     "node": "InHome",
                     "box": [
-                        963,
-                        628,
-                        40,
-                        37
+                        1252,
+                        212,
+                        10,
+                        9
                     ]
                 },
                 "__ScenePrivateHomeHero",

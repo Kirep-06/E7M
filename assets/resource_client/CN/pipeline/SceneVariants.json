@@ -26,7 +26,8 @@
     "__ScenePrivateInterrupted": {
         "template": [
             "SceneManager/Interrupted.png",
-            "SceneManager/InterruptedCN.png"
+            "SceneManager/InterruptedCN.png",
+            "SceneManager/InterruptedPrefixCN.png"
         ]
     },
     "__ScenePrivateForestTitle": {

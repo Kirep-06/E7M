@@ -9,7 +9,21 @@
         {
             "image": "HomeHeroLocked.png",
             "hits": [
-                "InHomeEpisode"
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                "InHome",
+                "InHomeEpisode",
+                "InHomeArrived",
+                "OpenGameInGameSource",
+                "EpisodeHomeAfterDefeat",
+                "__ScenePrivateAnyEnterHomeSuccessSource"
             ]
         },
         {
@@ -35,13 +49,41 @@
         {
             "image": "HomeEarly.png",
             "hits": [
-                "InHomeEpisode"
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                "InHome",
+                "InHomeEpisode",
+                "InHomeArrived",
+                "OpenGameInGameSource",
+                "EpisodeHomeAfterDefeat",
+                "__ScenePrivateAnyEnterHomeSuccessSource"
             ]
         },
         {
             "image": "HomePartial.png",
             "hits": [
-                "InHomeEpisode"
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                "InHome",
+                "InHomeEpisode",
+                "InHomeArrived",
+                "OpenGameInGameSource",
+                "EpisodeHomeAfterDefeat",
+                "__ScenePrivateAnyEnterHomeSuccessSource"
             ]
         },
         {
