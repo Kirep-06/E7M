@@ -147,6 +147,20 @@ func (s *retrySamples) reject(first, current retryIdentity) {
 	s.reset()
 }
 
+// 普通点击只用本帧的业务命中，不积累位置序列。固定点的参照与其他档位保留原复核。
+func (s *retrySamples) accept(f *retryFrame) bool {
+	if s.risk != recogtarget.RiskNormal || len(f.refs) != 0 {
+		return s.record(f)
+	}
+	s.reset()
+	d := f.detail
+	if s.changed || d == nil || !d.Hit || d.ID <= 0 || f.bounds != image.Rect(0, 0, 1280, 720) || !inside(d.Box, f.bounds) {
+		return false
+	}
+	s.started, s.stable = f.started, true
+	return true
+}
+
 func (s *retrySamples) record(f *retryFrame) bool {
 	d := f.detail
 	if s.changed || d == nil || !d.Hit || d.ID <= 0 || f.bounds != image.Rect(0, 0, 1280, 720) || !inside(d.Box, f.bounds) ||
@@ -163,7 +177,7 @@ func (s *retrySamples) record(f *retryFrame) bool {
 	}
 	for i, b := range f.refs {
 		track := append(s.landmarks[i], b)
-		if !inside(b, f.bounds) || len(track) > 1 && (!recogtarget.WithinDrift(s.risk, track...) || recogtarget.Moving(track)) {
+		if !inside(b, f.bounds) || len(track) > 1 && recogtarget.CheckPosition(s.risk, track...).Reason != "" {
 			s.reset()
 			s.rebuilding = true
 			return false
@@ -172,7 +186,7 @@ func (s *retrySamples) record(f *retryFrame) bool {
 	}
 	s.boxes = append(s.boxes, d.Box)
 	if len(s.boxes) >= 2 {
-		if !recogtarget.WithinDrift(s.risk, s.boxes...) || recogtarget.Moving(s.boxes) {
+		if recogtarget.CheckPosition(s.risk, s.boxes...).Reason != "" {
 			// 越界帧不能充当下一段的首帧，避免滚动基准掩盖累计漂移。
 			s.reset()
 			s.rebuilding = true

@@ -175,7 +175,11 @@ func (f *frame) recruit(k string, c settings, s *journal) evidence {
 			return evidence{Box: plain, Kind: elem, Role: s.Slot + 1}
 		}
 		if k == "CloseFilter" && lit != (box{}) && plain == (box{}) {
-			return evidence{Box: point(960, 590), Kind: elem, Role: s.Slot + 1, Refs: []box{lit, f.find("FilterPanel")}}
+			panel := f.find("FilterPanel")
+			if panel == (box{}) {
+				return evidence{}
+			}
+			return evidence{Box: point(960, 590), Kind: elem, Role: s.Slot + 1, Refs: []box{lit, panel}}
 		}
 	default:
 		filter := f.recruitFilter()

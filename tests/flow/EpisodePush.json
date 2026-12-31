@@ -74,7 +74,9 @@
                 94,
                 29
             ],
-            "actions": ["SceneSkipTutorial"]
+            "actions": [
+                "SceneSkipTutorial"
+            ]
         },
         "cnPrepare": {
             "image": "Scene/CNEpisodeFight.png",
@@ -143,7 +145,9 @@
                 70,
                 26
             ],
-            "actions": ["EpisodeSkipStory"]
+            "actions": [
+                "EpisodeSkipStory"
+            ]
         },
         "skip": {
             "image": "EpisodePush/Skip.png",
@@ -205,7 +209,9 @@
                 1,
                 1
             ],
-            "actions": ["EpisodeVideoHold"]
+            "actions": [
+                "EpisodeVideoHold"
+            ]
         },
         "motionHoldPress": {
             "image": "EpisodePush/StoryMotion2.png",
@@ -564,7 +570,9 @@
                 42
             ],
             "minDelay": 3,
-            "actions": ["EpisodeConfirmMvp"]
+            "actions": [
+                "EpisodeConfirmMvp"
+            ]
         },
         "buffEffects": {
             "image": "EpisodePush/MvpBuffEffects.png",
@@ -574,7 +582,9 @@
                 94,
                 21
             ],
-            "actions": ["__ScenePrivateBuffEffectsClose"]
+            "actions": [
+                "__ScenePrivateBuffEffectsClose"
+            ]
         },
         "mvpStill": {
             "image": "EpisodePush/Mvp.png",
@@ -622,7 +632,9 @@
                 94,
                 21
             ],
-            "actions": ["__ScenePrivatePackClose"]
+            "actions": [
+                "__ScenePrivatePackClose"
+            ]
         },
         "retrySkip": {
             "retry": "skip"
@@ -1508,9 +1520,21 @@
         "retryHome": {
             "retry": "home"
         },
-        "loadingHome": {
+        "partialAfterDefeat": {
             "image": "Scene/HomePartial.png",
-            "hold": 2
+            "actions": ["EpisodeHomeAfterDefeat"]
+        },
+        "lockedEpisode": {
+            "image": "Scene/HomeHeroLocked.png",
+            "click": [
+                1126,
+                148,
+                141,
+                76
+            ],
+            "actions": [
+                "__ScenePrivateOpenEpisode"
+            ]
         }
     },
     "cases": [
@@ -1541,7 +1565,9 @@
         {
             "name": "episode-dialogue-stop",
             "entry": "EpisodePushStart",
-            "steps": ["stopDialogue"],
+            "steps": [
+                "stopDialogue"
+            ],
             "result": "stop"
         },
         {
@@ -1633,7 +1659,25 @@
                 "guard",
                 "start",
                 "defeat",
-                "loadingHome",
+                "partialAfterDefeat"
+            ],
+            "options": {
+                "EpisodeMode": "Starter"
+            },
+            "expectedNodes": [
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-locked-hero-entry",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "lockedEpisode",
+                "guard",
+                "start",
+                "defeat",
                 "lobby"
             ],
             "options": {
@@ -1750,7 +1794,9 @@
                 "cnPrepare",
                 "cnPending"
             ],
-            "expectedNodes": ["__ScenePrivateTutorialGone"],
+            "expectedNodes": [
+                "__ScenePrivateTutorialGone"
+            ],
             "result": "stop",
             "stopDuring": "EpisodePrepare"
         },

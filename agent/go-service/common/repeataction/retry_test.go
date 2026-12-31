@@ -287,3 +287,63 @@ func TestFreshObservationAfterNetworkWindow(t *testing.T) {
 		}
 	})
 }
+
+func TestOrdinaryRetryUsesCurrentFrame(t *testing.T) {
+	s := retrySamples{risk: recogtarget.RiskNormal}
+	for i, x := range []int{300, 340, 350} {
+		d := &maa.RecognitionDetail{ID: int64(i + 1), Name: "Button", Hit: true, Box: maa.Rect{x, 40, 48, 22}}
+		frame := retryFrame{detail: d, bounds: image.Rect(0, 0, 1280, 720), started: time.Now()}
+		if !s.accept(&frame) || !s.fresh(time.Second) || len(s.boxes) != 0 {
+			t.Fatalf("ordinary retry needs only the current hit at %d", x)
+		}
+	}
+	if s.accept(&retryFrame{}) || s.fresh(time.Second) {
+		t.Fatal("missing frame reused an earlier hit")
+	}
+}
+
+func TestNavigationReusesOnlyCompleteChecks(t *testing.T) {
+	for _, tc := range []struct {
+		popup   string
+		targets []string
+		want    string
+	}{
+		{"InCommonPopup", []string{"InLogin", "InBusinessDateOrTitle"}, "InSceneOverlay"},
+		{"InForgeCommonPopup", []string{"InBusinessDateOrTitle", "InLogin"}, "InSceneOverlay"},
+		{"InCommonPopup", []string{"InLogin"}, "InBusinessInputClear"},
+		{"", []string{"InLogin", "InBusinessDateOrTitle"}, "InBusinessInputClear"},
+	} {
+		for _, clear := range []bool{true, false} {
+			got := inputClear(tc.popup, tc.targets, func(node string) (*maa.RecognitionDetail, error) {
+				if node != tc.want {
+					t.Fatalf("got %s, want %s", node, tc.want)
+				}
+				return &maa.RecognitionDetail{Hit: clear == (node == "InBusinessInputClear")}, nil
+			})
+			if got != clear {
+				t.Fatal("wrong overlay decision")
+			}
+		}
+	}
+}
+
+func TestShopSelectedBranch(t *testing.T) {
+	const name = "__ShopEnergyToExchange"
+	box := maa.Rect{60, 530, 112, 48}
+	selected := &maa.RecognitionDetail{Name: name + "Selected", Box: box}
+	source := &maa.RecognitionDetail{Name: name + "Source", Algorithm: "Or", CombinedResult: []*maa.RecognitionDetail{selected}}
+	d := &maa.RecognitionDetail{Name: name, Hit: true, Box: box, CombinedResult: []*maa.RecognitionDetail{source}}
+	fallback := func(string) (*maa.RecognitionDetail, error) { t.Fatal("repeated selected template"); return nil, nil }
+	if on, valid := selectedTab(d, fallback); !valid || !on {
+		t.Fatal("selected tab should stop")
+	}
+	selected.Box = maa.Rect{}
+	source.CombinedResult = append(source.CombinedResult, &maa.RecognitionDetail{Box: box})
+	if on, valid := selectedTab(d, fallback); !valid || on {
+		t.Fatal("missed first branch cannot select tab")
+	}
+	d.CombinedResult = nil
+	if _, valid := selectedTab(d, func(string) (*maa.RecognitionDetail, error) { return nil, errors.New("unavailable") }); valid {
+		t.Fatal("missing branch and failed recognition")
+	}
+}

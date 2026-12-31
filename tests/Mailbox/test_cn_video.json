@@ -98,6 +98,46 @@
                 "__ScenePrivateVersionRetry",
                 "__ScenePrivateRetrySource"
             ]
+        },
+        {
+            "image": "Mail95List.png",
+            "hits": [
+                "InMailbox",
+                "__MailboxClaimSource",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "Mail95Confirm.png",
+            "hits": [
+                "__MailboxConfirmSource"
+            ]
+        },
+        {
+            "image": "Mail95Receipt.png",
+            "hits": [
+                {
+                    "node": "__MailboxCloseSource",
+                    "box": [
+                        598,
+                        512,
+                        84,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Mail95After.png",
+            "hits": [
+                "InMailbox",
+                "__MailboxClaimSource",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "Mail95Home.png",
+            "hits": []
         }
     ]
 }

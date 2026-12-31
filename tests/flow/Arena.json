@@ -295,16 +295,6 @@
             ],
             "node": "__ArenaThird"
         },
-        "thirdSelected": {
-            "image": "ThirdSelected.png",
-            "click": [
-                523,
-                630,
-                232,
-                59
-            ],
-            "node": "__ArenaCheckThird"
-        },
         "refresh": {
             "image": "ThreeLosses.png",
             "click": [
@@ -644,7 +634,7 @@
             "node": "__ArenaInterrupted"
         },
         "goldAfterFree": {
-            "image": "Gold.png",
+            "image": "Video101Gold.png",
             "hold": 9
         },
         "missingAgain": {
@@ -1011,6 +1001,79 @@
         "rankMotion": {
             "image": "../Scene/SoulRankMotion.png",
             "hold": 1
+        },
+        "video101Third": {
+            "image": "Video101TwoLosses.png",
+            "click": [
+                390,
+                487,
+                80,
+                37
+            ],
+            "node": "__ArenaThird"
+        },
+        "video101ThirdSelected": {
+            "image": "Video101ThirdSelected.png",
+            "click": [
+                523,
+                630,
+                232,
+                59
+            ],
+            "node": "__ArenaCheckThird"
+        },
+        "video101PvpFight": {
+            "image": "Video101Normal.png",
+            "click": [
+                782,
+                636,
+                132,
+                49
+            ],
+            "node": "__ArenaPvpStart"
+        },
+        "video101Loss": {
+            "image": "Video101Loss.png",
+            "click": [
+                1105,
+                625,
+                137,
+                60
+            ],
+            "node": "__ArenaLost"
+        },
+        "video101Refresh": {
+            "image": "Video101ThreeLosses.png",
+            "click": [
+                786,
+                91,
+                56,
+                46
+            ],
+            "node": "__ArenaRefresh"
+        },
+        "video101CancelGold": {
+            "image": "Video101Gold.png",
+            "click": [
+                407,
+                470,
+                158,
+                53
+            ],
+            "node": "__ArenaCancelRefresh"
+        },
+        "video101LossBack": {
+            "image": "Video101ThreeLosses.png",
+            "click": [
+                16,
+                7,
+                44,
+                49
+            ]
+        },
+        "video101OldGroup": {
+            "image": "Video101ThreeLosses.png",
+            "stopAfter": 4
         }
     },
     "cases": [
@@ -1288,16 +1351,16 @@
                 "ArenaGoldLimit": 0
             },
             "steps": [
-                "third",
-                "thirdSelected",
+                "video101Third",
+                "video101ThirdSelected",
                 "playerQuick",
-                "pvpFight",
+                "video101PvpFight",
                 "auto",
                 "battle",
-                "loss",
-                "refresh",
-                "cancelGold",
-                "lossBack",
+                "video101Loss",
+                "video101Refresh",
+                "video101CancelGold",
+                "video101LossBack",
                 "hubBack",
                 "home"
             ],
@@ -1812,15 +1875,15 @@
             },
             "result": "stop",
             "steps": [
-                "third",
-                "thirdSelected",
-                "pvpFight",
-                "loss",
-                "refresh",
+                "video101Third",
+                "video101ThirdSelected",
+                "video101PvpFight",
+                "video101Loss",
+                "video101Refresh",
                 "free",
                 "goldAfterFree",
                 "network",
-                "oldGroup"
+                "video101OldGroup"
             ],
             "expectedNodes": [
                 "__ArenaAfterThird",

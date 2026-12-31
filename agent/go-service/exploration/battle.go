@@ -24,6 +24,15 @@ func (s *journal) credit() bool {
 	*s = journal{Clears: s.Clears}
 	return true
 }
+
+// 国服次元主页的主按钮下半部较暗，仅在该页面取紫色上沿。
+func (f *frame) homeButtonActive(c settings) bool {
+	if c.CNLayout {
+		return f.light(box{945, 627, 68, 18}) >= 54
+	}
+	return f.active()
+}
+
 func (f *frame) settlement(k string, c settings, s *journal) evidence {
 	switch k {
 	case "Defeat":
@@ -59,7 +68,7 @@ func (f *frame) settlement(k string, c settings, s *journal) evidence {
 		}
 		return evidence{Box: closeBox, Value: count, Picture: f.sample(box{180, 555, 915, 96})}
 	default:
-		if !f.has("Home") || !f.active() || f.has("Modal") || !f.inputClear() {
+		if !f.has("Home") || !f.homeButtonActive(c) || f.has("Modal") || !f.inputClear() {
 			break
 		}
 		if k == "Start" {
@@ -157,7 +166,18 @@ func (s *journal) canTryAuto(now int64) bool {
 	return s.Battle > 0 && !s.Story && !s.Auto && s.ProgressHits < 2 && now-s.Progress >= 12 && !s.battleExpired(now)
 }
 
-func (f *frame) combat(k string, s *journal) evidence {
+func (c settings) storyButtonsAligned(skip, history box) bool {
+	if abs(skip[1]-history[1]) > 12 {
+		return false
+	}
+	dx := skip[0] - history[0]
+	if c.CNLayout {
+		return dx >= 150 && dx <= 160
+	}
+	return dx >= 175 && dx <= 210
+}
+
+func (f *frame) combat(k string, c settings, s *journal) evidence {
 	now := time.Now().Unix()
 	switch k {
 	case "BeginBattle":
@@ -179,7 +199,7 @@ func (f *frame) combat(k string, s *journal) evidence {
 			break
 		}
 		a, b := f.find("Skip"), f.find("StoryHistory")
-		if a[0]-b[0] < 175 || a[0]-b[0] > 210 || abs(a[1]-b[1]) > 12 {
+		if !c.storyButtonsAligned(a, b) {
 			break
 		}
 		s.Story = true
@@ -212,10 +232,12 @@ func (f *frame) combat(k string, s *journal) evidence {
 		if on {
 			break
 		}
-		if s.canTryAuto(now) && f.has("AutoOff") && !f.has("AutoControls") {
-			s.Auto = true
-			s.Progress = now
-			return tap(f.find("AutoOff"))
+		if s.canTryAuto(now) {
+			if off := f.read("AutoOff"); off != nil && !f.has("AutoControls") {
+				s.Auto = true
+				s.Progress = now
+				return tap(f.unique(off))
+			}
 		}
 	}
 	return evidence{}

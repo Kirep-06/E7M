@@ -22,7 +22,8 @@
         "desc": "只在请求回厅时处理前景，每次操作后重新判断当前画面",
         "pre_delay": 0,
         "anchor": {
-            "SceneNavigationWait": "SceneAnyEnterHome"
+            "SceneNavigationWait": "SceneAnyEnterHome",
+            "SceneHomeArrival": "__ScenePrivateAnyEnterHomeSuccess"
         },
         "post_delay": 0,
         "rate_limit": 250,
@@ -43,7 +44,7 @@
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "[JumpBack]__ScenePrivateLoginContinue",
             "__ScenePrivateLoginContinueExhausted",
-            "__ScenePrivateAnyEnterHomeSuccess",
+            "[Anchor]SceneHomeArrival",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]__ScenePrivateGrowthExit",
             "[JumpBack]__ScenePrivateForestExit",
@@ -56,7 +57,7 @@
         ]
     },
     "SceneWaitLoadingExit": {
-        "desc": "Episode 出现后等待底栏就绪，前景变化时交回上层",
+        "desc": "Episode 已出现但尚未确认大厅时等待，前景变化时交回上层",
         "recognition": "And",
         "all_of": ["SceneWaitLoadingExitSource"],
         "action": "Custom",

@@ -1,6 +1,102 @@
 {
     "imageRoot": ".",
     "steps": {
+        "cn98Start": {
+            "image": "DimensionalExploration/Video98Start.png",
+            "click": [
+                1017,
+                637,
+                138,
+                44
+            ],
+            "actions": [
+                "__ExploreStart"
+            ]
+        },
+        "cn98StageTwo": {
+            "image": "DimensionalExploration/Video98StageTwo.png",
+            "click": [
+                1017,
+                637,
+                138,
+                44
+            ],
+            "actions": [
+                "__ExploreStart"
+            ]
+        },
+        "cn98Story": {
+            "image": "DimensionalExploration/Video98Story.png",
+            "click": [
+                1236,
+                23,
+                20,
+                30
+            ],
+            "actions": [
+                "__ExploreSkipStory"
+            ]
+        },
+        "cn98SkipPrompt": {
+            "image": "DimensionalExploration/Video98SkipPrompt.png",
+            "click": [
+                716,
+                439,
+                66,
+                42
+            ],
+            "actions": [
+                "__ExploreConfirmStory"
+            ]
+        },
+        "cn99ScoreA": {
+            "image": "DimensionalExploration/Video99ScoreA.png",
+            "click": [
+                610,
+                685,
+                15,
+                15
+            ],
+            "actions": [
+                "__ExploreScore"
+            ]
+        },
+        "cn99ReturnA": {
+            "image": "DimensionalExploration/Video99ReturnA.png",
+            "click": [
+                1017,
+                637,
+                138,
+                44
+            ],
+            "actions": [
+                "__ExploreAgain"
+            ]
+        },
+        "cn99ScoreB": {
+            "image": "DimensionalExploration/Video99ScoreB.png",
+            "click": [
+                610,
+                685,
+                15,
+                15
+            ],
+            "actions": [
+                "__ExploreScore"
+            ]
+        },
+        "cn99ReturnB": {
+            "image": "DimensionalExploration/Video99ReturnB.png",
+            "click": [
+                1017,
+                637,
+                138,
+                44
+            ],
+            "actions": [
+                "__ExploreAgain"
+            ]
+        },
         "dateChange": {
             "image": "Scene/DateChange.png",
             "click": [
@@ -247,6 +343,7 @@
             ]
         },
         "knightLevel": {
+            "hold": 2,
             "image": "DimensionalExploration/KnightLevel.png",
             "click": [
                 700,
@@ -413,9 +510,21 @@
                 "__ExploreMap"
             ]
         },
-        "partial": {
-            "image": "Scene/HomePartial.png",
-            "stopAfter": 3
+        "lockedBattle": {
+            "image": "Scene/HomeHeroLocked.png",
+            "click": [
+                1186,
+                311,
+                50,
+                25
+            ],
+            "actions": [
+                "__ExploreOpenBattle"
+            ]
+        },
+        "lockedBattlePending": {
+            "image": "Scene/HomeHeroLocked.png",
+            "stopAfter": 1
         },
         "card": {
             "image": "DimensionalExploration/Explore00007.png",
@@ -780,6 +889,7 @@
             ]
         },
         "rasFireSelected": {
+            "hold": 2,
             "image": "DimensionalExploration/RasFireSelected.png",
             "click": [
                 958,
@@ -1424,9 +1534,285 @@
             "actions": [
                 "__ExploreOpenOffer"
             ]
+        },
+        "cn73Story": {
+            "image": "DimensionalExploration/Video73Story.png",
+            "click": [
+                1236,
+                23,
+                20,
+                30
+            ],
+            "actions": [
+                "__ExploreSkipStory"
+            ]
+        },
+        "cn73Confirm": {
+            "image": "DimensionalExploration/Video73SkipPrompt.png",
+            "click": [
+                710,
+                433,
+                78,
+                54
+            ],
+            "actions": [
+                "__ExploreConfirmStory"
+            ]
+        },
+        "cn73Fighting": {
+            "image": "DimensionalExploration/Video73Combat.png",
+            "hold": 2,
+            "actions": [
+                "__ExploreFighting"
+            ]
+        },
+        "cn73Card": {
+            "image": "DimensionalExploration/Video73Card.png",
+            "click": [
+                77,
+                189,
+                91,
+                25
+            ],
+            "actions": [
+                "__ExploreOpenCard"
+            ]
+        },
+        "cn73Portal": {
+            "image": "DimensionalExploration/Video73Portal.png",
+            "click": [
+                1041,
+                647,
+                89,
+                27
+            ],
+            "actions": [
+                "__ExploreOpenPortal"
+            ]
+        },
+        "cn73Start": {
+            "image": "DimensionalExploration/Video73Start.png",
+            "click": [
+                1012,
+                631,
+                150,
+                56
+            ],
+            "actions": [
+                "__ExploreStart"
+            ]
+        },
+        "cn73Contract": {
+            "image": "DimensionalExploration/Video73Contract.png",
+            "click": [
+                87,
+                151,
+                142,
+                158
+            ],
+            "actions": [
+                "__ExploreContractCard"
+            ]
+        },
+        "cn73Choose": {
+            "image": "DimensionalExploration/Video73Choose.png",
+            "click": [
+                1024,
+                638,
+                120,
+                48
+            ],
+            "actions": [
+                "__ExploreChooseTheme"
+            ]
+        },
+        "cn73Knight": {
+            "image": "DimensionalExploration/Video73Knight.png",
+            "stopAfter": 6
+        },
+        "cn73Combat": {
+            "image": "DimensionalExploration/Video73Combat.png",
+            "hold": 5,
+            "actions": [
+                "__ExploreResumeRoom",
+                "__ExploreFighting"
+            ]
+        },
+        "cn73Score": {
+            "image": "DimensionalExploration/Video73Score.png",
+            "actions": [
+                "__ExploreScore"
+            ],
+            "click": [
+                610,
+                685,
+                15,
+                15
+            ]
+        },
+        "cn73Cleared": {
+            "image": "DimensionalExploration/Video73Cleared.png",
+            "actions": [
+                "__ExploreFinish"
+            ]
+        },
+        "cn73Lobby": {
+            "image": "DimensionalExploration/Video73Lobby.png",
+            "click": [
+                1186,
+                311,
+                50,
+                25
+            ],
+            "actions": [
+                "__ExploreOpenBattle"
+            ]
+        },
+        "cn73Map": {
+            "image": "DimensionalExploration/Video73Map.png",
+            "actions": [
+                "__ExploreResumeMap"
+            ],
+            "click": [
+                190,
+                310,
+                83,
+                79
+            ]
+        },
+        "cn73Detail": {
+            "image": "DimensionalExploration/Video73Detail.png",
+            "actions": [
+                "__ExploreEnterBattle"
+            ],
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ]
+        },
+        "cn73Setup": {
+            "image": "DimensionalExploration/Video73Setup.png",
+            "actions": [
+                "__ExploreBeginBattle"
+            ],
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ]
+        },
+        "cn73Login": {
+            "image": "Scene/Login.png",
+            "imageResource": "Default"
+        },
+        "cn73PromptWithoutSkip": {
+            "image": "DimensionalExploration/Video73SkipPrompt.png",
+            "stopAfter": 3
+        },
+        "partialBattle": {
+            "image": "Scene/HomePartial.png",
+            "click": [
+                1186,
+                311,
+                50,
+                25
+            ],
+            "actions": [
+                "__ExploreOpenBattle"
+            ]
         }
     },
     "cases": [
+        {
+            "name": "explore-cn-video98-story",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn98Story",
+                "cn98SkipPrompt",
+                "cn73Fighting",
+                "cn73Score",
+                "cn73Cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreSkipStory",
+                "__ExploreConfirmStory",
+                "__ExploreFighting",
+                "__ExploreScore",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-cn-video98-start",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn98Start",
+                "cn73Contract",
+                "cn73Choose",
+                "cn73Knight"
+            ],
+            "expectedNodes": [
+                "__ExploreStart",
+                "__ExploreContractCard"
+            ],
+            "result": "stop",
+            "stopDuring": "__ExploreChooseTheme"
+        },
+        {
+            "name": "explore-cn-video98-stage-two",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn98StageTwo",
+                "cn73Login"
+            ],
+            "expectedNodes": [
+                "__ExploreStart"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-cn-video99-again-a",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn99ScoreA",
+                "cn99ReturnA",
+                "cn73Contract",
+                "cn73Choose",
+                "cn73Knight"
+            ],
+            "expectedNodes": [
+                "__ExploreScore",
+                "__ExploreAgain",
+                "__ExploreContractCard"
+            ],
+            "result": "stop",
+            "stopDuring": "__ExploreChooseTheme"
+        },
+        {
+            "name": "explore-cn-video99-again-b",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn99ScoreB",
+                "cn99ReturnB",
+                "cn73Contract",
+                "cn73Choose",
+                "cn73Knight"
+            ],
+            "expectedNodes": [
+                "__ExploreScore",
+                "__ExploreAgain",
+                "__ExploreContractCard"
+            ],
+            "result": "stop",
+            "stopDuring": "__ExploreChooseTheme"
+        },
         {
             "name": "explore-map-date-resume",
             "entry": "DimensionalExplorationStart",
@@ -1913,6 +2299,8 @@
             ],
             "expectedNodes": [
                 "SceneAnyEnterHome",
+                "__ScenePrivateReturnHomeSeen",
+                "SceneAnyEnterHome",
                 "__ExploreScore",
                 "__ExploreFinish"
             ]
@@ -2060,9 +2448,11 @@
             "name": "explore-partial-lobby-stop",
             "entry": "DimensionalExplorationStart",
             "steps": [
-                "partial"
+                "lockedBattle",
+                "lockedBattlePending"
             ],
             "result": "stop",
+            "stopDuring": "__ExploreOpenBattle",
             "expectedNodes": [
                 "DimensionalExplorationStart"
             ]
@@ -2262,6 +2652,19 @@
             "entry": "DimensionalExplorationStart",
             "steps": [
                 "lobby",
+                "card",
+                "portal",
+                "start",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-partial-battle",
+            "maxCaptures": 15,
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "partialBattle",
                 "card",
                 "portal",
                 "start",
@@ -3227,6 +3630,108 @@
                 "__ExploreCancelPurchase",
                 "__ExploreOpenOffer"
             ]
+        },
+        {
+            "name": "explore-cn-video73-story",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn73Story",
+                "cn73Confirm",
+                "cn73Fighting",
+                "cn73Score",
+                "cn73Cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreSkipStory",
+                "__ExploreConfirmStory",
+                "__ExploreFighting",
+                "__ExploreScore",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-cn-video73-entry",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn73Lobby",
+                "cn73Card",
+                "cn73Portal",
+                "cn73Start",
+                "cn73Contract",
+                "cn73Choose",
+                "cn73Knight"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ExploreOpenBattle",
+                "__ExploreOpenCard",
+                "__ExploreOpenPortal",
+                "__ExploreStart",
+                "__ExploreContractCard"
+            ],
+            "stopDuring": "__ExploreChooseTheme"
+        },
+        {
+            "name": "explore-cn-video73-settlement",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn73Combat",
+                "cn73Score",
+                "cn73Cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreFighting",
+                "__ExploreScore",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-cn-video73-team-loading",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn73Contract",
+                "cn73Choose",
+                "cn73Knight"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ExploreContractCard"
+            ],
+            "stopDuring": "__ExploreChooseTheme"
+        },
+        {
+            "name": "explore-cn-video73-route-login",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn73Map",
+                "cn73Detail",
+                "cn73Setup",
+                "cn73Login"
+            ],
+            "result": "failure",
+            "expectedNodes": [
+                "__ExploreResumeMap",
+                "__ExploreEnterBattle",
+                "__ExploreBeginBattle"
+            ]
+        },
+        {
+            "name": "explore-cn-video73-unrequested-skip",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cn73PromptWithoutSkip"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "DimensionalExplorationStart"
+            ]
         }
     ],
     "local": {
@@ -3239,6 +3744,30 @@
         "050648-761936-15-__ExploreConfirmExit-8.png": "6fac9e9476873a494f5b0a5982283dd492b54e82459d08f8aded726fb08fa9b9"
     },
     "sources": {
+        "第七史诗(98).mp4": {
+            "controller": "ADB",
+            "resource": "CN",
+            "resolution": "1280×720",
+            "scaled": false,
+            "seconds": {
+                "Video98Start.png": 29.4,
+                "Video98StageTwo.png": 25,
+                "Video98Story.png": 812,
+                "Video98SkipPrompt.png": 831.15
+            }
+        },
+        "第七史诗(99).mp4": {
+            "controller": "ADB",
+            "resource": "CN",
+            "resolution": "1280×720",
+            "scaled": false,
+            "seconds": {
+                "Video99ScoreA.png": 70.1,
+                "Video99ReturnA.png": 72.55,
+                "Video99ScoreB.png": 160,
+                "Video99ReturnB.png": 164.25
+            }
+        },
         "EAB 7d08d2e images/chaos/node_progression/raw/story": {
             "file": "Screenshot_2026.09.24_13.49.22.466.png",
             "resolution": "1280×720",
@@ -3310,6 +3839,46 @@
             "sha256": {
                 "SupplyLootCards.png": "eb95197f0c7c8e58dfc696aa173e3e126bb35ef2e80f1a63ef3054df327e197c",
                 "SupplyLootLeft.png": "381ee1c1db1696f9c29747eed3638b9e503d92647041262ebbaced4deff546f9"
+            }
+        },
+        "第七史诗(73).mp4": {
+            "controller": "ADB",
+            "resource": "CN",
+            "resolution": "1280×720",
+            "scaled": false,
+            "privacy": "Video73Lobby.png: avatar, player name, rank and guild masked [0,0,280,115]. Other frames reviewed clean. Metadata stripped.",
+            "seconds": {
+                "Video73Lobby.png": 0,
+                "Video73Card.png": 2.4,
+                "Video73Portal.png": 4,
+                "Video73Start.png": 6.95,
+                "Video73Contract.png": 11,
+                "Video73Choose.png": 13,
+                "Video73Knight.png": 15,
+                "Video73Combat.png": 1148,
+                "Video73Score.png": 1176,
+                "Video73Cleared.png": 1182.8,
+                "Video73Map.png": 45.5,
+                "Video73Detail.png": 47,
+                "Video73Setup.png": 50,
+                "Video73Story.png": 1160,
+                "Video73SkipPrompt.png": 1162.4
+            },
+            "templates": {
+                "BattleCard.png": 2.18,
+                "BattleTab.png": 2.18,
+                "Portal.png": 4.14,
+                "Title.png": 6.8,
+                "StageOne.png": 6.8,
+                "StartButton.png": 6.8,
+                "DifficultyCN.png": 1182,
+                "ChooseDim.png": 11.4,
+                "Choose.png": 12.8,
+                "TeamBack.png": 15.15,
+                "TeamDim.png": 15.15,
+                "RecruitCard.png": 15.15,
+                "Enter.png": 47.15,
+                "StartFight.png": 50.5
             }
         }
     }

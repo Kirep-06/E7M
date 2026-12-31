@@ -22,7 +22,17 @@
         },
         {
             "image": "HomePartial.png",
-            "hits": []
+            "hits": [
+                {
+                    "node": "__ExploreOpenBattleSource",
+                    "box": [
+                        1186,
+                        311,
+                        50,
+                        25
+                    ]
+                }
+            ]
         },
         {
             "image": "Login.png",

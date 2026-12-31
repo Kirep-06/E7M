@@ -205,7 +205,10 @@
                 "__SummonReturn"
             ]
         },
-        "delayedResult": {"image": "Scene/View.png", "afterNode": "SceneRecoverReceipt"},
+        "delayedResult": {
+            "image": "Scene/View.png",
+            "afterNode": "SceneRecoverReceipt"
+        },
         "network": {
             "image": "Scene/Diamond.png",
             "hold": 3
@@ -290,6 +293,18 @@
         },
         "cn-home": {
             "image": "Scene/HomeBackground-tavern.png"
+        },
+        "openPartial": {
+            "image": "Scene/HomePartial.png",
+            "click": [
+                1177,
+                437,
+                65,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateOpenSummon"
+            ]
         }
     },
     "cases": [
@@ -334,6 +349,21 @@
             "steps": [
                 "shopExit",
                 "open",
+                "featured",
+                "paidAfterShop",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateSummonViaHome"
+            ]
+        },
+        {
+            "name": "summon-return-partial",
+            "entry": "DailyFreeSummon",
+            "homeVisits": 2,
+            "steps": [
+                "shopExit",
+                "openPartial",
                 "featured",
                 "paidAfterShop",
                 "home"

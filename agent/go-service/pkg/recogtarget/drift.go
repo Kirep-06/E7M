@@ -35,7 +35,7 @@ func CheckPosition(risk Risk, boxes ...maa.Rect) Position {
 	low, high := first, first
 	moving := false
 	for i, b := range boxes {
-		if !validBox(risk, b) {
+		if !ValidBox(risk, b) {
 			return Position{Reason: "invalid_box"}
 		}
 		for axis, value := range b {
@@ -56,7 +56,8 @@ func CheckPosition(risk Risk, boxes ...maa.Rect) Position {
 	return r
 }
 
-func validBox(risk Risk, first maa.Rect) bool {
+// ValidBox 核对风险声明及当前识别框的有效范围，不要求对比历史位置。
+func ValidBox(risk Risk, first maa.Rect) bool {
 	switch risk {
 	case RiskMap, RiskNormal, RiskSelection, RiskIrreversible:
 	default:

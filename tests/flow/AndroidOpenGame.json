@@ -1,6 +1,26 @@
 {
     "imageRoot": ".",
     "steps": {
+        "cn12Ready": {
+            "image": "Scene/Home12Ready.png"
+        },
+        "cn12Loading": {
+            "image": "Scene/Loading12.png",
+            "hold": 2
+        },
+        "cn12Title": {
+            "image": "Scene/Title12.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ],
+            "actions": [
+                "OpenGameTitle",
+                "__ScenePrivateLoginContinue"
+            ]
+        },
         "dateChange": {
             "image": "Scene/DateChange.png",
             "click": [
@@ -225,8 +245,8 @@
                 "StartUpGame"
             ]
         },
-        "startupEarly": {
-            "image": "Scene/HomeEarly.png",
+        "startupNoticeLoading": {
+            "image": "Scene/NoticeLoading.png",
             "hold": 2
         },
         "stopNetwork": {
@@ -334,14 +354,129 @@
         "partial": {
             "image": "Scene/HomePartial.png",
             "hold": 2
+        },
+        "returnPartial": {
+            "image": "Scene/HomePartial.png",
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        "lockedHome": {
+            "image": "Scene/HomeHeroLocked.png",
+            "actions": [
+                "OpenGameInGame",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        "returnFrame": {
+            "image": "Scene/HomePartial.png",
+            "hold": 1
+        },
+        "Retry103": {
+            "image": "Scene/Retry103.png",
+            "click": [
+                597,
+                432,
+                86,
+                24
+            ],
+            "actions": [
+                "__ScenePrivateRetry"
+            ]
+        },
+        "RetryGlow103": {
+            "image": "Scene/RetryGlow103.png",
+            "click": [
+                597,
+                432,
+                86,
+                24
+            ],
+            "actions": [
+                "__ScenePrivateRetry"
+            ]
+        },
+        "RetryReturn103": {
+            "image": "Scene/RetryReturn103.png",
+            "click": [
+                597,
+                432,
+                86,
+                24
+            ],
+            "actions": [
+                "__ScenePrivateRetry"
+            ]
+        },
+        "cnVersionCountdown": {
+            "image": "Scene/CNVersionRetry.png",
+            "hold": 3
+        },
+        "cnDisconnectControl": {
+            "image": "Scene/DisconnectControl.png",
+            "click": [
+                599,
+                431,
+                83,
+                25
+            ],
+            "actions": [
+                "__ScenePrivateDisconnectClose"
+            ]
         }
     },
     "cases": [
+        {
+            "name": "start-cn-video12",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cn-launch",
+                "cn-intro",
+                "cn12Loading",
+                "cn12Title",
+                "cn-fade",
+                "cn12Ready"
+            ],
+            "homeVisits": 2,
+            "expectedNodes": [
+                "StartUpGame",
+                "StartUpGameWait",
+                "OpenGameTitle",
+                "__ScenePrivateLoginContinue",
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-cn-ready-video12",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cn12Ready"
+            ],
+            "homeVisits": 1,
+            "expectedNodes": [
+                "OpenGameInGame",
+                "OpenGameToHome"
+            ]
+        },
         {
             "name": "start-ready-home",
             "entry": "OpenGameToHome",
             "steps": [
                 "home"
+            ],
+            "expectedNodes": [
+                "OpenGameInGame",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-hero-locked",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "lockedHome"
             ],
             "expectedNodes": [
                 "OpenGameInGame",
@@ -367,11 +502,66 @@
             "entry": "OpenGameToHome",
             "steps": [
                 "shopExit",
-                "partial",
+                "returnPartial"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyExit",
+                "__ScenePrivateReturnHomeSeen",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "OpenGameToHome"
+            ],
+            "homeVisits": 1
+        },
+        {
+            "name": "start-return-transition",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "shopExit",
+                "returnFrame",
                 "home"
             ],
             "expectedNodes": [
+                "__ScenePrivateAnyExit",
+                "__ScenePrivateReturnHomeSeen",
                 "__ScenePrivateAnyEnterHomeSuccess",
+                "OpenGameToHome"
+            ],
+            "homeVisits": 1
+        },
+        {
+            "name": "start-return-black-signin",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "shopExit",
+                "dateBlack",
+                "partial",
+                "dateSignIn",
+                "home"
+            ],
+            "homeVisits": 1,
+            "expectedNodes": [
+                "__ScenePrivateAnyExit",
+                "__ScenePrivateReturnHomeSeen",
+                "__ScenePrivateSignInConfirm",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-login-flash-signin",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "early",
+                "partial",
+                "meru",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeStable",
+                "__ScenePrivateLoginHomeStable",
+                "__ScenePrivateLoginForeground",
+                "__ScenePrivateLoginSignInConfirm",
+                "__ScenePrivateLoginHomeRecheck",
                 "OpenGameToHome"
             ]
         },
@@ -661,11 +851,14 @@
             "name": "start-repair-network",
             "entry": "OpenGameToHome",
             "steps": [
-                "startupEarly",
+                "startupNoticeLoading",
                 "close",
                 "launch",
                 "startupRetry",
                 "home"
+            ],
+            "expectedNodes": [
+                "OpenGameWaiting"
             ],
             "shortStartupWait": true
         },
@@ -673,10 +866,13 @@
             "name": "start-repair-limit",
             "entry": "OpenGameToHome",
             "steps": [
-                "startupEarly",
+                "startupNoticeLoading",
                 "close",
                 "launch",
                 "unknown"
+            ],
+            "expectedNodes": [
+                "OpenGameWaiting"
             ],
             "shortStartupWait": true,
             "result": "failure",
@@ -795,6 +991,90 @@
             ],
             "result": "failure",
             "failureNode": "__ScenePrivateLoginContinueExhausted"
+        },
+        {
+            "name": "start-cn-103-retry",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "Retry103",
+                "cn12Ready"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateRetry",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-cn-103-glow",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "RetryGlow103",
+                "cn12Ready"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateRetry",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-cn-103-countdown",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cnVersionCountdown",
+                "RetryReturn103",
+                "cn12Ready"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateRetry",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-cn-103-close-control",
+            "resource": "CN",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cnDisconnectControl",
+                "cn12Title",
+                "cn12Ready"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
         }
-    ]
+    ],
+    "sources": {
+        "Lawnchair(12).mp4": {
+            "controller": "ADB",
+            "resource": "CN",
+            "resolution": "1280×720",
+            "scaled": false,
+            "privacy": "Loading12, Title12 [0,655,345,65], Home12Ready, Home12 [0,0,252,109]",
+            "seconds": {
+                "Loading12.png": 11,
+                "Title12.png": 14.5,
+                "Home12Ready.png": 29,
+                "Home12.png": 40
+            }
+        },
+        "第七史诗(103).mp4": {
+            "controller": "ADB",
+            "resource": "CN",
+            "resolution": "1280×720",
+            "scaled": false,
+            "privacy": "[0,0,265,113]",
+            "seconds": {
+                "Retry103.png": 63,
+                "RetryGlow103.png": 66.4,
+                "RetryReturn103.png": 73.8
+            },
+            "template": "InterruptedPrefixCN.png 62.8s [538,311,174,24]，避开句尾触摸光效",
+            "note": "组合真帧，倒计时取 CNVersionRetry，关闭仅用亚服 DisconnectControl 对照，标题和大厅取 Lawnchair(12)。未复现系统网络面板，未从录像推断点击或重启。"
+        }
+    }
 }

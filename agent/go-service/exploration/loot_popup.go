@@ -239,15 +239,28 @@ func (f *frame) visibleCard() lootCard {
 	return lootCard{Art: f.sample(icon), Name: f.sample(name), Text: f.sample(text)}
 }
 
+// Pending checks the live card and the original request against one image.
+// Only the visual evidence is shared. Deadlines and card history differ.
+type lootControl struct {
+	button box
+	card   lootCard
+}
+
 func (f *frame) lootPopup(c lootClose) evidence {
-	buttons := f.all("EventLootClose")
-	if len(buttons) == 0 || f.has("RankResultArrow") || f.has("Summary") || f.has("RankResult") || f.has("LevelPopup") {
+	if f.invalid {
 		return evidence{}
 	}
-	if len(buttons) != 1 || !f.lit(buttons[0], 90, 5) {
-		return evidence{Kind: "unready"}
+	if f.lootControl == nil {
+		buttons := f.all("EventLootClose")
+		if len(buttons) == 0 || f.has("RankResultArrow") || f.has("Summary") || f.has("RankResult") || f.has("LevelPopup") || f.invalid {
+			return evidence{}
+		}
+		if len(buttons) != 1 || !f.lit(buttons[0], 90, 5) {
+			return evidence{Kind: "unready"}
+		}
+		f.lootControl = &lootControl{button: buttons[0], card: f.visibleCard()}
 	}
-	card := f.visibleCard()
+	button, card := f.lootControl.button, f.lootControl.card
 	if c.Requested {
 		if f.has("LootChoice") || f.has("Tray") || f.has("TicketButton") || f.has("EventContinue") {
 			return evidence{Kind: "unready"}
@@ -260,7 +273,7 @@ func (f *frame) lootPopup(c lootClose) evidence {
 			return evidence{Kind: "cardGap"}
 		}
 		if c.nextCard(card) {
-			return evidence{Box: buttons[0], Card: card, Kind: "nextCard"}
+			return evidence{Box: button, Card: card, Kind: "nextCard"}
 		}
 		if card.same(card) && !c.Card.same(card) {
 			return evidence{Kind: "otherCard"}
@@ -269,5 +282,5 @@ func (f *frame) lootPopup(c lootClose) evidence {
 	if !c.allows(card, time.Now().UnixMilli()) {
 		return evidence{Kind: "unready", Card: card}
 	}
-	return evidence{Box: buttons[0], Card: card}
+	return evidence{Box: button, Card: card}
 }

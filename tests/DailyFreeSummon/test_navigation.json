@@ -39,6 +39,15 @@
         {
             "image": "HomePartial.png",
             "hits": [
+                {
+                    "node": "__ScenePrivateOpenSummonSource",
+                    "box": [
+                        1177,
+                        437,
+                        65,
+                        35
+                    ]
+                },
                 "__SummonStopTap"
             ]
         },

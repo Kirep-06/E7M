@@ -69,13 +69,15 @@ def add_cases(shop):
             purchases=1, limit=0)
 
     # Make the original 20-second opening deadline expire even on a fast host.
+    # DateHomeEarly already shows the lobby star and menu. Delay before it appears.
     steps["slowDateBlack"] = {"image": steps["dateBlack"]["image"], "holdSeconds": 12}
-    steps["slowDateEarly"] = {"image": steps["dateEarly"]["image"], "holdSeconds": 21}
-    slow = {"dateBlack": "slowDateBlack", "dateEarly": "slowDateEarly"}
+    steps["slowDateNetwork"] = {"image": steps["diamond"]["image"], "holdSeconds": 21}
     for original in ("shop-date-book-open", "shop-date-refresh-open"):
         case = next(c for c in shop["cases"] if c["name"] == original)
-        shop["cases"].append({**case, "name": original + "-slow",
-                              "steps": [slow.get(k, k) for k in case["steps"]]})
+        path = case["steps"].copy()
+        index = path.index("dateBlack")
+        path[index:index + 1] = ["slowDateBlack", "slowDateNetwork"]
+        shop["cases"].append({**case, "name": original + "-slow", "steps": path})
 
     steps["redTop"] = {**steps["sold"], "image": "ShopRed.png"}
     steps["redStop"] = {"image": "ShopRed.png"}

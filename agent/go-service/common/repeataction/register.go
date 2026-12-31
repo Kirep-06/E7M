@@ -12,6 +12,7 @@ import (
 )
 
 func Register() {
+	maaregister.Recognition("SceneHome", &sceneHome{})
 	maaregister.OnFrame("BusinessInputClear", func(hit func(string) bool) bool { return !hit("InBusinessInputBlocked") && !hit("InSceneOverlay") })
 	maaregister.OnFrame("SceneGeneralNotice", func(hit func(string) bool) bool { return !hit("__ScenePrivateSpecificNotice") })
 	maaregister.OnFrame("SceneHomeLoading", func(hit func(string) bool) bool { return !hit("InHomeArrived") && !hit("InSceneOverlay") })

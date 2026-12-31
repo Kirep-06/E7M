@@ -52,6 +52,33 @@
         {
             "image": "home.png",
             "hits": []
+        },
+        {
+            "image": "Loading12.png",
+            "hits": []
+        },
+        {
+            "image": "Title12.png",
+            "hits": [
+                "OpenGameTitleSource",
+                {
+                    "node": "EnterGame",
+                    "box": [
+                        582,
+                        585,
+                        116,
+                        22
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Home12.png",
+            "hits": []
+        },
+        {
+            "image": "Home12Ready.png",
+            "hits": []
         }
     ]
 }

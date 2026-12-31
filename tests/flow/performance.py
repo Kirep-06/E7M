@@ -12,6 +12,7 @@ ENERGY = {
     "SceneEnterShopOrHome": (0, 0, 19),
     # The first frame distinguishes an open store from the lobby without OCR.
     "SceneAnyEnterHome": (1, 0, 23),
+    "__ScenePrivateReturnHomeSeen": (1, 0, 1100),
     "__ScenePrivateAnyEnterHomeSuccess": (2, 0, 3348),
     "__ShopEnergyOpen": (2, 2, 921),
     "__ShopEnergyToGeneral": (3, 5, 627),
@@ -61,6 +62,7 @@ ARENA = {
     "SceneAnyEnterHome": (0, 0, 4),
     # List and hub each require a fresh arrow check before returning.
     "__ScenePrivateAnyExit": (4, 0, 3524),
+    "__ScenePrivateReturnHomeSeen": (1, 0, 1100),
     "__ScenePrivateAnyEnterHomeSuccess": (1, 0, 3178),
     "end": (0, 0, 28),
 }

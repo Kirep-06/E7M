@@ -1,0 +1,64 @@
+{
+    "configs": {
+        "name": "亚服第三排挑战、战败与金币刷新确认（录屏 101）",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "Video101TwoLosses.png",
+            "hits": [
+                "__ArenaRed1",
+                "__ArenaRed2",
+                "__ArenaCanThird"
+            ]
+        },
+        {
+            "image": "Video101ThirdSelected.png",
+            "hits": [
+                "__ArenaRed1",
+                "__ArenaRed2",
+                "__ArenaCanThird",
+                {
+                    "node": "__ArenaChallengeReady3",
+                    "box": [
+                        615,
+                        647,
+                        52,
+                        28
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Video101Normal.png",
+            "hits": [
+                "__ArenaPvpStartSource"
+            ]
+        },
+        {
+            "image": "Video101Loss.png",
+            "hits": [
+                "__ArenaLostSource",
+                "__ArenaLossVisible"
+            ]
+        },
+        {
+            "image": "Video101ThreeLosses.png",
+            "hits": [
+                "__ArenaRed1",
+                "__ArenaRed2",
+                "__ArenaRed3",
+                "__ArenaCanRefresh"
+            ]
+        },
+        {
+            "image": "Video101Gold.png",
+            "hits": [
+                "__ArenaRefreshGoldSource",
+                "__ArenaCancelRefreshSource"
+            ]
+        }
+    ]
+}

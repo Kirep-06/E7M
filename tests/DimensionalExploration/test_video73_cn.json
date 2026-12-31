@@ -1,0 +1,163 @@
+{
+    "configs": {
+        "name": "国服次元探查入口与结算返回（录屏 73）",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Video73Card.png",
+            "hits": [
+                {
+                    "node": "__ExploreOpenCardSource",
+                    "box": [
+                        77,
+                        189,
+                        91,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Video73Portal.png",
+            "hits": [
+                {
+                    "node": "__ExploreOpenPortalSource",
+                    "box": [
+                        1041,
+                        647,
+                        89,
+                        27
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Video73Start.png",
+            "hits": [
+                "__ExploreHome",
+                "__ExploreStageOne",
+                "__ExploreTitle",
+                "__ExploreEntrySymbol",
+                "__ExploreDifficulty",
+                "__ExploreStartButton"
+            ]
+        },
+        {
+            "image": "Video73Cleared.png",
+            "hits": [
+                "__ExploreHome",
+                "__ExploreTitle",
+                "__ExploreEntrySymbol",
+                "__ExploreDifficulty",
+                "__ExploreStartButton"
+            ]
+        },
+        {
+            "image": "Video73Contract.png",
+            "hits": [
+                "__ExploreContract",
+                "__ExploreChooseDim"
+            ]
+        },
+        {
+            "image": "Video73Choose.png",
+            "hits": [
+                "__ExploreSelectedContract",
+                "__ExploreChoose"
+            ]
+        },
+        {
+            "image": "Video73Knight.png",
+            "hits": [
+                "__ExploreSlot0",
+                "__ExploreSlot1",
+                "__ExploreSlot2",
+                "__ExploreTeamBack",
+                "__ExploreTeamDim",
+                "__ExploreRecruitCard"
+            ]
+        },
+        {
+            "image": "Video73Score.png",
+            "hits": [
+                "__ExploreSummaryClose",
+                "__ExploreExpeditionSummary",
+                "__ExploreSummaryFragmentsIcon",
+                "__ExploreSummaryNodesIcon",
+                "__ExploreSummaryLootIcon"
+            ]
+        },
+        {
+            "image": "Video73Combat.png",
+            "hits": []
+        },
+        {
+            "image": "Video73Map.png",
+            "hits": [
+                "__ExploreMapFooter",
+                "__ExploreNodeBattle",
+                "__ExploreArrow"
+            ]
+        },
+        {
+            "image": "Video73Detail.png",
+            "hits": [
+                "__ExploreMapFooter",
+                "__ExploreNodeBattle",
+                "__ExploreArrow",
+                "__ExploreEnter",
+                "__ExploreDetailBattle"
+            ]
+        },
+        {
+            "image": "Video73Setup.png",
+            "hits": [
+                "__ExploreSetup",
+                "__ExploreStartFight"
+            ]
+        },
+        {
+            "image": "Video73Story.png",
+            "hits": [
+                "__ExploreStory",
+                {
+                    "node": "__ExploreStoryHistory",
+                    "box": [
+                        1081,
+                        19,
+                        38,
+                        39
+                    ]
+                },
+                {
+                    "node": "__ExploreSkip",
+                    "box": [
+                        1236,
+                        23,
+                        20,
+                        30
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Video73SkipPrompt.png",
+            "hits": [
+                {
+                    "node": "__ExploreStoryHistory",
+                    "box": [
+                        1081,
+                        19,
+                        38,
+                        39
+                    ]
+                },
+                "__ExploreSkipQuestion",
+                "__ExploreModal"
+            ]
+        }
+    ]
+}
