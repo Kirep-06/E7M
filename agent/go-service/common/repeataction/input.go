@@ -108,6 +108,10 @@ func videoHoldAvailable(ctx inputContext) bool {
 	return u != nil && u.Sent[""] < defaultRepeatCount
 }
 
+func arenaPromotion(name string) bool {
+	return name == "__ArenaPromotionConfirm" || name == "__ArenaPromotionReward"
+}
+
 func (p inputPolicy) readUsage(ctx inputContext, name string, limit int, first bool, count uint64) *inputUsage {
 	key := "__E7MInput_" + name
 	var u inputUsage
@@ -122,7 +126,12 @@ func (p inputPolicy) readUsage(ctx inputContext, name string, limit int, first b
 	} else if json.Unmarshal([]byte(raw), &u) != nil || len(u.Progress) != len(p.After) || u.Sent == nil {
 		return nil
 	} else if u.AwaitingFirst {
-		if p.Identity || len(u.Sent) != 0 || len(u.Deadlines) != 1 || u.Deadlines[""] <= 0 {
+		// 晋升回跳使用父节点的等待窗口，没有独立的操作截止时间。
+		validWindow := len(u.Deadlines) == 1 && u.Deadlines[""] > 0
+		if arenaPromotion(name) {
+			validWindow = len(u.Deadlines) == 0
+		}
+		if p.Identity || len(u.Sent) != 0 || !validWindow {
 			return nil
 		}
 	} else if len(u.Sent) == 0 {

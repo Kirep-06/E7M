@@ -1,0 +1,84 @@
+{
+    "configs": {
+        "name": "亚服晋升与升级奖励（录屏 107，1280×720，0.30、2.75、1.75、2.40 秒，确认和关闭模板分别取自 0、2.00 秒）",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "Promotion.png",
+            "hits": [
+                {
+                    "node": "__ArenaPromotionConfirm",
+                    "box": [
+                        517,
+                        630,
+                        242,
+                        64
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "PromotionReturn.png",
+            "hits": [
+                {
+                    "node": "__ArenaPromotionConfirm",
+                    "box": [
+                        517,
+                        630,
+                        242,
+                        64
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "PromotionReward.png",
+            "hits": [
+                "__ArenaPromotionReward"
+            ]
+        },
+        {
+            "image": "PromotionFade.png",
+            "hits": []
+        },
+        {
+            "image": "Win.png",
+            "hits": []
+        },
+        {
+            "image": "QuickWin.png",
+            "hits": []
+        },
+        {
+            "image": "Loss.png",
+            "hits": []
+        },
+        {
+            "image": "PlayerSelected.png",
+            "hits": []
+        },
+        {
+            "image": "Players.png",
+            "hits": []
+        },
+        {
+            "image": "Weekly.png",
+            "hits": []
+        },
+        {
+            "image": "Video101Gold.png",
+            "hits": []
+        },
+        {
+            "image": "Video101ThirdSelected.png",
+            "hits": []
+        },
+        {
+            "image": "Rank.png",
+            "hits": []
+        }
+    ]
+}

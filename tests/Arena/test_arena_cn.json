@@ -104,6 +104,156 @@
                 "__ArenaResultButton",
                 "__ArenaWonSource"
             ]
+        },
+        {
+            "image": "NpcList.png",
+            "hits": [
+                "InArenaList",
+                "InArenaNpc",
+                "__ScenePrivateArenaSelectNpcSource",
+                {
+                    "node": "__ScenePrivateArenaSelectPvpSource",
+                    "box": [
+                        1069,
+                        100,
+                        94,
+                        30
+                    ]
+                },
+                {
+                    "node": "__ArenaNpcPickSource",
+                    "box": [
+                        309,
+                        180,
+                        29,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "NpcSelected.png",
+            "hits": [
+                "InArenaList",
+                "InArenaNpc",
+                "__ScenePrivateArenaSelectNpcSource",
+                {
+                    "node": "__ScenePrivateArenaSelectPvpSource",
+                    "box": [
+                        1069,
+                        100,
+                        94,
+                        30
+                    ]
+                },
+                {
+                    "node": "__ArenaNpcPickSource",
+                    "box": [
+                        309,
+                        180,
+                        29,
+                        29
+                    ]
+                },
+                "__ArenaChallenge",
+                {
+                    "node": "__ArenaNpcChallengeSource",
+                    "box": [
+                        615,
+                        647,
+                        52,
+                        28
+                    ]
+                },
+                "__ArenaRow1",
+                "__ArenaSelected1"
+            ]
+        },
+        {
+            "image": "NpcQuick.png",
+            "hits": [
+                "InArenaTeamReady",
+                "__ArenaQuick",
+                {
+                    "node": "__ArenaNpcReward",
+                    "box": [
+                        842,
+                        538,
+                        79,
+                        46
+                    ]
+                },
+                "__ArenaNpcPrepareSource",
+                {
+                    "node": "__ArenaDisableQuickSource",
+                    "box": [
+                        932,
+                        640,
+                        42,
+                        42
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "NpcFight.png",
+            "hits": [
+                "InArenaTeamReady",
+                "__ArenaFight",
+                {
+                    "node": "__ArenaNpcReward",
+                    "box": [
+                        842,
+                        538,
+                        79,
+                        46
+                    ]
+                },
+                "__ArenaNpcPrepareSource",
+                {
+                    "node": "__ArenaNpcStartSource",
+                    "box": [
+                        802,
+                        641,
+                        88,
+                        38
+                    ]
+                },
+                {
+                    "node": "__ArenaPvpStartSource",
+                    "box": [
+                        802,
+                        641,
+                        88,
+                        38
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "PvpList.png",
+            "hits": [
+                "InArenaList",
+                "InArenaPvp",
+                "__ScenePrivateArenaSelectNpcSource",
+                "__ArenaPoints1",
+                "__ArenaPoints2",
+                "__ArenaPoints3",
+                "__ArenaRow1"
+            ]
+        },
+        {
+            "image": "PvpSelected.png",
+            "hits": [
+                "InArenaList",
+                "InArenaPvp",
+                "__ScenePrivateArenaSelectNpcSource",
+                "__ArenaPoints2",
+                "__ArenaPoints3",
+                "__ArenaRow1",
+                "__ArenaSelected1",
+                "__ArenaChallenge"
+            ]
         }
     ]
 }

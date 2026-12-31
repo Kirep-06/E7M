@@ -149,6 +149,7 @@ const repeatRisks = {
         normal: [
             "__ArenaDisableQuick", "__ArenaEnableAuto", "__ArenaCancelRefresh",
             "__ArenaCancelFlags", "__ArenaBackFromTeam",
+            "__ArenaPromotionReward", "__ArenaPromotionConfirm",
         ],
         selection: [
             "__ArenaFirst", "__ArenaSecond", "__ArenaThird", "__ArenaSelectSky",
@@ -251,7 +252,7 @@ function checkNativeRouting(nodes) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 229);
+    assert.equal(riskByNode.size, 231);
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -392,7 +393,7 @@ function checkRepeat(node, name, wait, source = name, box = 0, after, peer, resu
 
 const homeSuccess = "__ScenePrivateAnyEnterHomeSuccess";
 
-function checkSceneInput(node, mode, after) {
+function checkSceneInput(node, mode, after, waitNode) {
     if (mode === "back") {
         checkRoundSource(node, "__ScenePrivateAnyExitSource");
     }
@@ -401,7 +402,7 @@ function checkSceneInput(node, mode, after) {
         const name = node.all_of[0].slice(0, -6);
         assert.equal(node.custom_action, "RepeatUntilNotFoundAction");
         assert.deepEqual(node.custom_action_param, {
-            action: "Click", position_risk: riskByNode.get(name), wait_node: name, retry_node: name, input_after: after,
+            action: "Click", position_risk: riskByNode.get(name), wait_node: waitNode ?? name, retry_node: name, input_after: after,
             ...(mode === "center" ? {action_param: {target_method: "Center"}} : {}),
         });
         assert.equal(node.repeat ?? 1, 1);
@@ -1366,7 +1367,7 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
     }
     for (const [key, targets] of Object.entries({
         Recovery: ["__ArenaQuickWon", "__ArenaWon", "__ArenaLost", "[Anchor]ArenaPick"],
-        Win: ["[Anchor]ArenaAfterWin"],
+        Win: ["[JumpBack]__ArenaPromotionReward", "[JumpBack]__ArenaPromotionConfirm", "[Anchor]ArenaAfterWin"],
         Loss: ["[Anchor]ArenaDefeat"],
     })) {
         const wait = flow["__ArenaCheck" + key];
@@ -2022,6 +2023,7 @@ test("秘密商店按货架可购标记和付款图标定位，复核数量与�
     assert.deepEqual(sources.__SecretShopConfirmRefreshSource.all_of, ["__SecretShopRefreshDialog"]);
     assert.equal(rec.__SecretShopRefreshDialog.all_of.length, 2);
     assert.equal(rec.__SecretShopRefreshDialog.box_index, 1);
+    assert.equal(rec.__SecretShopShelf.all_of.length, 1);
     assert.equal(rec.__SecretShopShelf.all_of[0].template, "SecretShop/Refresh.png");
     assert.deepEqual(secret.__SecretShopConfirmRefresh.anchor, {SecretShopPendingRefresh: "__SecretShopInactive"});
     assert.equal(secret.__SecretShopFresh.all_of[1].custom_recognition, "SecretShopStableTop");
@@ -2490,7 +2492,7 @@ test("双端回厅共用有效箭头，页名只辅助判断换层", () => {
     }
     const rewards = resource("Interface/SceneRewards");
     checkSceneInput(rewards.SceneCloseAccountRankUp, "click", ["EpisodeAdvanced", homeSuccess]);
-    checkSceneInput(rewards.SceneCloseRewardPopup, "center", ["EpisodeAdvanced", homeSuccess]);
+    checkSceneInput(rewards.SceneCloseRewardPopup, "center", ["EpisodeAdvanced", homeSuccess], "InRewardPopup");
 });
 
 test("关闭前共用整项额度，首次观察不因回跳重置，弹窗未消失不放行", () => {
