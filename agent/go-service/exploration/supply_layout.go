@@ -52,7 +52,10 @@ var menuOutline = func() [5][]int {
 // Canny (3x3 Sobel, L1, 20/50) and 5x5 dilation on the padded row only.
 // Keep the Go agent independent of a platform-specific OpenCV runtime.
 func (f *frame) menuEdges(x0, y0 int) []bool {
-	const w, h = menuStride, menuRows
+	return f.cannyEdges(x0, y0, menuStride, menuRows, 20, 50, 2)
+}
+
+func (f *frame) cannyEdges(x0, y0, w, h, low, high, dilation int) []bool {
 	gray := make([]int, w*h)
 	for y := range h {
 		for x := range w {
@@ -85,7 +88,7 @@ func (f *frame) menuEdges(x0, y0 int) []bool {
 	var strong []int
 	weak, near := make([]bool, w*h), make([]bool, w*h)
 	for i, m := range mag {
-		if m <= 20 {
+		if m <= low {
 			continue
 		}
 		d := dir[i]
@@ -100,19 +103,22 @@ func (f *frame) menuEdges(x0, y0 int) []bool {
 		if m <= prev || m < next || m == next && d != 1 && d != w {
 			continue
 		}
-		if m > 50 {
+		if m > high {
 			strong = append(strong, i)
 		} else {
 			weak[i] = true
 		}
 	}
+	radius := max(1, dilation)
 	for len(strong) > 0 {
 		i := strong[len(strong)-1]
 		strong = strong[:len(strong)-1]
-		for y := max(0, i/w-2); y <= min(h-1, i/w+2); y++ {
-			for x := max(0, i%w-2); x <= min(w-1, i%w+2); x++ {
+		for y := max(0, i/w-radius); y <= min(h-1, i/w+radius); y++ {
+			for x := max(0, i%w-radius); x <= min(w-1, i%w+radius); x++ {
 				n := y*w + x
-				near[n] = true
+				if dilation > 0 || i == n {
+					near[n] = true
+				}
 				if weak[n] && abs(i/w-y) <= 1 && abs(i%w-x) <= 1 {
 					weak[n] = false
 					strong = append(strong, n)
@@ -160,9 +166,9 @@ func (f *frame) menuBounds(y int) box {
 
 // Compare both references at the SAME displacement, choosing the minimum
 // active error. An equally plausible disabled row never permits a claim.
-func (f *frame) activeSupplyRow(row box) bool {
+func (f *frame) activeMenuRow(row box, edges string) bool {
 	const scale = 9792 * 3 * 255
-	if len(supplyEdges) != 9792*6 {
+	if len(edges) != 9792*6 {
 		return false
 	}
 	best, other := scale+1, 0
@@ -176,8 +182,8 @@ func (f *frame) activeSupplyRow(row box) bool {
 					}
 					r, g, b := f.rgb(row[0]+dx+x, row[1]+dy+y)
 					for j, v := range [3]int{r, g, b} {
-						active += abs(v - int(supplyEdges[i+j]))
-						disabled += abs(v - int(supplyEdges[i+j+3]))
+						active += abs(v - int(edges[i+j]))
+						disabled += abs(v - int(edges[i+j+3]))
 					}
 					i += 6
 				}
@@ -202,5 +208,5 @@ func (f *frame) supplyRows() (box, box, bool) {
 		return box{}, box{}, false
 	}
 	b := f.menuBounds(368)
-	return a, b, supplyStack(a, b) && f.activeSupplyRow(b)
+	return a, b, supplyStack(a, b) && f.activeMenuRow(b, supplyEdges)
 }

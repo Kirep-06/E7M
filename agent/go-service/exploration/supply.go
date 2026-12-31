@@ -55,8 +55,8 @@ func (s *supply) layer(kind string, card lootCard) bool {
 // A room reached without a map selection has no proof of its origin. Verify
 // both menu rows and exclude competing scenes before handing off to SupplyLoot.
 // Both chest templates can match the same chest. Neither proves claim status.
-func (f *frame) resumePanel(leave, button box) []box {
-	if leave == (box{}) || button == (box{}) || f.has("Modal") || f.has("LootChoice") ||
+func (f *frame) resumePanel(m supplyControls) []box {
+	if m.loot == (box{}) || f.has("Modal") || f.restDialog() || f.has("LootChoice") ||
 		f.has("LevelPopup") || f.has("RankResult") || f.has("EventLootClose") ||
 		f.has("BuyTitle") || f.has("DiscardPrompt") || f.has("ExitText") ||
 		f.has("AnyDetail") || f.has("EventCardLeft") || f.has("EventCardRight") ||
@@ -64,26 +64,16 @@ func (f *frame) resumePanel(leave, button box) []box {
 		f.has("ShopFrame") && f.has("ShopDisplayBase") {
 		return nil
 	}
-	top, bottom, ok := f.supplyRows()
-	if !ok || button[0] < bottom[0] || button[1] < bottom[1] ||
-		button[0]+button[2] > bottom[0]+bottom[2] || button[1]+button[3] > bottom[1]+bottom[3] {
-		return nil
-	}
-	return []box{top, bottom, leave}
+	return []box{m.top, m.bottom, m.leave}
 }
 
 func (f *frame) resumeSupply() evidence {
 	if !f.has("SupplyKind") {
 		return evidence{}
 	}
-	// Probe on a disposable copy. Do not record an open or enable a warning.
-	p := f.supplyMenu("SupplyLoot", &supply{})
-	if p.Box != (box{}) {
-		p.Choices = f.resumePanel(f.find("Leave"), p.Box)
-		if len(p.Choices) == 3 && !f.invalid {
-			p.Kind = "observe"
-			return p
-		}
+	m := f.supplyControls()
+	if panel := f.resumePanel(m); len(panel) == 3 && !f.invalid {
+		return evidence{Kind: "observe", Box: m.loot, Choices: panel, Picture: f.supplyIdentity(m)}
 	}
 	return evidence{Kind: "unready"}
 }
@@ -103,34 +93,21 @@ func (s *journal) resumeSupply(p candidate) bool {
 }
 
 func (f *frame) supplyMenu(k string, s *supply) evidence {
-	if s.leaving() || !f.active() || !f.has("SupplyKind") {
+	if s.leaving() {
 		return evidence{}
 	}
-	leave := f.find("Leave")
-	if leave == (box{}) {
-		return evidence{}
-	}
-	area := box{930, 380, 269, 63}
-	l := f.light(area)
-	if k == "SupplyLoot" && l > 51 && f.has("SupplyMenu") && !f.has("SupplyDone") {
-		menu := f.sample(area)
-		button := f.find("Supply")
-		if button == (box{}) {
+	m := f.supplyControls()
+	if k == "SupplyLoot" && s.canOpen() && m.loot != (box{}) {
+		menu := f.supplyIdentity(m)
+		if len(s.Resume) > 0 && (!slices.Equal(s.Resume, f.resumePanel(m)) || diff(s.Menu, menu) >= 8) {
 			return evidence{}
 		}
-		if len(s.Resume) > 0 && (!slices.Equal(s.Resume, f.resumePanel(leave, button)) || diff(s.Menu, menu) >= 8) {
-			return evidence{}
-		}
-		if s.canOpen() {
-			s.Menu, s.Opened = menu, true
-			return evidence{Box: button, Picture: menu}
-		}
+		s.Menu, s.Opened = menu, true
+		return evidence{Box: m.loot, Refs: []box{m.top, m.leave}, Picture: menu}
 	}
-	if k == "LeaveSupply" && l < 45 {
-		if done := f.all("SupplyDone"); len(done) == 1 {
-			s.Check, s.Panel = done[0], f.sample(area)
-			return evidence{Box: leave, Choices: done, Picture: s.Panel}
-		}
+	if k == "LeaveSupply" && m.check != (box{}) {
+		s.Check, s.Panel = m.check, f.sample(box{930, 380, 269, 63})
+		return evidence{Box: m.leave, Refs: []box{m.top, m.bottom}, Choices: []box{m.check}, Picture: s.Panel}
 	}
 	return evidence{}
 }

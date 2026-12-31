@@ -1,6 +1,6 @@
 {
     "ShopEnergy": {
-        "desc": "优先接续普通商店的分类查找，否则从大厅进入，不唤醒、不重启",
+        "desc": "优先接续普通商店的分类查找，否则从大厅进入，不点中心唤醒，回厅超时按公共规则复核",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -8,6 +8,9 @@
             "sub": [
                 "SceneEnterShopOrHome"
             ]
+        },
+        "anchor": {
+            "ShopEnergyContinue": ""
         },
         "post_delay": 0,
         "next": [
@@ -73,6 +76,7 @@
             "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ShopEnergyContinue",
             "__ShopEnergyToGeneral",
             "__ShopEnergyFindGeneral"
         ]
@@ -103,6 +107,9 @@
             "retry_node": "__ShopEnergyToGeneral",
             "input_resume": "__ShopEnergyDate"
         },
+        "anchor": {
+            "SceneOperationReenter": "ShopEnergy"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -111,6 +118,7 @@
             "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__ShopEnergyFree",
             "__ShopEnergyFindFree"
         ]
@@ -320,6 +328,10 @@
             "retry_node": "__ShopEnergyToExchange",
             "input_resume": "__ShopEnergyDate"
         },
+        "anchor": {
+            "SceneOperationReenter": "__ShopEnergyOpen",
+            "ShopEnergyContinue": "__ShopEnergyFindExchange"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -328,6 +340,7 @@
             "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__ShopEnergyConquestCard",
             "__ShopEnergyFindConquest"
         ]

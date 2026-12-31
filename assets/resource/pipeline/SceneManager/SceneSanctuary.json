@@ -97,9 +97,13 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterForest"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneOperationHome",
             "__ScenePrivateForestWait"
         ]
     },

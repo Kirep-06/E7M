@@ -1,6 +1,194 @@
 {
     "imageRoot": ".",
     "steps": {
+        "dateChange": {
+            "image": "Scene/DateChange.png",
+            "click": [
+                600,
+                468,
+                81,
+                22
+            ],
+            "actions": [
+                "__ScenePrivateDateClose"
+            ]
+        },
+        "krInvestmentShelf": {
+            "image": "DimensionalExploration/InvestmentShelfKR.png",
+            "click": [
+                407,
+                282,
+                150,
+                45
+            ],
+            "actions": [
+                "__ExploreResumeRoom",
+                "__ExploreOpenOffer"
+            ]
+        },
+        "krInvestmentConfirm": {
+            "image": "DimensionalExploration/InvestmentConfirmKR.png",
+            "click": [
+                795,
+                490,
+                51,
+                33
+            ],
+            "actions": [
+                "__ExploreBuy"
+            ]
+        },
+        "investmentShelf": {
+            "image": "DimensionalExploration/Clip48Shelf.png",
+            "click": [
+                407,
+                282,
+                150,
+                45
+            ],
+            "actions": [
+                "__ExploreResumeRoom",
+                "__ExploreOpenOffer"
+            ]
+        },
+        "investmentConfirm": {
+            "image": "DimensionalExploration/Clip48Payment.png",
+            "click": [
+                786,
+                482,
+                73,
+                46
+            ],
+            "actions": [
+                "__ExploreBuy"
+            ]
+        },
+        "investmentShelfBetween": {
+            "image": "DimensionalExploration/Clip48Shelf.png",
+            "hold": 8,
+            "actions": [
+                "__ExplorePurchaseShelf"
+            ]
+        },
+        "investmentCancelExit": {
+            "image": "DimensionalExploration/Clip48Shelf.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreExitShop"
+            ]
+        },
+        "investmentRetry": {
+            "retry": "investmentConfirm"
+        },
+        "investmentPending": {
+            "image": "DimensionalExploration/Clip48Payment.png"
+        },
+        "investmentDirect": {
+            "image": "DimensionalExploration/Clip48Paid.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreCheckBalance",
+                "__ExploreExitBought"
+            ]
+        },
+        "investmentPaid": {
+            "image": "DimensionalExploration/Clip48Paid.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExplorePurchaseShelf",
+                "__ExploreCheckBalance",
+                "__ExploreExitBought"
+            ]
+        },
+        "investmentGone": {
+            "image": "DimensionalExploration/Clip48Paid.png",
+            "click": [
+                1021,
+                633,
+                135,
+                52
+            ],
+            "actions": [
+                "__ExploreResumeRoom",
+                "__ExploreExitShop"
+            ]
+        },
+        "investmentSold": {
+            "image": "DimensionalExploration/InvestmentSold.png",
+            "click": [
+                938,
+                628,
+                300,
+                64
+            ],
+            "actions": [
+                "__ExploreResumeRoom",
+                "__ExploreExitShop"
+            ]
+        },
+        "investmentInsufficient": {
+            "image": "DimensionalExploration/ShopInsufficient.png",
+            "click": [
+                938,
+                628,
+                300,
+                64
+            ],
+            "actions": [
+                "__ExploreExitShop"
+            ]
+        },
+        "investmentCard": {
+            "image": "DimensionalExploration/InvestmentLoot.png",
+            "click": [
+                582,
+                684,
+                20,
+                20
+            ],
+            "actions": [
+                "__ExploreCloseLoot"
+            ]
+        },
+        "rewardLevel": {
+            "image": "DimensionalExploration/InvestmentLevel.png",
+            "click": [
+                582,
+                624,
+                116,
+                28
+            ],
+            "actions": [
+                "__ExploreSupplyPopup"
+            ]
+        },
+        "rewardRank": {
+            "image": "DimensionalExploration/RankReady.png",
+            "click": [
+                581,
+                674,
+                124,
+                40
+            ],
+            "actions": [
+                "__ExploreSupplyPopup"
+            ]
+        },
         "reloginTitle": {
             "image": "Scene/Title.png",
             "click": [
@@ -128,10 +316,10 @@
         "offer": {
             "image": "050624-692425-10-__ExploreEnterShop-8.png",
             "click": [
-                472,
-                300,
-                4,
-                4
+                407,
+                282,
+                150,
+                45
             ],
             "actions": [
                 "__ExploreOpenOffer"
@@ -406,6 +594,18 @@
             ],
             "actions": [
                 "__ExploreDefeat"
+            ]
+        },
+        "defeatSummaryEAB": {
+            "image": "DimensionalExploration/SummaryEAB.png",
+            "click": [
+                596,
+                685,
+                15,
+                15
+            ],
+            "actions": [
+                "__ExploreScore"
             ]
         },
         "defeatSummary": {
@@ -726,10 +926,10 @@
         "supplyLoot": {
             "image": "DimensionalExploration/Clip48SupplyLoot.png",
             "click": [
-                922,
-                388,
-                138,
-                49
+                1068,
+                413,
+                5,
+                5
             ],
             "actions": [
                 "__ExploreSupplyLoot"
@@ -750,10 +950,10 @@
         "supplyResume": {
             "image": "DimensionalExploration/Clip48SupplyLoot.png",
             "click": [
-                922,
-                388,
-                138,
-                49
+                1068,
+                413,
+                5,
+                5
             ],
             "actions": [
                 "__ExploreResumeSupply",
@@ -802,6 +1002,43 @@
                 "__ExploreEnterEvent"
             ]
         },
+        "eventChoice": {
+            "image": "DimensionalExploration/Explore00519.png",
+            "click": [
+                258,
+                618,
+                765,
+                7
+            ],
+            "actions": [
+                "__ExploreReadEvent",
+                "__ExploreChooseEvent"
+            ]
+        },
+        "eventWarningEN": {
+            "image": "DimensionalExploration/EventWarningEN.png",
+            "click": [
+                531,
+                493,
+                5,
+                5
+            ],
+            "actions": [
+                "__ExploreCancelWarning"
+            ]
+        },
+        "eventChooseAgain": {
+            "image": "DimensionalExploration/Explore00519.png",
+            "click": [
+                258,
+                618,
+                765,
+                7
+            ],
+            "actions": [
+                "__ExploreChooseEvent"
+            ]
+        },
         "eventRank": {
             "image": "DimensionalExploration/EventRankStable.png",
             "click": [
@@ -825,6 +1062,30 @@
         "eventRankStop": {
             "image": "DimensionalExploration/EventRankStable.png",
             "stopAfter": 1
+        },
+        "restUpgrade": {
+            "image": "DimensionalExploration/RestUpgrade.png",
+            "click": [
+                1068,
+                193,
+                5,
+                5
+            ],
+            "actions": [
+                "__ExploreRestRank"
+            ]
+        },
+        "restCompleted": {
+            "image": "DimensionalExploration/RestCompleted.png",
+            "click": [
+                1086,
+                658,
+                5,
+                5
+            ],
+            "actions": [
+                "__ExploreLeaveRest"
+            ]
         },
         "rankList": {
             "image": "DimensionalExploration/RankList.png",
@@ -879,6 +1140,42 @@
             "image": "DimensionalExploration/EventRankSettling.png",
             "hold": 1
         },
+        "battleRankCompleteKorean": {
+            "image": "DimensionalExploration/BattleRankCompleteKorean.png",
+            "click": [
+                473,
+                626,
+                334,
+                70
+            ],
+            "actions": [
+                "__ExploreCompletedRank"
+            ]
+        },
+        "battleRankKorean": {
+            "image": "DimensionalExploration/BattleRankKorean.png",
+            "click": [
+                535,
+                506,
+                212,
+                55
+            ],
+            "actions": [
+                "__ExploreBattleRank"
+            ]
+        },
+        "battleRewardsEnglish": {
+            "image": "DimensionalExploration/BattleRewardsEnglish.png",
+            "click": [
+                535,
+                506,
+                212,
+                55
+            ],
+            "actions": [
+                "__ExploreBattleLoot"
+            ]
+        },
         "battleLootPending": {
             "image": "DimensionalExploration/BattleLootPending.png",
             "click": [
@@ -929,13 +1226,25 @@
                 "__ExploreEnterSupply"
             ]
         },
+        "supplyVariant": {
+            "image": "DimensionalExploration/SupplyVariantEN.png",
+            "click": [
+                1068,
+                413,
+                5,
+                5
+            ],
+            "actions": [
+                "__ExploreSupplyLoot"
+            ]
+        },
         "supplyLower": {
             "image": "DimensionalExploration/Clip51SupplyMenu.png",
             "click": [
-                922,
-                388,
-                138,
-                49
+                1068,
+                413,
+                5,
+                5
             ],
             "actions": [
                 "__ExploreSupplyLoot"
@@ -1013,10 +1322,10 @@
         "supplyLowerResume": {
             "image": "DimensionalExploration/Clip51SupplyMenu.png",
             "click": [
-                922,
-                388,
-                138,
-                49
+                1068,
+                413,
+                5,
+                5
             ],
             "actions": [
                 "__ExploreResumeSupply",
@@ -1054,7 +1363,9 @@
                 40,
                 48
             ],
-            "actions": ["__ExploreSkipStory"]
+            "actions": [
+                "__ExploreSkipStory"
+            ]
         },
         "confirmStory": {
             "image": "EpisodePush/Confirm.png",
@@ -1064,7 +1375,9 @@
                 78,
                 54
             ],
-            "actions": ["__ExploreConfirmStory"]
+            "actions": [
+                "__ExploreConfirmStory"
+            ]
         },
         "resumeCombat": {
             "image": "DimensionalExploration/BossCombat.png",
@@ -1103,10 +1416,10 @@
         "resumedShelf": {
             "image": "DimensionalExploration/Clip48Shelf.png",
             "click": [
-                472,
-                300,
-                4,
-                4
+                407,
+                282,
+                150,
+                45
             ],
             "actions": [
                 "__ExploreOpenOffer"
@@ -1114,6 +1427,384 @@
         }
     },
     "cases": [
+        {
+            "name": "explore-map-date-resume",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "bossMap",
+                "dateChange",
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "bossMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreDate",
+                "SceneWaitDateHome",
+                "__ExploreReloginResume",
+                "__ExploreResumeRun",
+                "__ExploreScore",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-date-fresh-run",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "bossMap",
+                "dateChange",
+                "lobby",
+                "card",
+                "portal",
+                "start",
+                "login"
+            ],
+            "expectedNodes": [
+                "__ExploreDate",
+                "__ExploreReloginResume",
+                "__ExploreStart"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-settlement-date",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "bossMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "dateChange",
+                "lobby",
+                "card",
+                "portal",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreScore",
+                "__ExploreDate",
+                "__ExploreReloginResume",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-portal-lobby-resume",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "lobby",
+                "card",
+                "portal",
+                "lobby",
+                "card",
+                "portal",
+                "start",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "explore-supply-date-resume",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "supplyMap",
+                "supplyDetail",
+                "dateChange",
+                "lobby",
+                "card",
+                "portal",
+                "resume",
+                "supplyLoot",
+                "login"
+            ],
+            "result": "failure",
+            "expectedNodes": [
+                "__ExploreResumeMap",
+                "__ExploreEnterSupply",
+                "__ExploreDate",
+                "SceneWaitDateHome",
+                "__ExploreReloginResume",
+                "__ExploreResumeRun",
+                "__ExploreSupplyLoot"
+            ]
+        },
+        {
+            "name": "explore-investment-sold-cn",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentGone",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreExitShop",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-sold-kr",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentSold",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreExitShop",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-insufficient",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentShelf",
+                "investmentInsufficient",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreOpenOffer",
+                "__ExploreExitShop",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-wrong-item",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentShelf",
+                "otherOffer",
+                "investmentCancelExit",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreOpenOffer",
+                "__ExploreCancelPurchase",
+                "__ExploreExitShop",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-insufficient-after-pay",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "krInvestmentShelf",
+                "krInvestmentConfirm",
+                "investmentInsufficient",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreOpenOffer",
+                "__ExploreBuy",
+                "__ExploreExitShop",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-clip-retry",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentShelf",
+                "investmentConfirm",
+                "investmentRetry",
+                "investmentRetry",
+                "investmentDirect",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreOpenOffer",
+                "__ExploreBuy",
+                "__ExploreCheckBalance",
+                "__ExploreExitBought",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-clip-exhausted",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentShelf",
+                "investmentConfirm",
+                "investmentRetry",
+                "investmentRetry",
+                "investmentPending"
+            ],
+            "result": "failure",
+            "failureNode": "__ExploreBuy",
+            "expectedNodes": [
+                "__ExploreOpenOffer"
+            ]
+        },
+        {
+            "name": "explore-investment-clip-network",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentShelf",
+                "investmentConfirm",
+                "reconnect",
+                "investmentDirect",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreOpenOffer",
+                "__ExploreBuy",
+                "__ExploreCheckBalance",
+                "__ExploreExitBought",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-popups",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentShelf",
+                "investmentConfirm",
+                "investmentCard",
+                "rewardLevel",
+                "rewardRank",
+                "investmentPaid",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreOpenOffer",
+                "__ExploreBuy",
+                "__ExploreCloseLoot",
+                "__ExploreSupplyPopup",
+                "__ExploreSupplyPopup",
+                "__ExplorePurchaseShelf",
+                "__ExploreCheckBalance",
+                "__ExploreExitBought",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-popup-groups",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "investmentShelf",
+                "investmentConfirm",
+                "investmentCard",
+                "rewardLevel",
+                "rewardRank",
+                "investmentShelfBetween",
+                "rewardRank",
+                "investmentPaid",
+                "confirmShopExit",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreOpenOffer",
+                "__ExploreBuy",
+                "__ExploreCloseLoot",
+                "__ExploreSupplyPopup",
+                "__ExploreSupplyPopup",
+                "__ExplorePurchaseShelf",
+                "__ExploreSupplyPopup",
+                "__ExplorePurchaseShelf",
+                "__ExploreCheckBalance",
+                "__ExploreExitBought",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-investment-battle-popups",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "battleLootPending",
+                "battleLootSelected",
+                "rewardLevel",
+                "rewardRank",
+                "investmentCard",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ExploreTakeLoot",
+                "__ExploreSupplyPopup",
+                "__ExploreSupplyPopup",
+                "__ExploreCloseLoot",
+                "__ExploreFinish"
+            ]
+        },
         {
             "name": "explore-settlement-relogin",
             "entry": "DimensionalExplorationStart",
@@ -1664,6 +2355,25 @@
             "result": "failure"
         },
         {
+            "name": "explore-defeat-summary-no-title",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "eliteDefeat",
+                "defeatSummaryEAB",
+                "again",
+                "login"
+            ],
+            "expectedNodes": [
+                "__ExploreDefeat",
+                "__ExploreScore",
+                "__ExploreAgain"
+            ],
+            "result": "failure"
+        },
+        {
             "name": "explore-elite-defeat",
             "entry": "DimensionalExplorationStart",
             "steps": [
@@ -2041,6 +2751,71 @@
             ]
         },
         {
+            "name": "explore-rest-completed-recover",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "restCompleted",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreLeaveRest",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-rest-rank-recover",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "restUpgrade",
+                "rankList",
+                "rankHelga",
+                "rankDone",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreResumeRoom",
+                "__ExploreRestRank",
+                "__ExplorePromote",
+                "__ExploreCloseRank",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-event-warning-return",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "eventMap",
+                "eventDetail",
+                "eventChoice",
+                "eventWarningEN",
+                "eventChooseAgain",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreEnterEvent",
+                "__ExploreChooseEvent",
+                "__ExploreCancelWarning",
+                "__ExploreChooseEvent",
+                "__ExploreFinish"
+            ]
+        },
+        {
             "name": "explore-event-rank-recover",
             "entry": "DimensionalExplorationStart",
             "steps": [
@@ -2106,6 +2881,73 @@
             ]
         },
         {
+            "name": "explore-battle-rank-recover",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "battleRankKorean",
+                "rankList",
+                "rankHelga",
+                "rankDone",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreBattleRank",
+                "__ExplorePromote",
+                "__ExploreCloseRank",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-battle-rank-complete",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "battleRankKorean",
+                "rankList",
+                "rankHelga",
+                "battleRankCompleteKorean",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreBattleRank",
+                "__ExplorePromote",
+                "__ExploreCompletedRank",
+                "__ExploreFinish"
+            ]
+        },
+        {
+            "name": "explore-battle-english-loot-login",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "eliteMap",
+                "eliteDetail",
+                "battleSetup",
+                "battleRewardsEnglish",
+                "battleLootSelected",
+                "login"
+            ],
+            "expectedNodes": [
+                "__ExploreBattleLoot",
+                "__ExploreTakeLoot"
+            ],
+            "result": "failure"
+        },
+        {
             "name": "explore-battle-loot-login",
             "entry": "DimensionalExplorationStart",
             "steps": [
@@ -2121,6 +2963,33 @@
                 "__ExploreTakeLoot"
             ],
             "result": "failure"
+        },
+        {
+            "name": "explore-supply-variant-return",
+            "entry": "DimensionalExplorationStart",
+            "steps": [
+                "supplyRoute",
+                "supplyEnter",
+                "supplyVariant",
+                "supplyCards",
+                "supplyTake",
+                "supplyLeave",
+                "afterRankMap",
+                "bossDetail",
+                "bossSetup",
+                "bossCombat",
+                "clearSummary",
+                "cleared"
+            ],
+            "expectedNodes": [
+                "__ExploreEnterSupply",
+                "__ExploreSupplyLoot",
+                "__ExploreReadLoot",
+                "__ExplorePickLoot",
+                "__ExploreTakeLoot",
+                "__ExploreLeaveSupply",
+                "__ExploreFinish"
+            ]
         },
         {
             "name": "explore-supply-lower-return",
@@ -2415,6 +3284,21 @@
                 "Clip51SupplyMiddle.png": 1153,
                 "Clip51SupplyDone.png": 1157,
                 "Clip51SupplyReturn.png": 1161.5
+            }
+        },
+        "EAB 7d08d2e/images/chaos/node_progression/raw": {
+            "controller": "ADB",
+            "resource": "Default",
+            "resolution": "1280×720",
+            "scaled": false,
+            "privacy": "Reviewed clean, metadata stripped",
+            "sha256": {
+                "InvestmentShelfKR.png": "c5ba794b7dd04a41e69c85c871a428e1894a1b79bbabe5d806103a08acec4963",
+                "InvestmentConfirmKR.png": "6ab1c507267c46a41d32c2e1dac2c7a2e3904bb4965de0dd3f6753af4a016c5f",
+                "InvestmentSold.png": "d87370a99d1de7a6d7d44a600136f9e3e861e9530639e831b30406c65f7919d1",
+                "InvestmentLoot.png": "9edaa1b4bd82e6f69fceadf05b9e44a5e94953903a0719ffb05fe2d6d157077d",
+                "InvestmentLevel.png": "7557234ed164a1d89dc472e6f9ab1807182b777004f90694dd4da310947ea6c2",
+                "ShopInsufficient.png": "5b09eb7e80bc3a6d961c879265ec33dcb5a09f0fe9d1d501958eec383476b86e"
             }
         },
         "dimensional-exploration/raw": {

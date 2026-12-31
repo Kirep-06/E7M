@@ -7,6 +7,18 @@
     },
     "cases": [
         {
+            "image": "SummaryEAB.png",
+            "hits": [
+                {"node": "__ExploreSummary", "box": [
+                        596,
+                        685,
+                        15,
+                        15
+                    ]},
+                "__ExploreScore"
+            ]
+        },
+        {
             "image": "Explore04680.png",
             "hits": []
         },

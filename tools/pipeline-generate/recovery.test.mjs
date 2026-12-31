@@ -87,7 +87,7 @@ const repeatRisks = {
         irreversible: ["__ExploreEnterBattle", "__ExploreEnterElite", "__ExploreEnterBoss", "__ExploreEnterRest", "__ExploreEnterSupply", "__ExploreEnterEvent", "__ExploreEnterShop"],
     },
     "DimensionalExploration/Recruit": {
-        irreversible: ["__ExploreStart", "__ExploreAgain", "__ExploreChooseTheme", "__ExploreHire", "__ExploreFallback", "__ExploreJoin"],
+        irreversible: ["__ExploreStart", "__ExploreAgain", "__ExploreChooseTheme", "__ExploreHire", "__ExploreFallback", "__ExploreCostReturn", "__ExploreJoin"],
         selection: ["__ExploreContractCard", "__ExploreOpenSlot", "__ExploreSelectElement", "__ExplorePickHero"],
         normal: ["__ExploreFilterList", "__ExploreCloseFilter"],
     },
@@ -251,7 +251,7 @@ function checkNativeRouting(nodes) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 228);
+    assert.equal(riskByNode.size, 229);
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -413,12 +413,12 @@ function checkSceneInput(node, mode, after) {
     assert.equal(node.on_error, undefined);
 }
 
-function checkResultRoute(flow, action, recheck, wait) {
-    assert.deepEqual(flow[action].next, [wait], action);
+function checkResultRoute(flow, action, recheck, wait, timeout = ["SceneWaitForReceipt"]) {
+    assert.deepEqual(flow[action].next, action === "__MailboxClose" ? ["SceneOperationHome", wait] : [wait], action);
     assert.deepEqual(flow[action].on_error, [recheck], action);
     assert.deepEqual(flow[recheck], {pre_delay: 0, post_delay: 0, rate_limit: 0, next: [wait]}, recheck);
     assert.equal(flow[wait].action, undefined, wait);
-    assert.equal(flow[wait].on_error, undefined, wait);
+    assert.deepEqual(flow[wait].on_error, timeout, wait);
 }
 
 function checkInverse(node, source) {
@@ -563,7 +563,13 @@ test("邮箱批领、确认和关闭报错后仍核原结果，旧列表不能�
     assert.deepEqual(date.next, ["__MailboxRecheck"]);
     assert.deepEqual(flow.__MailboxRecheck.next, [...businessWait(pending.date), "__MailboxSettled", "__MailboxConfirm"]);
     assert.deepEqual(flow[submitted.date].next, ["__MailboxResult"]);
-    for (const node of [date, flow[submitted.date], flow.__MailboxRecheck]) assert.equal(node.on_error, undefined);
+    for (const node of [date, flow[submitted.date]]) assert.equal(node.on_error, undefined);
+    assert.deepEqual(flow.__MailboxRecheck.on_error, ["__MailboxRecoverPending"]);
+    for (const stage of ["Pending", "Submitted"]) {
+        const resume = flow["__MailboxRecover" + stage];
+        assert.deepEqual(resume.custom_action_param.sub, ["SceneRecoverUnknown"]);
+        assert.deepEqual(resume.next, ["[Anchor]SceneRecoveryRetry", "__Mailbox" + stage + "ReloginResume"]);
+    }
     for (const [step, stage, receipts] of [
         ["Claim", pending, ["__MailboxConfirm"]],
         ["Confirm", submitted, ["__MailboxClose", "__MailboxSettled", "__MailboxNoBatch"]],
@@ -575,7 +581,8 @@ test("邮箱批领、确认和关闭报错后仍核原结果，旧列表不能�
         assert.equal(flow[action].custom_action_param.retry_node, action);
         assert.deepEqual(flow[action].custom_action_param.input_after, []);
         assert.equal(flow[action].repeat ?? 1, 1);
-        checkResultRoute(flow, action, "__MailboxRecheck" + step, wait);
+        const timeout = {Claim: "__MailboxRecoverPending", Confirm: "__MailboxRecoverSubmitted", Close: "__MailboxRecoverList"};
+        checkResultRoute(flow, action, "__MailboxRecheck" + step, wait, [timeout[step]]);
         assert.deepEqual(flow[wait].next, [...businessWait(stage.date), ...receipts]);
     }
     assert.deepEqual(flow.__MailboxSettled.all_of, ["__MailboxEmptyText", "__MailboxReturn"]);
@@ -619,7 +626,7 @@ test("每日召唤只提交免费单抽，点击报错仍只等结果，动画�
     ]);
     for (const node of [wait, flow.__SummonRecheckDraw]) {
         assert.equal(node.action ?? "DoNothing", "DoNothing");
-        assert.equal(node.on_error, undefined);
+        assert.deepEqual(node.on_error, node === wait ? ["SceneWaitForReceipt"] : undefined);
     }
     checkUnconfirmedDate(flow[submitted.date]);
     assert.deepEqual(flow.__SummonWishPrompt.next, ["FailedNode"]);
@@ -1050,7 +1057,7 @@ test("从正式任务反查：新任务、借用入口、失效声明和无理�
 
 const readPipeline = (path) => JSON.parse(readFlow(path).replace(/^\uFEFF/, ""));
 
-test("骑士团与首领先阻断断线回标题，网络恢复后仍核原开战和开箱结果", () => {
+test("骑士团与首领分流回执、网络和日切，重登后仍核原开战和开箱结果", () => {
     const overlay = resource("Interface/InScene/Overlay").InNetworkDisconnected;
     assert.equal(overlay.recognition, "Or");
     assert.deepEqual(overlay.any_of, ["__ScenePrivateReturnTitle", "__ScenePrivateDisconnectCloseSource"]);
@@ -1058,9 +1065,11 @@ test("骑士团与首领先阻断断线回标题，网络恢复后仍核原开�
     const guild = {...resource("Interface/SceneGuild"), ...resource("SceneManager/SceneGuild")};
     const blocked = guild.__ScenePrivateGuildBlocked;
     assert.equal(blocked.custom_action, "FalseAction");
-    checkRoundSource(blocked, "__ScenePrivateGuildBlockedSource");
+    checkRoundSource(blocked, "__ScenePrivateGuildReceiptPending");
     assert.deepEqual(guild.__ScenePrivateGuildBlockedSource.any_of, [
-        "InNetworkDisconnected", "InDateChange", "InCommonPopup",
+        "InNetworkDisconnected", "InDateChange", "InCommonPopup", "__ScenePrivateGuildReceiptPending",
+    ]);
+    assert.deepEqual(guild.__ScenePrivateGuildReceiptPending.any_of, [
         "__ScenePrivateGuildSupportTitle", "__ScenePrivateGuildSignInTitle",
     ]);
     for (const name of [
@@ -1075,13 +1084,27 @@ test("骑士团与首领先阻断断线回标题，网络恢复后仍核原开�
     assert.deepEqual(guild.__ScenePrivateOpenGuild.next, [
         "SceneLoginRequired", "[JumpBack]SceneCloseGuildSupportReceipt", "[JumpBack]SceneCloseGuildSignInReceipt",
         "__ScenePrivateGuildBlocked", "[JumpBack]SceneWaitNetworkExit",
-        "__ScenePrivateDateToGuildRelogin", "[JumpBack]__ScenePrivateGuildEntryClose", "__ScenePrivateGuildReached",
+        "__ScenePrivateDateToGuildRelogin", "__ScenePrivateDateToGuild", "[JumpBack]SceneHandleCommonPopup",
+        "SceneOperationHome", "[JumpBack]__ScenePrivateGuildEntryClose", "__ScenePrivateGuildReached",
     ]);
     assert.deepEqual(guild.__ScenePrivateGuildEntryCloseSource.all_of, ["InDialogCloseReady"]);
     const flow = readPipeline("WorldBoss");
     assert.equal(flow.__WorldBossLoading, undefined);
     assert.equal(modules.WorldBoss.network, undefined);
-    assert.equal(flow.__WorldBossInterrupted.custom_action, "FalseAction");
+    assert.equal(flow.__WorldBossInterrupted.action, undefined);
+    assert.equal(flow.WorldBossStart.on_error, undefined);
+    assert.deepEqual(flow.__WorldBossAwaitCount.on_error, ["__WorldBossUnknown"]);
+    assert.deepEqual(flow.__WorldBossUnknown.custom_action_param.sub, ["SceneRecoverUnknown"]);
+    assert.deepEqual(flow.__WorldBossRoundDate.anchor, {WorldBossReselect: "WorldBossStart"});
+    assert.deepEqual(flow.__WorldBossDate.next, ["WorldBossStart"]);
+    for (const scene of [guild.__ScenePrivateDateToGuild, guild.__ScenePrivateDateToWorldBoss]) {
+        assert.equal(scene.anchor.WorldBossNavigationDate, "WorldBossStart");
+    }
+    assert.equal(flow.__WorldBossAwaitCount.anchor.WorldBossNavigationDate, "");
+    for (const stage of ["First", "Last", "FirstReloginResume", "LastReloginResume", "OneReloginResume", "EmptyReloginResume"]) {
+        const next = flow["__WorldBoss" + stage].next;
+        assert.equal(next[next.indexOf("[JumpBack]SceneHandleCommonPopup") + 1], "[Anchor]WorldBossNavigationDate");
+    }
     assert.deepEqual(flow.__WorldBossInterrupted.any_of, ["InNetworkDisconnected", "InCommonPopup"]);
     for (const [step, wait] of [["Launch", "__WorldBossWaitBattle"], ["Open", "__WorldBossWaitLoot"]]) {
         const action = flow["__WorldBoss" + step];
@@ -1093,7 +1116,8 @@ test("骑士团与首领先阻断断线回标题，网络恢复后仍核原开�
         assert.equal(flow[recheck].on_error, undefined);
     }
     assert.deepEqual(flow.__WorldBossWaitLoot.next, [
-        "SceneLoginRequired", "__WorldBossInterrupted", "[JumpBack]SceneWaitNetworkExit", "__WorldBossRoundRelogin", "__WorldBossDate", "__WorldBossLoot",
+        "SceneLoginRequired", "[JumpBack]SceneWaitNetworkExit", "__WorldBossRoundRelogin",
+        "__WorldBossRoundDate", "[JumpBack]SceneHandleCommonPopup", "__WorldBossLoot",
     ]);
 });
 
@@ -1174,13 +1198,18 @@ test("世界首领战按轮次补点，跳过耗尽后仍等待奖励，不重�
     const wait = flow.__WorldBossWaitRewards;
     assert.equal(flow.__WorldBossWaitBattle.timeout, 300000);
     assert.equal(wait.timeout, 300000);
-    assert.ok(!wait.action && !wait.on_error && !flow.__WorldBossSkipExhausted.action);
+    assert.ok(!wait.action && !flow.__WorldBossSkipExhausted.action);
+    for (const name of ["__WorldBossWaitBattle", "__WorldBossWaitRewards", "__WorldBossWaitLoot"]) {
+        assert.deepEqual(flow[name].on_error, ["SceneResumeBusiness"]);
+        assert.equal(flow[name].anchor.SceneRecoveryWait, name);
+        assert.equal(flow[name].anchor.SceneRecoveryReenter, "__WorldBossRoundReloginResume");
+    }
     assert.deepEqual(wait.next, [
         "SceneLoginRequired",
-        "__WorldBossInterrupted",
         "[JumpBack]SceneWaitNetworkExit",
         "__WorldBossRoundRelogin",
-        "__WorldBossDate",
+        "__WorldBossRoundDate",
+        "[JumpBack]SceneHandleCommonPopup",
         "__WorldBossOpen",
     ]);
     assert.deepEqual(flow.__WorldBossWaitBattle.next, [
@@ -1335,10 +1364,22 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         assert.equal(flow[key].anchor?.ArenaPending, undefined);
         assert.equal(flow[key].anchor.ArenaExit, "__ArenaFinish");
     }
-    assert.deepEqual(flow.__ArenaCheckRecovery.next, [...prefix, ...recovery]);
-    assert.deepEqual(flow[rule.interrupt].next, recovery);
+    for (const [key, targets] of Object.entries({
+        Recovery: ["__ArenaQuickWon", "__ArenaWon", "__ArenaLost", "[Anchor]ArenaPick"],
+        Win: ["[Anchor]ArenaAfterWin"],
+        Loss: ["[Anchor]ArenaDefeat"],
+    })) {
+        const wait = flow["__ArenaCheck" + key];
+        assert.deepEqual(wait.next, [...prefix, ...targets, "__ArenaHomeResume"]);
+        assert.equal(wait.action, undefined);
+        assert.deepEqual(wait.on_error, recovery);
+    }
+    assert.deepEqual(flow[rule.interrupt].custom_action_param.sub, ["SceneWaitDateHome"]);
+    assert.deepEqual(flow[rule.interrupt].next, ["[Anchor]ArenaResume"]);
+    assert.deepEqual(flow.__ArenaHomeResume.next, ["[Anchor]ArenaResume"]);
+    assert.ok(resource("Interface/SceneRecovery").SceneRecoveryKnown.any_of.includes("__ArenaField"));
     assert.deepEqual(flow[rule.date].next, ["[Anchor]ArenaResume"]);
-    assert.deepEqual(flow.__ArenaRecover.next, ["[Anchor]ArenaResume"]);
+    assert.deepEqual(flow.__ArenaRecover.next, ["[Anchor]SceneRecoveryRetry", "[Anchor]ArenaResume"]);
     for (const key of ["__ArenaQuickWon", "__ArenaWon", "__ArenaLost"]) {
         assert.equal(flow[key].anchor?.ArenaPending, undefined);
         assert.equal(flow[key].anchor?.ArenaFlagsPending, undefined);
@@ -1551,7 +1592,7 @@ test("次元原步骤和补点同源，已选观察与招募搜索不触发额�
             }
         }
     }
-    assert.equal(inputs, 64);
+    assert.equal(inputs, 65);
     for (const suffix of ["SelectedLoot", "SelectedRank", "ScrollForward", "ScrollBack"]) {
         assert.equal(business["__Explore" + suffix].custom_action, "ExploreVerify");
     }
@@ -1566,7 +1607,7 @@ test("次元商店先检查奖励与余额，再允许复核原窗补点", () =>
     const shop = resource("DimensionalExploration/Shop");
     assert.deepEqual(shop.__ExploreBuy.next, [
         "SceneLoginRequired", "[JumpBack]SceneWaitNetworkExit", "__ExploreDateRelogin", "__ExploreDate", "[JumpBack]SceneHandleCommonPopup",
-        "__ExploreClosePurchase", "__ExploreCheckBalance",
+        "__ExploreClosePurchase", "__ExploreSupplyPopup", "__ExploreCloseLoot", "__ExploreExitShop", "__ExploreCheckBalance",
     ]);
     assert.equal(shop.__ExploreBuy.timeout, 30000);
     assert.equal(shop.__ExploreBuy.custom_recognition, "ExploreTarget");
@@ -1650,7 +1691,7 @@ test("主线战前先核战果和进展，胜利复核丢帧不代按，进入�
     ]);
     assert.deepEqual(battle.__EpisodeInCombat.all_of, ["EpisodeCombatVisible"]);
     checkRoundSource(battle.__EpisodeIntro, {
-        recognition: "Or", any_of: ["__EpisodeConfirmStorySource", "__EpisodeSkipStoryVisible", "__EpisodeVideoObserved"],
+        recognition: "Or", any_of: ["EpisodeWaitDialogue", "__EpisodeConfirmStorySource", "__EpisodeSkipStoryVisible", "__EpisodeVideoObserved"],
     });
     for (const name of ["__EpisodeInCombat", "__EpisodeIntro"]) {
         assert.deepEqual(battle[name].next, ["EpisodeWaitBattleResult"]);
@@ -1666,7 +1707,7 @@ test("主线战前先核战果和进展，胜利复核丢帧不代按，进入�
     assert.equal(battle.__EpisodeProgressVisible.recognition, "Or");
     assert.deepEqual(battle.__EpisodeProgressVisible.any_of, [
         "EpisodeClear", "EpisodeFailed", "EpisodeCombatVisible", "EpisodeStoryPrompt", "EpisodeStorySkip",
-        "EpisodeVideoHint", "EpisodeVideoDownload", "EpisodeEnergyTitle", "InSkippableTutorial",
+        "EpisodeVideoHint", "EpisodeVideoDownload", "EpisodeEnergyTitle", "EpisodeWaitDialogue", "InSkippableTutorial",
     ]);
     assert.deepEqual(battle.EpisodeWaitBattleResult.next, [
         "SceneLoginRequired", network, "[Anchor]EpisodeDatePending", date, tutorial, "EpisodeDefeatStop",
@@ -1674,7 +1715,7 @@ test("主线战前先核战果和进展，胜利复核丢帧不代按，进入�
         "[JumpBack]SceneCloseBuffEffects", "[JumpBack]SceneCloseStoryReward", "__EpisodeTitle", "[JumpBack]EpisodeConfirmStory",
         "[JumpBack]EpisodeSkipStory", "[Anchor]EpisodeStarterAuto", "EpisodeSetSpeed", "EpisodeSetAuto",
         "[Anchor]EpisodeStarterTurn", "[JumpBack]__EpisodeCombatReturn",
-        "[JumpBack]SceneCloseClickNotice", "[JumpBack]EpisodeVideoHold",
+        "[JumpBack]SceneCloseClickNotice", "[JumpBack]EpisodeWaitDialogue", "[JumpBack]EpisodeVideoHold",
     ]);
 });
 
@@ -2037,8 +2078,8 @@ test("秘密商店同批翻底最多三滑，未证到底停止，日切回店�
     assert.deepEqual(failed.next, ["FailedNode"]);
     assert.doesNotMatch(JSON.stringify([flow, shop]), /__SecretShop(?:Reenter|Restart)/);
     const fresh = flow.__SecretShopFresh;
-    assert.equal(fresh.action ?? "DoNothing", "DoNothing");
-    assert.equal(fresh.custom_action_param, undefined);
+    assert.equal(fresh.custom_action, "ClearHitCount");
+    assert.deepEqual(fresh.custom_action_param, {nodes: ["SceneBusinessRestart"], strict: true});
     assert.equal(fresh.all_of[0], "__SecretShopTop");
     assert.deepEqual(fresh.next, flow.__SecretShopTopReady.next);
     assert.equal(fresh.next.at(-1), slides[0]);
@@ -2190,7 +2231,7 @@ test("主线嵌套回跳优先交还日切，已判败仍失败，回到列表�
     checkRoundSource(all.__EpisodeResumeSeek, "EpisodeProgressRow");
     checkRoundSource(all.EpisodeStoryObserved, {
         recognition: "Or", any_of: [
-            "InAccountRankUp", "InRewardPopup", "EpisodeStorySkip", "EpisodeStoryPrompt",
+            "EpisodeWaitDialogue", "InAccountRankUp", "InRewardPopup", "EpisodeStorySkip", "EpisodeStoryPrompt",
             "EpisodeVideoHint", "EpisodeVideoDownload", "InStoryRewardTitle", "InFeatureUnlockNotice",
             "InBondUnlock", {recognition: "Custom", custom_recognition: "EpisodeStoryMotion"},
         ],
@@ -2213,7 +2254,7 @@ test("主线同阶段最多长按三次，战斗复现重置长按、跳过和�
     assert.equal(hold.custom_action_param.action, "LongPress");
     assert.deepEqual(hold.custom_action_param.input_after, ["EpisodeAdvanced", "EpisodeVictoryConfirmed", "__EpisodeCombatReturn"]);
     assert.equal(hold.repeat ?? 1, 1);
-    assert.equal(hold.custom_action_param.action_param.duration, 3000);
+    assert.equal(hold.custom_action_param.action_param.duration, 3500);
     assert.deepEqual(hold.custom_action_param.action_param.target, [640, 360]);
     const textBox = roi => ({recognition: "Custom", custom_recognition: "EpisodeButtonText", roi});
     for (const [step, risk, box] of [
@@ -2273,12 +2314,14 @@ test("主线同阶段最多长按三次，战斗复现重置长按、跳过和�
     const branches = ["EpisodeVideoHint", "EpisodeVideoDownload"].map(roi => ({
         recognition: "And", all_of: [roi, textBox(roi)], box_index: 1,
     }));
+    assert.deepEqual(flow.__EpisodeVideoHoldVisual, {
+        recognition: "Or", any_of: [...branches, business("EpisodeVideoMotion")],
+    });
     assert.deepEqual(flow.__EpisodeVideoHoldSource.all_of, [
-        {recognition: "Or", any_of: [...branches, business("EpisodeVideoMotion")]},
-        business("EpisodeVideoInput"),
+        "__EpisodeVideoHoldVisual", business("EpisodeVideoInput"),
     ]);
     assert.deepEqual(flow.__EpisodeVideoBlocked.any_of, [
-        "EpisodeStoryPrompt", "EpisodeStoryConfirm", "EpisodeSettlementVisible", "InSkippableTutorial", "EpisodeCombatVisible",
+        "EpisodeStoryPrompt", "EpisodeStoryConfirm", "EpisodeSettlementVisible", "InSkippableTutorial", "EpisodeWaitDialogue", "EpisodeCombatVisible",
     ]);
     assert.equal(flow.__EpisodeVideoObserved.action, undefined);
     assert.equal(flow.__EpisodeVideoObserved.recognition, "And");
@@ -2307,14 +2350,17 @@ test("主线同阶段最多长按三次，战斗复现重置长按、跳过和�
     // GuardCapture needs the actual candidate name in each outer list.
     assert.equal(flow.EpisodeAdvanced.recognition, "Custom");
     assert.equal(flow.EpisodeAdvanced.custom_recognition, "EpisodeProgress");
-    for (const name of ["EpisodeStoryReturn", "EpisodeSettlement"]) {
-        assert.deepEqual(flow[name].next.slice(-2), ["EpisodeAdvanced", "[JumpBack]EpisodeVideoHold"], name);
-    }
+    assert.deepEqual(flow.EpisodeStoryReturn.next.slice(-3), [
+        "[JumpBack]EpisodeWaitDialogue", "EpisodeAdvanced", "[JumpBack]EpisodeVideoHold",
+    ]);
     assert.equal(flow.EpisodeProgressRow.recognition, "And");
     assert.deepEqual(flow.EpisodeProgressRow.all_of, [
         "InEpisode", business("EpisodeMissionList"),
     ]);
-    assert.deepEqual(flow.EpisodeSettlement.next.slice(-3), ["EpisodeReturnFromHome", "EpisodeAdvanced", "[JumpBack]EpisodeVideoHold"]);
+    assert.deepEqual(flow.EpisodeSettlement.next.slice(-5), [
+        "EpisodeReturnFromHome", "[JumpBack]EpisodeWaitDialogue", "EpisodeAdvanced",
+        "[Anchor]EpisodeDialogueReturn", "[JumpBack]EpisodeVideoHold",
+    ]);
     assert.deepEqual(flow.EpisodeReturnFromHome.any_of, ["InLoginSignIn", "InHomeArrived"]);
     assert.deepEqual(flow.EpisodeReturnFromHome.custom_action_param.sub, ["SceneAnyEnterHome", "SceneEnterEpisode"]);
     assert.deepEqual(flow.EpisodeReturnFromHome.next, ["EpisodeSettlement"]);
@@ -2466,10 +2512,18 @@ test("关闭前共用整项额度，首次观察不因回跳重置，弹窗未�
     assert.equal(open.StuckRepairAction.max_hit, 1);
     for (const node of [
         home.__ScenePrivateHomeWakeRestart,
-        arena.__ArenaRecover,
         open.StuckRepairAction.action.param,
     ])
         assert.equal(node.custom_action_param.sub[0], "SceneCloseForRestart");
+    assert.deepEqual(arena.__ArenaRecover.custom_action_param.sub, ["SceneRecoverUnknown"]);
+    const recovery = resource("Interface/SceneRecovery");
+    assert.deepEqual(recovery.SceneRecoverUnknown.next, ["SceneObserveUnknown"]);
+    assert.deepEqual(recovery.SceneObserveUnknown.next, ["[Anchor]SceneRecoveryDecision", "FailedNode"]);
+    assert.deepEqual(recovery.SceneBusinessRestart.custom_action_param.sub, ["SceneCloseForRestart", "OpenGame", "SceneWaitDateHome"]);
+    assert.equal(recovery.SceneObserveUnknown.custom_action, "ObserveUnknown");
+    const shopTask = JSON.parse(readFileSync(new URL("../../assets/tasks/SecretShop.json", import.meta.url), "utf8")).task[0];
+    assert.equal(shopTask.pipeline_override.SceneBusinessRestart.max_hit, 1);
+    assert.deepEqual(readPipeline("SecretShop").__SecretShopFresh.custom_action_param.nodes, ["SceneBusinessRestart"]);
     for (const node of [
         home.__ScenePrivateHomeTryWake,
         home.__ScenePrivateHomeWakeWait,
@@ -2672,7 +2726,7 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         ["ShopOpenMailbox", ["InMailbox", ...stop], ["InMailbox"], "__ScenePrivateOpenMailbox"],
         ["OpenSecretShop", ["InSecretShop", ...stop]],
         ["OpenSummon", ["InSummon", ...stop]],
-        ["OpenEpisode", ["InEpisode", "InSkippableTutorial", "__ScenePrivateTitle", ...popup], ["InEpisode", homeSuccess]],
+        ["OpenEpisode", ["InEpisode", "EpisodeDialogueReached", "InSkippableTutorial", "__ScenePrivateTitle", ...popup], ["InEpisode", "EpisodeDialogueReached"]],
         ["OpenSanctuary", ["InSanctuary", ...stop]],
         ["OpenForest", ["InForest", ...stop]],
         ["GuildMenu", ["__ScenePrivateGuildMenuReady", "__ScenePrivateGuildBlockedSource", network, "InLogin"],
@@ -2687,7 +2741,9 @@ test("导航的等待结果与补点源分开，复认原入口并保留各页�
         checkRepeat(scenes[name], name, waits, name, 0, receipts, peer, resume);
     }
     assert.deepEqual(scenes.__ScenePrivateOpenForgeSource.all_of, ["__ScenePrivateForgeAnvil", "InHome"]);
-    assert.deepEqual(scenes.__ScenePrivateEnterNormal.next, scenes.__ScenePrivateArenaListWait.next);
+    const arenaNext = [...scenes.__ScenePrivateArenaListWait.next];
+    arenaNext.splice(arenaNext.indexOf("[JumpBack]SceneHandleCommonPopup") + 1, 0, "SceneOperationHome");
+    assert.deepEqual(scenes.__ScenePrivateEnterNormal.next, arenaNext);
     const energy = readPipeline("ShopEnergy");
     for (const [key, target, direct, after] of [
         ["Open", "Shop", "__ShopEnergyToGeneral", "__ShopEnergyFindGeneral"],

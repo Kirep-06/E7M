@@ -1,6 +1,9 @@
 {
     "SceneEnterSanctuary": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterSanctuary"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -16,10 +19,16 @@
             "__ScenePrivateSanctuaryReached",
             "__ScenePrivateOpenSanctuary",
             "[JumpBack]__ScenePrivateSanctuaryViaHome"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverSanctuary"
         ]
     },
     "SceneEnterForest": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterForest"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -35,6 +44,9 @@
             "__ScenePrivateForestReached",
             "__ScenePrivateOpenForest",
             "[JumpBack]__ScenePrivateForestViaSanctuary"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverForest"
         ]
     }
 }

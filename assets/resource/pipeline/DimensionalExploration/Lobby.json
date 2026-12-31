@@ -212,6 +212,9 @@
                 "InDateChange"
             ]
         },
+        "anchor": {
+            "SceneOperationReenter": "__ExploreReloginResume"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -221,6 +224,7 @@
             "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "[Anchor]ExploreSettledFinish",
             "[Anchor]ExploreSettledAgain",
             "__ExploreResumeRun",
@@ -271,6 +275,10 @@
                 "InDateChange"
             ]
         },
+        "anchor": {
+            "SceneOperationReenter": "__ExploreReloginResume",
+            "ExploreDateEntry": ""
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -280,8 +288,14 @@
             "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__ExploreResumeSupply",
             "__ExploreResumeMap",
+            "__ExploreCancelSupply",
+            "__ExploreSupplyLoot",
+            "__ExploreSupplyPopup",
+            "__ExploreLeaveSupply",
+            "__ExploreConfirmSupply",
             "__ExploreResumeRun"
         ]
     },
@@ -318,6 +332,9 @@
                 "InDateChange"
             ]
         },
+        "anchor": {
+            "SceneOperationReenter": "__ExploreReloginResume"
+        },
         "post_delay": 0,
         "timeout": 30000,
         "rate_limit": 500,
@@ -327,6 +344,7 @@
             "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__ExploreConfirmStage",
             "__ExplorePickFirst",
             "__ExploreScrollStages",

@@ -1,5 +1,18 @@
 {
     "steps": {
+        "unknownUntilRecovery": {"image": "View.png", "afterNode": "SceneRecoverNavigation"},
+        "unknownSample": {"image": "View.png", "hold": 4},
+        "unknownStop": {"image": "View.png", "stopAfter": 4},
+        "unknownFrozen": {
+            "image": "View.png",
+            "stop_app": "com.stove.epic7.google",
+            "actions": ["CloseGame"]
+        },
+        "relaunch": {
+            "image": "Black.png",
+            "start_app": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity",
+            "actions": ["StartUpGame"]
+        },
         "cnClaim": {
             "image": "CNMailList.png",
             "click": [
@@ -314,6 +327,70 @@
         }
     },
     "cases": [
+        {
+            "name": "mailbox-unknown-progress",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "unknownUntilRecovery",
+                "unknownSample",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneObserveUnknown",
+                "__ScenePrivateMailboxReached",
+                "__MailboxEmpty"
+            ]
+        },
+        {
+            "name": "mailbox-unknown-stop",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "unknownUntilRecovery",
+                "unknownStop"
+            ],
+            "result": "stop",
+            "stopDuring": "SceneObserveUnknown"
+        },
+        {
+            "name": "mailbox-unknown-restart",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "unknownFrozen",
+                "relaunch",
+                "reloginTitle",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneObserveUnknown",
+                "SceneRecoverNavigation",
+                "__RestartClose",
+                "__ScenePrivateLoginContinue",
+                "__ScenePrivateMailboxReached",
+                "__MailboxEmpty"
+            ]
+        },
+        {
+            "name": "mailbox-submitted-disconnect",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "disconnect",
+                "reloginTitle",
+                "lobby",
+                "settled",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateDisconnectClose",
+                "__MailboxDateSubmittedRelogin",
+                "__MailboxSubmittedReloginResume"
+            ]
+        },
         {
             "name": "mailbox-cn-no-batch",
             "resource": "CN",

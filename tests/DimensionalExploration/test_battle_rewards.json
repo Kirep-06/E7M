@@ -24,14 +24,22 @@
                         36
                     ]
                 },
-                "__ExploreExtraHero",
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                },
                 {
                     "node": "__ExploreContinueBattle",
                     "box": [
-                        578,
-                        635,
-                        125,
-                        46
+                        473,
+                        626,
+                        334,
+                        70
                     ]
                 }
             ]
@@ -48,7 +56,15 @@
                         36
                     ]
                 },
-                "__ExploreExtraHero",
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                },
                 "__ExploreBattleLoot"
             ]
         },
@@ -64,14 +80,22 @@
                         36
                     ]
                 },
-                "__ExploreExtraHero",
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                },
                 {
                     "node": "__ExploreContinueBattle",
                     "box": [
-                        578,
-                        635,
-                        125,
-                        46
+                        473,
+                        626,
+                        334,
+                        70
                     ]
                 }
             ]
@@ -87,8 +111,7 @@
                         95,
                         36
                     ]
-                },
-                "__ExploreExtraHero"
+                }
             ]
         },
         {
@@ -104,6 +127,43 @@
         {
             "image": "Explore04800.png",
             "hits": []
+        },
+        {
+            "image": "BattleRankKorean.png",
+            "hits": [
+                {
+                    "node": "__ExploreBattleRank",
+                    "box": [
+                        535,
+                        506,
+                        212,
+                        55
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BattleRewardsEnglish.png",
+            "hits": [
+                {
+                    "node": "__ExploreBattleLoot",
+                    "box": [
+                        535,
+                        506,
+                        212,
+                        55
+                    ]
+                },
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                }
+            ]
         }
     ]
 }

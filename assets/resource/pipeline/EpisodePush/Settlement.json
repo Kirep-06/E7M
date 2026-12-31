@@ -274,6 +274,9 @@
     },
     "__EpisodeWaitVictoryExit": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitVictoryExit"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [

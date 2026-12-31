@@ -111,7 +111,7 @@ func (p inputPolicy) observeReentry(ctx inputContext, u *inputUsage, identity st
 	switch p.Resume {
 	case "EpisodeSeek":
 		delete(u.Deadlines, identity)
-	case "__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate", "__ScenePrivateDateToSecretShop":
+	case "__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate":
 		delete(u.Deadlines, identity)
 		// 日切前的黑屏等待已经结束，重进后不能沿用旧遮挡的截止时间。
 		if u.Pending != nil && u.Pending.Identity == identity {

@@ -1,6 +1,47 @@
 {
     "imageRoot": ".",
     "steps": {
+        "cnQuest36": {
+            "image": "Forge/Quest36.png",
+            "stopAfter": 10
+        },
+        "cnUpgrade": {
+            "imageResource": "CN",
+            "image": "Forge/UpgradeVideo91.png",
+            "actions": [
+                "__ForgeOpenSkills"
+            ],
+            "click": [
+                46,
+                439,
+                40,
+                40
+            ]
+        },
+        "cnLevel28": {
+            "imageResource": "CN",
+            "image": "Forge/Level28Video91.png",
+            "click": [
+                585,
+                681,
+                103,
+                21
+            ],
+            "actions": [
+                "ForgeCloseLevel"
+            ]
+        },
+        "cnLevel28Home": {
+            "imageResource": "CN",
+            "image": "Forge/Level28Home.png",
+            "click": [
+                46,
+                439,
+                40,
+                40
+            ],
+            "minDelay": 6
+        },
         "reloginTitle": {
             "image": "Scene/Title.png",
             "click": [
@@ -40,6 +81,86 @@
                 "__ForgeFeverStarted"
             ],
             "holdSeconds": 11
+        },
+        "skillsBefore91": {
+            "image": "Forge/SkillsBeforeVideo91.png",
+            "click": [
+                46,
+                439,
+                40,
+                40
+            ],
+            "actions": [
+                "__ForgeOpenSkills"
+            ]
+        },
+        "skillsReturn91": {
+            "image": "Forge/SkillsReturnVideo91.png",
+            "click": [
+                46,
+                439,
+                40,
+                40
+            ],
+            "minDelay": 6
+        },
+        "skillsUnreadable91": {
+            "image": "Scene/View.png",
+            "afterNode": "SceneObserveUnknown"
+        },
+        "skillsDelayed91": {
+            "image": "Forge/SkillsReturnVideo91.png",
+            "afterNode": "SceneObserveUnknown"
+        },
+        "skillsUnchanged91": {
+            "image": "Forge/SkillsReturnVideo91.png"
+        },
+        "upgradeCN": {
+            "image": "Forge/SkillsUpgradeCN1.png",
+            "click": [
+                123,
+                620,
+                50,
+                16
+            ],
+            "actions": [
+                "__ForgeUpgrade"
+            ]
+        },
+        "upgradedCN": {
+            "image": "Forge/SkillsUpgradeCN2.png",
+            "hold": 3,
+            "actions": [
+                "__ForgeAdvanced"
+            ]
+        },
+        "stock8Video91": {
+            "image": "Forge/Stock8Video91.png",
+            "holdSeconds": 13
+        },
+        "stock15Video91": {
+            "image": "Forge/Stock15Video91.png",
+            "holdSeconds": 26
+        },
+        "stock17Video91": {
+            "image": "Forge/Stock17Video91.png",
+            "holdSeconds": 39
+        },
+        "stock18Video91": {
+            "image": "Forge/Stock18Video91.png",
+            "holdSeconds": 51
+        },
+        "finishSkillsCN": {
+            "image": "Forge/SkillsUpgradeCN1.png",
+            "click": [
+                805,
+                162,
+                43,
+                37
+            ],
+            "actions": [
+                "__ForgeFinishSkills"
+            ]
         },
         "openSkills": {
             "image": "Forge/SaleEarly.png",
@@ -532,6 +653,53 @@
     },
     "cases": [
         {
+            "name": "forge-cn-quest36-skip",
+            "resource": "CN",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "cnQuest36"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ForgeProgress"
+            ],
+            "attach": {
+                "ArtenaForge": {
+                    "count": 25,
+                    "minutes": 0
+                }
+            }
+        },
+        {
+            "name": "forge-cn-skills-level-home-video91",
+            "resource": "CN",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "cnUpgrade",
+                "cnLevel28",
+                "cnLevel28Home",
+                "upgradeCN",
+                "upgradedCN",
+                "login"
+            ],
+            "imageResource": "Default",
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
+            "expectedNodes": [
+                "__ForgeOpenSkills",
+                "ForgeCloseLevel",
+                "__ForgeInspect",
+                "__ForgeUpgrade",
+                "__ForgeAdvanced"
+            ],
+            "attach": {
+                "ArtenaForge": {
+                    "count": 25,
+                    "minutes": 0
+                }
+            }
+        },
+        {
             "name": "forge-entry-relogin",
             "entry": "ArtenaForgeStart",
             "steps": [
@@ -587,17 +755,258 @@
             }
         },
         {
+            "name": "forge-skills-level-retry-video91",
+            "entry": "ArtenaForgeStart",
+            "resource": "CN",
+            "imageResource": "Default",
+            "steps": [
+                "skillsBefore91",
+                "cnLevel28",
+                "skillsReturn91",
+                "upgradeCN",
+                "upgradedCN",
+                "login"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
+            "expectedNodes": [
+                "__ForgeOpenSkills",
+                "ForgeCloseLevel",
+                "__ForgeInspect",
+                "__ForgeUpgrade",
+                "__ForgeAdvanced"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-skills-level-applied-video91",
+            "entry": "ArtenaForgeStart",
+            "resource": "CN",
+            "imageResource": "Default",
+            "steps": [
+                "skillsBefore91",
+                "cnLevel28",
+                "upgradeCN",
+                "upgradedCN",
+                "login"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
+            "expectedNodes": [
+                "__ForgeOpenSkills",
+                "ForgeCloseLevel",
+                "__ForgeInspect",
+                "__ForgeUpgrade",
+                "__ForgeAdvanced"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-skills-level-unknown-video91",
+            "entry": "ArtenaForgeStart",
+            "resource": "CN",
+            "imageResource": "Default",
+            "steps": [
+                "skillsBefore91",
+                "cnLevel28",
+                "skillsUnreadable91",
+                "upgradeCN",
+                "upgradedCN",
+                "login"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            },
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
+            "expectedNodes": [
+                "__ForgeOpenSkills",
+                "ForgeCloseLevel",
+                "SceneObserveUnknown",
+                "__ForgeInspect",
+                "__ForgeUpgrade",
+                "__ForgeAdvanced"
+            ]
+        },
+        {
+            "name": "forge-skills-level-delayed-video91",
+            "entry": "ArtenaForgeStart",
+            "resource": "CN",
+            "imageResource": "Default",
+            "steps": [
+                "skillsBefore91",
+                "cnLevel28",
+                "skillsReturn91",
+                "skillsReturn91",
+                "skillsDelayed91",
+                "upgradeCN",
+                "upgradedCN",
+                "login"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            },
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
+            "expectedNodes": [
+                "__ForgeOpenSkills",
+                "ForgeCloseLevel",
+                "SceneObserveUnknown",
+                "__ForgeInspect",
+                "__ForgeUpgrade",
+                "__ForgeAdvanced"
+            ]
+        },
+        {
+            "name": "forge-skills-level-exhausted-video91",
+            "entry": "ArtenaForgeStart",
+            "resource": "CN",
+            "imageResource": "Default",
+            "steps": [
+                "skillsBefore91",
+                "cnLevel28",
+                "skillsReturn91",
+                "skillsReturn91",
+                "skillsUnchanged91"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            },
+            "result": "failure",
+            "failureNode": "__ForgeOpenSkills",
+            "failedAction": "__ForgeOpenSkills",
+            "expectedNodes": [
+                "ForgeCloseLevel",
+                "SceneObserveUnknown"
+            ]
+        },
+        {
+            "name": "forge-skills-level-lobby-video91",
+            "entry": "ArtenaForgeStart",
+            "resource": "CN",
+            "imageResource": "Default",
+            "steps": [
+                "skillsBefore91",
+                "cnLevel28",
+                "lobby",
+                "skillsBefore91",
+                "upgradeCN",
+                "upgradedCN",
+                "login"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
+            "expectedNodes": [
+                "ForgeCloseLevel",
+                "SceneOperationHome",
+                "__ScenePrivateOpenForge",
+                "__ForgeInspect",
+                "__ForgeUpgrade",
+                "__ForgeAdvanced"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-skills-level-finish-video91",
+            "entry": "ArtenaForgeStart",
+            "resource": "CN",
+            "imageResource": "Default",
+            "steps": [
+                "lobby",
+                "stock8Video91",
+                "stock15Video91",
+                "stock17Video91",
+                "stock18Video91",
+                "skillsBefore91",
+                "cnLevel28",
+                "skillsReturn91",
+                "skillsReturn91",
+                "finishSkillsCN",
+                "skillsUnchanged91"
+            ],
+            "result": "success",
+            "expectedNodes": [
+                "__ForgeOpenSkills",
+                "ForgeCloseLevel",
+                "__ForgeInspect",
+                "__ForgeFinishSkills",
+                "__ForgeFinish"
+            ],
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
             "name": "forge-skills-level",
             "entry": "ArtenaForgeStart",
             "steps": [
                 "openSkills",
                 "level123",
-                "skillsPanel"
+                "closeSkills",
+                "login"
             ],
-            "result": "stop",
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
             "expectedNodes": [
                 "__ForgeOpenSkills",
-                "ForgeCloseLevel"
+                "ForgeCloseLevel",
+                "__ForgeInspect",
+                "__ForgeCloseSkills"
             ],
             "options": {
                 "ForgeThreshold": 0,

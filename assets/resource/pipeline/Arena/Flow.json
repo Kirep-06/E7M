@@ -99,34 +99,37 @@
         ]
     },
     "__ArenaInterrupted": {
-        "desc": "确认断线后按原模式重启。亮态标题单独重登，保留购旗、刷新和重启次数。",
+        "desc": "断线后由公共流程关闭提示并等待回厅，不发送返回键。重入时沿用原模式和退出选择。",
         "recognition": "And",
-        "all_of": [
-            "InArenaDisconnected"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaRecover",
-            "FailedNode"
-        ]
-    },
-    "__ArenaRecover": {
-        "desc": "与首次唤醒共享三次整项关闭额度。按原模式重进，从当前对手列表继续，已选择退出时回厅。",
-        "max_hit": 3,
+        "all_of": ["InArenaDisconnected"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
         "custom_action_param": {
             "sub": [
-                "SceneCloseForRestart",
-                "OpenGame"
+                "SceneWaitDateHome"
             ]
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "[Anchor]ArenaResume"
+        ]
+    },
+    "__ArenaRecover": {
+        "desc": "复核后交回原等待或按原模式重入。战斗和结算画面禁止重启。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
             "[Anchor]ArenaResume"
         ]
     },
@@ -734,7 +737,7 @@
             "__ArenaNpcList"
         ],
         "on_error": [
-            "__ArenaCheckRecovery"
+            "__ArenaCheckWin"
         ]
     },
     "__ArenaWonSource": {
@@ -792,7 +795,7 @@
             "[Anchor]ArenaAfterWin"
         ],
         "on_error": [
-            "__ArenaCheckRecovery"
+            "__ArenaCheckWin"
         ]
     },
     "__ArenaPvpListSource": {
@@ -2005,6 +2008,7 @@
             "input_after": []
         },
         "anchor": {
+            "SceneOperationReenter": "__ArenaFinish",
             "ArenaExit": "__ArenaFinish"
         },
         "post_delay": 0,
@@ -2016,6 +2020,7 @@
             "__ArenaDateFinishRelogin",
             "__ArenaDateFinish",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__ArenaLeaveList"
         ]
     },
@@ -2075,7 +2080,7 @@
             "[Anchor]ArenaDefeat"
         ],
         "on_error": [
-            "__ArenaCheckRecovery"
+            "__ArenaCheckLoss"
         ]
     },
     "__ArenaDateResume": {
@@ -2111,8 +2116,11 @@
     },
     "__ArenaCheckRecovery": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ArenaCheckRecovery"
+        },
         "post_delay": 0,
-        "rate_limit": 0,
+        "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
@@ -2120,8 +2128,69 @@
             "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost",
+            "[Anchor]ArenaPick",
+            "__ArenaHomeResume"
+        ],
+        "on_error": [
             "__ArenaRecover",
             "FailedNode"
+        ]
+    },
+    "__ArenaCheckWin": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ArenaCheckWin"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ArenaAfterWin",
+            "__ArenaHomeResume"
+        ],
+        "on_error": [
+            "__ArenaRecover",
+            "FailedNode"
+        ]
+    },
+    "__ArenaCheckLoss": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ArenaCheckLoss"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ArenaDefeat",
+            "__ArenaHomeResume"
+        ],
+        "on_error": [
+            "__ArenaRecover",
+            "FailedNode"
+        ]
+    },
+    "__ArenaHomeResume": {
+        "recognition": "And",
+        "all_of": ["InHomeArrived"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]ArenaResume"
         ]
     },
     "__ArenaChallengeReady1": {

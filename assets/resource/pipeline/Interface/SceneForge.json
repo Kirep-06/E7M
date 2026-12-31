@@ -2,6 +2,9 @@
     "SceneEnterForge": {
         "desc": "保留铁匠铺现场，其他页面满足公共返回条件时回厅。大厅缺少铁砧时不点击其他菜单",
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterForge"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -19,6 +22,9 @@
             "__ScenePrivateForgeReached",
             "__ScenePrivateOpenForge",
             "[JumpBack]SceneReturnFromBusiness"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverForge"
         ]
     },
     "ForgeCloseLevel": {

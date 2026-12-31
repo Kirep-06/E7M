@@ -10,6 +10,7 @@
             "image": "Explore00852.png",
             "hits": [
                 "__ExploreInvestment",
+                "__ExploreShopInvestmentConfirmItem",
                 "__ExplorePayCost",
                 "__ExploreBuyButton",
                 "__ExploreBuyControl"
@@ -18,6 +19,7 @@
         {
             "image": "Explore01806.png",
             "hits": [
+                "__ExplorePayCost",
                 "__ExploreBuyControl"
             ]
         },

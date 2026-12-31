@@ -1,0 +1,141 @@
+{
+    "configs": {
+        "name": "国服文字模板与相邻页面",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "CNArenaQuick.png",
+            "hits": [
+                "InArenaTeamReady",
+                "__ArenaQuick",
+                "__ArenaQuickStillOn",
+                {
+                    "node": "__ArenaDisableQuickSource",
+                    "box": [
+                        932,
+                        640,
+                        42,
+                        42
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNArenaQuickAlt.png",
+            "hits": [
+                "InArenaTeamReady",
+                "__ArenaQuick",
+                "__ArenaQuickStillOn",
+                {
+                    "node": "__ArenaDisableQuickSource",
+                    "box": [
+                        932,
+                        640,
+                        42,
+                        42
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNArenaNormal.png",
+            "hits": [
+                "InArenaTeamReady",
+                "__ArenaFight"
+            ]
+        },
+        {
+            "image": "CNWatch.png",
+            "hits": [
+                {
+                    "node": "EpisodeWatchButton",
+                    "box": [
+                        1068,
+                        646,
+                        106,
+                        32
+                    ]
+                },
+                "EpisodeStoryStage"
+            ]
+        },
+        {
+            "image": "CNTutorial.png",
+            "hits": [
+                "InSkippableTutorial",
+                {
+                    "node": "SceneSkipTutorialSource",
+                    "box": [
+                        1117,
+                        19,
+                        94,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNBossSkip.png",
+            "hits": [
+                {
+                    "node": "__WorldBossSkipSource",
+                    "box": [
+                        1058,
+                        23,
+                        42,
+                        21
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNBossResult.png",
+            "hits": [
+                {
+                    "node": "__WorldBossSettleSource",
+                    "box": [
+                        1133,
+                        649,
+                        40,
+                        20
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNEpisodeFight.png",
+            "hits": [
+                "EpisodePrepareButton",
+                "EpisodeFightStage",
+                "InEpisode",
+                "EpisodeAvailable",
+                "__EpisodePrepareSource"
+            ]
+        },
+        {
+            "image": "CNReconnect.png",
+            "hits": []
+        },
+        {
+            "image": "CNBossResultOriginal.png",
+            "hits": [
+                {
+                    "node": "__WorldBossSettleSource",
+                    "box": [
+                        1134,
+                        649,
+                        39,
+                        20
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNBossSkill.png",
+            "hits": []
+        }
+    ]
+}

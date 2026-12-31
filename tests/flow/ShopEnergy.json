@@ -1,6 +1,18 @@
 {
     "imageRoot": ".",
     "steps": {
+        "exchangeLobby": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                1183,
+                502,
+                57,
+                35
+            ],
+            "actions": [
+                "__ShopEnergyOpen"
+            ]
+        },
         "reopen": {
             "image": "Scene/HomeNavigation.png",
             "click": [
@@ -326,6 +338,24 @@
         }
     },
     "cases": [
+        {
+            "name": "energy-exchange-lobby-resume",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "generalSold",
+                "exchangeLobby",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneOperationHome",
+                "__ShopEnergyFindExchange",
+                "__ShopEnergyConquestSold"
+            ]
+        },
         {
             "name": "energy-relogin",
             "entry": "ShopEnergy",

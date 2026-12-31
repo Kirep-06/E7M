@@ -215,9 +215,13 @@
             ],
             "interval_ms": 6000
         },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterMailbox"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "SceneOperationHome",
             "__ScenePrivateMailboxWait"
         ]
     },
@@ -303,13 +307,14 @@
         "custom_action_param": {
             "input_after": [
                 "__ScenePrivateEpisodeReached",
-                "__ScenePrivateAnyEnterHomeSuccess"
+                "EpisodeDialogueReached"
             ],
             "action": "Click",
             "position_risk": "normal",
             "retry_node": "__ScenePrivateOpenEpisode",
             "wait_nodes": [
                 "InEpisode",
+                "EpisodeDialogueReached",
                 "InSkippableTutorial",
                 "__ScenePrivateTitle",
                 "__ScenePrivateNetworkVisible",
@@ -340,6 +345,7 @@
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneSkipTutorial",
             "SceneRecoverEpisodeTitle",
+            "EpisodeDialogueReached",
             "__ScenePrivateEpisodeReached"
         ]
     },

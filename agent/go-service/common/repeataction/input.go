@@ -19,18 +19,19 @@ type inputPolicy struct {
 }
 
 type inputUsage struct {
-	key         string
-	Deadlines   map[string]int64 `json:"Deadlines,omitempty"`
-	Body        pageBody         `json:"Body,omitempty"`
-	SignIns     []pageBody       `json:"SignIns,omitempty"`
-	Layer       string           `json:"Layer,omitempty"`
-	Pending     *pendingRetry    `json:"Pending,omitempty"`
-	LoginEpoch  uint64           `json:"LoginEpoch,omitempty"`
-	ResumeHits  uint64           `json:"ResumeHits,omitempty"`
-	ChangedNPC  string           `json:"ChangedNPC,omitempty"`
-	Progress    []uint64
-	Sent        map[string]int
-	NoticeUntil map[string]int64 `json:"NoticeUntil,omitempty"`
+	key           string
+	AwaitingFirst bool             `json:"AwaitingFirst,omitempty"`
+	Deadlines     map[string]int64 `json:"Deadlines,omitempty"`
+	Body          pageBody         `json:"Body,omitempty"`
+	SignIns       []pageBody       `json:"SignIns,omitempty"`
+	Layer         string           `json:"Layer,omitempty"`
+	Pending       *pendingRetry    `json:"Pending,omitempty"`
+	LoginEpoch    uint64           `json:"LoginEpoch,omitempty"`
+	ResumeHits    uint64           `json:"ResumeHits,omitempty"`
+	ChangedNPC    string           `json:"ChangedNPC,omitempty"`
+	Progress      []uint64
+	Sent          map[string]int
+	NoticeUntil   map[string]int64 `json:"NoticeUntil,omitempty"`
 }
 
 type inputContext interface {
@@ -43,7 +44,7 @@ type inputContext interface {
 // 当前节点在执行动作前已经记了一次命中。只有它和别名首次合计命中一次时
 // 才能初始化，之后读写失败、倒退或记录损坏均不得恢复额度。
 func (p inputPolicy) usage(ctx inputContext, name string, limit int, first bool) *inputUsage {
-	if p.After == nil || name == "" || limit < 1 || limit > defaultRepeatCount {
+	if p.After == nil || name == "" || limit < 1 || limit > inputLimit(name) {
 		return nil
 	}
 	count, err := ctx.GetHitCount(name)
@@ -85,6 +86,29 @@ func (p inputPolicy) usage(ctx inputContext, name string, limit int, first bool)
 		count += hits
 		name = min(name, p.Peer)
 	}
+	return p.readUsage(ctx, name, limit, first, count)
+}
+
+// VideoHoldAvailable 在识别阶段只读核对同一阶段的实际发送次数，不占用输入额度。
+func VideoHoldAvailable(ctx *maa.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	return videoHoldAvailable(ctx)
+}
+
+func videoHoldAvailable(ctx inputContext) bool {
+	const name = "EpisodeVideoHold"
+	p := inputPolicy{After: []string{"EpisodeAdvanced", "EpisodeVictoryConfirmed", "__EpisodeCombatReturn"}}
+	hits, err := ctx.GetHitCount(name)
+	if err != nil {
+		return false
+	}
+	u := p.readUsage(ctx, name, defaultRepeatCount, hits == 0, hits+1)
+	return u != nil && u.Sent[""] < defaultRepeatCount
+}
+
+func (p inputPolicy) readUsage(ctx inputContext, name string, limit int, first bool, count uint64) *inputUsage {
 	key := "__E7MInput_" + name
 	var u inputUsage
 	raw, err := ctx.GetAnchor(key)
@@ -95,7 +119,13 @@ func (p inputPolicy) usage(ctx inputContext, name string, limit int, first bool)
 		}
 		u.Progress = make([]uint64, len(p.After))
 		u.Sent = make(map[string]int)
-	} else if json.Unmarshal([]byte(raw), &u) != nil || len(u.Progress) != len(p.After) || len(u.Sent) == 0 {
+	} else if json.Unmarshal([]byte(raw), &u) != nil || len(u.Progress) != len(p.After) || u.Sent == nil {
+		return nil
+	} else if u.AwaitingFirst {
+		if p.Identity || len(u.Sent) != 0 || len(u.Deadlines) != 1 || u.Deadlines[""] <= 0 {
+			return nil
+		}
+	} else if len(u.Sent) == 0 {
 		return nil
 	}
 	for _, n := range u.Sent {
@@ -110,6 +140,7 @@ func (p inputPolicy) usage(ctx inputContext, name string, limit int, first bool)
 		}
 		if hits > u.Progress[i] {
 			clear(u.Sent)
+			u.AwaitingFirst = false
 			u.Deadlines = nil
 			u.Layer = ""
 			u.Body = nil
@@ -131,6 +162,7 @@ func (u *inputUsage) reserve(ctx inputContext, identity string, limit int) bool 
 	if u.Sent[identity] >= limit {
 		return false
 	}
+	u.AwaitingFirst = false
 	u.Sent[identity]++
 	u.Pending = nil
 	return u.save(ctx)

@@ -47,7 +47,7 @@ func (s *recovery) action(name string, starting bool) Message {
 				s.network = true
 				return Message{{Text: Text("network"), Style: "warn"}}
 			}
-		case "SceneWaitDateHome", "SceneRecoverDateChange", "__ScenePrivateDateClose", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__ForgeDateChange",
+		case "__ExploreDate", "__WorldBossDate", "__WorldBossRoundDate", "SceneRecoverDateChange", "__ScenePrivateDateClose", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__ForgeDateChange",
 			"__ArenaDateResume", "__ArenaDateFinish", "__EpisodeDateSeek", "__EpisodeDateEnter", "__EpisodeDateSubmitted", "__EpisodeDateUnwind", "__EpisodeDateDefeat":
 			if !s.date {
 				s.date = true

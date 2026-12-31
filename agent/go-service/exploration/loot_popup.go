@@ -20,6 +20,42 @@ func (a lootCard) same(b lootCard) bool {
 		(len(a.Text) == 0 && len(b.Text) == 0 || stable(a.Text, b.Text))
 }
 
+// EAB exploration.py _settle_reward_popups closes at most three layers in
+// one sequence. A different popup acknowledges the old one. Repeating a
+// frame cannot renew its action, even on a JumpBack or network interruption.
+type rewardSequence struct {
+	Opened         bool
+	Layers, Groups int
+	Last           string
+}
+
+func (r *rewardSequence) layer(kind string, nextCard bool) bool {
+	if !r.Opened || r.Layers >= 3 || r.Groups >= 4 || kind == r.Last && !(kind == "CloseLoot" && nextCard) {
+		return false
+	}
+	r.Layers++
+	r.Last = kind
+	return true
+}
+
+// Only a verified return to the shop ends a sequence. If the fourth outcome
+// was also a popup, EAB stops instead of starting a fifth observation.
+func (r *rewardSequence) returned() bool {
+	if !r.Opened || r.Layers == 0 {
+		return false
+	}
+	r.Groups++
+	r.Layers, r.Last = 0, ""
+	return r.Groups < 4
+}
+
+func (s *journal) rewardLayer(kind string, p evidence) bool {
+	if s.Route == "Supply" {
+		return s.Supply.layer(kind, p.Card)
+	}
+	return s.Results.layer(kind, p.Kind == "nextCard")
+}
+
 type lootClose struct {
 	Card                 lootCard
 	Previous             []lootCard
@@ -110,7 +146,7 @@ func waitLoot(d time.Duration, stopped func() bool) bool {
 // Check only legal successors on copies so that a transient map or event
 // cannot commit state.
 func (f *frame) lateLootResult(cfg settings, s journal) bool {
-	for _, k := range []string{"SupplyPopup", "ReadLoot", "LeaveSupply", "BattleRank", "ContinueBattle", "ReadEvent", "ChooseEvent", "Narration", "Map"} {
+	for _, k := range []string{"PurchaseShelf", "SupplyPopup", "ReadLoot", "LeaveSupply", "BattleRank", "ContinueBattle", "ReadEvent", "ChooseEvent", "Narration", "Map"} {
 		next := s
 		if f.evaluate(k, cfg, &next).Box != (box{}) && !f.invalid {
 			return true

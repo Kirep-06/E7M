@@ -7,9 +7,67 @@
     },
     "cases": [
         {
+            "image": "Clip48SupplyLoot.png",
+            "hits": [
+                "__ExploreSupplyKind",
+                {
+                    "node": "__ExploreSupplyMenu",
+                    "box": [
+                        938,
+                        628,
+                        300,
+                        64
+                    ]
+                },
+                {
+                    "node": "__ExploreSupply",
+                    "box": [
+                        905,
+                        368,
+                        330,
+                        94
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "SupplyVariantEN.png",
+            "hits": [
+                "__ExploreSupplyKind",
+                {
+                    "node": "__ExploreSupplyMenu",
+                    "box": [
+                        938,
+                        628,
+                        300,
+                        64
+                    ]
+                },
+                {
+                    "node": "__ExploreSupply",
+                    "box": [
+                        905,
+                        368,
+                        330,
+                        94
+                    ]
+                }
+            ]
+        },
+        {
             "image": "Clip51SupplyMenu.png",
             "hits": [
-                "__ExploreSupplyKind"
+                "__ExploreSupplyKind",
+                "__ExploreSupplyMenu",
+                {
+                    "node": "__ExploreSupply",
+                    "box": [
+                        905,
+                        368,
+                        330,
+                        94
+                    ]
+                }
             ]
         },
         {
@@ -24,7 +82,8 @@
                         40,
                         42
                     ]
-                }
+                },
+                "__ExploreSupplyMenu"
             ]
         },
         {

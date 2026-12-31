@@ -149,7 +149,7 @@
         ]
     },
     "__SecretShopFresh": {
-        "desc": "刷新后确认新一批货架顶部稳定，保留刷新总次数。",
+        "desc": "刷新后确认新一批货架顶部稳定，重置本批业务重启额度，保留刷新总次数。",
         "recognition": "And",
         "all_of": [
             "__SecretShopTop",
@@ -159,6 +159,9 @@
             }
         ],
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {"nodes": ["SceneBusinessRestart"], "strict": true},
         "anchor": {
             "SecretShopReturnToRed": "__SecretShopStopRed",
             "SecretShopOffer": ""

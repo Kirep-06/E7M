@@ -21,6 +21,9 @@
     "SceneAnyEnterHome": {
         "desc": "只在请求回厅时处理前景，每次操作后重新判断当前画面",
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneAnyEnterHome"
+        },
         "post_delay": 0,
         "rate_limit": 250,
         "next": [
@@ -47,12 +50,17 @@
             "[JumpBack]SceneWaitLoadingExit",
             "[JumpBack]__ScenePrivateMailboxExit",
             "[JumpBack]__ScenePrivateAnyExit"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverHome"
         ]
     },
     "SceneWaitLoadingExit": {
         "desc": "Episode 出现后等待底栏就绪，前景变化时交回上层",
         "recognition": "And",
         "all_of": ["SceneWaitLoadingExitSource"],
+        "action": "Custom",
+        "custom_action": "CheckRecoveryDeadline",
         "next": [
             "SceneLoginRequired",
             "InCommonPopup",
@@ -65,6 +73,8 @@
         "recognition": "And",
         "all_of": ["SceneWaitBlackScreenLoadingExitSource"],
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "CheckRecoveryDeadline",
         "post_delay": 500,
         "rate_limit": 1000,
         "next": [
@@ -155,21 +165,36 @@
         "rate_limit": 0
     },
     "SceneWaitBlackScreenLoadingExitSource": {
-        "recognition": "ColorMatch",
-        "roi": [
-            540,
-            260,
-            200,
-            200
+        "desc": "中央和右上角同时为暗色才视为黑屏加载，避免把右上角仍有控件的画面当作加载。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    540,
+                    260,
+                    200,
+                    200
+                ],
+                "method": 6,
+                "lower": [0],
+                "upper": [10],
+                "count": 40000
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1080,
+                    0,
+                    200,
+                    200
+                ],
+                "method": 6,
+                "lower": [0],
+                "upper": [10],
+                "count": 40000
+            }
         ],
-        "method": 6,
-        "lower": [
-            0
-        ],
-        "upper": [
-            10
-        ],
-        "count": 40000,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -194,6 +219,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "EpisodeDialogueReached",
             "InHomeWakeKnown",
             "__ScenePrivateHomeWake"
         ]

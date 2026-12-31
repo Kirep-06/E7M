@@ -19,7 +19,7 @@ func positionRisk(step string) recogtarget.Risk {
 	case "ContractCard", "OpenSlot", "SelectElement", "PickHero", "PickRank", "PickLoot",
 		"PickDeparture", "Fill", "OpenOffer":
 		return recogtarget.RiskSelection
-	case "Start", "Again", "ChooseTheme", "Hire", "Fallback", "Join",
+	case "Start", "Again", "ChooseTheme", "Hire", "Fallback", "CostReturn", "Join",
 		"EnterBattle", "EnterElite", "EnterBoss", "EnterRest", "EnterSupply", "EnterEvent",
 		"EnterShop", "BeginBattle", "SkipStory", "ConfirmStory", "RestRank", "Promote",
 		"CompletedRank", "LeaveRest", "ConfirmSupply", "TakeLoot", "BattleLoot", "BattleRank",
@@ -50,7 +50,7 @@ func (a evidence) sameObject(step string, b evidence) bool {
 		return false
 	}
 	switch step {
-	case "Hire", "Fallback":
+	case "Hire", "Fallback", "CostReturn":
 		// A missing hero fallback has no portrait. Never mix it with a disabled hire.
 		if len(a.Choices) != len(b.Choices) || len(a.Choices) > 1 {
 			return false
@@ -117,7 +117,7 @@ func (c candidate) position(step string, fresh evidence) (recogtarget.Position, 
 		return recogtarget.Position{Reason: "identity"}, 0
 	}
 	// The selected portrait and the actual button have separate drift limits.
-	if (step == "Hire" || step == "Fallback") && len(fresh.Choices) == 1 {
+	if (step == "Hire" || step == "Fallback" || step == "CostReturn") && len(fresh.Choices) == 1 {
 		portraits := []box{c.Choices[0], fresh.Choices[0]}
 		if c.first != nil {
 			portraits = []box{c.first.Choices[0], c.Choices[0], fresh.Choices[0]}

@@ -1,6 +1,22 @@
 {
     "imageRoot": ".",
     "steps": {
+        "stopDialogue": {
+            "image": "EpisodePush/Dialogue.png",
+            "stopAfter": 10
+        },
+        "briefDialogue": {
+            "image": "EpisodePush/Dialogue.png",
+            "hold": 2
+        },
+        "longDialogue": {
+            "image": "EpisodePush/Dialogue.png",
+            "holdSeconds": 23
+        },
+        "dialogue": {
+            "image": "EpisodePush/Dialogue.png",
+            "hold": 6
+        },
         "reloginTitle": {
             "image": "Scene/Title.png",
             "click": [
@@ -50,6 +66,32 @@
                 "EpisodePreview"
             ]
         },
+        "cnTutorial": {
+            "image": "Scene/CNTutorial.png",
+            "click": [
+                1117,
+                19,
+                94,
+                29
+            ],
+            "actions": ["SceneSkipTutorial"]
+        },
+        "cnPrepare": {
+            "image": "Scene/CNEpisodeFight.png",
+            "click": [
+                1068,
+                646,
+                106,
+                32
+            ],
+            "actions": [
+                "EpisodePrepare"
+            ]
+        },
+        "cnPending": {
+            "image": "Scene/CNEpisodeFight.png",
+            "stopAfter": 1
+        },
         "prepare": {
             "image": "EpisodePush/Fight.png",
             "click": [
@@ -89,6 +131,20 @@
                 "EpisodeReadStory"
             ]
         },
+        "introBlack": {
+            "image": "Scene/Black.png",
+            "hold": 3
+        },
+        "introDarkSkip": {
+            "image": "Scene/IntroDarkSkip.png",
+            "click": [
+                1185,
+                24,
+                70,
+                26
+            ],
+            "actions": ["EpisodeSkipStory"]
+        },
         "skip": {
             "image": "EpisodePush/Skip.png",
             "click": [
@@ -121,6 +177,18 @@
             "image": "EpisodePush/Confirm.png",
             "hold": 8
         },
+        "storyTimeout": {
+            "image": "EpisodePush/StoryReturnScene.png",
+            "afterNode": "SceneObserveUnknown"
+        },
+        "storyReturnFrame": {
+            "image": "EpisodePush/StoryReturnScene.png",
+            "hold": 1
+        },
+        "storyVideoFrame": {
+            "image": "EpisodePush/StoryVideoScene.png",
+            "hold": 1
+        },
         "motionA": {
             "image": "EpisodePush/StoryMotion1.png",
             "hold": 1
@@ -131,27 +199,67 @@
         },
         "motionHold": {
             "image": "EpisodePush/StoryMotion2.png",
+            "click": [
+                640,
+                360,
+                1,
+                1
+            ],
+            "actions": ["EpisodeVideoHold"]
+        },
+        "motionHoldPress": {
+            "image": "EpisodePush/StoryMotion2.png",
             "longPress": {
                 "point": [
                     640,
                     360
                 ],
-                "duration": 3000
-            },
-            "actions": ["EpisodeVideoHold"]
+                "duration": 3500
+            }
         },
         "video": {
+            "image": "EpisodePush/skip_hint.png",
+            "click": [
+                640,
+                360,
+                1,
+                1
+            ],
+            "actions": [
+                "EpisodeVideoHold"
+            ]
+        },
+        "videoPress": {
             "image": "EpisodePush/skip_hint.png",
             "longPress": {
                 "point": [
                     640,
                     360
                 ],
-                "duration": 3000
-            },
+                "duration": 3500
+            }
+        },
+        "download": {
+            "image": "EpisodePush/resource_loading.png",
+            "click": [
+                640,
+                360,
+                1,
+                1
+            ],
             "actions": [
                 "EpisodeVideoHold"
             ]
+        },
+        "downloadPress": {
+            "image": "EpisodePush/resource_loading.png",
+            "longPress": {
+                "point": [
+                    640,
+                    360
+                ],
+                "duration": 3500
+            }
         },
         "videoStill": {
             "image": "EpisodePush/skip_hint.png",
@@ -507,7 +615,14 @@
             ]
         },
         "blocked": {
-            "image": "Scene/Pack.png"
+            "image": "Scene/Pack.png",
+            "click": [
+                594,
+                686,
+                94,
+                21
+            ],
+            "actions": ["__ScenePrivatePackClose"]
         },
         "retrySkip": {
             "retry": "skip"
@@ -641,7 +756,8 @@
             ]
         },
         "goldDifficulty": {
-            "image": "EpisodePush/GoldDifficulty.png"
+            "image": "EpisodePush/GoldDifficulty.png",
+            "afterNode": "SceneObserveUnknown"
         },
         "rankUp": {
             "image": "Scene/AccountRankUp.png",
@@ -1027,9 +1143,13 @@
                 "EpisodeStart"
             ]
         },
+        "lateBattle": {
+            "image": "Scene/View.png",
+            "afterNode": "SceneObserveUnknown"
+        },
         "unknownTimeout": {
             "image": "Scene/View.png",
-            "minDelay": 20,
+            "minDelay": 27,
             "stop_app": "com.stove.epic7.google",
             "actions": [
                 "StuckRepairAction",
@@ -1083,6 +1203,12 @@
             "actions": [
                 "__EpisodeDefeatTitle",
                 "__ScenePrivateLoginContinue"
+            ]
+        },
+        "navigationExhausted": {
+            "image": "Scene/Home.png",
+            "actions": [
+                "__ScenePrivateOpenEpisode"
             ]
         },
         "returnedHome": {
@@ -1371,13 +1497,12 @@
         },
         "retryVideo": {
             "image": "EpisodePush/skip_hint.png",
-            "longPress": {
-                "point": [
-                    640,
-                    360
-                ],
-                "duration": 3000
-            },
+            "click": [
+                640,
+                360,
+                1,
+                1
+            ],
             "minDelay": 3
         },
         "retryHome": {
@@ -1389,6 +1514,100 @@
         }
     },
     "cases": [
+        {
+            "name": "episode-dialogue-relogin",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "start",
+                "networkWait",
+                "reloginTitle",
+                "home",
+                "dialogue",
+                "skip",
+                "confirm",
+                "combat",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "__EpisodeTitle",
+                "__EpisodeResetAfterRecovery",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-dialogue-stop",
+            "entry": "EpisodePushStart",
+            "steps": ["stopDialogue"],
+            "result": "stop"
+        },
+        {
+            "name": "episode-dialogue-victory",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "dialogue",
+                "combat",
+                "battleVictory",
+                "friendship",
+                "mvp",
+                "heart",
+                "retryHeart",
+                "unlocked",
+                "read",
+                "skip",
+                "confirm",
+                "reward",
+                "prepare",
+                "login"
+            ],
+            "expectedNodes": [
+                "EpisodeVictoryConfirmed",
+                "__EpisodeResumeSeek",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "episode-dialogue-resume",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "briefDialogue",
+                "skip",
+                "confirm",
+                "combat",
+                "dialogue",
+                "combat",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "EpisodeWaitBattleResult",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-dialogue-story",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "read",
+                "longDialogue",
+                "skip",
+                "confirm",
+                "reward",
+                "prepare",
+                "login"
+            ],
+            "expectedNodes": [
+                "EpisodeStoryObserved",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure"
+        },
         {
             "name": "episode-home-retry-starter",
             "entry": "EpisodePushStart",
@@ -1523,6 +1742,30 @@
             "previewFixture": true
         },
         {
+            "name": "episode-cn-tutorial-prepare",
+            "resource": "CN",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "cnTutorial",
+                "cnPrepare",
+                "cnPending"
+            ],
+            "expectedNodes": ["__ScenePrivateTutorialGone"],
+            "result": "stop",
+            "stopDuring": "EpisodePrepare"
+        },
+        {
+            "name": "episode-cn-prepare",
+            "resource": "CN",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "cnPrepare",
+                "cnPending"
+            ],
+            "result": "stop",
+            "stopDuring": "EpisodePrepare"
+        },
+        {
             "name": "episode-wrong-mission",
             "entry": "EpisodePushStart",
             "steps": [
@@ -1571,19 +1814,90 @@
                 "start",
                 "combat",
                 "video",
+                "videoPress",
                 "skip",
                 "confirm",
                 "video",
+                "videoPress",
                 "skip",
                 "confirm",
                 "video",
+                "videoPress",
                 "combat",
                 "video",
+                "videoPress",
                 "combat",
                 "login"
             ],
             "expectedNodes": [
                 "EpisodeWaitBattleResult"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
+        },
+        {
+            "name": "episode-story-timeout-moving",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "readStory",
+                "video",
+                "skip",
+                "confirm",
+                "video",
+                "skip",
+                "confirm",
+                "video",
+                "skip",
+                "confirm",
+                "storyTimeout",
+                "storyVideoFrame",
+                "storyReturnFrame",
+                "reward",
+                "prepare",
+                "login"
+            ],
+            "expectedNodes": [
+                "__EpisodeTimeout",
+                "SceneObserveUnknown",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
+        },
+        {
+            "name": "episode-story-restart-limit",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "readStory",
+                "video",
+                "skip",
+                "confirm",
+                "video",
+                "skip",
+                "confirm",
+                "video",
+                "unknownTimeout",
+                "relaunch",
+                "relaunchTitle",
+                "home",
+                "readStory",
+                "skip",
+                "confirm",
+                "storyVideoFrame",
+                "storyReturnFrame",
+                "storyVideoFrame",
+                "storyReturnFrame",
+                "storyVideoFrame",
+                "storyReturnFrame",
+                "storyVideoFrame",
+                "reward",
+                "prepare",
+                "login"
+            ],
+            "expectedNodes": [
+                "__EpisodeRestartUnknown",
+                "__EpisodeResetAfterRecovery",
+                "EpisodeAdvanced"
             ],
             "result": "failure",
             "failureNode": "SceneLoginRequired"
@@ -1596,9 +1910,11 @@
                 "start",
                 "combat",
                 "video",
+                "videoPress",
                 "skip",
                 "confirm",
                 "video",
+                "videoPress",
                 "skip",
                 "confirm",
                 "motionA",
@@ -1608,6 +1924,7 @@
                 "motionB",
                 "motionA",
                 "motionHold",
+                "motionHoldPress",
                 "motionA",
                 "motionB",
                 "motionA",
@@ -1616,6 +1933,7 @@
                 "motionB",
                 "combat",
                 "video",
+                "videoPress",
                 "login"
             ],
             "expectedNodes": [
@@ -1641,6 +1959,7 @@
                 "motionB",
                 "motionA",
                 "motionHold",
+                "motionHoldPress",
                 "reward",
                 "prepare",
                 "login"
@@ -1655,11 +1974,35 @@
             "failureNode": "SceneLoginRequired"
         },
         {
+            "name": "episode-video-download",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "readStory",
+                "download",
+                "downloadPress",
+                "login"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
+        },
+        {
+            "name": "episode-video-tap-transition",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "readStory",
+                "video",
+                "login"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
+        },
+        {
             "name": "episode-video-held",
             "entry": "EpisodePushStart",
             "steps": [
                 "readStory",
                 "video",
+                "videoPress",
                 "videoStill",
                 "login"
             ],
@@ -1739,6 +2082,7 @@
                 "noticeOnce",
                 "noticeFading",
                 "video",
+                "videoPress",
                 "videoStill",
                 "login"
             ],
@@ -1802,6 +2146,34 @@
             ],
             "result": "failure",
             "failureNode": "FailedNode"
+        },
+        {
+            "name": "episode-start-dark-story",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "support",
+                "start",
+                "introBlack",
+                "introDarkSkip",
+                "confirm",
+                "combat",
+                "battleVictory",
+                "mvp",
+                "reward",
+                "read",
+                "login"
+            ],
+            "expectedNodes": [
+                "__EpisodeAwaitStart",
+                "__EpisodeIntro",
+                "EpisodeSkipStory",
+                "EpisodeConfirmStory",
+                "EpisodeVictoryConfirmed",
+                "EpisodeAdvanced"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired"
         },
         {
             "name": "episode-defeat",
@@ -2114,12 +2486,14 @@
             "steps": [
                 "guard",
                 "start",
-                "blocked"
+                "blocked",
+                "login"
             ],
-            "failureNode": "FailedNode",
+            "failureNode": "SceneLoginRequired",
             "result": "failure",
             "expectedNodes": [
-                "__EpisodeSubmitExpired"
+                "__EpisodeSubmitExpired",
+                "__ScenePrivatePackClose"
             ]
         },
         {
@@ -2274,13 +2648,17 @@
                 "goldFirst",
                 "goldSecond",
                 "goldMvp",
-                "goldDifficulty"
+                "goldDifficulty",
+                "reward",
+                "read",
+                "login"
             ],
             "expectedNodes": [
                 "EpisodeRewardsArrived",
-                "__EpisodeRepairCheck"
+                "SceneObserveUnknown",
+                "EpisodeAdvanced"
             ],
-            "failureNode": "__EpisodeKnownStop",
+            "failureNode": "SceneLoginRequired",
             "result": "failure"
         },
         {
@@ -2519,6 +2897,30 @@
             "result": "failure"
         },
         {
+            "name": "episode-start-expired-progress",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "start",
+                "lateBattle",
+                "storyVideoFrame",
+                "buffEffects",
+                "combat",
+                "defeat",
+                "lobby"
+            ],
+            "expectedNodes": [
+                "EpisodeStart",
+                "__EpisodeSubmitExpired",
+                "__EpisodeWaitExpired",
+                "SceneCloseBuffEffects",
+                "__EpisodeInCombat",
+                "EpisodeHomeAfterDefeat"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
             "name": "episode-timeout-repair",
             "entry": "EpisodePushStart",
             "steps": [
@@ -2535,7 +2937,7 @@
                 "__RestartClose",
                 "__EpisodeResetAfterRecovery",
                 "__EpisodeTimeout",
-                "__EpisodeRepairCheck"
+                "SceneObserveUnknown"
             ],
             "result": "failure"
         },
@@ -2567,10 +2969,33 @@
             "steps": [
                 "guard",
                 "start",
-                "blocked"
+                "blocked",
+                "home",
+                "read",
+                "login"
             ],
-            "failureNode": "__EpisodeKnownStop",
+            "expectedNodes": [
+                "__ScenePrivatePackClose",
+                "__EpisodeResetAfterRecovery"
+            ],
             "result": "failure"
+        },
+        {
+            "name": "episode-navigation-title-limit",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "home",
+                "retryHome",
+                "retryHome",
+                "navigationTitle",
+                "navigationExhausted"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "SceneObserveUnknown"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateOpenEpisode"
         },
         {
             "name": "episode-navigation-title",
@@ -2864,7 +3289,11 @@
             "steps": [
                 "readStory",
                 "video",
+                "videoPress",
                 "retryVideo",
+                "videoPress",
+                "retryVideo",
+                "videoPress",
                 "videoStill",
                 "login"
             ],

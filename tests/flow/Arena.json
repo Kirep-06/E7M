@@ -486,15 +486,19 @@
             "image": "Friend.png",
             "hold": 9
         },
+        "countdown": {
+            "image": "../Scene/Countdown.png",
+            "hold": 2
+        },
         "disconnect": {
             "image": "../Scene/Interrupted.png",
-            "before": "__ArenaInterrupted",
-            "node": "__ArenaRecover",
-            "stop_app": "com.stove.epic7.google"
-        },
-        "restart": {
-            "image": "../Scene/Black.png",
-            "start_app": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity"
+            "click": [
+                599,
+                431,
+                83,
+                25
+            ],
+            "node": "__ScenePrivateDisconnectClose"
         },
         "launchDelay": {
             "image": "Normal.png",
@@ -1545,7 +1549,7 @@
             "steps": [
                 "npc",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -1557,9 +1561,8 @@
             ],
             "expectedNodes": [
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -1572,7 +1575,7 @@
                 "npc",
                 "challenge",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -1584,9 +1587,8 @@
             ],
             "expectedNodes": [
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -1598,7 +1600,7 @@
             "steps": [
                 "first",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "first",
@@ -1610,9 +1612,8 @@
             ],
             "expectedNodes": [
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -1625,7 +1626,7 @@
                 "first",
                 "selected",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "refresh",
@@ -1637,9 +1638,8 @@
             "expectedNodes": [
                 "__ArenaCheckFirst",
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaGoldLimit": 0
@@ -1651,7 +1651,7 @@
             "steps": [
                 "refresh",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "refresh",
@@ -1662,9 +1662,8 @@
             ],
             "expectedNodes": [
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaGoldLimit": 0
@@ -1691,11 +1690,63 @@
             ]
         },
         {
-            "name": "arena-npc-restart",
+            "name": "arena-npc-win-recheck-home",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "npc",
+                "challenge",
+                "fight",
+                "win",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ArenaCheckWin",
+                "__ArenaHomeResume"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
+        },
+        {
+            "name": "arena-npc-countdown-disconnect",
+            "entry": "ArenaNpcStart",
+            "steps": [
+                "npc",
+                "countdown",
+                "disconnect",
+                "reloginTitle",
+                "lobby",
+                "hub",
+                "zero",
+                "noFlags",
+                "cancel",
+                "npcBack",
+                "hubBack",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneArenaWaitNetworkExit",
+                "__ArenaInterrupted",
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
+            ],
+            "options": {
+                "ArenaFlags": []
+            }
+        },
+        {
+            "name": "arena-npc-disconnect-relogin",
             "entry": "ArenaNpcStart",
             "steps": [
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -1707,10 +1758,9 @@
             ],
             "expectedNodes": [
                 "ScenePrepareHomeStart",
-                "SceneCloseForRestart",
-                "CloseGame",
-                "StartUpGame",
-                "OpenGameInGame"
+                "__ArenaInterrupted",
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -1892,7 +1942,7 @@
                 "noFlags",
                 "friend",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -1905,9 +1955,8 @@
             "expectedNodes": [
                 "__ArenaBuyFriendship",
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ]
         },
         {
@@ -1920,7 +1969,7 @@
                 "refresh",
                 "gold",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "refresh",
@@ -1932,9 +1981,8 @@
             "expectedNodes": [
                 "__ArenaRefreshGold",
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ]
         },
         {
@@ -1945,7 +1993,7 @@
                 "challenge",
                 "fight",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -1958,9 +2006,8 @@
             "expectedNodes": [
                 "__ArenaNpcStart",
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -2189,7 +2236,7 @@
                 "challenge",
                 "retryChallenge",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -2201,9 +2248,8 @@
             ],
             "expectedNodes": [
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -2229,7 +2275,7 @@
                 "selected",
                 "retrySelected",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "refresh",
@@ -2240,9 +2286,8 @@
             ],
             "expectedNodes": [
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaGoldLimit": 0
@@ -2270,7 +2315,7 @@
                 "npcResume",
                 "challenge",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -2284,9 +2329,8 @@
                 "SceneArenaWaitNetworkExit",
                 "__ScenePrivateRetry",
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -2300,7 +2344,7 @@
                 "network",
                 "challenge",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "zero",
@@ -2314,9 +2358,8 @@
                 "SceneArenaWaitNetworkExit",
                 "__ScenePrivateRetry",
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "options": {
                 "ArenaFlags": []
@@ -2506,7 +2549,7 @@
                 "npc",
                 "retryNpc",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "npc",
@@ -2514,9 +2557,8 @@
             ],
             "expectedNodes": [
                 "__ArenaInterrupted",
-                "__ArenaRecover",
-                "SceneCloseForRestart",
-                "StartUpGame"
+                "__ScenePrivateDisconnectClose",
+                "__ScenePrivateLoginContinue"
             ],
             "result": "failure",
             "failureNode": "__ArenaNpcPick",
@@ -2540,7 +2582,7 @@
                 "gear",
                 "win",
                 "disconnect",
-                "restart",
+                "reloginTitle",
                 "lobby",
                 "hub",
                 "refresh",

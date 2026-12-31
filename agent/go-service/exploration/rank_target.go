@@ -69,30 +69,3 @@ func (a evidence) sameRankCard(step string, b evidence) bool {
 	bx, _ := center(b.Refs[1])
 	return abs(ax-bx) <= rewardColumnRadius
 }
-
-// EAB checks other icon types in this column, including class tickets. Keep
-// the global uniqueness check on the requested icon and narrow only the veto.
-func (f *frame) battleReward(label box, marker string, buttons []box) evidence {
-	p := f.rewardTarget(label, f.find(marker), buttons, box{}, box{})
-	if p.Box == (box{}) {
-		return evidence{}
-	}
-	other := "BattleLootIcon"
-	if marker == other {
-		other = "BattleRankIcon"
-	}
-	region := box{p.Refs[2][0] + 106 - 55, 205, 110, 95}
-	if f.read(other, region) != nil {
-		f.invalid = true
-		return evidence{}
-	}
-	overrides := make(map[string]any)
-	for _, name := range []string{"Ticket", "TicketClassKnight", "TicketClassWarrior", "TicketClassThief", "TicketClassSoulWeaver", "TicketClassRanger", "TicketClassMage", "TicketClassAll"} {
-		overrides[prefix+name] = map[string]any{"roi": region}
-	}
-	if f.recognize(prefix+"TicketIcon", overrides) != nil || f.invalid {
-		f.invalid = true
-		return evidence{}
-	}
-	return p
-}

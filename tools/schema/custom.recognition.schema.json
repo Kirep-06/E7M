@@ -75,6 +75,7 @@
                 "EpisodeGoldResult",
                 "EpisodeMissionList",
                 "EpisodeMvpInput",
+                "EpisodeDialogueOnly",
                 "EpisodeSkipInput",
                 "EpisodeStageComplete",
                 "EpisodeStageLocked",

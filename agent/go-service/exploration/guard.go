@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"e7m/agent/go-service/common/repeataction"
+	"e7m/agent/go-service/pkg/i18n"
+	"e7m/agent/go-service/pkg/maafocus"
 	"e7m/agent/go-service/pkg/recogtarget"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
@@ -27,6 +29,7 @@ type settings struct {
 	KnightRank, WarriorRank, SoulWeaverRank, ThiefRank int
 	Fallback, Shop                                     bool
 	Started                                            bool
+	dateStart                                          bool
 }
 type journal struct {
 	Request                             *request `json:",omitempty"`
@@ -34,6 +37,7 @@ type journal struct {
 	Defeat, Settled, Success            bool
 	Party                               [4]string
 	Hired, Slot, Swipes                 int
+	CostFailed                          bool `json:",omitempty"`
 	Route                               string
 	Battle, Progress                    int64
 	Motion                              sample `json:"-"`
@@ -53,12 +57,15 @@ type journal struct {
 	Steps                               int
 	Close                               lootClose
 	Supply                              supply
+	Results                             rewardSequence
+	Currency                            []byte
 	Payment, Cancel                     bool
 }
 
 // Evidence is compared across all captures. Select only after the entire
 // candidate set has been revalidated. A missed action never rewinds the graph.
 type evidence struct {
+	Digits    []byte `json:",omitempty"`
 	Signature string // compared during recognition, including the post-draw capture
 	Anchor    box    // raw detected control when Box is a derived tap area
 	Refs      []box  // independent landmarks for fixed actions
@@ -81,6 +88,9 @@ func (a evidence) same(b evidence) bool {
 }
 
 func (a evidence) sameForStep(step string, b evidence) bool {
+	if step == "CheckBalance" && !currencyMatch(a.Digits, b.Digits, false) {
+		return false
+	}
 	if a.Kind == "observe" {
 		return a.same(b) && slices.Equal(a.Refs, b.Refs)
 	}
@@ -206,6 +216,54 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 		}
 		return nil, false
 	}
+	if step == "Supply" || step == "SupplyMenu" {
+		f := frame{ctx: ctx, img: arg.Img}
+		menu := f.supplyControls()
+		b := menu.loot
+		if step == "SupplyMenu" {
+			b = menu.leave
+		}
+		if f.invalid || b == (box{}) {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: b, Detail: "{}"}, true
+	}
+	if step == "BattleTicket" {
+		f := frame{ctx: ctx, img: arg.Img}
+		controls, ok := f.battleControls()
+		if !ok || controls.ticket.Box == (box{}) {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: controls.ticket.Box, Detail: "{}"}, true
+	}
+	if step == "LevelPopup" {
+		f := frame{ctx: ctx, img: arg.Img}
+		p := f.levelControls()
+		if p.Box == (box{}) || f.invalid {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: p.Box, Detail: "{}"}, true
+	}
+	if step == "Summary" {
+		f := frame{ctx: ctx, img: arg.Img}
+		closeBox := f.summaryClose()
+		if closeBox == (box{}) || f.invalid {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: closeBox, Detail: "{}"}, true
+	}
+	if step == "Rest" || step == "Upgrade" {
+		f := frame{ctx: ctx, img: arg.Img}
+		menu := f.restMenu(false)
+		b := menu.leave
+		if step == "Upgrade" {
+			b = menu.upgrade
+		}
+		if !menu.valid || b == (box{}) {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: b, Detail: "{}"}, true
+	}
 	// Pending uses a fresh Repeat capture, independent of the parent candidate list.
 	if step != "Pending" && !t.available(arg.TaskID) {
 		return nil, false
@@ -264,9 +322,9 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 	if f.invalid || p.Box == (box{}) || !f.inputClear() {
 		return nil, false
 	}
-	if step == "ResumeSupply" {
-		// Stay in the entry list on a changing room. No action, including a
-		// fallback start on the shared old screenshot, may consume this round.
+	if step == "ResumeSupply" || step == "PurchaseShelf" || step == "CheckBalance" {
+		// A changing room or receipt must remain in the original list.
+		// No sibling may act on its stale first observation.
 		task := ctx.GetTasker()
 		if task == nil || !waitLoot(500*time.Millisecond, task.Stopping) {
 			t.invalidate(arg.TaskID, arg.CurrentTaskName)
@@ -277,8 +335,8 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 			t.invalidate(arg.TaskID, arg.CurrentTaskName)
 			return nil, false
 		}
-		current := fresh.resumeSupply()
-		if !p.same(current) || !fresh.inputClear() || fresh.invalid || task.Stopping() {
+		current := fresh.evaluate(step, cfg, &s)
+		if !p.sameForStep(step, current) || !fresh.inputClear() || fresh.invalid || task.Stopping() {
 			t.invalidate(arg.TaskID, arg.CurrentTaskName)
 			return nil, false
 		}
@@ -300,7 +358,7 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 			checks = 1
 		}
 		searching := s.searching(step)
-		if !searching && (eventRound > 0 || step == "CloseLoot" || step == "Buy" || step == "CancelPurchase" || s.Close.OnlyResult || supplyMenuStep(step)) {
+		if !searching && (eventRound > 0 || step == "CloseLoot" || step == "OpenOffer" || step == "Buy" || step == "CancelPurchase" || s.Close.OnlyResult || supplyMenuStep(step)) {
 			// EAB _guarded_tap and _dismiss_popup both require two observations
 			// one poll apart, plus another capture immediately before input.
 			if task == nil || !waitLoot(500*time.Millisecond, task.Stopping) {
@@ -312,7 +370,7 @@ func (t *target) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 		for i := range checks {
 			// EAB counts three consecutive missing observations, including
 			// the initial one, before each swipe or search exhaustion.
-			if searching && (task == nil || !waitLoot(300*time.Millisecond, task.Stopping)) {
+			if (searching || step == "CostReturn") && (task == nil || !waitLoot(300*time.Millisecond, task.Stopping)) {
 				t.invalidate(arg.TaskID, arg.CurrentTaskName)
 				return nil, false
 			}
@@ -441,9 +499,25 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		return ok
 	}
 	if step == "Buy" && (seen.Next == nil || seen.Next.Payment != s.Payment ||
-		s.Route != "Shop" || !cfg.Shop || s.Price != 50 || seen.Value != s.Price ||
+		s.Route != "Shop" || !cfg.Shop || s.Price <= 0 || seen.Value != s.Price ||
 		s.Offer < s.Price || seen.Next.Offer != s.Offer || seen.Kind != "Investment") {
 		return false
+	}
+	if step == "PurchaseShelf" {
+		if !s.Payment || !s.Results.returned() {
+			return false
+		}
+		s.Close = lootClose{}
+		v.target.progress(arg.TaskID)
+		return save(ctx, s)
+	}
+	if step == "CheckBalance" {
+		if !s.Payment || !currencyMatch(s.Currency, seen.Digits, true) {
+			return false
+		}
+		s.Close = lootClose{}
+		v.target.progress(arg.TaskID)
+		return save(ctx, s)
 	}
 	if step == "ResumeSupply" {
 		return !cfg.Started && s.resumeSupply(seen) && !task.Stopping() && save(ctx, s)
@@ -510,6 +584,11 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	}
 	if f.invalid || !seen.sameForStep(step, p) || !f.inputClear() || task.Stopping() {
 		log.Warn().Str("step", step).Interface("before", seen.Box).Interface("after", p.Box).Int("value", p.Value).Int("change", diff(p.Picture, seen.Picture)).Msg("目标改变或前景遮挡，取消输入")
+		return false
+	}
+	if step == "CostFailed" {
+		log.Error().Int64("task_id", arg.TaskID).Str("hero", s.Party[s.Slot]).Msg("次元探查队伍费用超限，无可用替补，已退回职业卡")
+		maafocus.Print(ctx, i18n.T("exploration.costExceeded", s.Party[s.Slot]))
 		return false
 	}
 	handoff := s.handoff(step)
@@ -621,6 +700,11 @@ func (p candidate) input(ctx *maa.Context, task *maa.Tasker, step string, target
 	switch step {
 	case "Buy":
 		s.Payment = true
+		s.Results = rewardSequence{Opened: true}
+	case "TakeLoot":
+		if s.Claimed && s.Route != "Supply" {
+			s.Results = rewardSequence{Opened: true}
+		}
 	case "CancelPurchase":
 		s.Cancel = true
 	}
@@ -636,7 +720,7 @@ func (p candidate) input(ctx *maa.Context, task *maa.Tasker, step string, target
 func afterInput(step string, pending bool, d *maa.ActionDetail, err error) bool {
 	if err != nil || d == nil || !d.Success {
 		// Never commit a proposed discard authorization on an uncertain input.
-		if step == "SkipTicket" || step == "ContinueBattle" && pending {
+		if step == "SkipTicket" || (step == "ContinueBattle" || step == "CompletedRank") && pending {
 			log.Warn().Err(err).Str("step", step).Msg("跳过招募券的动作结果不明，停止任务，不确认放弃奖励")
 			return false
 		}
@@ -660,6 +744,17 @@ func afterInput(step string, pending bool, d *maa.ActionDetail, err error) bool 
 }
 
 func (f *frame) evaluate(k string, c settings, s *journal) evidence {
+	// 日切后优先继续原局。只有新开页通过 settlement 的关卡、按钮和遮挡复核，
+	// 才能提交新局记录。沿用已完成次数，输入身份仍由原请求计算。
+	if k == "Start" && c.Started && !s.Settled {
+		if entry, err := f.ctx.GetAnchor("ExploreDateEntry"); err == nil && entry == prefix+"Date" {
+			if f.has("ResumeRunSource") || f.invalid {
+				return evidence{}
+			}
+			c.dateStart = true
+			*s = journal{Clears: s.Clears, Party: [4]string{c.Knight, c.Warrior, c.SoulWeaver, c.Thief}}
+		}
+	}
 	if k == "ResumeRoom" {
 		if c.Started {
 			return evidence{}
@@ -682,10 +777,10 @@ func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 			s.Battle = time.Now().Unix()
 			s.Progress = s.Battle
 			p.Role = 1
-		case f.has("Rest") && f.active():
+		case f.restMenu(true).valid:
 			s.Route = "Rest"
 			p.Role = 2
-		case f.has("Shop") && f.active() && !f.has("EventLootClose"):
+		case f.shopLeave() != (box{}):
 			s.Route = "Shop"
 			p.Role = 3
 		case f.has("EventContinue") && f.has("EventRankMark") && f.has("EventRankFrame") && f.has("RankCard"):
@@ -715,6 +810,19 @@ func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 	}
 	if s.Close.Round > 0 && k != "CloseLoot" && k != "Stalled" && k != "SupplyPopup" && f.has("EventLootClose") {
 		return evidence{} // Never act on the page behind a pending card.
+	}
+	if s.Route == "Shop" && s.Payment {
+		// Shared popup nodes cannot authorize a battle, event, or map tap while
+		// the investment still needs its outcome on the shelf.
+		switch k {
+		case "PurchaseShelf", "CheckBalance", "ClosePurchase", "CloseLoot", "SupplyPopup", "ExitShop", "ExitBought", "ConfirmExit":
+		case "Map":
+			if s.Request == nil || (s.Request.Step != "ExitShop" && s.Request.Step != "ExitBought" && s.Request.Step != "ConfirmExit") {
+				return evidence{}
+			}
+		default:
+			return evidence{}
+		}
 	}
 	if s.Route == "Supply" && (s.Supply.Opened || s.Supply.leaving()) {
 		// The shared reward nodes also have battle and event successors.
@@ -756,9 +864,9 @@ func (f *frame) evaluate(k string, c settings, s *journal) evidence {
 	switch k {
 	case "BeginBattle", "Auto", "Fighting", "Stalled", "SkipStory", "ConfirmStory":
 		return f.combat(k, s)
-	case "ContractCard", "ChooseTheme", "OpenSlot", "FilterList", "SelectElement", "CloseFilter", "ScrollForward", "ScrollBack", "PickHero", "Hire", "Fallback", "Join":
+	case "ContractCard", "ChooseTheme", "OpenSlot", "FilterList", "SelectElement", "CloseFilter", "ScrollForward", "ScrollBack", "PickHero", "Hire", "Fallback", "CostReturn", "CostFailed", "Join":
 		return f.recruit(k, c, s)
-	case "OpenOffer", "Buy", "CancelPurchase", "CheckBalance", "ExitShop", "ExitBought", "ConfirmExit", "ClosePurchase":
+	case "OpenOffer", "Buy", "CancelPurchase", "PurchaseShelf", "CheckBalance", "ExitShop", "ExitBought", "ConfirmExit", "ClosePurchase":
 		return f.shop(k, c, s)
 	case "ReadEvent", "ChooseEvent", "Narration", "CancelWarning", "PickDeparture", "ExecuteDeparture", "ConfirmDeparture", "Fill", "Consume":
 		return f.event(k, s)

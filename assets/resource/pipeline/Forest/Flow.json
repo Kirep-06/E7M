@@ -38,6 +38,10 @@
     "__ForestScan": {
         "desc": "优先处理回执。领取或照料后只核原操作结果，未决不转到其他栏。",
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ForestScan",
+            "SceneRecoveryReenter": "__ForestNavigate"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -54,6 +58,9 @@
             "__ForestClaimMola",
             "[Anchor]ForestCareEntry",
             "__ForestFinish"
+        ],
+        "on_error": [
+            "SceneResumeBusiness"
         ]
     },
     "__ForestClosePenguin": {
@@ -428,6 +435,9 @@
     },
     "__ForestAwaitPenguin": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitPenguin"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -437,6 +447,9 @@
             "__ForestUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ForestClosePenguin"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForestRecheckFlower": {
@@ -449,6 +462,9 @@
     },
     "__ForestAwaitFlower": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitFlower"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -458,6 +474,9 @@
             "__ForestUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ForestCloseFlower"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForestRecheckMola": {
@@ -470,6 +489,9 @@
     },
     "__ForestAwaitMola": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitMola"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -480,6 +502,9 @@
             "[JumpBack]SceneHandleCommonPopup",
             "__ForestCloseMola",
             "__ForestMolaResting"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForestRecheckCare": {
@@ -492,6 +517,9 @@
     },
     "__ForestAwaitCare": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitCare"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -502,6 +530,9 @@
             "[JumpBack]SceneHandleCommonPopup",
             "__ForestCareDisabled",
             "[Anchor]ForestCareResult"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForestUnconfirmedDate": {

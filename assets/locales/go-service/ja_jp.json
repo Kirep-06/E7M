@@ -5,6 +5,7 @@
     "countdown.message.done": "待機が完了しました。タスクを続行します。待機時間： %s",
     "countdown.message.step": "少々お待ちください %s ...",
     "countdown.message.stop": "タスクが停止しました",
+    "exploration.costExceeded": "%s を採用するとパーティーのコスト上限を超えます。代替が無効か候補がいないため、クラス選択に戻りました。",
     "expressionrecognition.focus_matched": "%s 一致",
     "expressionrecognition.focus_unmatched": "%s 不一致",
     "tasker.aspect_ratio_warning.controller_label": "現在のコントローラー：",

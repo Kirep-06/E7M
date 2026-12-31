@@ -58,9 +58,16 @@ func TestPipelineRetryReentry(t *testing.T) {
 }
 
 func checkRetryReentry(t *testing.T, name string, p repeatParams) {
-	limit := attemptLimit(p.RetryNode, p.RepeatCount)
-	if limit != 3 || p.After == nil {
-		t.Fatal("missing retry source, three-input limit or shared input policy")
+	limit := inputLimit(name)
+	if p.RepeatCount > 0 {
+		limit = p.RepeatCount
+	}
+	want := 3
+	if name == "__ExploreCostReturn" {
+		want = 6
+	}
+	if limit != want || p.After == nil || p.RetryNode == "" {
+		t.Fatal("missing retry source, incorrect input limit or missing shared input policy")
 	}
 	window := time.Duration(p.IntervalMs) * time.Millisecond
 	if window == 0 {
@@ -88,7 +95,7 @@ func checkRetryReentry(t *testing.T, name string, p repeatParams) {
 	}
 	// The final input consumes the pending window and cannot open another.
 	if !u.reserve(r, identity, limit) {
-		t.Fatal("third input rejected")
+		t.Fatal("final input rejected")
 	}
 	r.hits[name]++
 	u = p.usage(r, name, limit, true)

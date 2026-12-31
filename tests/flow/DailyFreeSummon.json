@@ -205,6 +205,7 @@
                 "__SummonReturn"
             ]
         },
+        "delayedResult": {"image": "Scene/View.png", "afterNode": "SceneRecoverReceipt"},
         "network": {
             "image": "Scene/Diamond.png",
             "hold": 3
@@ -485,6 +486,25 @@
                 "DailyFreeSummon",
                 "__SummonEnter",
                 "__SummonWait",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-delayed-artifact",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "guestFree",
+                "delayedResult",
+                "artifact",
+                "guestPaid",
+                "home"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonDraw",
+                "SceneObserveUnknown",
+                "__SummonLogArtifact",
                 "__ScenePrivateAnyEnterHomeSuccess"
             ]
         },
