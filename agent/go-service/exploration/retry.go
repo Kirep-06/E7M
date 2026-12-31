@@ -40,6 +40,10 @@ func (s journal) identity(step string, p evidence) string {
 		return "1"
 	}
 	next := r.Step != step
+	if mapStep(step) && mapStep(r.Step) {
+		// 重登导航不代表完成选路。原地图同一目标仍属原请求。
+		next = !r.Target.sameForStep(step, p)
+	}
 	if !next {
 		switch step {
 		case "Fill":
@@ -63,9 +67,11 @@ func (s journal) identity(step string, p evidence) string {
 	return strconv.FormatUint(n, 10)
 }
 
+func mapStep(step string) bool { return step == "Map" || step == "ResumeMap" }
+
 func (s journal) accepts(step string, p candidate) bool {
 	r := s.Request
-	if r == nil || r.OnlyResult || r.Step != step || !p.Retry || p.InputIdentity != strconv.FormatUint(r.Serial, 10) || p.EventPick != r.EventPick || !r.Target.sameForStep(step, p.evidence) {
+	if r == nil || r.OnlyResult || (r.Step != step && !(mapStep(step) && mapStep(r.Step))) || !p.Retry || p.InputIdentity != strconv.FormatUint(r.Serial, 10) || p.EventPick != r.EventPick || !r.Target.sameForStep(step, p.evidence) {
 		return false
 	}
 	if step == "SupplyLoot" {
@@ -119,7 +125,7 @@ func (f *frame) successor(cfg settings, s journal) bool {
 	}
 	for _, item := range n.Next {
 		k, business := strings.CutPrefix(item.Name, prefix)
-		if !business || k == "Date" || k == "ObserveLoot" {
+		if !business || k == "Date" || k == "DateRelogin" || k == "ObserveLoot" {
 			continue
 		}
 		next := s
@@ -134,6 +140,15 @@ func (f *frame) successor(cfg settings, s journal) bool {
 	return false
 }
 
+// Only probe the title when the original operation and its successors all
+// missed. A hit returns control to the parent list, which verifies a fresh frame.
+func (f *frame) pendingMiss() (*maa.CustomRecognitionResult, bool) {
+	if !f.invalid && f.recognize("EnterGame") != nil {
+		return nil, false
+	}
+	return unknownInput()
+}
+
 // Called only by Repeat on its own fresh frame. No captures, waits, writes
 // to the live journal or additional search attempts belong here.
 func (t *target) pending(task int64, f *frame, cfg settings, s journal) (*maa.CustomRecognitionResult, bool) {
@@ -144,7 +159,7 @@ func (t *target) pending(task int64, f *frame, cfg settings, s journal) (*maa.Cu
 	if r.OnlyResult {
 		return nil, false
 	}
-	if !f.has("InBusinessInputClear") {
+	if !f.inputClear() {
 		// The original list owns login, date and known popup handling.
 		if f.invalid || f.recognize("InLogin") == nil && f.recognize("InDateChange") == nil && f.recognize("InCommonPopup") == nil {
 			return unknownInput()
@@ -158,7 +173,7 @@ func (t *target) pending(task int64, f *frame, cfg settings, s journal) (*maa.Cu
 			return nil, false
 		}
 	case "PickHero":
-		if f.selectedCopy([]box{s.Choice}, s.Choice) {
+		if f.selectedCopy([]box{s.Choice}, s.Choice) != (box{}) {
 			return nil, false
 		}
 	case "PickDeparture":
@@ -187,7 +202,7 @@ func (t *target) pending(task int64, f *frame, cfg settings, s journal) (*maa.Cu
 			if !f.invalid && f.successor(cfg, s) {
 				return nil, false
 			}
-			return unknownInput()
+			return f.pendingMiss()
 		}
 	}
 	before := r.Before
@@ -206,5 +221,5 @@ func (t *target) pending(task int64, f *frame, cfg settings, s journal) (*maa.Cu
 	if f.successor(cfg, s) {
 		return nil, false
 	}
-	return unknownInput()
+	return f.pendingMiss()
 }

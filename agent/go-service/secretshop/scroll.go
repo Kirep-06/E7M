@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/draw"
 	"strings"
 
 	"e7m/agent/go-service/daily"
@@ -50,11 +51,12 @@ func readShelf(ctx *maa.Context, img image.Image, name string) (shelfSample, maa
 		return s, empty, false
 	}
 	page, err := ctx.RunRecognition(name+"Source", img)
-	if err != nil || page == nil || !page.Hit {
+	if err != nil || page == nil || !page.Hit || page.Name != name+"Source" || page.Algorithm != "And" || len(page.CombinedResult) != 2 {
 		return s, empty, false
 	}
-	d, err := ctx.RunRecognition("__SecretShopScrollCoins", img)
-	if err != nil || d == nil || !d.Hit || d.Results == nil || len(d.Results.Filtered) < 4 || len(d.Results.Filtered) > 5 {
+	// 页面与金币使用同一帧。组合子项没有独立 Hit，必须先核实父节点命中。
+	d := page.CombinedResult[1]
+	if d == nil || d.Name != "__SecretShopScrollCoins" || d.Algorithm != "TemplateMatch" || d.Results == nil || len(d.Results.Filtered) < 4 || len(d.Results.Filtered) > 5 {
 		return s, empty, false
 	}
 	// 顶部还可见第 5 行的一部分。仅核覆盖手势的四个完整行。
@@ -109,7 +111,7 @@ func readShelf(ctx *maa.Context, img image.Image, name string) (shelfSample, maa
 	return s, first, true
 }
 
-// 首滑与两次补滑共用三次额度。仅在进店顶部稳定或已验证到底后由 Pipeline 清除。
+// 首滑与两次补滑共用三次额度。仅在日切回厅或已验证到底后由 Pipeline 清除。
 func canSlide(ctx interface{ GetHitCount(string) (uint64, error) }) bool {
 	var total uint64
 	for _, name := range []string{"__SecretShopSlide", "__SecretShopRetrySlide", "__SecretShopLastSlide"} {
@@ -146,9 +148,7 @@ func (s *shopScroll) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.
 	if err != nil {
 		return nil, false
 	}
-	sample, box, ok := recogtarget.Verify(ctx, arg, recogtarget.RiskNormal, func(img image.Image) (shelfSample, maa.Rect, bool) {
-		return readShelf(ctx, img, arg.CurrentTaskName)
-	}, sameShelf)
+	sample, box, ok := readShelf(ctx, arg.Img, arg.CurrentTaskName)
 	if !ok {
 		return nil, false
 	}
@@ -181,17 +181,37 @@ func (*sameBottom) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cu
 	if ctx == nil || arg == nil || arg.Img == nil {
 		return nil, false
 	}
-	label, err := ctx.RunRecognition("__SecretShopUpdateText", arg.Img)
-	if err != nil || label == nil || !label.Hit {
+	// 原图的两个 ROI 原样拼接，局部覆盖只用于本次识别。避免回传整张 1280×720。
+	text, coin := image.Rect(180, 630, 353, 687), image.Rect(1068, 165, 1106, 201)
+	if !text.In(arg.Img.Bounds()) || !coin.In(arg.Img.Bounds()) {
 		return nil, false
 	}
-	b := label.Box
+	x := text.Dx()
+	sheet := image.NewRGBA(image.Rect(0, 0, x+coin.Dx(), text.Dy()))
+	draw.Draw(sheet, image.Rect(0, 0, x, text.Dy()), arg.Img, text.Min, draw.Src)
+	draw.Draw(sheet, image.Rect(x, 0, x+coin.Dx(), coin.Dy()), arg.Img, coin.Min, draw.Src)
+	evidence, err := ctx.RunRecognition("__SecretShopUpdateEvidence", sheet, map[string]any{
+		"__SecretShopUpdateText":      map[string]any{"roi": maa.Rect{0, 0, x, text.Dy()}},
+		"__SecretShopBottomFirstCoin": map[string]any{"roi": maa.Rect{x, 0, coin.Dx(), coin.Dy()}},
+	})
+	if err != nil || evidence == nil || !evidence.Hit || evidence.Name != "__SecretShopUpdateEvidence" || evidence.Algorithm != "And" || len(evidence.CombinedResult) != 2 {
+		return nil, false
+	}
+	label, first := evidence.CombinedResult[0], evidence.CombinedResult[1]
+	if label == nil || first == nil || label.Name != "__SecretShopUpdateText" || first.Name != "__SecretShopBottomFirstCoin" || first.Box[2] <= 0 || first.Box[3] <= 0 {
+		return nil, false
+	}
+	b, c := label.Box, first.Box
+	if b[0] < 0 || b[1] < 0 || b[0]+b[2] > x || b[1]+b[3] > text.Dy() || c[0] < x || c[1] < 0 || c[0]+c[2] > x+coin.Dx() || c[1]+c[3] > coin.Dy() {
+		return nil, false
+	}
+	b[0] += text.Min.X
+	b[1] += text.Min.Y
 	if !image.Rect(232, 650, 299, 669).In(image.Rect(b[0], b[1], b[0]+b[2], b[1]+b[3])) {
 		return nil, false
 	}
 	// 外层已核实本帧四行和刷新价签。只取同一首行锚点，复核翻页前后的重叠商品。
-	first, err := ctx.RunRecognition("__SecretShopBottomFirstCoin", arg.Img)
-	if err != nil || first == nil || !first.Hit || !overlap(ctx, arg.Img, first.Box[1]) {
+	if !overlap(ctx, arg.Img, coin.Min.Y+c[1]) {
 		return nil, false
 	}
 	return &maa.CustomRecognitionResult{Box: b}, true
@@ -204,21 +224,28 @@ func (*offerRow) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Cust
 	if ctx == nil || arg == nil || arg.Img == nil {
 		return nil, false
 	}
-	for i, page := range []string{"__SecretShopTop", "__SecretShopBottomLayout"} {
-		d, err := ctx.RunRecognition(page, arg.Img)
-		if err != nil || d == nil {
-			return nil, false
-		}
-		if !d.Hit {
-			continue
-		}
-		row, ok := shelfRow(d.Box, arg.Roi, i*2)
-		if !ok {
-			return nil, false
-		}
-		return &maa.CustomRecognitionResult{Box: arg.Roi, Detail: fmt.Sprintf(`{"InputIdentity":"row-%d"}`, row)}, true
+	// Or 按原顺序先查顶部再查底部。只使用本次命中的分支及其首行框。
+	d, err := ctx.RunRecognition("__SecretShopOfferPage", arg.Img)
+	if err != nil || d == nil || !d.Hit || d.Name != "__SecretShopOfferPage" || d.Algorithm != "Or" || len(d.CombinedResult) == 0 {
+		return nil, false
 	}
-	return nil, false
+	page := d.CombinedResult[len(d.CombinedResult)-1]
+	if page == nil || page.Algorithm != "And" || page.Box != d.Box || page.Box[2] <= 0 || page.Box[3] <= 0 {
+		return nil, false
+	}
+	offset := 0
+	switch page.Name {
+	case "__SecretShopTop":
+	case "__SecretShopBottomLayout":
+		offset = 2
+	default:
+		return nil, false
+	}
+	row, ok := shelfRow(page.Box, arg.Roi, offset)
+	if !ok {
+		return nil, false
+	}
+	return &maa.CustomRecognitionResult{Box: arg.Roi, Detail: fmt.Sprintf(`{"InputIdentity":"row-%d"}`, row)}, true
 }
 
 func shelfRow(first, button maa.Rect, offset int) (int, bool) {

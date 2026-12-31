@@ -920,10 +920,10 @@
     "__ExploreFilter": {
         "recognition": "TemplateMatch",
         "roi": [
-            690,
-            6,
-            84,
-            46
+            665,
+            0,
+            175,
+            65
         ],
         "template": "DimensionalExploration/Filter.png",
         "method": 5,
@@ -1374,7 +1374,7 @@
             "DimensionalExploration/HeroShadowRose0.png"
         ],
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroWukong": {
         "recognition": "TemplateMatch",
@@ -1386,7 +1386,7 @@
         ],
         "template": "DimensionalExploration/HeroWukong.png",
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroDestina": {
         "recognition": "TemplateMatch",
@@ -1401,7 +1401,7 @@
             "DimensionalExploration/HeroDestina0.png"
         ],
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroLisette": {
         "recognition": "TemplateMatch",
@@ -1413,7 +1413,7 @@
         ],
         "template": "DimensionalExploration/HeroLisette.png",
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroSaviorAdin": {
         "recognition": "TemplateMatch",
@@ -1425,7 +1425,7 @@
         ],
         "template": "DimensionalExploration/HeroSaviorAdin.png",
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroJenua": {
         "recognition": "TemplateMatch",
@@ -1437,7 +1437,7 @@
         ],
         "template": "DimensionalExploration/HeroJenua.png",
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroRhiannaLuciella": {
         "recognition": "TemplateMatch",
@@ -1449,7 +1449,7 @@
         ],
         "template": "DimensionalExploration/HeroRhiannaLuciella.png",
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroRas": {
         "recognition": "TemplateMatch",
@@ -1461,7 +1461,7 @@
         ],
         "template": "DimensionalExploration/HeroRas.png",
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreHeroArowell": {
         "recognition": "TemplateMatch",
@@ -1473,7 +1473,7 @@
         ],
         "template": "DimensionalExploration/HeroArowell.png",
         "method": 5,
-        "threshold": 0.88
+        "threshold": 0.85
     },
     "__ExploreClassKnight": {
         "recognition": "TemplateMatch",
@@ -2399,16 +2399,8 @@
         "all_of": [
             "__ExploreDeparture",
             "__ExploreEventHeroRankMark",
-            "__ExploreDepartureAction",
-            "__ExploreNotRank"
+            "__ExploreDepartureAction"
         ]
-    },
-    "__ExploreNotRank": {
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "__ExploreRankTitle"
-        }
     },
     "__ExploreHeroHelga": {
         "recognition": "TemplateMatch",
@@ -2420,7 +2412,7 @@
         ],
         "template": "DimensionalExploration/HeroHelga.png",
         "method": 5,
-        "threshold": 0.86
+        "threshold": 0.85
     },
     "__ExploreIce1": {
         "recognition": "TemplateMatch",
@@ -2444,7 +2436,7 @@
         ],
         "template": "DimensionalExploration/HeroMontmorancy.png",
         "method": 5,
-        "threshold": 0.86
+        "threshold": 0.85
     },
     "__ExploreHeroColi": {
         "recognition": "TemplateMatch",
@@ -2456,7 +2448,7 @@
         ],
         "template": "DimensionalExploration/HeroColi.png",
         "method": 5,
-        "threshold": 0.86
+        "threshold": 0.85
     },
     "__ExploreBattleRankCompleteKnight": {
         "recognition": "TemplateMatch",

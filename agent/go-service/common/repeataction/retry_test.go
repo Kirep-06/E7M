@@ -37,8 +37,12 @@ func TestRetryObservationCrossesDeadline(t *testing.T) {
 					return tc.last
 				}
 				start := time.Now()
-				got := repeat("test", 3, 3*time.Second, 500*time.Millisecond, func() bool { return false }, act, observe)
-				if got != tc.want || clicks != 1 || frames != 2 || time.Since(start) != 4*time.Second {
+				got := repeat("test", false, 3, 3*time.Second, func() bool { return false }, act, observe)
+				wantClicks, wantFrames, wantTime := 3, 13, 10*time.Second
+				if tc.want {
+					wantClicks, wantFrames, wantTime = 2, 2, 4500*time.Millisecond
+				}
+				if got != tc.want || clicks != wantClicks || frames != wantFrames || time.Since(start) != wantTime {
 					t.Fatalf("result=%v clicks=%d frames=%d elapsed=%s", got, clicks, frames, time.Since(start))
 				}
 			})
@@ -258,4 +262,28 @@ func TestFixedPointLandmarks(t *testing.T) {
 	if !record(4, 105) || !s.fresh(time.Second) {
 		t.Fatal("settled landmark did not recover")
 	}
+}
+
+func TestFreshObservationAfterNetworkWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		clicks, frames := 0, 0
+		ok := repeat("test", true, 3, 3*time.Second, func() bool { return false }, func() (*maa.ActionDetail, error) {
+			clicks++
+			return &maa.ActionDetail{Success: true}, nil
+		}, func() observation {
+			frames++
+			switch frames {
+			case 1:
+				return networkResumed
+			case 2:
+				time.Sleep(3 * time.Second)
+				return unsatisfied
+			default:
+				return satisfied
+			}
+		})
+		if !ok || clicks != 1 || frames != 3 {
+			t.Fatalf("result=%v clicks=%d frames=%d", ok, clicks, frames)
+		}
+	})
 }

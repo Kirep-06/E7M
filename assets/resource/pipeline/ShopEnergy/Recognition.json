@@ -170,43 +170,24 @@
     "__ShopEnergySmallDialog": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     763,
                     470,
                     114,
                     70
-                ],
-                "expected": [
-                    "^购买$"
-                ]
-            },
-            {
-                "recognition": "OCR",
-                "roi": [
+                ], "expected": ["^购买$"]},
+            {"recognition": "OCR", "roi": [
                     527,
                     114,
                     227,
                     85
-                ],
-                "expected": [
-                    "^购买商品$"
-                ]
-            },
-            {
-                "recognition": "OCR",
-                "roi": [
+                ], "expected": ["^购买商品$"]},
+            {"recognition": "OCR", "roi": [
                     614,
                     325,
                     244,
                     49
-                ],
-                "expected": [
-                    "^40\\s*点行动力$"
-                ]
-            },
-            "InBusinessInputClear"
+                ], "expected": ["^40\\s*点行动力$"]}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -215,64 +196,38 @@
     "__ShopEnergyLargeDialog": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     784,
                     554,
                     111,
                     64
-                ],
-                "expected": [
-                    "^购买$"
-                ]
-            },
-            {
-                "recognition": "OCR",
-                "roi": [
+                ], "expected": ["^购买$"]},
+            {"recognition": "OCR", "roi": [
                     528,
                     86,
                     216,
                     73
-                ],
-                "expected": [
-                    "^购买商品$"
-                ]
-            },
-            {
-                "recognition": "OCR",
-                "roi": [
+                ], "expected": ["^购买商品$"]},
+            {"recognition": "OCR", "roi": [
                     622,
                     290,
                     235,
                     42
-                ],
-                "expected": [
-                    "^40\\s*点行动力$"
-                ]
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "expected": ["^40\\s*点行动力$"]},
+            {"recognition": "ColorMatch", "roi": [
                     587,
                     563,
                     57,
                     50
-                ],
-                "method": 40,
-                "lower": [
+                ], "method": 40, "lower": [
                     0,
                     110,
                     123
-                ],
-                "upper": [
+                ], "upper": [
                     24,
                     255,
                     255
-                ],
-                "count": 100
-            },
-            "InBusinessInputClear"
+                ], "count": 100}
         ],
         "pre_delay": 0,
         "post_delay": 0,

@@ -20,6 +20,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreStalled",
@@ -39,6 +40,10 @@
             "__ExploreEventRank",
             "__ExploreSkipTicket",
             "__ExploreCloseLoot",
+            "__ExploreCloseRank",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreMap",
             "__ExploreAuto",
             "[JumpBack]__ExploreFighting",
             "[JumpBack]__ExploreObserveLoot"
@@ -69,6 +74,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreStalled",
@@ -89,6 +95,10 @@
             "__ExploreSkipTicket",
             "__ExploreCloseLoot",
             "[JumpBack]__ExploreFighting",
+            "__ExploreCloseRank",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreMap",
             "[JumpBack]__ExploreObserveLoot"
         ],
         "on_error": [
@@ -135,6 +145,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreConfirmStory",
@@ -155,6 +166,11 @@
             "[JumpBack]__ExploreReadEvent",
             "__ExploreChooseEvent",
             "__ExploreNarration",
+            "__ExploreCloseRank",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreMap",
             "__ExploreAuto",
             "[JumpBack]__ExploreFighting"
         ],
@@ -184,6 +200,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreStalled",
@@ -203,6 +220,11 @@
             "[JumpBack]__ExploreReadEvent",
             "__ExploreChooseEvent",
             "__ExploreNarration",
+            "__ExploreCloseRank",
+            "__ExploreCloseLoot",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreMap",
             "__ExploreAuto",
             "[JumpBack]__ExploreFighting"
         ]

@@ -4,8 +4,7 @@
         "all_of": [
             "__MailboxClaimText",
             "__MailboxClaimLit",
-            "InMailbox",
-            "InBusinessClearAfterNetworkAndDate"
+            "InMailbox"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -15,9 +14,7 @@
         "recognition": "And",
         "all_of": [
             "__MailboxConfirmButton",
-            "__MailboxQuestion",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+            "__MailboxQuestion"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -27,9 +24,7 @@
         "recognition": "And",
         "all_of": [
             "SceneDialogClickToClose",
-            "__MailboxReceipt",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+            "__MailboxReceipt"
         ],
         "pre_delay": 0,
         "post_delay": 0,

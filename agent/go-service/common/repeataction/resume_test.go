@@ -224,7 +224,7 @@ func TestResumeThirdAttempt(t *testing.T) {
 			t.Fatal("wrong source, deadline or stale frame")
 		}
 		sent := u.Sent[""]
-		ok := repeat("test", 3-sent, 3*time.Second, 500*time.Millisecond, stopping, func() (*maa.ActionDetail, error) {
+		ok := repeat("test", false, 3-sent, 3*time.Second, stopping, func() (*maa.ActionDetail, error) {
 			if !u.reserve(r, "", 3) {
 				t.Fatal("unexpected fourth attempt or failed third")
 			}

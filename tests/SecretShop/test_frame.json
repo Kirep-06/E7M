@@ -1,0 +1,56 @@
+{
+    "configs": {
+        "name": "秘密商店同帧货架定位与刷新入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "SecretShop.png",
+            "hits": [
+                {
+                    "node": "__SecretShopOfferPage",
+                    "box": [
+                        1072,
+                        95,
+                        30,
+                        30
+                    ]
+                },
+                "__SecretShopSlideSource",
+                "__SecretShopUpdateText"
+            ]
+        },
+        {
+            "image": "ShopBottom.png",
+            "hits": [
+                {
+                    "node": "__SecretShopOfferPage",
+                    "box": [
+                        1072,
+                        168,
+                        30,
+                        30
+                    ]
+                },
+                "__SecretShopBottomFirstCoin",
+                "__SecretShopUpdateText"
+            ]
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": [
+                "__SecretShopBottomFirstCoin"
+            ]
+        },
+        {
+            "image": "ShopRetry.png",
+            "hits": [
+                "__SecretShopBottomFirstCoin",
+                "__SecretShopUpdateText",
+                "SceneWaitNetworkExitSource"
+            ]
+        }
+    ]
+}

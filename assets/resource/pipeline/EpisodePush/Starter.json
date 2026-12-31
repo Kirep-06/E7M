@@ -4,15 +4,11 @@
         "recognition": "And",
         "all_of": [
             "EpisodeAutoLit",
-            {
-                "recognition": "Or",
-                "any_of": [
+            {"recognition": "Or", "any_of": [
                     "EpisodeBattleAuto",
                     "EpisodeStarterAutoIcon"
-                ]
-            },
-            "EpisodeCombatVisible",
-            "InBusinessClearAfterNetworkAndDate"
+                ]},
+            "EpisodeCombatVisible"
         ],
         "pre_delay": 0,
         "anchor": {
@@ -52,8 +48,7 @@
         "recognition": "And",
         "all_of": [
             "EpisodeBattleAuto",
-            "EpisodeCombatVisible",
-            "InBusinessClearAfterNetworkAndDate"
+            "EpisodeCombatVisible"
         ]
     },
     "EpisodeStarterCooldown": {

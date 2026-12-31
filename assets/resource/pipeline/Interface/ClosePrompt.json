@@ -1,4 +1,15 @@
 {
+    "SceneCloseBuffEffects": {
+        "desc": "仅在加成标题及底部关闭提示同时出现时交给公共关闭动作。",
+        "recognition": "And",
+        "all_of": ["__ScenePrivateBuffEffectsCloseSource"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "__ScenePrivateBuffEffectsClose",
+            "__ScenePrivateBuffEffectsGone"
+        ]
+    },
     "SceneClickToClose": {
         "desc": "只返回底部关闭位置，具体页面决定是否关闭",
         "recognition": "TemplateMatch",
@@ -48,20 +59,14 @@
     },
     "InDialogCloseReady": {
         "recognition": "And",
-        "all_of": [
-            "SceneDialogClickToClose",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["SceneDialogClickToClose"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "InTouchCloseReady": {
         "recognition": "And",
-        "all_of": [
-            "SceneTouchToClose",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["SceneTouchToClose"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -86,8 +91,7 @@
         "recognition": "And",
         "all_of": [
             "InFeatureUnlockNotice",
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+            "InDialogCloseReady"
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -150,12 +154,8 @@
     },
     "SceneCloseTouchFriendship": {
         "desc": "战后亲密度弹窗，补点前重验标题、MVP 背景和轻触提示。",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseTouchFriendshipSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseTouchFriendshipSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -194,12 +194,8 @@
         "threshold": 0.95
     },
     "SceneCloseStoryReward": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseStoryRewardSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseStoryRewardSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -234,8 +230,7 @@
         "all_of": [
             "InBattleFriendshipTitle",
             "InBattleMvpBackdrop",
-            "InTouchCloseReady",
-            "InSceneClearAfterBusiness"
+            "InTouchCloseReady"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -247,8 +242,7 @@
         "all_of": [
             "InStoryRewardTitle",
             "InStoryRewardReceipt",
-            "InDialogCloseReady",
-            "InSceneClearAfterBusiness"
+            "InDialogCloseReady"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -275,33 +269,20 @@
         "recognition": "And",
         "all_of": [
             "InKromcruz",
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     490,
                     582,
                     300,
                     49
-                ],
-                "expected": [
-                    "^我会守护你[，,]直到最后[。.]$"
-                ],
-                "only_rec": true
-            },
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "expected": ["^我会守护你[，,]直到最后[。.]$"], "only_rec": true}
         ],
         "box_index": 1
     },
     "SceneAdvanceKromcruz": {
         "desc": "主线战后首次展示。对白遮住确认按钮时按原对白复核底部箭头。",
         "max_hit": 1,
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__SceneAdvanceKromcruzSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__SceneAdvanceKromcruzSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -319,49 +300,25 @@
         "recognition": "And",
         "all_of": [
             "InKromcruz",
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     1040,
                     631,
                     185,
                     54
-                ],
-                "method": 6,
-                "lower": [
-                    185
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 180
-            },
-            {
-                "recognition": "OCR",
-                "roi": [
+                ], "method": 6, "lower": [185], "upper": [255], "count": 180},
+            {"recognition": "OCR", "roi": [
                     1089,
                     638,
                     92,
                     45
-                ],
-                "expected": [
-                    "^确认$"
-                ],
-                "only_rec": true
-            },
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "expected": ["^确认$"], "only_rec": true}
         ],
         "box_index": 2
     },
     "SceneConfirmKromcruz": {
         "max_hit": 1,
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__SceneConfirmKromcruzSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__SceneConfirmKromcruzSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -403,14 +360,7 @@
         "recognition": "And",
         "all_of": [
             "InDialogCloseReady",
-            "InSceneClearAfterBusiness",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ScenePrivateSpecificNotice"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "SceneGeneralNotice"}
         ],
         "box_index": 0
     },

@@ -2,6 +2,7 @@
     "DimensionalExplorationStart": {
         "pre_delay": 0,
         "anchor": {
+            "BattleAutoState": "BattleAutoEnabled",
             "__ExploreJournal": "DimensionalExplorationStart"
         },
         "post_delay": 0,
@@ -10,10 +11,22 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreResumeSupply",
             "__ExploreResumeMap",
+            "__ExploreResumeRoom",
+            "__ExploreChooseTheme",
+            "__ExploreContractCard",
+            "__ExploreJoin",
+            "__ExploreOpenSlot",
+            "__ExploreDefeat",
+            "__ExploreScore",
+            "__ExploreSkipStory",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreBeginBattle",
             "__ExploreStart",
             "__ExploreOpenBattle",
             "[JumpBack]SceneReturnFromBusiness"
@@ -44,6 +57,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
             "__ExploreDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ExploreSupplyLoot"
@@ -51,10 +65,7 @@
     },
     "__ExploreDate": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -129,5 +140,85 @@
     "__ExplorePending": {
         "recognition": "Custom",
         "custom_recognition": "ExploreTarget"
+    },
+    "__ExploreResumeRoom": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreRestRank",
+            "__ExploreLeaveRest",
+            "__ExploreCancelPurchase",
+            "__ExploreOpenOffer",
+            "__ExploreExitShop",
+            "__ExploreStalled",
+            "__ExploreDefeat",
+            "__ExploreScore",
+            "__ExploreCloseLevel",
+            "__ExploreBattleLoot",
+            "__ExploreBattleRank",
+            "__ExploreContinueBattle",
+            "__ExploreSkipStory",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreChooseEvent",
+            "__ExploreNarration",
+            "__ExplorePickDeparture",
+            "__ExploreFill",
+            "__ExploreConsume",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "__ExploreCloseLoot",
+            "__ExploreCloseRank",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreMap",
+            "__ExploreAuto",
+            "[JumpBack]__ExploreFighting",
+            "[JumpBack]__ExploreObserveLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
+        ]
+    },
+    "__ExploreDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ExploreReloginResume"
+        ]
+    },
+    "__ExploreReloginResume": {
+        "desc": "沿用原任务的探查记录，从大厅重新定位，不覆盖 __ExploreJournal。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "__ExploreDateRelogin",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreOpenBattle"
+        ]
     }
 }

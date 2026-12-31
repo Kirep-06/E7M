@@ -4,9 +4,7 @@
         "all_of": [
             "__ScenePrivateBackButton",
             "__ScenePrivateGuildTitle",
-            "__ScenePrivateGuildEntry",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+            "__ScenePrivateGuildEntry"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -18,21 +16,12 @@
         "all_of": [
             "__ScenePrivateBackButton",
             "InWorldBossTitle",
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     842,
                     645,
                     141,
                     42
-                ],
-                "expected": [
-                    "^管理辅助队伍$"
-                ],
-                "only_rec": true
-            },
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "expected": ["^管理辅助队伍$"], "only_rec": true}
         ],
         "pre_delay": 0,
         "post_delay": 0,

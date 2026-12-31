@@ -45,41 +45,20 @@
     },
     "OpenGameInGame": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "OpenGameInGameSource"
-        ],
-        "box_index": 1,
+        "all_of": ["OpenGameInGameSource"],
         "pre_delay": 0,
         "post_delay": 0
     },
     "OpenGameTitle": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "OpenGameTitleSource"
-        ],
-        "box_index": 1,
+        "all_of": ["OpenGameTitleSource"],
         "pre_delay": 0,
         "post_delay": 0
     },
     "OpenGameWaiting": {
         "desc": "已在前台，等待游戏加载，不重复拉起",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "OpenGameWaitingSource"
-        ],
-        "box_index": 1,
+        "all_of": ["OpenGameWaitingSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
@@ -87,9 +66,9 @@
         ]
     },
     "StartUpGame": {
-        "desc": "由所选渠道资源提供启动组件",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyRound",
+        "desc": "关闭后取一帧，再由所选渠道资源提供启动组件",
+        "recognition": "And",
+        "all_of": [{"recognition": "DirectHit"}],
         "next": [
             "StartUpGameWait"
         ]
@@ -104,8 +83,7 @@
     "StuckRepairAction": {
         "desc": "启动等待超时，关闭后只重新拉起一次",
         "max_hit": 1,
-        "recognition": "Custom",
-        "custom_recognition": "VerifyRound",
+        "recognition": "DirectHit",
         "action": {
             "type": "Custom",
             "param": {
@@ -127,14 +105,7 @@
     "OpenGameBlocked": {
         "desc": "已知遮挡不作为卡死依据，超时后停止，不关闭应用",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "OpenGameBlockedSource"
-        ],
-        "box_index": 1,
+        "all_of": ["OpenGameBlockedSource"],
         "action": "Custom",
         "custom_action": "FalseAction"
     },
@@ -156,12 +127,8 @@
     },
     "OpenGamePatchDownload": {
         "desc": "仅点击补丁下载框右侧的进行，之后等待标题或大厅。下载超时不强关游戏。",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "OpenGamePatchDownloadSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["OpenGamePatchDownloadSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -216,10 +183,7 @@
     },
     "OpenGameInGameSource": {
         "recognition": "And",
-        "all_of": [
-            "InHome",
-            "InSceneClear"
-        ],
+        "all_of": ["InHomeArrived"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -227,26 +191,17 @@
     "OpenGameReturningPageSource": {
         "desc": "仅独立启动任务从已确认的游戏内页面交给公共回厅，其他任务保留原恢复路径",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Or",
-                "any_of": [
+        "all_of": [{"recognition": "Or", "any_of": [
                     "InSecretShop",
                     "InArenaHub"
-                ]
-            },
-            "InBusinessInputClear"
-        ],
+                ]}],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "OpenGameTitleSource": {
         "recognition": "And",
-        "all_of": [
-            "EnterGame",
-            "InSceneClear"
-        ],
+        "all_of": ["EnterGame"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -276,8 +231,7 @@
         "recognition": "And",
         "all_of": [
             "InPatchDownload",
-            "OpenGamePatchProceed",
-            "InNetworkClear"
+            "OpenGamePatchProceed"
         ],
         "box_index": 1,
         "pre_delay": 200,
@@ -285,8 +239,7 @@
         "rate_limit": 0
     },
     "__ScenePrivateOpenGameFailed": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyRound",
+        "recognition": "DirectHit",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -347,14 +300,7 @@
     },
     "OpenGameNetwork": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "SceneWaitNetworkExitSource"
-        ],
-        "box_index": 1,
+        "all_of": ["SceneWaitNetworkExitSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

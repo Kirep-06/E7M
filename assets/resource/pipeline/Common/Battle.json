@@ -18,18 +18,12 @@
         "recognition": "And",
         "all_of": [
             "__BattleConfirmButton",
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     526,
                     158,
                     228,
                     75
-                ],
-                "template": "Common/MissingHero.png",
-                "threshold": 0.88
-            },
-            "InNetworkClear"
+                ], "template": "Common/MissingHero.png", "threshold": 0.88}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -39,18 +33,12 @@
         "recognition": "And",
         "all_of": [
             "__BattleConfirmButton",
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     466,
                     110,
                     342,
                     92
-                ],
-                "template": "Common/UnequippedHero.png",
-                "threshold": 0.88
-            },
-            "InNetworkClear"
+                ], "template": "Common/UnequippedHero.png", "threshold": 0.88}
         ],
         "pre_delay": 0,
         "post_delay": 0,

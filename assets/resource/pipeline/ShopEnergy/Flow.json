@@ -13,6 +13,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyOpen",
@@ -24,10 +25,7 @@
     "__ShopEnergyDate": {
         "desc": "日切后从大厅重进商店，按当前货架和余额继续。",
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -42,12 +40,8 @@
         ]
     },
     "__ShopEnergyOpen": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyOpenSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyOpenSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -76,6 +70,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyToGeneral",
@@ -83,12 +78,8 @@
         ]
     },
     "__ShopEnergyToGeneral": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyToGeneralSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyToGeneralSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -117,6 +108,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyFree",
@@ -124,12 +116,8 @@
         ]
     },
     "__ShopEnergyFree": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyFreeSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyFreeSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -145,6 +133,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyCloseReward",
@@ -154,34 +143,14 @@
     "__ShopEnergyFreeUnavailable": {
         "desc": "免费领取后按现货架重定位同名商品。明确冷却仅结束免费步骤，转友情前优先处理迟到奖励。",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ShopEnergyFreeSoldSource",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ShopEnergyFreeSource"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ShopEnergyReward"
-                }
-            }
-        ],
-        "box_index": 1,
+        "all_of": ["__ShopEnergyFreeSoldSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyCloseReward",
@@ -189,12 +158,8 @@
         ]
     },
     "__ShopEnergyCloseReward": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyCloseRewardSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyCloseRewardSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -210,6 +175,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyFriendshipCard",
@@ -234,6 +200,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyToExchange",
@@ -244,12 +211,8 @@
         }
     },
     "__ShopEnergyFriendship": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyFriendshipSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyFriendshipSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -279,18 +242,15 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyBuyFriendship"
         ]
     },
     "__ShopEnergyBuyFriendship": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyBuyFriendshipSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyBuyFriendshipSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -309,6 +269,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyFriendshipReward",
@@ -326,6 +287,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyToExchange",
@@ -333,12 +295,8 @@
         ]
     },
     "__ShopEnergyToExchange": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyToExchangeSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyToExchangeSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -367,6 +325,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyConquestCard",
@@ -402,12 +361,8 @@
         }
     },
     "__ShopEnergyOpenThree": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyOpenThreeSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyOpenThreeSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -435,6 +390,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyMax",
@@ -442,12 +398,8 @@
         ]
     },
     "__ShopEnergyOpenTwo": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyOpenTwoSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyOpenTwoSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -475,6 +427,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyPlus",
@@ -482,12 +435,8 @@
         ]
     },
     "__ShopEnergyOpenOne": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyOpenOneSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyOpenOneSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -515,6 +464,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyBuyOne",
@@ -522,12 +472,22 @@
         ]
     },
     "__ShopEnergyMax": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyMaxSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "OCR", "roi": [
+                    846,
+                    437,
+                    117,
+                    75
+                ], "expected": ["^最多$"]},
+            "__ShopEnergySingle",
+            {"recognition": "OCR", "roi": [
+                    562,
+                    393,
+                    155,
+                    61
+                ], "expected": ["^1/[23]$"]}
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -554,18 +514,29 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyBuyMax"
         ]
     },
     "__ShopEnergyPlus": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyPlusSource",
-            "position_risk": "selection"
-        },
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "OCR", "roi": [
+                    805,
+                    441,
+                    56,
+                    64
+                ], "expected": ["^\\+1$"]},
+            "__ShopEnergySingle",
+            {"recognition": "OCR", "roi": [
+                    562,
+                    393,
+                    155,
+                    61
+                ], "expected": ["^1/[23]$"]}
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -592,18 +563,15 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyUnconfirmedDateRelogin",
             "__ShopEnergyUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyBuyTwo"
         ]
     },
     "__ShopEnergyBuySingle": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyBuySingleSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyBuySingleSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -619,6 +587,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyConquestReward",
@@ -626,12 +595,8 @@
         ]
     },
     "__ShopEnergyBuyOne": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyBuyOneSource",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyBuyOneSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -647,6 +612,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyConquestReward",
@@ -654,12 +620,8 @@
         ]
     },
     "__ShopEnergyBuyTwo": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyBuyTwoBound",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyBuyTwoBound"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -675,6 +637,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyConquestReward",
@@ -683,12 +646,8 @@
     },
     "__ShopEnergyBuyMax": {
         "desc": "点最多后数量必须选满，2/3 只允许在余额够买两份的加一分支确认",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ShopEnergyBuyMaxBound",
-            "position_risk": "irreversible"
-        },
+        "recognition": "And",
+        "all_of": ["__ShopEnergyBuyMaxBound"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -704,6 +663,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyConquestReward",
@@ -730,20 +690,14 @@
     "__ShopEnergyFreeSold": {
         "desc": "核对商品名下方同一卡片的再次购买倒计时",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ShopEnergyFreeSoldSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ShopEnergyFreeSoldSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyFriendshipCard",
@@ -753,40 +707,20 @@
     "__ShopEnergyFriendshipCard": {
         "recognition": "And",
         "all_of": [
-            {
-                "sub_name": "title",
-                "recognition": "OCR",
-                "roi": [
+            {"sub_name": "title", "recognition": "OCR", "roi": [
                     305,
                     149,
                     975,
                     292
-                ],
-                "expected": [
-                    "^40\\s*点行动力$"
-                ]
-            },
-            {
-                "sub_name": "card",
-                "recognition": "Custom",
-                "custom_recognition": "ShopGrid",
-                "roi": "title"
-            },
-            {
-                "recognition": "OCR",
-                "roi": "card",
-                "roi_offset": [
+                ], "expected": ["^40\\s*点行动力$"]},
+            {"sub_name": "card", "recognition": "Custom", "custom_recognition": "ShopGrid", "roi": "title"},
+            {"recognition": "OCR", "roi": "card", "roi_offset": [
                     52,
                     178,
                     -73,
                     -183
-                ],
-                "expected": [
-                    "^100$"
-                ]
-            },
-            "__ShopEnergyGeneral",
-            "InBusinessInputClear"
+                ], "expected": ["^100$"]},
+            "__ShopEnergyGeneral"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -795,6 +729,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyFriendshipShort",
@@ -804,20 +739,14 @@
     "__ShopEnergyFriendshipSold": {
         "desc": "核对商品名下方同一卡片的再次购买倒计时",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ShopEnergyFriendshipSoldSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ShopEnergyFriendshipSoldSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyToExchange",
@@ -827,40 +756,20 @@
     "__ShopEnergyConquestCard": {
         "recognition": "And",
         "all_of": [
-            {
-                "sub_name": "title",
-                "recognition": "OCR",
-                "roi": [
+            {"sub_name": "title", "recognition": "OCR", "roi": [
                     305,
                     149,
                     975,
                     292
-                ],
-                "expected": [
-                    "^40\\s*点行动力$"
-                ]
-            },
-            {
-                "sub_name": "card",
-                "recognition": "Custom",
-                "custom_recognition": "ShopGrid",
-                "roi": "title"
-            },
-            {
-                "recognition": "OCR",
-                "roi": "card",
-                "roi_offset": [
+                ], "expected": ["^40\\s*点行动力$"]},
+            {"sub_name": "card", "recognition": "Custom", "custom_recognition": "ShopGrid", "roi": "title"},
+            {"recognition": "OCR", "roi": "card", "roi_offset": [
                     52,
                     178,
                     -73,
                     -183
-                ],
-                "expected": [
-                    "^30$"
-                ]
-            },
-            "__ShopEnergyExchange",
-            "InBusinessInputClear"
+                ], "expected": ["^30$"]},
+            "__ShopEnergyExchange"
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -869,6 +778,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ShopEnergyDateRelogin",
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyConquestShort",
@@ -880,14 +790,7 @@
     "__ShopEnergyConquestSold": {
         "desc": "核对商品名下方同一卡片的再次购买倒计时",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ShopEnergyConquestSoldSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ShopEnergyConquestSoldSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -902,16 +805,7 @@
     "__ShopEnergyMissingEntrance": {
         "desc": "已确认在大厅但商店入口不可见，结束本任务",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "InHome",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
-        ],
-        "box_index": 1,
+        "all_of": ["InHome"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -919,10 +813,7 @@
     "__ShopEnergyUnconfirmedDate": {
         "desc": "领取、开窗或调量期间日切，回厅后重读货架和商品数量。",
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -932,6 +823,36 @@
             ]
         },
         "post_delay": 0,
+        "next": [
+            "ShopEnergy"
+        ]
+    },
+    "__ShopEnergyDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "ShopEnergy"
+        ]
+    },
+    "__ShopEnergyUnconfirmedDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
         "next": [
             "ShopEnergy"
         ]

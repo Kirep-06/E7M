@@ -144,11 +144,15 @@ func observeLoot(ctx *maa.Context, task *maa.Tasker, cfg settings, s journal, ca
 		if f == nil {
 			return false
 		}
-		if !f.has("InBusinessInputClear") {
+		if !f.inputClear() {
 			// One interrupted final sample. Return to public recovery without
 			// renewing the window or authorizing any more taps.
 			network := f.has("InNetworkDiamond") || f.has("InNetworkPrompt")
 			return !f.invalid && !task.Stopping() && c.interruptFinal(network) && save(ctx, s)
+		}
+		if f.recognize("EnterGame") != nil {
+			// Return to the original candidate list without renewing the reward deadline.
+			return !task.Stopping()
 		}
 		only = f.lateLootResult(cfg, s)
 		if !only {

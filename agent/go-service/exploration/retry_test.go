@@ -154,6 +154,9 @@ func TestSupplyAndMapRetryEvidence(t *testing.T) {
 			[]node{{kind, box{898, shopY, 89, 89}}, {"Elite", box{898, 257, 89, 89}}}, nil)
 	}
 	r = request{Serial: 2, Step: "Map", Target: route(124, 149, "Shop")}
+	if s.identity("ResumeMap", route(130, 149, "Shop")) != "2" || !s.accepts("ResumeMap", r.retryTarget(route(130, 149, "Shop"))) || s.accepts("ResumeMap", r.retryTarget(route(130, 149, "Event"))) {
+		t.Fatal("map reentry must retain the same request and target")
+	}
 	if !s.accepts("Map", r.retryTarget(route(130, 149, "Shop"))) {
 		t.Fatal("floating arrow rejected a stable map")
 	}

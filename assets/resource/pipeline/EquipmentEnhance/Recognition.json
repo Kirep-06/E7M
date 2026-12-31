@@ -289,24 +289,12 @@
         "all_of": [
             "__EquipSale",
             "__EquipConfirm",
-            "InBusinessInputClear",
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     593,
                     151,
                     96,
                     49
-                ],
-                "method": 6,
-                "lower": [
-                    185
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 150
-            }
+                ], "method": 6, "lower": [185], "upper": [255], "count": 150}
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -319,24 +307,12 @@
             "__EquipBag",
             "__EquipEnter",
             "__EquipFree",
-            "InBusinessInputClear",
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     1115,
                     659,
                     87,
                     34
-                ],
-                "method": 6,
-                "lower": [
-                    185
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 60
-            }
+                ], "method": 6, "lower": [185], "upper": [255], "count": 60}
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -346,26 +322,14 @@
     "__EquipPage": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     67,
                     18,
                     103,
                     30
-                ],
-                "method": 6,
-                "lower": [
-                    190
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 150
-            },
+                ], "method": 6, "lower": [190], "upper": [255], "count": 150},
             "__EquipTitle",
-            "__EquipAuto",
-            "InBusinessInputClear"
+            "__EquipAuto"
         ],
         "box_index": 2,
         "pre_delay": 0,

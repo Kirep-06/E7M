@@ -3,19 +3,12 @@
         "recognition": "And",
         "all_of": [
             "__ScenePrivateBackButton",
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     59,
                     7,
                     95,
                     52
-                ],
-                "expected": [
-                    "^圣域$"
-                ]
-            },
-            "InSceneClear"
+                ], "expected": ["^圣域$"]}
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -26,19 +19,12 @@
         "all_of": [
             "__ScenePrivateBackButton",
             "__ScenePrivateForestTitle",
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     956,
                     617,
                     269,
                     66
-                ],
-                "expected": [
-                    "^成长祭坛$"
-                ]
-            },
-            "InSceneClear"
+                ], "expected": ["^成长祭坛$"]}
         ],
         "pre_delay": 0,
         "post_delay": 0,

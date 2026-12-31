@@ -1,6 +1,32 @@
 {
     "imageRoot": ".",
     "steps": {
+        "reopen": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                36,
+                141,
+                42,
+                43
+            ],
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ScenePrivateOpenSanctuary"
+            ]
+        },
+        "reloginTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
+        "recoveredHome": {
+            "image": "Scene/Home.png"
+        },
         "shopExit": {
             "image": "Scene/SecretShop.png",
             "click": [
@@ -159,6 +185,43 @@
         }
     },
     "cases": [
+        {
+            "name": "forest-relogin",
+            "entry": "ForestStart",
+            "steps": [
+                "claim",
+                "penguin",
+                "reloginTitle",
+                "reopen",
+                "forest",
+                "care",
+                "mola",
+                "finish",
+                "sanctuary",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ForestDateResumeRelogin",
+                "__ForestCareDisabled",
+                "__ForestMolaResting"
+            ]
+        },
+        {
+            "name": "forest-pending-relogin",
+            "entry": "ForestStart",
+            "steps": [
+                "claim",
+                "network",
+                "reloginTitle",
+                "recoveredHome"
+            ],
+            "expectedNodes": [
+                "__ForestUnconfirmedDateRelogin",
+                "__ForestAwaitPenguin"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
         {
             "name": "forest-lobby-delayed-care",
             "entry": "ForestStart",

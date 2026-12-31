@@ -1,11 +1,7 @@
 {
     "__ScenePrivateOpenSanctuary": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateOpenSanctuarySource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateOpenSanctuarySource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -39,6 +35,7 @@
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToSanctuary",
+            "__ScenePrivateDateToSanctuaryRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
@@ -52,10 +49,7 @@
     },
     "__ScenePrivateDateToSanctuary": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -72,20 +66,8 @@
     },
     "__ScenePrivateSanctuaryViaHome": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ScenePrivateSanctuaryViaHomeSource"
-                }
-            }
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateSanctuaryViaHomeSource"],
+        "inverse": true,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -94,12 +76,8 @@
         ]
     },
     "__ScenePrivateOpenForest": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "__ScenePrivateOpenForestSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["__ScenePrivateOpenForestSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
@@ -133,6 +111,7 @@
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToForest",
+            "__ScenePrivateDateToForestRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
@@ -146,10 +125,7 @@
     },
     "__ScenePrivateDateToForest": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["InDateChange"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -166,20 +142,8 @@
     },
     "__ScenePrivateForestViaSanctuary": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "__ScenePrivateForestViaSanctuarySource"
-                }
-            }
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateForestViaSanctuarySource"],
+        "inverse": true,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -190,21 +154,13 @@
     "__ScenePrivateOpenSanctuarySource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     19,
                     133,
                     77,
                     54
-                ],
-                "template": "SceneManager/SanctuaryIconMask.png",
-                "green_mask": true,
-                "threshold": 0.8
-            },
-            "InHome",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "template": "SceneManager/SanctuaryIconMask.png", "green_mask": true, "threshold": 0.8},
+            "InHome"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -222,20 +178,13 @@
     "__ScenePrivateOpenForestSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
+            {"recognition": "OCR", "roi": [
                     1119,
                     148,
                     143,
                     54
-                ],
-                "expected": [
-                    "^精灵之森$"
-                ]
-            },
-            "InSanctuary",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "expected": ["^精灵之森$"]},
+            "InSanctuary"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -250,5 +199,33 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ScenePrivateDateToSanctuaryRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSanctuary"
+        ]
+    },
+    "__ScenePrivateDateToForestRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterForest"
+        ]
     }
 }

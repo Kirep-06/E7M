@@ -23,8 +23,7 @@
     "__MailboxExampleDate": {
         "recognition": "And",
         "all_of": [
-            "InDateChange",
-            "InNetworkClear"
+            "InDateChange"
         ],
         "pre_delay": 0,
         "post_delay": 0,

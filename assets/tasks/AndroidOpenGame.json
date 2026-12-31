@@ -19,11 +19,10 @@
                         {
                             "recognition": "Or",
                             "any_of": [
-                                "InHome",
+                                "InHomeArrived",
                                 "OpenGameReturningPageSource"
                             ]
-                        },
-                        "InSceneClear"
+                        }
                     ]
                 }
             }

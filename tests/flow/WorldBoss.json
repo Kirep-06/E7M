@@ -1,6 +1,15 @@
 {
     "imageRoot": ".",
     "steps": {
+        "reloginTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
         "arenaTeamExit": {
             "image": "Arena/PvpTeamBack.png",
             "click": [
@@ -163,6 +172,14 @@
         "readyRestored": {
             "image": "WorldBoss/FirstReady.png",
             "hold": 2
+        },
+        "staleTwoAfterSettle": {
+            "image": "WorldBoss/TwoLeft.png",
+            "hold": 6
+        },
+        "staleOneAfterSettle": {
+            "image": "WorldBoss/OneLeft.png",
+            "hold": 6
         },
         "arriveOne": {
             "image": "WorldBoss/OneLeft.png",
@@ -483,9 +500,88 @@
                 44
             ],
             "minDelay": 3
+        },
+        "entryDaily": {
+            "image": "Scene/GuildDailySign.png",
+            "click": [
+                592,
+                511,
+                96,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateGuildEntryClose"
+            ]
         }
     },
     "cases": [
+        {
+            "name": "boss-preparation-relogin",
+            "entry": "WorldBossStart",
+            "steps": [
+                "two",
+                "firstAssist",
+                "reloginTitle",
+                "menu",
+                "guild",
+                "boss",
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "firstBattle",
+                "firstReward",
+                "firstLoot",
+                "firstResult",
+                "one",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "empty",
+                "done"
+            ],
+            "expectedNodes": [
+                "__WorldBossPrepareRelogin",
+                "__WorldBossReselectReloginResume",
+                "__WorldBossFirstReceipt",
+                "__WorldBossLastReceipt",
+                "__WorldBossDone"
+            ]
+        },
+        {
+            "name": "boss-relogin",
+            "entry": "WorldBossStart",
+            "steps": [
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "reloginTitle",
+                "menu",
+                "guild",
+                "boss",
+                "one",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "empty",
+                "done"
+            ],
+            "expectedNodes": [
+                "__WorldBossRoundRelogin",
+                "__WorldBossFirstReceipt",
+                "__WorldBossLastReceipt",
+                "__WorldBossDone"
+            ]
+        },
         {
             "name": "boss-arena-team-two-rounds",
             "entry": "WorldBossStart",
@@ -592,6 +688,23 @@
             ]
         },
         {
+            "name": "boss-entry-receipts-independent",
+            "entry": "WorldBossStart",
+            "steps": [
+                "menu",
+                "guild",
+                "support",
+                "retrySupport",
+                "retrySupport",
+                "sign",
+                "retrySign",
+                "retrySign",
+                "boss",
+                "noAttempts",
+                "done"
+            ]
+        },
+        {
             "name": "boss-receipts-independent",
             "entry": "WorldBossStart",
             "steps": [
@@ -625,6 +738,21 @@
                 "noAttempts",
                 "done"
             ]
+        },
+        {
+            "name": "boss-entry-sign-exhausted",
+            "entry": "WorldBossStart",
+            "steps": [
+                "menu",
+                "guild",
+                "signStuck",
+                "retrySign",
+                "retrySign",
+                "signStillVisible"
+            ],
+            "result": "failure",
+            "failureNode": "SceneCloseGuildSignInReceipt",
+            "failedAction": "SceneCloseGuildSignInReceipt"
         },
         {
             "name": "boss-sign-exhausted",
@@ -1116,6 +1244,38 @@
             ]
         },
         {
+            "name": "boss-delayed-count-receipts",
+            "entry": "WorldBossStart",
+            "steps": [
+                "boss",
+                "two",
+                "firstAssist",
+                "firstFormation",
+                "firstReady",
+                "firstBattle",
+                "firstReward",
+                "firstLoot",
+                "firstResult",
+                "staleTwoAfterSettle",
+                "one",
+                "lastAssist",
+                "lastFormation",
+                "lastReady",
+                "lastBattle",
+                "lastReward",
+                "lastLoot",
+                "lastResult",
+                "staleOneAfterSettle",
+                "empty",
+                "done"
+            ],
+            "expectedNodes": [
+                "__WorldBossFirstReceipt",
+                "__WorldBossLastReceipt",
+                "__WorldBossDone"
+            ]
+        },
+        {
             "name": "boss-two-rounds-retry",
             "entry": "WorldBossStart",
             "steps": [
@@ -1143,6 +1303,21 @@
                 "lastResult",
                 "empty",
                 "done"
+            ]
+        },
+        {
+            "name": "boss-entry-daily",
+            "entry": "WorldBossStart",
+            "steps": [
+                "menu",
+                "guild",
+                "entryDaily",
+                "boss",
+                "noAttempts",
+                "done"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateGuildEntryClose"
             ]
         }
     ]

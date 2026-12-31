@@ -63,7 +63,7 @@ const commonPopup = "[JumpBack]SceneHandleCommonPopup";
 
 export function expandModule(
     files,
-    {entry, entries, date, network = defaultNetwork, interrupt, popup = false, popupWait = "InCommonPopup", skip = [], stages = {}, jumpBack = []},
+    {entry, entries, date, requireRelogin = false, network = defaultNetwork, interrupt, popup = false, popupWait = "InCommonPopup", skip = [], stages = {}, jumpBack = []},
 ) {
     const nodes = new Map();
     const parsed = files.map((file) => {
@@ -128,6 +128,7 @@ export function expandModule(
         ...file,
         ...expandFile(file.source, root, {
             nodes,
+            requireRelogin,
             dates,
             selected,
             skip,
@@ -145,7 +146,7 @@ export function expandModule(
 function expandFile(
     source,
     root,
-    {nodes, dates, selected, skip, date, networks, network: networkNode, interrupt, popup, popupWait, jumpBack},
+    {nodes, requireRelogin, dates, selected, skip, date, networks, network: networkNode, interrupt, popup, popupWait, jumpBack},
 ) {
     const network = "[JumpBack]" + networkNode;
     const changes = [];
@@ -158,7 +159,7 @@ function expandFile(
         ],
     } of root.children) {
         const name = key.value;
-        if (skip.includes(name) || dates.has(name)) continue;
+        if (skip.includes(name) || dates.has(name) || /Relogin(?:Resume)?$/.test(name)) continue;
         const next = node.children.find((p) => p.children[0].value === "next")?.children[1];
         if (!next || (next.type === "array" && !next.children.length)) continue;
         if (next.type !== "array" || next.children.some((n) => n.type !== "string")) {
@@ -178,13 +179,27 @@ function expandFile(
             }
         }
         const target = rule?.date ?? date;
+        const relogin = rule?.relogin ?? target + "Relogin";
         const candidates = data.next;
+        const dedicatedTitle = candidates.includes("__EpisodeTitle") || candidates.includes("__EpisodeDefeatTitle");
+        if ((requireRelogin || rule?.relogin) && !dedicatedTitle && !nodes.has(relogin)) {
+            throw new Error(`${name} 缺少重登出口 ${relogin}`);
+        }
         const front = [
             login,
             ...(interrupt ? [interrupt] : []),
             network,
+            ...(!dedicatedTitle && nodes.has(relogin) ? [relogin] : []),
         ];
-        const modal = (rule?.popup ?? popup) ? [commonPopup] : [];
+        const enabled = rule?.popup ?? popup;
+        const modal = enabled ? [commonPopup] : [];
+        // 保留业务已有的特殊优先级，仅在缺少时补入公共处理。
+        if (Array.isArray(enabled)) {
+            for (const name of enabled) {
+                const item = "[JumpBack]" + name;
+                if (!candidates.includes(item)) modal.push(item);
+            }
+        }
         const controlled = new Set([
             ...front,
             target,
@@ -201,6 +216,7 @@ function expandFile(
                 (networks.has(bare) ||
                     dates.has(bare) ||
                     bare === login ||
+                    bare.endsWith("Relogin") ||
                     bare === interrupt ||
                     bare === "__ArenaInterrupted" ||
                     bare === "SceneHandleCommonPopup") &&
@@ -321,7 +337,7 @@ function main(args) {
                 const file = new URL(`resource/pipeline/${name}/${path}`, assets);
                 return {name: `${name}/${path}`, file, source: readFileSync(file, "utf8")};
             });
-            return expandModule(files, rule);
+            return expandModule(files, {...rule, requireRelogin: name !== "EquipmentEnhance"});
         },
     );
     for (const {name, file, count, source, changed} of plans) {

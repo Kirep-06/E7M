@@ -8,6 +8,7 @@
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "[JumpBack]SceneRecoverDateChange",
+            "__ScenePrivateDateToForgeRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateCloseEventPopup",
             "[JumpBack]__ScenePrivateSignInConfirm",
@@ -21,12 +22,14 @@
         ]
     },
     "ForgeCloseLevel": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "ForgeCloseLevelSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["ForgeCloseLevelSource"],
+        "pre_wait_freezes": {"time": 300, "target": [
+                280,
+                202,
+                725,
+                340
+            ], "rate_limit": 300},
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -51,8 +54,7 @@
         "recognition": "And",
         "all_of": [
             "InForgeLevel",
-            "InTouchCloseReady",
-            "InSceneClearAfterBusiness"
+            "InTouchCloseReady"
         ],
         "box_index": 1,
         "pre_wait_freezes": {

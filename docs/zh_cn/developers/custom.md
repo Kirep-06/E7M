@@ -126,20 +126,16 @@ Action 节点用于执行自定义动作。常见写法如下：
     - `custom_action?: string`：已注册的自定义动作名（如 `AutoAltClickAction`），与 `action` 二选一。
     - `custom_action_param?: object`：透传给内层自定义动作的参数。
     - `action_param?: object` 传给内置动作的参数，如滑动终点和时长。
-    - `input_after?: string[]` 列出能证明业务已经推进的节点。空数组保留根任务内各笔操作的记录。仅再次看到列表、弹窗消失或节点重入都不能恢复额度。
-    - `input_peer?: string` 让同一操作的两个入口共享计数。`input_resume?: string` 标记重新寻关或列表恢复，重新观察时仍保留已发次数。
-    - `input_identity?: boolean` 按本次识别给出的业务标识区分操作，启用时缺少标识就不输入。
-    - `total_ms?: int` 限制本笔操作的输入时限。次元战斗转场暂失认时，30 秒后停止补点，后继只用原 90 秒中剩余的时间。
-    - `retry_node?: string` 指定补点前重新识别的只读节点全名。省略时只执行首击并等待结果。原生动作与嵌套自定义动作共用同一额度。每次只执行一次业务操作，嵌套动作读取本次复核的识别编号与新框，禁止递归调用 Repeat。等待节点和补点来源分别核对，付款、刷新、购旗等消费操作即使原交易已经发生或未收到回执，只要原窗同一按钮持续可用，商品、币种、价格、数量和意图一致，网络正常、无遮挡且多次稳定复核无进展，仍允许按最新框补点。含首击跨重入最多三次，不能固定连点。出现结果页或正常转场就按新画面处理。
-    - `repeat_count?: int`：最大尝试次数，省略或 `<= 0` 时默认 `3`。同一操作含首击不得超过三击。
-    - `interval_ms?: int`：每次动作后的等待窗口（毫秒）；普通和目标选择点击首查 `200ms`，消费及不可逆点击首查 `250ms`，仅适用于内置 `Click`。网络处理按钮、重入、补点、其他动作和后续轮询仍为 `500ms`，条件满足则提前成功；省略或 `0` 时默认 `3000`；负值非法。
-    - `fast_first_poll?: bool` 仅用于 `RepeatUntilFoundAction`，默认开启，设为 `false` 时首查也等待 `500ms`。
-- `RepeatUntilFoundAction` 额外参数：
-    - `wait_nodes: string[]`：等待出现的 Pipeline 节点名列表，必填。
-- `RepeatUntilNotFoundAction` 额外参数：
-    - `wait_node: string`：等待消失的 Pipeline 节点名，必填；一次只支持一个节点。
+    - `repeat_count` 包含首击，未设置或小于等于零时默认执行至多 3 次。每次进入动作重新计数。
+    - `interval_ms` 为每次动作的等待窗口，默认为 3000 毫秒。每 500 毫秒轮询一次，剩余时间不足时只等到窗口末尾。
+- `RepeatUntilFoundAction` 接收 `wait_nodes`，其中任一节点明确命中即可结束。
+- `RepeatUntilNotFoundAction` 接收 `wait_node`，未命中、识别出错或结果为空时都按目标消失处理。
 
-补点须遵守[补点条件与上限](coding-standards.md#补点条件与上限)。轮询决定何时结束观察。补点前还须重新识别原操作目标，确认可点且无遮挡，按最新识别区域执行。不得沿用首击框。动作调用报错或详情显示失败时记录警告，仍用新帧复核页面。截图提交或执行失败时跳过本轮，不读取旧缓存。识别报错或无详情不能证明目标消失。Found 任一明确命中仍成功，但只有同帧所有目标明确未命中才可进一步复核补点条件。NotFound 以正常未命中为成功，明确命中才可进一步复核补点条件。每击独立计时，仅当窗口末次观察明确支持补点时才允许下一击。末次失败或未知时返回失败，不沿用窗口早期结果。检测到任务停止或耗尽仍未满足条件时返回失败。
+本实验分支沿用 [MaaEnd 的轮询方式](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/agent/go-service/common/repeataction/action.go)。默认补点沿用首次识别框。支持网络恢复的节点遇到网络遮挡时先等待恢复，再观察原结果。`total_ms` 限制发出输入的时间，恢复时仍可核对已到达的结果。画面变化或网络延迟可能导致旧框误点。
+
+竞技场 NPC、体力商店免费领取和次元探险按各自识别结果更新补点框。签到区分页面主体。网络控件、签到、竞技场部分操作和公共回厅按业务记录共享重入次数。其他操作按本次动作计数。
+
+秘密商店打开商品窗和刷新窗时等待对应弹窗或异常画面。付款及确认刷新先等画面稳定，使用 RepeatUntilNotFoundAction 等待确认框消失，含首击最多三次，随后由 `next` 判断结果。
 
 示例文件：[`RepeatUntilFoundAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/RepeatUntilFoundAction.json)
 
@@ -306,14 +302,6 @@ Recognition 节点用于执行自定义识别。常见写法如下：
 - `custom_recognition`：注册名。
 - `custom_recognition_param`：任意 JSON 值，由框架序列化后传给实现侧。
 - 返回 `true` 表示命中；返回 `false` 表示未命中。
-
-### NotMatched
-
-使用前按[否定条件的选择](./coding-standards.md#否定条件的选择)核对原生能力和 MaaEnd 流程。框架的 `And`、`Or` 子识别不继承节点级 `inverse`。`NotMatched` 用于必须在同一帧中排除某个条件的组合识别。
-
-例如，[签到确认](../../../assets/resource/pipeline/SceneManager/SceneLogin.json)使用 `RepeatUntilNotFoundAction` 轮询签到按钮、签到页面和 `InNetworkClear`。首击后若出现网络提示，后台的签到按钮可能仍能识别。此时外层 `next` 尚未接管。组件优先等待网络恢复，再用新帧检查签到结果。只有原窗仍在且满足补点条件时，才可使用剩余额度。网络控件自身不递归进入网络等待。
-
-`custom_recognition_param.node` 指定要排除的正向节点，禁止直接或间接引用自身。仅在同帧识别调用成功且未命中时成立。用作附加条件，点击位置取自其他正向子识别。
 
 ### ExpressionRecognition
 

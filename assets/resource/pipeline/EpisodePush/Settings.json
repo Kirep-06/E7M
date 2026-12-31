@@ -56,101 +56,44 @@
         "recognition": "And",
         "all_of": [
             "EpisodeSpeedSingleIcon",
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     1050,
                     17,
                     36,
                     34
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 130
-            },
-            "EpisodeCombatVisible",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "method": 6, "lower": [210], "upper": [255], "count": 130},
+            "EpisodeCombatVisible"
         ]
     },
     "EpisodeSpeedDouble": {
         "desc": "双箭头两个上端、第二个箭头右端和数字 2 的底边同时亮起",
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     1054,
                     20,
                     5,
                     3
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 12
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "method": 6, "lower": [210], "upper": [255], "count": 12},
+            {"recognition": "ColorMatch", "roi": [
                     1066,
                     20,
                     4,
                     3
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 10
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "method": 6, "lower": [210], "upper": [255], "count": 10},
+            {"recognition": "ColorMatch", "roi": [
                     1074,
                     28,
                     4,
                     3
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 10
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "method": 6, "lower": [210], "upper": [255], "count": 10},
+            {"recognition": "ColorMatch", "roi": [
                     1073,
                     47,
                     8,
                     2
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 13
-            },
-            "EpisodeCombatVisible",
-            "InBusinessClearAfterNetworkAndDate"
+                ], "method": 6, "lower": [210], "upper": [255], "count": 13},
+            "EpisodeCombatVisible"
         ]
     },
     "EpisodeAutoLit": {
@@ -175,8 +118,7 @@
         "all_of": [
             "EpisodeBattleAuto",
             "EpisodeAutoLit",
-            "EpisodeCombatVisible",
-            "InBusinessClearAfterNetworkAndDate"
+            "EpisodeCombatVisible"
         ]
     },
     "__EpisodeRetrySpeed": {

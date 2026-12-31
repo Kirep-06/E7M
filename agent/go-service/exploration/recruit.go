@@ -140,13 +140,19 @@ func (f *frame) recruit(k string, c settings, s *journal) evidence {
 			return evidence{Box: point(960, 590), Kind: elem, Role: s.Slot + 1, Refs: []box{lit, f.find("FilterPanel")}}
 		}
 	default:
-		if !f.has("Filter") || f.has("FilterOpen") || !f.has("List"+roles[s.Slot]) || !f.has("RecruitButton") && !f.has("RecruitActive") {
+		filter := f.recruitFilter()
+		if filter == (box{}) || f.has("FilterOpen") || !f.has("List"+roles[s.Slot]) || !f.has("RecruitButton") && !f.has("RecruitActive") {
 			break
 		}
 		if k == "FilterList" {
-			return evidence{Box: f.find("Filter"), Kind: id, Role: s.Slot + 1}
+			return evidence{Box: filter, Kind: id, Role: s.Slot + 1}
 		}
-		portraits, valid := f.recruitCopies(id)
+		var selected []box
+		var choice box
+		if k == "Hire" || k == "Fallback" {
+			choice = s.Choice
+		}
+		portraits, valid := f.recruitCopies(id, choice)
 		if !valid {
 			return evidence{}
 		}
@@ -156,23 +162,24 @@ func (f *frame) recruit(k string, c settings, s *journal) evidence {
 			}
 			if k != "Fallback" {
 				s.Swipes++
-				return evidence{Box: point(900, 335), Kind: id, Role: s.Slot + 1, Refs: []box{f.find("Filter")}, Picture: f.sample(box{350, 78, 890, 515})}
+				return evidence{Box: point(900, 335), Kind: id, Role: s.Slot + 1, Refs: []box{filter}, Picture: f.sample(box{350, 78, 890, 515})}
 			}
 		} else {
 			if k == "PickHero" {
 				s.Choice = firstCopy(portraits)
 				return evidence{Box: s.Choice, Kind: id, Role: s.Slot + 1}
 			}
-			b := s.Choice
-			if !f.selectedCopy(portraits, b) {
+			b := f.selectedCopy(portraits, choice)
+			if b == (box{}) {
 				break
 			}
+			selected = []box{b}
 			if f.active() {
 				if k == "Hire" {
 					slot := s.Slot
 					s.Hired |= 1 << slot
 					s.Slot = min(3, s.Slot+1)
-					return evidence{Box: f.find("RecruitActive"), Kind: id, Role: slot + 1, Choices: []box{b}}
+					return evidence{Box: f.find("RecruitActive"), Kind: id, Role: slot + 1, Choices: selected}
 				}
 				break
 			}
@@ -185,7 +192,7 @@ func (f *frame) recruit(k string, c settings, s *journal) evidence {
 			other := substitute(s.Slot, id)
 			if other != id && f.has("RecruitBack") {
 				s.Party[s.Slot] = other
-				return evidence{Box: f.find("RecruitBack"), Kind: id, Role: s.Slot + 1}
+				return evidence{Box: f.find("RecruitBack"), Kind: id, Role: s.Slot + 1, Choices: selected}
 			}
 		}
 	}

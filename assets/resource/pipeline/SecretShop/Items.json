@@ -52,8 +52,7 @@
                     8,
                     1
                 ]
-            },
-            "__SecretShopShelf"
+            }
         ],
         "box_index": 3,
         "pre_delay": 0,
@@ -113,8 +112,7 @@
                     8,
                     1
                 ]
-            },
-            "__SecretShopShelf"
+            }
         ],
         "box_index": 3,
         "pre_delay": 0,
@@ -174,8 +172,7 @@
                     8,
                     1
                 ]
-            },
-            "__SecretShopShelf"
+            }
         ],
         "box_index": 3,
         "pre_delay": 0,
@@ -184,20 +181,12 @@
     },
     "__SecretShopPayment": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+        "all_of": [{"recognition": "TemplateMatch", "roi": [
                     571,
                     130,
                     138,
                     50
-                ],
-                "template": "SecretShop/Dialog.png",
-                "threshold": 0.88
-            },
-            "InBusinessInputClear"
-        ],
+                ], "template": "SecretShop/Dialog.png", "threshold": 0.88}],
         "box_index": 0,
         "pre_delay": 0,
         "post_delay": 0,

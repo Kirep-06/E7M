@@ -24,10 +24,14 @@ type entry struct {
 }
 
 type run struct {
-	id       int64
-	business Reporter
-	observe  func(*maa.Context, maa.NodeActionDetail)
-	scene    recovery
+	id         int64
+	business   Reporter
+	observe    func(*maa.Context, maa.NodeActionDetail)
+	scene      recovery
+	relogins   int
+	loggingIn  bool
+	loginEpoch uint64
+	standalone bool
 }
 
 type sink struct {
@@ -69,9 +73,12 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 	if event == maa.EventStatusStarting {
 		if e, ok := entries[d.Entry]; ok {
 			s.tasks[d.TaskID] = &run{id: d.TaskID, business: e.create(), observe: e.observe}
-		} else if taskfail.IsFormalEntry(d.Entry) {
+		} else if taskfail.IsFormalEntry(d.Entry) || d.Entry == "SceneEnterMailbox" || d.Entry == "SceneEnterSecretShop" {
 			// Some tasks have no business reporter, but still share the login exit.
 			s.tasks[d.TaskID] = &run{id: d.TaskID}
+		}
+		if r := s.tasks[d.TaskID]; r != nil {
+			r.standalone = d.Entry == "OpenGameToHome" || d.Entry == "CloseGame" || d.Entry == "EquipmentEnhanceStart"
 		}
 		return
 	}
@@ -127,6 +134,14 @@ func (s *sink) OnNodeAction(ctx *maa.Context, event maa.EventStatus, d maa.NodeA
 	}
 	s.Lock()
 	r := s.tasks[d.TaskID]
+	if r != nil && !starting {
+		if d.Name == "__ScenePrivateAnyEnterHomeSuccess" && r.loggingIn {
+			r.loginEpoch++
+			r.loggingIn = false
+		} else if businessProgress(d.Name) {
+			r.relogins, r.loggingIn = 0, false
+		}
+	}
 	s.Unlock()
 	if r == nil {
 		return
@@ -222,6 +237,9 @@ func (s *sink) OnNodePipelineNode(ctx *maa.Context, event maa.EventStatus, d maa
 	s.Unlock()
 	send(ctx, msg)
 }
+
+// E7MSkipEmptyNodeEvents 仅允许构建适配跳过下方三个空回调。增加处理逻辑时移除此声明。
+func (*sink) E7MSkipEmptyNodeEvents() {}
 
 func (*sink) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecognitionNodeDetail) {}
 func (*sink) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail)           {}

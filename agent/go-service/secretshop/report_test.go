@@ -28,16 +28,16 @@ func TestShopPayments(t *testing.T) {
 			t.Fatal("receipt did not consume one payment")
 		}
 	}
-	if r.items != [3]uint64{10, 50, 0} || grouped(r.gold.spent) != "648,000" {
-		t.Fatalf("items %v gold %d", r.items, r.gold.spent)
+	if r.items != [3]uint64{10, 50, 0} || grouped(r.goldSpent) != "648,000" {
+		t.Fatalf("items %v gold %d", r.items, r.goldSpent)
 	}
 	action(&r, products[2].buy)
 	action(&r, products[2].pay) // 无价格证据，数量另计。
 	if receipt := action(&r, "__SecretShopPurchased"); len(receipt) != 1 || receipt[0].Icon != "points" {
 		t.Fatalf("unexpected points receipt: %+v", receipt)
 	}
-	if r.items[2] != 50 || r.gold.spent != 648000 || r.gold.canRead() {
-		t.Fatal("missing price should not change known costs or certify the balance")
+	if r.items[2] != 50 || r.goldSpent != 648000 {
+		t.Fatal("missing price should not change known costs")
 	}
 	msg := r.Finish("__SecretShopFinish", true)
 	if len(msg) != 7 || msg[3].Icon != "book" || msg[4].Icon != "medal" || msg[5].Icon != "points" {
@@ -54,19 +54,18 @@ func TestShopPaymentAfterNetworkWait(t *testing.T) {
 	for _, p := range products {
 		for _, wait := range []string{"SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait"} {
 			var r report
-			r.gold.observe(amount{3104674, true})
 			r.price = p.price
 			action(&r, p.buy)
 			r.Recovery(wait)
 			action(&r, p.pay)
 			action(&r, wait)
-			if r.gold.before.known || r.gold.balance.known || r.gold.spent != 0 {
-				t.Fatalf("%s %s: stale balance or early charge", p.buy, wait)
+			if r.goldSpent != 0 {
+				t.Fatalf("%s %s: early charge", p.buy, wait)
 			}
 			action(&r, "__SecretShopPurchased")
 			action(&r, "__SecretShopPurchased")
-			if r.gold.spent != p.price || r.price != 0 || r.gold.canRead() {
-				t.Errorf("%s %s: gold = %+v, want %d once", p.buy, wait, r.gold, p.price)
+			if r.goldSpent != p.price || r.price != 0 {
+				t.Errorf("%s %s: gold = %+v, want %d once", p.buy, wait, r.goldSpent, p.price)
 			}
 		}
 	}
@@ -75,21 +74,21 @@ func TestShopPaymentAfterNetworkWait(t *testing.T) {
 func TestLostTarget(t *testing.T) {
 	for _, name := range []string{"__ScenePrivateLoginContinue", "__ScenePrivateDateClose", "__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError"} {
 		var r report
-		r.gold.balance, r.sky.balance = amount{100, true}, amount{0, true}
+		r.price = products[0].price
 		r.Recovery(name)
-		if r.gold.balance.known || r.sky.balance.known {
-			t.Fatal("stale balance after nested return-home interruption", name)
+		if r.price != 0 {
+			t.Fatal("stale price after nested return-home interruption", name)
 		}
 	}
 	for _, interrupt := range []string{"__SecretShopDateExitPurchase", "__SecretShopDateChange", "SecretShop",
-		"__SecretShopUnconfirmedDate", "__SecretShopTopReady", products[1].buy, products[1].pay} {
+		"__SecretShopUnconfirmedDate", "__SecretShopDateExitPurchaseRelogin", "__SecretShopTopReady", products[1].buy, products[1].pay} {
 		var r report
 		action(&r, products[0].buy)
 		r.price = products[0].price
 		action(&r, products[0].pay)
 		action(&r, interrupt)
 		action(&r, "__SecretShopPurchased")
-		if r.gold.spent != 0 || r.items != [3]uint64{} {
+		if r.goldSpent != 0 || r.items != [3]uint64{} {
 			t.Errorf("%s retained payment", interrupt)
 		}
 	}
@@ -97,7 +96,6 @@ func TestLostTarget(t *testing.T) {
 
 func TestRefreshReceipt(t *testing.T) {
 	r := report{limit: 5}
-	r.sky.observe(amount{10, true})
 	action(&r, "__SecretShopRefresh")
 	action(&r, "__SecretShopFresh")
 	if r.refreshed != 0 {
@@ -108,12 +106,11 @@ func TestRefreshReceipt(t *testing.T) {
 	if len(action(&r, "__SecretShopConfirmRefresh")) != 1 || r.Action("__SecretShopConfirmRefresh", false) != nil || r.submitted != 1 {
 		t.Fatal("submission must advance progress exactly once")
 	}
-	if r.sky.balance.known || r.refreshed != 0 || r.sky.spent != 0 {
+	if r.refreshed != 0 || r.skySpent != 0 {
 		t.Fatal("unconfirmed refresh")
 	}
-	r.freshSky = amount{7, true}
 	if action(&r, "__SecretShopFresh") != nil || action(&r, "__SecretShopFresh") != nil ||
-		r.refreshed != 1 || r.sky.spent != 3 || r.sky.balance != (amount{7, true}) {
+		r.refreshed != 1 || r.skySpent != 3 {
 		t.Fatalf("bad refresh receipt: %+v", r)
 	}
 	for _, interrupt := range []string{"__SecretShopDateChange", "__SecretShopUnconfirmedDate"} {
@@ -126,14 +123,13 @@ func TestRefreshReceipt(t *testing.T) {
 	action(&r, "__SecretShopOpenRefresh")
 	action(&r, "__SecretShopConfirmRefresh")
 	action(&r, "__SecretShopFresh")
-	if r.submitted != 4 || r.refreshed != 2 || r.sky.spent != 3 || r.sky.balance.known {
-		t.Fatal("stale price, duplicate refresh or old balance")
+	if r.submitted != 4 || r.refreshed != 2 || r.skySpent != 3 {
+		t.Fatal("stale price or duplicate refresh")
 	}
 }
 
 func TestRefreshAfterNetworkWait(t *testing.T) {
 	r := report{limit: 5}
-	r.sky.observe(amount{100, true})
 	for i := 1; i <= 5; i++ {
 		action(&r, "__SecretShopRefresh")
 		r.price = refresh.price
@@ -143,60 +139,35 @@ func TestRefreshAfterNetworkWait(t *testing.T) {
 		}
 		action(&r, "__SecretShopConfirmRefresh")
 		if i == 1 || i == 4 {
-			r.freshSky = amount{97, true}
 			action(&r, "SceneWaitNetworkExit")
 			r.Recovery("__ScenePrivateRetry")
-			if r.sky.before.known || r.freshSky.known || r.sky.spent != uint64(i-1)*refresh.price {
-				t.Fatalf("stale reading or premature charge at %d: %+v", i, r)
+			if r.skySpent != uint64(i-1)*refresh.price {
+				t.Fatalf("premature charge at %d: %+v", i, r)
 			}
 		}
 		action(&r, "__SecretShopFresh")
 		action(&r, "__SecretShopFresh")
 	}
-	if r.refreshed != 5 || r.sky.spent != 15 || r.sky.balance.known {
+	if r.refreshed != 5 || r.skySpent != 15 {
 		t.Fatalf("refresh totals after network wait: %+v", r)
 	}
 }
 
-func TestBalances(t *testing.T) {
-	for _, s := range []string{"", "00", "3,000", "-1", "+3", "1a", " 3", "9223372036854775808"} {
-		if parseAmount(s).known {
-			t.Errorf("unexpected valid amount %q", s)
-		}
-	}
+func TestConfirmedSpendingSummary(t *testing.T) {
 	var r report
-	r.sky.observe(parseAmount("0"))
-	if !r.sky.balance.known || len(r.Finish("__SecretShopFinish", true)) != 3 {
-		t.Fatal("zero should display independently")
-	}
-	for _, c := range []*currency{&r.gold, &r.sky} {
-		c.observe(parseAmount("184100"))
-		c.begin()
-		c.confirm(184000)
-		for _, old := range []string{"184100", "101", "99", ""} {
-			c.observe(parseAmount(old))
-			if c.balance.known {
-				t.Fatalf("trusted stale or incomplete balance %q", old)
-			}
-		}
-		c.observe(parseAmount("100"))
-		if c.balance != (amount{100, true}) {
-			t.Fatal("already debited balance changed")
-		}
-		c.begin()
-		c.observe(parseAmount("100"))
-		if c.balance.known {
-			t.Fatal("second payment not yet settled")
-		}
-		c.confirm(100)
-		c.observe(parseAmount("0"))
-		if c.balance != (amount{0, true}) {
-			t.Fatal("confirmed zero missing")
-		}
-	}
+	p := products[0]
+	r.price = p.price
+	action(&r, p.buy)
+	action(&r, p.pay)
+	action(&r, "__SecretShopPurchased")
+	r.price = refresh.price
+	action(&r, "__SecretShopOpenRefresh")
+	action(&r, "__SecretShopConfirmRefresh")
+	action(&r, "__SecretShopFresh")
 	r.Recovery("SceneWaitNetworkExit")
-	if r.gold.balance.known || r.sky.balance.known || r.gold.spent != 184100 || r.sky.spent != 184100 {
-		t.Fatal("recovery should drop old readings and retain spending")
+	msg := r.Finish("__SecretShopFinish", true)
+	if len(msg) != 6 || msg[4].Text != userlog.Text("goldSpent", "184,000") || msg[5].Text != userlog.Text("skySpent", "3") {
+		t.Fatalf("unexpected confirmed spending: %+v", msg)
 	}
 	if len((&report{}).Finish("__SecretShopFinish", true)) != 2 {
 		t.Fatal("new task inherited results")
@@ -223,7 +194,8 @@ func TestShopExits(t *testing.T) {
 }
 
 func TestUnconfirmedExit(t *testing.T) {
-	for _, name := range []string{"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate", "FailedNode"} {
+	for _, name := range []string{"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate",
+		"__SecretShopDateChangeRelogin", "__SecretShopDateExitPurchaseRelogin", "__SecretShopUnconfirmedDateRelogin", "FailedNode"} {
 		r := report{limit: 5, submitted: 1, refreshed: 1}
 		action(&r, products[0].buy)
 		r.price = products[0].price
@@ -232,9 +204,8 @@ func TestUnconfirmedExit(t *testing.T) {
 		action(&r, "__SecretShopOpenRefresh")
 		r.price = refresh.price
 		action(&r, "__SecretShopConfirmRefresh")
-		r.freshSky = amount{7, true}
 		if name != "FailedNode" {
-			if action(&r, name) != nil || r.pending != "" || r.price != 0 || r.freshSky.known {
+			if action(&r, name) != nil || r.pending != "" || r.price != 0 {
 				t.Fatalf("%s retained an unconfirmed refresh", name)
 			}
 		}
@@ -244,10 +215,10 @@ func TestUnconfirmedExit(t *testing.T) {
 		msg := r.Finish(name, false)
 		if len(msg) != 6 || msg[0].Style != "failure" || msg[2].Style != "warn" || msg[4].Icon != "book" ||
 			r.submitted != 2 ||
-			r.pending != "" || r.price != 0 || r.freshSky.known || r.gold.spent != products[0].price {
+			r.pending != "" || r.price != 0 || r.goldSpent != products[0].price {
 			t.Fatalf("%s lost confirmed totals or retained a pending request: %+v", name, msg)
 		}
-		if action(&r, "__SecretShopFresh") != nil || r.refreshed != 1 || r.sky.spent != 0 {
+		if action(&r, "__SecretShopFresh") != nil || r.refreshed != 1 || r.skySpent != 0 {
 			t.Fatalf("%s counted a late refresh", name)
 		}
 	}
@@ -300,8 +271,7 @@ func TestPriceHit(t *testing.T) {
 		group := &maa.RecognitionDetail{Name: q.node, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{price, nil}}
 		root := &maa.RecognitionDetail{Name: name, Hit: true, Algorithm: "And", CombinedResult: []*maa.RecognitionDetail{group}}
 		if q != &refresh {
-			group.CombinedResult = append(group.CombinedResult, nil, nil, nil)
-			root.CombinedResult = append(root.CombinedResult, &maa.RecognitionDetail{Name: "InBusinessInputClear"})
+			group.CombinedResult = append(group.CombinedResult, nil, nil)
 		} else {
 			if q.priceHit(root, name) != nil {
 				t.Fatal("refresh without bottom layout")
@@ -335,7 +305,7 @@ func TestPriceNode(t *testing.T) {
 			if q == &refresh {
 				return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("other"))})
 			}
-			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("icon"), maa.Ref("available"), maa.Ref("target"), maa.Ref("shelf"))})
+			return q.verifiedNode(&maa.Node{Recognition: maa.RecAnd(maa.Inline(maa.RecTemplateMatch(p)), maa.Ref("icon"), maa.Ref("available"), maa.Ref("target"))})
 		}
 		if !valid() {
 			t.Fatalf("%s: expected original configuration", q.node)

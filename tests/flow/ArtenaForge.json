@@ -1,6 +1,15 @@
 {
     "imageRoot": ".",
     "steps": {
+        "reloginTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
         "shopExit": {
             "image": "Scene/SecretShop.png",
             "click": [
@@ -522,6 +531,61 @@
         }
     },
     "cases": [
+        {
+            "name": "forge-entry-relogin",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "reloginTitle",
+                "lobby",
+                "openSkills",
+                "level123",
+                "skillsPanel"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateDateToForgeRelogin",
+                "__ScenePrivateOpenForge",
+                "ForgeCloseLevel"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
+        {
+            "name": "forge-relogin",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "openSkills",
+                "reloginTitle",
+                "lobby",
+                "openSkills",
+                "level123",
+                "skillsPanel"
+            ],
+            "expectedNodes": [
+                "__ForgeDateChangeRelogin",
+                "__ForgeReloginResume",
+                "ForgeCloseLevel"
+            ],
+            "result": "stop",
+            "options": {
+                "ForgeThreshold": 0,
+                "ForgeMinutes": 1
+            },
+            "attach": {
+                "ArtenaForge": {
+                    "count": 0,
+                    "minutes": 1
+                }
+            }
+        },
         {
             "name": "forge-skills-level",
             "entry": "ArtenaForgeStart",

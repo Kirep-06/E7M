@@ -1,6 +1,30 @@
 {
     "imageRoot": ".",
     "steps": {
+        "reopen": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                1183,
+                502,
+                57,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ShopEnergyOpen"
+            ]
+        },
+        "reloginTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
         "shopExit": {
             "image": "Scene/SecretShop.png",
             "click": [
@@ -302,6 +326,26 @@
         }
     },
     "cases": [
+        {
+            "name": "energy-relogin",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "offline",
+                "reloginTitle",
+                "reopen",
+                "store",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyDateRelogin",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
         {
             "name": "energy-recovered-buy",
             "entry": "ShopEnergy",

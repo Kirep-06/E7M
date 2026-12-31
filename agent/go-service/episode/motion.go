@@ -13,6 +13,7 @@ import (
 type storyObservation struct {
 	previous *image.RGBA
 	changes  int
+	phase    string
 }
 
 type storyMotion struct {
@@ -85,6 +86,16 @@ func (s *storyMotion) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 	if ctx == nil || arg == nil || arg.TaskID <= 0 || !recogtarget.RoundAvailable(arg.TaskID) {
 		return nil, false
 	}
+	// Only the outer story/battle wait can accumulate evidence for a hold.
+	// An action's nested retry check must never authorize itself from motion.
+	if arg.CustomRecognitionName == "EpisodeVideoMotion" {
+		s.mu.Lock()
+		phase := s.observations[arg.TaskID].phase
+		s.mu.Unlock()
+		if phase != "EpisodeStoryReturn" && phase != "EpisodeWaitBattleResult" {
+			return nil, false
+		}
+	}
 	frame, ok := arg.Img.(*image.RGBA)
 	if !ok || frame == nil || frame.Rect.Empty() {
 		s.reset(arg.TaskID)
@@ -114,6 +125,19 @@ func (s *storyMotion) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa
 // A normal match can bypass the motion recognizer entirely. Keep the sample
 // only across ordinary candidate misses, not a selection or cancellation.
 func (s *storyMotion) OnNodeNextList(_ *maa.Context, status maa.EventStatus, detail maa.NodeNextListDetail) {
+	if status == maa.EventStatusStarting && detail.TaskID > 0 {
+		// Never carry changes across two different waits, even on re-entry.
+		switch detail.Name {
+		case "EpisodeStoryReturn", "EpisodeWaitBattleResult", "__EpisodeAwaitStart", "__EpisodeWaitStory":
+			s.mu.Lock()
+			if s.observations[detail.TaskID].phase != detail.Name {
+				s.observations[detail.TaskID] = storyObservation{phase: detail.Name}
+			}
+			s.mu.Unlock()
+		default:
+			s.reset(detail.TaskID)
+		}
+	}
 	if status == maa.EventStatusSucceeded || status == maa.EventStatusCancelled ||
 		(status == maa.EventStatusFailed && detail.Reason != "no_candidate_selected") {
 		s.reset(detail.TaskID)
@@ -125,6 +149,10 @@ func (s *storyMotion) OnTaskerTask(_ *maa.Tasker, _ maa.EventStatus, detail maa.
 }
 
 func (*storyMotion) OnNodePipelineNode(*maa.Context, maa.EventStatus, maa.NodePipelineNodeDetail) {}
+
+// E7MSkipEmptyNodeEvents 仅允许构建适配跳过下方三个空回调。增加处理逻辑时移除此声明。
+func (*storyMotion) E7MSkipEmptyNodeEvents() {}
+
 func (*storyMotion) OnNodeRecognitionNode(*maa.Context, maa.EventStatus, maa.NodeRecognitionNodeDetail) {
 }
 func (*storyMotion) OnNodeActionNode(*maa.Context, maa.EventStatus, maa.NodeActionNodeDetail) {}

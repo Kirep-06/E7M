@@ -7,6 +7,12 @@
     },
     "cases": [
         {
+            "image": "BossCombat.png",
+            "hits": [
+                "BattleAutoEnabled"
+            ]
+        },
+        {
             "image": "BattleAllTicket.png",
             "hits": [
                 {

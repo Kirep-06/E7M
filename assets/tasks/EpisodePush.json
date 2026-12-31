@@ -55,6 +55,7 @@
                     "pipeline_override": {
                         "EpisodePushStart": {
                             "anchor": {
+                                "BattleAutoState": "BattleAutoEnabled",
                                 "EpisodeStarterAuto": "EpisodeStarterUnlocked",
                                 "EpisodeStarterTurn": "EpisodeStarterCast"
                             }

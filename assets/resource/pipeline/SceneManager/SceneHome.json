@@ -1,14 +1,7 @@
 {
     "__ScenePrivateAnyEnterHomeSuccess": {
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "__ScenePrivateAnyEnterHomeSuccessSource"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateAnyEnterHomeSuccessSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "ClearHitCount",
@@ -18,16 +11,6 @@
             ],
             "strict": true
         },
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__ScenePrivateHomeNotReady": {
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "InHome"
-        },
-        "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
@@ -112,7 +95,7 @@
             "InSceneOverlay",
             "InCommonPopup",
             "EnterGame",
-            "InHome"
+            "InHomeArrived"
         ]
     },
     "__ScenePrivateHomeWake": {
@@ -140,7 +123,7 @@
             "InSceneOverlay",
             "InCommonPopup",
             "EnterGame",
-            "InHome"
+            "InHomeArrived"
         ],
         "on_error": [
             "__ScenePrivateHomeWakeRecheck"
@@ -171,10 +154,7 @@
     },
     "__ScenePrivateAnyEnterHomeSuccessSource": {
         "recognition": "And",
-        "all_of": [
-            "InHome",
-            "InSceneClear"
-        ],
+        "all_of": ["InHomeArrived"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

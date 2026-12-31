@@ -58,6 +58,7 @@ class Events(ContextEventSink):
         self.device = device
         self.suite = suite
         self.observe = case.get("attach", {})
+        self.forge_starts = [] if case["name"] == "forge-relogin" else None
         self.sold_frame = f"Shop{case.get('item', 'Book')}Sold.png"
         self.receipt_frames = []
         self.gain_frames = []
@@ -99,7 +100,10 @@ class Events(ContextEventSink):
             self.actions.append((self.screen(), detail.name))
             if self.profile:
                 self.segments.append((detail.name, time.monotonic(), sum(self.device.captures), len(self.recognitions)))
-            if detail.name in self.observe:
+            if self.forge_starts is not None and detail.name == "__ForgeOpenSkills":
+                data = context.get_node_data("ArtenaForge") or {}
+                self.forge_starts.append((data.get("attach") or {}).get("Started"))
+            if detail.name in self.observe and (self.forge_starts is None or detail.name not in self.attach):
                 data = context.get_node_data(detail.name) or {}
                 self.attach[detail.name] = data.get("attach")
         receipt = noti_type == NotificationType.Succeeded and detail.name == "__SecretShopPurchased"
@@ -188,7 +192,7 @@ def check_equipment_unlisted(interface):
 
 
 @contextmanager
-def engine(device, events, directory, suite):
+def engine(device, events, directory, suite, region):
     resource, tasker = Resource(), Tasker()
     interface = read(ASSETS / "interface.json")
     if suite == "EquipmentEnhance":
@@ -196,7 +200,7 @@ def engine(device, events, directory, suite):
     else:
         require(f"tasks/{suite}.json" in interface["import"], f"missing {suite} import")
     ctrl = next(c for c in interface["controller"] if c["name"] == "ADB")
-    bundle = next(b for b in interface["resource"] if b["name"] == "Default")
+    bundle = next(b for b in interface["resource"] if b["name"] == region)
     require(device.post_connection().wait().succeeded, "offline controller unavailable")
     env = dict(
         os.environ,
@@ -221,6 +225,13 @@ def engine(device, events, directory, suite):
         require(recognition <= set(client.custom_recognition_list), f"missing {suite} recognition")
         for path in bundle["path"] + ctrl["attach_resource_path"]:
             require(resource.post_bundle(ASSETS / path).wait().succeeded, f"load {path}")
+        if suite == "AndroidOpenGame":
+            title = resource.get_node_data("__ScenePrivateTitle")["recognition"]["param"]
+            templates = ["SceneManager/TitleCN.png"] if region == "CN" else [
+                "SceneManager/Title.png", "SceneManager/TitleSky.png",
+            ]
+            require(title["template"] == templates and title["green_mask"] == (region == "CN"),
+                    f"unexpected {region} title: {title}")
         require(tasker.bind(resource, device) and tasker.inited, "cannot bind tasker")
         require(tasker.add_context_sink(events), "cannot observe task events")
         try:
@@ -236,7 +247,10 @@ def engine(device, events, directory, suite):
 def options(suite, case):
     config = read(ASSETS / f"tasks/{suite}.json")
     if suite == "SecretShop":
-        if "item" in case:
+        if "items" in case:
+            items = case["items"]
+            require("book" not in case and "item" not in case and isinstance(items, list), "invalid shop items")
+        elif "item" in case:
             require("book" not in case and case["item"] in ("Medal", "Points"), "invalid shop item")
             items = [case["item"]]
         else:
@@ -392,7 +406,7 @@ def run(suite, case, steps, images, directory):
         startup = read(ASSETS / "resource/pipeline/OpenGame.json")
         require(startup["StartUpGameWait"]["timeout"] == 90000, "unexpected startup budget")
         override["StartUpGameWait"] = {"timeout": 2000}
-    with engine(device, events, directory, suite) as tasker:
+    with engine(device, events, directory, suite, case.get("resource", "Default")) as tasker:
         started = time.monotonic()
         job = tasker.post_task(entry, override)
         # The shortest enabled forge timer takes a full minute after reaching the forge.
@@ -479,6 +493,10 @@ def run(suite, case, steps, images, directory):
                         rf"每日免费召唤获得{kind}「[^」]+」", msg
                     )]
                     require(len(names) == 1, f"missing or repeated {kind} result on frame {frame}")
+        if events.forge_starts is not None:
+            starts = events.forge_starts
+            require(len(starts) == 2 and starts[0] == starts[1] and (starts[0] or 0) > 0,
+                    f"forge timer changed across relogin: {starts}")
         if suite in daily.SUITES:
             daily.check(suite, case, steps, events)
             return
@@ -539,11 +557,15 @@ def run(suite, case, steps, images, directory):
         require(events.gains == [message] * case["purchases"], "incorrect purchase notification")
         fresh = completed.count(submits["confirm"]) - int(case.get("interruptedConfirm", False))
         require(events.nodes.count("__SecretShopFresh") == fresh, "wrong refresh results")
-        if "dateChange" in case["steps"] and refreshes:
+        if refreshes and ("dateChange" in case["steps"] or "continueTitle" in case["steps"]):
             totals = [msg for _, msg in events.messages if msg.startswith("本次提交刷新")]
             require(totals == [f"本次提交刷新 {refreshes}/{refreshes} 次（100%）"], f"wrong total: {totals}")
             missing = [msg for _, msg in events.messages if msg.startswith("其中未确认")]
             require(missing == (["其中未确认 1 次"] if fresh < refreshes else []), f"wrong unconfirmed: {missing}")
+        require(not any(msg.startswith(("金币余额", "天空石余额")) for _, msg in events.messages), "unexpected balance")
+        if "skySpent" in case:
+            costs = [msg for _, msg in events.messages if msg.startswith("已确认天空石支出")]
+            require(costs == [f"已确认天空石支出 {case['skySpent']:,}"], f"unexpected sky summary: {costs}")
         if "goldSpent" in case:
             costs = [msg for _, msg in events.messages if msg.startswith("金币支出")]
             require(costs == [f"金币支出（按货架标价）{case['goldSpent']:,}"], f"unexpected gold summary: {costs}")
@@ -632,7 +654,7 @@ def worker(suite, config, case):
                 path, = Path(os.environ["E7M_ARENA_RAW"]).glob(f"*-{digest[:8]}.png")
             require(hashlib.sha256(path.read_bytes()).hexdigest() == digest.lower(), f"wrong frame {image}")
         else:
-            path = ROOT / "tests/E7MTestset/ADB/Default" / config.get("imageRoot", "Scene") / image
+            path = ROOT / "tests/E7MTestset/ADB" / case.get("resource", "Default") / config.get("imageRoot", "Scene") / image
         with Image.open(path) as img:
             require(img.size == (1280, 720), f"wrong size: {image}")
             images[image] = np.asarray(img.convert("RGB"))[:, :, ::-1].copy()
@@ -691,18 +713,21 @@ def home_suites():
         ("ShopEnergy", "energy", "ShopEnergy", [1180, 495, 63, 45], {}),
         ("WorldBoss", "boss", "WorldBossStart", [1216, 7, 46, 47], {}),
     ]
-    scene = ROOT / "tests/E7MTestset/ADB/Default/Scene"
-    images = sorted(p.name for p in scene.glob("HomeBackground-*.png", case_sensitive=True)
-                    if p.is_file() and not p.is_symlink())
-    require(images, f"no HomeBackground-*.png images in {scene}")
-    for image in images:
-        background = Path(image).stem.removeprefix("HomeBackground-")
-        require(re.fullmatch(r"[a-z0-9-]+", background), f"invalid background name: {image}")
-        for suite, prefix, entry, click, params in buttons:
-            case = {"name": f"{prefix}-home-{background}", "entry": entry,
-                    "steps": ["home", "pending"], "result": "stop", **params}
-            steps = {"home": {"image": image, "click": click}, "pending": {"image": image, "stopAfter": 1}}
-            yield suite, {"steps": steps, "cases": [case]}
+    for region, tag in (("Default", ""), ("CN", "cn-")):
+        scene = ROOT / "tests/E7MTestset/ADB" / region / "Scene"
+        images = sorted(p.name for p in scene.glob("HomeBackground-*.png", case_sensitive=True)
+                        if p.is_file() and not p.is_symlink())
+        require(images, f"no HomeBackground-*.png images in {scene}")
+        for image in images:
+            background = Path(image).stem.removeprefix("HomeBackground-")
+            require(re.fullmatch(r"[a-z0-9-]+", background), f"invalid background name: {image}")
+            for suite, prefix, entry, click, params in buttons:
+                if region == "CN" and suite == "ArtenaForge":
+                    click = [701, 620, 41, 41]
+                case = {"name": f"{prefix}-home-{tag}{background}", "entry": entry, "resource": region,
+                        "steps": ["home", "pending"], "result": "stop", **params}
+                steps = {"home": {"image": image, "click": click}, "pending": {"image": image, "stopAfter": 1}}
+                yield suite, {"steps": steps, "cases": [case]}
 
 
 def balanced_shards(queue, total):

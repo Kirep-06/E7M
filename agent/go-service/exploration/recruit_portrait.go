@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"image"
 	"image/png"
-	"slices"
 
+	"e7m/agent/go-service/pkg/recogtarget"
 	"e7m/agent/go-service/pkg/resource"
 )
 
@@ -21,14 +21,37 @@ func firstCopy(copies []box) box {
 	return first
 }
 
-func (f *frame) selectedCopy(copies []box, b box) bool {
-	return b != (box{}) && slices.Contains(copies, b) &&
-		f.gold(box{b[0] + b[2] - 292, b[1] - 7, 300, 86})
+func (f *frame) selectedCopy(copies []box, b box) box {
+	for _, hit := range copies {
+		if recogtarget.WithinDrift(recogtarget.RiskSelection, b, hit) &&
+			f.gold(box{hit[0] + hit[2] - 292, hit[1] - 7, 300, 86}) {
+			return hit
+		}
+	}
+	return box{}
+}
+
+// EAB bot.py:_selected_portrait widens the search, not the accepted drift.
+func portraitROI(b box) box {
+	x, y := max(0, b[0]-12), max(0, b[1]-12)
+	return box{x, y, min(1280, b[0]+b[2]+12) - x, min(720, b[1]+b[3]+12) - y}
+}
+
+func (f *frame) recruitFilter() box {
+	b := f.find("Filter")
+	if b == (box{}) {
+		return box{}
+	}
+	ref := f.recruitTemplate("DimensionalExploration/Filter.png")
+	if ref == nil || !f.portraitColor(b, ref) {
+		return box{}
+	}
+	return b
 }
 
 // TemplateMatchResult does not identify the matched variant. Match each
 // variant separately so that both checks refer to exactly the same image.
-func (f *frame) recruitCopies(id string) ([]box, bool) {
+func (f *frame) recruitCopies(id string, choice box) ([]box, bool) {
 	names := []string{"DimensionalExploration/Hero" + id + ".png"}
 	if id == "ShadowRose" || id == "Destina" {
 		names = append(names, "DimensionalExploration/Hero"+id+"0.png")
@@ -36,26 +59,19 @@ func (f *frame) recruitCopies(id string) ([]box, bool) {
 	key := prefix + "Hero" + id
 	var copies []box
 	for _, name := range names {
-		var hits []box
-		if len(names) == 1 {
-			hits = f.all("Hero" + id)
-		} else {
-			hits = f.templateBoxes(f.recognize(key, map[string]any{key: map[string]any{"template": []string{name}}}))
+		params := map[string]any{"template": []string{name}}
+		if choice != (box{}) {
+			params["roi"] = portraitROI(choice)
 		}
+		hits := f.templateBoxes(f.recognize(key, map[string]any{key: params}))
 		if f.invalid {
 			return nil, false
 		}
 		if len(hits) == 0 {
 			continue
 		}
-		raw, err := resource.ReadResource("resource/image/" + name)
-		if err != nil {
-			f.invalid = true
-			return nil, false
-		}
-		ref, err := png.Decode(bytes.NewReader(raw))
-		if err != nil {
-			f.invalid = true
+		ref := f.recruitTemplate(name)
+		if ref == nil {
 			return nil, false
 		}
 		for _, b := range hits {
@@ -70,7 +86,21 @@ func (f *frame) recruitCopies(id string) ([]box, bool) {
 	return copies, true
 }
 
-// EAB observer.py:136–153 uses mean absolute channel error / 255 <= 0.09.
+func (f *frame) recruitTemplate(name string) image.Image {
+	raw, err := resource.ReadResource("resource/image/" + name)
+	if err != nil {
+		f.invalid = true
+		return nil
+	}
+	ref, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		f.invalid = true
+		return nil
+	}
+	return ref
+}
+
+// EAB observer.py:136–159 uses mean absolute channel error / 255 <= 0.09.
 func (f *frame) portraitColor(b box, ref image.Image) bool {
 	r := ref.Bounds()
 	if r.Empty() || r.Dx() != b[2] || r.Dy() != b[3] ||

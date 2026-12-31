@@ -60,7 +60,7 @@ func (s *recovery) action(name string, starting bool) Message {
 	// A disappearing retry button alone does not establish connectivity.
 	if s.network {
 		switch name {
-		case "InNetworkClear", "__ScenePrivateNetworkClearReached", "__ScenePrivateAnyEnterHomeSuccess", "__SecretShopFresh", "__SecretShopPurchased", "__SecretShopTopReady", "__SecretShopBottomReady",
+		case "__ScenePrivateNetworkClearReached", "__ScenePrivateAnyEnterHomeSuccess", "__SecretShopFresh", "__SecretShopPurchased", "__SecretShopTopReady", "__SecretShopBottomReady",
 			"__ArenaQuickWon", "__ArenaWon", "__ArenaLost", "__ArenaNpcList", "__ArenaPvpList",
 			"__ForgeHome", "__ForgeFinish", "EpisodePush", "EpisodeStart", "SecretShop", "ArenaNpc", "ArenaPvp", "ArtenaForge":
 			s.network = false

@@ -274,8 +274,17 @@
             ]
         },
         {
+            "image": "AutoSkillsOff.png",
+            "hits": [
+                "BattleAutoEnabled",
+                "__ArenaField",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
             "image": "Auto.png",
             "hits": [
+                "BattleAutoEnabled",
                 "__ArenaField",
                 "__ScenePrivateHomeStartKnown"
             ]

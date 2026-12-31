@@ -88,6 +88,8 @@ func readTarget(node string, img image.Image, d *maa.RecognitionDetail, saved []
 	return sample, len(sample.NPC) != 0 && (node == "__ArenaNpcPick" || bytes.Equal(sample.NPC, saved))
 }
 
+const refreshConflict = "__ArenaChoiceVisible"
+
 func (*listTarget) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
 	if ctx == nil || a == nil {
 		return nil, false
@@ -140,10 +142,17 @@ func (*listTarget) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 		if err != nil || d == nil {
 			return listSample{}, maa.Rect{}, false
 		}
+		// Reject a refresh on a frame where a row can be selected or challenged.
+		if node == "__ArenaRefresh" && d.Hit {
+			choice, err := ctx.RunRecognition(refreshConflict, img)
+			if err != nil || choice == nil || choice.Hit {
+				return listSample{}, maa.Rect{}, false
+			}
+		}
 		sample, ok := readTarget(node, img, d, saved.Attach.NPC)
 		return sample, d.Box, ok
 	}
-	// 补点只读本帧，不覆盖首击的名称和挑战分支。多拍稳定性由 Repeat 统一核对。
+	// 补点只读本帧，不覆盖首击的名称和挑战分支。
 	if node != a.CurrentTaskName {
 		current, box, ok := read(a.Img)
 		if !ok || !sameTarget(saved.Attach, current) || task.Stopping() {
@@ -155,7 +164,7 @@ func (*listTarget) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	if err != nil || round == 0 {
 		return nil, false
 	}
-	last, box, ok := recogtarget.Verify(ctx, a, recogtarget.RiskSelection, read, sameTarget)
+	last, box, ok := read(a.Img)
 	if !ok || task.Stopping() {
 		return nil, false
 	}

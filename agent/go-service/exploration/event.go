@@ -148,7 +148,7 @@ func (f *frame) event(k string, s *journal) evidence {
 			s.Page = page
 			s.LastChoice = false
 			s.Event = eventGroup{}
-			s.Battle = 0
+			s.endBattle()
 			// The arrow is animated. Use the fixed caption inside the same panel.
 			return evidence{Box: point(640, 490), Kind: kind, Refs: []box{ref}, Picture: page}
 		}
@@ -167,7 +167,7 @@ func (f *frame) event(k string, s *journal) evidence {
 		}
 		s.Page = page
 		s.LastChoice = true
-		s.Battle = 0
+		s.endBattle()
 		s.Continued = false
 		s.Ranked = false
 		s.Departure = nil

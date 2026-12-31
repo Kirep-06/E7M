@@ -43,16 +43,15 @@ func TestMilestones(t *testing.T) {
 }
 
 func TestNetworkClearReached(t *testing.T) {
-	for _, name := range []string{"InNetworkClear", "__ScenePrivateNetworkClearReached"} {
-		var r recovery
-		r.action("SceneWaitNetworkExit", true)
-		if r.action("__ScenePrivateRetryGone", false) != nil || r.action(name, true) != nil || !r.network {
-			t.Fatalf("%s: premature recovery", name)
-		}
-		msg := r.action(name, false)
-		if len(msg) != 1 || msg[0].Text != Text("online") || r.network || r.action("InNetworkClear", false) != nil || r.action("__ScenePrivateNetworkClearReached", false) != nil {
-			t.Fatalf("%s: missing or repeated recovery", name)
-		}
+	const name = "__ScenePrivateNetworkClearReached"
+	var r recovery
+	r.action("SceneWaitNetworkExit", true)
+	if r.action("__ScenePrivateRetryGone", false) != nil || r.action(name, true) != nil || !r.network {
+		t.Fatalf("%s: premature recovery", name)
+	}
+	msg := r.action(name, false)
+	if len(msg) != 1 || msg[0].Text != Text("online") || r.network || r.action(name, false) != nil {
+		t.Fatalf("%s: missing or repeated recovery", name)
 	}
 }
 
@@ -67,10 +66,10 @@ func TestRecovery(t *testing.T) {
 	if r.action("SceneWaitNetworkExit", true) == nil || r.action("SceneArenaWaitNetworkExit", true) != nil || r.action("__ScenePrivateRetryGone", false) != nil || !r.network {
 		t.Fatal("duplicate or premature recovery")
 	}
-	if r.action("__ForgeHome", false) == nil || r.network || r.action("InNetworkClear", false) != nil {
+	if r.action("__ForgeHome", false) == nil || r.network || r.action("__ScenePrivateNetworkClearReached", false) != nil {
 		t.Fatal("missing or repeated recovery")
 	}
-	if r.action("SceneWaitNetworkExit", true) == nil || r.action("InNetworkClear", false) == nil {
+	if r.action("SceneWaitNetworkExit", true) == nil || r.action("__ScenePrivateNetworkClearReached", false) == nil {
 		t.Fatal("second interruption lost")
 	}
 	if r.action("SceneRecoverDateChange", true) == nil || r.action("SceneWaitDateHome", true) != nil || r.action("__ScenePrivateAnyEnterHomeSuccess", false) == nil || r.date {
@@ -178,5 +177,58 @@ func TestPipelineOwner(t *testing.T) {
 	d.NodeDetails = json.RawMessage(`{"name":"__SecretShopPurchased"}`)
 	if hitName(d, true) != "__SecretShopPurchased" {
 		t.Fatal("jump back mistaken for parent")
+	}
+}
+
+func TestReloginHostBudget(t *testing.T) {
+	old := active
+	active = &sink{tasks: map[int64]*run{}}
+	defer func() { active = old }()
+	start := maa.TaskerTaskDetail{TaskID: 101, Entry: "SecretShopStart"}
+	active.OnTaskerTask(nil, maa.EventStatusStarting, start)
+	child := maa.ContextTaskDetail{TaskID: 102, ContextEventDetail: maa.ContextEventDetail{ParentTaskID: 101}}
+	active.OnContextTask(nil, maa.EventStatusStarting, child)
+	success := func(name string) {
+		active.OnNodeAction(nil, maa.EventStatusSucceeded, maa.NodeActionDetail{TaskID: 102, Name: name})
+	}
+	for round := uint64(1); round <= 3; round++ {
+		if !ReserveRelogin(101) || !ReserveRelogin(102) {
+			t.Fatal("nested click charged twice", round)
+		}
+		success("__ScenePrivateAnyEnterHomeSuccess")
+		success("__ScenePrivateAnyEnterHomeSuccess")
+		success("__SecretShopTopReady")
+		if LoginEpoch(101) != round {
+			t.Fatal("ordinary home counted as login")
+		}
+	}
+	success("__ExploreMap") // 选路已发送，尚未确认进入房间。
+	if ReserveRelogin(102) {
+		t.Fatal("fourth round allowed")
+	}
+	success("__SecretShopFresh")
+	if !ReserveRelogin(102) {
+		t.Fatal("confirmed refresh did not reset budget")
+	}
+	active.OnTaskerTask(nil, maa.EventStatusCancelled, start)
+	if ReserveRelogin(102) || LoginEpoch(101) != 0 {
+		t.Fatal("retained host state")
+	}
+}
+
+func TestReloginNavigationEntries(t *testing.T) {
+	old := active
+	active = &sink{tasks: map[int64]*run{}}
+	defer func() { active = old }()
+	for _, entry := range []string{"SceneEnterMailbox", "SceneEnterSecretShop"} {
+		d := maa.TaskerTaskDetail{TaskID: 103, Entry: entry}
+		active.OnTaskerTask(nil, maa.EventStatusStarting, d)
+		if !ReserveRelogin(d.TaskID) {
+			t.Fatal("navigation cannot enter login", entry)
+		}
+		active.OnTaskerTask(nil, maa.EventStatusCancelled, d)
+		if ReserveRelogin(d.TaskID) {
+			t.Fatal("navigation leaked login budget", entry)
+		}
 	}
 }

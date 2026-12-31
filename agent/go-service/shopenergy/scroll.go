@@ -123,7 +123,7 @@ func (*scroll) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.Custom
 		}
 		return result, d.Box, start && end
 	}
-	_, box, ok := recogtarget.Verify(ctx, arg, recogtarget.RiskNormal, read, samePanel)
+	_, box, ok := read(arg.Img)
 	if !ok {
 		return nil, false
 	}

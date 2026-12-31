@@ -2,14 +2,7 @@
     "SceneHandleCommonPopup": {
         "desc": "业务用 JumpBack 调用。复核当前可关闭的弹窗，画面已切换时交回调用方重新判断",
         "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "Custom",
-                "custom_recognition": "VerifyRound"
-            },
-            "SceneHandleCommonPopupSource"
-        ],
-        "box_index": 1,
+        "all_of": ["SceneHandleCommonPopupSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -24,12 +17,8 @@
         ]
     },
     "SceneCloseAccountRankUp": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseAccountRankUpSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseAccountRankUpSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -62,12 +51,8 @@
         "rate_limit": 0
     },
     "SceneCloseRewardPopup": {
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseRewardPopupSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseRewardPopupSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -104,12 +89,8 @@
     },
     "SceneCloseBondUnlock": {
         "desc": "由需要处理解锁缘分的流程调用，点击 OK 后等待该弹窗消失。",
-        "recognition": "Custom",
-        "custom_recognition": "VerifyTarget",
-        "custom_recognition_param": {
-            "source": "SceneCloseBondUnlockSource",
-            "position_risk": "normal"
-        },
+        "recognition": "And",
+        "all_of": ["SceneCloseBondUnlockSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
@@ -159,10 +140,9 @@
         "recognition": "And",
         "all_of": [
             "InAccountRankUp",
-            "InSceneClear",
             "__ScenePrivateRankArrow"
         ],
-        "box_index": 2,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -171,8 +151,7 @@
         "recognition": "And",
         "all_of": [
             "SceneRewardClickToClose",
-            "InRewardPopup",
-            "InSceneClear"
+            "InRewardPopup"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -182,21 +161,14 @@
         "recognition": "And",
         "all_of": [
             "InBondUnlock",
-            "InSceneClear",
-            "InBusinessClearAfterNetworkAndDate",
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     599,
                     499,
                     82,
                     32
-                ],
-                "template": "SceneManager/DialogOKLabel.png",
-                "threshold": 0.95
-            }
+                ], "template": "SceneManager/DialogOKLabel.png", "threshold": 0.95}
         ],
-        "box_index": 3,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
