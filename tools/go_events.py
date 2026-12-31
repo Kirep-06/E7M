@@ -7,11 +7,11 @@ fixtures are relative to the original source tree. Isolated builds use -o.
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 SDK = "github.com/MaaXYZ/maa-framework-go/v4"
 VERSION = "v4.1.0"
