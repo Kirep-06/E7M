@@ -406,7 +406,7 @@ def check_long_press(events, steps):
 # item scans, then continue through the boss and settlement. Bound the whole
 # replay separately from the production deadlines for each input.
 LONG_EXPLORATION = {
-    "explore-rest-rank-recover",
+    "explore-rest-rank-recover", "explore-event-rank-recover",
     "explore-investment-clip-retry", "explore-investment-clip-network",
     "explore-battle-rank-complete", "explore-battle-rank-recover", "explore-battle-english-loot-login",
     "explore-investment-popups", "explore-investment-popup-groups", "explore-investment-battle-popups",
