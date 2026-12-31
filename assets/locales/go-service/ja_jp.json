@@ -57,7 +57,6 @@
     "userlog.medal": "神秘メダル",
     "userlog.minutes": "実行予定時間：%d分",
     "userlog.network": "通信エラーが発生しました。再接続を待っています",
-    "userlog.noEnergy": "行動力不足のため攻略を終了しました。",
     "userlog.online": "通信が復旧しました。タスクを再開します",
     "userlog.plan": "更新予定回数：%d回",
     "userlog.points": "友情ポイント",

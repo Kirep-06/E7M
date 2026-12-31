@@ -1,6 +1,6 @@
 {
     "configs": {
-        "name": "国服秘密商店货架与刷新确认",
+        "name": "国服秘密商店货架、刷新与购买确认",
         "controller": "ADB",
         "resource": "CN",
         "imageRoot": "Scene"
@@ -76,8 +76,14 @@
             ]
         },
         {
-            "image": "ShopReturn.png",
-            "hits": []
-        }
+            "image": "ShopBookDialog.png",
+            "hits": [{"node": "__SecretShopBookDialog", "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]}]
+        },
+        {"image": "ShopReturn.png", "hits": []}
     ]
 }

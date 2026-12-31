@@ -1042,6 +1042,10 @@
                 "__ExplorePickLoot"
             ]
         },
+        "cnStoryPromptWithoutSkip": {
+            "image": "Scene/StoryConfirm.png",
+            "stopAfter": 3
+        },
         "skipStory": {
             "image": "Screenshot_2026.09.24_13.49.22.466.png",
             "click": [
@@ -2230,6 +2234,18 @@
                 "__ExploreContractCard",
                 "__ExploreChooseTheme",
                 "__ExploreOpenSlot"
+            ]
+        },
+        {
+            "name": "explore-cn-unrequested-story-confirm",
+            "entry": "DimensionalExplorationStart",
+            "resource": "CN",
+            "steps": [
+                "cnStoryPromptWithoutSkip"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "DimensionalExplorationStart"
             ]
         },
         {

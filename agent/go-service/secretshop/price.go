@@ -82,14 +82,21 @@ func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.Recognition
 	if sub == nil || sub.Name != q.node || sub.Algorithm != "And" || len(sub.CombinedResult) != q.parts() {
 		return nil
 	}
-	price := sub.CombinedResult[0]
+	price := sub.CombinedResult[q.priceIndex()]
 	if price == nil || price.Results == nil {
 		return nil
 	}
 	return price.Results.Best
 }
 
-// 刷新底栏有两项，商品行依次为标价、同排图标、可购标记、含货架复核的相对点击框。
+// 刷新底栏先核刷新按钮。商品先找图标和可购标记，再核同行标价，最后定位点击框。
+func (q *quote) priceIndex() int {
+	if q == &refresh {
+		return 0
+	}
+	return 2
+}
+
 func (q *quote) parts() int {
 	if q == &refresh {
 		return 2
@@ -103,10 +110,10 @@ func (q *quote) verifiedNode(node *maa.Node) bool {
 		return false
 	}
 	and, ok := node.Recognition.Param.(*maa.AndRecognitionParam)
-	if !ok || and == nil || len(and.AllOf) != q.parts() || and.AllOf[0].Inline == nil {
+	if !ok || and == nil || len(and.AllOf) != q.parts() || and.AllOf[q.priceIndex()].Inline == nil {
 		return false
 	}
-	match, ok := and.AllOf[0].Inline.Param.(*maa.TemplateMatchParam)
+	match, ok := and.AllOf[q.priceIndex()].Inline.Param.(*maa.TemplateMatchParam)
 	if !ok || match == nil || match.GreenMask || len(match.Template) != 1 || match.Template[0] != "SecretShop/"+q.file {
 		return false
 	}

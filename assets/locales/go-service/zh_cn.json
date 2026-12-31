@@ -57,7 +57,6 @@
     "userlog.medal": "神秘奖牌",
     "userlog.minutes": "计划挂机 %d 分钟",
     "userlog.network": "网络连接异常，等待恢复",
-    "userlog.noEnergy": "体力不足，已结束推进",
     "userlog.online": "网络已恢复，继续执行",
     "userlog.plan": "计划刷新 %d 次",
     "userlog.points": "友情点数",

@@ -57,7 +57,6 @@
     "userlog.medal": "神秘獎牌",
     "userlog.minutes": "預計掛機 %d 分鐘",
     "userlog.network": "網路連線異常，等待恢復",
-    "userlog.noEnergy": "體力不足，已結束推進",
     "userlog.online": "網路已恢復，繼續執行",
     "userlog.plan": "預計更新 %d 次",
     "userlog.points": "友情點數",

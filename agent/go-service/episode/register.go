@@ -52,8 +52,6 @@ func Register() {
 	maaregister.Recognition("EpisodeSeekDown", &tracker{})
 	maaregister.Recognition("EpisodeRemember", &tracker{})
 	maaregister.Recognition("EpisodeProgress", &tracker{})
-	maaregister.Recognition("EpisodeEnough", &tracker{})
-	maaregister.Recognition("EpisodeShort", &tracker{})
 	maaregister.Recognition("EpisodeSubmitExpired", &submission{})
 	maaregister.Recognition("EpisodeSubmitStable", &submission{})
 }

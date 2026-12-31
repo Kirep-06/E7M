@@ -21,64 +21,79 @@
             "hits": [
                 "EpisodeReady",
                 "EpisodeStartLabel",
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "Ready.png"
         },
         {
             "hits": [
-                "EpisodeReady",
+                {"node": "EpisodeReady", "box": [
+                        1100,
+                        649,
+                        87,
+                        26
+                    ]},
                 {"node": "EpisodeStartLabel", "box": [
                         1100,
                         649,
                         87,
                         26
                     ]},
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "StartGlow033.png"
         },
         {
             "hits": [
-                "EpisodeReady",
+                {"node": "EpisodeReady", "box": [
+                        1100,
+                        649,
+                        87,
+                        26
+                    ]},
                 {"node": "EpisodeStartLabel", "box": [
                         1100,
                         649,
                         87,
                         26
                     ]},
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "StartGlow267.png"
         },
         {
             "hits": [
-                "EpisodeReady",
+                {"node": "EpisodeReady", "box": [
+                        1100,
+                        649,
+                        87,
+                        26
+                    ]},
                 {"node": "EpisodeStartLabel", "box": [
                         1100,
                         649,
                         87,
                         26
                     ]},
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "StartGlow420.png"
         },
         {
             "hits": [
-                "EpisodeReady",
+                {"node": "EpisodeReady", "box": [
+                        1105,
+                        643,
+                        87,
+                        26
+                    ]},
                 {"node": "EpisodeStartLabel", "box": [
                         1105,
                         643,
                         87,
                         26
                     ]},
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "EpisodeTwoTeam.png"
         },
@@ -103,16 +118,14 @@
         {
             "hits": [
                 "EpisodeEnergyTitle",
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "Leaf.png"
         },
         {
             "hits": [
                 "EpisodeEnergyTitle",
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "Stone.png"
         },
@@ -168,8 +181,7 @@
             "hits": [
                 "EpisodeReady",
                 "EpisodeStartLabel",
-                "EpisodeMotionExcluded",
-                "EpisodeEnergy"
+                "EpisodeMotionExcluded"
             ],
             "image": "Team.png"
         },
@@ -255,7 +267,6 @@
             "hits": [
                 "EpisodePowerWarning",
                 "EpisodeMotionExcluded",
-                "EpisodeEnergy",
                 "__EpisodeAcceptWarningReady"
             ]
         },

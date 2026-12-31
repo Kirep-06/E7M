@@ -37,17 +37,8 @@ func (r *stageReport) Partial() userlog.Message {
 }
 
 func (r *stageReport) Finish(name string, success bool) userlog.Message {
-	if !success {
+	if !success || name != "EpisodePreview" {
 		return nil
 	}
-	var msg userlog.Message
-	switch name {
-	case "EpisodePreview":
-		msg = userlog.Message{{Text: userlog.Text("preview"), Bold: true}}
-	case "EpisodeNoEnergy":
-		msg = append(userlog.Message{{Text: userlog.Text("noEnergy"), Style: "warn", Bold: true}}, r.Partial()...)
-	default:
-		return nil
-	}
-	return msg
+	return userlog.Message{{Text: userlog.Text("preview"), Bold: true}}
 }

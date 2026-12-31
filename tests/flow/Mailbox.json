@@ -1,5 +1,44 @@
 {
     "steps": {
+        "cnClaim": {
+            "image": "CNMailList.png",
+            "click": [
+                1080,
+                652,
+                93,
+                31
+            ],
+            "actions": [
+                "__MailboxClaim"
+            ]
+        },
+        "cnConfirm": {
+            "image": "CNMailConfirm.png",
+            "click": [
+                714,
+                439,
+                64,
+                39
+            ],
+            "actions": [
+                "__MailboxConfirm"
+            ]
+        },
+        "cnNobatch": {
+            "image": "CNMailLimited.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxNoBatch"
+            ]
+        },
+        "cnHome": {
+            "image": "home.png"
+        },
         "reloginTitle": {
             "image": "Title.png",
             "click": [
@@ -275,6 +314,22 @@
         }
     },
     "cases": [
+        {
+            "name": "mailbox-cn-no-batch",
+            "resource": "CN",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "cnClaim",
+                "cnConfirm",
+                "cnNobatch",
+                "cnHome"
+            ],
+            "expectedNodes": [
+                "__MailboxClaim",
+                "__MailboxConfirm",
+                "__MailboxNoBatch"
+            ]
+        },
         {
             "name": "mailbox-relogin",
             "entry": "MailboxClaimAll",

@@ -44,7 +44,6 @@ type submitFrame struct {
 	box    maa.Rect
 }
 
-// EpisodeEnough checks the current cost and balance on the start screen.
 func (s submission) matches(node string, f submitFrame) bool {
 	return f.source == "__"+node+"Ready"
 }
@@ -209,7 +208,7 @@ func (*submission) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.Cust
 	node := a.CurrentTaskName
 	if valid && s.Node != "" && node == "__"+s.Node+"Retry" {
 		// The pending action owns its retries. Read the original ready check
-		// again, including cost and competing results, without advancing it.
+		// again, including competing results, without advancing it.
 		if s.Successor != "" || s.expired(now) {
 			return nil, false
 		}
