@@ -1104,6 +1104,8 @@
             "expectedNodes": [
                 "SceneReturnFromBusiness",
                 "SceneAnyEnterHome",
+                "__ScenePrivateReturnHomeSeen",
+                "SceneAnyEnterHome",
                 "__ScenePrivateOpenForge",
                 "__ForgeOpenSkills"
             ],

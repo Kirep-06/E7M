@@ -510,9 +510,21 @@
                 "__ExploreMap"
             ]
         },
-        "partial": {
-            "image": "Scene/HomePartial.png",
-            "stopAfter": 3
+        "lockedBattle": {
+            "image": "Scene/HomeHeroLocked.png",
+            "click": [
+                1186,
+                311,
+                50,
+                25
+            ],
+            "actions": [
+                "__ExploreOpenBattle"
+            ]
+        },
+        "lockedBattlePending": {
+            "image": "Scene/HomeHeroLocked.png",
+            "stopAfter": 1
         },
         "card": {
             "image": "DimensionalExploration/Explore00007.png",
@@ -2287,6 +2299,8 @@
             ],
             "expectedNodes": [
                 "SceneAnyEnterHome",
+                "__ScenePrivateReturnHomeSeen",
+                "SceneAnyEnterHome",
                 "__ExploreScore",
                 "__ExploreFinish"
             ]
@@ -2434,9 +2448,11 @@
             "name": "explore-partial-lobby-stop",
             "entry": "DimensionalExplorationStart",
             "steps": [
-                "partial"
+                "lockedBattle",
+                "lockedBattlePending"
             ],
             "result": "stop",
+            "stopDuring": "__ExploreOpenBattle",
             "expectedNodes": [
                 "DimensionalExplorationStart"
             ]

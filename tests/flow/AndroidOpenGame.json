@@ -245,8 +245,8 @@
                 "StartUpGame"
             ]
         },
-        "startupEarly": {
-            "image": "Scene/HomeEarly.png",
+        "startupNoticeLoading": {
+            "image": "Scene/NoticeLoading.png",
             "hold": 2
         },
         "stopNetwork": {
@@ -851,11 +851,14 @@
             "name": "start-repair-network",
             "entry": "OpenGameToHome",
             "steps": [
-                "startupEarly",
+                "startupNoticeLoading",
                 "close",
                 "launch",
                 "startupRetry",
                 "home"
+            ],
+            "expectedNodes": [
+                "OpenGameWaiting"
             ],
             "shortStartupWait": true
         },
@@ -863,10 +866,13 @@
             "name": "start-repair-limit",
             "entry": "OpenGameToHome",
             "steps": [
-                "startupEarly",
+                "startupNoticeLoading",
                 "close",
                 "launch",
                 "unknown"
+            ],
+            "expectedNodes": [
+                "OpenGameWaiting"
             ],
             "shortStartupWait": true,
             "result": "failure",

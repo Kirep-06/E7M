@@ -705,8 +705,9 @@ def worker(suite, config, case):
             require(last_click == config["steps"][origin] and offset < step["holdSeconds"] < 60,
                     "invalid forge production time")
             offset = step["holdSeconds"]
-        elif "holdSeconds" in step and suite == "SecretShop" and case["steps"][i] in ("slowDateBlack", "slowDateEarly"):
-            require(last_click == config["steps"]["dateChange"] and offset < step["holdSeconds"] <= 21,
+        elif "holdSeconds" in step and suite == "SecretShop" and case["steps"][i] in ("slowDateBlack", "slowDateNetwork"):
+            expected = 12 if case["steps"][i] == "slowDateBlack" else 21
+            require(last_click == config["steps"]["dateChange"] and offset < step["holdSeconds"] == expected,
                     "invalid date rollover timing")
             offset = step["holdSeconds"]
         elif "holdSeconds" in step and suite == "SecretShop" and name in (
