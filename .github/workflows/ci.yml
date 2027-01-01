@@ -76,7 +76,7 @@ jobs:
     needs: scope
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.scope.outputs.offline_run != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       actions: read
@@ -84,11 +84,13 @@ jobs:
       ready: ${{ steps.verify.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 2
         id: checkout
         continue-on-error: true
         with:
           persist-credentials: false
       - id: verify
+        timeout-minutes: 5
         if: steps.checkout.outcome == 'success'
         continue-on-error: true
         uses: ./.github/actions/offline
