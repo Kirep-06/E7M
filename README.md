@@ -7,7 +7,7 @@
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7250aa)](LICENSE)
 [![基于 MaaFramework](https://img.shields.io/badge/powered%20by-MaaFramework-94611c)](https://github.com/MaaXYZ/MaaFramework)
 
-[📦 下载 E7M](https://github.com/Kirep-06/E7M/releases) · [📖 使用教程](docs/zh_cn/users/README.md) · [常见问题](docs/zh_cn/users/README.md#常见问题) · [反馈与交流](#-加入社区) · [参与开发](#-开发者指南)
+[📦 下载 E7M](https://github.com/Kirep-06/E7M/releases) · [夸克网盘（国内免费下载）](https://pan.quark.cn/s/ce5148915778) · [📖 使用教程](docs/zh_cn/users/README.md) · [常见问题](docs/zh_cn/users/README.md#常见问题) · [反馈与交流](#-加入社区) · [参与开发](#-开发者指南)
 
 ## 🚀 快速开始
 
