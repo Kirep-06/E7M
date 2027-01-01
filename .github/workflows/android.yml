@@ -197,6 +197,8 @@ jobs:
             --version "$(jq -er '.version | ltrimstr("v")' assets/interface.json)"
 
       - name: Validate agent ELF files
+        env:
+          AGENTS_ONLY: ${{ inputs.agents_only }}
         run: |
           set -euo pipefail
           readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
@@ -206,7 +208,21 @@ jobs:
           for elf in "$libs"/*.so; do
             "$readelf" -h "$elf" | grep -q "Machine:.*$machine"
             "$readelf" -l "$elf" | grep "/system/bin/linker64"
-            "$readelf" -d "$elf" | grep NEEDED
+            needed=$("$readelf" -d "$elf" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}')
+            [[ -n "$needed" ]]
+            echo "$elf requires $needed"
+            if [[ "$AGENTS_ONLY" == true ]]; then
+              # The ARM64 executable targets API 23. Resolve every direct dependency
+              # against the same NDK platform stubs and pinned MaaFramework link SDK.
+              sysroot="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/23"
+              while read -r lib; do
+                [[ "$lib" =~ ^lib[A-Za-z0-9._+-]+\.so$ ]]
+                if [[ ! -s "$sysroot/$lib" ]] && ! find deps-android/arm64-v8a -name "$lib" -size +0c -print -quit | grep -q .; then
+                  echo "::error::Missing Android Agent dependency $lib"
+                  exit 1
+                fi
+              done <<< "$needed"
+            fi
           done
 
       - name: Save validated Debug agents

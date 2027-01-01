@@ -80,7 +80,7 @@ def coverage(paths):
         # The live runner also supports JSON5. The bare scope job cannot parse
         # those files, so let the full suite resolve them with its own parser.
         flow_count(selection)
-    except OSError, ValueError, TypeError, KeyError:
+    except (OSError, ValueError, TypeError, KeyError):
         return "all"
     return selection
 

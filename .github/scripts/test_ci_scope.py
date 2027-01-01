@@ -1,5 +1,6 @@
 """Exercise the same planner used by PRs, branch pushes and manual dispatches."""
 
+import ast
 import json
 import os
 import tempfile
@@ -13,6 +14,12 @@ FORGE = "assets/resource/pipeline/ArtenaForge/Flow.json"
 
 
 class ScopeTest(unittest.TestCase):
+    def test_runner_python_syntax(self):
+        # Scope and planning use Ubuntu's system Python before project dependencies are installed.
+        for script in Path(__file__).parent.glob("ci_*.py"):
+            with self.subTest(script=script):
+                ast.parse(script.read_text(encoding="utf-8"), filename=str(script), feature_version=(3, 12))
+
     def test_modules(self):
         jobs, _, coverage = scope.plan([FORGE, "tests/flow/forge.py", "tools/pipeline-generate/recovery.test.mjs"])
         self.assertEqual(jobs, ["lint", "resource", "test"])
