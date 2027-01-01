@@ -4,7 +4,7 @@
 
 ## 下载与升级
 
-从 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载 V2 正式版中以 `-android-arm64-v8a.apk` 结尾的安装包。在装有《第七史诗》的手机上安装 E7M 和 [Shizuku](https://shizuku.rikka.app/zh-hans/download/)。
+从 [夸克网盘（国内免费下载）](https://pan.quark.cn/s/ce5148915778) 或 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载 V2 正式版中以 `-android-arm64-v8a.apk` 结尾的安装包。在装有《第七史诗》的手机上安装 E7M 和 [Shizuku](https://shizuku.rikka.app/zh-hans/download/)。
 
 V2 单独保存运行配置和定时规则。请重新创建，勿直接导入旧版查店配置或定时备份。下方配图沿用旧版的通用操作界面，具体布局可能随系统和应用版本变化。
 
