@@ -74,11 +74,43 @@ def selection_args():
     return [selection] if ci_plan.modules(selection) else []
 
 
+def runner_identity(suite):
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    ref = os.environ.get("GITHUB_REF", "")
+    dev = (
+        (event == "pull_request" and os.getenv("GITHUB_BASE_REF") == "dev")
+        or (event == "push" and ref == "refs/heads/dev")
+        or (event == "workflow_dispatch" and ref.startswith("refs/heads/ci/"))
+    )
+    kernel = platform.release()
+    cpus = os.cpu_count()
+    if not kernel or not cpus:
+        raise ValueError("unknown runner")
+    # Only the standard offline functional suites can ignore runner maintenance.
+    # Keep the strict identity for release, custom runtimes and future suites.
+    if (
+        dev
+        and suite in {"flow", "nodes"}
+        and os.getenv("E7M_BALANCE_FLOW") == "true"
+        and os.getenv("RUNNER_OS") == "Linux"
+        and os.getenv("RUNNER_ARCH") == "X64"
+        and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
+    ):
+        major, _, _ = kernel.partition(".")
+        libc = os.confstr("CS_GNU_LIBC_VERSION")
+        if not major.isdecimal() or not libc:
+            raise ValueError("unknown Linux runtime")
+        return ["dev-offline", libc], major, "any"
+    version = os.getenv("ImageVersion") or digest(Path("/imagegeneration/imagedata.json"))  # noqa: SIM112
+    return version, kernel, cpus
+
+
 def runtime(suite):
+    version, kernel, cpus = runner_identity(suite)
     image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
     image += [
         os.getenv("ImageOS") or digest(Path("/etc/os-release")),  # noqa: SIM112 - runner variable
-        os.getenv("ImageVersion") or digest(Path("/imagegeneration/imagedata.json")),  # noqa: SIM112
+        version,
     ]
     if not all(image) or any(os.getenv(key) for key in ("E7M_ARENA_RAW", "E7M_EXPLORE_RAW")):
         raise ValueError("unidentified runner or extra fixtures")
@@ -100,9 +132,7 @@ def runtime(suite):
         os.environ["E7M_FLOW_PLAN"] = hashlib.sha256(manifest).hexdigest()
         print("Flow manifest", os.environ["E7M_FLOW_PLAN"], flush=True)
         dependencies.append(os.environ["E7M_FLOW_PLAN"])
-    data = [image, platform.release(), sys.version, os.cpu_count(), files, dependencies]
-    if not data[3]:
-        raise ValueError("unknown CPU count")
+    data = [image, kernel, sys.version, cpus, files, dependencies]
     parts = [hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest() for item in data]
     return parts
 
