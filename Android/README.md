@@ -106,8 +106,8 @@ uv run Android/MaaFwApp/scripts/setup_maa_framework.py --abi all --tag v6.1.0-rc
 
 | 入口 | 构建结果 |
 | --- | --- |
-| 匹配路径的推送、PR 或手动选择 `debug` | arm64-v8a Debug |
+| [按影响选中 Android](../docs/zh_cn/developers/git-workflow.md#增量与回归)的普通推送、PR 或手动选择 `debug` | arm64-v8a Debug |
 | 手动选择 `release` | arm64-v8a、x86_64 和通用未签名 Release，另存通用包 R8 映射 |
 | [发版工作流](../.github/workflows/release.yml) 调用 | 构建上述 Release 并归档适配后的宿主源码。仅 arm64-v8a 进入现有签名、证书校验和发布流程 |
 
-手动构建只上传 Actions 产物。当前默认分支 `master` 没有此工作流，不能依赖 Actions 页面提供手动入口。正式包沿用 `com.aliothmoon.maafw.e7m`，签名与升级约束见[发版流程](../docs/zh_cn/developers/release-process.md)。
+手动构建只上传 Actions 产物。在 Actions 中选择待验分支和包型。正式包沿用 `com.aliothmoon.maafw.e7m`，签名与升级约束见[发版流程](../docs/zh_cn/developers/release-process.md)。

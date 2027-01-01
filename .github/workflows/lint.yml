@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
   workflow_call:
 
-# dev 的每次推送独立验证，其他分支沿用原取消策略。
 concurrency:
-  group: lint-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
+  group: lint-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -33,3 +32,7 @@ jobs:
       - name: Test Android profile checks
         if: ${{ !cancelled() }}
         run: uv run python -m unittest tools.test_check_android_profile
+
+      - name: Test CI contracts
+        if: ${{ !cancelled() }}
+        run: uv run python -m unittest discover -s .github/scripts -p "test_ci_*.py" -v

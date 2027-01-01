@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: format-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
 
       - name: Verify PR format checks
         id: previous
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_attempt == 1
+        if: github.event_name == 'push' && github.run_attempt == 1
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/ci_evidence.py
@@ -83,5 +83,5 @@ jobs:
             xargs -0 -r pipx run --spec clang-format==21.1.8 clang-format --dry-run --Werror
 
       - name: Verified merge ${{ github.sha }}
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.base_ref == 'main')
         run: echo "Verified PR merge tree"

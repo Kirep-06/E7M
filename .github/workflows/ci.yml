@@ -7,6 +7,10 @@ on:
         description: Compare an open PR on its ci/* branch without signing or publishing
         type: string
         required: false
+      sample_paths:
+        description: Run a JSON list of changed paths on ci/* without signing or publishing
+        type: string
+        required: false
       full:
         description: Run an independent full regression on dev
         type: boolean
@@ -31,6 +35,7 @@ jobs:
       pull-requests: read
     runs-on: ubuntu-latest
     outputs:
+      attempt: ${{ steps.scope.outputs.attempt }}
       full: ${{ steps.scope.outputs.full }}
       jobs: ${{ steps.scope.outputs.jobs }}
       reused: ${{ steps.scope.outputs.reused }}
@@ -48,12 +53,17 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           fetch-depth: 0
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            tests/flow
+            assets/resource/pipeline
           persist-credentials: false
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/ci_scope.py
+        run: |
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/ci_scope.py
 
   resource:
     needs: scope
@@ -121,6 +131,8 @@ jobs:
     needs: [scope, windows-candidate]
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.windows-candidate.result != 'failure' && needs.windows-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'windows') }}
     uses: ./.github/workflows/install.yml
+    with:
+      reuse_host: ${{ needs.scope.outputs.full != 'true' }}
 
   android-candidate:
     needs: scope
@@ -191,7 +203,8 @@ jobs:
       languages: ${{ needs.scope.outputs.languages }}
 
   ci-gate:
-    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    name: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/') && 'ci-comparison' || 'ci-gate' }}
+    if: always()
     needs: [scope, resource, test, go, lint, windows-candidate, android-candidate, windows, android]
     runs-on: ubuntu-latest
     permissions: {}
@@ -199,8 +212,8 @@ jobs:
       - name: Verify selected checks
         env:
           RESULTS: ${{ toJSON(needs) }}
-          ALLOW_REUSE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_attempt == 1 }}
-          FORCE_FULL: ${{ github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+          ALLOW_REUSE: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.compare_pr != '' && startsWith(github.ref, 'refs/heads/ci/'))) && needs.scope.outputs.attempt == '1' }}
+          FORCE_FULL: ${{ (github.event_name == 'workflow_dispatch' && inputs.full) || (github.base_ref == 'main' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: python
         run: |
           import json
@@ -248,5 +261,5 @@ jobs:
                   failed = True
           sys.exit(int(failed))
       - name: Verified merge ${{ github.sha }}
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        if: github.event_name == 'pull_request'
         run: echo "Verified PR merge tree"

@@ -25,8 +25,8 @@ on:
         default: release
 
 concurrency:
-  group: android-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+  group: android-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   MAAFW_VERSION: v6.1.0-rc.1
@@ -137,7 +137,8 @@ jobs:
           deps=agent/cpp-algo/MaaUtils/MaaDeps
           if [[ ! -d "$sdk" || ! -d "$deps" || -z ${ImageVersion:-} ]]; then exit 0; fi
           key=$({
-            git ls-files -s -z -- . ':!assets/resource/pipeline/**' ':!assets/resource_adb/pipeline/**' ':!assets/resource/image/**'
+            # Test fixtures and documentation are not native inputs. Keep tools, sources and submodule pins.
+            git ls-files -s -z -- . ':!assets/resource/pipeline/**' ':!assets/resource_adb/pipeline/**' ':!assets/resource/image/**' ':!docs/**' ':!tests/**'
             go version
             cmake --version
             ninja --version
@@ -269,22 +270,16 @@ jobs:
         timeout-minutes: 5
         run: sdkmanager "ndk;$BUILD_NDK_VERSION" "build-tools;36.0.0" "cmake;3.22.1" "platforms;android-37.0"
 
-      - name: Identify Android host and build logic
-        id: host
-        if: env.ASSEMBLE == 'debug'
-        run: |
-          key=$(git ls-tree HEAD Android tools/prepare_android_host.py assets/interface.json .github/workflows/android.yml | sha256sum | cut -d' ' -f1)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
+      # Gradle fingerprints the app inputs itself. Keep the dependency cache independent of task options.
       - name: Cache Gradle
         uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}${{ steps.host.outputs.key }}
+          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v3-jdk17-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml', 'Android/MaaFwApp/**/gradle.properties', 'tools/prepare_android_host.py') }}
           restore-keys: |
-            gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-
+            gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v3-jdk17-${{ env.BUILD_NDK_VERSION }}-
 
       - uses: actions/download-artifact@v7
         timeout-minutes: 4

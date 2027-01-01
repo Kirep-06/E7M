@@ -1,0 +1,32 @@
+name: cleanup-pr-cache
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev, main]
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # No checkout or PR-authored code in this job. Only the closed PR merge ref is eligible.
+      - name: Remove caches scoped to the closed PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          [[ "$NUMBER" =~ ^[1-9][0-9]*$ ]]
+          ref="refs/pull/$NUMBER/merge"
+          api="repos/$GITHUB_REPOSITORY/actions/caches"
+          ids=$(gh api --paginate -X GET "$api" -f ref="$ref" -F per_page=100 |
+            jq -r --arg ref "$ref" '.actions_caches[] | select(.ref == $ref) | .id')
+          for id in $ids; do
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api -X DELETE "$api/$id"
+          done

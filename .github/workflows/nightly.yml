@@ -16,4 +16,18 @@ jobs:
       - name: Start full dev regression
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref dev -f full=true
+        timeout-minutes: 100
+        run: |
+          set -euo pipefail
+          id=$(gh api -H "X-GitHub-Api-Version: 2026-03-10" \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" \
+            -f ref=dev -F 'inputs[full]=true' --jq '.workflow_run_id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "[Full dev run $id]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id)" >> "$GITHUB_STEP_SUMMARY"
+          while true; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion // .status')
+            case "$state" in
+              queued|requested|pending|waiting|in_progress) sleep 45 ;;
+              *) echo "Result: $state" >> "$GITHUB_STEP_SUMMARY"; [[ "$state" == success ]]; break ;;
+            esac
+          done

@@ -6,10 +6,14 @@ permissions:
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      reuse_host:
+        type: boolean
+        default: false
 
 concurrency:
-  group: install-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: install-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   MAAFW_VERSION: v6.1.0-rc.1
@@ -153,7 +157,34 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Nightly builds can warm the cache but never consume it. Tags and release PRs always publish.
+      - name: Identify patched Windows host
+        id: host
+        if: github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        env:
+          HOST_INPUTS: ${{ hashFiles('mfa/**', '!mfa/.git/**', 'tools/prepare_windows_host.py', 'tools/patches/mfa-*', 'tools/E7M.ico', '.github/workflows/install.yml', '.github/scripts/ci_host.py', '.github/scripts/ci_build.py') }}
+        run: python .github/scripts/ci_host.py key
+
+      - name: Restore Windows host
+        id: cached
+        if: inputs.reuse_host && steps.host.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/windows-host
+          key: ${{ steps.host.outputs.key }}
+
+      - name: Verify cached Windows host
+        id: verified
+        if: steps.cached.outputs.cache-hit == 'true'
+        continue-on-error: true
+        env:
+          HOST_KEY: ${{ steps.host.outputs.key }}
+        run: python .github/scripts/ci_host.py restore
+
       - name: Cache Windows host NuGet packages
+        if: steps.verified.outcome != 'success'
         uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
@@ -161,6 +192,7 @@ jobs:
 
       - name: Publish Windows host alongside resources and agents
         timeout-minutes: 12
+        if: steps.verified.outcome != 'success'
         shell: pwsh
         run: |
           $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
@@ -177,6 +209,14 @@ jobs:
             }
           }
           if ($publish.ExitCode) { throw "Windows host build failed ($($publish.ExitCode))" }
+
+      - name: Build resources and agents with verified host
+        if: steps.verified.outcome == 'success'
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
+          uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
+          if ($LASTEXITCODE) { throw "Agent build failed ($LASTEXITCODE)" }
 
       - name: Build Windows client with atomic Agent cancellation
         shell: pwsh
@@ -263,6 +303,22 @@ jobs:
           path: build-proof.json
           if-no-files-found: error
           retention-days: 1
+
+      - name: Record freshly published Windows host
+        id: record
+        if: github.ref == 'refs/heads/dev' && steps.host.outputs.key != '' && steps.verified.outcome != 'success'
+        continue-on-error: true
+        env:
+          HOST_KEY: ${{ steps.host.outputs.key }}
+        run: python .github/scripts/ci_host.py save
+
+      - name: Save verified Windows host from dev
+        if: steps.record.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/windows-host
+          key: ${{ steps.host.outputs.key }}
 
       - name: Summarize runner resources
         if: always()

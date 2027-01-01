@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import ci_plan
+
 
 def digest(path):
     with path.open("rb") as stream:
@@ -50,6 +52,11 @@ def node_dependencies():
     ]
 
 
+def selection_args():
+    selection = os.environ.get("COVERAGE", "all")
+    return [selection] if ci_plan.modules(selection) else []
+
+
 def runtime(suite):
     image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
     image += [
@@ -68,10 +75,10 @@ def runtime(suite):
         raise ValueError("inconsistent node shard")
     if suite == "flow" and os.getenv("E7M_BALANCE_FLOW") == "true":
         manifest = subprocess.check_output(
-            [sys.executable, "-B", "tests/flow/run.py", "--ci-plan"], timeout=60
+            [sys.executable, "-B", "tests/flow/run.py", "--ci-plan", *selection_args()], timeout=60
         ).splitlines()[-1]
         plan = json.loads(manifest)
-        if len(plan) != 12 or not all(plan):
+        if len(plan) != ci_plan.flow_count(os.environ.get("COVERAGE", "all")) or not all(plan):
             raise ValueError("incomplete Flow plan")
         os.environ["E7M_FLOW_PLAN"] = hashlib.sha256(manifest).hexdigest()
         print("Flow manifest", os.environ["E7M_FLOW_PLAN"], flush=True)
@@ -125,7 +132,8 @@ def main():
             raise ValueError("unexpected comparison environment")
         # One complete local runtime per job. Only whole shard fingerprints leave the runner.
         parts = runtime("flow")
-        keys = [fingerprint(parts, ["flow", str(index), "12"]) for index in range(12)]
+        total = ci_plan.flow_count(os.environ["COVERAGE"])
+        keys = [fingerprint(parts, ["flow", str(index), str(total)]) for index in range(total)]
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print(f"runner{int(os.environ['SLOT'])}={json.dumps(keys)}", file=output)
         return
@@ -141,7 +149,9 @@ def main():
     if suite == "nodes":
         subprocess.run(["pnpm", "test"], check=True)
     elif suite == "flow":
-        subprocess.run([sys.executable, "-B", "tests/flow/run.py", "--ci-shard", index, total], check=True)
+        subprocess.run(
+            [sys.executable, "-B", "tests/flow/run.py", "--ci-shard", index, total, *selection_args()], check=True
+        )
     else:
         raise ValueError(suite)
     if key and os.environ["GITHUB_EVENT_NAME"] == "pull_request":
