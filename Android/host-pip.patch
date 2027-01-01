@@ -1,0 +1,138 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt b/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/MainActivity.kt
+@@ -118,13 +118,22 @@
+         PipController.enterNow(this, request)
+     }
+
++    override fun onStart() {
++        super.onStart()
++        // 小窗被划走时可能在 onStop 之后才收到退出通知，重新可见时以系统状态为准。
++        isInPip = isInPictureInPictureMode
++    }
++
+     override fun onPictureInPictureModeChanged(
+         isInPictureInPictureMode: Boolean,
+         newConfig: Configuration,
+     ) {
+         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+-        isInPip = isInPictureInPictureMode
++        // 隐藏时不触发 Compose 在小窗和任务页之间搬移预览。
++        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
++            isInPip = isInPictureInPictureMode
++        }
+     }
+
+     private fun applyEdgeToEdge(darkMode: Boolean) {
+         enableEdgeToEdge(
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
+@@ -295,7 +295,7 @@
+         pureBlack = state.themeMode == ThemeMode.PureDark,
+     ) {
+         val screenSaverShowingState = screenSaverManager.isShowing.collectAsStateWithLifecycle()
+-        // 小窗与全屏同一套路数：主树原样留着，只把 movableContent 借给下面的小窗宿主
++        // 保留主树的导航和列表状态，画中画使用独立的预览组合
+         val isInPip = LocalIsInPip.current
+
+         // NavHost 只承载二级页面；主 tab 仍由下面的 HorizontalPager 渲染
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/components/MaaPreviewSurface.kt b/app/src/main/java/com/aliothmoon/maafw/ui/components/MaaPreviewSurface.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/components/MaaPreviewSurface.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/components/MaaPreviewSurface.kt
+@@ -39,7 +39,7 @@
+  * 前者是「画布有了」，画中画武装看它；后者是「尺寸对上了，能交给特权进程」
+  *
+  * 本组件不持有「已上报哪个 Surface」的状态，也不在离开组合时解绑——
+- * 它整个活在 movableContent 里，搬家时这些状态会跟着一起动，
++ * 画中画和任务页切换时，新旧 Surface 的回调可能交错，
+  * 判重与解绑都由外层（[com.aliothmoon.maafw.ui.tasks.rememberMovablePreview]）负责
+  */
+ @Composable
+@@ -49,9 +49,9 @@
+     surfaceEpoch: Int,
+     /** 离页或软件屏保遮盖时为 true，隐藏 SurfaceView 触发 surfaceDestroyed 让远端停投屏 */
+     hidePreview: () -> Boolean = { false },
+-    onSurfaceCreated: () -> Unit,
++    onSurfaceCreated: (Surface) -> Unit,
+     onSurfaceAvailable: (Surface) -> Unit,
+-    onSurfaceDestroyed: () -> Unit,
++    onSurfaceDestroyed: (Surface) -> Unit,
+     modifier: Modifier = Modifier,
+     overlay: @Composable () -> Unit = {},
+ ) {
+@@ -74,7 +74,7 @@
+                             holder.setFormat(PixelFormat.RGBA_8888)
+                             holder.addCallback(object : SurfaceHolder.Callback {
+                                 override fun surfaceCreated(holder: SurfaceHolder) {
+-                                    currentCreated()
++                                    currentCreated(holder.surface)
+                                     scope.launch {
+                                         delay(FIXED_SIZE_DELAY_MS)
+                                         val res = currentResolution
+@@ -95,7 +95,7 @@
+                                 }
+
+                                 override fun surfaceDestroyed(holder: SurfaceHolder) {
+-                                    currentDestroyed()
++                                    currentDestroyed(holder.surface)
+                                 }
+                             })
+                         }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+@@ -98,28 +98,38 @@
+     val currentAvailable by rememberUpdatedState(onSurfaceAvailable)
+     val currentDestroyed by rememberUpdatedState(onSurfaceDestroyed)
+     var lastSentSurface by remember { mutableStateOf<PlatformSurface?>(null) }
+-    return remember {
+-        movableContentOf {
++    var activeSurface by remember { mutableStateOf<PlatformSurface?>(null) }
++    val inPip = LocalIsInPip.current
++    // 不把同一份 movableContent 跨画中画迁移。返回后从任务页重新创建预览。
++    return remember(inPip) {
++        val preview: @Composable () -> Unit = {
+             MaaPreviewSurface(
+                 resolution = currentResolution,
+                 surfaceEpoch = currentSurfaceEpoch(),
+                 hidePreview = { currentHidePreview() },
+-                onSurfaceCreated = { currentCreated() },
++                onSurfaceCreated = { surface ->
++                    activeSurface = surface
++                    currentCreated()
++                },
+                 onSurfaceAvailable = { surface ->
+                     // surfaceChanged 会重复触发，同一个 Surface 不重复跨进程上报
+-                    if (lastSentSurface != surface) {
++                    if (activeSurface === surface && lastSentSurface !== surface) {
+                         lastSentSurface = surface
+                         currentAvailable(surface)
+                     }
+                 },
+-                onSurfaceDestroyed = {
+-                    lastSentSurface = null
+-                    currentDestroyed()
++                onSurfaceDestroyed = { surface ->
++                    // 旧宿主迟到的销毁通知不能解绑新预览。
++                    if (activeSurface === surface) {
++                        activeSurface = null
++                        lastSentSurface = null
++                        currentDestroyed()
++                    }
+                 },
+                 modifier = Modifier.fillMaxSize(),
+             ) {
+                 // 小窗内不画触摸轨迹：画面已缩到巴掌大，轨迹只会糊住画面（对齐 MaaMeow）
+-                if (!LocalIsInPip.current) {
++                if (!inPip) {
+                     MaaTouchOverlay(
+                         markers = currentMarkers(),
+                         resolution = currentResolution,
+@@ -144,5 +154,6 @@
+                 }
+             }
+         }
++        if (inPip) preview else movableContentOf(preview)
+     }
+ }

@@ -1,6 +1,7 @@
 """Apply E7M changes to a clean MaaFwApp checkout and print the APK version code."""
 
 import argparse
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -28,17 +29,21 @@ def replace(path: Path, old: str, new: str) -> None:
 
 def prepare(host: Path, *, with_tests: bool = False) -> None:
     patches = Path(__file__).resolve().parents[1] / "Android"
+    # 本地打包通过 git archive 展开宿主，没有独立 .git。禁止 git apply
+    # 向上找到 E7M 仓库后按外层路径过滤并静默跳过宿主补丁。
+    patch_env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(host.resolve().parent))
     for name in (
         "clicker.patch",
+        "host-pip.patch",
         "host-wait.patch",
         "host-permissions.patch",
         "host-logs.patch",
         "host-startup.patch",
         "host-debug-recording.patch",
     ):
-        subprocess.run(["git", "apply", str(patches / name)], cwd=host, check=True)
+        subprocess.run(["git", "apply", str(patches / name)], cwd=host, env=patch_env, check=True)
     if with_tests:
-        subprocess.run(["git", "apply", str(patches / "host-profile-tests.patch")], cwd=host, check=True)
+        subprocess.run(["git", "apply", str(patches / "host-profile-tests.patch")], cwd=host, env=patch_env, check=True)
     app = host / "app/src/main/java/com/aliothmoon/maafw"
     gradle = host / "build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle"
     replace(app / "constant/MiscConstants.kt", 'const val UA = "MaaFwApp"', 'const val UA = "e7m_android"')
