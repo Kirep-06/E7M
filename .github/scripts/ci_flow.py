@@ -105,7 +105,7 @@ def runner_identity(suite):
     return version, kernel, cpus
 
 
-def runtime(suite):
+def runtime(suite, shard=None):
     version, kernel, cpus = runner_identity(suite)
     image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
     image += [
@@ -120,7 +120,7 @@ def runtime(suite):
     if not {"install/agent/cpp-algo", "install/agent/go-service"} <= files.keys():
         raise ValueError("missing agent")
     dependencies = node_dependencies() if suite == "nodes" else flow_dependencies()
-    if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != "/".join(sys.argv[2:]):
+    if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != (shard or "/".join(sys.argv[2:])):
         raise ValueError("inconsistent node shard")
     if suite == "flow" and os.getenv("E7M_BALANCE_FLOW") == "true":
         manifest = subprocess.check_output(
@@ -171,10 +171,35 @@ def flow_dependencies():
     return [packages, contents]
 
 
+def verify_offline(suite):
+    coverage = os.environ["COVERAGE"]
+    expected = json.loads(os.environ["PROOFS"])
+    if set(expected) != ci_plan.expected(coverage) or runner_identity(suite)[2] != "any":
+        raise ValueError("incomplete or nonstandard offline runtime")
+    parts = None
+    for item in ci_plan.shards(coverage):
+        if item["suite"] != suite:
+            continue
+        index, total = str(item["index"]), str(item["total"])
+        if suite == "nodes":
+            os.environ.pop("E7M_NODE_PLAN", None)
+            os.environ["E7M_NODE_SHARD"] = f"{index}/{total}"
+            parts = runtime(suite, os.environ["E7M_NODE_SHARD"])
+        elif parts is None:
+            parts = runtime(suite)
+        key = fingerprint(parts, [suite, index, total])
+        if key != expected[f"{suite}-{index}"]:
+            raise ValueError(f"runtime or manifest changed for {suite}-{index}")
+        print(f"Verified PR {suite}-{index}", flush=True)
+
+
 def main():
     os.environ.pop("E7M_CI_MAA_NODE", None)
     os.environ.pop("E7M_FLOW_PLAN", None)
     os.environ.pop("E7M_NODE_PLAN", None)
+    if sys.argv[1:] in (["--offline", "flow"], ["--offline", "nodes"]):
+        verify_offline(sys.argv[2])
+        return
     if sys.argv[1:] == ["--verify-flow"]:
         if os.getenv("E7M_BALANCE_FLOW") != "true":
             raise ValueError("unexpected comparison environment")

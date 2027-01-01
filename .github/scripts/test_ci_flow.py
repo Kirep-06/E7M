@@ -1,5 +1,6 @@
 """Check the narrow dev exception independently of the receipt provenance tests."""
 
+import json
 import os
 import unittest
 from unittest.mock import patch
@@ -56,3 +57,24 @@ class RunnerIdentityTest(unittest.TestCase):
             with self.subTest(env=env), patch.dict(os.environ, env):
                 self.assertEqual(ci_flow.runner_identity("nodes"), ("20261201.1", "6.14.0-azure", 4))
         self.assertEqual(ci_flow.runner_identity("benchmark"), ("20261201.1", "6.14.0-azure", 4))
+
+    def test_direct_requires_every_matching_shard(self):
+        proofs = dict.fromkeys(ci_flow.ci_plan.expected("all"), "a" * 64)
+        os.environ.update(COVERAGE="all", PROOFS=json.dumps(proofs))
+        with (
+            patch.object(ci_flow, "runtime", return_value=["actual"]) as runtime,
+            patch.object(ci_flow, "fingerprint", return_value="a" * 64) as fingerprint,
+            patch("builtins.print"),
+        ):
+            ci_flow.verify_offline("flow")
+            ci_flow.verify_offline("nodes")
+            self.assertEqual(runtime.call_count, 4)
+            self.assertEqual(fingerprint.call_count, 15)
+            proofs["nodes-2"] = "b" * 64
+            os.environ["PROOFS"] = json.dumps(proofs)
+            with self.assertRaisesRegex(ValueError, "nodes-2"):
+                ci_flow.verify_offline("nodes")
+            del proofs["flow-0"]
+            os.environ["PROOFS"] = json.dumps(proofs)
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                ci_flow.verify_offline("nodes")

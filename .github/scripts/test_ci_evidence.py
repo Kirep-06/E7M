@@ -94,6 +94,22 @@ class ReceiptTest(unittest.TestCase):
             f"git/commits/{MERGE}": self.merge,
         }[path]
 
+    def test_offline_requires_original_agents(self):
+        self.assertNotIn("offline_run", evidence.compare(BASE, None, "all"))
+        self.job("test / Build C++ agent", "Build C++ Agent", "Upload C++ agent", "Verify pinned MaaFramework and MaaUtils")
+        self.artifact("e7m-cpp-algo-linux-x86_64")
+        self.job("test / Build Go agent", "Build go-service", "Upload Go agent", "Plan test matrix")
+        self.artifact("e7m-go-service-linux-x86_64")
+        self.assertEqual(evidence.compare(BASE, None, "all")["offline_run"], 1)
+        for item, change in (
+            (self.jobs[-1]["steps"][-1], {"conclusion": "skipped"}),
+            (self.artifacts[-1], {"expired": True}),
+            (self.artifacts[-2], {"created_at": self.created}),
+            (self.artifacts[-3], {"expired": True}),
+        ):
+            with self.subTest(change=change), patch.dict(item, change):
+                self.assertNotIn("offline_run", evidence.compare(BASE, None, "all"))
+
     def test_agent_receipt_is_not_a_package(self):
         self.job("android / agents (arm64-v8a)", "Verified agent build")
         result = evidence.compare(BASE, None, "all")

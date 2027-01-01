@@ -297,6 +297,7 @@ def main():
             )
         print("reused=" + json.dumps(reused), file=output)
         print("full=" + json.dumps(full), file=output)
+        print("offline_run=" + str(evidence.get("offline_run", "") if "test" in jobs else ""), file=output)
         print("proofs=" + json.dumps(proofs), file=output)
         print("coverage=" + coverage, file=output)
         print("jobs=" + json.dumps(jobs), file=output)
