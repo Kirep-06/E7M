@@ -236,7 +236,24 @@ def receipts(base, probe, coverage):
         )
         if passed(jobs.get(name, {}), {"Verified agent build"})
     ]
-    return {"tests": proofs, "packages": packages, "checks": checks, "agents": agents}
+    result = {"tests": proofs, "packages": packages, "checks": checks, "agents": agents}
+    if proofs and not probe and offline_builds(jobs, artifacts, run):
+        result["offline_run"] = run["id"]
+    return result
+
+
+def offline_builds(jobs, artifacts, run):
+    for language, binary, step in (
+        ("C++", "cpp-algo", "Build C++ Agent"),
+        ("Go", "go-service", "Build go-service"),
+    ):
+        job = jobs.get(f"test / Build {language} agent", {})
+        upload = f"Upload {language} agent"
+        steps = {step, upload, "Plan test matrix" if language == "Go" else "Verify pinned MaaFramework and MaaUtils"}
+        matches = [a for a in artifacts if a["name"] == f"e7m-{binary}-linux-x86_64"]
+        if len(matches) != 1 or not passed(job, steps) or not uploaded(matches[0], run, job, upload):
+            return False
+    return True
 
 
 def compare(base, probe, coverage):

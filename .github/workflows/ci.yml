@@ -44,6 +44,7 @@ jobs:
       android: ${{ steps.scope.outputs.android }}
       coverage: ${{ steps.scope.outputs.coverage }}
       proofs: ${{ steps.scope.outputs.proofs }}
+      offline_run: ${{ steps.scope.outputs.offline_run }}
       languages: ${{ steps.scope.outputs.languages }}
       assemble: ${{ steps.scope.outputs.assemble }}
     steps:
@@ -71,9 +72,36 @@ jobs:
     if: contains(fromJSON(needs.scope.outputs.jobs), 'resource') && !contains(fromJSON(needs.scope.outputs.reused), 'resource')
     uses: ./.github/workflows/check.yml
 
-  test:
+  offline:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'test')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.scope.outputs.offline_run != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.verify.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v6
+        timeout-minutes: 2
+        id: checkout
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - id: verify
+        timeout-minutes: 5
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        uses: ./.github/actions/offline
+        with:
+          run: ${{ needs.scope.outputs.offline_run }}
+          proofs: ${{ needs.scope.outputs.proofs }}
+          coverage: ${{ needs.scope.outputs.coverage }}
+
+  test:
+    needs: [scope, offline]
+    if: ${{ !cancelled() && needs.scope.result == 'success' && contains(fromJSON(needs.scope.outputs.jobs), 'test') && needs.offline.outputs.ready != 'true' }}
     uses: ./.github/workflows/test.yml
     with:
       coverage: ${{ needs.scope.outputs.coverage }}
@@ -208,7 +236,7 @@ jobs:
   ci-gate:
     name: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/') && 'ci-comparison' || 'ci-gate' }}
     if: always()
-    needs: [scope, resource, test, go, lint, windows-candidate, android-candidate, windows, android]
+    needs: [scope, resource, offline, test, go, lint, windows-candidate, android-candidate, windows, android]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -247,6 +275,17 @@ jobs:
                   sys.exit("Incomplete regression plan")
               if agents or scope["outputs"]["coverage"] != "all":
                   sys.exit("Expected all test shards")
+
+          offline = results.pop("offline")
+          requested = bool(scope["outputs"].get("offline_run"))
+          if requested and not (allow and os.environ["GITHUB_REF"] == "refs/heads/dev"
+                                and os.environ["GITHUB_EVENT_NAME"] == "push" and "test" in selected
+                                and json.loads(scope["outputs"]["proofs"])):
+              sys.exit("Unexpected offline reuse request")
+          if offline["result"] != ("success" if requested else "skipped"):
+              sys.exit("Invalid offline result")
+          if requested and offline["outputs"].get("ready") == "true":
+              reused.add("test")
 
           for platform in ("windows", "android"):
               candidate = results.pop(platform + "-candidate")

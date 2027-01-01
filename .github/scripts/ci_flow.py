@@ -74,11 +74,43 @@ def selection_args():
     return [selection] if ci_plan.modules(selection) else []
 
 
-def runtime(suite):
+def runner_identity(suite):
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    ref = os.environ.get("GITHUB_REF", "")
+    dev = (
+        (event == "pull_request" and os.getenv("GITHUB_BASE_REF") == "dev")
+        or (event == "push" and ref == "refs/heads/dev")
+        or (event == "workflow_dispatch" and ref.startswith("refs/heads/ci/"))
+    )
+    kernel = platform.release()
+    cpus = os.cpu_count()
+    if not kernel or not cpus:
+        raise ValueError("unknown runner")
+    # Only the standard offline functional suites can ignore runner maintenance.
+    # Keep the strict identity for release, custom runtimes and future suites.
+    if (
+        dev
+        and suite in {"flow", "nodes"}
+        and os.getenv("E7M_BALANCE_FLOW") == "true"
+        and os.getenv("RUNNER_OS") == "Linux"
+        and os.getenv("RUNNER_ARCH") == "X64"
+        and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
+    ):
+        major, _, _ = kernel.partition(".")
+        libc = os.confstr("CS_GNU_LIBC_VERSION")
+        if not major.isdecimal() or not libc:
+            raise ValueError("unknown Linux runtime")
+        return ["dev-offline", libc], major, "any"
+    version = os.getenv("ImageVersion") or digest(Path("/imagegeneration/imagedata.json"))  # noqa: SIM112
+    return version, kernel, cpus
+
+
+def runtime(suite, shard=None):
+    version, kernel, cpus = runner_identity(suite)
     image = [os.environ.get(key) for key in ("RUNNER_OS", "RUNNER_ARCH", "MAAFW_VERSION")]
     image += [
         os.getenv("ImageOS") or digest(Path("/etc/os-release")),  # noqa: SIM112 - runner variable
-        os.getenv("ImageVersion") or digest(Path("/imagegeneration/imagedata.json")),  # noqa: SIM112
+        version,
     ]
     if not all(image) or any(os.getenv(key) for key in ("E7M_ARENA_RAW", "E7M_EXPLORE_RAW")):
         raise ValueError("unidentified runner or extra fixtures")
@@ -88,7 +120,7 @@ def runtime(suite):
     if not {"install/agent/cpp-algo", "install/agent/go-service"} <= files.keys():
         raise ValueError("missing agent")
     dependencies = node_dependencies() if suite == "nodes" else flow_dependencies()
-    if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != "/".join(sys.argv[2:]):
+    if suite == "nodes" and os.environ["E7M_NODE_SHARD"] != (shard or "/".join(sys.argv[2:])):
         raise ValueError("inconsistent node shard")
     if suite == "flow" and os.getenv("E7M_BALANCE_FLOW") == "true":
         manifest = subprocess.check_output(
@@ -100,9 +132,7 @@ def runtime(suite):
         os.environ["E7M_FLOW_PLAN"] = hashlib.sha256(manifest).hexdigest()
         print("Flow manifest", os.environ["E7M_FLOW_PLAN"], flush=True)
         dependencies.append(os.environ["E7M_FLOW_PLAN"])
-    data = [image, platform.release(), sys.version, os.cpu_count(), files, dependencies]
-    if not data[3]:
-        raise ValueError("unknown CPU count")
+    data = [image, kernel, sys.version, cpus, files, dependencies]
     parts = [hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest() for item in data]
     return parts
 
@@ -141,10 +171,35 @@ def flow_dependencies():
     return [packages, contents]
 
 
+def verify_offline(suite):
+    coverage = os.environ["COVERAGE"]
+    expected = json.loads(os.environ["PROOFS"])
+    if set(expected) != ci_plan.expected(coverage) or runner_identity(suite)[2] != "any":
+        raise ValueError("incomplete or nonstandard offline runtime")
+    parts = None
+    for item in ci_plan.shards(coverage):
+        if item["suite"] != suite:
+            continue
+        index, total = str(item["index"]), str(item["total"])
+        if suite == "nodes":
+            os.environ.pop("E7M_NODE_PLAN", None)
+            os.environ["E7M_NODE_SHARD"] = f"{index}/{total}"
+            parts = runtime(suite, os.environ["E7M_NODE_SHARD"])
+        elif parts is None:
+            parts = runtime(suite)
+        key = fingerprint(parts, [suite, index, total])
+        if key != expected[f"{suite}-{index}"]:
+            raise ValueError(f"runtime or manifest changed for {suite}-{index}")
+        print(f"Verified PR {suite}-{index}", flush=True)
+
+
 def main():
     os.environ.pop("E7M_CI_MAA_NODE", None)
     os.environ.pop("E7M_FLOW_PLAN", None)
     os.environ.pop("E7M_NODE_PLAN", None)
+    if sys.argv[1:] in (["--offline", "flow"], ["--offline", "nodes"]):
+        verify_offline(sys.argv[2])
+        return
     if sys.argv[1:] == ["--verify-flow"]:
         if os.getenv("E7M_BALANCE_FLOW") != "true":
             raise ValueError("unexpected comparison environment")
