@@ -52,3 +52,7 @@
 - [MaaFramework Pipeline 协议](https://github.com/MaaXYZ/MaaFramework/raw/refs/heads/main/docs/en_us/3.1-PipelineProtocol.md) · [项目接口 V2](https://github.com/MaaXYZ/MaaFramework/raw/refs/heads/main/docs/en_us/3.3-ProjectInterfaceV2.md)
 - [开发者文档索引](docs/zh_cn/developers/README.md) · [组件指南](docs/zh_cn/developers/components-guide.md)
 - [节点测试](docs/zh_cn/developers/node-testing.md) · [Go Service `pkg/` 公共包](docs/zh_cn/developers/go-service-pkg.md) · [Android 构建环境](docs/zh_cn/developers/android-build-env.md)
+
+## Android 正式签名
+
+按[发版流程](docs/zh_cn/developers/release-process.md)使用公开仓库的 `E7M_RELEASE_*`，保持证书指纹与工作流一致。禁止提交密钥、密码和备份。Debug 签名单独管理。
