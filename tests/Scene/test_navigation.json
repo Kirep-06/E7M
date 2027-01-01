@@ -10,7 +10,7 @@
             "image": "HomeNavigation.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateOpenMailbox",
+                    "node": "__ScenePrivateOpenMailboxSource",
                     "box": [
                         1110,
                         33,
@@ -19,7 +19,7 @@
                     ]
                 },
                 {
-                    "node": "__ScenePrivateOpenSecretShop",
+                    "node": "__ScenePrivateOpenSecretShopSource",
                     "box": [
                         34,
                         300,
@@ -33,7 +33,7 @@
             "image": "Home.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateOpenSecretShop",
+                    "node": "__ScenePrivateOpenSecretShopSource",
                     "box": [
                         34,
                         300,
@@ -47,7 +47,7 @@
             "image": "HomeTavern.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateOpenSecretShop",
+                    "node": "__ScenePrivateOpenSecretShopSource",
                     "box": [
                         34,
                         300,
@@ -61,7 +61,7 @@
             "image": "HomeLight.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateOpenSecretShop",
+                    "node": "__ScenePrivateOpenSecretShopSource",
                     "box": [
                         34,
                         300,
@@ -74,7 +74,7 @@
         {
             "image": "MailboxLoaded.png",
             "hits": [
-                "__ScenePrivateAnyExit",
+                "__ScenePrivateAnyExitSource",
                 "InMailbox"
             ]
         },
@@ -83,7 +83,7 @@
             "hits": [
                 "InSecretShop",
                 {
-                    "node": "__ScenePrivateShopOpenMailbox",
+                    "node": "__ScenePrivateShopOpenMailboxSource",
                     "box": [
                         1110,
                         33,
@@ -92,7 +92,7 @@
                     ]
                 },
                 {
-                    "node": "__ScenePrivateAnyExit",
+                    "node": "__ScenePrivateAnyExitSource",
                     "box": [
                         23,
                         15,
@@ -108,11 +108,45 @@
         },
         {
             "image": "HomeEarly.png",
-            "hits": []
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        316,
+                        45,
+                        32
+                    ]
+                }
+            ]
         },
         {
             "image": "HomePartial.png",
-            "hits": []
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        316,
+                        45,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomeHeroLocked.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenMailboxSource",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                }
+            ]
         },
         {
             "image": "Mailbox.png",
@@ -121,7 +155,7 @@
         {
             "image": "MailboxReady.png",
             "hits": [
-                "__ScenePrivateAnyExit"
+                "__ScenePrivateAnyExitSource"
             ]
         },
         {
@@ -173,7 +207,7 @@
             "image": "Pack.png",
             "hits": [
                 {
-                    "node": "__ScenePrivatePackClose",
+                    "node": "__ScenePrivatePackCloseSource",
                     "box": [
                         594,
                         686,
@@ -194,7 +228,7 @@
             "image": "Sanctuary.png",
             "hits": [
                 {
-                    "node": "__ScenePrivateAnyExit",
+                    "node": "__ScenePrivateAnyExitSource",
                     "box": [
                         23,
                         15,
@@ -228,7 +262,7 @@
             "image": "Title.png",
             "hits": [
                 "__ScenePrivateLoginForeground",
-                "__ScenePrivateLoginContinue"
+                "__ScenePrivateLoginContinueSource"
             ]
         },
         {

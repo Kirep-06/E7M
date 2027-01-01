@@ -1,0 +1,52 @@
+{
+    "configs": {
+        "imageRoot": "EpisodePush",
+        "name": "EP 无任务栏的金色胜利图案",
+        "resource": "Default",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "image": "GoldFirst.png",
+            "hits": [
+                "EpisodeGoldClear",
+                "EpisodeGoldVisible",
+                "__EpisodeDismissGoldSource"
+            ]
+        },
+        {
+            "image": "GoldSecond.png",
+            "hits": [
+                "EpisodeGoldClear",
+                "EpisodeGoldVisible",
+                "__EpisodeDismissGoldSource"
+            ]
+        },
+        {
+            "image": "Victory.png",
+            "hits": [
+                "EpisodeAnyMission"
+            ]
+        },
+        {
+            "image": "FailedMuMu.png",
+            "hits": []
+        },
+        {
+            "image": "Mvp.png",
+            "hits": []
+        },
+        {
+            "image": "Combat.png",
+            "hits": []
+        },
+        {
+            "image": "EnergyLimitUp.png",
+            "hits": []
+        },
+        {
+            "image": "BloodAndIronTitle.png",
+            "hits": []
+        }
+    ]
+}

@@ -1,0 +1,204 @@
+{
+    "configs": {
+        "name": "国服秘密商店货架、刷新与购买确认",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "ShopLobby.png",
+            "hits": []
+        },
+        {
+            "image": "ShopTop.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopTop"
+            ]
+        },
+        {
+            "image": "ShopBottom.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible",
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        512,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": [
+                {
+                    "node": "__SecretShopRefreshDialog",
+                    "box": [
+                        725,
+                        445,
+                        45,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopFresh.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf"
+            ]
+        },
+        {
+            "image": "ShopEnd.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible",
+                {
+                    "node": "__SecretShopPointsOffer",
+                    "box": [
+                        1170,
+                        513,
+                        48,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "ShopBookDialog.png",
+            "hits": [{"node": "__SecretShopBookDialog", "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]}]
+        },
+        {
+            "image": "ShopNewTop95.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopTop"
+            ]
+        },
+        {
+            "image": "ShopNewBottom95.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible"
+            ]
+        },
+        {
+            "image": "ShopLoading95.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf"
+            ]
+        },
+        {
+            "image": "ShopBookLoading95.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf"
+            ]
+        },
+        {
+            "image": "ShopBookDialog95.png",
+            "hits": [{"node": "__SecretShopBookDialog", "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]}]
+        },
+        {
+            "image": "ShopBookSold.png",
+            "hits": [
+                "InSecretShop",
+                "__SecretShopShelf"
+            ]
+        },
+        {"image": "ShopPointsFirst103.png", "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible",
+                {"node": "__SecretShopPointsOffer", "box": [
+                        1170,
+                        223,
+                        48,
+                        25
+                    ]}
+            ]},
+        {"image": "ShopPointsFirstDialog103.png", "hits": [{"node": "__SecretShopPointsDialog", "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]}]},
+        {"image": "ShopPointsFirstSold103.png", "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout"
+            ]},
+        {"image": "ShopPointsTop.png", "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopTop",
+                {"node": "__SecretShopPointsOffer", "box": [
+                        1170,
+                        437,
+                        48,
+                        25
+                    ]}
+            ]},
+        {"image": "ShopPoints.png", "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible",
+                {"node": "__SecretShopPointsOffer", "box": [
+                        1170,
+                        367,
+                        48,
+                        25
+                    ]}
+            ]},
+        {"image": "ShopPointsDialog.png", "hits": [{"node": "__SecretShopPointsDialog", "box": [
+                        792,
+                        494,
+                        51,
+                        29
+                    ]}]},
+        {"image": "ShopPointsSold.png", "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout"
+            ]},
+        {"image": "ShopPointsReopen103.png", "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopTop"
+            ]},
+        {"image": "ShopPointsEnd103.png", "hits": [
+                "InSecretShop",
+                "__SecretShopShelf",
+                "__SecretShopBottomLayout",
+                "__SecretShopBottomVisible"
+            ]},
+        {"image": "ShopReturn.png", "hits": []}
+    ]
+}

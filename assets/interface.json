@@ -11,7 +11,7 @@
     "mirrorchyan_rid": "E7M",
     "mirrorchyan_multiplatform": true,
     "github": "https://github.com/Kirep-06/E7M",
-    "version": "v2.0.0",
+    "version": "v2.0.0-alpha.1",
     "contact": "$contact.text",
     "license": "locales/LICENSE_SHORT.md",
     "welcome": "https://e7m.kirep.top/anno.md",
@@ -29,8 +29,80 @@
     "resource": [
         {
             "name": "Default",
+            "label": "$resource.Google.label",
             "path": [
-                "./resource"
+                "./resource",
+                "./resource_client/Google"
+            ]
+        },
+        {
+            "name": "CN",
+            "label": "$resource.CN.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN"
+            ]
+        },
+        {
+            "name": "Bilibili",
+            "label": "$resource.Bilibili.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN",
+                "./resource_client/Bilibili"
+            ]
+        },
+        {
+            "name": "Xiaomi",
+            "label": "$resource.Xiaomi.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN",
+                "./resource_client/Xiaomi"
+            ]
+        },
+        {
+            "name": "Huawei",
+            "label": "$resource.Huawei.label",
+            "path": [
+                "./resource",
+                "./resource_client/Huawei"
+            ]
+        },
+        {
+            "name": "Vivo",
+            "label": "$resource.Vivo.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN",
+                "./resource_client/Vivo"
+            ]
+        },
+        {
+            "name": "OPPO",
+            "label": "$resource.OPPO.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN",
+                "./resource_client/OPPO"
+            ]
+        },
+        {
+            "name": "HuaweiCN",
+            "label": "$resource.HuaweiCN.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN",
+                "./resource_client/HuaweiCN"
+            ]
+        },
+        {
+            "name": "Honor",
+            "label": "$resource.Honor.label",
+            "path": [
+                "./resource",
+                "./resource_client/CN",
+                "./resource_client/Honor"
             ]
         }
     ],
@@ -43,20 +115,18 @@
             "child_args": []
         }
     ],
-    "group": [
-        {
-            "name": "game_launch",
-            "label": "$group.game_launch.label",
-            "default_expand": true
-        }
-    ],
     "task": [],
     "import": [
         "tasks/AndroidOpenGame.json",
         "tasks/CloseGame.json",
+        "tasks/DailyFreeSummon.json",
+        "tasks/Mailbox.json",
         "tasks/SecretShop.json",
+        "tasks/ShopEnergy.json",
         "tasks/Arena.json",
+        "tasks/WorldBoss.json",
         "tasks/EpisodePush.json",
-        "tasks/ArtenaForge.json"
+        "tasks/ArtenaForge.json",
+        "tasks/Forest.json"
     ]
 }

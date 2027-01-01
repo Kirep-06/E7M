@@ -1,4 +1,31 @@
 {
+    "InBusinessInputClear": {
+        "recognition": "Custom",
+        "custom_recognition": "BusinessInputClear",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBusinessLoginOrTitle": {
+        "recognition": "Or",
+        "any_of": [
+            "InLogin",
+            "EnterGame"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBusinessDateOrTitle": {
+        "recognition": "Or",
+        "any_of": [
+            "InDateChange",
+            "EnterGame"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "EnterGame": {
         "desc": "亮态轻触画面开始，仅确认可以继续",
         "recognition": "And",
@@ -19,9 +46,9 @@
             28
         ],
         "template": [
-            "SceneManager/Title.png",
-            "SceneManager/TitleSky.png"
+            "SceneManager/TitleCN.png"
         ],
+        "green_mask": true,
         "threshold": 0.8,
         "pre_delay": 0,
         "post_delay": 0,
@@ -149,6 +176,26 @@
         ],
         "template": "SceneManager/StarterPack.png",
         "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InLoginIpRestricted": {
+        "recognition": "And",
+        "all_of": [
+            "InLogin",
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    575,
+                    680,
+                    130,
+                    30
+                ],
+                "template": "SceneManager/IpRestricted.png",
+                "threshold": 0.9
+            }
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

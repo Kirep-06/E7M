@@ -1,0 +1,23 @@
+{
+    "BattleAutoEnabled": {
+        "desc": "只看右下角从左数第三个技能开关。头像下的蓝色底板或头像上的黑色 Skill 均表示自动战斗已开启。",
+        "recognition": "Or",
+        "any_of": [
+            {"recognition": "TemplateMatch", "roi": [
+                    1134,
+                    682,
+                    50,
+                    30
+                ], "template": "Arena/AutoSkillBlue.png", "threshold": 0.8},
+            {"recognition": "TemplateMatch", "roi": [
+                    1134,
+                    616,
+                    50,
+                    26
+                ], "template": "Arena/AutoSkillSwitch.png", "threshold": 0.8}
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

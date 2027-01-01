@@ -1,20 +1,19 @@
 package userlog
 
 import (
-	"embed"
-	"encoding/base64"
 	"html"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 
+	"e7m/agent/go-service/pkg/fsutil"
 	"e7m/agent/go-service/pkg/i18n"
 	"e7m/agent/go-service/pkg/maafocus"
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 )
 
-//go:embed icons/*.png
-var icons embed.FS
-
-// Line holds plain text, its semantic style and an optional embedded icon key.
+// Line holds plain text, its semantic style and an optional icon key.
 type Line struct {
 	Text, Style, Icon string
 	Bold              bool
@@ -43,13 +42,29 @@ func plain(msg Message) string {
 	return strings.Join(lines, "\n")
 }
 
+// MFA resolves log images from resource, MaaFwApp from the project root.
+func iconPath(resourceDir, platform, key string) string {
+	switch key {
+	case "book", "medal", "points":
+	default:
+		return ""
+	}
+	path := "userlog/" + key + ".png"
+	if info, err := os.Stat(filepath.Join(resourceDir, path)); err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	if platform == "android" {
+		return "resource/" + path
+	}
+	return path
+}
+
 func render(msg Message) string {
-	// Work on a copy so no encoded data becomes part of business state.
+	// Keep the original icon keys for subsequent reports.
 	lines := append(Message(nil), msg...)
 	for i, line := range lines {
 		if line.Icon != "" {
-			icon, _ := icons.ReadFile("icons/" + line.Icon + ".png")
-			lines[i].Icon = base64.StdEncoding.EncodeToString(icon)
+			lines[i].Icon = iconPath(fsutil.InstallPath("resource"), runtime.GOOS, line.Icon)
 		}
 	}
 	const key = "userlog.report"
@@ -58,6 +73,16 @@ func render(msg Message) string {
 		return html.EscapeString(plain(msg))
 	}
 	return out
+}
+
+// MFAError marks a single Agent stdout line for MFA's run log before a task stops.
+func MFAError(title, detail string) string {
+	body := render(Message{
+		{Text: "🔴 " + title, Style: "failure"},
+		{Text: detail},
+	})
+	// Keep the plain-text fallback in the same MFA log entry.
+	return "error: " + strings.ReplaceAll(body, "\n", "<br>")
 }
 
 func send(ctx *maa.Context, msg Message) {

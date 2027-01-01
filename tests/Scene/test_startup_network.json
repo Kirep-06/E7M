@@ -1,0 +1,44 @@
+{
+    "configs": {
+        "name": "启动加载断线",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "StartupTimeout.png",
+            "hits": [
+                "OpenGameStartupInterrupted",
+                "OpenGameBlockedSource",
+                "OpenGameWaitingSource",
+                {
+                    "node": "__ScenePrivateVersionRetryButton",
+                    "box": [
+                        597,
+                        527,
+                        86,
+                        24
+                    ]
+                },
+                "__ScenePrivateVersionClear"
+            ]
+        },
+        {
+            "image": "Login.png",
+            "hits": []
+        },
+        {
+            "image": "LoginError.png",
+            "hits": []
+        },
+        {
+            "image": "Title.png",
+            "hits": []
+        },
+        {
+            "image": "Home.png",
+            "hits": ["OpenGameWaitingSource"]
+        }
+    ]
+}

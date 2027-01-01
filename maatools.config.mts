@@ -17,7 +17,7 @@ const agentEnv = {
 const config: FullConfig = {
   cwd,
 
-  maaVersion: 'latest',
+  maaVersion: process.env.E7M_CI_MAA_NODE ?? 'latest',
   maaStdoutLevel: 'Error',
   maaLogDir: 'tests/maatools',
 

@@ -1,0 +1,835 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "wakeReward": {
+            "image": "ShopEnergy/Reward.png",
+            "stopAfter": 3
+        },
+        "wakeMaximum": {
+            "image": "ShopEnergy/Maximum.png",
+            "stopAfter": 3
+        },
+        "wakeFriendship": {
+            "image": "ShopEnergy/FriendshipDialog.png",
+            "stopAfter": 3
+        },
+        "exchangeLobby": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                1183,
+                502,
+                57,
+                35
+            ],
+            "actions": [
+                "__ShopEnergyOpen"
+            ]
+        },
+        "reopen": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                1183,
+                502,
+                57,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ShopEnergyOpen"
+            ]
+        },
+        "reloginTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
+        "shopExit": {
+            "image": "Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "open": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                1183,
+                502,
+                57,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess",
+                "__ShopEnergyOpen"
+            ]
+        },
+        "store": {
+            "image": "ShopEnergy/Store.png",
+            "click": [
+                49,
+                598,
+                70,
+                39
+            ],
+            "actions": [
+                "__ShopEnergyToGeneral"
+            ]
+        },
+        "free": {
+            "image": "ShopEnergy/General.png",
+            "click": [
+                373,
+                343,
+                54,
+                27
+            ],
+            "actions": [
+                "__ShopEnergyFree"
+            ]
+        },
+        "reward": {
+            "image": "ShopEnergy/Reward.png",
+            "click": [
+                597,
+                513,
+                85,
+                27
+            ],
+            "actions": [
+                "__ShopEnergyCloseReward"
+            ]
+        },
+        "friend": {
+            "image": "ShopEnergy/Friendship.png",
+            "click": [
+                383,
+                343,
+                50,
+                27
+            ],
+            "actions": [
+                "__ShopEnergyFriendship"
+            ]
+        },
+        "buy": {
+            "image": "ShopEnergy/FriendshipDialog.png",
+            "click": [
+                794,
+                494,
+                46,
+                29
+            ],
+            "actions": [
+                "__ShopEnergyBuyFriendship"
+            ]
+        },
+        "generalSold": {
+            "image": "ShopEnergy/GeneralSold.png",
+            "click": [
+                58,
+                679,
+                92,
+                35
+            ],
+            "actions": [
+                "__ShopEnergyToExchange"
+            ]
+        },
+        "alreadyGeneral": {
+            "image": "ShopEnergy/GeneralSold.png",
+            "click": [
+                58,
+                679,
+                92,
+                35
+            ],
+            "actions": [
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyToExchange"
+            ]
+        },
+        "exchange": {
+            "image": "ShopEnergy/Exchange.png",
+            "click": [
+                383,
+                341,
+                45,
+                30
+            ],
+            "actions": [
+                "__ShopEnergyOpenThree"
+            ]
+        },
+        "max": {
+            "image": "ShopEnergy/Quantity.png",
+            "click": [
+                882,
+                453,
+                51,
+                35
+            ],
+            "actions": [
+                "__ShopEnergyMax"
+            ]
+        },
+        "buyMax": {
+            "image": "ShopEnergy/Maximum.png",
+            "click": [
+                808,
+                574,
+                52,
+                30
+            ],
+            "actions": [
+                "__ShopEnergyBuyMax"
+            ]
+        },
+        "rewardMaxAfterShop": {
+            "image": "ShopEnergy/ConquestReward.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__ShopEnergyConquestReward",
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "rewardMax": {
+            "image": "ShopEnergy/ConquestReward.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__ShopEnergyConquestReward"
+            ]
+        },
+        "sold": {
+            "image": "ShopEnergy/ExchangeSold.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__ShopEnergyConquestSold"
+            ]
+        },
+        "home": {
+            "image": "Scene/Home.png",
+            "actions": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "generalReward": {
+            "image": "ShopEnergy/GeneralSold.png",
+            "click": [
+                58,
+                679,
+                92,
+                35
+            ],
+            "actions": [
+                "__ShopEnergyFriendshipReward",
+                "__ShopEnergyToExchange"
+            ]
+        },
+        "oldFriend": {
+            "image": "ShopEnergy/Friendship.png",
+            "stopAfter": 8
+        },
+        "oldExchange": {
+            "image": "ShopEnergy/Exchange.png",
+            "stopAfter": 8
+        },
+        "pendingFriend": {
+            "image": "ShopEnergy/FriendshipDialog.png"
+        },
+        "pendingMax": {
+            "image": "ShopEnergy/Maximum.png"
+        },
+        "network": {
+            "image": "Scene/ShopRetry.png",
+            "click": [
+                594,
+                429,
+                92,
+                30
+            ]
+        },
+        "grid": {
+            "image": "ShopEnergy/GridGeneral.png",
+            "click": [
+                377,
+                346,
+                47,
+                22
+            ],
+            "actions": [
+                "__ShopEnergyFree"
+            ]
+        },
+        "moved": {
+            "image": "ShopEnergy/GridGeneralShift.png",
+            "click": [
+                346,
+                343,
+                53,
+                27
+            ],
+            "minDelay": 3
+        },
+        "retryMoved": {
+            "retry": "moved"
+        },
+        "shiftOnce": {
+            "image": "ShopEnergy/GridGeneralShift.png",
+            "hold": 1
+        },
+        "stuck": {
+            "image": "ShopEnergy/GridGeneralShift.png"
+        },
+        "sameFree": {
+            "image": "ShopEnergy/General.png",
+            "hold": 2
+        },
+        "lateReward": {
+            "image": "ShopEnergy/Reward.png",
+            "minDelay": 3,
+            "click": [
+                597,
+                513,
+                85,
+                27
+            ],
+            "actions": [
+                "__ShopEnergyCloseReward"
+            ]
+        },
+        "offline": {
+            "image": "Scene/Diamond.png",
+            "hold": 4
+        },
+        "freePending": {
+            "image": "ShopEnergy/General.png",
+            "stopAfter": 1
+        },
+        "otherShelf": {
+            "image": "ShopEnergy/ExchangeSold.png",
+            "stopAfter": 6
+        },
+        "cooldown": {
+            "image": "ShopEnergy/Friendship.png",
+            "hold": 2
+        },
+        "retryBuy": {
+            "retry": "buy"
+        },
+        "retryBuyMax": {
+            "retry": "buyMax"
+        },
+        "retryFriend": {
+            "retry": "friend"
+        },
+        "retryExchange": {
+            "retry": "exchange"
+        },
+        "retryMax": {
+            "retry": "max"
+        },
+        "pendingOpenFriend": {
+            "image": "ShopEnergy/Friendship.png",
+            "stopAfter": 1
+        }
+    },
+    "cases": [
+        {
+            "name": "energy-wake-reward",
+            "entry": "ShopEnergy",
+            "steps": [
+                "wakeReward"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart"
+            ]
+        },
+        {
+            "name": "energy-wake-maximum",
+            "entry": "ShopEnergy",
+            "steps": [
+                "wakeMaximum"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart"
+            ]
+        },
+        {
+            "name": "energy-wake-friendship",
+            "entry": "ShopEnergy",
+            "steps": [
+                "wakeFriendship"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart"
+            ]
+        },
+        {
+            "name": "energy-exchange-lobby-resume",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "generalSold",
+                "exchangeLobby",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneOperationHome",
+                "__ShopEnergyFindExchange",
+                "__ShopEnergyConquestSold"
+            ]
+        },
+        {
+            "name": "energy-relogin",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "offline",
+                "reloginTitle",
+                "reopen",
+                "store",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyDateRelogin",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
+        {
+            "name": "energy-selected-relogin",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "alreadyGeneral",
+                "offline",
+                "reloginTitle",
+                "reopen",
+                "store",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold",
+                "__ShopEnergyDateRelogin",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
+        {
+            "name": "energy-recovered-buy",
+            "entry": "ShopEnergy",
+            "steps": [
+                "shopExit",
+                "open",
+                "store",
+                "free",
+                "offline",
+                "sameFree",
+                "lateReward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "rewardMaxAfterShop",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ShopEnergyFree",
+                "__ShopEnergyBuyFriendship",
+                "__ShopEnergyBuyMax"
+            ]
+        },
+        {
+            "name": "energy-shift-buy",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "grid",
+                "moved",
+                "reward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "rewardMax",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFree",
+                "__ShopEnergyBuyFriendship",
+                "__ShopEnergyBuyMax"
+            ]
+        },
+        {
+            "name": "energy-resume-store",
+            "entry": "ShopEnergy",
+            "homeVisits": 1,
+            "steps": [
+                "store",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart",
+                "__ShopEnergyToGeneral",
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
+        {
+            "name": "energy-resume-general",
+            "entry": "ShopEnergy",
+            "homeVisits": 1,
+            "steps": [
+                "alreadyGeneral",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
+        {
+            "name": "energy-sold",
+            "maxCaptures": 31,
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFreeSold",
+                "__ShopEnergyFriendshipSold"
+            ]
+        },
+        {
+            "name": "energy-buy",
+            "maxCaptures": 50,
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "rewardMax",
+                "home"
+            ]
+        },
+        {
+            "name": "energy-login",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "energy-old-friend",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "oldFriend"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "energy-old-max",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "oldExchange"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "energy-pending-friend",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "retryBuy",
+                "retryBuy",
+                "pendingFriend"
+            ],
+            "result": "failure",
+            "failureNode": "__ShopEnergyBuyFriendship"
+        },
+        {
+            "name": "energy-pending-max",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "retryBuyMax",
+                "retryBuyMax",
+                "pendingMax"
+            ],
+            "result": "failure",
+            "failureNode": "__ShopEnergyBuyMax"
+        },
+        {
+            "name": "energy-network-sold",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "network",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateRetry"
+            ]
+        },
+        {
+            "name": "energy-free-shift",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "grid",
+                "moved",
+                "retryMoved",
+                "stuck"
+            ],
+            "result": "failure",
+            "failureNode": "__ShopEnergyFree"
+        },
+        {
+            "name": "energy-free-shift-once",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "grid",
+                "shiftOnce",
+                "reward",
+                "friend",
+                "pendingOpenFriend"
+            ],
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
+        },
+        {
+            "name": "energy-free-shift-reward",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "grid",
+                "moved",
+                "reward",
+                "friend",
+                "pendingOpenFriend"
+            ],
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
+        },
+        {
+            "name": "energy-free-late",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "offline",
+                "sameFree",
+                "lateReward",
+                "friend",
+                "pendingOpenFriend"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit"
+            ],
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
+        },
+        {
+            "name": "energy-free-network-pending",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "offline",
+                "freePending"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit"
+            ],
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFree"
+        },
+        {
+            "name": "energy-free-other-shelf",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "otherShelf"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "energy-free-network-cooldown",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "offline",
+                "friend",
+                "pendingOpenFriend"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ShopEnergyFreeUnavailable"
+            ],
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
+        },
+        {
+            "name": "energy-free-cooldown-reward",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "cooldown",
+                "reward",
+                "friend",
+                "pendingOpenFriend"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFreeUnavailable"
+            ],
+            "result": "stop",
+            "stopDuring": "__ShopEnergyFriendship"
+        },
+        {
+            "name": "energy-retry-selection",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "store",
+                "free",
+                "reward",
+                "friend",
+                "retryFriend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "retryExchange",
+                "max",
+                "retryMax",
+                "buyMax",
+                "rewardMax",
+                "home"
+            ]
+        }
+    ]
+}

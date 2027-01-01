@@ -7,8 +7,8 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 base=/mnt/d/DevCache/e7m-build/android
 src=$root/.cache/MaaFwApp
 work=$HOME/.cache/e7m-v2/arm64-release
-host=$work/MaaFwApp
-rev=66ba63ed6f7beb5bfaa712737f8a30715388c227
+rev=ef25bedca10785e446d8c2d891390f23d6019df6
+host=$work/MaaFwApp-$rev
 abi=arm64-v8a
 export JAVA_HOME=$work/jdk ANDROID_HOME=$work/sdk ANDROID_SDK_ROOT=$work/sdk
 export GRADLE_USER_HOME=$work/gradle GRADLE_RO_DEP_CACHE=$work/readonly
@@ -56,7 +56,7 @@ dist="$GRADLE_USER_HOME/wrapper/dists/gradle-9.4.1-bin/arn2x92ynaizyzdaamcbpbhtj
 
 check_host() {
     [[ $(git -C "$1" rev-parse HEAD) == "$rev" &&
-       $(git -C "$1" rev-list --count HEAD) == 543 &&
+       $(git -C "$1" rev-list --count HEAD) == 609 &&
        $(git -C "$1" rev-parse --is-shallow-repository) == false ]] || die "Check host checkout: $1"
 }
 check_host "$src"
@@ -91,10 +91,10 @@ sync_inputs
 python3 "$root/tools/check_android_profile.py" --profile "$PI_PROFILE"
 cd "$host"
 printf 'build.releaseAbi=%s\n' "$abi" > local.properties
-# Use the same clicker sources as CI and restore the clean cache even on build failure.
-cp "$root/Android/clicker.patch" "$work/input/Android/clicker.patch"
-git apply "$work/input/Android/clicker.patch"
-trap 'git apply --reverse "$work/input/Android/clicker.patch"' EXIT
+# Keep E7M permission and log export changes in the offline build as well.
+cat "$root/Android/"{clicker,host-permissions,host-logs}.patch > "$work/input/Android/host.patch"
+git apply "$work/input/Android/host.patch"
+trap 'git apply --reverse "$work/input/Android/host.patch"' EXIT
 start=$SECONDS
 bash gradlew --offline --no-daemon --max-workers=4 --console=plain \
     :app:packPiArchive :app:assembleRelease
@@ -102,7 +102,7 @@ echo "Gradle: $((SECONDS-start))s"
 apk=app/build/outputs/apk/release/app-release-unsigned.apk
 zipalign -c -P 16 4 "$apk"
 badging=$(aapt dump badging "$apk")
-grep -F "package: name='com.aliothmoon.maafw.e7m' versionCode='543' versionName='0.1.0'" <<< "$badging"
+grep -F "package: name='com.aliothmoon.maafw.e7m' versionCode='609' versionName='0.1.0'" <<< "$badging"
 grep -Fx "native-code: 'arm64-v8a'" <<< "$badging"
 if grep -q '^application-debuggable' <<< "$badging"; then die "Debug APK"; fi
 python3 -B "$root/tools/verify_android_release.py" "$apk" "$work/input" "$host"

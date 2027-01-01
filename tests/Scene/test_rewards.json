@@ -1,6 +1,6 @@
 {
     "configs": {
-        "name": "账号升级与星星奖励关闭位置",
+        "name": "账号及灵魂等级提升与星星奖励关闭位置",
         "controller": "ADB",
         "resource": "Default",
         "imageRoot": "Scene"
@@ -12,28 +12,61 @@
                 {
                     "node": "InAccountRankUp",
                     "box": [
-                        596,
-                        209,
-                        88,
-                        23
+                        573,
+                        131,
+                        130,
+                        60
                     ]
                 },
                 {
-                    "node": "SceneCloseAccountRankUp",
+                    "node": "SceneCloseAccountRankUpSource",
                     "box": [
-                        596,
-                        209,
-                        88,
-                        23
+                        624,
+                        683,
+                        26,
+                        18
                     ]
                 },
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
                 "InCommonPopup",
-                "SceneHandleCommonPopup",
+                "SceneHandleCommonPopupSource",
                 "InBusinessInputBlocked"
             ]
+        },
+        {
+            "image": "SoulRankUp.png",
+            "hits": [
+                {
+                    "node": "InAccountRankUp",
+                    "box": [
+                        573,
+                        131,
+                        130,
+                        60
+                    ]
+                },
+                {
+                    "node": "SceneCloseAccountRankUpSource",
+                    "box": [
+                        624,
+                        682,
+                        26,
+                        18
+                    ]
+                },
+                "EpisodeSettlementVisible",
+                "EpisodeRewardsArrived",
+                "EpisodeMotionExcluded",
+                "InCommonPopup",
+                "SceneHandleCommonPopupSource",
+                "InBusinessInputBlocked"
+            ]
+        },
+        {
+            "image": "SoulRankMotion.png",
+            "hits": []
         },
         {
             "image": "RewardPopup.png",
@@ -49,7 +82,7 @@
                     ]
                 },
                 {
-                    "node": "SceneCloseRewardPopup",
+                    "node": "SceneCloseRewardPopupSource",
                     "box": [
                         599,
                         516,
@@ -61,7 +94,7 @@
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
                 "InCommonPopup",
-                "SceneHandleCommonPopup",
+                "SceneHandleCommonPopupSource",
                 "InBusinessInputBlocked",
                 {
                     "node": "SceneDialogClickToClose",
@@ -88,7 +121,7 @@
                     ]
                 },
                 {
-                    "node": "SceneCloseRewardPopup",
+                    "node": "SceneCloseRewardPopupSource",
                     "box": [
                         599,
                         516,
@@ -100,7 +133,7 @@
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
                 "InCommonPopup",
-                "SceneHandleCommonPopup",
+                "SceneHandleCommonPopupSource",
                 "InBusinessInputBlocked",
                 {
                     "node": "SceneDialogClickToClose",
@@ -116,22 +149,19 @@
         {
             "image": "Home.png",
             "hits": [
-                "EpisodeMotionExcluded",
-                "InBusinessInputClear"
+                "EpisodeMotionExcluded"
             ]
         },
         {
             "image": "Pack.png",
             "hits": [
-                "EpisodeMotionExcluded",
-                "InBusinessInputClear"
+                "EpisodeMotionExcluded"
             ]
         },
         {
             "image": "BuffEffects.png",
             "hits": [
-                "EpisodeMotionExcluded",
-                "InBusinessInputClear"
+                "EpisodeMotionExcluded"
             ]
         },
         {
@@ -147,7 +177,6 @@
                 "EpisodeSettlementVisible",
                 "EpisodeRewardsArrived",
                 "EpisodeMotionExcluded",
-                "InBusinessInputClear",
                 {
                     "node": "SceneDialogClickToClose",
                     "box": [
@@ -158,7 +187,7 @@
                     ]
                 },
                 {
-                    "node": "SceneCloseStoryReward",
+                    "node": "SceneCloseStoryRewardSource",
                     "box": [
                         598,
                         466,

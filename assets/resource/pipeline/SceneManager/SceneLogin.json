@@ -14,14 +14,12 @@
         ]
     },
     "__ScenePrivateLoginContinue": {
-        "max_hit": 60,
+        "max_hit": 3,
         "recognition": "And",
-        "all_of": [
-            "EnterGame",
-            "InSceneClear"
-        ],
+        "all_of": ["__ScenePrivateLoginContinueSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
         "post_delay": 500,
         "rate_limit": 1000,
         "next": [
@@ -31,8 +29,19 @@
             "[JumpBack]__ScenePrivateDateClose",
             "[JumpBack]SceneHandleCommonPopup",
             "__ScenePrivateLoginContinueGone",
-            "__ScenePrivateLoginContinue"
+            "__ScenePrivateLoginContinue",
+            "__ScenePrivateLoginContinueExhausted"
         ]
+    },
+    "__ScenePrivateLoginContinueExhausted": {
+        "desc": "同一标题三击后仍可见且可点，停止登录。",
+        "recognition": "And",
+        "all_of": ["__ScenePrivateLoginContinueExhaustedSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "__ScenePrivateLoginPrompt": {
         "desc": "网络提示打断进入过程，交给登录流程恢复，允许断线后重新进入标题",
@@ -49,9 +58,7 @@
     },
     "__ScenePrivateLoginContinueGone": {
         "recognition": "And",
-        "all_of": [
-            "EnterGame"
-        ],
+        "all_of": ["__ScenePrivateLoginContinueGoneSource"],
         "inverse": true,
         "pre_delay": 0,
         "post_delay": 0,
@@ -91,39 +98,62 @@
         "rate_limit": 0
     },
     "__ScenePrivateCloseEventPopup": {
-        "desc": "沿用首次亮态关闭框，网络遮挡或活动工具栏消失时交回上层",
+        "desc": "补点复核当前亮态关闭框，网络遮挡或活动工具栏消失时交回上层",
         "recognition": "And",
-        "all_of": [
-            "InEventNotice",
-            "__ScenePrivateNoticeLit",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["__ScenePrivateCloseEventPopupSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateCloseEventPopup",
             "wait_node": "__ScenePrivateCloseEventPopup"
         },
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateSignInConfirm": {
-        "desc": "同一任务只进入一次签到确认。沿用首次确认框，轮询签到、按钮和网络遮挡。",
-        "max_hit": 1,
+        "desc": "连续签到按页计次，和登录观察共享同页四次确认额度。",
         "recognition": "And",
-        "all_of": [
-            "__ScenePrivateSignInButton",
-            "InLoginSignIn",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["__ScenePrivateSignInConfirmSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ScenePrivateSignInConfirm"
+            "position_risk": "irreversible",
+            "retry_node": "__ScenePrivateSignInConfirm",
+            "wait_node": "__ScenePrivateSignInConfirm",
+            "input_after": []
         },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginSignInConfirm": {
+        "desc": "仅独立启动的登录观察使用。按弹窗主体区分连续签到，同页沿用已发次数。",
+        "recognition": "And",
+        "all_of": ["__ScenePrivateLoginSignInConfirmSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "retry_node": "__ScenePrivateLoginSignInConfirm",
+            "wait_node": "__ScenePrivateLoginSignInConfirm",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginSignInConfirmSource": {
+        "recognition": "And",
+        "all_of": ["__ScenePrivateSignInButton"],
+        "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
@@ -142,18 +172,19 @@
         "rate_limit": 0
     },
     "__ScenePrivatePackClose": {
-        "desc": "仅关闭商业礼包。沿用首次底部关闭框，礼包消失或网络遮挡时交回父场景",
+        "desc": "仅关闭商业礼包。补点复核底部关闭框，礼包消失或网络遮挡时交回父场景",
         "recognition": "And",
-        "all_of": [
-            "SceneClickToClose",
-            "InStarterPack",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["__ScenePrivatePackCloseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivatePackClose",
             "wait_node": "__ScenePrivatePackClose"
         },
         "post_delay": 0,
@@ -162,9 +193,15 @@
     "__ScenePrivateLoginObserve": {
         "desc": "登录期间按秒观察，重回标题时在同一登录流程内重新进入",
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "HomeBack",
+        "anchor": {
+            "LoginSignIn": "__ScenePrivateSignInConfirm"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
+            "[JumpBack]__ScenePrivateCancelExit",
             "SceneLoginRequired",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateLoginNetworkError",
@@ -174,22 +211,24 @@
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneCloseStartupNotice",
             "[JumpBack]__ScenePrivateCloseEventPopup",
-            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack][Anchor]LoginSignIn",
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
             "__ScenePrivateLoginContinue",
+            "__ScenePrivateLoginContinueExhausted",
             "__ScenePrivateLoginHomeStable",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
-            "[JumpBack]SceneWaitLoadingExit"
-        ]
+            "[JumpBack]SceneWaitLoadingExit",
+            "[JumpBack]__ScenePrivateAnyExit",
+            "[JumpBack]__ScenePrivateHomeBack"
+        ],
+        "on_error": ["__ScenePrivateLoginObserve"]
     },
     "__ScenePrivateLoginHomeStable": {
         "desc": "仅登录后观察完整大厅，连续五秒未出现中断才复核",
         "recognition": "And",
-        "all_of": [
-            "__ScenePrivateAnyEnterHomeSuccess"
-        ],
+        "all_of": ["__ScenePrivateLoginHomeStableSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "timeout": 5000,
@@ -221,7 +260,7 @@
     "__ScenePrivateLoginHomeLost": {
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateAnyEnterHomeSuccess"
+            "__ScenePrivateAnyEnterHomeSuccessSource"
         ],
         "inverse": true,
         "pre_delay": 0,
@@ -264,18 +303,95 @@
     },
     "__ScenePrivateDateClose": {
         "recognition": "And",
-        "all_of": [
-            "InDateChange",
-            "InNetworkClear"
-        ],
+        "all_of": ["__ScenePrivateDateCloseSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateDateClose",
             "wait_node": "__ScenePrivateDateClose"
         },
         "post_delay": 0,
         "rate_limit": 500
+    },
+    "__ScenePrivateLoginContinueSource": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginContinueExhaustedSource": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginContinueGoneSource": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateCloseEventPopupSource": {
+        "recognition": "And",
+        "all_of": [
+            "InEventNotice",
+            "__ScenePrivateNoticeLit"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSignInConfirmSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateSignInButton",
+            "InLoginSignIn"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivatePackCloseSource": {
+        "recognition": "And",
+        "all_of": [
+            "SceneClickToClose",
+            "InStarterPack"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateLoginHomeStableSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateAnyEnterHomeSuccessSource"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateCloseSource": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

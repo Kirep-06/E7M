@@ -1,0 +1,169 @@
+{
+    "configs": {
+        "name": "DimensionalExploration battle_rewards",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "BossCombat.png",
+            "hits": [
+                "BattleAutoEnabled"
+            ]
+        },
+        {
+            "image": "BattleAllTicket.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                },
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                },
+                {
+                    "node": "__ExploreContinueBattle",
+                    "box": [
+                        473,
+                        626,
+                        334,
+                        70
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BattleLootPending.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                },
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                },
+                "__ExploreBattleLoot"
+            ]
+        },
+        {
+            "image": "BattleThiefTicket.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                },
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                },
+                {
+                    "node": "__ExploreContinueBattle",
+                    "box": [
+                        473,
+                        626,
+                        334,
+                        70
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BattleDiscardOpening.png",
+            "hits": [
+                {
+                    "node": "__ExploreClaimed",
+                    "box": [
+                        332,
+                        511,
+                        95,
+                        36
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "AllTicket.png",
+            "hits": [
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "ThiefDiscard.png",
+            "hits": []
+        },
+        {
+            "image": "Explore04800.png",
+            "hits": []
+        },
+        {
+            "image": "BattleRankKorean.png",
+            "hits": [
+                {
+                    "node": "__ExploreBattleRank",
+                    "box": [
+                        535,
+                        506,
+                        212,
+                        55
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "BattleRewardsEnglish.png",
+            "hits": [
+                {
+                    "node": "__ExploreBattleLoot",
+                    "box": [
+                        535,
+                        506,
+                        212,
+                        55
+                    ]
+                },
+                {
+                    "node": "__ExploreBattleTicket",
+                    "box": [
+                        801,
+                        506,
+                        212,
+                        55
+                    ]
+                }
+            ]
+        }
+    ]
+}

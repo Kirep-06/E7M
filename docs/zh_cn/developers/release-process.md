@@ -16,7 +16,7 @@ E7M 使用 `dev` 集成开发，`main` 承接正式发布。参考 [MaaEnd 发�
 
 ## 发布前后
 
-[项目接口](../../../assets/interface.json)默认只加载正式任务。Windows 和 Android 在打包前使用[同一脚本](../../../tools/pipeline-generate/scene-tests.mjs)选择手测入口。`dev` 构建、目标为 `dev` 的 PR 和 Alpha、Beta、RC 标签包自动加载邮箱和秘密商店导航测试。`main` 构建、目标为 `main` 的 PR、正式版和补丁版均不加载。判定依据是分支或 Tag，不能仅凭 Android 的 Debug 或 Release 包型判断。
+[项目接口](../../../assets/interface.json)默认只加载正式任务。Windows 和 Android 的所有 CI 构建（包括 `dev`、PR 和预发布包）都在打包前[检查测试入口](../../../tools/pipeline-generate/scene-tests.mjs)。若接口导入公共场景测试文件或直接注册这些测试任务，构建将失败。
 
 本地按需开启见[场景测试](startup-scene-manager.md#本地导航测试)。提交前关闭测试入口。[发布工作流](../../../.github/workflows/release.yml)仍会拦截正式版误导入的 `SceneHomeTest.json`、`SceneNavigationTest.json` 和直接注册的 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。
 
@@ -31,7 +31,7 @@ git tag -a v2.0.0 "已验收的提交号" -m "E7M v2.0.0"
 git push origin refs/tags/v2.0.0
 ```
 
-1. [发布工作流](../../../.github/workflows/release.yml)检查版本与分支归属，调用资源检查、Windows 构建与节点测试、Android 构建。发布任务使用公开仓库的 V2 正式签名，检查 APK 对齐并比对 V2 证书指纹。通过后自动创建 GitHub Release，附 Windows x64 压缩包和 Android arm64-v8a 已签名 APK 以及两份宿主源码。带阶段后缀的版本标为预发布。推送 Tag 即触发发布，流程没有单独的人工确认步骤。
+1. [发布工作流](../../../.github/workflows/release.yml)检查版本与分支归属，调用资源检查、Windows 构建与节点测试、Android 构建。正式版还须在该 Tag 上独立跑完全部 Linux 节点与流程分片、Go 和 Python 检查，不复用 PR 回执。任一必需检查未通过时不进入签名和发布。发布任务使用公开仓库的 V2 正式签名，检查 APK 对齐并比对 V2 证书指纹。通过后自动创建 GitHub Release，附 Windows x64 压缩包和 Android arm64-v8a 已签名 APK 以及两份宿主源码。带阶段后缀的版本标为预发布。推送 Tag 即触发发布，流程没有单独的人工确认步骤。
 2. 检查 Release 指向的提交、预发布标记、附件和更新日志。私有期间仅仓库有权访问的用户可下载。发布流程不改变仓库可见性。
 
 [git-cliff 配置](../../../.github/cliff.toml)按提交类型分组。首次发版读取当前提交的完整历史，后续从可达的最高正式版本 Tag 之后开始，忽略中间预发布 Tag，避免正式版遗漏候选阶段的改动。合并标题以 `Merge` 开头的提交和标有跳过日志的同步记录会被过滤。
@@ -40,7 +40,7 @@ git push origin refs/tags/v2.0.0
 
 公开仓库 `Kirep-06/E7M` 沿用 RID `E7M`。首次正式版为 `v2.0.0`。保持旧 Tag、Release 和附件可用。不要将 V2 退回旧版版本段。Tag 同时决定 GitHub 版本、客户端版本和 Android 升级顺序。
 
-- Alpha 只发 GitHub 内测包，不上传 Mirror 酱，也不同步日志。Android 宿主只支持 stable 和 beta，内测用户手动安装 Alpha。Beta、RC 上传到 beta，正式版和补丁版上传到 stable。
+- Alpha 默认只发 GitHub。仅 `v2.0.0-alpha.1` 允许从 `dev` 手动补发到 Mirror 酱 `beta`，使用已发布的双端附件，两个平台都返回该版本和 `beta` 渠道后再同步日志。禁止为补发重建已发布的 Tag 或重复创建 Release。Beta、RC 上传到 beta，正式版和补丁版上传到 stable。
 - [版本预检](../../../.github/scripts/mirrorchyan.py)核对渠道内可见的既有 Tag。较高的开发预发布不阻塞正式版补丁。公开分发前再查 Windows 和 Android 的 Mirror 酱最新版本。目标版本必须更高，查询异常时停止。用户已安装较高测试版时，请等待更高版本，勿强行降级。
 - 仓库 Secret 为 `MirrorChyanUploadToken`、`E7M_RELEASE_KEYSTORE_BASE64`、`E7M_RELEASE_KEYSTORE_PASSWORD`、`E7M_RELEASE_KEY_ALIAS` 和 `E7M_RELEASE_KEY_PASSWORD`。Android 工作流的 Release 构建只出未签名 APK。发布时缺少签名或证书不符会阻止创建 Release。
 - [统一分发工作流](../../../.github/workflows/mirrorchyan_release.yml)按完整 Tag 校验 Release、预发布标记、双端安装包和两份宿主源码。自动模式仅补缺失平台。两端各自检查后独立上传，一个失败仍允许另一端完成。两端的公开版本都等于目标版本后才同步更新日志。
@@ -90,7 +90,7 @@ V2 新正式证书 SHA-256 为 `c023c3127db727d7e946ccd2f94fcfce69598125bea2ca1c
 从同一 GitHub Release 免费下载 `E7M-<Tag>-windows-host.tar.gz` 和 `E7M-<Tag>-android-host.tar.gz`，无需 Mirror 酱 CDK。两份归档均含已修改的宿主和原许可证，构建时无需正式密钥。E7M 工程及打包脚本取同 Tag 的 [AGPL-3.0 源码](../../../LICENSE)，框架取 [MaaFramework v6.1.0-rc.1](https://github.com/MaaXYZ/MaaFramework/tree/v6.1.0-rc.1)。以下两种宿主均可从固定上游提交运行适配脚本重建，使用已修改的归档时跳过对应脚本，避免重复应用。
 
 1. Windows 基于 [MFAAvalonia v2.16.6，GPL-3.0](https://github.com/MaaXYZ/MFAAvalonia/tree/8646e0c34fa1fc52cd32505bc2020bae7da9d76a)。把 Windows 源码解压至 `mfa`，在其中用 .NET SDK 10 执行 `dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-x64`。按 [Windows 构建](../../../.github/workflows/install.yml)构建双 Agent，将 `bin/AnyCPU/Release/win-x64/publish` 和匹配的框架运行库组装至 `install`。从干净上游构建时先执行 `python tools/prepare_windows_host.py mfa`。
-2. Android 基于 [MaaFwApp，AGPL-3.0](https://github.com/Aliothmoon/MaaFwApp/tree/66ba63ed6f7beb5bfaa712737f8a30715388c227)。将该提交连同完整历史检出到 `Android/MaaFwApp`，在其中覆盖解压 Android 源码。按 [Android 构建](../../../.github/workflows/android.yml)准备双 Agent、JDK 17、SDK、NDK 和框架。按同 Tag 配置 `local.properties`，例如 `build.versionName=2.0.0`、`build.versionCode=200009999`、`pi.profile=../profile.yaml` 和 `build.releaseAbi=arm64-v8a`。在宿主目录执行 `bash gradlew --no-daemon :app:packPiArchive :app:assembleRelease` 生成未签名 APK。从干净上游构建时先在工程根目录执行 `python tools/prepare_android_host.py Android/MaaFwApp v2.0.0`，替换成实际 Tag，输出为版本码。
+2. Android 基于 [MaaFwApp，AGPL-3.0](https://github.com/Aliothmoon/MaaFwApp/tree/ef25bedca10785e446d8c2d891390f23d6019df6)。将该提交连同完整历史检出到 `Android/MaaFwApp`，在其中覆盖解压 Android 源码。按 [Android 构建](../../../.github/workflows/android.yml)准备双 Agent、JDK 17、SDK、NDK 和框架。按同 Tag 配置 `local.properties`，例如 `build.versionName=2.0.0`、`build.versionCode=200009999`、`pi.profile=../profile.yaml` 和 `build.releaseAbi=arm64-v8a`。在宿主目录执行 `bash gradlew --no-daemon :app:packPiArchive :app:assembleRelease` 生成未签名 APK。从干净上游构建时先在工程根目录执行 `python tools/prepare_android_host.py Android/MaaFwApp v2.0.0`，替换成实际 Tag，输出为版本码。
 
 ## 紧急修复与同步
 

@@ -1,0 +1,65 @@
+{
+    "configs": {
+        "name": "DimensionalExploration investment results",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "InvestmentShelfKR.png",
+            "hits": [
+                "__ExploreShopCardKR",
+                "__ExploreShopNameKR"
+            ]
+        },
+        {
+            "image": "InvestmentConfirmKR.png",
+            "hits": [
+                "__ExploreInvestment"
+            ]
+        },
+        {
+            "image": "InvestmentSold.png",
+            "hits": [
+                "__ExploreShopCardKR",
+                "__ExploreShopNameKR",
+                "__ExploreShopSoldKR"
+            ]
+        },
+        {
+            "image": "ShopInsufficient.png",
+            "hits": [
+                "__ExploreShopCardKR",
+                "__ExploreShopNameKR",
+                "__ExploreShopSoldKR",
+                "__ExploreShopInsufficient"
+            ]
+        },
+        {
+            "image": "InvestmentLevel.png",
+            "hits": [
+                "__ExploreLevelPopup"
+            ]
+        },
+        {
+            "image": "InvestmentLoot.png",
+            "hits": [
+                "__ExploreEventLootClose"
+            ]
+        },
+        {
+            "image": "Clip48Shelf.png",
+            "hits": [
+                "__ExploreShopCard"
+            ]
+        },
+        {
+            "image": "Clip48Paid.png",
+            "hits": [
+                "__ExploreShopCard",
+                "__ExploreShopSold"
+            ]
+        }
+    ]
+}

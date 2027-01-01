@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -82,17 +83,29 @@ def download(url: str, dest: Path) -> None:
     req = urllib.request.Request(url)
     req.add_header("User-Agent", "E7M-v2-android-agents")
     if token:
-        req.add_header("Authorization", f"Bearer {token}")
-    try:
-        resp_ctx = urllib.request.urlopen(req, timeout=600)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 401 and token:
-            req.remove_header("Authorization")
-            resp_ctx = urllib.request.urlopen(req, timeout=600)
-        else:
-            raise
-    with resp_ctx as resp, open(dest, "wb") as out:
-        shutil.copyfileobj(resp, out)
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
+    for attempt in range(3):
+        try:
+            with tempfile.TemporaryDirectory(dir=dest.parent) as directory:
+                partial = Path(directory) / "sdk.zip"
+                with urllib.request.urlopen(req, timeout=60) as resp, partial.open("wb") as out:
+                    shutil.copyfileobj(resp, out)
+                    if resp.headers.get("Content-Length") and out.tell() != int(resp.headers["Content-Length"]):
+                        raise ConnectionError("incomplete Android SDK download")
+                partial.replace(dest)
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code == 401 and token:
+                req.remove_header("Authorization")
+                token = None
+            elif exc.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            if attempt == 2:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        time.sleep(3 * (attempt + 1))
 
 
 def host_ndk_prebuilt() -> str:
@@ -420,6 +433,8 @@ def build_go(*, ndk: Path, abi: str, api: int, version: str, out_so: Path) -> No
     )
     out_so.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
+        sys.executable,
+        str(ROOT / "tools" / "go_events.py"),
         go,
         "build",
         "-mod=readonly",

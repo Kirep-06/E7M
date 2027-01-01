@@ -1,0 +1,204 @@
+{
+    "__SecretShopAlignSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopShelf",
+            "__SecretShopScrollCoins"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopSlideSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopTop",
+            "__SecretShopScrollCoins"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopRetrySlideSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopShelf",
+            "__SecretShopScrollCoins"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopLastSlideSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopShelf",
+            "__SecretShopScrollCoins"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopShowRedSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopBottomLayout",
+            "__SecretShopScrollCoins"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopConfirmRefreshSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopRefreshDialog"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopBookBuySource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopBookOffer"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopBookPaySource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopBookDialog"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopMedalBuySource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopMedalOffer"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopMedalPaySource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopMedalDialog"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopPointsBuySource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopPointsOffer"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopPointsPaySource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopPointsDialog"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopUpdateText": {
+        "recognition": "OCR",
+        "roi": [
+            180,
+            630,
+            173,
+            57
+        ],
+        "expected": [
+            "^立即更新$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopUpdate": {
+        "desc": "仅接在同帧货架底部布局之后，只读一次立即更新，由 SecretShopSameBottom 返回已核对的文字框。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "SecretShopSameBottom"
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopOpenRefreshSource": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopBottomLayout",
+            "__SecretShopUpdate"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopScrollCoins": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1068,
+            88,
+            38,
+            626
+        ],
+        "template": "SceneManager/SecretShopCoin.png",
+        "threshold": 0.84,
+        "order_by": "Vertical",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopAlignRetry": {
+        "recognition": "Custom",
+        "custom_recognition": "SecretShopScroll",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopShowRedRetry": {
+        "recognition": "Custom",
+        "custom_recognition": "SecretShopScroll",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopUpdateEvidence": {
+        "recognition": "And",
+        "all_of": [
+            "__SecretShopUpdateText",
+            "__SecretShopBottomFirstCoin"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopOfferPage": {
+        "recognition": "Or",
+        "any_of": [
+            "__SecretShopTop",
+            "__SecretShopBottomLayout"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

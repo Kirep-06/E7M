@@ -313,6 +313,8 @@ def build_go_agent(
     ldflags = ldflags.strip()
 
     build_cmd = [
+        sys.executable,
+        str(root_dir / "tools" / "go_events.py"),
         "go",
         "build",
     ]

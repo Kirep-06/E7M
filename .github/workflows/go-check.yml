@@ -7,9 +7,9 @@ on:
 permissions:
   contents: read
 
-# 同一 PR / 分支再次推送时取消上一次运行，旧提交的验证不必跑完
+# dev 的每次推送独立验证，其他分支沿用原取消策略。
 concurrency:
-  group: go-check-${{ github.ref }}
+  group: go-check-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +21,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           show-progress: false
 

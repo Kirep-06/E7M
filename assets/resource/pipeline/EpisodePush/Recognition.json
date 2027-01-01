@@ -62,17 +62,10 @@
     "EpisodeSupport": {
         "recognition": "And",
         "all_of": [
-            "EpisodeSupportTitle",
             "EpisodeChooseTeam",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeSupportLoading"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeSupportReady"}
         ],
-        "box_index": 1
+        "box_index": 0
     },
     "EpisodeJoinHero": {
         "recognition": "TemplateMatch",
@@ -110,10 +103,10 @@
             {
                 "recognition": "ColorMatch",
                 "roi": [
-                    94,
-                    215,
-                    31,
-                    32
+                    34,
+                    214,
+                    40,
+                    37
                 ],
                 "method": 40,
                 "lower": [
@@ -189,54 +182,29 @@
             "EpisodePrepareMenu"
         ]
     },
+    "EpisodeStartLabel": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1085,
+            630,
+            133,
+            57
+        ],
+        "template": "EpisodePush/StartLabel.png",
+        "green_mask": true,
+        "threshold": 0.74
+    },
     "EpisodeReady": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "OCR",
-                "roi": [
-                    1085,
-                    630,
-                    133,
-                    57
-                ],
-                "expected": [
-                    "^进行任务$"
-                ]
-            },
-            {
-                "recognition": "OCR",
-                "roi": [
+            "EpisodeStartLabel",
+            {"recognition": "OCR", "roi": [
                     52,
                     4,
                     137,
                     59
-                ],
-                "expected": [
-                    "^准备战斗$"
-                ]
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeEnergyTitle"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodePowerWarning"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InBattleTeamWarning"
-                }
-            }
+                ], "expected": ["^准备战斗$"]},
+            {"recognition": "Custom", "custom_recognition": "EpisodeTeamReady"}
         ]
     },
     "EpisodePowerWarning": {
@@ -301,20 +269,6 @@
         ],
         "box_index": 2
     },
-    "EpisodeEnergy": {
-        "recognition": "OCR",
-        "roi": [
-            970,
-            643,
-            92,
-            36
-        ],
-        "expected": [
-            "^[1-9][0-9]*/[0-9]+$"
-        ],
-        "only_rec": true,
-        "threshold": 0.93
-    },
     "EpisodeSupportLoading": {
         "recognition": "OCR",
         "roi": [
@@ -371,34 +325,6 @@
         ],
         "count": 12
     },
-    "EpisodeRowTitle": {
-        "recognition": "OCR",
-        "roi": [
-            89,
-            214,
-            310,
-            36
-        ],
-        "expected": [
-            ".+"
-        ],
-        "only_rec": true,
-        "threshold": 0.9
-    },
-    "EpisodeMission": {
-        "recognition": "OCR",
-        "roi": [
-            881,
-            113,
-            310,
-            36
-        ],
-        "expected": [
-            ".+"
-        ],
-        "only_rec": true,
-        "threshold": 0.9
-    },
     "EpisodeAlbum": {
         "recognition": "OCR",
         "roi": [
@@ -418,20 +344,7 @@
         "all_of": [
             "EpisodeStageFocus",
             "InEpisode",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeAlbum"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeSettlementVisible"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeMissionList"}
         ]
     },
     "EpisodeChecked": {
@@ -439,14 +352,7 @@
         "all_of": [
             "EpisodeRow",
             "EpisodeStageCheck",
-            "EpisodeClearedMark",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeStageLock"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeStageComplete"}
         ]
     },
     "EpisodeLocked": {
@@ -454,20 +360,7 @@
         "all_of": [
             "EpisodeRow",
             "EpisodeStageLock",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeStageCheck"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeClearedMark"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeStageLocked"}
         ]
     },
     "EpisodeAvailable": {
@@ -475,34 +368,11 @@
         "all_of": [
             "EpisodeRow",
             "EpisodeActive",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeStageCheck"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeClearedMark"
-                }
-            },
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeStageLock"
-                }
-            },
-            {
-                "recognition": "Or",
-                "any_of": [
+            {"recognition": "Custom", "custom_recognition": "EpisodeStagePlayable"},
+            {"recognition": "Or", "any_of": [
                     "EpisodeFightStage",
                     "EpisodeStoryStage"
-                ]
-            }
+                ]}
         ]
     }
 }

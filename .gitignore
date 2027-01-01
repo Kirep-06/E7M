@@ -494,3 +494,7 @@ Android/agent-dist/
 *.jks.b64
 
 .venv/
+
+# Local research data and working notes
+/experiments/
+/.codex/

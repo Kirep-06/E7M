@@ -1,0 +1,10 @@
+Dimensional Exploration
+
+The selection rules and portions of the template set under
+assets/resource/image/DimensionalExploration are adapted from pelierze/EAB
+https://github.com/pelierze/EAB/tree/7d08d2e1e1e4bfb0086df218c339e225c6e688c5
+(src/chaos and images/chaos, GPL-3.0, see LICENSE.EAB).
+
+The E7M implementation uses MaaFramework Pipeline and Go, with additional
+crops from local Simplified Chinese gameplay. Epic Seven artwork remains
+the property of its respective rights holders.

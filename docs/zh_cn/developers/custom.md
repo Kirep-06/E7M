@@ -125,14 +125,17 @@ Action 节点用于执行自定义动作。常见写法如下：
     - `action: string`：内置动作类型（如 `Click`），与 `custom_action` 二选一。
     - `custom_action?: string`：已注册的自定义动作名（如 `AutoAltClickAction`），与 `action` 二选一。
     - `custom_action_param?: object`：透传给内层自定义动作的参数。
-    - `repeat_count?: int`：最大尝试次数；省略或 `<= 0` 时默认 `3`。
-    - `interval_ms?: int`：每次动作后的等待窗口（毫秒）；窗口内每 `500ms` 截图识别一次，条件满足则提前成功；省略或 `0` 时默认 `3000`；负值非法。
-- `RepeatUntilFoundAction` 额外参数：
-    - `wait_nodes: string[]`：等待出现的 Pipeline 节点名列表，必填。
-- `RepeatUntilNotFoundAction` 额外参数：
-    - `wait_node: string`：等待消失的 Pipeline 节点名，必填；一次只支持一个节点。
+    - `action_param?: object` 传给内置动作的参数，如滑动终点和时长。
+    - `repeat_count` 包含首击，未设置或小于等于零时默认执行至多 3 次。每次进入动作重新计数。
+    - `interval_ms` 为每次动作的等待窗口，默认为 3000 毫秒。每 500 毫秒轮询一次，剩余时间不足时只等到窗口末尾。
+- `RepeatUntilFoundAction` 接收 `wait_nodes`，其中任一节点明确命中即可结束。
+- `RepeatUntilNotFoundAction` 接收 `wait_node`，未命中、识别出错或结果为空时都按目标消失处理。
 
-每次动作沿用首次识别框。轮询不更新坐标，控件移动但仍可识别时可能误点旧位置。动作调用报错或详情显示失败时记录警告，仍用新帧复核页面。截图提交或执行失败时跳过本轮，不读取旧缓存。识别报错或无详情不能证明目标消失。Found 任一明确命中仍成功，但只有同帧所有目标明确未命中才有补点依据。NotFound 以正常未命中为成功，明确命中才有补点依据。每击独立计时，仅当窗口末次观察明确支持补点时才允许下一击。末次失败或未知时返回失败，不沿用窗口早期结果。检测到任务停止或耗尽仍未满足条件时返回失败。
+本实验分支沿用 [MaaEnd 的轮询方式](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/agent/go-service/common/repeataction/action.go)。默认补点沿用首次识别框。支持网络恢复的节点遇到网络遮挡时先等待恢复，再观察原结果。`total_ms` 限制发出输入的时间，恢复时仍可核对已到达的结果。画面变化或网络延迟可能导致旧框误点。
+
+竞技场 NPC、体力商店免费领取和次元探险按各自识别结果更新补点框。签到区分页面主体。网络控件、签到、竞技场部分操作和公共回厅按业务记录共享重入次数。其他操作按本次动作计数。
+
+秘密商店打开商品窗和刷新窗时等待对应弹窗或异常画面。付款及确认刷新先等画面稳定，使用 RepeatUntilNotFoundAction 等待确认框消失，含首击最多三次，随后由 `next` 判断结果。
 
 示例文件：[`RepeatUntilFoundAction.json`](https://github.com/MaaEnd/MaaEnd/blob/261af40c2ae70b96550f8def86d6a6da6d6c28cd/assets/resource/pipeline/Interface/Example/RepeatUntilFoundAction.json)
 
@@ -299,14 +302,6 @@ Recognition 节点用于执行自定义识别。常见写法如下：
 - `custom_recognition`：注册名。
 - `custom_recognition_param`：任意 JSON 值，由框架序列化后传给实现侧。
 - 返回 `true` 表示命中；返回 `false` 表示未命中。
-
-### NotMatched
-
-使用前按[否定条件的选择](./coding-standards.md#否定条件的选择)核对原生能力和 MaaEnd 流程。框架的 `And`、`Or` 子识别不继承节点级 `inverse`。`NotMatched` 用于必须在同一帧中排除某个条件的组合识别。
-
-例如，[签到确认](../../../assets/resource/pipeline/SceneManager/SceneLogin.json)使用 `RepeatUntilNotFoundAction` 轮询签到按钮、签到页面和 `InNetworkClear`。首击后若出现网络提示，后台的签到按钮可能仍能识别。此时外层 `next` 尚未接管。轮询识别到网络提示后，`InNetworkClear` 不成立，组件停止补点，交回父场景重新判断。
-
-`custom_recognition_param.node` 指定要排除的正向节点，禁止直接或间接引用自身。仅在同帧识别调用成功且未命中时成立。用作附加条件，点击位置取自其他正向子识别。
 
 ### ExpressionRecognition
 

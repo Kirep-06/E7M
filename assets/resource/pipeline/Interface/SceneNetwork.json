@@ -1,6 +1,21 @@
 {
     "SceneWaitNetworkExit": {
         "desc": "任务内等待网络遮挡消失，沿用公共重试。返回后由调用方重新识别原目标",
+        "recognition": "And",
+        "all_of": ["SceneWaitNetworkExitSource"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]__ScenePrivateNetworkDiamondPending",
+            "__ScenePrivateRetry",
+            "__ScenePrivateDisconnectClose",
+            "__ScenePrivateNetworkClearReached",
+            "[JumpBack]__ScenePrivateNetworkPending"
+        ]
+    },
+    "SceneWaitNetworkExitSource": {
         "recognition": "Or",
         "any_of": [
             "InNetworkDiamond",
@@ -8,11 +23,6 @@
         ],
         "pre_delay": 0,
         "post_delay": 0,
-        "rate_limit": 1000,
-        "next": [
-            "SceneLoginRequired",
-            "__ScenePrivateRetry",
-            "InNetworkClear"
-        ]
+        "rate_limit": 0
     }
 }

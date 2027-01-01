@@ -28,37 +28,59 @@
         "rate_limit": 0
     },
     "__ScenePrivateForgeAnvil": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            600,
-            610,
-            272,
-            62
+        "recognition": "And",
+        "all_of": [
+            {
+                "sub_name": "icon",
+                "recognition": "TemplateMatch",
+                "roi": [
+                    600,
+                    610,
+                    424,
+                    62
+                ],
+                "template": "SceneManager/ForgeAnvilMask.png",
+                "green_mask": true,
+                "threshold": 0.8
+            },
+            {
+                "recognition": "TemplateMatch",
+                "roi": "icon",
+                "roi_offset": [
+                    5,
+                    5,
+                    -15,
+                    -15
+                ],
+                "template": "SceneManager/ForgeAnvilTarget.png",
+                "green_mask": true,
+                "threshold": 0.75
+            }
         ],
-        "template": "SceneManager/ForgeAnvil.png",
-        "threshold": 0.86,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ScenePrivateOpenForge": {
         "recognition": "And",
-        "all_of": [
-            "__ScenePrivateForgeAnvil",
-            "InHome",
-            "InSceneClear"
-        ],
+        "all_of": ["__ScenePrivateOpenForgeSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateForgeReached"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenForge",
             "wait_nodes": [
                 "InForge",
                 "__ScenePrivateNetworkVisible",
                 "InDateChange",
                 "InLogin",
-                "InCommonPopup"
+                "InForgeCommonPopup"
             ],
             "interval_ms": 6000
         },
@@ -71,11 +93,12 @@
     "__ScenePrivateForgeWait": {
         "pre_delay": 0,
         "post_delay": 0,
-        "rate_limit": 1000,
+        "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
             "__ScenePrivateDateToForge",
+            "__ScenePrivateDateToForgeRelogin",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
@@ -83,7 +106,7 @@
             "[JumpBack]__ScenePrivateSignInConfirm",
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]ForgeCloseLevel",
-            "InForge",
+            "__ScenePrivateForgeReached",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
             "[JumpBack]SceneWaitLoadingExit"
         ]
@@ -94,6 +117,30 @@
             "InDateChange"
         ],
         "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterForge"
+        ]
+    },
+    "__ScenePrivateOpenForgeSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateForgeAnvil",
+            "InHome"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateToForgeRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
         "post_delay": 0,
         "rate_limit": 0,
         "next": [

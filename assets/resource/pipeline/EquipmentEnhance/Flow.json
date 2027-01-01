@@ -1,0 +1,225 @@
+{
+    "EquipmentEnhanceStart": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentStartItem"
+        ],
+        "attach": {
+            "Limit": 50,
+            "Sell": false,
+            "Continue": false
+        }
+    },
+    "__EquipmentStartItem": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentStartItem",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentEvaluate"
+        ]
+    },
+    "__EquipmentEvaluate": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentEvaluate",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentDone",
+            "__EquipmentAuto",
+            "__EquipmentSale",
+            "__EquipmentBack"
+        ]
+    },
+    "__EquipmentAuto": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentAuto",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentTier"
+        ]
+    },
+    "__EquipmentTier": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentTier",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentSubmit"
+        ]
+    },
+    "__EquipmentSale": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentSale",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentConfirm"
+        ]
+    },
+    "__EquipmentSubmit": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentSubmit",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "[JumpBack]__EquipmentClosePowderRefund",
+            "__EquipmentEvaluate"
+        ]
+    },
+    "__EquipPowderRefundReady": {
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "TemplateMatch", "roi": [
+                    562,
+                    137,
+                    156,
+                    60
+                ], "template": "SceneManager/RewardPopupTitle.png", "threshold": 0.9},
+            {"recognition": "OCR", "roi": [
+                    468,
+                    221,
+                    344,
+                    40
+                ], "expected": ["^超过上限的经验值已作为强化粉末返还[。.]?$"], "only_rec": true},
+            "InDialogCloseReady"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipmentClosePowderRefund": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentClosePowderRefund",
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipPage"
+        ]
+    },
+    "__EquipmentConfirm": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentConfirm",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentReturned"
+        ]
+    },
+    "__EquipmentBack": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentBack",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentReturned"
+        ]
+    },
+    "__EquipmentReturned": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentReturned",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentLost",
+            "__EquipmentDone",
+            "__EquipmentStartItem",
+            "__EquipmentSelect"
+        ]
+    },
+    "__EquipmentSelect": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentSelect",
+        "pre_delay": 0,
+        "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EquipmentDate",
+            "__EquipmentStartItem"
+        ]
+    },
+    "__EquipmentDone": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentDone",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipmentDate": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipmentLost": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentLost",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "FalseAction",
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

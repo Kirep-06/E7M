@@ -18,14 +18,14 @@ type quote struct {
 }
 
 // 单价在开窗这一帧的货架按钮上，确认框只问是否刷新。
-var refresh = quote{"__SecretShopShelf", "Refresh.png", 3, "872e244861ed099dd52e975f6d4d1295c6c049b7cc63e499e549c3bfdcee13ca"}
+var refresh = quote{"__SecretShopShelf", "Refresh.png", 3, "254207d5fb0d857adb5e9e1156a56e184df9fd0a901e7c01c819f39795b9b546"}
 
 func priceFor(name string) *quote {
 	if name == "__SecretShopOpenRefresh" {
 		return &refresh
 	}
 	for i := range products {
-		if name == products[i].pay {
+		if name == products[i].buy {
 			return &products[i].quote
 		}
 	}
@@ -60,9 +60,16 @@ func (q *quote) match(ctx *maa.Context, action maa.NodeActionDetail) uint64 {
 	return q.price
 }
 
-// 从付款框或刷新底栏取出价格子识别，层级不符时不猜测其他位置。
+// 从货架商品或刷新底栏取出价格子识别，层级不符时不猜测其他位置。
 func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.RecognitionResult {
-	if d == nil || !d.Hit || d.Name != name || d.Algorithm != "And" || len(d.CombinedResult) != 1 {
+	if d == nil || !d.Hit || d.Name != name || d.Algorithm != "And" {
+		return nil
+	}
+	if q == &refresh {
+		if len(d.CombinedResult) != 1 && !(len(d.CombinedResult) == 2 && d.CombinedResult[1] != nil && d.CombinedResult[1].Name == "__SecretShopUpdate" && d.CombinedResult[1].Box == d.Box) {
+			return nil
+		}
+	} else if len(d.CombinedResult) != 1 {
 		return nil
 	}
 	sub := d.CombinedResult[0]
@@ -72,14 +79,29 @@ func (q *quote) priceHit(d *maa.RecognitionDetail, name string) *maa.Recognition
 		}
 		sub = sub.CombinedResult[4]
 	}
-	if sub == nil || sub.Name != q.node || sub.Algorithm != "And" || len(sub.CombinedResult) != 2 {
+	if sub == nil || sub.Name != q.node || sub.Algorithm != "And" || len(sub.CombinedResult) != q.parts() {
 		return nil
 	}
-	price := sub.CombinedResult[0]
+	price := sub.CombinedResult[q.priceIndex()]
 	if price == nil || price.Results == nil {
 		return nil
 	}
 	return price.Results.Best
+}
+
+// 刷新底栏先核刷新按钮。商品先找图标和可购标记，再核同行标价，最后定位点击框。
+func (q *quote) priceIndex() int {
+	if q == &refresh {
+		return 0
+	}
+	return 2
+}
+
+func (q *quote) parts() int {
+	if q == &refresh {
+		return 1
+	}
+	return 4
 }
 
 // 当前生效的节点可能被覆盖，核对价格模板和匹配方式后才能采用原单价。
@@ -88,10 +110,10 @@ func (q *quote) verifiedNode(node *maa.Node) bool {
 		return false
 	}
 	and, ok := node.Recognition.Param.(*maa.AndRecognitionParam)
-	if !ok || and == nil || len(and.AllOf) != 2 || and.AllOf[0].Inline == nil {
+	if !ok || and == nil || len(and.AllOf) != q.parts() || and.AllOf[q.priceIndex()].Inline == nil {
 		return false
 	}
-	match, ok := and.AllOf[0].Inline.Param.(*maa.TemplateMatchParam)
+	match, ok := and.AllOf[q.priceIndex()].Inline.Param.(*maa.TemplateMatchParam)
 	if !ok || match == nil || match.GreenMask || len(match.Template) != 1 || match.Template[0] != "SecretShop/"+q.file {
 		return false
 	}
@@ -108,7 +130,8 @@ func (q *quote) verifiedHit(hit maa.TemplateMatchResult) bool {
 		// 亚服简中原帧均 >= 0.99995。0.9 的货架判据不足以核实图标旁的数字 3。
 		return hit.Box == (maa.Rect{80, 637, 72, 45}) && hit.Score >= 0.9999 && hit.Score <= 1
 	}
-	return hit.Box == (maa.Rect{647, 495, 82, 29}) && hit.Score >= 0.95 && hit.Score <= 1
+	return hit.Box[0] >= 1116 && hit.Box[0] <= 1129 && hit.Box[1] >= 88 && hit.Box[1] <= 615 &&
+		hit.Box[2] == 112 && hit.Box[3] == 30 && hit.Score >= 0.976 && hit.Score <= 1
 }
 
 // 同名模板换图也必须重新核价。按 PI 资源和控制器附加目录检查覆盖。

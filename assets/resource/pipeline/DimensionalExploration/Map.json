@@ -1,0 +1,288 @@
+{
+    "__ExploreMap": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "map",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreEnterBattle",
+            "__ExploreEnterElite",
+            "__ExploreEnterBoss",
+            "__ExploreEnterRest",
+            "__ExploreEnterSupply",
+            "__ExploreEnterShop",
+            "__ExploreEnterEvent"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
+        ]
+    },
+    "__ExploreResumeMap": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "map",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreEnterBattle",
+            "__ExploreEnterElite",
+            "__ExploreEnterBoss",
+            "__ExploreEnterRest",
+            "__ExploreEnterSupply",
+            "__ExploreEnterShop",
+            "__ExploreEnterEvent"
+        ]
+    },
+    "__ExploreEnterBattle": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSkipStory",
+            "__ExploreBeginBattle"
+        ]
+    },
+    "__ExploreEnterElite": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSkipStory",
+            "__ExploreBeginBattle"
+        ]
+    },
+    "__ExploreEnterBoss": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSkipStory",
+            "__ExploreBeginBattle"
+        ]
+    },
+    "__ExploreEnterRest": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSkipStory",
+            "__ExploreRestRank",
+            "__ExploreLeaveRest"
+        ]
+    },
+    "__ExploreEnterSupply": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSkipStory",
+            "__ExploreCancelSupply",
+            "__ExploreSupplyLoot",
+            "__ExploreLeaveSupply"
+        ]
+    },
+    "__ExploreEnterEvent": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSkipStory",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreChooseEvent",
+            "__ExploreNarration",
+            "__ExplorePickDeparture",
+            "__ExploreFill",
+            "__ExploreConsume",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "__ExploreBeginBattle",
+            "__ExploreCloseLoot"
+        ]
+    },
+    "__ExploreEnterShop": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "custom_action": "ExploreVerify",
+            "position_risk": "irreversible",
+            "wait_node": "__ExplorePending",
+            "retry_node": "__ExplorePending",
+            "input_after": [],
+            "input_identity": true,
+            "total_ms": 30000
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSkipStory",
+            "__ExploreCancelPurchase",
+            "__ExploreOpenOffer",
+            "__ExploreExitShop"
+        ]
+    }
+}

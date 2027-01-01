@@ -1,0 +1,72 @@
+{
+    "configs": {
+        "name": "DimensionalExploration investment",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "Clip48ShopDetail.png",
+            "hits": [
+                "__ExploreShopDetail"
+            ]
+        },
+        {
+            "image": "Clip48Shelf.png",
+            "hits": [
+                "__ExploreShop",
+                {
+                    "node": "__ExploreShopIcon",
+                    "box": [
+                        441,
+                        176,
+                        66,
+                        65
+                    ]
+                },
+                {
+                    "node": "__ExploreShopPrice",
+                    "box": [
+                        470,
+                        286,
+                        38,
+                        34
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Clip48Payment.png",
+            "hits": [
+                "__ExploreInvestment",
+                "__ExplorePayCost",
+                {
+                    "node": "__ExploreBuyButton",
+                    "box": [
+                        786,
+                        482,
+                        73,
+                        46
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Clip48Paid.png",
+            "hits": [
+                "__ExploreShop"
+            ]
+        },
+        {
+            "image": "Clip48ExitShop.png",
+            "hits": [
+                "__ExploreExitPrompt"
+            ]
+        },
+        {
+            "image": "Clip48AfterShop.png",
+            "hits": []
+        }
+    ]
+}

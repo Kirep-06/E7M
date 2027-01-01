@@ -1,7 +1,158 @@
 {
-    "EpisodeWaitBattleResult": {
-        "desc": "开战后先判战果。缺员和装备提示各确认一次，战力警告仍按原选项处理。",
+    "__EpisodeAwaitStart": {
+        "desc": "先看战果、战斗和剧情。未进场时按本次请求及当前画面复核战前提示或开战。",
         "pre_delay": 0,
+        "anchor": {
+            "EpisodeExpiredRecovery": ""
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "EpisodeDefeatStop",
+            "__EpisodeCheckVictory",
+            "__EpisodeInCombat",
+            "__EpisodeSubmitExpired",
+            "[JumpBack]SceneSkipTutorial",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "__EpisodeTitle",
+            "__EpisodeIntro",
+            "EpisodeConfirmMissingHero",
+            "EpisodeConfirmEquipment",
+            "EpisodeAcceptWarning",
+            "EpisodeStart"
+        ],
+        "on_error": [
+            "__EpisodeDeadlineCheck"
+        ]
+    },
+    "__EpisodeAwaitReceipt": {
+        "desc": "已见胜利候选时只核实战场或战果，不再提交战前操作。",
+        "pre_delay": 0,
+        "anchor": {
+            "EpisodeExpiredRecovery": ""
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmittedRelogin",
+            "__EpisodeDateSubmitted",
+            "EpisodeDefeatStop",
+            "__EpisodeCheckVictory",
+            "__EpisodeInCombat",
+            "__EpisodeSubmitExpired"
+        ]
+    },
+    "__EpisodeSubmitExpired": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSubmitExpired",
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitExpired"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]EpisodeExpiredRecovery",
+            "FailedNode"
+        ]
+    },
+    "__EpisodeWaitExpired": {
+        "desc": "战前请求已超时，续等只接受战果、战斗或剧情，不再提交。",
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitExpired"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "EpisodeDefeatStop",
+            "EpisodeVictoryCandidate",
+            "__EpisodeInCombat",
+            "[JumpBack]SceneSkipTutorial",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "__EpisodeTitle",
+            "__EpisodeIntro"
+        ],
+        "on_error": [
+            "__EpisodeTimeout",
+            "FailedNode"
+        ]
+    },
+    "__EpisodeCheckVictory": {
+        "recognition": "And",
+        "all_of": [
+            "__EpisodeVictoryCandidateSource"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "EpisodeVictoryConfirmed",
+            "__EpisodeSubmitExpired",
+            "__EpisodeAwaitReceipt"
+        ]
+    },
+    "__EpisodeInCombat": {
+        "recognition": "And",
+        "all_of": ["EpisodeCombatVisible"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "__EpisodeIntro": {
+        "recognition": "And",
+        "all_of": [{"recognition": "Or", "any_of": [
+                    "EpisodeWaitDialogue",
+                    "__EpisodeConfirmStorySource",
+                    "__EpisodeSkipStoryVisible",
+                    "__EpisodeVideoObserved"
+                ]}],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "__EpisodeProgressVisible": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeClear",
+            "EpisodeFailed",
+            "EpisodeCombatVisible",
+            "EpisodeStoryPrompt",
+            "EpisodeStorySkip",
+            "EpisodeVideoHint",
+            "EpisodeVideoDownload",
+            "EpisodeEnergyTitle",
+            "EpisodeWaitDialogue",
+            "InSkippableTutorial"
+        ]
+    },
+    "EpisodeWaitBattleResult": {
+        "desc": "已进入战场或剧情，优先判断战果，不再提交战前请求。",
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "EpisodeWaitBattleResult"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
@@ -11,25 +162,34 @@
             "[JumpBack]SceneSkipTutorial",
             "EpisodeDefeatStop",
             "EpisodeVictoryCandidate",
+            "EpisodeGoldCandidate",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]EpisodeMissingHero",
-            "[Anchor]EpisodeEquipment",
-            "EpisodeAcceptWarning",
-            "[JumpBack]EpisodeVideoHold",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "__EpisodeTitle",
             "[JumpBack]EpisodeConfirmStory",
             "[JumpBack]EpisodeSkipStory",
+            "[Anchor]EpisodeStarterAuto",
             "EpisodeSetSpeed",
             "EpisodeSetAuto",
-            "[JumpBack]EpisodeCombatVisible",
-            "[JumpBack]EpisodeMotionHold"
+            "[Anchor]EpisodeStarterTurn",
+            "[JumpBack]__EpisodeCombatReturn",
+            "[JumpBack]SceneCloseClickNotice",
+            "[JumpBack]EpisodeWaitDialogue",
+            "[JumpBack]EpisodeVideoHold"
+        ],
+        "on_error": [
+            "__EpisodeTimeout",
+            "FailedNode"
         ]
+    },
+    "__EpisodeDefeatStopSource": {
+        "recognition": "And",
+        "all_of": ["EpisodeFailed"]
     },
     "EpisodeDefeatStop": {
         "recognition": "And",
-        "all_of": [
-            "EpisodeFailed",
-            "InSceneClear"
-        ],
+        "all_of": ["__EpisodeDefeatStopSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
@@ -37,17 +197,21 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__EpisodeDateDefeat",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "__EpisodeDefeatTitle",
             "EpisodeReturnHome"
         ]
+    },
+    "__EpisodeVictoryCandidateSource": {
+        "recognition": "And",
+        "all_of": ["EpisodeClear"]
     },
     "EpisodeVictoryCandidate": {
         "desc": "第二帧出现遮挡时回到战斗判断重新取首帧，不跨回跳累计胜利证据。",
         "recognition": "And",
-        "all_of": [
-            "EpisodeClear",
-            "InSceneClear",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["__EpisodeVictoryCandidateSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
@@ -59,72 +223,143 @@
     },
     "EpisodeVictoryConfirmed": {
         "recognition": "And",
-        "all_of": [
-            "EpisodeClear",
-            "InSceneClear",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["EpisodeClear"],
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "EpisodeVideoHold",
+                "EpisodeSkipStory",
+                "EpisodeConfirmStory"
+            ],
+            "strict": true
+        },
         "post_delay": 0,
         "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__EpisodeDateSubmitted",
-            "EpisodeRewardsArrived",
-            "[JumpBack]SceneHandleCommonPopup",
-            "EpisodeDismissVictory"
+            "__EpisodeWaitVictory"
         ]
     },
-    "EpisodeVideoHold": {
+    "__EpisodeVideoObserved": {
+        "desc": "仅供战前等待识别剧情进展，动态观察不授权长按。",
         "recognition": "And",
         "all_of": [
             {
                 "recognition": "Or",
                 "any_of": [
-                    "EpisodeVideoHint",
-                    "EpisodeVideoDownload"
+                    {"recognition": "And", "all_of": [{"recognition": "Or", "any_of": [
+                                    "EpisodeVideoHint",
+                                    "EpisodeVideoDownload"
+                                ]}]},
+                    {"recognition": "Custom", "custom_recognition": "EpisodeStoryMotion"}
                 ]
+            }
+        ]
+    },
+    "__EpisodeVideoHoldVisual": {
+        "recognition": "Or",
+        "any_of": [
+            {
+                "recognition": "And",
+                "all_of": [
+                    "EpisodeVideoHint",
+                    {
+                        "recognition": "Custom",
+                        "custom_recognition": "EpisodeButtonText",
+                        "roi": "EpisodeVideoHint"
+                    }
+                ],
+                "box_index": 1
             },
-            "InSceneClear"
+            {
+                "recognition": "And",
+                "all_of": [
+                    "EpisodeVideoDownload",
+                    {
+                        "recognition": "Custom",
+                        "custom_recognition": "EpisodeButtonText",
+                        "roi": "EpisodeVideoDownload"
+                    }
+                ],
+                "box_index": 1
+            },
+            {"recognition": "Custom", "custom_recognition": "EpisodeVideoMotion"}
+        ]
+    },
+    "__EpisodeVideoHoldSource": {
+        "recognition": "And",
+        "all_of": [
+            "__EpisodeVideoHoldVisual",
+            {"recognition": "Custom", "custom_recognition": "EpisodeVideoInput"}
         ],
+        "box_index": 0
+    },
+    "EpisodeVideoHold": {
+        "desc": "提示、下载标记或剧情及战斗等待中连续三次变化的未知画面共用额度。中心点击后复核并长按 3.5 秒计一次，同阶段含补点最多三次，战斗复现后重新计数。",
+        "max_hit": 3,
+        "recognition": "And",
+        "all_of": ["__EpisodeVideoHoldSource"],
         "pre_delay": 0,
-        "action": "LongPress",
-        "target": [
-            640,
-            360
-        ],
-        "duration": 3000,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "LongPress",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeVideoHold",
+            "retry_node": "EpisodeVideoHold",
+            "input_after": [
+                "EpisodeAdvanced",
+                "EpisodeVictoryConfirmed",
+                "__EpisodeCombatReturn"
+            ],
+            "action_param": {
+                "target": [
+                    640,
+                    360
+                ],
+                "duration": 3500
+            },
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0
     },
-    "EpisodeMotionHold": {
-        "recognition": "Custom",
-        "custom_recognition": "EpisodeStoryMotion",
-        "pre_delay": 0,
-        "action": "LongPress",
-        "target": [
-            640,
-            360
-        ],
-        "duration": 3000,
-        "post_delay": 0
-    },
-    "EpisodeConfirmStory": {
+    "__EpisodeConfirmStorySource": {
         "recognition": "And",
         "all_of": [
             "EpisodeStoryConfirm",
-            "EpisodeStoryPrompt",
-            "InSceneClear",
-            "InBusinessInputClear"
+            {"recognition": "Custom", "custom_recognition": "EpisodeStoryInput"}
         ],
-        "box_index": 0,
+        "box_index": 0
+    },
+    "EpisodeConfirmStory": {
+        "max_hit": 5,
+        "recognition": "And",
+        "all_of": ["__EpisodeConfirmStorySource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeConfirmStory",
+            "retry_node": "EpisodeConfirmStory",
+            "input_after": [
+                "EpisodeAdvanced",
+                "EpisodeVictoryConfirmed",
+                "__EpisodeCombatReturn"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwindRelogin",
             "__EpisodeDateUnwind",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "EpisodeConfirmGone"
         ]
     },
@@ -137,46 +372,81 @@
         "pre_delay": 0,
         "post_delay": 0
     },
-    "EpisodeSkipStory": {
-        "desc": "只在原跳过按钮仍可用时补点。确认框即使露出底层跳过文字，也必须交给确认节点。",
+    "__EpisodeSkipStoryVisible": {
         "recognition": "And",
         "all_of": [
             "EpisodeStorySkip",
-            "InSceneClear",
-            "InBusinessInputClear",
+            {"recognition": "Custom", "custom_recognition": "EpisodeSkipInput"}
+        ],
+        "box_index": 0
+    },
+    "__EpisodeSkipStorySource": {
+        "recognition": "And",
+        "all_of": [
+            "__EpisodeSkipStoryVisible",
             {
                 "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeSkipBlocked"
-                }
+                "custom_recognition": "EpisodeButtonText",
+                "roi": "__EpisodeSkipStoryVisible"
             }
         ],
-        "box_index": 0,
+        "box_index": 1
+    },
+    "EpisodeSkipStory": {
+        "desc": "只在原跳过按钮仍可用时补点。确认框即使露出底层跳过文字，也必须交给确认节点。",
+        "max_hit": 5,
+        "recognition": "And",
+        "all_of": ["__EpisodeSkipStorySource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "EpisodeSkipStory"
+            "wait_node": "__EpisodeSkipStoryVisible",
+            "position_risk": "irreversible",
+            "retry_node": "EpisodeSkipStory",
+            "input_after": [
+                "EpisodeAdvanced",
+                "EpisodeVictoryConfirmed",
+                "__EpisodeCombatReturn"
+            ],
+            "input_resume": "EpisodeSeek"
         },
         "post_delay": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwindRelogin",
             "__EpisodeDateUnwind",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "EpisodeConfirmStory",
             "EpisodeSkipGone"
         ]
     },
     "EpisodeSkipGone": {
-        "recognition": "Or",
-        "any_of": [
-            "EpisodeSkipStory"
-        ],
+        "recognition": "And",
+        "all_of": ["__EpisodeSkipStoryVisible"],
         "inverse": true,
         "pre_delay": 0,
+        "post_delay": 0
+    },
+    "__EpisodeCombatReturn": {
+        "recognition": "And",
+        "all_of": ["EpisodeCombatVisible"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "EpisodeVideoHold",
+                "EpisodeSkipStory",
+                "EpisodeConfirmStory"
+            ],
+            "strict": true
+        },
         "post_delay": 0
     },
     "EpisodeCombatVisible": {
@@ -184,22 +454,35 @@
         "recognition": "And",
         "all_of": [
             "EpisodePauseIcon",
-            "EpisodeBattlePause",
-            "InSceneClear"
+            "EpisodeBattlePause"
         ],
         "pre_delay": 0,
         "post_delay": 0
     },
-    "EpisodeReturnHome": {
+    "__EpisodeReturnHomeSource": {
         "recognition": "And",
         "all_of": [
             "EpisodeFailedHome",
-            "EpisodeFailed",
-            "InSceneClear"
+            "EpisodeFailed"
         ],
-        "box_index": 0,
+        "box_index": 0
+    },
+    "EpisodeReturnHome": {
+        "recognition": "And",
+        "all_of": ["__EpisodeReturnHomeSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "EpisodeReturnHome",
+            "retry_node": "EpisodeReturnHome",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -207,33 +490,150 @@
             "[JumpBack]SceneWaitNetworkExit",
             "__EpisodeDateDefeat",
             "[JumpBack]SceneHandleCommonPopup",
-            "EpisodeHomeAfterDefeat"
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "EpisodeHomeAfterDefeat",
+            "__EpisodeDefeatTitle"
         ]
     },
     "EpisodeHomeAfterDefeat": {
         "recognition": "And",
-        "all_of": [
-            "InHome",
-            "InSceneClear"
-        ],
+        "all_of": ["InHomeArrived"],
         "pre_delay": 0,
         "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "FailedNode"
-        ]
+        "rate_limit": 0
     },
     "EpisodeRewardsArrived": {
         "recognition": "And",
-        "all_of": [
-            "EpisodeSettlementVisible",
-            "InSceneClear"
-        ],
+        "all_of": ["EpisodeSettlementVisible"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "EpisodeSettlement"
         ]
-    }
+    },
+    "EpisodeGoldCandidate": {
+        "desc": "无任务栏的金色胜利图案需连续两帧。第二帧不符即丢弃首帧。",
+        "recognition": "And",
+        "all_of": ["EpisodeGoldVisible"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "SceneLoginRequired",
+            "EpisodeDefeatStop",
+            "EpisodeDismissGold",
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "__EpisodeDismissGoldSource": {
+        "recognition": "And",
+        "all_of": ["EpisodeGoldVisible"]
+    },
+    "EpisodeDismissGold": {
+        "recognition": "And",
+        "all_of": ["__EpisodeDismissGoldSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeDismissGold",
+            "retry_node": "EpisodeDismissGold",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "action_param": {
+                "target": [
+                    640,
+                    446
+                ]
+            },
+            "input_resume": "EpisodeSeek"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__EpisodeWaitGoldReceipt"
+        ]
+    },
+    "__EpisodeWaitGoldReceipt": {
+        "desc": "战果图案消失后只等待结算回执。",
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitGoldReceipt"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "__EpisodeTitle",
+            "EpisodeRewardsArrived"
+        ],
+        "on_error": [
+            "__EpisodeTimeout",
+            "FailedNode"
+        ]
+    },
+    "__EpisodeDefeatTitle": {
+        "desc": "已确认战败，退到标题只恢复大厅，不重新开战。",
+        "recognition": "And",
+        "all_of": [
+            "OpenGameTitle"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0
+    },
+    "__EpisodeWaitVictory": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitVictory"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "EpisodeRewardsArrived",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "__EpisodeTitle",
+            "EpisodeDismissVictory"
+        ],
+        "on_error": [
+            "__EpisodeTimeout",
+            "FailedNode"
+        ]
+    },
+    "__EpisodeDeadlineCheck": {
+        "desc": "等待本身超时只复核原请求期限，未到期或读取异常不再提交。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__EpisodeSubmitExpired",
+            "FailedNode"
+        ]
+    },
+    "__EpisodeVideoBlocked": {"recognition": "Or", "any_of": [
+            "EpisodeStoryPrompt",
+            "EpisodeStoryConfirm",
+            "EpisodeSettlementVisible",
+            "InSkippableTutorial",
+            "EpisodeWaitDialogue",
+            "EpisodeCombatVisible"
+        ]}
 }

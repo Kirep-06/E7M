@@ -1,12 +1,15 @@
-// 双端 CI 在复制资源前运行。本地仅在显式开启时修改开发工作区的接口。
+// 双端 CI 只检查测试入口。本地显式开关才修改开发工作区的接口。
 import {readFileSync, writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 
 export const sceneTestImport = "tasks/SceneNavigationTest.json";
 
-export function includeSceneTests({GITHUB_REF: ref, GITHUB_BASE_REF: base}) {
-    if (base) return base === "dev";
-    return ref === "refs/heads/dev" || /^refs\/tags\/v\d+\.\d+\.\d+-(alpha|beta|rc)\.\d+$/.test(ref);
+export function checkSceneTests(data) {
+    const testFiles = [sceneTestImport, "tasks/SceneHomeTest.json"];
+    const testNames = ["SceneHomeTest", "SceneMailboxTest", "SceneSecretShopTest"];
+    if (data.import.some((file) => testFiles.includes(file)) || data.task?.some(({name}) => testNames.includes(name))) {
+        throw new Error("打包前请关闭公共场景测试入口");
+    }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -16,9 +19,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     const path = new URL("../../assets/interface.json", import.meta.url);
     const data = JSON.parse(readFileSync(path, "utf8"));
+    if (mode === "--ci") {
+        checkSceneTests(data);
+        console.log("公共场景测试入口已关闭");
+        process.exit(0);
+    }
     const enabled = data.import.includes(sceneTestImport);
-    if (mode === "--ci" && enabled) throw new Error("源码不应默认加载导航测试，请关闭本地测试入口后再提交");
-    const requested = mode === "--ci" ? includeSceneTests(process.env) : mode === "--enable";
+    const requested = mode === "--enable";
     if (enabled !== requested) {
         if (requested) data.import.push(sceneTestImport);
         else data.import = data.import.filter((file) => file !== sceneTestImport);

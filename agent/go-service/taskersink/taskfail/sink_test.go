@@ -58,6 +58,39 @@ func TestConsumeOnce(t *testing.T) {
 	}
 }
 
+func TestBusinessTaskFeedback(t *testing.T) {
+	for _, entry := range []string{"MailboxClaimAll", "ForestStart", "DailyFreeSummon", "DimensionalExplorationStart", "ShopEnergy", "EquipmentEnhanceStart", "ArenaNpcStart", "ArenaPvpStart"} {
+		for _, controller := range []string{"adb", "native_android"} {
+			for _, tc := range []struct {
+				reason string
+				event  maa.EventStatus
+				status maa.Status
+				want   bool
+			}{
+				{"action_failed", maa.EventStatusFailed, maa.StatusFailure, true},
+				{"recognition_timeout", maa.EventStatusFailed, maa.StatusFailure, true},
+				{"cancelled", maa.EventStatusFailed, maa.StatusFailure, false},
+				{"action_failed", maa.EventStatusFailed, maa.StatusCancelled, false},
+				{"completed", maa.EventStatusSucceeded, maa.StatusSuccess, false},
+			} {
+				t.Run(fmt.Sprintf("%s/%s/%s/%v", entry, controller, tc.reason, tc.status), func(t *testing.T) {
+					s := &sink{roots: make(map[int64]root)}
+					d := maa.TaskerTaskDetail{TaskID: 1, Entry: entry}
+					s.consume(maa.EventStatusStarting, d, controller)
+					d.Status, d.Reason = tc.status, tc.reason
+					if id, hint := s.consume(tc.event, d, controller); id != 0 || hint != tc.want {
+						t.Fatalf("got (%d, %t), want (0, %t)", id, hint, tc.want)
+					}
+					d.Status, d.Reason = maa.StatusFailure, "action_failed"
+					if _, hint := s.consume(maa.EventStatusFailed, d, controller); hint {
+						t.Fatal("late failure triggered feedback after a terminal event")
+					}
+				})
+			}
+		}
+	}
+}
+
 func TestAttribution(t *testing.T) {
 	s := &sink{roots: make(map[int64]root)}
 	arg, err := launchError()
@@ -121,5 +154,55 @@ func TestClearSession(t *testing.T) {
 	Clear()
 	if len(active.roots) != 0 {
 		t.Fatal("incomplete task survived session end")
+	}
+}
+
+func TestManualActionFeedback(t *testing.T) {
+	defer Clear()
+	for _, controller := range []string{"adb", "native_android"} {
+		for _, c := range []struct {
+			entry, node string
+			wantHint    bool
+		}{
+			{"DailyFreeSummon", "__SummonSetup", false},
+			{"DailyFreeSummon", "__SummonWishPrompt", false},
+			{"EpisodePushStart", "EpisodeTutorialStop", false},
+			{"EpisodePushStart", "SceneSkipTutorial", true},
+			{"DailyFreeSummon", "EpisodeTutorialStop", true},
+			{"EpisodePushStart", "__SummonSetup", true},
+			{"DailyFreeSummon", "__SummonDraw", true},
+		} {
+			d := maa.TaskerTaskDetail{TaskID: 42, Entry: c.entry, Status: maa.StatusFailure, Reason: "action_failed"}
+			active.consume(maa.EventStatusStarting, d, controller)
+			ManualActionReported(d.TaskID, c.node)
+			if _, hint := active.consume(maa.EventStatusFailed, d, controller); hint != c.wantHint {
+				t.Errorf("%s %s %s: hint=%t", controller, c.entry, c.node, hint)
+			}
+			active.consume(maa.EventStatusStarting, d, controller)
+			if _, hint := active.consume(maa.EventStatusFailed, d, controller); !hint {
+				t.Fatal("suppressed next run")
+			}
+		}
+	}
+}
+
+func TestLoginConsumesOnlyThisRun(t *testing.T) {
+	defer Clear()
+	login := maa.TaskerTaskDetail{TaskID: 42, Entry: "DailyFreeSummon", Status: maa.StatusFailure, Reason: "action_failed"}
+	other := login
+	other.TaskID++
+	for _, d := range []maa.TaskerTaskDetail{login, other} {
+		active.consume(maa.EventStatusStarting, d, "adb")
+	}
+	LoginReported(login.TaskID)
+	if _, failed := active.consume(maa.EventStatusFailed, login, "adb"); failed {
+		t.Fatal("second login hint")
+	}
+	if _, failed := active.consume(maa.EventStatusFailed, other, "adb"); !failed {
+		t.Fatal("lost unrelated failure")
+	}
+	active.consume(maa.EventStatusStarting, login, "adb")
+	if _, failed := active.consume(maa.EventStatusFailed, login, "adb"); !failed {
+		t.Fatal("suppressed next run")
 	}
 }

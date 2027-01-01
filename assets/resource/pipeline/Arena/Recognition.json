@@ -77,8 +77,7 @@
                     255
                 ],
                 "count": 1000
-            },
-            "InNetworkClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -95,8 +94,7 @@
                     "__ArenaNpcReward",
                     "InArenaTeamReady"
                 ]
-            },
-            "InBusinessInputClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -115,8 +113,7 @@
                 ],
                 "template": "Arena/Quick.png",
                 "threshold": 0.88
-            },
-            "InNetworkClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -170,8 +167,7 @@
                     255
                 ],
                 "count": 1200
-            },
-            "InNetworkClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -192,7 +188,7 @@
         "rate_limit": 0
     },
     "__ArenaAutoOff": {
-        "desc": "暂停图标仅供首击确认战场。补点仍须同时看到静止的自动图标和可操作技能栏金边，防止误关已开启的自动战斗。",
+        "desc": "静止的自动图标和可操作技能栏金边同时出现才是手动候选，头像栏开启信号优先。",
         "recognition": "And",
         "all_of": [
             {
@@ -226,9 +222,7 @@
                     255
                 ],
                 "count": 108
-            },
-            "InNetworkClear",
-            "InBusinessInputClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -247,8 +241,7 @@
                 ],
                 "template": "Arena/ResultOK.png",
                 "threshold": 0.88
-            },
-            "InNetworkClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -296,8 +289,7 @@
                 "template": "Arena/QuickOK.png",
                 "threshold": 0.88
             },
-            "__ArenaQuickVictory",
-            "InNetworkClear"
+            "__ArenaQuickVictory"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -318,50 +310,35 @@
         "rate_limit": 0
     },
     "__ArenaRed1": {
-        "desc": "三行均用 YCrCb 识别暗红底。HSV 红色跨越色相两端，分段计数会漏掉第三行",
-        "recognition": "ColorMatch",
-        "roi": [
-            920,
-            191,
-            54,
-            64
+        "desc": "移植 epic7-automation 的三行红色占比识别。1920×1080 采样框按两端坐标换算至 1280×720。红色 ≥50% 为已败，≤5% 为可挑战。",
+        "recognition": "And",
+        "all_of": [
+            "InArenaPvp",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaOpponentRed",
+                "roi": [
+                    400,
+                    179,
+                    147,
+                    90
+                ]
+            }
         ],
-        "method": 36,
-        "lower": [
-            12,
-            139,
-            115
-        ],
-        "upper": [
-            65,
-            155,
-            129
-        ],
-        "count": 2350,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ArenaAvailable1": {
-        "recognition": "ColorMatch",
+        "recognition": "Custom",
+        "custom_recognition": "ArenaOpponentAvailable",
         "roi": [
-            920,
-            191,
-            54,
-            64
+            400,
+            179,
+            147,
+            90
         ],
-        "method": 40,
-        "lower": [
-            0,
-            0,
-            24
-        ],
-        "upper": [
-            180,
-            55,
-            103
-        ],
-        "count": 2250,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -405,49 +382,34 @@
         "rate_limit": 0
     },
     "__ArenaRed2": {
-        "recognition": "ColorMatch",
-        "roi": [
-            920,
-            319,
-            54,
-            64
+        "recognition": "And",
+        "all_of": [
+            "InArenaPvp",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaOpponentRed",
+                "roi": [
+                    400,
+                    305,
+                    147,
+                    94
+                ]
+            }
         ],
-        "method": 36,
-        "lower": [
-            12,
-            139,
-            115
-        ],
-        "upper": [
-            65,
-            155,
-            129
-        ],
-        "count": 2350,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ArenaAvailable2": {
-        "recognition": "ColorMatch",
+        "recognition": "Custom",
+        "custom_recognition": "ArenaOpponentAvailable",
         "roi": [
-            920,
-            319,
-            54,
-            64
+            400,
+            305,
+            147,
+            94
         ],
-        "method": 40,
-        "lower": [
-            0,
-            0,
-            24
-        ],
-        "upper": [
-            180,
-            55,
-            103
-        ],
-        "count": 2250,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -491,49 +453,34 @@
         "rate_limit": 0
     },
     "__ArenaRed3": {
-        "recognition": "ColorMatch",
-        "roi": [
-            920,
-            447,
-            54,
-            64
+        "recognition": "And",
+        "all_of": [
+            "InArenaPvp",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaOpponentRed",
+                "roi": [
+                    400,
+                    435,
+                    147,
+                    94
+                ]
+            }
         ],
-        "method": 36,
-        "lower": [
-            12,
-            139,
-            115
-        ],
-        "upper": [
-            65,
-            155,
-            129
-        ],
-        "count": 2350,
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ArenaAvailable3": {
-        "recognition": "ColorMatch",
+        "recognition": "Custom",
+        "custom_recognition": "ArenaOpponentAvailable",
         "roi": [
-            920,
-            447,
-            54,
-            64
+            400,
+            435,
+            147,
+            94
         ],
-        "method": 40,
-        "lower": [
-            0,
-            0,
-            24
-        ],
-        "upper": [
-            180,
-            55,
-            103
-        ],
-        "count": 2250,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -562,56 +509,26 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ArenaFullList": {
+    "__ArenaRefreshDialogVisible": {
+        "desc": "取消刷新后观察原弹窗标题和确认按钮，取消按钮只定位首击。",
         "recognition": "And",
         "all_of": [
-            "InArenaPvp",
-            "__ArenaRow1",
-            "__ArenaRow2",
-            "__ArenaRow3"
+            "__ArenaRefreshConfirm"
         ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ArenaRefreshDialogVisible": {
-        "desc": "取消刷新后观察原弹窗标题和确认按钮，取消按钮只定位首击。",
-        "recognition": "And",
-        "all_of": [
-            "__ArenaRefreshConfirm",
-            "InBusinessInputClear"
-        ],
+    "__ArenaRefreshTitle": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaRefreshTitle",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "__ArenaRefreshConfirm": {
-        "recognition": "And",
-        "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    759,
-                    461,
-                    105,
-                    71
-                ],
-                "template": "Arena/RefreshOK.png",
-                "threshold": 0.88
-            },
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    502,
-                    167,
-                    280,
-                    81
-                ],
-                "template": "Arena/RefreshTitle.png",
-                "threshold": 0.88
-            },
-            "InNetworkClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ArenaRefreshDialog",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -620,8 +537,7 @@
         "desc": "取消购旗后观察原弹窗标题和购买按钮，取消按钮只定位首击。",
         "recognition": "And",
         "all_of": [
-            "__ArenaFlagDialog",
-            "InBusinessInputClear"
+            "__ArenaFlagDialog"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -641,8 +557,7 @@
                 ],
                 "template": "Arena/FlagDialog.png",
                 "threshold": 0.88
-            },
-            "InNetworkClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -651,6 +566,10 @@
     "__ArenaFriendOffer": {
         "recognition": "And",
         "all_of": [
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaFriendCurrency"
+            },
             {
                 "recognition": "TemplateMatch",
                 "roi": [
@@ -672,29 +591,9 @@
                 ],
                 "template": "Arena/Five.png",
                 "threshold": 0.88
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
-                    377,
-                    303,
-                    237,
-                    13
-                ],
-                "method": 40,
-                "lower": [
-                    18,
-                    30,
-                    155
-                ],
-                "upper": [
-                    42,
-                    170,
-                    255
-                ],
-                "count": 210
             }
         ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -815,12 +714,27 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ArenaListAnchor": {
+        "desc": "挑战文字在未选中和选中时均可定位。只用于相对定位，不能代替绿色可用状态。",
+        "recognition": "TemplateMatch",
+        "roi": [
+            467,
+            565,
+            347,
+            155
+        ],
+        "template": "Arena/Challenge.png",
+        "threshold": 0.88,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ArenaCanFirst": {
         "recognition": "And",
         "all_of": [
-            "__ArenaRow1",
             "__ArenaAvailable1",
-            "__ArenaFullList"
+            "InArenaPvp",
+            "__ArenaListAnchor"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -829,10 +743,9 @@
     "__ArenaCanSecond": {
         "recognition": "And",
         "all_of": [
-            "__ArenaRow2",
             "__ArenaAvailable2",
-            "__ArenaRed1",
-            "__ArenaFullList"
+            "InArenaPvp",
+            "__ArenaListAnchor"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -841,15 +754,75 @@
     "__ArenaCanThird": {
         "recognition": "And",
         "all_of": [
-            "__ArenaRow3",
             "__ArenaAvailable3",
-            "__ArenaRed1",
-            "__ArenaRed2",
-            "__ArenaFullList"
+            "InArenaPvp",
+            "__ArenaListAnchor"
         ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ArenaSelectionVisible": {
+        "desc": "出现任一选中标记或可用挑战按钮即停止选行补点，按当前画面判断可挑战行。",
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaSelected1",
+            "__ArenaSelected2",
+            "__ArenaSelected3",
+            "__ArenaChallenge"
+        ]
+    },
+    "__ArenaListClear": {
+        "recognition": "And",
+        "all_of": [
+            "InArenaPvp"
+        ]
+    },
+    "__ArenaUnselectedList": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaListClear",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaIdleList"
+            }
+        ]
+    },
+    "__ArenaAimFirst": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaOpponentAim"
+    },
+    "__ArenaRetryFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaAimFirst",
+            "__ArenaUnselectedList"
+        ],
+        "box_index": 0
+    },
+    "__ArenaAimSecond": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaOpponentAim"
+    },
+    "__ArenaRetrySecond": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaAimSecond",
+            "__ArenaUnselectedList"
+        ],
+        "box_index": 0
+    },
+    "__ArenaAimThird": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaOpponentAim"
+    },
+    "__ArenaRetryThird": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaAimThird",
+            "__ArenaUnselectedList"
+        ],
+        "box_index": 0
     },
     "__ArenaCanRefresh": {
         "recognition": "And",
@@ -867,8 +840,7 @@
             },
             "__ArenaRed1",
             "__ArenaRed2",
-            "__ArenaRed3",
-            "__ArenaFullList"
+            "__ArenaRed3"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -889,8 +861,7 @@
                 ],
                 "template": "Arena/Report.png",
                 "threshold": 0.85
-            },
-            "InBusinessInputClear"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -900,8 +871,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaVictory",
-            "__ArenaBattleReport",
-            "InBusinessInputClear"
+            "__ArenaBattleReport"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -911,8 +881,7 @@
         "recognition": "And",
         "all_of": [
             "__ArenaDefeat",
-            "__ArenaBattleReport",
-            "InBusinessInputClear"
+            "__ArenaBattleReport"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -942,6 +911,102 @@
         ],
         "template": "Arena/Defeat.png",
         "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaInputInterrupted": {
+        "recognition": "Or",
+        "any_of": [
+            {
+                "recognition": "And",
+                "all_of": [
+                    "EnterGame",
+                    "InBusinessInputClear"
+                ]
+            },
+            "InArenaDisconnected"
+        ]
+    },
+    "__ArenaFriendSelected": {
+        "recognition": "ColorMatch",
+        "roi": [
+            377,
+            303,
+            237,
+            13
+        ],
+        "method": 40,
+        "lower": [
+            18,
+            30,
+            155
+        ],
+        "upper": [
+            42,
+            170,
+            255
+        ],
+        "count": 210
+    },
+    "__ArenaOnlySky": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaSkySelected",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaSkyCurrency"
+            }
+        ]
+    },
+    "__ArenaSingleOffer": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaFriendOffer",
+            "__ArenaOnlySky"
+        ]
+    },
+    "__ArenaRefreshTitleText": {
+        "recognition": "OCR",
+        "roi": [
+            467,
+            165,
+            366,
+            107
+        ],
+        "expected": [
+            "^更新交战对手$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRefreshFreeText": {
+        "recognition": "OCR",
+        "roi": [
+            567,
+            432,
+            233,
+            120
+        ],
+        "expected": [
+            "^免费$"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRefreshOKText": {
+        "recognition": "OCR",
+        "roi": [
+            700,
+            432,
+            267,
+            120
+        ],
+        "expected": [
+            "^确认$"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

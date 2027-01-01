@@ -1,0 +1,19 @@
+Windows 随包 MaaAgentClient 构建说明
+
+E7M 仅对 MaaXYZ/MaaFramework v6.1.0-rc.1 的 Windows x64 客户端应用 timeout.patch。
+源码提交 166dad1d067860fc83b380cba1b2bfc8e226ee56，许可证见 framework/LICENSE.md
+（LGPL-3.0）。补丁以原子毫秒值同步 set_timeout 与 poll。上游提供等效同步后应移除补丁。
+Android、MaaFramework.dll 和 MaaAgentServer.dll 沿用原发布产物。
+
+将 Windows 宿主源码包解压到 mfa。使用同 Tag 的 E7M 源码，按 .github/workflows/install.yml
+初始化 agent/cpp-algo/MaaUtils 及 Windows x64 MaaDeps，解压同版本的框架开发包至 deps。
+在 E7M 根目录使用 PowerShell、Visual Studio C++ 和 CMake 3.28 或更高版本运行以下命令。
+选用仓库外的空构建目录。也可将 FRAMEWORK_SOURCE 指向上方提交的干净源码。
+
+$build = Join-Path $env:TEMP "e7m-agent-client"
+cmake -S tools/patches/mfa-agent-client -B $build -A x64 "-DFRAMEWORK_SOURCE=$PWD/mfa/framework" -DMAA_HASH_VERSION=v6.1.0-rc.1
+cmake --build $build --config RelWithDebInfo --target MaaAgentClient
+
+确认成功后，将 $build/bin/RelWithDebInfo/MaaAgentClient.dll 覆盖到 deps/bin。
+按 Windows 构建流程组装，并检查 install/maafw 和 install/runtimes/win-x64/native
+中的 MaaAgentClient.dll 均与构建结果哈希一致。宿主和该客户端应一同更新。

@@ -1,0 +1,126 @@
+{
+    "EpisodeStarterUnlocked": {
+        "desc": "自动战斗解锁后，本次任务的后续关卡沿用普通推图。",
+        "recognition": "And",
+        "all_of": [
+            "EpisodeAutoLit",
+            {"recognition": "Or", "any_of": [
+                    "EpisodeBattleAuto",
+                    "EpisodeStarterAutoIcon"
+                ]},
+            "EpisodeCombatVisible"
+        ],
+        "pre_delay": 0,
+        "anchor": {
+            "EpisodeStarterAuto": "",
+            "EpisodeStarterTurn": ""
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "EpisodeStarterAutoIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1116,
+            20,
+            24,
+            27
+        ],
+        "template": "EpisodePush/AutoCenter.png",
+        "threshold": 0.85
+    },
+    "EpisodeStarterCast": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeStarterSkill",
+        "pre_delay": 0,
+        "action": "Click",
+        "repeat": 2,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "EpisodeWaitBattleResult"
+        ]
+    },
+    "EpisodeStarterManual": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeBattleAuto",
+            "EpisodeCombatVisible"
+        ]
+    },
+    "EpisodeStarterCooldown": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1170,
+            630,
+            105,
+            68
+        ],
+        "template": "EpisodePush/BattleCooldown.png",
+        "threshold": 0.83
+    },
+    "EpisodeStarterUncertain": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1170,
+            630,
+            105,
+            68
+        ],
+        "template": "EpisodePush/BattleCooldown.png",
+        "threshold": 0.55
+    },
+    "EpisodeStarterChoice": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeStarterSkill"
+    },
+    "EpisodeStarterDisabled": {
+        "desc": "“无法使用”在技能图标上分两行，按两行分别核对。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1193,
+                    629,
+                    55,
+                    30
+                ],
+                "expected": [
+                    "^无法$"
+                ],
+                "only_rec": true,
+                "threshold": 0.9
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1193,
+                    656,
+                    55,
+                    29
+                ],
+                "expected": [
+                    "^使用$"
+                ],
+                "only_rec": true,
+                "threshold": 0.9
+            }
+        ]
+    },
+    "EpisodeStarterSelected": {
+        "desc": "三技能说明框右上角的冷却计时图标。说明框会遮住一技能。",
+        "recognition": "TemplateMatch",
+        "roi": [
+            1082,
+            260,
+            54,
+            242
+        ],
+        "template": "EpisodePush/StarterSelected.png",
+        "threshold": 0.92
+    }
+}

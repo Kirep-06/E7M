@@ -1,0 +1,558 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt
+@@ -1,5 +1,9 @@
+ package com.aliothmoon.maafw.remote
+
++import com.aliothmoon.maafw.maa.MaaMsg
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.JsonPrimitive
+ import com.aliothmoon.maafw.BuildConfig
+ import com.aliothmoon.maafw.IMaaRunnerCallback
+ import com.aliothmoon.maafw.bridge.NativeBridgeLib
+@@ -16,6 +20,7 @@
+ import com.aliothmoon.maafw.maa.MaaResOption
+ import com.aliothmoon.maafw.maa.MaaStatus
+ import com.aliothmoon.maafw.remote.internal.BackgroundDisplay
++import com.aliothmoon.maafw.remote.internal.DisplayFrameProbe
+ import com.aliothmoon.maafw.remote.internal.PrimaryDisplayManager
+ import com.aliothmoon.maafw.runner.AgentPayload
+ import com.aliothmoon.maafw.runner.CallbackFilter
+@@ -35,6 +40,26 @@
+ import java.util.concurrent.TimeUnit
+ import java.util.concurrent.atomic.AtomicReference
+
++// 每个 MaaRunner 只投递一个根任务并等待结束。子任务有独立 ID，按投递窗口收集其同步动作事件。
++internal class LoginBlock {
++    @Volatile
++    private var detected = false
++
++    fun reset() {
++        detected = false
++    }
++
++    fun observe(message: String?, details: String?) {
++        if (message != MaaMsg.NODE_ACTION_STARTING || details == null || !details.contains("LoginRequired")) return
++        val event = runCatching { Json.parseToJsonElement(details) }.getOrNull() as? JsonObject ?: return
++        when ((event["name"] as? JsonPrimitive)?.content) {
++            "OpenGameLoginRequired", "SceneLoginRequired" -> detected = true
++        }
++    }
++
++    fun blocksQueue(status: Int) = status == MaaStatus.FAILED && detected
++}
++
+ /**
+  * 特权进程内的 MaaFramework 执行器
+  *
+@@ -60,6 +85,7 @@
+     private var activeTasker: Pointer? = null
+     private var stopId = INVALID_ID
+     private val imageLock = Any()
++    private val loginBlock = LoginBlock()
+     private val callbackRef = AtomicReference<IMaaRunnerCallback?>()
+
+     // native handle
+@@ -114,6 +140,7 @@
+         runCatching {
+             val msg = message.orEmpty()
+             val details = detailsJson.orEmpty()
++            loginBlock.observe(msg, details)
+             if (CallbackFilter.isConsumed(msg, details)) callbackRef.get()?.onEvent(msg, details)
+         }.onFailure {
+             // 回调穿回 native 会直接崩进程
+@@ -247,6 +274,7 @@
+             }
+             running = true
+             stopRequested = false
++            DisplayFrameProbe.launchCancelled = false
+         }
+         val payload = runCatching { runPlanWireJson.decodeFromString<RunPlanPayload>(payloadJson) }
+             .getOrElse {
+@@ -270,6 +298,7 @@
+         synchronized(lifecycleLock) {
+             if (!running || stopRequested) return true
+             stopRequested = true
++            DisplayFrameProbe.launchCancelled = true
+             activeTasker?.let { stopId = lib.MaaTaskerPostStop(it) }
+             webView.cancel()
+         }
+@@ -320,18 +349,21 @@
+
+             var anyFailed = false
+             var cancelled = false
++            var loginRequired = false
+             payload.tasks.forEachIndexed { index, task ->
+                 if (cancelled) return@forEachIndexed
+                 if (isStopRequested()) {
+                     cancelled = true
+                     return@forEachIndexed
+                 }
++                if (loginRequired) return@forEachIndexed
+                 notify { onTaskStarted(task.taskName, index, payload.tasks.size) }
+
+                 val overrides = JsonArray(task.pipelineOverrides).toString()
+                 val currentTasker = synchronized(lifecycleLock) { tasker }
+                 val taskId = synchronized(lifecycleLock) {
+                     if (stopRequested) INVALID_ID else {
++                        loginBlock.reset()
+                         activeTasker = currentTasker
+                         lib.MaaTaskerPostTask(currentTasker, task.entry, overrides)
+                     }
+@@ -354,6 +386,22 @@
+                 // 停止请求晚于任务收尾才到时任务不是 Cancelled，但请求跑完前 Tasker 拒收新任务
+                 if (status == MaaStatus.CANCELLED || lib.MaaTaskerStopping(currentTasker).toInt() != 0) {
+                     cancelled = true
++                } else if (loginBlock.blocksQueue(status)) {
++                    loginRequired = true
++                } else if (index < payload.tasks.lastIndex && currentTasker != null) {
++                    runCatching {
++                        val cleared = clearCompletedTask(lib, currentTasker, status) {
++                            synchronized(lifecycleLock) {
++                                if (closing || stopRequested || stopId != INVALID_ID || activeTasker !== currentTasker) {
++                                    false
++                                } else {
++                                    activeTasker = null
++                                    true
++                                }
++                            }
++                        }
++                        if (cleared) submitted = null
++                    }.onFailure { Ln.w("MaaRunner: task cache clear failed: $it") }
+                 }
+             }
+
+diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/remote/MaaRunnerConnectTest.kt
+@@ -3,6 +3,8 @@
+ import com.aliothmoon.maafw.IMaaRunnerCallback
+ import com.aliothmoon.maafw.maa.MaaAgentClientLibrary
+ import com.aliothmoon.maafw.maa.MaaFrameworkLoader
++import com.aliothmoon.maafw.maa.MaaMsg
++import com.aliothmoon.maafw.maa.MaaStatus
+ import com.aliothmoon.maafw.runner.PrepareFailureCode
+ import com.aliothmoon.maafw.runner.RunOutcome
+ import com.aliothmoon.maafw.third.Ln
+@@ -13,12 +15,32 @@
+ import io.mockk.mockkStatic
+ import io.mockk.verify
+ import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
+ import org.junit.Assert.assertTrue
+ import org.junit.Test
+ import java.util.concurrent.atomic.AtomicBoolean
+ import java.util.concurrent.atomic.AtomicInteger
+
+ class MaaRunnerConnectTest {
++
++    @Test
++    fun `only a failed root with a login action stops this runner queue`() {
++        val first = LoginBlock()
++        val second = LoginBlock()
++        for (name in listOf("OpenGameLoginRequired", "SceneLoginRequired")) {
++            val details = """{"name":"$name","task_id":9,"parent_task_id":7}"""
++            first.observe(MaaMsg.NODE_ACTION_STARTING, details)
++            assertTrue(first.blocksQueue(MaaStatus.FAILED))
++            assertFalse(first.blocksQueue(MaaStatus.CANCELLED))
++            assertFalse(first.blocksQueue(MaaStatus.SUCCEEDED))
++            assertFalse(second.blocksQueue(MaaStatus.FAILED))
++            first.reset()
++            first.observe(MaaMsg.NODE_ACTION_FAILED, details)
++            first.observe(MaaMsg.NODE_ACTION_STARTING, """{"name":"Other","next":["$name"]}""")
++            first.observe(MaaMsg.NODE_ACTION_STARTING, "{LoginRequired")
++            assertFalse(first.blocksQueue(MaaStatus.FAILED))
++        }
++    }
+
+     @Test
+     fun `callback registered after start receives the real terminal result`() {
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+@@ -36,7 +36,7 @@
+     private const val REPIN_SETTLE_MS = 1_000L
+
+     @Volatile
+-    var forceFullscreenOnVirtualDisplay: Boolean = false
++    var forceFullscreenOnVirtualDisplay: Boolean = true
+
+     private val setLaunchWindowingMode by lazy {
+         runCatching {
+@@ -53,12 +53,13 @@
+     @JvmStatic
+     @JvmOverloads
+     fun startActivity(intent: Intent, displayId: Int = 0, forceFullscreen: Boolean = false): Boolean {
++        val fullscreen = forceFullscreenOnVirtualDisplay || forceFullscreen
+         val am = ServiceManager.getActivityManager()
+         try {
+             val launchOptions = ActivityOptions.makeBasic()
+             if (displayId != Display.DEFAULT_DISPLAY) {
+                 launchOptions.launchDisplayId = displayId
+-                if (forceFullscreenOnVirtualDisplay || forceFullscreen) {
++                if (fullscreen) {
+                     runCatching {
+                         setLaunchWindowingMode?.invoke(launchOptions, WINDOWING_MODE_FULLSCREEN)
+                     }.onFailure {
+@@ -74,13 +75,13 @@
+             }
+             if (!isStartResultSuccessful(ret)) {
+                 Ln.w("startActivity returned $ret for ${intent.component?.flattenToShortString()} (display=$displayId), fallback to am command")
+-                return startViaAmCommand(intent, displayId)
++                return startViaAmCommand(intent, displayId, fullscreen)
+             }
+             Ln.i("startActivity ok: ${intent.component?.flattenToShortString()} display=$displayId ret=$ret")
+             return true
+         } catch (e: Exception) {
+             Ln.w("startActivity failed, fallback to am command", e)
+-            return startViaAmCommand(intent, displayId)
++            return startViaAmCommand(intent, displayId, fullscreen)
+         }
+     }
+
+@@ -472,14 +473,18 @@
+             runCatching { taskVisibleField?.getBoolean(task) == true }.getOrDefault(false)
+         }
+
+-    private fun startViaAmCommand(intent: Intent, displayId: Int): Boolean {
++    internal fun amStartArgs(intentUri: String, displayId: Int, fullscreen: Boolean): Array<String> = when {
++        displayId == Display.DEFAULT_DISPLAY -> arrayOf("am", "start", intentUri)
++        fullscreen -> arrayOf(
++            "am", "start", "--display", displayId.toString(),
++            "--windowingMode", WINDOWING_MODE_FULLSCREEN.toString(), intentUri
++        )
++        else -> arrayOf("am", "start", "--display", displayId.toString(), intentUri)
++    }
++
++    private fun startViaAmCommand(intent: Intent, displayId: Int, fullscreen: Boolean): Boolean {
+         try {
+-            val intentUri = intent.toUri(Intent.URI_INTENT_SCHEME)
+-            val args = if (displayId == Display.DEFAULT_DISPLAY) {
+-                arrayOf("am", "start", intentUri)
+-            } else {
+-                arrayOf("am", "start", "--display", displayId.toString(), intentUri)
+-            }
++            val args = amStartArgs(intent.toUri(Intent.URI_INTENT_SCHEME), displayId, fullscreen)
+             Ln.i("startViaAmCommand: displayId=$displayId, exec: ${args.joinToString(" ")}")
+             val process = Runtime.getRuntime().exec(args)
+             val exitCode = process.waitFor()
+diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+@@ -1,10 +1,25 @@
+ package com.aliothmoon.maafw.remote.internal
+
++import org.junit.Assert.assertArrayEquals
+ import org.junit.Assert.assertFalse
+ import org.junit.Assert.assertTrue
+ import org.junit.Test
+
+ class ActivityUtilsTest {
++
++    @Test
++    fun fullscreenDefaultsToVirtualDisplaysOnly() {
++        assertTrue(ActivityUtils.forceFullscreenOnVirtualDisplay)
++        assertArrayEquals(
++            arrayOf("am", "start", "--display", "7", "--windowingMode", "1", "uri"),
++            ActivityUtils.amStartArgs("uri", 7, true)
++        )
++        assertArrayEquals(arrayOf("am", "start", "uri"), ActivityUtils.amStartArgs("uri", 0, true))
++        assertArrayEquals(
++            arrayOf("am", "start", "--display", "7", "uri"),
++            ActivityUtils.amStartArgs("uri", 7, false)
++        )
++    }
+
+     @Test
+     fun startResultSuccessfulFollowsAospRange() {
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/ActivityUtils.kt
+@@ -377,6 +377,26 @@
+         }.getOrNull()
+     }
+
++    // 仅认本轮实际出现在虚拟屏上的启动任务，认证页或其他任务在前台时等待。
++    internal data class LaunchTask(val packageName: String, val taskId: Int, val displayId: Int) {
++        fun canRepin(destination: Int, current: Int, id: Int, gameOnTop: Boolean): Boolean =
++            destination == displayId && current == Display.DEFAULT_DISPLAY && id == taskId && gameOnTop
++    }
++
++    internal fun launchTaskOnDisplay(pkg: String, displayId: Int): LaunchTask? = runCatching {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || displayId <= 0) return null
++        val task = findRecentTask(pkg) ?: return null
++        if (task.taskId < 0 || getTaskDisplayId(task) != displayId) return null
++        LaunchTask(pkg, task.taskId, displayId)
++    }.getOrNull()
++
++    internal fun canRepinLaunch(launch: LaunchTask, displayId: Int): Boolean = runCatching {
++        val task = findRecentTask(launch.packageName) ?: return false
++        val top = task.topActivity ?: return false
++        launch.canRepin(displayId, getTaskDisplayId(task), task.taskId,
++            top.packageName == launch.packageName && top == task.baseActivity)
++    }.getOrDefault(false)
++
+     private fun findRecentTask(packageName: String): ActivityManager.RunningTaskInfo? {
+         val am = FakeContext.get().getSystemService(ActivityManager::class.java) ?: return null
+         @Suppress("DEPRECATION")
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java b/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
+--- a/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
+@@ -5,6 +5,8 @@
+ import android.os.SystemClock;
+
+ import com.aliothmoon.maafw.remote.internal.ActivityUtils;
++import com.aliothmoon.maafw.remote.internal.AppWatchdog;
++import com.aliothmoon.maafw.remote.internal.DisplayFrameProbe;
+ import com.aliothmoon.maafw.remote.internal.GameFpsMonitor;
+ import com.aliothmoon.maafw.remote.internal.PrimaryDisplayManager;
+ import com.aliothmoon.maafw.third.FakeContext;
+@@ -22,8 +24,6 @@
+ public final class DriverClass {
+
+     private static final String TAG = "DriverClass";
+-    private static final int FRAME_WAIT_TIMEOUT_MS = 5000;
+-    private static final int FRAME_WAIT_INTERVAL_MS = 50;
+
+     /** 无障碍写文本前拿它校验焦点输入框属于谁，免得写进别的应用 */
+     private static volatile String targetPackage;
+@@ -45,6 +45,7 @@
+             return ActivityUtils.startApp(packageName, displayId, forceStop);
+         }
+         String target = ActivityUtils.packageNameOf(packageName);
++        long generation = DisplayFrameProbe.launchGeneration();
+         boolean ret = ActivityUtils.startApp(packageName, displayId, forceStop, true);
+         if (ret) {
+             // 部分 ROM（如 One UI）会把游戏从虚拟屏挪回主屏，启动后校验并尝试拉回；
+@@ -55,11 +56,12 @@
+                 Ln.e(TAG + ": " + target + " could not be pinned on display " + displayId);
+             } else {
+                 // 到这里任务一定在屏上了；startApp 里那次在冷启动时常常还找不到任务
++                AppWatchdog.noteLaunch(target, displayId);
+                 ActivityUtils.excludeFromRecents(target, displayId);
+             }
+         }
+         if (ret) {
+-            awaitFirstFrame();
++            if (!DisplayFrameProbe.awaitLaunchFrame(displayId, generation)) return false;
+             GameFpsMonitor.start(target);
+         }
+         return ret;
+@@ -85,23 +87,6 @@
+                     + context);
+         } catch (Throwable e) {
+             Ln.w(TAG + ": target app info unavailable spec=" + rawSpec + context, e);
+-        }
+-    }
+-
+-    private static void awaitFirstFrame() {
+-        long baseline = NativeBridgeLib.getFrameCount();
+-        int elapsed = 0;
+-        while (NativeBridgeLib.getFrameCount() <= baseline && elapsed < FRAME_WAIT_TIMEOUT_MS) {
+-            try {
+-                Thread.sleep(FRAME_WAIT_INTERVAL_MS);
+-            } catch (InterruptedException e) {
+-                Thread.currentThread().interrupt();
+-                break;
+-            }
+-            elapsed += FRAME_WAIT_INTERVAL_MS;
+-        }
+-        if (elapsed >= FRAME_WAIT_TIMEOUT_MS) {
+-            Ln.w(TAG + ": awaitFirstFrame timed out after " + FRAME_WAIT_TIMEOUT_MS + "ms");
+         }
+     }
+
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/AppWatchdog.kt
+@@ -53,6 +53,15 @@
+     @Volatile
+     var targetPackage: String? = null
+         private set
++    // 首次巡检前游戏就可能随认证页离屏。只为这个空档保留启动任务。
++    @Volatile
++    private var launchTask: ActivityUtils.LaunchTask? = null
++
++    @JvmStatic
++    fun noteLaunch(pkg: String, displayId: Int) {
++        launchTask = ActivityUtils.launchTaskOnDisplay(pkg, displayId)
++    }
++
+     private var driftFirstSeenMs = 0L
+     private var driftRepinAttempts = 0
+     private var driftNotified = false
+@@ -94,6 +103,7 @@
+     fun stopWatching() {
+         job?.cancel()
+         job = null
++        launchTask = null
+         _state.value = STATE_IDLE
+     }
+
+@@ -103,9 +113,11 @@
+             _state.value = STATE_IDLE
+             return
+         }
+-        val top = (ActivityUtils.probeDisplay(displayId) as? ActivityUtils.DisplayOccupancy.Occupied)?.topPackage
++        val occupancy = ActivityUtils.probeDisplay(displayId)
++        val top = (occupancy as? ActivityUtils.DisplayOccupancy.Occupied)?.topPackage
+         if (top != null) {
+             if (targetPackage == null) Ln.i("AppWatchdog: target acquired: $top")
++            launchTask = null
+             targetPackage = top
+             // 拉回、重启后换了新任务，或起跑那一下任务还没建好，都靠巡检补；同一任务只试一次
+             ActivityUtils.excludeFromRecents(top, displayId)
+@@ -118,7 +130,8 @@
+             return
+         }
+
+-        val pkg = targetPackage
++        val pending = if (targetPackage == null) launchTask else null
++        val pkg = targetPackage ?: pending?.packageName
+         if (pkg == null) {
+             _state.value = STATE_WATCHING
+             return
+@@ -154,6 +167,9 @@
+         }
+         if (now - driftFirstSeenMs < REPIN_GRACE_MS) return
+
++        if (pending != null && (pending !== launchTask || occupancy != ActivityUtils.DisplayOccupancy.Empty ||
++                !ActivityUtils.canRepinLaunch(pending, displayId))) return
++
+         Ln.w("AppWatchdog: $pkg drifted, repin attempt ${driftRepinAttempts + 1}/$MAX_REPIN_ATTEMPTS")
+         val ok = runCatching { ActivityUtils.repinAppToDisplay(pkg, displayId) }.getOrDefault(false)
+         val back = ok && runCatching { ActivityUtils.isAppOnDisplay(pkg, displayId) }.getOrDefault(true)
+diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/remote/internal/ActivityUtilsTest.kt
+@@ -37,4 +37,15 @@
+         assertTrue(ActivityUtils.isAmStartOutputFailure("", "java.lang.SecurityException: Permission Denial"))
+         assertTrue(ActivityUtils.isAmStartOutputFailure("Warning: Activity not started, unable to resolve Intent", ""))
+     }
++
++    @Test
++    fun repinOnlyOriginalGameTaskAfterAuthentication() {
++        val launch = ActivityUtils.LaunchTask("game", 71, 7)
++        assertTrue(launch.canRepin(7, 0, 71, true))
++        assertFalse(launch.canRepin(7, 0, 71, false))
++        assertFalse(launch.canRepin(7, 7, 71, true))
++        assertFalse(launch.canRepin(7, -1, 71, true))
++        assertFalse(launch.canRepin(7, 0, 72, true))
++        assertFalse(launch.canRepin(8, 0, 71, true))
++    }
+ }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbe.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbe.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbe.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbe.kt
+@@ -16,6 +16,59 @@
+     private const val FRAME_TIMEOUT_MS = 1_000L
+     private const val POLL_MS = 10L
+     private const val ATTEMPTS = 2
++
++    // 控制器绑定了原 displayId。任务中只在同一代屏上恢复输出，不销毁屏或再次启动游戏。
++    @Volatile
++    var launchCancelled = false
++
++    @JvmStatic
++    fun launchGeneration(): Long = synchronized(DisplayLifecycle.lock) { DisplayLifecycle.generation }
++
++    @JvmStatic
++    fun awaitLaunchFrame(displayId: Int, generation: Long): Boolean {
++        fun current() = BackgroundDisplay.displayId() == displayId && DisplayLifecycle.generation == generation
++        return try {
++            waitForFrame(
++                frameCount = NativeBridgeLib::getFrameCount,
++                sleepMs = Thread::sleep,
++                stopped = { launchCancelled || Thread.currentThread().isInterrupted },
++                current = { synchronized(DisplayLifecycle.lock) { current() } },
++                recover = {
++                    synchronized(DisplayLifecycle.lock) {
++                        Ln.w("$TAG: no new frame after 5000ms, checking display $displayId")
++                        current() && !launchCancelled && PowerController.ensureDisplayAwake(displayId) &&
++                            !launchCancelled && BackgroundDisplay.stillComposes()
++                    }
++                },
++            ).also { if (!it) Ln.w("$TAG: display $displayId launch frame unavailable or cancelled") }
++        } catch (e: InterruptedException) {
++            Thread.currentThread().interrupt()
++            false
++        } catch (e: Exception) {
++            Ln.w("$TAG: display $displayId launch frame check failed", e)
++            false
++        }
++    }
++
++    @VisibleForTesting
++    internal fun waitForFrame(
++        frameCount: () -> Long,
++        sleepMs: (Long) -> Unit,
++        stopped: () -> Boolean,
++        current: () -> Boolean,
++        recover: () -> Boolean,
++    ): Boolean {
++        val baseline = frameCount()
++        repeat(100) {
++            if (stopped()) return false
++            if (frameCount() > baseline) return current() && !stopped()
++            sleepMs(50)
++        }
++        if (stopped() || !current()) return false
++        // 探测器在备用 Surface 不可用时会乐观返回 true，启动必须另验实际帧号。
++        if (frameCount() <= baseline && !recover()) return false
++        return current() && !stopped() && frameCount() > baseline
++    }
+
+     fun stillComposes(display: VirtualDisplay, output: Surface, width: Int, height: Int): Boolean {
+         val spare = runCatching { DisplayHelper.newInstanceImagerReader(width, height) }
+diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbeTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbeTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbeTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/remote/internal/DisplayFrameProbeTest.kt
+@@ -12,6 +12,47 @@
+     private var attached = true
+     private var detachCalls = 0
+     private var nowMs = 0L
++
++    @Test
++    fun launchUsesNormalFramesIncludingTheDeadlineWithoutRecovery() {
++        for (delay in listOf(50L, 5000L)) {
++            nowMs = 0
++            assertTrue(DisplayFrameProbe.waitForFrame(
++                { frames }, { nowMs += it; if (nowMs == delay) frames++ },
++                { false }, { true }, { error("unexpected probe") },
++            ))
++            assertEquals(delay, nowMs)
++        }
++    }
++
++    @Test
++    fun launchNeedsANewFrameEvenWhenTheProbeAssumesSuccess() {
++        var probes = 0
++        fun wait(draw: Boolean, alive: Boolean) = DisplayFrameProbe.waitForFrame(
++            { frames }, { nowMs += it }, { false }, { true },
++            { probes++; if (draw) frames++; alive },
++        )
++        assertFalse(wait(false, true))
++        assertEquals(5000L, nowMs)
++        assertFalse(wait(true, false))
++        assertTrue(wait(true, true))
++        assertEquals(3, probes)
++    }
++
++    @Test
++    fun stoppedOrReplacedDisplayCannotResumeLaunch() {
++        assertFalse(DisplayFrameProbe.waitForFrame(
++            { frames }, { nowMs += it }, { nowMs >= 50 }, { true }, { error("cancelled") },
++        ))
++        assertEquals(50L, nowMs)
++        assertFalse(DisplayFrameProbe.waitForFrame(
++            { frames }, { frames++ }, { false }, { false }, { error("replaced") },
++        ))
++        var stopped = false
++        assertFalse(DisplayFrameProbe.waitForFrame(
++            { frames }, {}, { stopped }, { true }, { frames++; stopped = true; true },
++        ))
++    }
+
+     private fun probe(
+         onSleep: () -> Unit = {},

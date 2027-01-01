@@ -9,19 +9,19 @@
         {
             "image": "Retry.png",
             "hits": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExitSource"
             ]
         },
         {
             "image": "InterruptedRetry.png",
             "hits": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExitSource"
             ]
         },
         {
             "image": "ReturnTitle.png",
             "hits": [
-                "SceneWaitNetworkExit"
+                "SceneWaitNetworkExitSource"
             ]
         },
         {
@@ -29,10 +29,22 @@
             "hits": []
         },
         {
+            "image": "HomeEarly.png",
+            "hits": [
+                "InHome"
+            ]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "SceneWaitNetworkExitSource"
+            ]
+        },
+        {
             "image": "Home.png",
             "hits": [
                 "InHome",
-                "__ScenePrivateOpenForge"
+                "__ScenePrivateOpenForgeSource"
             ]
         }
     ]

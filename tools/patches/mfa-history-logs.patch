@@ -1,0 +1,196 @@
+E7M Windows historical log export for MaaXYZ/MFAAvalonia v2.16.6
+Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
+Behavior reference: MistEO/MXU v2.14.0-beta.1, src-tauri/src/commands/{file_ops,log_secrets}.rs
+
+--- a/MFAAvalonia/Helper/FileLogExporter.cs
++++ b/MFAAvalonia/Helper/FileLogExporter.cs
+@@ -29,4 +29,112 @@
+     };
+     private static readonly string ExcludedFolder = "vision";
++
++    // Same scope as MXU's log_secrets: PI password inputs seen in this session.
++    private static readonly HashSet<string> LogSecrets = new(StringComparer.Ordinal);
++
++    internal static void RegisterPasswords(MaaInterface.MaaInterfaceOption definition,
++        MaaInterface.MaaInterfaceSelectOption? selection)
++    {
++        if (selection?.Data == null || definition.Inputs == null) return;
++        foreach (var input in definition.Inputs)
++        {
++            if (!input.IsPassword || input.Name == null
++                || !selection.Data.TryGetValue(input.Name, out var value) || string.IsNullOrEmpty(value))
++                continue;
++
++            lock (LogSecrets)
++            {
++                LogSecrets.Add(value);
++                LogSecrets.Add(Newtonsoft.Json.JsonConvert.ToString(value)[1..^1]);
++            }
++        }
++    }
++
++    private static string[] SnapshotPasswords()
++    {
++        var pi = MaaProcessor.Interface;
++        void Collect(List<MaaInterface.MaaInterfaceSelectOption>? selections)
++        {
++            if (selections == null) return;
++            foreach (var selection in selections)
++            {
++                if (selection.Name != null && pi?.Option?.TryGetValue(selection.Name, out var definition) == true)
++                    RegisterPasswords(definition, selection);
++                Collect(selection.SubOptions);
++            }
++        }
++
++        Collect(pi?.GlobalSelectOptions);
++        foreach (var tab in Instances.InstanceTabBarViewModel.Tabs)
++        foreach (var task in tab.TaskQueueViewModel.TaskItemViewModels)
++            Collect(task.IsResourceOptionItem ? task.ResourceItem?.SelectOptions : task.InterfaceItem?.Option);
++
++        lock (LogSecrets)
++            return LogSecrets.OrderByDescending(value => value.Length).ToArray();
++    }
++
++    private static bool IsGzipLog(string file) => file.EndsWith(".log.gz", StringComparison.OrdinalIgnoreCase);
++
++    private static void CopyRedactedBackup(string sourcePath, string destPath, string[] secrets)
++    {
++        using var source = File.OpenRead(sourcePath);
++        using var gzip = new GZipStream(source, CompressionMode.Decompress);
++        using var destination = File.Create(destPath);
++        using var output = new GZipStream(destination, CompressionLevel.Optimal);
++        // GZipStream verifies CRCs but can report normal EOF on a truncated stream.
++        if (source.Length < 20) throw new InvalidDataException("Incomplete gzip log.");
++        long size = 0;
++        var buffer = new byte[65536];
++        using var pending = new MemoryStream();
++        int read;
++        while ((read = gzip.Read(buffer)) != 0)
++        {
++            size += read;
++            if (secrets.Length == 0)
++            {
++                output.Write(buffer, 0, read);
++                continue;
++            }
++
++            // Keep partial UTF-8 characters and passwords together across buffer boundaries.
++            var remaining = buffer.AsSpan(0, read);
++            int end;
++            while ((end = remaining.IndexOf((byte)'\n')) >= 0)
++            {
++                pending.Write(remaining[..(end + 1)]);
++                WriteLine();
++                remaining = remaining[(end + 1)..];
++            }
++            pending.Write(remaining);
++        }
++        if (pending.Length > 0) WriteLine();
++
++        source.Seek(-8, SeekOrigin.End);
++        using var trailer = new BinaryReader(source);
++        var crc = trailer.ReadUInt32();
++        var lastSize = trailer.ReadUInt32();
++        if (lastSize != (uint)size)
++        {
++            // Concatenated gzip: ISIZE covers only the last member. Check that suffix
++            // against its CRC without retaining the full log or writing plaintext.
++            if (lastSize > size) throw new InvalidDataException("Invalid gzip log size.");
++            source.Position = 0;
++            using var verify = new GZipStream(source, CompressionMode.Decompress, leaveOpen: true);
++            for (long skip = size - lastSize; skip > 0; skip -= buffer.Length)
++                verify.ReadExactly(buffer, 0, (int)Math.Min(skip, buffer.Length));
++            var checksum = new SharpCompress.Compressors.Deflate.CRC32();
++            if (checksum.GetCrc32(verify) != crc)
++                throw new InvalidDataException("Invalid gzip log trailer.");
++        }
++
++        void WriteLine()
++        {
++            var text = System.Text.Encoding.UTF8.GetString(pending.GetBuffer(), 0, (int)pending.Length);
++            foreach (var secret in secrets)
++                text = text.Replace(secret, "******", StringComparison.Ordinal);
++            output.Write(System.Text.Encoding.UTF8.GetBytes(text));
++            pending.SetLength(0);
++        }
++    }
+
+     public async static Task<ExportLogResult> CompressRecentLogs(
+@@ -98,4 +206,7 @@
+                 }
+
++                var passwords = eligibleFiles.Any(file => file.FullName != null && IsGzipLog(file.FullName))
++                    ? SnapshotPasswords() : Array.Empty<string>();
++
+                 // 创建临时目录用于压缩
+                 var tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+@@ -124,8 +235,11 @@
+                                 var destPath = Path.Combine(destDir, Path.GetFileName(file.FullName));
+
+-                                CopyFileSnapshot(file.FullName, destPath);
++                                if (IsGzipLog(file.FullName))
++                                    CopyRedactedBackup(file.FullName, destPath, passwords);
++                                else
++                                    CopyFileSnapshot(file.FullName, destPath);
+                                 copiedCount++;
+                             }
+-                            catch (Exception ex)
++                            catch (Exception ex) when (!IsGzipLog(file.FullName))
+                             {
+                                 skippedCount++;
+@@ -197,4 +311,5 @@
+         var logFiles = Directory.Exists(debugDir)
+             ? Directory.GetFiles(debugDir, "*.log", SearchOption.AllDirectories)
++                .Concat(GetMaaBakLogFiles(debugDir).Where(IsGzipLog))
+                 .Where(file => !file.Contains(ExcludedFolder, StringComparison.OrdinalIgnoreCase)) // 排除vision路径
+             : [];
+@@ -343,5 +458,5 @@
+                 var fileName = Path.GetFileName(file);
+
+-                if (!fileName.EndsWith(".log", StringComparison.OrdinalIgnoreCase))
++                if (!fileName.EndsWith(".log", StringComparison.OrdinalIgnoreCase) && !IsGzipLog(fileName))
+                     return false;
+
+@@ -447,4 +562,5 @@
+     private static int CountLines(string filePath)
+     {
++        if (IsGzipLog(filePath)) return 0;
+         try
+         {
+@@ -573,5 +689,5 @@
+                 file,
+                 entryName,
+-                IsImageFile(file) ? CompressionLevel.NoCompression : CompressionLevel.Fastest);
++                IsImageFile(file) || IsGzipLog(file) ? CompressionLevel.NoCompression : CompressionLevel.Fastest);
+         }
+     }
+--- a/MFAAvalonia/Extensions/MaaFW/MaaInterface.cs
++++ b/MFAAvalonia/Extensions/MaaFW/MaaInterface.cs
+@@ -723,6 +723,9 @@
+         {
+             if (Name != null && definitions.TryGetValue(Name, out var definition))
++            {
++                FileLogExporter.RegisterPasswords(definition, this);
+                 foreach (var input in definition.Inputs ?? [])
+                     if (input.IsPassword && input.Name != null) _passwordFields.Add(input.Name);
++            }
+             foreach (var child in SubOptions ?? []) child.ProtectInputData(definitions);
+         }
+--- a/MFAAvalonia/Extensions/MaaFW/OptionParameterMerger.cs
++++ b/MFAAvalonia/Extensions/MaaFW/OptionParameterMerger.cs
+@@ -127,4 +127,5 @@
+                 // 运行前始终按当前取值重建，避免 UI 某些路径未刷新缓存时继续使用旧值。
+                 // 只更新运行时缓存 PipelineOverride，不改用户保存的 Data。
++                FileLogExporter.RegisterPasswords(interfaceOption, selectOption);
+                 string? pipelineOverride = selectOption.PipelineOverride;
+                 if (interfaceOption.PipelineOverride != null)
+@@ -226,5 +227,8 @@
+                 result[name] = JToken.FromObject(OptionValues.GetSelectedCases(definition, value));
+             else if (definition.IsInput || definition.IsHotkey)
++            {
++                FileLogExporter.RegisterPasswords(definition, value);
+                 result[name] = JObject.FromObject(OptionValues.GetFieldValues(definition, value));
++            }
+             else
+             {

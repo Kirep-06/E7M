@@ -1,12 +1,19 @@
 {
-    "InHome": {
-        "desc": "英雄图标亮态且 Episode 已出现，低等级大厅可能没有圣域",
+    "InHomeArrived": {
+        "desc": "启动、回厅和主线复用白星与菜单颜色判断，排除前景遮挡。",
         "recognition": "And",
         "all_of": [
-            "__ScenePrivateHomeHero",
-            "__ScenePrivateHomeHeroBright",
-            "InHomeEpisode"
+            "InHome",
+            {"recognition": "Custom", "custom_recognition": "SceneEpisodeClear"}
         ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InHome": {
+        "desc": "白星与菜单颜色联合确认大厅，识别框仅标识白星",
+        "recognition": "Custom",
+        "custom_recognition": "SceneHome",
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -25,26 +32,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ScenePrivateHomeHeroBright": {
-        "recognition": "ColorMatch",
-        "roi": [
-            963,
-            628,
-            40,
-            37
-        ],
-        "method": 6,
-        "lower": [
-            205
-        ],
-        "upper": [
-            255
-        ],
-        "count": 40,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "InHomeEpisode": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -54,7 +41,18 @@
             76
         ],
         "template": "SceneManager/Episode.png",
+        "green_mask": true,
         "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InHomeWakeKnown": {
+        "desc": "复用首次唤醒的已知画面，包括暗态标题、加载、章节、教学及公共遮挡。",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateHomeTryWakeKnown"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

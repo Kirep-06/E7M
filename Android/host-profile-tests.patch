@@ -1,0 +1,150 @@
+diff --git a/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt b/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/runner/ResolutionPresetsTest.kt
+@@ -13,16 +13,18 @@
+         )
+     }
+
+-    /** 没配 profile 时 BuildConfig 给空数组，列表就是内置两档，第一项是默认 */
+     @Test
+-    fun `未配置时用内置预设`() {
+-        assertEquals(ResolutionPresets.builtIn, ResolutionPresets.available)
+-        assertEquals(ResolutionPresets.builtIn.first(), ResolutionPresets.default)
++    fun `E7M 仅提供 720P 并默认选用该档`() {
++        val preset = ResolutionPreset("720P", DisplayResolution(1280, 720), 240)
++        assertEquals(listOf(preset), ResolutionPresets.available)
++        assertEquals(preset, ResolutionPresets.default)
+     }
+
+     @Test
+     fun `按 id 取预设，找不到或为空落到默认档`() {
+-        assertEquals(ResolutionPresets.builtIn[1], ResolutionPresets.resolve("1920x1080@280"))
++        val preset = ResolutionPreset("720P", DisplayResolution(1280, 720), 240)
++        assertEquals(preset, ResolutionPresets.resolve("1280x720@240"))
++        assertEquals(preset, ResolutionPresets.resolve("1920x1080@280"))
+         assertEquals(ResolutionPresets.default, ResolutionPresets.resolve(""))
+         assertEquals(ResolutionPresets.default, ResolutionPresets.resolve(null))
+         // 同尺寸换了 dpi 就是另一档：profile 改了 dpi，旧选择回到默认
+diff --git a/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt b/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/update/MirrorChyanUpdateTest.kt
+@@ -118,7 +118,7 @@
+         assertEquals("1.0.0", parsedUrl.queryParameter("current_version"))
+         assertEquals("android", parsedUrl.queryParameter("os"))
+         assertEquals("arm64", parsedUrl.queryParameter("arch"))
+-        assertEquals("MaaFwApp", parsedUrl.queryParameter("user_agent"))
++        assertEquals("e7m_android", parsedUrl.queryParameter("user_agent"))
+     }
+
+     @Test
+diff --git a/app/src/test/java/com/aliothmoon/maafw/project/PiInstallerTest.kt b/app/src/test/java/com/aliothmoon/maafw/project/PiInstallerTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/project/PiInstallerTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/project/PiInstallerTest.kt
+@@ -196,9 +196,24 @@
+
+     /** 按内容指纹判过期的旧包升上来时，两个标记并存会让人分不清哪个在生效 */
+     @Test
++    fun `E7M reuses matching PI but refreshes changed resources within one APK version`() {
++        val base = temp.newFolder("external")
++        every { AppPaths.ROOT } returns base
++        val pkg = MapPiPackage(files)
++        fun install(crc: String) = PiInstaller(pkg, 11, piRevision = crc).ensureInstalled()
++        assertEquals("e7m_v2_pi", install("101").name)
++        val opens = pkg.openCount
++        install("101")
++        assertEquals(opens, pkg.openCount)
++        install("102")
++        assertTrue(pkg.openCount > opens)
++        assertEquals("11:102", File(base, "e7m_v2_pi.version").readText())
++    }
++
++    @Test
+     fun `重解时清掉旧版指纹标记`() {
+         val base = temp.newFolder("external")
+-        val legacy = File(base, "pi.fingerprint").apply { writeText("0123abcd") }
++        val legacy = File(base, "e7m_v2_pi.fingerprint").apply { writeText("0123abcd") }
+
+         installer(base, MapPiPackage(files), 11).ensureInstalled()
+
+diff --git a/app/src/test/java/com/aliothmoon/maafw/config/E7mConfigurationTest.kt b/app/src/test/java/com/aliothmoon/maafw/config/E7mConfigurationTest.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/test/java/com/aliothmoon/maafw/config/E7mConfigurationTest.kt
+@@ -0,0 +1,34 @@
++package com.aliothmoon.maafw.config
++
++import com.aliothmoon.maafw.constant.DataStoreFile
++import com.aliothmoon.maafw.domain.OptionValue
++import kotlinx.coroutines.test.runTest
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++import java.io.ByteArrayOutputStream
++
++class E7mConfigurationTest {
++    @Test
++    fun `existing V2 channel configuration id and explicit purchases survive round trip`() = runTest {
++        assertEquals("e7m_v2_user_configuration.json", DataStoreFile.USER_CONFIGRATION)
++        val previous = """
++            {"schemaVersion":1,"config":{"initialized":true,"activeResourceName":"Bilibili","activeControllerName":"ADB",
++            "activeConfigurationId":"daily","configurations":[{"id":"daily","name":"Daily","tasks":[
++              {"instanceId":"shop","taskName":"SecretShop","optionValues":{
++                "SecretShopItems":{"type":"multiple","cases":["Medal"]}}}]}]}}
++        """.trimIndent()
++        val loaded = UserConfigurationSerializer.readFrom(previous.byteInputStream())
++        val saved = ByteArrayOutputStream()
++        UserConfigurationSerializer.writeTo(loaded, saved)
++        val restored = UserConfigurationSerializer.readFrom(saved.toByteArray().inputStream())
++        assertEquals("Bilibili", restored.activeResourceName)
++        assertEquals("ADB", restored.activeControllerName)
++        assertEquals("daily", restored.activeConfigurationId?.value)
++        val run = requireNotNull(restored.configuration(restored.activeConfigurationId))
++        assertNull(run.runDurationLimitMinutes)
++        val task = run.tasks.single()
++        assertEquals("shop", task.instanceId)
++        assertEquals(OptionValue.MultipleCases(listOf("Medal")), task.optionValues["SecretShopItems"])
++    }
++}
+diff --git a/app/src/test/java/com/aliothmoon/maafw/settings/SettingsViewModelTest.kt b/app/src/test/java/com/aliothmoon/maafw/settings/SettingsViewModelTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/settings/SettingsViewModelTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/settings/SettingsViewModelTest.kt
+@@ -487,7 +487,7 @@
+         assertEquals(0, checks)
+         assertEquals(0, validations)
+         assertEquals("cdk-1", verified.single().cdk)
+-        assertEquals("mirror-rid", verified.single().mirrorchyanRid)
++        assertEquals("E7M", verified.single().mirrorchyanRid)
+         val panel = latestPanel(viewModel)
+         assertEquals(CdkStatus.Done(CdkVerification.Valid(1_900_000_000L)), panel.cdkStatus)
+         assertNull(panel.updatePrompt)
+diff --git a/app/src/test/java/com/aliothmoon/maafw/PackageIsolationContractTest.kt b/app/src/test/java/com/aliothmoon/maafw/PackageIsolationContractTest.kt
+--- a/app/src/test/java/com/aliothmoon/maafw/PackageIsolationContractTest.kt
++++ b/app/src/test/java/com/aliothmoon/maafw/PackageIsolationContractTest.kt
+@@ -16,11 +16,11 @@
+ class PackageIsolationContractTest {
+
+     @Test
+-    fun debugBuild_usesDevApplicationIdSuffix() {
++    fun debugBuild_keepsE7mApplicationId() {
+         if (BuildConfig.DEBUG) {
+             assertTrue(
+-                "debug applicationId should end with .dev: ${BuildConfig.APPLICATION_ID}",
+-                BuildConfig.APPLICATION_ID.endsWith(".dev"),
++                "debug applicationId should match existing E7M installs: ${BuildConfig.APPLICATION_ID}",
++                BuildConfig.APPLICATION_ID == "com.aliothmoon.maafw.e7m.debug",
+             )
+         }
+     }
+diff --git a/build-logic/convention/src/test/kotlin/com/aliothmoon/maafw/gradle/ProfileDebugIconTest.kt b/build-logic/convention/src/test/kotlin/com/aliothmoon/maafw/gradle/ProfileDebugIconTest.kt
+--- a/build-logic/convention/src/test/kotlin/com/aliothmoon/maafw/gradle/ProfileDebugIconTest.kt
++++ b/build-logic/convention/src/test/kotlin/com/aliothmoon/maafw/gradle/ProfileDebugIconTest.kt
+@@ -8,7 +8,7 @@
+
+     @Test
+-    fun debugSuffixIsDotDev() {
+-        assertEquals(".dev", DEBUG_APP_ID_SUFFIX)
++    fun debugSuffixMatchesE7m() {
++        assertEquals(".debug", DEBUG_APP_ID_SUFFIX)
+     }
+
+     @Test

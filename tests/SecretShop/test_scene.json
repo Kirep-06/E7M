@@ -15,8 +15,16 @@
             ]
         },
         {
+            "image": "ShopRefreshOpening.png",
+            "hits": [
+                "__SecretShopRefreshQuestion",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
             "image": "ShopRefreshDialog.png",
             "hits": [
+                "__SecretShopRefreshQuestion",
                 {
                     "node": "__SecretShopRefreshDialog",
                     "box": [
@@ -32,7 +40,7 @@
         {
             "image": "ShopRetry.png",
             "hits": [
-                "SceneWaitNetworkExit",
+                "SceneWaitNetworkExitSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -64,21 +72,21 @@
         {
             "image": "Diamond.png",
             "hits": [
-                "SceneWaitNetworkExit",
+                "SceneWaitNetworkExitSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "Countdown.png",
             "hits": [
-                "SceneWaitNetworkExit",
+                "SceneWaitNetworkExitSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
         {
             "image": "VersionRetry.png",
             "hits": [
-                "SceneWaitNetworkExit",
+                "SceneWaitNetworkExitSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         }

@@ -1,6 +1,6 @@
 // node tools/pipeline-generate/recovery.mjs [--check | --write]
-// 只维护已登记的 Flow.json，开发、调试和打包共用展开后的原生 Pipeline。
-import {readFileSync, writeFileSync} from "node:fs";
+// 开发、调试和打包共用展开后的原生 Pipeline。
+import {existsSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {getNodeValue, parseTree, printParseErrorCode} from "jsonc-parser";
 
@@ -60,10 +60,98 @@ export function checkTasks(tasks, managed = modules, exempt = exceptions) {
 
 const login = "SceneLoginRequired";
 const commonPopup = "[JumpBack]SceneHandleCommonPopup";
+const defaultWakeSub = "ScenePrepareHomeStart";
+
+function resolveWakeTargets({entry, entries, wake}) {
+    const entryNames = entries ? Object.values(entries) : entry ? [entry] : [];
+    if (wake?.targets) return Object.entries(wake.targets);
+    if (wake?.target) {
+        if (entryNames.length !== 1) throw new Error("多入口模块须使用 wake.targets 分别指定目标");
+        return [[entryNames[0], wake.target]];
+    }
+    return [];
+}
+
+function checkWakePolicy(nodes, {entry, entries, wake}) {
+    const entryNames = entries ? Object.values(entries) : entry ? [entry] : [];
+    if (wake?.disabled) {
+        if (!wake.reason?.trim()) throw new Error(`${entryNames.join(", ")} 唤醒豁免缺少原因`);
+        return;
+    }
+    const sub = wake?.sub ?? defaultWakeSub;
+    const generated = resolveWakeTargets({entry, entries, wake});
+    const protectedEntries = new Set(entryNames);
+    if (generated.length) {
+        for (const [entryName, target] of generated) {
+            if (!entryNames.includes(entryName)) throw new Error(`唤醒生成入口未在模块登记 ${entryName}`);
+            if (nodes.has(entryName)) throw new Error(`自动生成唤醒入口不得在业务文件重复定义 ${entryName}`);
+            if (!nodes.has(target)) throw new Error(`唤醒目标节点不存在 ${target}`);
+        }
+    } else {
+        const wakeNodes = wake?.nodes ?? entryNames;
+        if (!wakeNodes.length) throw new Error("缺少首次唤醒入口配置");
+        for (const name of wakeNodes) {
+            protectedEntries.add(name);
+            const node = nodes.get(name);
+            if (!node) throw new Error(`唤醒节点不存在 ${name}`);
+            const actualSub = node.custom_action_param?.sub;
+            if (
+                node.action !== "Custom" ||
+                node.custom_action !== "SubTask" ||
+                !Array.isArray(actualSub) ||
+                actualSub.length !== 1 ||
+                actualSub[0] !== sub
+            ) {
+                throw new Error(`${name} 首次启动入口缺少唤醒子任务 ${sub}`);
+            }
+        }
+    }
+    assertNoWakeBackrefs(nodes, protectedEntries);
+}
+function assertNoWakeBackrefs(nodes, protectedEntries, fileLabel = "") {
+    const prefix = fileLabel ? `${fileLabel}: ` : "";
+    for (const [name, node] of nodes) {
+        if (protectedEntries.has(name)) continue;
+        for (const field of ["next", "on_error"]) {
+            for (const candidate of node[field] ?? []) {
+                const raw = typeof candidate === "string" ? candidate : candidate?.name;
+                const bare = raw?.replace(/^(?:\[(?:JumpBack|Anchor)\])+/, "");
+                if (bare && protectedEntries.has(bare)) {
+                    throw new Error(`${prefix}${name}.${field} 禁止跳回首次唤醒入口 ${bare}`);
+                }
+            }
+        }
+        if (node.anchor && typeof node.anchor === "object") {
+            for (const [anchorName, target] of Object.entries(node.anchor)) {
+                if (typeof target === "string" && protectedEntries.has(target)) {
+                    throw new Error(`${prefix}${name}.anchor.${anchorName} 禁止指向首次唤醒入口 ${target}`);
+                }
+            }
+        }
+    }
+}
+
+export function checkNoWakeBackrefs(assets, managed = modules) {
+    const protectedEntries = new Set();
+    for (const rule of Object.values(managed)) {
+        if (rule.wake?.disabled) continue;
+        const entryNames = rule.entries ? Object.values(rule.entries) : rule.entry ? [rule.entry] : [];
+        for (const name of entryNames) protectedEntries.add(name);
+        for (const name of rule.wake?.nodes ?? []) protectedEntries.add(name);
+    }
+    const dir = new URL("resource/pipeline/", assets);
+    for (const rel of readdirSync(dir, {recursive: true})) {
+        const file = String(rel).replaceAll("\\", "/");
+        if (!file.endsWith(".json") || file.endsWith(".generated.json")) continue;
+        const root = parseObject(readFileSync(new URL(file, dir), "utf8"), file);
+        const nodes = new Map(root.children.map(({children: [k, v]}) => [k.value, getNodeValue(v)]));
+        assertNoWakeBackrefs(nodes, protectedEntries, file);
+    }
+}
 
 export function expandModule(
     files,
-    {entry, entries, date, network = defaultNetwork, interrupt, popup = false, skip = [], stages = {}, jumpBack = []},
+    {entry, entries, wake, date, requireRelogin = false, requireWake = false, network = defaultNetwork, interrupt, popup = false, popupWait = "InCommonPopup", skip = [], stages = {}, jumpBack = []},
 ) {
     const nodes = new Map();
     const parsed = files.map((file) => {
@@ -92,15 +180,17 @@ export function expandModule(
             selected.set(name, stage);
         }
     }
+    const generatedEntries = new Set(resolveWakeTargets({entry, entries, wake}).map(([name]) => name));
     for (const name of [
         ...dates,
         ...skip,
         ...selected.keys(),
-        ...(entries ? Object.values(entries) : entry ? [entry] : []),
+        ...(entries ? Object.values(entries) : entry ? [entry] : []).filter((item) => !generatedEntries.has(item)),
         ...(interrupt ? [interrupt] : []),
     ]) {
         if (!nodes.has(name)) throw new Error(`规则引用了不存在的节点 ${name}`);
     }
+    if (requireWake) checkWakePolicy(nodes, {entry, entries, wake});
     // 删除阶段声明后，旧日切出口不能降级成普通候选，否则默认出口会抢在它前面。
     for (const [
         name,
@@ -128,6 +218,7 @@ export function expandModule(
         ...file,
         ...expandFile(file.source, root, {
             nodes,
+            requireRelogin,
             dates,
             selected,
             skip,
@@ -136,6 +227,7 @@ export function expandModule(
             network,
             interrupt,
             popup,
+            popupWait,
             jumpBack,
         }),
     }));
@@ -144,7 +236,7 @@ export function expandModule(
 function expandFile(
     source,
     root,
-    {nodes, dates, selected, skip, date, networks, network: networkNode, interrupt, popup, jumpBack},
+    {nodes, requireRelogin, dates, selected, skip, date, networks, network: networkNode, interrupt, popup, popupWait, jumpBack},
 ) {
     const network = "[JumpBack]" + networkNode;
     const changes = [];
@@ -157,7 +249,7 @@ function expandFile(
         ],
     } of root.children) {
         const name = key.value;
-        if (skip.includes(name) || dates.has(name)) continue;
+        if (skip.includes(name) || dates.has(name) || /Relogin(?:Resume)?$/.test(name)) continue;
         const next = node.children.find((p) => p.children[0].value === "next")?.children[1];
         if (!next || (next.type === "array" && !next.children.length)) continue;
         if (next.type !== "array" || next.children.some((n) => n.type !== "string")) {
@@ -171,19 +263,33 @@ function expandFile(
             for (const stop of [
                 "InLogin",
                 "InDateChange",
-                ...((rule?.popup ?? popup) ? ["InCommonPopup"] : []),
+                ...((rule?.popup ?? popup) ? [popupWait] : []),
             ]) {
                 if (!stops.includes(stop)) throw new Error(`${name} 补点停止条件缺少 ${stop}`);
             }
         }
         const target = rule?.date ?? date;
+        const relogin = rule?.relogin ?? target + "Relogin";
         const candidates = data.next;
+        const dedicatedTitle = candidates.includes("__EpisodeTitle") || candidates.includes("__EpisodeDefeatTitle");
+        if ((requireRelogin || rule?.relogin) && !dedicatedTitle && !nodes.has(relogin)) {
+            throw new Error(`${name} 缺少重登出口 ${relogin}`);
+        }
         const front = [
             login,
             ...(interrupt ? [interrupt] : []),
             network,
+            ...(!dedicatedTitle && nodes.has(relogin) ? [relogin] : []),
         ];
-        const modal = (rule?.popup ?? popup) ? [commonPopup] : [];
+        const enabled = rule?.popup ?? popup;
+        const modal = enabled ? [commonPopup] : [];
+        // 保留业务已有的特殊优先级，仅在缺少时补入公共处理。
+        if (Array.isArray(enabled)) {
+            for (const name of enabled) {
+                const item = "[JumpBack]" + name;
+                if (!candidates.includes(item)) modal.push(item);
+            }
+        }
         const controlled = new Set([
             ...front,
             target,
@@ -200,6 +306,7 @@ function expandFile(
                 (networks.has(bare) ||
                     dates.has(bare) ||
                     bare === login ||
+                    bare.endsWith("Relogin") ||
                     bare === interrupt ||
                     bare === "__ArenaInterrupted" ||
                     bare === "SceneHandleCommonPopup") &&
@@ -259,6 +366,89 @@ function expandFile(
     return {source, count, changed: [...new Set(changes.map((c) => c.name))]};
 }
 
+export function checkTaskImports(read) {
+    const tasks = [];
+    const seen = new Set();
+    function loadTasks(path) {
+        if (seen.has(path)) return;
+        seen.add(path);
+        const data = read(path);
+        tasks.push(...(data.task ?? []));
+        for (const child of data.import ?? []) {
+            // 本地导航手测开关不应影响正式任务的完整性检查。
+            if (child !== sceneTestImport) loadTasks(child);
+        }
+    }
+    loadTasks("interface.json");
+    const {EquipmentEnhance, DimensionalExploration, ...released} = modules;
+    const hidden = {EquipmentEnhance: "装备自动强化", DimensionalExploration: "次元探查"};
+    for (const [name, label] of Object.entries(hidden)) {
+        const path = `tasks/${name}.json`;
+        const rule = modules[name];
+        if (seen.has(path) || tasks.some((task) => task.name === name || task.entry === rule.entry)) {
+            throw new Error(`${label}暂未上线，正式任务不能注册或借用其入口`);
+        }
+        // 单独校验测试任务，防止其他文件代为提供入口。
+        checkTasks(read(path).task, {[name]: rule}, {});
+    }
+    checkTasks(tasks, released);
+    loadTasks(sceneTestImport);
+    checkTasks(tasks, released, {...exceptions, ...sceneTestExceptions});
+}
+
+// 裁图已限定搜索范围。识别参数只在原图节点维护，避免每次识别覆盖 ROI 触发全图校验。
+function explorationPatches(assets) {
+    const dir = new URL("resource/pipeline/DimensionalExploration/", assets);
+    const original = getNodeValue(parseObject(readFileSync(new URL("Recognition.json", dir), "utf8"), "DimensionalExploration"));
+    const keys = `NodeBattle NodeElite NodeRest NodeSupply NodeEvent NodeShop NodeBoss
+        ClassKnight ClassWarrior ClassSoulWeaver ClassThief Forbidden RewardEdge ShopName
+        RankDigit Balance OfferCost PayCost EventConfirmFrame EventCancelFrame RestDone SupplyDone
+        ShopSold ShopSoldKR BattleLootIcon BattleRankIcon`.split(/\s+/);
+    const patches = {};
+    for (const key of keys) {
+        const {roi, ...recognition} = original["__Explore" + key];
+        if (!roi) throw new Error(`__Explore${key} 缺少原图 ROI`);
+        patches["__ExplorePatch" + key] = recognition;
+    }
+    const file = new URL("Patch.generated.json", dir);
+    const source = JSON.stringify(patches, null, 4) + "\n";
+    const changed = !existsSync(file) || readFileSync(file, "utf8").replaceAll("\r\n", "\n") !== source;
+    return {name: "次元探查裁图", file, source, count: keys.length, changed: changed ? ["Patch.generated.json"] : []};
+}
+
+// 统一生成标准首次唤醒入口壳，业务模块只写纯业务节点，避免重复样板与漏接。
+export function wakeEntries(assets, managed = modules) {
+    const entries = {};
+    for (const rule of Object.values(managed)) {
+        if (rule.wake?.disabled) continue;
+        const sub = rule.wake?.sub ?? defaultWakeSub;
+        for (const [entryName, target] of resolveWakeTargets(rule)) {
+            if (entries[entryName]) throw new Error(`重复生成唤醒入口 ${entryName}`);
+            entries[entryName] = {
+                pre_delay: 0,
+                action: "Custom",
+                custom_action: "SubTask",
+                custom_action_param: {
+                    sub: [sub],
+                },
+                post_delay: 0,
+                rate_limit: 0,
+                next: [target],
+            };
+        }
+    }
+    const file = new URL("resource/pipeline/Interface/WakeEntries.generated.json", assets);
+    const source = JSON.stringify(entries, null, 4) + "\n";
+    const changed = !existsSync(file) || readFileSync(file, "utf8").replaceAll("\r\n", "\n") !== source;
+    return {
+        name: "首次唤醒入口",
+        file,
+        source,
+        count: Object.keys(entries).length,
+        changed: changed ? ["WakeEntries.generated.json"] : [],
+    };
+}
+
 function main(args) {
     if (
         args.length > 1 ||
@@ -272,22 +462,7 @@ function main(args) {
     }
     const write = args[0] === "--write";
     const assets = new URL("../../assets/", import.meta.url);
-    const tasks = [];
-    const seen = new Set();
-    function loadTasks(path) {
-        if (seen.has(path)) return;
-        seen.add(path);
-        const data = getNodeValue(parseObject(readFileSync(new URL(path, assets), "utf8"), path));
-        tasks.push(...(data.task ?? []));
-        for (const child of data.import ?? []) loadTasks(child);
-    }
-    loadTasks("interface.json");
-    // 正式任务必须独立通过。未开启手测时也检查开发任务，防止入口改名或与正式任务重名。
-    if (!seen.has(sceneTestImport)) {
-        checkTasks(tasks);
-        loadTasks(sceneTestImport);
-    }
-    checkTasks(tasks, modules, {...exceptions, ...sceneTestExceptions});
+    checkTaskImports((path) => getNodeValue(parseObject(readFileSync(new URL(path, assets), "utf8"), path)));
     for (const [
         name,
         rule,
@@ -305,11 +480,14 @@ function main(args) {
                 const file = new URL(`resource/pipeline/${name}/${path}`, assets);
                 return {name: `${name}/${path}`, file, source: readFileSync(file, "utf8")};
             });
-            return expandModule(files, rule);
+            return expandModule(files, {...rule, requireRelogin: name !== "EquipmentEnhance", requireWake: true});
         },
     );
+    plans.push(explorationPatches(assets));
+    plans.push(wakeEntries(assets));
+    checkNoWakeBackrefs(assets);
     for (const {name, file, count, source, changed} of plans) {
-        console.log(`${name} 检查 ${count} 个等待节点，${write ? "展开" : "待展开"} ${changed.length} 个`, ...changed);
+        console.log(`${name} 检查 ${count} 个节点，${write ? "展开" : "待展开"} ${changed.length} 个`, ...changed);
         if (!changed.length) continue;
         if (write) writeFileSync(file, source);
         else process.exitCode = 1;

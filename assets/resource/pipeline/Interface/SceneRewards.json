@@ -1,10 +1,8 @@
 {
     "SceneHandleCommonPopup": {
         "desc": "业务用 JumpBack 调用。复核当前可关闭的弹窗，画面已切换时交回调用方重新判断",
-        "recognition": "Or",
-        "any_of": [
-            "InCommonPopup"
-        ],
+        "recognition": "And",
+        "all_of": ["SceneHandleCommonPopupSource"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
@@ -15,21 +13,25 @@
             "InDateChange",
             "SceneCloseAccountRankUp",
             "SceneCloseRewardPopup",
-            "InBusinessInputClear"
+            "__ScenePrivateBusinessInputClearReached"
         ]
     },
     "SceneCloseAccountRankUp": {
         "recognition": "And",
-        "all_of": [
-            "InAccountRankUp",
-            "InSceneClear"
-        ],
+        "all_of": ["SceneCloseAccountRankUpSource"],
         "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            637,
-            692
-        ],
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "SceneCloseAccountRankUp",
+            "retry_node": "SceneCloseAccountRankUp",
+            "input_after": [
+                "EpisodeAdvanced",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -50,14 +52,23 @@
     },
     "SceneCloseRewardPopup": {
         "recognition": "And",
-        "all_of": [
-            "SceneRewardClickToClose",
-            "InRewardPopup",
-            "InSceneClear"
-        ],
+        "all_of": ["SceneCloseRewardPopupSource"],
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "InRewardPopup",
+            "retry_node": "SceneCloseRewardPopup",
+            "input_after": [
+                "EpisodeAdvanced",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -77,16 +88,24 @@
         "rate_limit": 0
     },
     "SceneCloseBondUnlock": {
-        "desc": "由需要处理解锁缘分的流程调用，单击 OK 后等待该弹窗消失。",
+        "desc": "由需要处理解锁缘分的流程调用，点击 OK 后等待该弹窗消失。",
         "recognition": "And",
-        "all_of": [
-            "InBondUnlock",
-            "InSceneClear",
-            "InBusinessInputClear"
-        ],
+        "all_of": ["SceneCloseBondUnlockSource"],
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "SceneCloseBondUnlock",
+            "retry_node": "SceneCloseBondUnlock",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -104,6 +123,66 @@
             "InBondUnlock"
         ],
         "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneHandleCommonPopupSource": {
+        "recognition": "Or",
+        "any_of": [
+            "InCommonPopup"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseAccountRankUpSource": {
+        "recognition": "And",
+        "all_of": [
+            "InAccountRankUp",
+            "__ScenePrivateRankArrow"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseRewardPopupSource": {
+        "recognition": "And",
+        "all_of": [
+            "SceneRewardClickToClose",
+            "InRewardPopup"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneCloseBondUnlockSource": {
+        "recognition": "And",
+        "all_of": [
+            "InBondUnlock",
+            {"recognition": "TemplateMatch", "roi": [
+                    599,
+                    499,
+                    82,
+                    32
+                ], "template": "SceneManager/DialogOKLabel.png", "threshold": 0.95}
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateRankArrow": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            619,
+            678,
+            36,
+            28
+        ],
+        "template": "SceneManager/RankArrow.png",
+        "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

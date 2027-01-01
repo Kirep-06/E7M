@@ -1,0 +1,13 @@
+{
+    "task": [
+        {
+            "name": "MailboxClaimAll",
+            "label": "$task.MailboxClaimAll.label",
+            "entry": "MailboxClaimAll",
+            "default_check": false,
+            "controller": [
+                "ADB"
+            ]
+        }
+    ]
+}

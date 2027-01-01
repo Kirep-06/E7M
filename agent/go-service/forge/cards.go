@@ -31,9 +31,10 @@ func ink(img image.Image, x, y, w, h int, cut uint8) uint64 {
 const pitch = 225
 
 type page struct {
-	First, Count, Target int
-	Titles               [5]uint64
-	Price                uint64
+	First, Count, Target  int
+	PriceTop, PriceHeight int
+	Titles                [5]uint64
+	Price                 uint64
 }
 
 // 相邻技能间距 225，按纵向空白分隔带定位完整卡片。每次补位后重新定位。
@@ -61,38 +62,68 @@ func firstCard(img image.Image) int {
 	return 0
 }
 
-// 价格取色与 E7M-governance c3d675211 的亮价/红价观测区域相同。
-// 已确认金币和功能解锁均允许。只看实际按钮，不预设价格、货币或技能名。
-func button(img image.Image, x int) (enabled, known bool) {
-	gold, red, dark, grey, white := 0, 0, 0, 0, 0
-	for y := 617; y < 640; y++ {
-		for i := x - 42; i < x+41; i++ {
+// 只采价签文字上下的底板。按金币充足的使用前提，价格文字颜色不参与选卡。
+const (
+	plateTop    = 614
+	plateBottom = 640
+	stripHeight = 3
+	stripHits   = 120 // 每条 50×3，至少 80% 同色。
+)
+
+func brownPlate(r, g, b int) bool {
+	return r >= 60 && r <= 125 && r-g >= 8 && r-g <= 35 && g-b >= 8 && g-b <= 35
+}
+
+func plateStrip(img image.Image, x, top int) (brown, grey int) {
+	for y := top; y < top+stripHeight; y++ {
+		for i := x - 25; i < x+25; i++ {
 			c := pixel(img, i, y)
 			r, g, b := int(c.R), int(c.G), int(c.B)
-			if r >= 150 && r-b >= 60 && (g-b)*30 >= (r-b)*16 && g <= r+15 {
-				gold++
-			}
-			if r >= 166 && r-g >= 55 && g-b >= 8 {
-				red++
-			}
-			if r > 40 && r < 137 && r > g && g > b {
-				dark++
-			}
-			if r >= 145 && r <= 201 && r-b < 16 {
+			if brownPlate(r, g, b) {
+				brown++
+			} else if r >= 145 && r <= 201 && max(r, g, b)-min(r, g, b) <= 15 {
 				grey++
 			}
-			if b > 222 && g > 230 && r > 234 {
-				white++
+		}
+	}
+	return brown, grey
+}
+
+func button(img image.Image, x int) (enabled, known bool) {
+	upper, upperGrey := plateStrip(img, x, plateTop)
+	lower, lowerGrey := plateStrip(img, x, plateBottom)
+	enabled = upper >= stripHits && lower >= stripHits
+	return enabled, enabled || (upperGrey >= stripHits && lowerGrey >= stripHits)
+}
+
+// 从已确认的两条底色带向外量边，避开中间的文字，保留原来的完整边界检查。
+func priceBand(img image.Image, x int) (int, int) {
+	inside := func(y int) bool {
+		n := 0
+		for i := x - 25; i < x+25; i++ {
+			c := pixel(img, i, y)
+			r, g, b := int(c.R), int(c.G), int(c.B)
+			if brownPlate(r, g, b) {
+				n++
 			}
 		}
+		return n >= 48
 	}
-	if dark > 650 {
-		if gold >= 54 {
-			return true, true
-		}
-		return false, red >= 55 && gold < 10
+	top, end := plateTop, plateBottom+stripHeight
+	for top > 604 && inside(top-1) {
+		top--
 	}
-	return false, grey > 800 || white > 850 && dark > 30
+	for end < 653 && inside(end) {
+		end++
+	}
+	if top == 604 || end == 653 {
+		return 0, 0
+	}
+	return top, end - top
+}
+
+func (p page) priceBox() maa.Rect {
+	return maa.Rect{p.Target - 25, p.PriceTop, 50, p.PriceHeight}
 }
 
 func inspect(img image.Image) page {
@@ -113,6 +144,7 @@ func inspect(img image.Image) page {
 		p.Count++
 		if enabled && p.Target == 0 {
 			p.Target = x
+			p.PriceTop, p.PriceHeight = priceBand(img, x)
 			p.Price = ink(img, x-43, 617, 86, 23, 145)
 		}
 	}
@@ -134,7 +166,7 @@ func (s *memory) cardCheck(name string, img image.Image, b maa.Rect) (maa.Rect, 
 	}
 	switch name {
 	case "ForgeUpgradeTarget":
-		return maa.Rect{p.Target - 25, 620, 50, 16}, p.Target > 0
+		return p.priceBox(), p.Target > 0 && p.PriceHeight > 0
 	case "ForgeStableCards":
 		same := p == s.Stable
 		s.Stable = p

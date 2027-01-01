@@ -1,0 +1,308 @@
+{
+    "DimensionalExplorationStart": {
+        "pre_delay": 0,
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled",
+            "__ExploreJournal": "DimensionalExplorationStart",
+            "SceneRecoveryWait": "__ExploreRetryEntry"
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreResumeSupply",
+            "__ExploreResumeMap",
+            "__ExploreResumeRoom",
+            "__ExploreChooseTheme",
+            "__ExploreContractCard",
+            "__ExploreJoin",
+            "__ExploreOpenSlot",
+            "__ExploreDefeat",
+            "__ExploreScore",
+            "__ExploreSkipStory",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreBeginBattle",
+            "__ExploreStart",
+            "__ExploreOpenBattle",
+            "[JumpBack]SceneReturnFromBusiness"
+        ],
+        "on_error": [
+            "__ExploreUnknown"
+        ],
+        "attach": {
+            "Target": 1,
+            "Knight": "Ras",
+            "KnightRank": 3,
+            "Warrior": "Helga",
+            "WarriorRank": 1,
+            "SoulWeaver": "Montmorancy",
+            "SoulWeaverRank": 0,
+            "Thief": "Coli",
+            "ThiefRank": 2,
+            "Fallback": false,
+            "Shop": true
+        }
+    },
+    "__ExploreUnknown": {
+        "desc": "仅首次入口等待超时后复核。重启回厅后沿用原探查记录。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "__ExploreReloginResume"
+        ]
+    },
+    "__ExploreKnownScreen": {
+        "desc": "供公共恢复逐帧排除次元业务画面。只使用静态识别，不读取或改写任务记录。",
+        "recognition": "Or",
+        "any_of": [
+            "__ExploreBridge",
+            "__ExploreStageList",
+            "__ExploreOpenCardSource",
+            "__ExploreOpenPortalSource",
+            "__ExploreMapFooter",
+            "__ExploreMapBlocked",
+            "__ExploreSetup",
+            "__ExploreBattleUi",
+            "__ExploreBattleOverlay",
+            "__ExploreContract",
+            "__ExploreRecruitActive",
+            "__ExploreTeamEntry",
+            "__ExploreFilterOpen",
+            "__ExploreShop",
+            "__ExploreRest",
+            "__ExploreSupplyKind",
+            "__ExploreLootChoice",
+            "__ExploreRankResult",
+            "__ExploreEventIntroPanel",
+            "__ExploreDeparturePage"
+        ]
+    },
+    "__ExploreResumeSupply": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreSupplyLoot"
+        ]
+    },
+    "__ExploreDate": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "anchor": {
+            "ExploreDateEntry": "__ExploreDate"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "__ExploreReloginResume"
+        ]
+    },
+    "__ExploreTap": {
+        "pre_delay": 0,
+        "action": "Click",
+        "target_method": "Center",
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ExploreScrollForwardList": {
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            1170,
+            335
+        ],
+        "end": [
+            650,
+            335
+        ],
+        "duration": 350,
+        "post_wait_freezes": {
+            "time": 300,
+            "target": [
+                340,
+                80,
+                900,
+                512
+            ],
+            "rate_limit": 300
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ExploreScrollBackList": {
+        "pre_delay": 0,
+        "action": "Swipe",
+        "begin": [
+            650,
+            335
+        ],
+        "end": [
+            1170,
+            335
+        ],
+        "duration": 350,
+        "post_wait_freezes": {
+            "time": 300,
+            "target": [
+                340,
+                80,
+                900,
+                512
+            ],
+            "rate_limit": 300
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ExplorePending": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget"
+    },
+    "__ExploreResumeRoom": {
+        "recognition": "Custom",
+        "custom_recognition": "ExploreTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ExploreVerify",
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreRestRank",
+            "__ExploreLeaveRest",
+            "__ExploreCancelPurchase",
+            "__ExploreOpenOffer",
+            "__ExploreExitShop",
+            "__ExploreStalled",
+            "__ExploreDefeat",
+            "__ExploreScore",
+            "__ExploreCloseLevel",
+            "__ExploreBattleLoot",
+            "__ExploreBattleRank",
+            "__ExploreContinueBattle",
+            "__ExploreSkipStory",
+            "[JumpBack]__ExploreReadEvent",
+            "__ExploreChooseEvent",
+            "__ExploreNarration",
+            "__ExplorePickDeparture",
+            "__ExploreFill",
+            "__ExploreConsume",
+            "__ExploreEventRank",
+            "__ExploreSkipTicket",
+            "__ExploreCloseLoot",
+            "__ExploreCloseRank",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreMap",
+            "__ExploreAuto",
+            "[JumpBack]__ExploreFighting",
+            "[JumpBack]__ExploreObserveLoot"
+        ],
+        "on_error": [
+            "__ExploreResumeLoot",
+            "FailedNode"
+        ]
+    },
+    "__ExploreDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ExploreReloginResume"
+        ]
+    },
+    "__ExploreReloginResume": {
+        "desc": "沿用原任务的探查记录，从大厅重新定位，不覆盖 __ExploreJournal。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDate",
+            "__ExploreDateRelogin",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreOpenBattle"
+        ]
+    },
+    "__ExploreRetryEntry": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ExploreRetryEntry"
+        },
+        "post_delay": 0,
+        "timeout": 30000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ExploreDateRelogin",
+            "__ExploreDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ExploreResumeSupply",
+            "__ExploreResumeMap",
+            "__ExploreResumeRoom",
+            "__ExploreChooseTheme",
+            "__ExploreContractCard",
+            "__ExploreJoin",
+            "__ExploreOpenSlot",
+            "__ExploreDefeat",
+            "__ExploreScore",
+            "__ExploreSkipStory",
+            "__ExploreReadLoot",
+            "__ExploreReadRank",
+            "__ExploreBeginBattle",
+            "__ExploreStart",
+            "__ExploreOpenBattle",
+            "[JumpBack]SceneReturnFromBusiness"
+        ],
+        "on_error": [
+            "__ExploreUnknown"
+        ]
+    }
+}

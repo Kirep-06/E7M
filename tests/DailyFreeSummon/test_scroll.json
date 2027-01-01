@@ -1,0 +1,36 @@
+{
+    "configs": {
+        "name": "每日召唤左栏滑动",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DailyFreeSummon"
+    },
+    "cases": [
+        {
+            "image": "TabBelowFold.png",
+            "hits": ["__SummonScroll"]
+        },
+        {
+            "image": "TabAfterSwipe.png",
+            "hits": [
+                {
+                    "node": "__SummonChooseSource",
+                    "box": [
+                        50,
+                        439,
+                        116,
+                        35
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Free.png",
+            "hits": []
+        },
+        {
+            "image": "Paid.png",
+            "hits": []
+        }
+    ]
+}

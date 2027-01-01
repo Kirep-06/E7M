@@ -1,0 +1,50 @@
+{
+    "configs": {
+        "name": "DimensionalExploration entry",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "KnightLevel.png",
+            "hits": [
+                "__ExploreFilter"
+            ]
+        },
+        {
+            "image": "Explore00062.png",
+            "hits": [
+                "__ExploreStart"
+            ]
+        },
+        {
+            "image": "Explore04800.png",
+            "hits": []
+        },
+        {
+            "image": "Explore00070.png",
+            "hits": [
+                "__ExploreContractCard"
+            ]
+        },
+        {
+            "image": "Explore00073.png",
+            "hits": [
+                "__ExploreChooseTheme"
+            ]
+        },
+        {
+            "image": "Explore00080.png",
+            "hits": [
+                "__ExploreOpenSlot"
+            ]
+        },
+        {
+            "image": "Explore00197.png",
+            "hits": [
+                "__ExploreJoin"
+            ]
+        }
+    ]
+}

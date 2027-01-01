@@ -1,0 +1,143 @@
+{
+    "configs": {
+        "resource": "CN",
+        "imageRoot": "Scene",
+        "name": "国服邮箱、网络重试和行动力弹窗",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "image": "CNMailList.png",
+            "hits": [
+                "InMailbox",
+                "__MailboxClaimSource",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "CNMailConfirm.png",
+            "hits": [
+                "__MailboxConfirmSource"
+            ]
+        },
+        {
+            "image": "CNMailLimited.png",
+            "hits": [
+                "InMailbox",
+                "__MailboxNoBatchText",
+                "__MailboxClaimSource",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "CNShopRetry.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateRetrySource"
+            ]
+        },
+        {
+            "image": "CNVersionRetry.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateVersionRetryButton"
+            ]
+        },
+        {
+            "image": "home.png",
+            "hits": []
+        },
+        {
+            "image": "CNVersionRetryAlt.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateVersionRetryButton"
+            ]
+        },
+        {
+            "image": "CNEnergyLeaf.png",
+            "hits": [
+                {
+                    "node": "EpisodeEnergyTitle",
+                    "box": [
+                        556,
+                        137,
+                        165,
+                        42
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNEnergyStone.png",
+            "hits": [
+                {
+                    "node": "EpisodeEnergyTitle",
+                    "box": [
+                        556,
+                        137,
+                        165,
+                        42
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "DisconnectControl.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InNetworkDisconnected",
+                "__ScenePrivateDisconnectCloseSource"
+            ]
+        },
+        {
+            "image": "CNVersionReady.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateVersionRetryButton",
+                "__ScenePrivateVersionRetry",
+                "__ScenePrivateRetrySource"
+            ]
+        },
+        {
+            "image": "Mail95List.png",
+            "hits": [
+                "InMailbox",
+                "__MailboxClaimSource",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "Mail95Confirm.png",
+            "hits": [
+                "__MailboxConfirmSource"
+            ]
+        },
+        {
+            "image": "Mail95Receipt.png",
+            "hits": [
+                {
+                    "node": "__MailboxCloseSource",
+                    "box": [
+                        598,
+                        512,
+                        84,
+                        29
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Mail95After.png",
+            "hits": [
+                "InMailbox",
+                "__MailboxClaimSource",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "Mail95Home.png",
+            "hits": []
+        }
+    ]
+}

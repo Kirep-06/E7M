@@ -1,0 +1,9 @@
+{
+    "__ScenePrivateTitle": {
+        "template": [
+            "SceneManager/Title.png",
+            "SceneManager/TitleSky.png"
+        ],
+        "green_mask": false
+    }
+}

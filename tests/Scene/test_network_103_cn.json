@@ -1,0 +1,144 @@
+{
+    "configs": {
+        "name": "国服断线重试、倒计时与关闭对照",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Retry103.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateInterrupted",
+                "__ScenePrivateRegularRetry",
+                {
+                    "node": "__ScenePrivateRetrySource",
+                    "box": [
+                        597,
+                        432,
+                        86,
+                        24
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "RetryGlow103.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateInterrupted",
+                "__ScenePrivateRegularRetry",
+                {
+                    "node": "__ScenePrivateRetrySource",
+                    "box": [
+                        597,
+                        432,
+                        86,
+                        24
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "RetryReturn103.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateInterrupted",
+                "__ScenePrivateRegularRetry",
+                {
+                    "node": "__ScenePrivateRetrySource",
+                    "box": [
+                        597,
+                        432,
+                        86,
+                        24
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNInterrupted.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateInterrupted",
+                "__ScenePrivateRegularRetry",
+                {
+                    "node": "__ScenePrivateRetrySource",
+                    "box": [
+                        597,
+                        432,
+                        86,
+                        24
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNVersionRetry.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateVersionRetryButton"
+            ]
+        },
+        {
+            "image": "CNVersionRetryAlt.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateVersionRetryButton"
+            ]
+        },
+        {
+            "image": "CNVersionReady.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateVersionRetryButton",
+                "__ScenePrivateVersionRetry",
+                "__ScenePrivateRetrySource"
+            ]
+        },
+        {
+            "image": "DisconnectControl.png",
+            "hits": [
+                "InNetworkPrompt",
+                "InSceneOverlay",
+                "__ScenePrivateNetworkWaitSource",
+                "__ScenePrivateInterrupted",
+                "InNetworkDisconnected",
+                {
+                    "node": "__ScenePrivateDisconnectCloseSource",
+                    "box": [
+                        599,
+                        431,
+                        83,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Home12Ready.png",
+            "hits": [
+                "InHomeArrived"
+            ]
+        },
+        {
+            "image": "Home12.png",
+            "hits": []
+        }
+    ]
+}

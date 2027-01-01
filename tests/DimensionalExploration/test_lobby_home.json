@@ -1,0 +1,42 @@
+{
+    "configs": {
+        "name": "DimensionalExploration lobby Scene",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Home.png",
+            "hits": [
+                {
+                    "node": "__ExploreOpenBattleSource",
+                    "box": [
+                        1186,
+                        311,
+                        50,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomePartial.png",
+            "hits": [
+                {
+                    "node": "__ExploreOpenBattleSource",
+                    "box": [
+                        1186,
+                        311,
+                        50,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Login.png",
+            "hits": []
+        }
+    ]
+}

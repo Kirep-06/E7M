@@ -30,6 +30,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -42,15 +43,14 @@
     },
     "__ForgeHome": {
         "recognition": "And",
-        "all_of": [
-            "ForgeReady"
-        ],
+        "all_of": ["ForgeReady"],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -86,6 +86,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -93,87 +94,102 @@
         ]
     },
     "__ForgeOpenFull": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeStorageButton",
-            "ForgeFull",
-            "ForgeAuto"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeSold",
+                "__ForgeUnderLimit"
+            ],
+            "input_peer": "__ForgeOpenBox",
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeRetryOpenFull",
             "wait_nodes": [
                 "ForgeBox",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000
+        },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeSell",
             "__ForgeUnderLimit"
         ]
     },
     "__ForgeOpenBox": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeStorageButton",
-            "ForgeAuto",
-            "ForgeSaleDue"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeSold",
+                "__ForgeUnderLimit"
+            ],
+            "input_peer": "__ForgeOpenFull",
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeRetryOpenBox",
             "wait_nodes": [
                 "ForgeBox",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000
+        },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeSell",
             "__ForgeUnderLimit"
         ]
     },
     "__ForgeUnderLimit": {
         "recognition": "And",
-        "all_of": [
-            "ForgeBox",
-            "SceneTouchToClose",
-            "InNetworkClear",
-            "ForgeBelowThreshold"
-        ],
-        "box_index": 1,
+        "all_of": ["__ForgeUnderLimitSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeHome"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeRetryUnderLimit",
             "wait_node": "ForgeBoxCloseable"
         },
         "post_delay": 0,
@@ -181,6 +197,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -188,28 +205,59 @@
         ]
     },
     "__ForgeSell": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeSellButton",
-            "ForgeStorageTitle",
-            "InNetworkClear",
-            "ForgeBoxDue"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetrySell",
+            "retry_node": "__ForgeRetrySell",
+            "input_after": [
+                "__ForgeSold"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitSell"
+        ],
+        "on_error": [
+            "__ForgeRecheckSell"
+        ]
+    },
+    "__ForgeRecheckSell": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitSell"
+        ]
+    },
+    "__ForgeWaitSell": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitSell"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__ForgeDateChange",
+            "__ForgeUnconfirmedDateRelogin",
+            "__ForgeUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeSold"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeSold": {
-        "desc": "低阈值可能在返回时已补产。先检查满箱、奖励、狂热、技能与挑战，再恢复正常件数检查。",
+        "desc": "同容量库存低于出售前的保管箱实数才继续，允许回页时已经补产。",
         "recognition": "And",
         "all_of": [
             "ForgeReady",
@@ -221,6 +269,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -234,24 +283,46 @@
         ]
     },
     "__ForgeClaim": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeQuestGlow",
-            "ForgeAuto",
-            "ForgeClaimable"
-        ],
-        "box_index": 2,
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Click",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitClaim"
+        ],
+        "on_error": [
+            "__ForgeRecheckClaim"
+        ]
+    },
+    "__ForgeRecheckClaim": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitClaim"
+        ]
+    },
+    "__ForgeWaitClaim": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitClaim"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__ForgeDateChange",
+            "__ForgeUnconfirmedDateRelogin",
+            "__ForgeUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
-            "__ForgeClaimed"
+            "__ForgeClaimed",
+            "__ForgeHome"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeClaimed": {
@@ -266,6 +337,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -273,39 +345,16 @@
         ]
     },
     "__ForgeFever": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeFeverReady",
-            "ForgeReady",
-            "ForgeFeverInterval"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Click",
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__ForgeDateChange",
-            "[JumpBack]SceneHandleCommonPopup",
-            "[JumpBack]ForgeCloseLevel",
-            "__ForgeFeverStarted",
-            "__ForgeHome"
-        ]
-    },
-    "__ForgeFeverStarted": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeFlame",
-            "ForgeFeverLit",
-            "ForgeAuto"
-        ],
-        "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -313,35 +362,41 @@
         ]
     },
     "__ForgeOpenSkills": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeSkillButton",
-            "ForgeAuto",
-            "ForgeFreshHints"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeInspect"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeRetryOpenSkills",
             "wait_nodes": [
                 "ForgePanel",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000
+        },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
         },
         "post_delay": 0,
         "rate_limit": 400,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeInspect"
         ]
     },
@@ -357,6 +412,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -366,24 +422,55 @@
         ]
     },
     "__ForgeUpgrade": {
-        "recognition": "And",
-        "all_of": [
-            "ForgePanel",
-            "ForgeUpgradeTarget",
-            "ForgeStableCards"
-        ],
-        "box_index": 1,
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryUpgrade",
+            "retry_node": "__ForgeRetryUpgrade",
+            "input_after": [
+                "__ForgeAdvanced"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitUpgrade"
+        ],
+        "on_error": [
+            "__ForgeRecheckUpgrade"
+        ]
+    },
+    "__ForgeRecheckUpgrade": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitUpgrade"
+        ]
+    },
+    "__ForgeWaitUpgrade": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitUpgrade"
+        },
         "post_delay": 0,
         "rate_limit": 300,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__ForgeDateChange",
+            "__ForgeUnconfirmedDateRelogin",
+            "__ForgeUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeAdvanced"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeAdvanced": {
@@ -398,6 +485,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -405,17 +493,19 @@
         ]
     },
     "__ForgeFinishSkills": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeSkillOutside",
-            "ForgeSkillTitle",
-            "ForgeTimeUp"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeHome"
+            ],
+            "input_peer": "__ForgeCloseSkills",
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeRetryCloseSkills",
             "wait_node": "ForgePanelCloseable"
         },
         "post_delay": 0,
@@ -423,6 +513,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -430,17 +521,19 @@
         ]
     },
     "__ForgeCloseSkills": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeSkillOutside",
-            "ForgeSkillTitle",
-            "ForgeChecked"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeHome"
+            ],
+            "input_peer": "__ForgeFinishSkills",
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeRetryCloseSkills",
             "wait_node": "ForgePanelCloseable"
         },
         "post_delay": 0,
@@ -448,6 +541,7 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -455,88 +549,122 @@
         ]
     },
     "__ForgeOpenGate": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeChallengeButton",
-            "ForgeAuto",
-            "ForgeGate",
-            "ForgeCanChallenge"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeStartBattle",
+                "__ForgeLeaveGate"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeRetryOpenGate",
             "wait_nodes": [
                 "ForgeChallengePanel",
                 "InNetworkDiamond",
                 "InNetworkPrompt",
                 "InDateChange",
-                "InCommonPopup",
+                "InForgeCommonPopup",
                 "InLogin"
             ],
             "interval_ms": 6000
+        },
+        "anchor": {
+            "SceneOperationReenter": "ArtenaForge"
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
+            "SceneOperationHome",
             "__ForgeStartBattle",
             "__ForgeLeaveGate"
         ]
     },
     "__ForgeStartBattle": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeStartButton",
-            "ForgeEnabledStart",
-            "ForgeRequirements",
-            "ForgeChallengePanel",
-            "InNetworkClear"
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryStartBattle",
+            "retry_node": "__ForgeRetryStartBattle",
+            "input_after": [
+                "__ForgeWin",
+                "__ForgeLoss"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitStartBattle"
+        ],
+        "on_error": [
+            "__ForgeRecheckStartBattle"
+        ]
+    },
+    "__ForgeRecheckStartBattle": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeWaitStartBattle"
+        ]
+    },
+    "__ForgeWaitStartBattle": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForgeWaitStartBattle"
+        },
         "post_delay": 0,
         "timeout": 120000,
         "rate_limit": 1000,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
-            "__ForgeDateChange",
+            "__ForgeUnconfirmedDateRelogin",
+            "__ForgeUnconfirmedDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeWin",
             "__ForgeLoss"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
         ]
     },
     "__ForgeWin": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeConfirm",
-            "ForgeVictory",
-            "ForgeExtraReward",
-            "InNetworkClear"
-        ],
-        "pre_wait_freezes": {
-            "time": 300,
-            "target": [
-                302,
-                298,
-                680,
-                157
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryWin",
+            "retry_node": "__ForgeRetryWin",
+            "input_after": [
+                "__ForgeHome"
             ]
         },
-        "pre_delay": 0,
-        "action": "Click",
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -544,35 +672,34 @@
         ]
     },
     "__ForgeLoss": {
-        "recognition": "And",
-        "all_of": [
-            "ForgeReturn",
-            "ForgeDefeat",
-            "InNetworkClear",
-            "ForgeLost"
-        ],
-        "pre_wait_freezes": {
-            "time": 300,
-            "target": [
-                447,
-                321,
-                399,
-                80
-            ]
-        },
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            570,
-            504,
-            22,
-            22
-        ],
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForgeRetryLoss",
+            "retry_node": "__ForgeRetryLoss",
+            "input_after": [
+                "__ForgeHome"
+            ],
+            "action_param": {
+                "target": [
+                    570,
+                    504,
+                    22,
+                    22
+                ]
+            }
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
@@ -581,18 +708,17 @@
     },
     "__ForgeLeaveGate": {
         "recognition": "And",
-        "all_of": [
-            "ForgeConditions",
-            "SceneTouchToClose",
-            "ForgeIncomplete",
-            "InNetworkClear"
-        ],
-        "box_index": 1,
+        "all_of": ["__ForgeLeaveGateSource"],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
+            "input_after": [
+                "__ForgeHome"
+            ],
             "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ForgeLeaveGate",
             "wait_node": "ForgeGateCloseable"
         },
         "post_delay": 0,
@@ -600,19 +726,95 @@
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__ForgeDateChangeRelogin",
             "__ForgeDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]ForgeCloseLevel",
             "__ForgeHome"
         ]
     },
+    "__ForgeUnconfirmedDate": {
+        "desc": "提交后未收到结果时遇到日切，回厅后停止，避免重新提交。",
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
+    },
     "__ForgeDateChange": {
         "desc": "日切后清除旧画面记录，保留挂机进度，从原入口重新判断首页。",
         "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ForgeResetView",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "ArtenaForge"
+        ]
+    },
+    "__ForgeRetrySell": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryUpgrade": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryStartBattle": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryWin": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeRetryLoss": {
+        "recognition": "Custom",
+        "custom_recognition": "ForgeInput"
+    },
+    "__ForgeDateChangeRelogin": {
+        "recognition": "And",
         "all_of": [
-            "InDateChange",
-            "InNetworkClear"
+            "EnterGame",
+            "InBusinessInputClear"
         ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForgeReloginResume"
+        ]
+    },
+    "__ForgeUnconfirmedDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
+    },
+    "__ForgeReloginResume": {
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "ForgeResetView",

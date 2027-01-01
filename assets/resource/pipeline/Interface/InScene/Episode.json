@@ -3,39 +3,26 @@
         "recognition": "And",
         "all_of": [
             "InEpisodeChapter",
-            {
-                "recognition": "Or",
-                "any_of": [
+            {"recognition": "Or", "any_of": [
                     "EpisodePrepareMenu",
                     "EpisodeWatchMenu"
-                ]
-            },
-            "InSceneClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "InSkippableTutorial"
-                }
-            }
+                ]}
         ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "InEpisodeChapter": {
-        "recognition": "OCR",
+        "desc": "用战斗或剧情入口旁的列表图标识别章节页，不读取章节和关卡文字。",
+        "recognition": "TemplateMatch",
         "roi": [
-            51,
-            96,
-            240,
-            29
+            906,
+            632,
+            67,
+            60
         ],
-        "expected": [
-            "^第[1-9][0-9]*章.*$"
-        ],
-        "only_rec": true,
-        "threshold": 0.9
+        "template": "EpisodePush/StageList.png",
+        "threshold": 0.95
     },
     "EpisodePrepareMenu": {
         "recognition": "TemplateMatch",

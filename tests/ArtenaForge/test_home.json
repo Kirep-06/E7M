@@ -9,7 +9,6 @@
         {
             "image": "Full.png",
             "hits": [
-                "ForgeQuestGlow",
                 "ForgeClaimable",
                 "ForgeStock",
                 "ForgeFull",
@@ -27,15 +26,13 @@
             "image": "Charged.png",
             "hits": [
                 "ForgeStock",
-                "ForgeCharged",
-                "ForgeFeverReady"
+                "ForgeCharged"
             ]
         },
         {
             "image": "Fever.png",
             "hits": [
-                "ForgeStock",
-                "__ForgeFeverStarted"
+                "ForgeStock"
             ]
         },
         {
@@ -51,14 +48,12 @@
         {
             "image": "SaleEarly.png",
             "hits": [
-                "ForgeStock",
-                "ForgeFeverDim"
+                "ForgeStock"
             ]
         },
         {
             "image": "SaleUpdated.png",
             "hits": [
-                "ForgeQuestGlow",
                 "ForgeClaimable",
                 "ForgeCharged"
             ]

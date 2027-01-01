@@ -1,0 +1,58 @@
+E7M Windows cold CLI startup for MaaXYZ/MFAAvalonia v2.16.6
+Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
+
+--- a/MFAAvalonia/Views/Windows/RootView.axaml.cs
++++ b/MFAAvalonia/Views/Windows/RootView.axaml.cs
+@@ -407,5 +407,8 @@
+             if (AppRuntime.IsAutoStart)
+             {
+-                StartCommandLineAutoRun(vm, AppRuntime.QuitAfterRun, AppRuntime.ForceStart);
++                // A missing selector match leaves the last active tab selected. Never restore its device by mistake.
++                var restoreLocalAdb = AppRuntime.RequestedInstance is not { } selector
++                    || MaaProcessorManager.Instance.ResolveInstanceId(selector) == vm.Processor.InstanceId;
++                StartCommandLineAutoRun(vm, AppRuntime.QuitAfterRun, AppRuntime.ForceStart, restoreLocalAdb);
+                 return;
+             }
+@@ -991,6 +994,7 @@
+     private static void StartCommandLineAutoRun(
+         TaskQueueViewModel viewModel,
+         bool quitAfterRun,
+-        bool forceStart = false)
++        bool forceStart = false,
++        bool restoreLocalAdb = false)
+     {
+         if (viewModel.IsRunning)
+@@ -1036,5 +1040,5 @@
+         {
+             await Task.Delay(500);
+-            viewModel.StartTask();
++            viewModel.StartTask(restoreLocalAdb);
+             hasStarted |= viewModel.IsRunning;
+         });
+--- a/MFAAvalonia/ViewModels/Pages/TaskQueueViewModel.cs
++++ b/MFAAvalonia/ViewModels/Pages/TaskQueueViewModel.cs
+@@ -693,3 +693,5 @@
+-    public void StartTask()
++    public void StartTask() => StartTask(restoreLocalAdb: false);
++
++    internal void StartTask(bool restoreLocalAdb)
+     {
+         using var _ = BeginUiLogScope("StartTask");
+@@ -720,4 +722,17 @@
+         if (!skipDeviceCheck)
+         {
++            // Cold --autostart bypasses normal startup discovery. Require a local target first:
++            // the shared reader can otherwise inherit another instance's global fallback.
++            var config = Processor.InstanceConfiguration;
++            if (restoreLocalAdb && CurrentController == MaaControllerTypes.Adb && CurrentDevice == null
++                && _customAdbTarget == null && !config.GetValue(ConfigurationKeys.AutoDetectOnConnectionFailed, true)
++                && config.GetValue(ConfigurationKeys.RememberAdb, true)
++                && config.TryGetLocalValue(ConfigurationKeys.AdbDevice, out AdbDeviceInfo saved,
++                    new UniversalEnumConverter<AdbInputMethods>(), new UniversalEnumConverter<AdbScreencapMethods>())
++                && !string.IsNullOrWhiteSpace(saved?.AdbSerial))
++            {
++                TryReadAdbDeviceFromConfig(allowAutoDetect: false);
++            }
++
+             if (CurrentController != MaaControllerTypes.PlayCover && CurrentDevice == null)
+             {

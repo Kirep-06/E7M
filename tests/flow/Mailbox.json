@@ -1,0 +1,981 @@
+{
+    "steps": {
+        "cn95Returned": {
+            "image": "Mail95Home.png"
+        },
+        "cn95Home": {
+            "image": "Mail95Home.png",
+            "actions": ["__ScenePrivateOpenMailbox"],
+            "click": [
+                1110,
+                33,
+                31,
+                13
+            ]
+        },
+        "cn95List": {
+            "image": "Mail95List.png",
+            "click": [
+                1080,
+                652,
+                93,
+                31
+            ],
+            "actions": [
+                "__MailboxClaim"
+            ]
+        },
+        "cn95Confirm": {
+            "image": "Mail95Confirm.png",
+            "click": [
+                714,
+                439,
+                64,
+                39
+            ],
+            "actions": [
+                "__MailboxConfirm"
+            ]
+        },
+        "cn95Receipt": {
+            "image": "Mail95Receipt.png",
+            "click": [
+                598,
+                512,
+                84,
+                29
+            ],
+            "actions": [
+                "__MailboxClose"
+            ]
+        },
+        "cn95After": {
+            "image": "Mail95After.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxReturn"
+            ]
+        },
+        "knownStart": {"image": "HomeNavigation.png", "afterNode": "__ScenePrivateHomeStartKnown"},
+        "unknownWake": {"image": "../EpisodePush/StoryReturnScene.png", "click": [
+                640,
+                360,
+                1,
+                1
+            ], "actions": ["__ScenePrivateHomeWake"]},
+        "unknownBack": {"image": "../EpisodePush/StoryReturnScene.png", "click_key": 4},
+        "unknownAgain": {"image": "../EpisodePush/StoryReturnScene.png", "click_key": 4, "minDelay": 16},
+        "unknownSample": {"image": "../EpisodePush/StoryReturnScene.png", "afterNode": "SceneObserveUnknown"},
+        "unknownStop": {"image": "../EpisodePush/StoryReturnScene.png", "stopAfter": 1},
+        "unknownFrozen": {
+            "image": "../EpisodePush/StoryReturnScene.png",
+            "stop_app": "com.stove.epic7.google",
+            "actions": ["CloseGame"]
+        },
+        "relaunch": {
+            "image": "Black.png",
+            "start_app": "com.stove.epic7.google/kr.supercreative.epic7.AppActivity",
+            "actions": ["StartUpGame"]
+        },
+        "cnClaim": {
+            "image": "CNMailList.png",
+            "click": [
+                1080,
+                652,
+                93,
+                31
+            ],
+            "actions": [
+                "__MailboxClaim"
+            ]
+        },
+        "cnConfirm": {
+            "image": "CNMailConfirm.png",
+            "click": [
+                714,
+                439,
+                64,
+                39
+            ],
+            "actions": [
+                "__MailboxConfirm"
+            ]
+        },
+        "cnNobatch": {
+            "image": "CNMailLimited.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxNoBatch"
+            ]
+        },
+        "cnHome": {
+            "image": "home.png"
+        },
+        "reloginTitle": {
+            "image": "Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
+        "npcStuck": {
+            "image": "../Arena/Npc.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ]
+        },
+        "npcRetry": {
+            "image": "../Arena/Npc.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "minDelay": 1
+        },
+        "npcStillVisible": {
+            "image": "../Arena/Npc.png"
+        },
+        "npcExit": {
+            "image": "../Arena/Npc.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "hubExit": {
+            "image": "../Arena/Hub.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "lobby": {
+            "image": "HomeNavigation.png",
+            "click": [
+                1104,
+                26,
+                43,
+                25
+            ]
+        },
+        "claim": {
+            "image": "MailboxList.png",
+            "click": [
+                1080,
+                652,
+                93,
+                31
+            ],
+            "actions": [
+                "__MailboxClaim"
+            ]
+        },
+        "confirm": {
+            "image": "MailboxConfirm.png",
+            "click": [
+                714,
+                439,
+                64,
+                39
+            ],
+            "actions": [
+                "__MailboxConfirm"
+            ]
+        },
+        "wait": {
+            "image": "MailboxConfirm.png",
+            "hold": 2
+        },
+        "transition": {
+            "image": "MailboxTransition.png",
+            "hold": 12
+        },
+        "reward": {
+            "image": "MailboxReward.png",
+            "click": [
+                597,
+                514,
+                85,
+                26
+            ],
+            "actions": [
+                "__MailboxClose"
+            ]
+        },
+        "afterReward": {
+            "image": "MailboxEmpty.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxReturn"
+            ]
+        },
+        "settled": {
+            "image": "MailboxEmpty.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxSettled"
+            ]
+        },
+        "noBatch": {
+            "image": "MailboxNoBatch.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxNoBatch"
+            ]
+        },
+        "receipt": {
+            "image": "MailboxReceipt.png",
+            "click": [
+                597,
+                514,
+                85,
+                26
+            ],
+            "actions": [
+                "__MailboxClose"
+            ]
+        },
+        "back": {
+            "image": "MailboxUnavailable.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxReturn"
+            ]
+        },
+        "empty": {
+            "image": "MailboxEmpty.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__MailboxEmpty"
+            ]
+        },
+        "home": {
+            "image": "Home.png"
+        },
+        "network": {
+            "image": "ShopRetry.png",
+            "click": [
+                594,
+                429,
+                92,
+                30
+            ]
+        },
+        "pending": {
+            "image": "MailboxList.png",
+            "stopAfter": 1
+        },
+        "offline": {
+            "image": "Diamond.png",
+            "hold": 4
+        },
+        "countdown": {
+            "image": "Countdown.png",
+            "hold": 2
+        },
+        "disconnect": {
+            "image": "ReturnTitle.png",
+            "click": [
+                599,
+                431,
+                83,
+                25
+            ],
+            "actions": [
+                "__ScenePrivateDisconnectClose"
+            ]
+        },
+        "blackStop": {
+            "image": "Black.png",
+            "stopAfter": 4
+        },
+        "black": {
+            "image": "Black.png"
+        },
+        "oldList": {
+            "image": "MailboxList.png",
+            "stopAfter": 3
+        },
+        "lost": {
+            "image": "Login.png"
+        },
+        "retryLobby": {
+            "image": "HomeNavigation.png",
+            "click": [
+                1104,
+                26,
+                43,
+                25
+            ],
+            "minDelay": 6
+        },
+        "retryClaim": {
+            "retry": "claim"
+        },
+        "retryConfirm": {
+            "retry": "confirm"
+        },
+        "retryReceipt": {
+            "retry": "receipt"
+        },
+        "shopBack": {
+            "image": "../ShopEnergy/ExchangeSold.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "generalBack": {
+            "image": "../ShopEnergy/GeneralSold.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        }
+    },
+    "cases": [
+        {
+            "name": "mailbox-cn-claim-remaining",
+            "resource": "CN",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "cn95Home",
+                "cn95List",
+                "cn95Confirm",
+                "cn95Receipt",
+                "cn95After",
+                "cn95Returned"
+            ],
+            "expectedNodes": [
+                "__MailboxClaim",
+                "__MailboxConfirm",
+                "__MailboxClose",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "name": "mailbox-wake-unknown",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "unknownWake",
+                "unknownFrozen",
+                "relaunch",
+                "reloginTitle",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateHomeWakeRestart",
+                "__RestartClose",
+                "__ScenePrivateLoginContinue",
+                "__ScenePrivateMailboxReached",
+                "__MailboxEmpty"
+            ]
+        },
+        {
+            "name": "mailbox-unknown-progress",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "knownStart",
+                "unknownBack",
+                "unknownAgain",
+                "unknownSample",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneObserveUnknown",
+                "__ScenePrivateMailboxReached",
+                "__MailboxEmpty"
+            ]
+        },
+        {
+            "name": "mailbox-unknown-stop",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "knownStart",
+                "unknownBack",
+                "unknownAgain",
+                "unknownSample",
+                "unknownStop"
+            ],
+            "result": "stop",
+            "stopDuring": "SceneObserveUnknown"
+        },
+        {
+            "name": "mailbox-unknown-unchanged",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "knownStart",
+                "unknownBack",
+                "unknownAgain",
+                "unknownFrozen",
+                "relaunch",
+                "reloginTitle",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneObserveUnknown",
+                "__ScenePrivateHomeBack",
+                "__RestartClose",
+                "__ScenePrivateLoginContinue",
+                "__ScenePrivateMailboxReached",
+                "__MailboxEmpty"
+            ]
+        },
+        {
+            "name": "mailbox-submitted-disconnect",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "disconnect",
+                "reloginTitle",
+                "lobby",
+                "settled",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateDisconnectClose",
+                "__MailboxDateSubmittedRelogin",
+                "__MailboxSubmittedReloginResume"
+            ]
+        },
+        {
+            "name": "mailbox-cn-no-batch",
+            "resource": "CN",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "cnClaim",
+                "cnConfirm",
+                "cnNobatch",
+                "cnHome"
+            ],
+            "expectedNodes": [
+                "__MailboxClaim",
+                "__MailboxConfirm",
+                "__MailboxNoBatch"
+            ]
+        },
+        {
+            "name": "mailbox-relogin",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "offline",
+                "reloginTitle",
+                "lobby",
+                "settled",
+                "home"
+            ],
+            "expectedNodes": [
+                "__MailboxDateSubmittedRelogin",
+                "__MailboxSubmittedReloginResume"
+            ]
+        },
+        {
+            "name": "mailbox-reconnect-claim",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "offline",
+                "retryLobby",
+                "claim",
+                "confirm",
+                "transition",
+                "settled",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateMailboxReached",
+                "SceneWaitNetworkExit",
+                "__ScenePrivateNetworkClearReached"
+            ]
+        },
+        {
+            "name": "mailbox-exit-same-layer",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcStuck",
+                "npcRetry",
+                "npcRetry",
+                "npcStillVisible"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateAnyExit",
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome"
+            ]
+        },
+        {
+            "name": "mailbox-exit-new-layer",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "npcExit",
+                "npcExit",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ]
+        },
+        {
+            "name": "mailbox-late-reward",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "transition",
+                "reward",
+                "afterReward",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-list-restored",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "transition",
+                "settled",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-no-batch",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "claim",
+                "confirm",
+                "noBatch",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-claim",
+            "maxCaptures": 22,
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "claim",
+                "confirm",
+                "wait",
+                "receipt",
+                "back",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-empty",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "empty",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-navigation-retry",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "offline",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateMailboxReached"
+            ]
+        },
+        {
+            "name": "mailbox-navigation-disconnect",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "offline",
+                "disconnect",
+                "lost"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateDisconnectClose"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "mailbox-navigation-countdown",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "countdown",
+                "disconnect",
+                "lost"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateOpenMailbox",
+                "__ScenePrivateDisconnectClose"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "mailbox-navigation-stop",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "blackStop"
+            ],
+            "stopDuring": "__ScenePrivateOpenMailbox",
+            "result": "stop"
+        },
+        {
+            "name": "mailbox-navigation-timeout",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "lobby",
+                "black"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateOpenMailbox"
+        },
+        {
+            "name": "mailbox-network",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "network",
+                "confirm",
+                "receipt",
+                "back",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateRetry"
+            ]
+        },
+        {
+            "name": "mailbox-network-no-batch",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "offline",
+                "noBatch",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "name": "mailbox-network-pending",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "offline",
+                "oldList"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit",
+                "__ScenePrivateNetworkClearReached"
+            ],
+            "stopDuring": "__MailboxConfirm",
+            "result": "stop"
+        },
+        {
+            "name": "mailbox-stop",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "pending"
+            ],
+            "stopDuring": "__MailboxClaim",
+            "result": "stop"
+        },
+        {
+            "name": "mailbox-login",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "confirm",
+                "lost"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "mailbox-retry-actions",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "claim",
+                "retryClaim",
+                "confirm",
+                "retryConfirm",
+                "receipt",
+                "retryReceipt",
+                "back",
+                "home"
+            ]
+        },
+        {
+            "name": "mailbox-exit-unknown",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "shopBack",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-unknown-multi",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "shopBack",
+                "generalBack",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-third-new",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "npcExit",
+                "npcExit",
+                "hubExit",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-drop-first",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "npcExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-same",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "network",
+                "npcExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-home",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "network",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-before",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "network",
+                "npcExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-network-new",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "network",
+                "hubExit",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-late-home",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "npcExit",
+                "offline",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        },
+        {
+            "name": "mailbox-exit-unknown-after-third",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "shopBack",
+                "shopBack",
+                "shopBack",
+                "generalBack",
+                "generalBack",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateMailboxViaHome",
+                "__ScenePrivateOpenMailbox"
+            ],
+            "homeVisits": 2
+        }
+    ],
+    "sources": {
+        "第七史诗(95).mp4": {
+            "controller": "ADB",
+            "resource": "CN",
+            "resolution": "1280×720",
+            "scaled": false,
+            "privacy": "Mail95Home [0,0,252,109], other frames reviewed clean",
+            "seconds": {
+                "Mail95Home.png": 36.5,
+                "Mail95List.png": 38.1,
+                "Mail95Confirm.png": 39.1,
+                "Mail95Receipt.png": 40.5,
+                "Mail95After.png": 41.45
+            }
+        }
+    }
+}

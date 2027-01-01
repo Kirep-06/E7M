@@ -1,0 +1,489 @@
+{
+    "__MailboxStart": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDateRelogin",
+            "__MailboxDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxEmpty",
+            "__MailboxClaim"
+        ]
+    },
+    "__MailboxEmpty": {
+        "recognition": "And",
+        "all_of": [
+            "InMailbox",
+            "__MailboxEmptyText"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxClaim": {
+        "recognition": "And",
+        "all_of": ["__MailboxClaimSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_nodes": [
+                "__MailboxConfirmSource",
+                "__MailboxEmptyText",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__MailboxClaim",
+            "input_after": [],
+            "total_ms": 20000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxAwaitConfirm"
+        ],
+        "on_error": [
+            "__MailboxRecheckClaim"
+        ]
+    },
+    "__MailboxAwaitConfirm": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxAwaitConfirm"
+        },
+        "post_delay": 0,
+        "rate_limit": 200,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDatePendingRelogin",
+            "__MailboxDatePending",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxConfirm"
+        ],
+        "on_error": ["__MailboxRecoverPending"]
+    },
+    "__MailboxConfirm": {
+        "recognition": "And",
+        "all_of": ["__MailboxConfirmSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_nodes": [
+                "__MailboxCloseSource",
+                "__MailboxEmptyText",
+                "__MailboxNoBatchText",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__MailboxConfirm",
+            "input_after": [],
+            "total_ms": 20000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxResult"
+        ],
+        "on_error": [
+            "__MailboxRecheckConfirm"
+        ]
+    },
+    "__MailboxClose": {
+        "recognition": "And",
+        "all_of": ["__MailboxCloseSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_nodes": [
+                "__MailboxReturn",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "retry_node": "__MailboxClose",
+            "input_after": [],
+            "total_ms": 20000
+        },
+        "anchor": {
+            "SceneOperationReenter": "EmptyNode"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneOperationHome",
+            "__MailboxAwaitList"
+        ],
+        "on_error": [
+            "__MailboxRecheckClose"
+        ]
+    },
+    "__MailboxAwaitList": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxAwaitList"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDateFinishRelogin",
+            "__MailboxDateFinish",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxReturn"
+        ],
+        "on_error": [
+            "__MailboxRecoverList"
+        ]
+    },
+    "__MailboxReturn": {
+        "desc": "已见领取回执且关闭后才允许按余信列表回厅。确认后的旧列表不能证明领取成功。",
+        "recognition": "And",
+        "all_of": [
+            "InMailbox",
+            {"recognition": "Custom", "custom_recognition": "MailboxSettled"}
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxDate": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxStart"
+        ]
+    },
+    "__MailboxDatePending": {
+        "desc": "批领后日切只复核空箱或已有确认框。旧列表不能证明上次点击未生效，不再发起批领。",
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome",
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxRecheck"
+        ]
+    },
+    "__MailboxRecheck": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxRecheck"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDatePendingRelogin",
+            "__MailboxDatePending",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxSettled",
+            "__MailboxConfirm"
+        ],
+        "on_error": ["__MailboxRecoverPending"]
+    },
+    "__MailboxDateSubmitted": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome",
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxResult"
+        ]
+    },
+    "__MailboxResult": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__MailboxResult"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__MailboxDateSubmittedRelogin",
+            "__MailboxDateSubmitted",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__MailboxClose",
+            "__MailboxSettled",
+            "__MailboxNoBatch"
+        ],
+        "on_error": ["__MailboxRecoverSubmitted"]
+    },
+    "__MailboxDateFinish": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxNoBatch": {
+        "desc": "确认后明确提示无法批领时回厅，保留余信，不记录已领取。",
+        "recognition": "And",
+        "all_of": [
+            "__MailboxNoBatchText",
+            "__MailboxReturn"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxSettled": {
+        "desc": "确认后只允许特效消退的空箱结束任务。没有回执时不记录已领取。",
+        "recognition": "And",
+        "all_of": [
+            "__MailboxEmptyText",
+            "__MailboxReturn"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxRecheckClaim": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxAwaitConfirm"
+        ]
+    },
+    "__MailboxRecheckConfirm": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxResult"
+        ]
+    },
+    "__MailboxRecheckClose": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxAwaitList"
+        ]
+    },
+    "__MailboxDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxStart"
+        ]
+    },
+    "__MailboxDatePendingRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxPendingReloginResume"
+        ]
+    },
+    "__MailboxDateSubmittedRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxSubmittedReloginResume"
+        ]
+    },
+    "__MailboxDateFinishRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxPendingReloginResume": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxRecheck"
+        ]
+    },
+    "__MailboxSubmittedReloginResume": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterMailbox"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__MailboxResult"
+        ]
+    },
+    "__MailboxRecoverPending": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "__MailboxPendingReloginResume"
+        ]
+    },
+    "__MailboxRecoverSubmitted": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "__MailboxSubmittedReloginResume"
+        ]
+    },
+    "__MailboxRecoverList": {
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
+            "EmptyNode"
+        ]
+    }
+}

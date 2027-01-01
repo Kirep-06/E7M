@@ -1,0 +1,206 @@
+{
+    "configs": {
+        "name": "国服大厅任务入口",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "home.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        1252,
+                        212,
+                        10,
+                        9
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenMailboxSource",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSummonSource",
+                    "box": [
+                        1177,
+                        437,
+                        65,
+                        35
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        143,
+                        36,
+                        40
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateGuildMenuSource",
+                    "box": [
+                        1225,
+                        18,
+                        30,
+                        30
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        701,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                "__ShopEnergyOpenSource",
+                {
+                    "node": "__ScenePrivateArenaOpenSource",
+                    "box": [
+                        1163,
+                        376,
+                        72,
+                        26
+                    ]
+                },
+                {
+                    "node": "__ExploreOpenBattleSource",
+                    "box": [
+                        1186,
+                        311,
+                        50,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "HomeBackground-tavern.png",
+            "hits": [
+                {
+                    "node": "InHome",
+                    "box": [
+                        1252,
+                        212,
+                        10,
+                        9
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenMailboxSource",
+                    "box": [
+                        1110,
+                        33,
+                        31,
+                        13
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSummonSource",
+                    "box": [
+                        1177,
+                        437,
+                        65,
+                        35
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        143,
+                        36,
+                        40
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateGuildMenuSource",
+                    "box": [
+                        1225,
+                        18,
+                        30,
+                        30
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        701,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                "__ShopEnergyOpenSource",
+                {
+                    "node": "__ScenePrivateArenaOpenSource",
+                    "box": [
+                        1163,
+                        376,
+                        72,
+                        26
+                    ]
+                },
+                {
+                    "node": "__ExploreOpenBattleSource",
+                    "box": [
+                        1186,
+                        311,
+                        50,
+                        25
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "title.png",
+            "hits": []
+        }
+    ]
+}

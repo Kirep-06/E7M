@@ -1,0 +1,142 @@
+E7M Windows login queue stop for MaaXYZ/MFAAvalonia v2.16.6
+Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
+
+--- a/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs
++++ b/MFAAvalonia/Extensions/MaaFW/MaaProcessor.cs
+@@ -48,4 +48,6 @@
+     private static readonly Random Random = new();
+     private int _taskQueueTotal;
++    private long _activeRootId;
++    private long _loginBlockedRootId;
+     private int _isTaskRunActive;
+     private readonly BlockingCollection<Func<Task>> _commandQueue = new();
+@@ -2212,4 +2214,12 @@
+
+         var callbackName = jObject["name"]?.ToString() ?? string.Empty;
++        // The Tasker serializes root jobs. Context.RunTask uses separate child IDs,
++        // so associate login actions with the enclosing root, without re-entering MaaFW.
++        if (args.Message == MaaMsg.Tasker.Task.Starting)
++            Interlocked.Exchange(ref _activeRootId, jObject.Value<long?>("task_id") ?? 0);
++        else if (args.Message == MaaMsg.Node.Action.Starting
++                 && callbackName is "OpenGameLoginRequired" or "SceneLoginRequired")
++            Interlocked.Exchange(ref _loginBlockedRootId, Interlocked.Read(ref _activeRootId));
++
+         var shouldTraceNodeEvent = ShouldTraceNodeEvent(jObject, args.Message);
+         if (CancellationTokenSource?.IsCancellationRequested != true
+@@ -4413,7 +4423,7 @@
+     }
+
+-    async private Task<MaaJobStatus> TryRunTasksAsync(MaaTasker? maa, string? task, string? param, CancellationToken token)
+-    {
+-        if (maa == null || task == null) return MaaJobStatus.Invalid;
++    async private Task<(MaaJobStatus, bool)> TryRunTasksAsync(MaaTasker? maa, string? task, string? param, CancellationToken token)
++    {
++        if (maa == null || task == null) return (MaaJobStatus.Invalid, false);
+
+         using var use = UseHandles();
+@@ -4423,5 +4433,5 @@
+         {
+             token.ThrowIfCancellationRequested();
+-            if (!ReferenceEquals(maa, MaaTasker)) return MaaJobStatus.Invalid;
++            if (!ReferenceEquals(maa, MaaTasker)) return (MaaJobStatus.Invalid, false);
+             if (ShouldUseQueueHold(maa) && _queueHold.Outstanding == null)
+                 _queueHold.Replace(PostQueueHold(maa, param));
+@@ -4432,6 +4442,27 @@
+         finally { _posting.Release(); }
+         TelemetryService.SetActiveTaskId(InstanceId, job.Id);
+-        return await TaskManager.RunTaskAsync(() => job.Wait(), CancellationToken.None, (ex) => throw ex,
++        var result = await TaskManager.RunTaskAsync(() => job.Wait(), CancellationToken.None, (ex) => throw ex,
+             name: "队列任务", catchException: true, shouldLog: false);
++        // Wait has consumed the status. Never drain an active Win32 queue hold or
++        // invalidate IDs needed by another waiter, a stop, or a replacement tasker.
++        if (job.Id != 0 && result is (MaaJobStatus.Succeeded or MaaJobStatus.Failed)
++            && _posting.Wait(0))
++        {
++            try
++            {
++                bool exclusive;
++                lock (_lifetime)
++                    exclusive = _users.Count == 1 && ReferenceEquals(maa, MaaTasker);
++                if (exclusive && !token.IsCancellationRequested && _queueHold.Outstanding == null
++                    && !maa.IsStopping && !maa.IsRunning && !maa.ClearCache())
++                    LoggerHelper.Warning("Tasker history cleanup failed.");
++            }
++            catch (Exception ex)
++            {
++                LoggerHelper.Warning($"Tasker history cleanup failed: {ex.GetType().Name}");
++            }
++            finally { _posting.Release(); }
++        }
++        return (result, job.Id != 0 && Interlocked.CompareExchange(ref _loginBlockedRootId, 0, job.Id) == job.Id);
+     }
+
+@@ -4549,5 +4560,5 @@
+     }
+
+-    private MFATask CreateMaaFWTask(string? name, Func<Task<MaaJobStatus>> action, int count = 1,
++    private MFATask CreateMaaFWTask(string? name, Func<Task<(MaaJobStatus, bool)>> action, int count = 1,
+         DragItemViewModel? sourceItem = null, long runId = 0)
+     {
+@@ -4664,3 +4675,4 @@
+                     var current = MaaTasker;
+-                    if (current is { IsRunning: true, IsStopping: false } && status != MFATask.MFATaskStatus.FAILED && status != MFATask.MFATaskStatus.SUCCEEDED)
++                    if (current is { IsRunning: true, IsStopping: false }
++                        && status is not (MFATask.MFATaskStatus.FAILED or MFATask.MFATaskStatus.SUCCEEDED or MFATask.MFATaskStatus.LOGIN_REQUIRED))
+                     {
+@@ -4730,5 +4742,5 @@
+             ToastHelper.Error(LangKeys.StoppingFailed.ToLocalization());
+         }
+-        if (isUpdateRelated)
++        if (isUpdateRelated && status != MFATask.MFATaskStatus.LOGIN_REQUIRED)
+         {
+             VersionChecker.Check();
+@@ -4747,4 +4759,12 @@
+         }
+
++        // The agent already explained the login failure. Do not run global
++        // completion operations (such as shutdown) while other instances are active.
++        if (status == MFATask.MFATaskStatus.LOGIN_REQUIRED)
++        {
++            action?.Invoke();
++            _startTime = null;
++            return;
++        }
+         if (status == MFATask.MFATaskStatus.FAILED)
+         {
+--- a/MFAAvalonia/Helper/ValueType/MFATask.cs
++++ b/MFAAvalonia/Helper/ValueType/MFATask.cs
+@@ -28,5 +28,6 @@
+         STOPPED,
+         SUCCEEDED,
+-        FAILED
++        FAILED,
++        LOGIN_REQUIRED
+     }
+
+@@ -37,5 +38,5 @@
+     [ObservableProperty] private int _count = 1;
+     [ObservableProperty] private Func<Task> _action;
+-    public Func<Task<MaaJobStatus>>? MaaAction { get; set; }
++    public Func<Task<(MaaJobStatus Status, bool LoginRequired)>>? MaaAction { get; set; }
+     // [ObservableProperty] private Dictionary<string, MaaNode> _tasks = new();
+     [ObservableProperty] private bool _isUpdateRelated;
+@@ -55,5 +56,5 @@
+         {
+             if (instanceId != null)
+-                TelemetryService.FinishTask(instanceId, this, status, status == MFATaskStatus.FAILED);
++                TelemetryService.FinishTask(instanceId, this, status, status is MFATaskStatus.FAILED or MFATaskStatus.LOGIN_REQUIRED);
+             return new RunResult(status, continueQueue);
+         }
+@@ -88,6 +89,11 @@
+                 if (MaaAction != null)
+                 {
+-                    var jobStatus = await MaaAction();
++                    var (jobStatus, loginRequired) = await MaaAction();
+                     token.ThrowIfCancellationRequested();
++                    if (loginRequired && jobStatus == MaaJobStatus.Failed)
++                    {
++                        OwnerViewModel?.MarkTaskFailed(SourceItem, RunId);
++                        return Complete(MFATaskStatus.LOGIN_REQUIRED);
++                    }
+                     if (jobStatus != MaaJobStatus.Succeeded)
+                     {

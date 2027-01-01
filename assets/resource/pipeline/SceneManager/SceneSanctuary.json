@@ -1,0 +1,235 @@
+{
+    "__ScenePrivateOpenSanctuary": {
+        "recognition": "And",
+        "all_of": ["__ScenePrivateOpenSanctuarySource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateSanctuaryReached"
+            ],
+            "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenSanctuary",
+            "wait_nodes": [
+                "InSanctuary",
+                "__ScenePrivateNetworkVisible",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "interval_ms": 6000
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateSanctuaryWait"
+        ]
+    },
+    "__ScenePrivateSanctuaryWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToSanctuary",
+            "__ScenePrivateDateToSanctuaryRelogin",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "__ScenePrivateSanctuaryReached",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
+    },
+    "__ScenePrivateDateToSanctuary": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSanctuary"
+        ]
+    },
+    "__ScenePrivateSanctuaryViaHome": {
+        "recognition": "And",
+        "all_of": ["__ScenePrivateSanctuaryViaHomeSource"],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateOpenForest": {
+        "recognition": "And",
+        "all_of": ["__ScenePrivateOpenForestSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "input_after": [
+                "__ScenePrivateForestReached"
+            ],
+            "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateOpenForest",
+            "wait_nodes": [
+                "InForest",
+                "__ScenePrivateNetworkVisible",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup"
+            ],
+            "interval_ms": 6000
+        },
+        "anchor": {
+            "SceneOperationReenter": "SceneEnterForest"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneOperationHome",
+            "__ScenePrivateForestWait"
+        ]
+    },
+    "__ScenePrivateForestWait": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ScenePrivateDateToForest",
+            "__ScenePrivateDateToForestRelogin",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "__ScenePrivateForestReached",
+            "[JumpBack]SceneWaitBlackScreenLoadingExit",
+            "[JumpBack]SceneWaitLoadingExit"
+        ]
+    },
+    "__ScenePrivateDateToForest": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterForest"
+        ]
+    },
+    "__ScenePrivateForestViaSanctuary": {
+        "recognition": "And",
+        "all_of": ["__ScenePrivateForestViaSanctuarySource"],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSanctuary"
+        ]
+    },
+    "__ScenePrivateOpenSanctuarySource": {
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "TemplateMatch", "roi": [
+                    19,
+                    133,
+                    77,
+                    70
+                ], "template": "SceneManager/SanctuaryIconMask.png", "green_mask": true, "threshold": 0.8},
+            "InHome"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSanctuaryViaHomeSource": {
+        "recognition": "Or",
+        "any_of": [
+            "InHome"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateOpenForestSource": {
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "OCR", "roi": [
+                    1119,
+                    148,
+                    143,
+                    54
+                ], "expected": ["^精灵之森$"]},
+            "InSanctuary"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForestViaSanctuarySource": {
+        "recognition": "Or",
+        "any_of": [
+            "InSanctuary",
+            "__ScenePrivateForestTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateDateToSanctuaryRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterSanctuary"
+        ]
+    },
+    "__ScenePrivateDateToForestRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateLoginContinueSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterForest"
+        ]
+    }
+}

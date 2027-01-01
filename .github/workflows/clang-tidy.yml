@@ -32,22 +32,28 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
 
       # 与 test.yml 的 Linux x64 Agent 使用相同的 SDK、MaaDeps 和 CMake 预设。
       - name: Checkout MaaUtils
-        run: git submodule update --init --recursive --depth=1 agent/cpp-algo/MaaUtils
+        run: python .github/scripts/ci_git.py submodule update --init --recursive --depth=1 agent/cpp-algo/MaaUtils
 
       - uses: astral-sh/setup-uv@v10.3.0
 
       - name: Verify pinned MaaFramework and MaaUtils
+        timeout-minutes: 5
         id: maafw
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/maintenance.py verify
 
       - name: Download MaaFramework SDK
+        timeout-minutes: 5
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
@@ -58,6 +64,7 @@ jobs:
           token: ${{ github.token }}
 
       - name: Install C++ tools
+        timeout-minutes: 5
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ninja-build cmake clang-tidy
@@ -66,9 +73,10 @@ jobs:
         id: maadeps
         with:
           path: ./agent/cpp-algo/MaaUtils/MaaDeps
-          key: maadeps-linux-x86_64-${{ hashFiles('tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+          key: maadeps-v2-linux-x86_64-${{ hashFiles('.gitmodules', 'tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
 
       - name: Bootstrap MaaDeps
+        timeout-minutes: 5
         if: steps.maadeps.outputs.cache-hit != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -27,7 +27,7 @@ func TestBoxRecheck(t *testing.T) {
 	}
 }
 
-func TestFeverAfterSale(t *testing.T) {
+func TestProgressAfterSale(t *testing.T) {
 	raw, err := os.ReadFile("../../../tests/E7MTestset/ADB/Default/Forge/SaleEarly.png")
 	if err != nil {
 		t.Fatal(err)
@@ -36,19 +36,66 @@ func TestFeverAfterSale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := memory{FeverDim: true, Verified: true, Gate: true, Capacity: 20}
-	if _, ok := s.check(nil, &maa.CustomRecognitionArg{CustomRecognitionName: "ForgeSold"}); !ok || s.FeverDim || s.Verified || s.Gate || s.Capacity != 0 {
+	s := memory{Verified: true, Gate: true, Capacity: 20, SaleStock: 20, SaleCapacity: 20}
+	if !s.sold("0/20") || s.Last != -1 || s.Verified || s.Gate || s.Capacity != 0 {
 		t.Fatal("sale did not reset home checks")
 	}
-	reads := 0
-	dim := func(string) string { reads++; return "ForgeFeverDim" }
 	s.Stock, s.Capacity = 1, 20
-	if !s.progress(img, dim) || !s.AfterSale || reads != 0 || s.Last != 1 {
-		t.Fatal("first frame after sale used stale FEVER state")
+	if !s.progress(img) || s.Last != 1 || s.progress(img) {
+		t.Fatal("expected progress only on the first new frame after sale")
 	}
 	s.Stock++
-	if !s.progress(img, dim) || s.AfterSale || !s.FeverDim || reads != 1 {
-		t.Fatal("production did not resume FEVER checks")
+	if !s.progress(img) || s.Last != 2 {
+		t.Fatal("new stock did not advance production")
+	}
+}
+
+func TestBelowThresholdReadOnly(t *testing.T) {
+	before := memory{Count: 10, Stock: 15, Capacity: 200}
+	a := &maa.CustomRecognitionArg{CustomRecognitionName: "ForgeBelowThreshold"}
+	for count, want := range map[string]bool{
+		"0/200": true, "9/200": true, "10/200": false, "200/200": false,
+		"201/200": false, "0/0": false, "": false,
+	} {
+		s := before
+		if got := s.boxDue(a, func(string) string { return count }); got != want || s != before {
+			t.Errorf("count=%q got=%v changed=%v", count, got, s != before)
+		}
+	}
+}
+
+func TestSaleNeedsStockDrop(t *testing.T) {
+	a := &maa.CustomRecognitionArg{CustomRecognitionName: "ForgeBoxDue"}
+	for _, tc := range []struct {
+		box, home string
+		want      bool
+	}{
+		{"200/200", "0/200", true},
+		{"200/200", "2/200", true},
+		{"200/200", "200/200", false},
+		{"100/100", "0/125", false},
+		{"2/200", "1/200", true},
+		{"2/200", "2/200", false},
+		{"2/200", "3/200", false},
+		{"2/200", "201/200", false},
+		{"2/200", "", false},
+	} {
+		s := memory{Count: 1}
+		if !s.boxDue(a, func(string) string { return tc.box }) {
+			t.Fatalf("sale not registered for %s", tc.box)
+		}
+		s.FeverClicks, s.FeverMissing, s.FeverAt = 3, true, 12345
+		pending := s
+		if got := s.sold(tc.home); got != tc.want || !got && s != pending {
+			t.Errorf("%s -> %q got=%v", tc.box, tc.home, got)
+		}
+		if tc.want && (s.FeverClicks != 0 || s.FeverMissing || s.FeverAt != pending.FeverAt) {
+			t.Errorf("sale must reset FEVER attempts but keep the last click time for %q", tc.home)
+		}
+		s.FeverClicks = 1
+		if tc.want && (s.sold(tc.home) || s.FeverClicks != 1) {
+			t.Errorf("same sale credited twice for %q", tc.home)
+		}
 	}
 }
 

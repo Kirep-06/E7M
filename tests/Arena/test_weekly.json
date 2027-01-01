@@ -1,0 +1,99 @@
+{
+    "configs": {
+        "name": "每周排名奖励",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Arena"
+    },
+    "cases": [
+        {
+            "image": "Weekly.png",
+            "hits": [
+                "__ScenePrivateArenaWeeklyTitle",
+                "SceneArenaWeeklyIcon",
+                "__ScenePrivateArenaWeeklySelectSource",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "WeeklySky.png",
+            "hits": [
+                "__ScenePrivateArenaWeeklyTitle",
+                "SceneArenaWeeklyIcon",
+                "SceneArenaWeeklyFrame",
+                "__ScenePrivateArenaWeeklyClaimSource",
+                "__ScenePrivateHomeStartKnown",
+                "__ScenePrivateArenaWeeklyClaimLit"
+            ]
+        },
+        {
+            "image": "Rank.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown",
+                "SceneDialogClickToClose",
+                "InDialogCloseReady",
+                "__ScenePrivateArenaRankCloseSource"
+            ]
+        },
+        {
+            "image": "WeeklyMedal.png",
+            "hits": [
+                "__ScenePrivateArenaWeeklyTitle",
+                "SceneArenaWeeklyIcon",
+                "__ScenePrivateArenaWeeklySelectSource",
+                "__ScenePrivateHomeStartKnown",
+                "__ScenePrivateArenaWeeklyClaimLit"
+            ]
+        },
+        {
+            "image": "WeeklySkyAnimated.png",
+            "hits": [
+                "__ScenePrivateArenaWeeklyTitle",
+                "SceneArenaWeeklyIcon",
+                "SceneArenaWeeklyFrame",
+                "__ScenePrivateArenaWeeklyClaimSource",
+                "__ScenePrivateHomeStartKnown",
+                "__ScenePrivateArenaWeeklyClaimLit"
+            ]
+        },
+        {
+            "image": "SeasonHall.png",
+            "hits": [
+                {
+                    "node": "SceneDialogClickToClose",
+                    "box": [
+                        599,
+                        552,
+                        83,
+                        25
+                    ]
+                },
+                {
+                    "node": "InDialogCloseReady",
+                    "box": [
+                        599,
+                        552,
+                        83,
+                        25
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateArenaHallCloseSource",
+                    "box": [
+                        599,
+                        552,
+                        83,
+                        25
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Players.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
+        }
+    ]
+}

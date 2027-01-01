@@ -1,0 +1,13 @@
+{
+    "task": [
+        {
+            "name": "ShopEnergy",
+            "label": "$task.ShopEnergy.label",
+            "entry": "ShopEnergy",
+            "default_check": false,
+            "controller": [
+                "ADB"
+            ]
+        }
+    ]
+}

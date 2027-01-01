@@ -91,8 +91,26 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/android.yml
 
+  test:
+    needs: prepare
+    if: needs.prepare.outputs.prerelease == 'false'
+    uses: ./.github/workflows/test.yml
+  go:
+    needs: prepare
+    if: needs.prepare.outputs.prerelease == 'false'
+    uses: ./.github/workflows/go-check.yml
+  lint:
+    needs: prepare
+    if: needs.prepare.outputs.prerelease == 'false'
+    uses: ./.github/workflows/lint.yml
+
   publish:
-    needs: [prepare, resources, windows, android]
+    needs: [prepare, resources, windows, android, test, go, lint]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      needs.resources.result == 'success' && needs.windows.result == 'success' && needs.android.result == 'success' &&
+      (needs.prepare.outputs.prerelease == 'true' ||
+       (needs.test.result == 'success' && needs.go.result == 'success' && needs.lint.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

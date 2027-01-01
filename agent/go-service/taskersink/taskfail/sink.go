@@ -33,6 +33,42 @@ type sink struct {
 
 var _ maa.TaskerEventSink = (*sink)(nil)
 
+// IsFormalEntry limits shared failure and login reporting to user tasks.
+func IsFormalEntry(entry string) bool {
+	switch entry {
+	case launch, "CloseGame", "MailboxClaimAll", "SecretShopStart", "ShopEnergy", "ArenaNpcStart", "ArenaPvpStart",
+		"EpisodePushStart", "ArtenaForgeStart", "EquipmentEnhanceStart", "WorldBossStart", "ForestStart", "DailyFreeSummon", "DimensionalExplorationStart":
+		return true
+	}
+	return false
+}
+
+// LoginReported consumes the generic failure hint for the same root only.
+func LoginReported(id int64) {
+	active.Lock()
+	defer active.Unlock()
+	delete(active.roots, id)
+}
+
+// ManualActionReported skips the generic hint only for the root that
+// completed a manual intervention prompt before its FailedNode.
+func ManualActionReported(id int64, node string) {
+	var entry string
+	switch node {
+	case "__SummonSetup", "__SummonWishPrompt":
+		entry = "DailyFreeSummon"
+	case "EpisodeTutorialStop":
+		entry = "EpisodePushStart"
+	default:
+		return
+	}
+	active.Lock()
+	defer active.Unlock()
+	if active.roots[id].entry == entry {
+		delete(active.roots, id)
+	}
+}
+
 // RecordSubTaskError records only a malformed root launch with no recovery path.
 func RecordSubTaskError(ctx *maa.Context, arg *maa.CustomActionArg, err error) {
 	if ctx != nil {
@@ -76,11 +112,8 @@ func (s *sink) consume(event maa.EventStatus, d maa.TaskerTaskDetail, controller
 	defer s.Unlock()
 	if event == maa.EventStatusStarting {
 		delete(s.roots, d.TaskID)
-		switch d.Entry {
-		case launch, "CloseGame", "SecretShopStart", "ArenaNpcStart", "ArenaPvpStart", "EpisodePushStart", "ArtenaForgeStart":
-			if d.TaskID != 0 {
-				s.roots[d.TaskID] = root{entry: d.Entry}
-			}
+		if d.TaskID != 0 && IsFormalEntry(d.Entry) {
+			s.roots[d.TaskID] = root{entry: d.Entry}
 		}
 		return 0, false
 	}

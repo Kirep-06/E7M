@@ -3,7 +3,15 @@
         "recognition": "Custom",
         "custom_recognition": "EpisodeSpeedSwitch",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__EpisodeRetrySpeed",
+            "retry_node": "__EpisodeRetrySpeed",
+            "input_after": []
+        },
         "post_delay": 0,
         "next": [
             "EpisodeWaitBattleResult"
@@ -16,7 +24,18 @@
         "recognition": "Custom",
         "custom_recognition": "EpisodeAutoSwitch",
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__EpisodeRetryAuto",
+            "retry_node": "__EpisodeRetryAuto",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "next": [
             "EpisodeWaitBattleResult"
@@ -37,23 +56,12 @@
         "recognition": "And",
         "all_of": [
             "EpisodeSpeedSingleIcon",
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     1050,
                     17,
                     36,
                     34
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 130
-            },
+                ], "method": 6, "lower": [210], "upper": [255], "count": 130},
             "EpisodeCombatVisible"
         ]
     },
@@ -61,74 +69,30 @@
         "desc": "双箭头两个上端、第二个箭头右端和数字 2 的底边同时亮起",
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+            {"recognition": "ColorMatch", "roi": [
                     1054,
                     20,
                     5,
                     3
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 12
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "method": 6, "lower": [210], "upper": [255], "count": 12},
+            {"recognition": "ColorMatch", "roi": [
                     1066,
                     20,
                     4,
                     3
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 10
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "method": 6, "lower": [210], "upper": [255], "count": 10},
+            {"recognition": "ColorMatch", "roi": [
                     1074,
                     28,
                     4,
                     3
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 10
-            },
-            {
-                "recognition": "ColorMatch",
-                "roi": [
+                ], "method": 6, "lower": [210], "upper": [255], "count": 10},
+            {"recognition": "ColorMatch", "roi": [
                     1073,
                     47,
                     8,
                     2
-                ],
-                "method": 6,
-                "lower": [
-                    210
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 13
-            },
+                ], "method": 6, "lower": [210], "upper": [255], "count": 13},
             "EpisodeCombatVisible"
         ]
     },
@@ -156,5 +120,13 @@
             "EpisodeAutoLit",
             "EpisodeCombatVisible"
         ]
+    },
+    "__EpisodeRetrySpeed": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeSpeedSwitch"
+    },
+    "__EpisodeRetryAuto": {
+        "recognition": "Custom",
+        "custom_recognition": "EpisodeAutoSwitch"
     }
 }

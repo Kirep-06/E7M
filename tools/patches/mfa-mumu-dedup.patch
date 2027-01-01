@@ -1,0 +1,206 @@
+E7M Windows MuMu device choices for MaaXYZ/MFAAvalonia v2.16.6
+Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
+
+--- a/MFAAvalonia/Helper/Converters/DeviceDisplayConverter.cs
++++ b/MFAAvalonia/Helper/Converters/DeviceDisplayConverter.cs
+@@ -25,6 +25,7 @@
+         if (value is AdbDeviceInfo device)
+         {
+-            var name = device.Name;
+-            var index = GetFirstEmulatorIndex(device.Config);
++            var label = MFAAvalonia.ViewModels.Pages.MuMuDeviceList.LabelFor(device);
++            var name = label.Name;
++            var index = GetFirstEmulatorIndex(label.Config);
+             name = name.Contains("-") ? name.Split("-")[0] : name;
+             return index == -1 ? $"{name} ({device.AdbSerial})" : $"{name} ({device.AdbSerial}) [{index}]";
+--- a/MFAAvalonia/ViewModels/Pages/TaskQueueViewModel.cs
++++ b/MFAAvalonia/ViewModels/Pages/TaskQueueViewModel.cs
+@@ -1514,5 +1514,5 @@
+                     try
+                     {
+-                        Devices = new ObservableCollection<object>(currentDevices);
++                        Devices = MuMuDeviceList.ForDisplay(new(currentDevices), matchedDevice, currentDevices);
+                     }
+                     finally
+@@ -2193,4 +2193,5 @@
+         token.ThrowIfCancellationRequested();
++        AdbDeviceInfo[] scan = [];
+         var (devices, index) = isAdb
+-            ? DetectAdbDevices(strictLaunchTarget)
++            ? DetectAdbDevices(out scan, strictLaunchTarget)
+             : controllerType == MaaControllerTypes.MacOS
+@@ -2201,3 +2202,3 @@
+         token.ThrowIfCancellationRequested();
+-        if (!UpdateDeviceList(devices, index, selectionVersion, strictLaunchTarget, token))
++        if (!UpdateDeviceList(devices, index, selectionVersion, scan, strictLaunchTarget, token))
+             return;
+@@ -2215,3 +2216,3 @@
+-    private (ObservableCollection<object> devices, int index) DetectAdbDevices(bool strictLaunchTarget = false)
++    private (ObservableCollection<object> devices, int index) DetectAdbDevices(out AdbDeviceInfo[] scan, bool strictLaunchTarget = false)
+     {
+         var savedSerial = Processor.Config.AdbDevice.AdbSerial;
+@@ -2224,3 +2225,5 @@
+         var devices = MaaProcessor.Toolkit.AdbDevice.Find().ToList();
++        // Matching may append an offline target. Only this scan proves discovery.
++        scan = devices.ToArray();
+         var index = CalculateAdbDeviceIndex(devices, strictLaunchTarget);
+         return (new(devices), index);
+@@ -2527,3 +2530,3 @@
+     private bool UpdateDeviceList(ObservableCollection<object> devices, int index, long selectionVersion,
+-        bool strictLaunchTarget = false, CancellationToken token = default)
++        AdbDeviceInfo[] scan, bool strictLaunchTarget = false, CancellationToken token = default)
+     {
+@@ -2554,5 +2557,5 @@
+                         else
+                         {
+-                            Devices = devices;
++                            Devices = MuMuDeviceList.ForDisplay(devices, null, scan);
+                             CurrentDevice = null;
+                         }
+@@ -2569,5 +2572,5 @@
+                         if (_customAdbTarget != null)
+                             _customAdbTarget = selected;
+-                        Devices = devices;
++                        Devices = MuMuDeviceList.ForDisplay(devices, selected, scan);
+                         CurrentDevice = selected;
+                     }
+@@ -2600,5 +2603,5 @@
+                     if (_customAdbTarget != null)
+                         _customAdbTarget = selected;
+-                    Devices = devices;
++                    Devices = MuMuDeviceList.ForDisplay(devices, selected, scan);
+                     CurrentDevice = selected;
+                 }
+@@ -2609,5 +2612,5 @@
+                 else
+                 {
+-                    Devices = devices;
++                    Devices = MuMuDeviceList.ForDisplay(devices, index >= 0 && index < devices.Count ? devices[index] : null, scan);
+                     if (CurrentController == MaaControllerTypes.Adb && _lockCurrentAdbSelectionDuringRecovery)
+                     {
+--- /dev/null
++++ b/MFAAvalonia/ViewModels/Pages/MuMuDeviceList.cs
+@@ -0,0 +1,123 @@
++using System;
++using System.Collections.Generic;
++using System.Collections.ObjectModel;
++using System.ComponentModel;
++using System.Diagnostics;
++using System.Globalization;
++using System.Linq;
++using System.Net;
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++using MaaFramework.Binding;
++using Newtonsoft.Json;
++using Newtonsoft.Json.Linq;
++
++namespace MFAAvalonia.ViewModels.Pages;
++
++internal static class MuMuDeviceList
++{
++    // Only the label borrows MuMu metadata. Keep the legacy object for binding,
++    // saving, reconnecting and selecting the actual ADB capture/input methods.
++    private static readonly ConditionalWeakTable<AdbDeviceInfo, AdbDeviceInfo> Labels = new();
++
++    public static AdbDeviceInfo LabelFor(AdbDeviceInfo device)
++        => Labels.TryGetValue(device, out var primary) ? primary : device;
++
++    // Filter after MFA has matched the original serial and ADB path. Never rewrite
++    // an active legacy connection or its custom input / capture parameters.
++    public static ObservableCollection<object> ForDisplay(ObservableCollection<object> devices, object? selected,
++        IEnumerable<AdbDeviceInfo> scan)
++    {
++        if (!OperatingSystem.IsWindows() || !devices.OfType<AdbDeviceInfo>().Any(d => AliasPort(d.AdbSerial) != 0))
++            return devices;
++
++        try
++        {
++            foreach (var device in devices.OfType<AdbDeviceInfo>())
++                Labels.Remove(device);
++            var owners = ListenerOwners();
++            var entries = devices.OfType<AdbDeviceInfo>()
++                .Where(d => scan.Any(found =>
++                    string.Equals(found.AdbPath, d.AdbPath, StringComparison.OrdinalIgnoreCase)
++                    && string.Equals(found.AdbSerial, d.AdbSerial, StringComparison.OrdinalIgnoreCase)))
++                .Select(d => (Device: d, Alias: AliasPort(d.AdbSerial), Primary: MuMuPort(d)))
++                .GroupBy(e => owners.GetValueOrDefault(e.Alias != 0 ? e.Alias : e.Primary));
++            var hidden = new HashSet<object>(ReferenceEqualityComparer.Instance);
++            foreach (var group in entries)
++            {
++                if (group.Key <= 0 || group.Count(e => e.Primary != 0) != 1 || !group.Any(e => e.Alias != 0))
++                    continue;
++
++                using var process = Process.GetProcessById(group.Key);
++                if (!process.ProcessName.Equals("MuMuNxDevice", StringComparison.OrdinalIgnoreCase))
++                    continue;
++
++                var primary = group.Single(e => e.Primary != 0).Device;
++                var keep = group.FirstOrDefault(e => ReferenceEquals(e.Device, selected)).Device ?? primary;
++                if (!ReferenceEquals(keep, primary))
++                    Labels.AddOrUpdate(keep, primary);
++                foreach (var entry in group)
++                    if (!ReferenceEquals(entry.Device, keep))
++                        hidden.Add(entry.Device);
++            }
++            return hidden.Count == 0 ? devices : new(devices.Where(d => !hidden.Contains(d)));
++        }
++        catch (Exception ex) when (ex is Win32Exception or ArgumentException or InvalidOperationException
++            or DllNotFoundException or EntryPointNotFoundException or JsonException)
++        {
++            // The process may have exited during discovery. Keep all choices.
++            return devices;
++        }
++    }
++
++    private static int AliasPort(string serial)
++    {
++        const string prefix = "emulator-";
++        return !string.IsNullOrEmpty(serial) && serial.StartsWith(prefix, StringComparison.Ordinal)
++            && int.TryParse(serial.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var port)
++            && port is > 0 and < 65535 && port % 2 == 0 ? port + 1 : 0;
++    }
++
++    private static int MuMuPort(AdbDeviceInfo device)
++    {
++        const string prefix = "127.0.0.1:";
++        if (string.IsNullOrEmpty(device.AdbSerial) || !device.AdbSerial.StartsWith(prefix, StringComparison.Ordinal)
++            || !ushort.TryParse(device.AdbSerial.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var port)
++            || string.IsNullOrWhiteSpace(device.Config))
++            return 0;
++        var mumu = JObject.Parse(device.Config).SelectToken("extras.mumu");
++        return mumu is JObject && mumu["index"]?.Type == JTokenType.Integer
++            && mumu["enable"] is JValue { Value: true } ? port : 0;
++    }
++
++    // GetExtendedTcpTable: AF_INET, TCP_TABLE_OWNER_PID_LISTENER.
++    [DllImport("iphlpapi.dll")]
++    private static extern uint GetExtendedTcpTable([Out] byte[]? table, ref int size, bool sort,
++        int family, int tableClass, uint reserved);
++
++    private static Dictionary<int, int> ListenerOwners()
++    {
++        var owners = new Dictionary<int, int>();
++        int size = 0;
++        if (GetExtendedTcpTable(null, ref size, false, 2, 3, 0) != 122 || size < 4)
++            return owners;
++        var data = new byte[size];
++        if (GetExtendedTcpTable(data, ref size, false, 2, 3, 0) != 0)
++            return owners;
++
++        // DWORD count followed by MIB_TCPROW_OWNER_PID (six DWORDs).
++        int count = BitConverter.ToInt32(data);
++        if (count > (data.Length - 4) / 24)
++            return owners;
++        for (int i = 0; i < count; i++)
++        {
++            int row = 4 + 24 * i;
++            if (BitConverter.ToUInt32(data, row + 4) != 0x0100007f)
++                continue;
++            int port = (ushort)IPAddress.NetworkToHostOrder(BitConverter.ToInt16(data, row + 8));
++            if (!owners.TryAdd(port, BitConverter.ToInt32(data, row + 20)))
++                owners[port] = 0;
++        }
++        return owners;
++    }
++}

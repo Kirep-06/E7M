@@ -1,0 +1,110 @@
+{
+    "configs": {
+        "name": "主线大厅入口与遮挡",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeHeroLocked.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                "InHome",
+                "InHomeEpisode",
+                "InHomeArrived",
+                "OpenGameInGameSource",
+                "EpisodeHomeAfterDefeat",
+                "__ScenePrivateAnyEnterHomeSuccessSource"
+            ]
+        },
+        {
+            "image": "Home.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                "InHome",
+                "InHomeEpisode",
+                "InHomeArrived",
+                "OpenGameInGameSource",
+                "EpisodeHomeAfterDefeat",
+                "__ScenePrivateAnyEnterHomeSuccessSource"
+            ]
+        },
+        {
+            "image": "HomeEarly.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                "InHome",
+                "InHomeEpisode",
+                "InHomeArrived",
+                "OpenGameInGameSource",
+                "EpisodeHomeAfterDefeat",
+                "__ScenePrivateAnyEnterHomeSuccessSource"
+            ]
+        },
+        {
+            "image": "HomePartial.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                "InHome",
+                "InHomeEpisode",
+                "InHomeArrived",
+                "OpenGameInGameSource",
+                "EpisodeHomeAfterDefeat",
+                "__ScenePrivateAnyEnterHomeSuccessSource"
+            ]
+        },
+        {
+            "image": "Notice.png",
+            "hits": []
+        },
+        {
+            "image": "Retry.png",
+            "hits": [
+                "InHomeEpisode"
+            ]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "InHomeEpisode"
+            ]
+        },
+        {
+            "image": "FriendshipArrival.png",
+            "hits": []
+        }
+    ]
+}

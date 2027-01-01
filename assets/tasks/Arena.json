@@ -12,12 +12,14 @@
             "pipeline_override": {
                 "StuckRepairAction": {
                     "enabled": false
+                },
+                "SceneArenaWeekly": {
+                    "enabled": true
                 }
             },
             "option": [
-                "ClientVersion",
-                "ArenaFriendship",
-                "ArenaSkystone"
+                "ArenaWeekly",
+                "ArenaFlags"
             ]
         },
         {
@@ -32,23 +34,29 @@
             "pipeline_override": {
                 "StuckRepairAction": {
                     "enabled": false
+                },
+                "SceneArenaWeekly": {
+                    "enabled": true
+                },
+                "__ArenaWon": {
+                    "post_delay": 5000
                 }
             },
             "option": [
-                "ClientVersion",
-                "ArenaFriendship",
-                "ArenaSkystone",
+                "ArenaWeekly",
+                "ArenaFlags",
                 "ArenaGoldLimit"
             ]
         }
     ],
     "option": {
-        "ArenaFriendship": {
-            "type": "switch",
-            "label": "$option.ArenaFriendship.label",
+        "ArenaFlags": {
+            "type": "checkbox",
+            "label": "$option.ArenaFlags.label",
             "cases": [
                 {
-                    "name": "Yes",
+                    "name": "Friendship",
+                    "label": "$option.ArenaFriendship.label",
                     "pipeline_override": {
                         "__ArenaBuyFriendship": {
                             "enabled": true
@@ -56,22 +64,8 @@
                     }
                 },
                 {
-                    "name": "No",
-                    "pipeline_override": {
-                        "__ArenaBuyFriendship": {
-                            "enabled": false
-                        }
-                    }
-                }
-            ],
-            "default_case": "Yes"
-        },
-        "ArenaSkystone": {
-            "type": "switch",
-            "label": "$option.ArenaSkystone.label",
-            "cases": [
-                {
-                    "name": "Yes",
+                    "name": "Skystone",
+                    "label": "$option.ArenaSkystone.label",
                     "option": [
                         "ArenaSkyLimit"
                     ],
@@ -83,20 +77,11 @@
                             "enabled": true
                         }
                     }
-                },
-                {
-                    "name": "No",
-                    "pipeline_override": {
-                        "__ArenaSelectSky": {
-                            "enabled": false
-                        },
-                        "__ArenaSkyReady": {
-                            "enabled": false
-                        }
-                    }
                 }
             ],
-            "default_case": "No"
+            "default_case": [
+                "Friendship"
+            ]
         },
         "ArenaSkyLimit": {
             "type": "input",
@@ -130,9 +115,64 @@
             ],
             "pipeline_override": {
                 "__ArenaRefreshGold": {
-                    "max_hit": "{Count}"
+                    "attach": {
+                        "limit": "{Count}"
+                    }
                 }
             }
+        },
+        "ArenaWeekly": {
+            "type": "select",
+            "label": "$option.ArenaWeekly.label",
+            "cases": [
+                {
+                    "name": "Sky",
+                    "label": "$option.ArenaWeekly.Sky.label",
+                    "pipeline_override": {
+                        "SceneArenaWeeklyIcon": {
+                            "roi": [
+                                515,
+                                347,
+                                84,
+                                77
+                            ],
+                            "template": "Arena/WeeklySky.png"
+                        },
+                        "SceneArenaWeeklyFrame": {
+                            "roi": [
+                                472,
+                                312,
+                                62,
+                                45
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Medal",
+                    "label": "$option.ArenaWeekly.Medal.label",
+                    "pipeline_override": {
+                        "SceneArenaWeeklyIcon": {
+                            "roi": [
+                                678,
+                                347,
+                                84,
+                                77
+                            ],
+                            "template": "Arena/WeeklyMedal.png"
+                        },
+                        "SceneArenaWeeklyFrame": {
+                            "roi": [
+                                635,
+                                312,
+                                62,
+                                45
+                            ]
+                        }
+                    }
+                }
+            ],
+            "default_case": "Sky"
         }
     }
 }

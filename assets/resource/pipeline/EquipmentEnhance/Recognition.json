@@ -1,0 +1,587 @@
+{
+    "__EquipBag": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            59,
+            10,
+            73,
+            45
+        ],
+        "template": "EquipmentEnhance/Bag.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipFree": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            886,
+            656,
+            181,
+            42
+        ],
+        "template": "EquipmentEnhance/Free.png",
+        "method": 10001,
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipEnter": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1111,
+            655,
+            95,
+            42
+        ],
+        "template": "EquipmentEnhance/Enter.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            59,
+            10,
+            117,
+            45
+        ],
+        "template": "EquipmentEnhance/Title.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTrashIcon": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            253,
+            642,
+            48,
+            44
+        ],
+        "template": "EquipmentEnhance/Trash.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTrash": {
+        "recognition": "And",
+        "all_of": [
+            "__EquipTrashIcon",
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    253,
+                    642,
+                    48,
+                    44
+                ],
+                "method": 6,
+                "lower": [
+                    120
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 150
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTrashDisabled": {
+        "recognition": "And",
+        "all_of": [
+            "__EquipTrashIcon",
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    253,
+                    642,
+                    48,
+                    44
+                ],
+                "method": 6,
+                "lower": [
+                    38
+                ],
+                "upper": [
+                    40
+                ],
+                "count": 150
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipAuto": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1002,
+            639,
+            132,
+            44
+        ],
+        "template": "EquipmentEnhance/Auto.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipEmpty": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            434,
+            433,
+            360,
+            98
+        ],
+        "template": "EquipmentEnhance/Empty.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipMenu": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            965,
+            249,
+            210,
+            56
+        ],
+        "template": "EquipmentEnhance/Menu.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipSubmit": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            719,
+            639,
+            88,
+            42
+        ],
+        "template": "EquipmentEnhance/Submit.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipSale": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            590,
+            148,
+            100,
+            58
+        ],
+        "template": "EquipmentEnhance/Sale.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipConfirm": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            660,
+            501,
+            177,
+            55
+        ],
+        "template": "EquipmentEnhance/Confirm.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipBack": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            10,
+            6,
+            53,
+            55
+        ],
+        "template": "EquipmentEnhance/Back.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipLv85": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            44,
+            97,
+            24,
+            19
+        ],
+        "template": [
+            "EquipmentEnhance/Lv85.png",
+            "EquipmentEnhance/Lv85Locked.png"
+        ],
+        "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipLv88": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            44,
+            97,
+            24,
+            19
+        ],
+        "template": [
+            "EquipmentEnhance/Lv88.png",
+            "EquipmentEnhance/Lv88Locked.png"
+        ],
+        "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipGrid": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentGridRecognition",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EquipmentPanel": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentPanel",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EquipmentBagReady": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentBagReady",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EquipmentPreview": {
+        "recognition": "Custom",
+        "custom_recognition": "EquipmentPreview",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipSaleDialog": {
+        "recognition": "And",
+        "all_of": [
+            "__EquipSale",
+            "__EquipConfirm",
+            {"recognition": "ColorMatch", "roi": [
+                    593,
+                    151,
+                    96,
+                    49
+                ], "method": 6, "lower": [185], "upper": [255], "count": 150}
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipBagPage": {
+        "recognition": "And",
+        "all_of": [
+            "__EquipBag",
+            "__EquipEnter",
+            "__EquipFree",
+            {"recognition": "ColorMatch", "roi": [
+                    1115,
+                    659,
+                    87,
+                    34
+                ], "method": 6, "lower": [185], "upper": [255], "count": 60}
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipPage": {
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "ColorMatch", "roi": [
+                    67,
+                    18,
+                    103,
+                    30
+                ], "method": 6, "lower": [190], "upper": [255], "count": 150},
+            "__EquipTitle",
+            "__EquipAuto"
+        ],
+        "box_index": 2,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipRare": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            133,
+            101,
+            46,
+            32
+        ],
+        "template": "EquipmentEnhance/Rare.png",
+        "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTier3": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1008,
+                    563,
+                    120,
+                    42
+                ],
+                "template": "EquipmentEnhance/Tier3.png",
+                "threshold": 0.9,
+                "pre_delay": 0,
+                "post_delay": 0,
+                "rate_limit": 0
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1012,
+                    564,
+                    112,
+                    40
+                ],
+                "method": 6,
+                "lower": [
+                    145
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 50
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTier6": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1008,
+                    506,
+                    120,
+                    42
+                ],
+                "template": "EquipmentEnhance/Tier6.png",
+                "threshold": 0.9,
+                "pre_delay": 0,
+                "post_delay": 0,
+                "rate_limit": 0
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1012,
+                    507,
+                    112,
+                    40
+                ],
+                "method": 6,
+                "lower": [
+                    145
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 50
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTier9": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1008,
+                    449,
+                    120,
+                    42
+                ],
+                "template": "EquipmentEnhance/Tier9.png",
+                "threshold": 0.9,
+                "pre_delay": 0,
+                "post_delay": 0,
+                "rate_limit": 0
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1012,
+                    450,
+                    112,
+                    40
+                ],
+                "method": 6,
+                "lower": [
+                    145
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 50
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTier12": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1008,
+                    392,
+                    120,
+                    42
+                ],
+                "template": "EquipmentEnhance/Tier12.png",
+                "threshold": 0.9,
+                "pre_delay": 0,
+                "post_delay": 0,
+                "rate_limit": 0
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1012,
+                    393,
+                    112,
+                    40
+                ],
+                "method": 6,
+                "lower": [
+                    145
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 50
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipTier15": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1008,
+                    335,
+                    120,
+                    42
+                ],
+                "template": "EquipmentEnhance/Tier15.png",
+                "threshold": 0.9,
+                "pre_delay": 0,
+                "post_delay": 0,
+                "rate_limit": 0
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    1012,
+                    336,
+                    112,
+                    40
+                ],
+                "method": 6,
+                "lower": [
+                    145
+                ],
+                "upper": [
+                    255
+                ],
+                "count": 50
+            }
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipBag85": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            888,
+            179,
+            23,
+            21
+        ],
+        "template": [
+            "EquipmentEnhance/Bag85.png",
+            "EquipmentEnhance/Bag85Locked.png"
+        ],
+        "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__EquipBag88": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            888,
+            179,
+            23,
+            21
+        ],
+        "template": [
+            "EquipmentEnhance/Bag88.png",
+            "EquipmentEnhance/Bag88Locked.png"
+        ],
+        "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

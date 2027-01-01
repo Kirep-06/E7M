@@ -1,0 +1,113 @@
+{
+    "configs": {
+        "name": "骑士团导航与首领入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "GuildLobby.png",
+            "hits": [
+                "__ScenePrivateToGuildSource",
+                {
+                    "node": "__ScenePrivateGuildMenuSource",
+                    "box": [
+                        1225,
+                        18,
+                        30,
+                        30
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "GuildMenu.png",
+            "hits": [
+                "__ScenePrivateToGuildSource",
+                {
+                    "node": "__ScenePrivateOpenGuildSource",
+                    "box": [
+                        1060,
+                        359,
+                        39,
+                        32
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "GuildHall.png",
+            "hits": [
+                "InGuild",
+                {
+                    "node": "__ScenePrivateOpenWorldBossSource",
+                    "box": [
+                        269,
+                        404,
+                        43,
+                        37
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Menu.png",
+            "hits": []
+        },
+        {
+            "image": "HomeNavigation.png",
+            "hits": ["__ScenePrivateToGuildSource"]
+        },
+        {
+            "image": "GuildSupport.png",
+            "hits": ["__ScenePrivateGuildBlockedSource"]
+        },
+        {
+            "image": "GuildSignIn.png",
+            "hits": ["__ScenePrivateGuildBlockedSource"]
+        },
+        {
+            "image": "GuildSupportReceipt.png",
+            "hits": [
+                "__ScenePrivateGuildBlockedSource",
+                {
+                    "node": "SceneCloseGuildSupportReceiptSource",
+                    "box": [
+                        597,
+                        521,
+                        85,
+                        27
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "GuildSignInReceipt.png",
+            "hits": [
+                "__ScenePrivateGuildBlockedSource",
+                {
+                    "node": "SceneCloseGuildSignInReceiptSource",
+                    "box": [
+                        598,
+                        515,
+                        85,
+                        26
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "RewardPopup.png",
+            "hits": ["__ScenePrivateGuildBlockedSource"]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": []
+        },
+        {
+            "image": "Black.png",
+            "hits": []
+        }
+    ]
+}

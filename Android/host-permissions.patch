@@ -1,0 +1,109 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -57,6 +57,7 @@
+         android:fullBackupContent="@xml/backup_rules"
+         android:icon="${appIcon}"
+         android:label="${appLabel}"
++        android:requestLegacyExternalStorage="true"
+         android:roundIcon="${appRoundIcon}"
+         android:supportsRtl="true"
+         android:theme="@style/Theme.MaaFwApp"
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+@@ -249,7 +249,7 @@
+         ExpandToggle(expanded = expanded, onToggle = { expanded = !expanded })
+
+         AnimatedVisibility(visible = expanded) {
+-            // 行间不再另加间距：每行已经定高 32dp，再叠 8dp 会把五行拉得比卡片其余部分都松
++            // 行间不再另加间距：每行已经定高 32dp，再叠 8dp 会把各行拉得比卡片其余部分都松
+             Column {
+                 PermissionRow(
+                     label = stringResource(R.string.permission_overlay),
+@@ -257,14 +257,6 @@
+                     requestText = requestText,
+                     onRequest = {
+                         onIntent(SessionIntent.RequestSystemPermission(SystemPermission.Overlay))
+-                    },
+-                )
+-                PermissionRow(
+-                    label = stringResource(R.string.permission_storage),
+-                    granted = state.systemPermissions.storage,
+-                    requestText = requestText,
+-                    onRequest = {
+-                        onIntent(SessionIntent.RequestSystemPermission(SystemPermission.Storage))
+                     },
+                 )
+                 PermissionRow(
+@@ -278,14 +270,6 @@
+                         onIntent(
+                             SessionIntent.RequestSystemPermission(SystemPermission.BatteryWhitelist),
+                         )
+-                    },
+-                )
+-                PermissionRow(
+-                    label = stringResource(R.string.permission_accessibility),
+-                    granted = state.systemPermissions.accessibility,
+-                    requestText = requestText,
+-                    onRequest = {
+-                        onIntent(SessionIntent.RequestSystemPermission(SystemPermission.Accessibility))
+                     },
+                 )
+                 PermissionRow(
+diff --git a/app/src/main/java/com/aliothmoon/maafw/constant/PrivilegedGrant.kt b/app/src/main/java/com/aliothmoon/maafw/constant/PrivilegedGrant.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/constant/PrivilegedGrant.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/constant/PrivilegedGrant.kt
+@@ -5,8 +5,7 @@
+  *
+  * 位值只增不改，与 AIDL 的 transaction id 同理：app 升级后旧特权进程可能仍存活
+  *
+- * 集合对齐 MaaMeow 的 PERM_ALL：特权进程上线即把全集代授一遍，不再按运行模式挑——
+- * 用不上的位代授是空操作，少授反而会在用户切模式时漏掉某一项
++ * E7M 仅对 [AUTOMATIC] 范围内的权限自动代授，保留全部授权位的原有编号
+  */
+ object PrivilegedGrant {
+     const val NOTIFICATION = 1 shl 0
+@@ -34,7 +33,10 @@
+     /** 定时所需：12+ 精确闹钟，小米另放开自启动（10008）与后台弹出界面（10021）；结果不进返回位，读健康卡 */
+     const val SCHEDULE = 1 shl 7
+
+-    /** 全集；特权进程上线即全代授，对齐 MaaMeow */
++    /** 完整权限集合 */
+     const val ALL = NOTIFICATION or BATTERY or BACKGROUND or OVERLAY or ACCESSIBILITY or
+             STORAGE or FGS_SPECIAL_USE or SCHEDULE
++
++    /** 初次连接与重连都保留用户在系统设置中对存储和无障碍的选择 */
++    const val AUTOMATIC = ALL and (STORAGE or ACCESSIBILITY).inv()
+ }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt b/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/privileged/PermissionManager.kt
+@@ -42,8 +42,7 @@
+ /**
+  * 提权授权的唯一入口：状态汇总、发起授权、切后端
+  *
+- * 代授集合固定为 [PrivilegedGrant.ALL] 全集，不按运行模式挑：用不上的位代授是空操作，
+- * 少授反而会在用户切模式时漏掉某一项
++ * 特权进程上线或重连时只代授 [PrivilegedGrant.AUTOMATIC]，不改变存储和无障碍的授权状态
+  *
+  * [RemoteAccessPort] 只汇总两个后端的可用性，不感知持久化；
+  * 后端存在哪、什么时候刷新、授权后要不要绑定，都由这一层决定
+@@ -157,7 +156,7 @@
+         // 特权进程一上线就代授，省掉用户逐个点系统页
+         scope.launch {
+             serviceConnected.filter { it }.collect {
+-                grantViaPrivileged(PrivilegedGrant.ALL)
++                grantViaPrivileged(PrivilegedGrant.AUTOMATIC)
+             }
+         }
+     }
+@@ -199,7 +198,7 @@
+      * 这是保活权限的主路径，首页那几个手点入口只是特权进程没起来时的兜底。
+      * 走 shell/root 身份直接改 AppOps 与 deviceidle 白名单，用户看不到任何系统弹窗
+      *
+-     * [requested] 上线那次是 [PrivilegedGrant.ALL] 全集（对齐 MaaMeow，不按运行模式挑），
++     * [requested] 上线那次是 [PrivilegedGrant.AUTOMATIC]，
+      * [quickGrant] 传单个位
+      */
+     private suspend fun grantViaPrivileged(requested: Int): Int? {

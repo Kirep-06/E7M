@@ -1,0 +1,116 @@
+{
+    "configs": {
+        "name": "邮件批领与专属确认",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "MailboxList.png",
+            "hits": [
+                {"node": "__MailboxClaimSource", "box": [
+                        1080,
+                        652,
+                        93,
+                        31
+                    ]},
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "MailboxUnavailable.png",
+            "hits": [
+                "__MailboxNoBatchText",
+                {"node": "__MailboxClaimSource", "box": [
+                        1080,
+                        652,
+                        93,
+                        31
+                    ]},
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "MailboxNoBatch.png",
+            "hits": [
+                "__MailboxNoBatchText",
+                "__MailboxClaimSource",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "MailboxConfirm.png",
+            "hits": [
+                {"node": "__MailboxConfirmSource", "box": [
+                        714,
+                        439,
+                        64,
+                        39
+                    ]}
+            ]
+        },
+        {
+            "image": "MailboxReceipt.png",
+            "hits": [
+                {"node": "__MailboxCloseSource", "box": [
+                        597,
+                        514,
+                        85,
+                        26
+                    ]}
+            ]
+        },
+        {
+            "image": "MailboxTransition.png",
+            "hits": [
+                "__MailboxEmpty",
+                "__MailboxClaimTransition"
+            ]
+        },
+        {
+            "image": "MailboxReward.png",
+            "hits": [
+                {"node": "__MailboxCloseSource", "box": [
+                        597,
+                        514,
+                        85,
+                        26
+                    ]}
+            ]
+        },
+        {
+            "image": "MailboxEmpty.png",
+            "hits": [
+                "__MailboxEmpty",
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "MailboxLoaded.png",
+            "hits": [
+                "__MailboxReturn"
+            ]
+        },
+        {
+            "image": "Mailbox.png",
+            "hits": []
+        },
+        {
+            "image": "HomeNavigation.png",
+            "hits": []
+        },
+        {
+            "image": "ShopRefreshDialog.png",
+            "hits": []
+        },
+        {
+            "image": "RewardPopup.png",
+            "hits": []
+        },
+        {
+            "image": "Diamond.png",
+            "hits": []
+        }
+    ]
+}

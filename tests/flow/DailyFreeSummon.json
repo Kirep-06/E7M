@@ -1,0 +1,770 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "reloginTitle": {
+            "image": "Scene/Title.png",
+            "click": [
+                582,
+                585,
+                116,
+                22
+            ]
+        },
+        "shopExit": {
+            "image": "Scene/SecretShop.png",
+            "click": [
+                23,
+                15,
+                29,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "home": {
+            "image": "Scene/Home.png"
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "open": {
+            "image": "Scene/HomeNavigation.png",
+            "click": [
+                1193,
+                445,
+                33,
+                18
+            ]
+        },
+        "featured": {
+            "image": "DailyFreeSummon/Featured.png",
+            "click": [
+                50,
+                435,
+                116,
+                35
+            ]
+        },
+        "free": {
+            "image": "DailyFreeSummon/Free.png",
+            "click": [
+                888,
+                648,
+                89,
+                30
+            ],
+            "actions": [
+                "__SummonDraw"
+            ]
+        },
+        "wait": {
+            "image": "DailyFreeSummon/Free.png",
+            "hold": 2
+        },
+        "hero": {
+            "image": "DailyFreeSummon/Hero.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogHero",
+                "__SummonReturn"
+            ]
+        },
+        "paidAfterShop": {
+            "image": "DailyFreeSummon/Paid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__SummonPaid",
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "paid": {
+            "image": "DailyFreeSummon/Paid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__SummonPaid"
+            ]
+        },
+        "guest": {
+            "image": "DailyFreeSummon/GuestFeatured.png",
+            "click": [
+                50,
+                614,
+                116,
+                35
+            ]
+        },
+        "guestFree": {
+            "image": "DailyFreeSummon/GuestFree.png",
+            "click": [
+                888,
+                648,
+                89,
+                30
+            ],
+            "actions": [
+                "__SummonDraw"
+            ]
+        },
+        "artifact": {
+            "image": "DailyFreeSummon/Artifact.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogArtifact",
+                "__SummonReturn"
+            ]
+        },
+        "artifactMemo": {
+            "image": "DailyFreeSummon/ArtifactMemo.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogArtifact",
+                "__SummonReturn"
+            ]
+        },
+        "guestPaid": {
+            "image": "DailyFreeSummon/GuestPaid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ]
+        },
+        "empty": {
+            "image": "DailyFreeSummon/EmptyWish.png"
+        },
+        "wish": {
+            "image": "DailyFreeSummon/Wishlist.png"
+        },
+        "after": {
+            "image": "DailyFreeSummon/Paid.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ]
+        },
+        "voice": {
+            "image": "DailyFreeSummon/HeroVoice.png",
+            "click": [
+                374,
+                503,
+                532,
+                57
+            ],
+            "actions": [
+                "__SummonLogHero",
+                "__SummonDismissVoice"
+            ]
+        },
+        "dismissed": {
+            "image": "DailyFreeSummon/Hero.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonReturn"
+            ]
+        },
+        "animation": {
+            "image": "DailyFreeSummon/Animation.png",
+            "stopAfter": 3
+        },
+        "longAnimation": {
+            "image": "DailyFreeSummon/Animation.png",
+            "hold": 16
+        },
+        "lateHero": {
+            "image": "DailyFreeSummon/Hero.png",
+            "minDelay": 6.5,
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogHero",
+                "__SummonReturn"
+            ]
+        },
+        "delayedResult": {
+            "image": "Scene/View.png",
+            "afterNode": "SceneRecoverReceipt"
+        },
+        "network": {
+            "image": "Scene/Diamond.png",
+            "hold": 3
+        },
+        "black": {
+            "image": "Scene/Black.png",
+            "hold": 3
+        },
+        "retryFree": {
+            "retry": "free"
+        },
+        "retryVoice": {
+            "retry": "voice"
+        },
+        "retryDismissed": {
+            "retry": "dismissed"
+        },
+        "cn-open": {
+            "image": "Scene/home.png",
+            "click": [
+                1193,
+                445,
+                33,
+                18
+            ],
+            "actions": [
+                "__ScenePrivateOpenSummon"
+            ]
+        },
+        "cn-tab": {
+            "image": "DailyFreeSummon/Featured.png",
+            "click": [
+                50,
+                525,
+                116,
+                35
+            ],
+            "actions": [
+                "__SummonChoose"
+            ]
+        },
+        "cn-free": {
+            "image": "DailyFreeSummon/Free.png",
+            "click": [
+                888,
+                648,
+                89,
+                30
+            ],
+            "actions": [
+                "__SummonDraw"
+            ]
+        },
+        "cn-animation": {
+            "image": "DailyFreeSummon/Animation.png",
+            "hold": 2
+        },
+        "cn-artifact": {
+            "image": "DailyFreeSummon/Artifact.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogArtifact",
+                "__SummonReturn"
+            ]
+        },
+        "cn-remaining": {
+            "image": "DailyFreeSummon/Remaining.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "cn-home": {
+            "image": "Scene/HomeBackground-tavern.png"
+        },
+        "openPartial": {
+            "image": "Scene/HomePartial.png",
+            "click": [
+                1193,
+                445,
+                33,
+                18
+            ],
+            "actions": [
+                "__ScenePrivateOpenSummon"
+            ]
+        },
+        "scroll": {
+            "image": "DailyFreeSummon/TabBelowFold.png",
+            "swipe": [
+                [
+                    120,
+                    510,
+                    1,
+                    1
+                ],
+                [
+                    120,
+                    260,
+                    1,
+                    1
+                ]
+            ],
+            "actions": [
+                "__SummonScroll"
+            ]
+        },
+        "scrolled": {
+            "image": "DailyFreeSummon/TabAfterSwipe.png",
+            "click": [
+                50,
+                439,
+                116,
+                35
+            ],
+            "actions": [
+                "__SummonChoose"
+            ]
+        },
+        "scrollAgain": {
+            "image": "DailyFreeSummon/TabBelowFold.png",
+            "swipe": [
+                [
+                    120,
+                    510,
+                    1,
+                    1
+                ],
+                [
+                    120,
+                    260,
+                    1,
+                    1
+                ]
+            ]
+        },
+        "scrollEnd": {
+            "image": "DailyFreeSummon/TabBelowFold.png"
+        }
+    },
+    "cases": [
+        {
+            "name": "summon-relogin",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "featured",
+                "network",
+                "reloginTitle",
+                "open",
+                "featured",
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonDateRelogin",
+                "__ScenePrivateLoginContinue"
+            ]
+        },
+        {
+            "name": "summon-pending-relogin",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "wait",
+                "black",
+                "reloginTitle",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonUnconfirmedDateRelogin",
+                "__SummonWait"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "summon-from-shop",
+            "entry": "DailyFreeSummon",
+            "homeVisits": 2,
+            "steps": [
+                "shopExit",
+                "open",
+                "featured",
+                "paidAfterShop",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateSummonViaHome"
+            ]
+        },
+        {
+            "name": "summon-return-partial",
+            "entry": "DailyFreeSummon",
+            "homeVisits": 2,
+            "steps": [
+                "shopExit",
+                "openPartial",
+                "featured",
+                "paidAfterShop",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateSummonViaHome"
+            ]
+        },
+        {
+            "name": "summon-already-drawn",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "featured",
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-hero-recovered",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "featured",
+                "free",
+                "network",
+                "hero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonWait",
+                "SceneWaitNetworkExit",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-hero",
+            "maxCaptures": 22,
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "featured",
+                "free",
+                "wait",
+                "hero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-artifact",
+            "maxCaptures": 17,
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "guest",
+                "guestFree",
+                "artifact",
+                "guestPaid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-cn-artifact-memo",
+            "resource": "CN",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "cn-open",
+                "cn-tab",
+                "cn-free",
+                "cn-animation",
+                "artifactMemo",
+                "cn-remaining",
+                "cn-home"
+            ],
+            "expectedNodes": [
+                "__SummonDraw",
+                "__SummonLogArtifact",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-paid",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-empty",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "empty"
+            ],
+            "expectedNodes": [
+                "__SummonSetup"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "summon-wish",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "wish"
+            ],
+            "expectedNodes": [
+                "__SummonWishPrompt"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode"
+        },
+        {
+            "name": "summon-login",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "summon-voice",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "voice",
+                "dismissed",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-stop",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "animation"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "summon-late-hero",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "longAnimation",
+                "lateHero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-delayed-artifact",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "guestFree",
+                "delayedResult",
+                "artifact",
+                "guestPaid",
+                "home"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonDraw",
+                "SceneObserveUnknown",
+                "__SummonLogArtifact",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-network-artifact",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "guestFree",
+                "network",
+                "artifact",
+                "guestPaid",
+                "home"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait",
+                "SceneWaitNetworkExit",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-pending-login",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "wait",
+                "black",
+                "login"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait"
+            ],
+            "result": "failure",
+            "failureNode": "SceneLoginRequired",
+            "messages": [
+                "请手动登录后重试"
+            ]
+        },
+        {
+            "name": "summon-late-stop",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "longAnimation",
+                "animation"
+            ],
+            "expectedNodes": [
+                "DailyFreeSummon",
+                "__SummonEnter",
+                "__SummonWait"
+            ],
+            "result": "stop"
+        },
+        {
+            "name": "summon-retry-actions",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "free",
+                "retryFree",
+                "voice",
+                "retryVoice",
+                "dismissed",
+                "retryDismissed",
+                "after",
+                "home"
+            ]
+        },
+        {
+            "name": "summon-cn-artifact",
+            "resource": "CN",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "cn-open",
+                "cn-tab",
+                "cn-free",
+                "cn-animation",
+                "cn-artifact",
+                "cn-remaining",
+                "cn-home"
+            ],
+            "expectedNodes": [
+                "__SummonDraw",
+                "__SummonLogArtifact",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-scroll",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "scroll",
+                "scrolled",
+                "free",
+                "wait",
+                "hero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonScroll",
+                "__SummonChoose",
+                "__SummonWait",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-scroll-network",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "scroll",
+                "network",
+                "scrolled",
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonScroll",
+                "__SummonChoose",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-scroll-limit",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "scroll",
+                "scrollAgain",
+                "scrollAgain",
+                "scrollEnd"
+            ],
+            "failureNode": "__SummonScroll",
+            "result": "failure"
+        }
+    ],
+    "sources": {
+        "2027-01-01 MuMu ADB Asia": {
+            "resource": "Default",
+            "resolution": "1280×720",
+            "TabBelowFold.png": "亚服 1 的 08:27:20.446 召唤超时帧。左栏底部只露出免费标记。",
+            "TabAfterSwipe.png": "录屏《第七史诗(113).mp4》5.25 秒，原始 1280×720，未缩放。上滑后圣约标签可见，后续抽取和回厅复用已有真帧。"
+        }
+    }
+}

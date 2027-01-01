@@ -1,0 +1,42 @@
+{
+    "cases": [
+        {
+            "hits": [
+                "InEpisodeChapter",
+                "EpisodePrepareMenu",
+                "InEpisode",
+                "EpisodeFightStage",
+                "EpisodeAvailable",
+                "__EpisodePrepareSource",
+                {
+                    "node": "EpisodePrepareButton",
+                    "box": [
+                        1068,
+                        646,
+                        106,
+                        32
+                    ]
+                }
+            ],
+            "image": "CNEpisodeFight.png"
+        },
+        {
+            "hits": [
+                "EpisodeStartLabel"
+            ],
+            "image": "CNStart18.png"
+        },
+        {
+            "hits": [
+                "EpisodeStartLabel"
+            ],
+            "image": "CNStart19.png"
+        }
+    ],
+    "configs": {
+        "resource": "CN",
+        "name": "国服关卡准备战斗",
+        "controller": "ADB",
+        "imageRoot": "Scene"
+    }
+}

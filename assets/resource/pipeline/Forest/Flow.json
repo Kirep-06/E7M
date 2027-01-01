@@ -1,0 +1,632 @@
+{
+    "__ForestStart": {
+        "desc": "遗留的成长回执会遮暗森林返回箭头。先复用业务关闭节点，无回执时再导航。",
+        "pre_delay": 0,
+        "anchor": {
+            "ForestCareEntry": "__ForestCare"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestDateResumeRelogin",
+            "__ForestDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestClosePenguin",
+            "__ForestCloseFlower",
+            "__ForestCloseMola",
+            "__ForestNavigate"
+        ]
+    },
+    "__ForestNavigate": {
+        "recognition": "DirectHit",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterForest"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestScan": {
+        "desc": "优先处理回执。领取或照料后只核原操作结果，未决不转到其他栏。",
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ForestScan",
+            "SceneRecoveryReenter": "__ForestNavigate"
+        },
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestDateResumeRelogin",
+            "__ForestDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestClosePenguin",
+            "__ForestCloseFlower",
+            "__ForestCloseMola",
+            "__ForestClaimPenguin",
+            "__ForestClaimFlower",
+            "__ForestClaimMola",
+            "[Anchor]ForestCareEntry",
+            "__ForestFinish"
+        ],
+        "on_error": [
+            "SceneResumeBusiness"
+        ]
+    },
+    "__ForestClosePenguin": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__ForestClosePenguinSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ForestClosePenguin",
+            "retry_node": "__ForestClosePenguin",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestClaimPenguin": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__ForestClaimPenguinSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForestClaimPenguin",
+            "retry_node": "__ForestClaimPenguin",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitPenguin"
+        ],
+        "on_error": [
+            "__ForestRecheckPenguin"
+        ]
+    },
+    "__ForestCloseFlower": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__ForestCloseFlowerSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ForestCloseFlower",
+            "retry_node": "__ForestCloseFlower",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestClaimFlower": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__ForestClaimFlowerSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForestClaimFlower",
+            "retry_node": "__ForestClaimFlower",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitFlower"
+        ],
+        "on_error": [
+            "__ForestRecheckFlower"
+        ]
+    },
+    "__ForestCloseMola": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__ForestCloseMolaSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ForestCloseMola",
+            "retry_node": "__ForestCloseMola",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestClaimMola": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__ForestClaimMolaSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForestClaimMola",
+            "retry_node": "__ForestClaimMola",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitMola"
+        ],
+        "on_error": [
+            "__ForestRecheckMola"
+        ]
+    },
+    "__ForestCare": {
+        "desc": "首次识别到照料只进入分流。未发送就转去领奖时，保留回来重识的机会。",
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__ForestCareSource"],
+        "pre_delay": 0,
+        "anchor": {
+            "ForestCareEntry": "__ForestCareResume"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestCareDispatch"
+        ]
+    },
+    "__ForestCareResume": {
+        "recognition": "And",
+        "all_of": ["__ForestCareSource"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestCareDispatch"
+        ]
+    },
+    "__ForestCareDispatch": {
+        "desc": "复拍后先处理回执和领取。实际照料时同时锁回已用尽的首次入口，不能改按其他次数。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestUnconfirmedDateRelogin",
+            "__ForestUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestClosePenguin",
+            "__ForestCloseFlower",
+            "__ForestCloseMola",
+            "__ForestClaimPenguin",
+            "__ForestClaimFlower",
+            "__ForestClaimMola",
+            "__ForestCareFrom0",
+            "__ForestCareFrom1",
+            "__ForestCareFrom2",
+            "__ForestFinish"
+        ]
+    },
+    "__ForestCareFrom0": {
+        "recognition": "And",
+        "all_of": ["__ForestCareFrom0Source"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForestCareFrom0",
+            "retry_node": "__ForestCareFrom0",
+            "input_after": []
+        },
+        "anchor": {
+            "ForestCareResult": "__ForestCareTo1",
+            "ForestCareEntry": "__ForestCare"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitCare"
+        ],
+        "on_error": [
+            "__ForestRecheckCare"
+        ]
+    },
+    "__ForestCareTo1": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1112,
+                    534,
+                    133,
+                    45
+                ],
+                "expected": [
+                    "^照料[（(]\\s*1\\s*/\\s*3[)）]$"
+                ]
+            },
+            "__ForestCareGray"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestCareFrom1": {
+        "recognition": "And",
+        "all_of": ["__ForestCareFrom1Source"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForestCareFrom1",
+            "retry_node": "__ForestCareFrom1",
+            "input_after": []
+        },
+        "anchor": {
+            "ForestCareResult": "__ForestCareTo2",
+            "ForestCareEntry": "__ForestCare"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitCare"
+        ],
+        "on_error": [
+            "__ForestRecheckCare"
+        ]
+    },
+    "__ForestCareTo2": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1112,
+                    534,
+                    133,
+                    45
+                ],
+                "expected": [
+                    "^照料[（(]\\s*2\\s*/\\s*3[)）]$"
+                ]
+            },
+            "__ForestCareGray"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestCareFrom2": {
+        "recognition": "And",
+        "all_of": ["__ForestCareFrom2Source"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "__ForestCareFrom2",
+            "retry_node": "__ForestCareFrom2",
+            "input_after": []
+        },
+        "anchor": {
+            "ForestCareResult": "__ForestCareTo3",
+            "ForestCareEntry": "__ForestCare"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitCare"
+        ],
+        "on_error": [
+            "__ForestRecheckCare"
+        ]
+    },
+    "__ForestCareTo3": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "OCR",
+                "roi": [
+                    1112,
+                    534,
+                    133,
+                    45
+                ],
+                "expected": [
+                    "^照料[（(]\\s*3\\s*/\\s*3[)）]$"
+                ]
+            },
+            "__ForestCareGray"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestFinish": {
+        "recognition": "And",
+        "all_of": [
+            "InForest",
+            {"recognition": "Custom", "custom_recognition": "ForestFinished"}
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ForestDateResume": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome",
+                "SceneEnterForest"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestRecheckPenguin": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitPenguin"
+        ]
+    },
+    "__ForestAwaitPenguin": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitPenguin"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestUnconfirmedDateRelogin",
+            "__ForestUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestClosePenguin"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
+        ]
+    },
+    "__ForestRecheckFlower": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitFlower"
+        ]
+    },
+    "__ForestAwaitFlower": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitFlower"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestUnconfirmedDateRelogin",
+            "__ForestUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestCloseFlower"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
+        ]
+    },
+    "__ForestRecheckMola": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitMola"
+        ]
+    },
+    "__ForestAwaitMola": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitMola"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestUnconfirmedDateRelogin",
+            "__ForestUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestCloseMola",
+            "__ForestMolaResting"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
+        ]
+    },
+    "__ForestRecheckCare": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestAwaitCare"
+        ]
+    },
+    "__ForestAwaitCare": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneReceiptWait": "__ForestAwaitCare"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__ForestUnconfirmedDateRelogin",
+            "__ForestUnconfirmedDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ForestCareDisabled",
+            "[Anchor]ForestCareResult"
+        ],
+        "on_error": [
+            "SceneWaitForReceipt"
+        ]
+    },
+    "__ForestUnconfirmedDate": {
+        "recognition": "And",
+        "all_of": ["InDateChange"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneWaitDateHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
+    },
+    "__ForestCareDisabled": {
+        "desc": "只在本次照料后核对原按钮区域已恢复背景且出现禁用占位。仅恢复扫描，不推断照料次数。",
+        "recognition": "And",
+        "all_of": [
+            "InForest",
+            {"recognition": "ColorMatch", "roi": [
+                    1073,
+                    558,
+                    17,
+                    11
+                ], "method": 6, "lower": [105], "upper": [135], "count": 30},
+            {"recognition": "ColorMatch", "roi": [
+                    1108,
+                    544,
+                    100,
+                    29
+                ], "method": 4, "lower": [
+                    20,
+                    35,
+                    65
+                ], "upper": [
+                    75,
+                    100,
+                    135
+                ], "count": 2700}
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestMolaResting": {
+        "desc": "仅在魔罗戈拉可领并已点击后核对本栏休息期。未见成长回执时不推断到账。",
+        "recognition": "And",
+        "all_of": [
+            "InForest",
+            "__ForestMolaRestText"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestScan"
+        ]
+    },
+    "__ForestDateResumeRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ForestNavigate"
+        ]
+    },
+    "__ForestUnconfirmedDateRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "FailedNode"
+        ]
+    }
+}

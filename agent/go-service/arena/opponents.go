@@ -1,103 +1,237 @@
+// Refresh timing and receipts adapted from epic7-automation@59b4f0c35e58b1d09492da4a22d38f1fe5bceeba,
+// games/epic7/arena.py and core/supervisor.py (MIT).
 package arena
 
 import (
-	"encoding/json"
 	"image"
-	"math/bits"
+	"image/draw"
+	"sync"
+	"time"
 
 	maa "github.com/MaaXYZ/maa-framework-go/v4"
 	"github.com/rs/zerolog/log"
 )
 
-type opponents struct{ compare bool }
+const refreshConflict = "__ArenaChoiceVisible"
+const batchWindow = 30 * time.Second
 
-var _ maa.CustomRecognitionRunner = &opponents{}
+type opponents struct{ tasks sync.Map }
 
-// 只比较玩家名的亮字轮廓。积分会变，英雄数量也不固定。
-// 沿用 SecretShop 的任务内 attach 和 Dice 相似度，避免共享账号或任务状态。
-type names [3][]byte
-
-func readNames(img image.Image) (names, bool) {
-	var rows names
-	if img == nil || !image.Rect(394, 198, 553, 488).In(img.Bounds()) {
-		return rows, false
-	}
-	for i := range rows {
-		top := 198 + 128*i
-		mask := make([]byte, (159*34+7)/8)
-		n, count := 0, 0
-		for y := top; y < top+34; y++ {
-			for x := 394; x < 553; x++ {
-				_, g, _, _ := img.At(x, y).RGBA()
-				if g>>8 > 159 {
-					mask[n/8] |= 1 << (n % 8)
-					count++
-				}
-				n++
-			}
-		}
-		if count < 18 {
-			return rows, false
-		}
-		rows[i] = mask
-	}
-	return rows, true
+type refresh struct {
+	source                      []byte
+	previous                    *image.RGBA
+	still, paid, limit, batches int
+	phase                       string
+	awaitingChange              bool
+	batchEnd, end, progress     time.Time
 }
 
-func changedRows(before, after names) (int, bool) {
-	different := 0
-	for i, a := range before {
-		b := after[i]
-		if len(a) == 0 || len(a) != len(b) {
-			return 0, false
-		}
-		total, both := 0, 0
-		for j, v := range a {
-			total += bits.OnesCount8(v) + bits.OnesCount8(b[j])
-			both += bits.OnesCount8(v & b[j])
-		}
-		if 200*both < 65*total {
-			different++
-		}
+// 同一任务的 Pipeline 串行观察，重登保留这批头像和期限。
+func (o *opponents) OnTaskerTask(_ *maa.Tasker, status maa.EventStatus, d maa.TaskerTaskDetail) {
+	if status == maa.EventStatusSucceeded || status == maa.EventStatusFailed || status == maa.EventStatusCancelled {
+		o.tasks.Delete(d.TaskID)
 	}
-	return different, true
 }
 
-func (o *opponents) Run(ctx *maa.Context, arg *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
-	if arg == nil {
+func (o *opponents) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRecognitionResult, bool) {
+	if ctx == nil || a == nil || a.Img == nil {
 		return nil, false
 	}
-	rows, ok := readNames(arg.Img)
+	if a.CustomRecognitionName == "ArenaOpponentAim" {
+		return o.pick(ctx, a)
+	}
+	task := ctx.GetTasker()
+	if task == nil || task.Stopping() {
+		return nil, false
+	}
+	if a.CustomRecognitionName == "ArenaNewOpponents" || a.CustomRecognitionName == "ArenaRefreshInTime" {
+		v, ok := o.tasks.Load(a.TaskID)
+		if !ok {
+			return nil, false
+		}
+		s := v.(*refresh)
+		// Pipeline 在观察与验收之间重新取帧，换组也必须来自已经落定的画面。
+		now := time.Now()
+		if s.expired(now) {
+			return nil, false
+		}
+		// 网络等待可能跨过本批期限。确认报价后再核原期限，不重开批次。
+		if a.CustomRecognitionName == "ArenaRefreshInTime" {
+			return &maa.CustomRecognitionResult{Box: a.Roi}, true
+		}
+		title, err := ctx.RunRecognition("__ArenaRefreshTitle", a.Img)
+		if err != nil || title == nil || title.Hit || !s.stable(a.Img, now) || !changedPortraits(s.source, portraits(a.Img)) {
+			return nil, false
+		}
+		return &maa.CustomRecognitionResult{Box: a.Roi}, true
+	}
+	d, err := ctx.RunRecognition("__ArenaRefreshSource", a.Img)
+	if err != nil || d == nil || !d.Hit {
+		return nil, false
+	}
+	choice, err := ctx.RunRecognition(refreshConflict, a.Img)
+	if err != nil || choice == nil || choice.Hit {
+		return nil, false
+	}
+	node, err := ctx.GetNode("__ArenaRefreshGold")
+	if err != nil || node == nil {
+		return nil, false
+	}
+	limit, ok := node.Attach["limit"].(float64)
 	if !ok {
 		return nil, false
 	}
-	const node = "__ArenaPvpList"
-	if o.compare {
-		data, err := ctx.GetNodeJSON(node)
-		if err != nil {
-			log.Error().Err(err).Msg("读取竞技场对手列表失败")
-			return nil, false
-		}
-		var saved struct{ Attach struct{ Rows names } }
-		if err = json.Unmarshal([]byte(data), &saved); err != nil {
-			log.Error().Err(err).Msg("解析竞技场对手列表失败")
-			return nil, false
-		}
-		// 允许一位重复出现，单行闪光或变化不足以判定换组。
-		const required = 2
-		count, valid := changedRows(saved.Attach.Rows, rows)
-		event := log.Debug().Int64("task_id", arg.TaskID).Str("component", arg.CustomRecognitionName)
-		if !valid {
-			event.Msg("对手列表样本不可比较")
-			return nil, false
-		}
-		event.Int("changed_rows", count).Int("required", required).Bool("matched", count >= required).Msg("竞技场换组判断")
-		if count < required {
-			return nil, false
-		}
-	} else if err := ctx.OverridePipeline(map[string]any{node: map[string]any{"attach": map[string]any{"rows": rows}}}); err != nil {
-		log.Error().Err(err).Msg("保存竞技场对手列表失败")
+	v, _ := o.tasks.LoadOrStore(a.TaskID, &refresh{limit: int(limit)})
+	s := v.(*refresh)
+	s.source = portraits(a.Img)
+	if s.source == nil {
 		return nil, false
 	}
-	return &maa.CustomRecognitionResult{Box: arg.Roi}, true
+	s.batchEnd = time.Now().Add(batchWindow)
+	s.batches++
+	s.phase = ""
+	s.still = 0
+	return &maa.CustomRecognitionResult{Box: d.Box}, true
+}
+
+func (s *refresh) stable(img image.Image, now time.Time) bool {
+	b := img.Bounds()
+	rect := image.Rect(b.Dx()*6/100, b.Dy()*16/100, b.Dx()*94/100, b.Dy()*78/100)
+	previous := s.previous
+	if previous == nil || previous.Rect != rect {
+		s.previous = image.NewRGBA(rect)
+		draw.Draw(s.previous, rect, img, rect.Min, draw.Src)
+		s.still = 0
+		s.progress = now
+		return false
+	}
+	// 只持有上一帧的私有副本。按行比较，兼容原图的 stride，不保留回调截图。
+	current, ok := img.(*image.RGBA)
+	if !ok || !rect.In(b) {
+		current = image.NewRGBA(rect)
+		draw.Draw(current, rect, img, rect.Min, draw.Src)
+	}
+	sum := 0
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		start := current.PixOffset(rect.Min.X, y)
+		row := current.Pix[start : start+previous.Stride]
+		offset := previous.PixOffset(rect.Min.X, y)
+		last := previous.Pix[offset : offset+previous.Stride]
+		for x := 0; x < len(row); x += 4 {
+			for i := x; i < x+3; i++ {
+				d := int(row[i]) - int(last[i])
+				sum += max(d, -d)
+			}
+		}
+		copy(last, row)
+	}
+	if sum >= 2*3*rect.Dx()*rect.Dy() {
+		s.awaitingChange = false
+		s.still = 0
+		s.progress = now
+		return false
+	}
+	s.still++
+	return s.still >= 2
+}
+
+func (s *refresh) expired(now time.Time) bool {
+	return !now.Before(s.batchEnd) || !now.Before(s.end) || now.Sub(s.progress) >= 40*time.Second
+}
+
+func (o *opponents) watch(ctx *maa.Context, a *maa.CustomActionArg) bool {
+	v, ok := o.tasks.Load(a.TaskID)
+	if !ok {
+		return false
+	}
+	s := v.(*refresh)
+	phase, err := ctx.GetAnchor("ArenaRefreshPhase")
+	if err != nil {
+		return false
+	}
+	if phase != s.phase {
+		s.phase = phase
+		s.awaitingChange = phase != "__ArenaRefresh" || s.batches > 1
+		s.still = 0
+	}
+	now := time.Now()
+	if s.end.IsZero() {
+		batches := 1 + s.limit
+		if s.limit == 0 {
+			batches = 2
+		}
+		s.end = now.Add(5*time.Second + time.Duration(batches)*batchWindow)
+		s.progress = now
+	}
+	if s.expired(now) {
+		log.Warn().Int("paid", s.paid).Str("phase", phase).Msg("竞技场刷新未在期限内确认换组")
+		return false
+	}
+	img, err := ctx.GetTasker().GetController().CacheImage()
+	if err != nil || img == nil {
+		return false
+	}
+	next := "__ArenaRefreshWatch"
+	hit := func(name string) bool { d, e := ctx.RunRecognition(name, img); return e == nil && d != nil && d.Hit }
+	if s.stable(img, now) {
+		if phase == "__ArenaRefresh" {
+			switch {
+			case hit("__ArenaRefreshFreeSource"):
+				next = "__ArenaRefreshFree"
+			case hit("__ArenaRefreshGoldSource"):
+				next = "__ArenaRefreshGold"
+				if s.paid >= s.limit {
+					next = "__ArenaCancelRefresh"
+				}
+			}
+		} else if !s.awaitingChange {
+			// 原报价确认发出后只收结果。即使原框未退或换了报价，也不再授权点击。
+			next = "__ArenaChanged"
+		}
+	}
+	return ctx.SetAnchor("ArenaRefreshNext", next) == nil
+}
+
+func (s *refresh) finish(hasOpponent bool) string {
+	if s.phase == "__ArenaRefreshGold" {
+		s.paid++
+	}
+	s.phase = ""
+	if hasOpponent {
+		s.batches = 0
+		s.end = time.Time{}
+		s.previous = nil
+	} else if s.limit > 0 && (s.paid >= s.limit || s.batches >= 1+s.limit) {
+		return "__ArenaLeaveList"
+	}
+	return "__ArenaPvpList"
+}
+
+func (o *opponents) receipt(ctx *maa.Context, a *maa.CustomActionArg) bool {
+	v, ok := o.tasks.Load(a.TaskID)
+	if !ok {
+		return false
+	}
+	s := v.(*refresh)
+	img, err := ctx.GetTasker().GetController().CacheImage()
+	if err != nil || img == nil {
+		return false
+	}
+	available := false
+	for _, name := range []string{"__ArenaAvailable1", "__ArenaAvailable2", "__ArenaAvailable3"} {
+		d, err := ctx.RunRecognition(name, img)
+		if err != nil || d == nil {
+			return false
+		}
+		if d.Hit {
+			available = true
+			break
+		}
+	}
+	next := s.finish(available)
+	log.Info().Int("paid", s.paid).Int("limit", s.limit).Msg("竞技场刷新已确认换组")
+	if next == "__ArenaLeaveList" && ctx.SetAnchor("ArenaExit", "__ArenaFinish") != nil {
+		return false
+	}
+	return ctx.SetAnchor("ArenaAfterRefresh", next) == nil
 }

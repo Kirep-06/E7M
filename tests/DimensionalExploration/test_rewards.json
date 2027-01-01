@@ -1,0 +1,133 @@
+{
+    "configs": {
+        "name": "DimensionalExploration rewards",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "DimensionalExploration"
+    },
+    "cases": [
+        {
+            "image": "RestUpgrade.png",
+            "hits": [
+                "__ExploreRest",
+                {
+                    "node": "__ExploreUpgrade",
+                    "box": [
+                        905,
+                        148,
+                        330,
+                        94
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "RestCompleted.png",
+            "hits": [
+                {"node": "__ExploreRest", "box": [
+                        938,
+                        628,
+                        300,
+                        64
+                    ]}
+            ]
+        },
+        {
+            "image": "EventRankStable.png",
+            "hits": [
+                "__ExploreEventRankFrame",
+                "__ExploreRankCard",
+                "__ExploreEventContinue",
+                "__ExploreEventRankMark"
+            ]
+        },
+        {
+            "image": "EventRankSettling.png",
+            "hits": [
+                "__ExploreEventRankFrame",
+                "__ExploreRankCard",
+                "__ExploreEventContinue",
+                "__ExploreEventRankMark"
+            ]
+        },
+        {
+            "image": "RankOpening.png",
+            "hits": [
+                "__ExploreCloseCard"
+            ]
+        },
+        {
+            "image": "RankReady.png",
+            "hits": [
+                "__ExploreCloseCard",
+                "__ExploreRankResult",
+                "__ExploreCloseRank"
+            ]
+        },
+        {
+            "image": "AllTicket.png",
+            "hits": [
+                "__ExploreEventRankFrame",
+                "__ExploreTicketClassAll",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton",
+                "__ExploreEventContinue",
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "ThiefTicket.png",
+            "hits": [
+                "__ExploreEventRankFrame",
+                "__ExploreTicketClassThief",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton",
+                "__ExploreEventContinue",
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "Explore00628.png",
+            "hits": [
+                "__ExploreTicketClassMage",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton",
+                "__ExploreEventContinue",
+                "__ExploreSkipTicket"
+            ]
+        },
+        {
+            "image": "Explore03066.png",
+            "hits": [
+                "__ExploreEventRankFrame",
+                "__ExploreTicketClassKnight",
+                "__ExploreTicketIcon",
+                "__ExploreTicketButton"
+            ]
+        },
+        {
+            "image": "ThiefDiscard.png",
+            "hits": [
+                "__ExploreDiscardPrompt"
+            ]
+        },
+        {
+            "image": "Explore03072.png",
+            "hits": [
+                "__ExploreDiscardPrompt"
+            ]
+        },
+        {
+            "image": "Explore00080.png",
+            "hits": []
+        },
+        {
+            "image": "Explore00863.png",
+            "hits": []
+        },
+        {
+            "image": "Explore04800.png",
+            "hits": []
+        }
+    ]
+}

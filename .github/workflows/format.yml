@@ -2,6 +2,8 @@ name: format
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 on:
   push:
@@ -18,41 +20,60 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
+
+      - name: Verify PR format checks
+        id: previous
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_attempt == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/ci_evidence.py
 
       - name: Setup pnpm
+        if: steps.previous.outputs.verified != 'true'
         uses: pnpm/action-setup@v4
 
       - name: Setup Node.js
+        if: steps.previous.outputs.verified != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: "pnpm"
 
       - name: Setup Go
+        if: steps.previous.outputs.verified != 'true'
         uses: actions/setup-go@v6
         with:
           go-version-file: agent/go-service/go.mod
           cache-dependency-path: agent/go-service/go.sum
 
       - name: Install dependencies
+        if: steps.previous.outputs.verified != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Check JSON and YAML
+        if: steps.previous.outputs.verified != 'true'
         run: pnpm format:check
 
       - name: Check Markdown
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.previous.outputs.verified != 'true' }}
         run: pnpm format:md:check
 
       - name: Check Go
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.previous.outputs.verified != 'true' }}
         working-directory: agent/go-service
         run: |
           go fmt ./...
           git diff --exit-code -- .
 
       - name: Check C++ source
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.previous.outputs.verified != 'true' }}
         run: |
           git ls-files -z -- \
             'agent/cpp-algo/source/*.cpp' \
@@ -60,3 +81,7 @@ jobs:
             'agent/cpp-algo/source/**/*.cpp' \
             'agent/cpp-algo/source/**/*.h' |
             xargs -0 -r pipx run --spec clang-format==21.1.8 clang-format --dry-run --Werror
+
+      - name: Verified merge ${{ github.sha }}
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        run: echo "Verified PR merge tree"

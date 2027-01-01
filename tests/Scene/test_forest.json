@@ -1,0 +1,119 @@
+{
+    "configs": {
+        "name": "圣域与精灵之森",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "HomeNavigation.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        143,
+                        36,
+                        40
+                    ]
+                },
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeTavern.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        143,
+                        36,
+                        40
+                    ]
+                },
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeLight.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        143,
+                        36,
+                        40
+                    ]
+                },
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomePartial.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        159,
+                        36,
+                        40
+                    ]
+                },
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeHeroLocked.png",
+            "hits": [
+                "InHome"
+            ]
+        },
+        {
+            "image": "HomeLowRank.png",
+            "hits": [
+                "InHome"
+            ]
+        },
+        {
+            "image": "Sanctuary.png",
+            "hits": [
+                "InSanctuary",
+                "__ScenePrivateOpenForestSource"
+            ]
+        },
+        {
+            "image": "Forest.png",
+            "hits": [
+                "InForest",
+                "__ForestPenguinReady",
+                "__ForestPending",
+                "__ForestCareReady",
+                "__ForestClaimPenguinSource",
+                "__ForestCareSource",
+                "__ScenePrivateForestTitle"
+            ]
+        },
+        {
+            "image": "Growth.png",
+            "hits": [
+                "__ScenePrivateGrowthExitSource"
+            ]
+        },
+        {
+            "image": "Black.png",
+            "hits": []
+        },
+        {
+            "image": "Retry.png",
+            "hits": []
+        },
+        {
+            "image": "MailboxReceipt.png",
+            "hits": []
+        }
+    ]
+}

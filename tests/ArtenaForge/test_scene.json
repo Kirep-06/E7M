@@ -9,8 +9,120 @@
         {
             "image": "Lobby.png",
             "hits": [
-                "__ScenePrivateOpenForge",
+                {
+                    "node": "__ScenePrivateForgeAnvil",
+                    "box": [
+                        701,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        701,
+                        620,
+                        41,
+                        41
+                    ]
+                },
                 "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "LobbyBefore.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateForgeAnvil",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "LobbyFull.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateForgeAnvil",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "LobbyBeforeMenu.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateForgeAnvil",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "LobbyFullMenu.png",
+            "hits": [
+                {
+                    "node": "__ScenePrivateForgeAnvil",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "SkillsAfterNetwork.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown",
+                "InForge",
+                "ForgeReady",
+                {
+                    "node": "__ForgeOpenSkillsSource",
+                    "box": [
+                        46,
+                        439,
+                        40,
+                        40
+                    ]
+                }
             ]
         },
         {
@@ -18,7 +130,8 @@
             "hits": [
                 "InForge",
                 "ForgeReady",
-                "__ForgeOpenFull",
+                "__ForgeOpenFullSource",
+                "__ForgeOpenSkillsSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -27,7 +140,8 @@
             "hits": [
                 "ForgeBox",
                 "ForgeBoxCloseable",
-                "__ForgeSell",
+                "__ForgeSellSource",
+                "ForgeBoxDue",
                 "__ScenePrivateHomeStartKnown",
                 {
                     "node": "SceneTouchToClose",
@@ -43,8 +157,10 @@
         {
             "image": "Notice.png",
             "hits": [
+                "InForgeCommonPopup",
+                "InForgeLevel",
                 {
-                    "node": "ForgeCloseLevel",
+                    "node": "ForgeCloseLevelSource",
                     "box": [
                         583,
                         682,
@@ -86,7 +202,7 @@
                 "ForgeChallengePanel",
                 "ForgeGateCloseable",
                 {
-                    "node": "__ForgeLeaveGate",
+                    "node": "__ForgeLeaveGateSource",
                     "box": [
                         585,
                         682,
@@ -104,6 +220,26 @@
                         21
                     ]
                 }
+            ]
+        },
+        {
+            "image": "Level123.png",
+            "hits": [
+                "InForgeCommonPopup",
+                "InForgeLevel",
+                "ForgeCloseLevelSource",
+                "__ScenePrivateHomeStartKnown",
+                "SceneTouchToClose"
+            ]
+        },
+        {
+            "image": "Level32Reward.png",
+            "hits": [
+                "InForgeCommonPopup",
+                "InForgeLevel",
+                "ForgeCloseLevelSource",
+                "__ScenePrivateHomeStartKnown",
+                "SceneTouchToClose"
             ]
         }
     ]

@@ -65,6 +65,17 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "InNetworkDisconnected": {
+        "desc": "断线关闭或返回初始界面，不能按普通重试处理。",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateReturnTitle",
+            "__ScenePrivateDisconnectCloseSource"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "__ScenePrivateNetwork": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -94,15 +105,10 @@
         "rate_limit": 0
     },
     "__ScenePrivateVersion": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            472,
-            147,
-            337,
-            46
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateVersionMessage"
         ],
-        "template": "SceneManager/Version.png",
-        "threshold": 0.87,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -134,17 +140,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "InSceneClear": {
-        "desc": "当前未识别到已知场景遮挡，须另行确认目标页面",
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "InSceneOverlay"
-        },
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "InBuffEffects": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -153,7 +148,10 @@
             128,
             48
         ],
-        "template": "SceneManager/BuffTitle.png",
+        "template": [
+            "SceneManager/BuffTitle.png",
+            "SceneManager/BuffTitleCN.png"
+        ],
         "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,
@@ -191,16 +189,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "InNetworkClear": {
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "__ScenePrivateNetworkVisible"
-        },
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "__ScenePrivateDateChangeTitle": {
         "recognition": "TemplateMatch",
         "roi": [
@@ -209,21 +197,10 @@
             138,
             46
         ],
-        "template": "SceneManager/DateChangeTitle.png",
-        "threshold": 0.9,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "__ScenePrivateDateChangeMessage": {
-        "recognition": "TemplateMatch",
-        "roi": [
-            533,
-            341,
-            215,
-            34
+        "template": [
+            "SceneManager/DateChangeTitle.png",
+            "SceneManager/DateChangeTitleWide.png"
         ],
-        "template": "SceneManager/DateChangeMessage.png",
         "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,
@@ -237,31 +214,23 @@
             93,
             34
         ],
-        "template": "SceneManager/DateChangeClose.png",
+        "template": [
+            "SceneManager/DateChangeClose.png",
+            "SceneManager/DateChangeCloseWide.png"
+        ],
         "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
     "InDateChange": {
-        "desc": "同帧核对“变更日期”“日期变更，将前往大厅。”和“点击关闭”，返回关闭文字位置",
+        "desc": "同帧核对“变更日期”和“点击关闭”，返回关闭文字位置",
         "recognition": "And",
         "all_of": [
             "__ScenePrivateDateChangeTitle",
-            "__ScenePrivateDateChangeMessage",
             "__ScenePrivateDateChangeClose"
         ],
-        "box_index": 2,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "InDateChangeClear": {
-        "recognition": "Custom",
-        "custom_recognition": "NotMatched",
-        "custom_recognition_param": {
-            "node": "InDateChange"
-        },
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -315,6 +284,20 @@
         ],
         "template": "SceneManager/SkipTutorial.png",
         "threshold": 0.94,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateVersionMessage": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            472,
+            147,
+            337,
+            46
+        ],
+        "template": "SceneManager/Version.png",
+        "threshold": 0.87,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0

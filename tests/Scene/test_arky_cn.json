@@ -1,0 +1,168 @@
+{
+    "configs": {
+        "imageRoot": "Scene",
+        "name": "国服场景与竞技场识别",
+        "resource": "CN",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "image": "CNReconnect.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateRetrySource"
+            ]
+        },
+        {
+            "image": "CNReconnectNav.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateRetrySource"
+            ]
+        },
+        {
+            "image": "CNInterrupted.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateRetrySource"
+            ]
+        },
+        {
+            "image": "CNSupporter.png",
+            "hits": [
+                "EpisodeSupporterTitle",
+                "__EpisodeCancelSupporterSource"
+            ]
+        },
+        {
+            "image": "CNFriendship.png",
+            "hits": [
+                "InFriendshipArrival"
+            ]
+        },
+        {
+            "image": "CNRefreshFree.png",
+            "hits": [
+                "__ArenaRefreshConfirm",
+                "__ArenaRefreshTitle",
+                "__ArenaRefreshFreeSource"
+            ]
+        },
+        {
+            "image": "CNRefreshGold.png",
+            "hits": [
+                "__ArenaRefreshConfirm",
+                "__ArenaRefreshTitle",
+                "__ArenaCancelRefreshSource",
+                "__ArenaRefreshGoldSource"
+            ]
+        },
+        {
+            "image": "CNFlags.png",
+            "hits": [
+                "__ArenaFlagDialog",
+                "__ArenaBuy",
+                "__ArenaCancelFlagsSource"
+            ]
+        },
+        {
+            "image": "CNFlagsFriend.png",
+            "hits": [
+                "__ArenaFlagDialog",
+                "__ArenaBuy",
+                "__ArenaCancelFlagsSource"
+            ]
+        },
+        {
+            "image": "CNNpc.png",
+            "hits": [
+                "InArenaNpc",
+                {
+                    "node": "__ScenePrivateArenaSelectPvpSource",
+                    "box": [
+                        1069,
+                        100,
+                        94,
+                        30
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "CNForestDone.png",
+            "hits": [
+                "InForest",
+                "__ScenePrivateForestExitSource"
+            ]
+        },
+        {
+            "image": "CNForestAfter.png",
+            "hits": [
+                "InForest",
+                "__ScenePrivateForestExitSource"
+            ]
+        },
+        {
+            "image": "CNSanctuary.png",
+            "hits": [
+                "InSanctuary"
+            ]
+        },
+        {
+            "image": "CNIntimacy.png",
+            "hits": [
+                "InBattleFriendshipTitle"
+            ]
+        },
+        {
+            "image": "CNAltar.png",
+            "hits": [
+                "__ScenePrivateGrowthTitle"
+            ]
+        },
+        {
+            "image": "CNAltarAlt.png",
+            "hits": [
+                "__ScenePrivateGrowthTitle"
+            ]
+        },
+        {
+            "image": "home.png",
+            "hits": []
+        },
+        {
+            "image": "CNStart18.png",
+            "hits": [
+                "EpisodeStartLabel"
+            ]
+        },
+        {
+            "image": "CNStart19.png",
+            "hits": [
+                "EpisodeStartLabel"
+            ]
+        },
+        {
+            "image": "CNIntimacyShort.png",
+            "hits": [
+                "InBattleFriendshipTitle"
+            ]
+        },
+        {
+            "hits": [
+                "__ScenePrivateLoginSignInConfirmSource",
+                "__ScenePrivateSignInConfirmSource",
+                "InLoginSignIn"
+            ],
+            "image": "MeruAchievement.png"
+        },
+        {
+            "hits": [
+                "__ScenePrivateLoginSignInConfirmSource",
+                "__ScenePrivateSignInConfirmSource",
+                "InLoginSignIn"
+            ],
+            "image": "ReturnSignIn.png"
+        }
+    ]
+}

@@ -20,8 +20,34 @@ def prepare(root: Path) -> None:
         if head != revision:
             raise ValueError(f"Expected MFAAvalonia v2.16.6 ({revision}), got {head}")
 
-    patch = Path(__file__).resolve().parent / "patches/mfa-hourly-timer.patch"
-    subprocess.run(["git", "apply", "--no-index", str(patch)], cwd=root, check=True)
+    patches = Path(__file__).resolve().parent / "patches"
+    for name in (
+        "mfa-hourly-timer.patch",
+        "mfa-history-logs.patch",
+        "mfa-host-wait.patch",
+        "mfa-cli-adb.patch",
+        "mfa-login-queue.patch",
+        "mfa-mumu-dedup.patch",
+        "mfa-anno.patch",
+    ):
+        subprocess.run(["git", "apply", "--no-index", str(patches / name)], cwd=root, check=True)
+
+    # Match Android's server selector without renaming other resource settings.
+    localization = root / "MFAAvalonia/Assets/Localization"
+    for suffix, old, new in (
+        ("", "资源类型", "服务器"),
+        (".zh-Hant", "資源類型", "伺服器"),
+        (".en-US", "Resources Type", "Server"),
+        (".ja-JP", "リソース種別", "サーバー"),
+        (".ko-KR", "리소스 유형", "서버"),
+    ):
+        path = localization / f"Strings{suffix}.resx"
+        source = path.read_text(encoding="utf-8")
+        key = '<data name="ResourceOption" xml:space="preserve">'
+        before, separator, after = source.partition(key)
+        if not separator or not after.lstrip().startswith(f"<value>{old}</value>"):
+            raise ValueError(f"Unexpected ResourceOption in {path}")
+        path.write_text(before + separator + after.replace(old, new, 1), encoding="utf-8")
 
     # The desktop apphost and Avalonia's embedded fallback share this icon.
     copyfile(Path(__file__).with_name("E7M.ico"), root / "MFAAvalonia/Assets/logo.ico")

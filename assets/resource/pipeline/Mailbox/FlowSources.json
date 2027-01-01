@@ -1,0 +1,33 @@
+{
+    "__MailboxClaimSource": {
+        "recognition": "And",
+        "all_of": [
+            "__MailboxClaimText",
+            "__MailboxClaimLit",
+            "InMailbox"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxConfirmSource": {
+        "recognition": "And",
+        "all_of": [
+            "__MailboxConfirmButton",
+            "__MailboxQuestion"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__MailboxCloseSource": {
+        "recognition": "And",
+        "all_of": [
+            "SceneDialogClickToClose",
+            "__MailboxReceipt"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

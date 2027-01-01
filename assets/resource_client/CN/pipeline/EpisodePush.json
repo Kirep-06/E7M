@@ -1,0 +1,47 @@
+{
+    "EpisodeStartLabel": {
+        "template": [
+            "EpisodePush/StartLabel.png",
+            "EpisodePush/StartShared.png",
+            "EpisodePush/StartLabelCN.png"
+        ]
+    },
+    "EpisodeStorySkip": {
+        "template": [
+            "EpisodePush/StorySkip.png",
+            "EpisodePush/SkipCN.png",
+            "EpisodePush/SkipShared.png"
+        ]
+    },
+    "EpisodeStoryConfirm": {
+        "template": [
+            "EpisodePush/ConfirmSkip.png",
+            "EpisodePush/ConfirmShared.png",
+            "EpisodePush/ConfirmSkipCN.png"
+        ]
+    },
+    "EpisodeStoryPrompt": {
+        "template": [
+            "EpisodePush/StoryPrompt.png",
+            "EpisodePush/StoryPromptCN.png"
+        ]
+    },
+    "EpisodeEnergyTitle": {
+        "template": [
+            "EpisodePush/EnergyTitle.png",
+            "EpisodePush/EnergyTitleCN.png"
+        ]
+    },
+    "EpisodePrepareButton": {
+        "template": [
+            "EpisodePush/PrepareButton.png",
+            "EpisodePush/PrepareButtonCN.png"
+        ]
+    },
+    "EpisodeWatchButton": {
+        "template": [
+            "EpisodePush/WatchButton.png",
+            "EpisodePush/WatchButtonCN.png"
+        ]
+    }
+}

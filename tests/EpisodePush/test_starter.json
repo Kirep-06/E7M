@@ -1,0 +1,147 @@
+{
+    "configs": {
+        "imageRoot": "EpisodePush",
+        "name": "自动推图开荒模式",
+        "resource": "Default",
+        "controller": "ADB"
+    },
+    "cases": [
+        {
+            "image": "StarterThird.png",
+            "hits": [
+                "EpisodeStarterManual",
+                {
+                    "node": "EpisodeStarterChoice",
+                    "box": [
+                        1220,
+                        665,
+                        1,
+                        1
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "StarterFirst.png",
+            "hits": [
+                "EpisodeStarterManual",
+                "EpisodeStarterCooldown",
+                {
+                    "node": "EpisodeStarterChoice",
+                    "box": [
+                        1020,
+                        665,
+                        1,
+                        1
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Combat.png",
+            "hits": [
+                "EpisodeStarterManual",
+                "EpisodeStarterDisabled",
+                {
+                    "node": "EpisodeStarterChoice",
+                    "box": [
+                        1020,
+                        665,
+                        1,
+                        1
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "StarterResult.png",
+            "hits": []
+        },
+        {
+            "image": "StarterAuto.png",
+            "hits": [
+                "BattleAutoEnabled",
+                "EpisodeStarterUnlocked"
+            ]
+        },
+        {
+            "image": "Victory.png",
+            "hits": []
+        },
+        {
+            "image": "Failed.png",
+            "hits": []
+        },
+        {
+            "image": "Tutorial.png",
+            "hits": [
+                "EpisodeStarterCooldown"
+            ]
+        },
+        {
+            "image": "Loading.png",
+            "hits": []
+        },
+        {
+            "image": "Ready.png",
+            "hits": []
+        },
+        {
+            "image": "StarterTwo.png",
+            "hits": [
+                "EpisodeStarterManual",
+                {
+                    "node": "EpisodeStarterChoice",
+                    "box": [
+                        1020,
+                        665,
+                        1,
+                        1
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "StarterTransition.png",
+            "hits": [
+                "EpisodeStarterManual"
+            ]
+        },
+        {
+            "image": "StarterFlash.png",
+            "hits": []
+        },
+        {
+            "image": "StarterChosen.png",
+            "hits": [
+                "EpisodeStarterManual",
+                "EpisodeStarterSelected",
+                {
+                    "node": "EpisodeStarterChoice",
+                    "box": [
+                        1220,
+                        665,
+                        1,
+                        1
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "StarterCleanse.png",
+            "hits": [
+                "EpisodeStarterManual",
+                "EpisodeStarterSelected",
+                {
+                    "node": "EpisodeStarterChoice",
+                    "box": [
+                        1220,
+                        665,
+                        1,
+                        1
+                    ]
+                }
+            ]
+        }
+    ]
+}

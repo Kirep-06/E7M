@@ -7,52 +7,41 @@ import (
 	"e7m/agent/go-service/taskersink/userlog"
 )
 
-// 亚服简中购买框的固定包量和金币价。Items.json 同时约束货架标价和
-// PayBook / PayMedal / PayPoints 模板，只有原付款路径的同行售罄才记账。
+// 金币按选货时命中的货架标价统计，只有原付款路径的同行售罄才记账。
 var products = [...]struct {
 	buy, pay, key string
 	quantity      uint64
 	quote
 }{
 	{"__SecretShopBookBuy", "__SecretShopBookPay", "book", 5,
-		quote{"__SecretShopBookDialog", "PayBook.png", 184000, "e1479134132b42061f5c89cc7369d60a3c892fe0caff2f8f2dd1e534d557ab43"}},
+		quote{"__SecretShopBookOffer", "PriceBook.png", 184000, "82e32e3ce8ba41b5774502481da087021e6e23824a94f0d3b8492132cd2958ee"}},
 	{"__SecretShopMedalBuy", "__SecretShopMedalPay", "medal", 50,
-		quote{"__SecretShopMedalDialog", "PayMedal.png", 280000, "8fbcfba2d48f2063f66d2ab6bbcf5f5348250da0a56190886436993135c9d84c"}},
+		quote{"__SecretShopMedalOffer", "PriceMedal.png", 280000, "bd3f49324a7da629be873d606ceda7befbeea7a79b53934d82120272cda2f5ae"}},
 	{"__SecretShopPointsBuy", "__SecretShopPointsPay", "points", 50,
-		quote{"__SecretShopPointsDialog", "PayPoints.png", 18000, "af4f6df491249c0e3b744cc3a61de21e4b60ffb8e5f9afbc0cb6ba55f7710143"}},
+		quote{"__SecretShopPointsOffer", "PricePoints.png", 18000, "3e2355cbe0176de7dcaa519bf506699b80974a1d6de3159cc94b332b63aafd31"}},
 }
 
 type report struct {
-	entered          bool
-	limit, refreshed uint64
-	milestone        userlog.Milestone
-	pending          string
-	items            [len(products)]uint64
-	price            uint64
-	gold, sky        currency
-	freshSky         amount
+	entered                     bool
+	limit, submitted, refreshed uint64
+	milestone                   userlog.Milestone
+	pending                     string
+	items                       [len(products)]uint64
+	price                       uint64
+	goldSpent, skySpent         uint64
 }
 
 var _ userlog.Reporter = (*report)(nil)
 
-func (r *report) invalidate() {
-	r.price = 0
-	r.freshSky = amount{}
-	r.gold.invalidate()
-	r.sky.invalidate()
-}
-
-// Recovery invalidates observations even when the interruption was handled by
-// the nested return-home task. A network wait can still resume the same row.
+// Recovery clears stale prices after interruptions. A network wait can resume the same transaction.
 func (r *report) Recovery(name string) {
 	switch name {
-	case "SceneWaitNetworkExit", "__ScenePrivateDiamond", "__ScenePrivateRetry", "__ScenePrivateNetworkWait",
-		"__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError":
-		r.invalidate()
+	case "__ScenePrivateLoginPrompt", "__ScenePrivateLoginNetworkError":
+		r.price = 0
 	case "SceneLoginRequired", "__ScenePrivateLoginNetworkForeground", "__ScenePrivateDisconnectClose",
 		"SceneRecoverDateChange", "SceneWaitDateHome", "SceneCloseForRestart", "__ScenePrivateDateClose", "__ScenePrivateLoginContinue":
 		r.pending = ""
-		r.invalidate()
+		r.price = 0
 	}
 }
 
@@ -61,18 +50,10 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 	if starting {
 		r.Recovery(name)
 		switch name {
-		case "SecretShop", "__SecretShopDateChange", "__SecretShopDateExitPurchase",
-			"__SecretShopReenter", "__SecretShopRestart":
+		case "SecretShop", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate",
+			"__SecretShopDateChangeRelogin", "__SecretShopDateExitPurchaseRelogin", "__SecretShopUnconfirmedDateRelogin":
 			r.pending = ""
-			r.invalidate()
-		case "__SecretShopConfirmRefresh":
-			r.freshSky = amount{}
-			r.sky.begin()
-		}
-		for _, p := range products {
-			if name == p.pay {
-				r.gold.begin()
-			}
+			r.price = 0
 		}
 		return nil
 	}
@@ -89,34 +70,34 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 		r.pending = ""
 		r.price = 0
 	case "__SecretShopOpenRefresh":
-		// 日切后可能沿预留锚点重新开窗，不能将预留本身当作已刷新。
+		// 预留额度和开窗都不代表刷新已完成。
 		r.pending = name
 	case "__SecretShopConfirmRefresh":
 		if r.pending == "__SecretShopOpenRefresh" {
+			// 一次外层确认只占一次额度。日切可能中断新货架回执，支出仍在 Fresh 记账。
 			r.pending = name
+			r.submitted++
+			if r.limit > 0 && r.milestone.Reached(r.submitted, r.limit) {
+				return userlog.Message{{Style: "progress", Text: userlog.Text("progress", r.submitted, r.limit, r.submitted*100/r.limit)}}
+			}
 		}
 	case "__SecretShopFresh":
 		if r.pending == "__SecretShopConfirmRefresh" {
 			r.pending = ""
 			r.refreshed++
-			r.sky.confirm(r.price)
-			r.sky.observe(r.freshSky)
-			r.freshSky = amount{}
+			r.skySpent += r.price
 			r.price = 0
-			if r.limit > 0 && r.milestone.Reached(r.refreshed, r.limit) {
-				return userlog.Message{{Style: "progress", Text: userlog.Text("progress", r.refreshed, r.limit, r.refreshed*100/r.limit)}}
-			}
 		}
 	case "__SecretShopPurchased":
-		// Flow.json:587 要求 SecretShopOffer 锚定行售罄且货架可见。
+		// 仅在 SecretShopOffer 锚定行售罄且货架可见时记账。
 		paid := r.pending
 		r.pending = ""
 		for i, p := range products {
 			if paid == p.pay {
 				r.items[i] += p.quantity
-				r.gold.confirm(r.price)
+				r.goldSpent += r.price
 				r.price = 0
-				return userlog.Message{{Style: "gain", Text: userlog.Text("bought", userlog.Text(p.key), p.quantity)}}
+				return userlog.Message{{Style: "gain", Icon: p.key, Text: userlog.Text("bought", userlog.Text(p.key), p.quantity)}}
 			}
 		}
 	default:
@@ -124,7 +105,6 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 			switch name {
 			case p.buy:
 				r.pending = name
-				r.price = 0
 			case p.pay:
 				if r.pending == p.buy {
 					r.pending = name
@@ -137,15 +117,14 @@ func (r *report) Action(name string, starting bool) userlog.Message {
 	return nil
 }
 
-// Finish returns one summary at a successful outer leaf or an unrecoverable
-// navigation failure. A failed purchase or swipe can still unwind or recover.
+// Finish reports submitted refreshes separately from confirmed spending.
 func (r *report) Finish(name string, success bool) userlog.Message {
 	var title userlog.Line
 	if success {
 		switch name {
 		case "__SecretShopFinish":
 			key := "done"
-			if r.refreshed < r.limit {
+			if r.submitted < r.limit {
 				key = "end"
 			}
 			title = userlog.Title("SecretShop", key, true)
@@ -156,7 +135,11 @@ func (r *report) Finish(name string, success bool) userlog.Message {
 		}
 	} else {
 		switch name {
-		case "SecretShopStart", "SecretShop", "__SecretShopReenter", "__SecretShopRestart", "__SecretShopFinish":
+		case "SecretShopStart", "__SecretShopPrepare", "SecretShop", "__SecretShopFinish", "FailedNode",
+			"__SecretShopDateExitPurchase", "__SecretShopUnconfirmedDate",
+			"__SecretShopDateChangeRelogin", "__SecretShopDateExitPurchaseRelogin", "__SecretShopUnconfirmedDateRelogin":
+			r.pending = ""
+			r.price = 0
 			title = userlog.Title("SecretShop", "failed", false)
 		default:
 			return nil
@@ -169,11 +152,14 @@ func (r *report) Finish(name string, success bool) userlog.Message {
 func (r *report) Partial() userlog.Message { return r.totals(false) }
 
 func (r *report) totals(display bool) userlog.Message {
-	progress := userlog.Line{Text: userlog.Text("refresh", r.refreshed)}
+	progress := userlog.Line{Text: userlog.Text("refresh", r.submitted)}
 	if r.limit > 0 {
-		progress = userlog.Line{Style: "progress", Text: userlog.Text("total", r.refreshed, r.limit, r.refreshed*100/r.limit)}
+		progress = userlog.Line{Style: "progress", Text: userlog.Text("total", r.submitted, r.limit, r.submitted*100/r.limit)}
 	}
 	msg := userlog.Message{progress}
+	if r.submitted > r.refreshed {
+		msg = append(msg, userlog.Line{Style: "warn", Text: userlog.Text("refreshUnconfirmed", r.submitted-r.refreshed)})
+	}
 	if r.items != [len(products)]uint64{} {
 		msg = append(msg, userlog.Line{Bold: true, Text: userlog.Text("items")})
 		for i, n := range r.items {
@@ -188,17 +174,11 @@ func (r *report) totals(display bool) userlog.Message {
 			msg = append(msg, line)
 		}
 	}
-	if r.gold.spent != 0 {
-		msg = append(msg, userlog.Line{Text: userlog.Text("goldSpent", grouped(r.gold.spent))})
+	if r.goldSpent != 0 {
+		msg = append(msg, userlog.Line{Text: userlog.Text("goldSpent", grouped(r.goldSpent))})
 	}
-	if r.sky.spent != 0 {
-		msg = append(msg, userlog.Line{Text: userlog.Text("skySpent", grouped(r.sky.spent))})
-	}
-	if display && r.gold.balance.known {
-		msg = append(msg, userlog.Line{Text: userlog.Text("goldBalance", grouped(r.gold.balance.value))})
-	}
-	if display && r.sky.balance.known {
-		msg = append(msg, userlog.Line{Text: userlog.Text("skyBalance", grouped(r.sky.balance.value))})
+	if r.skySpent != 0 {
+		msg = append(msg, userlog.Line{Text: userlog.Text("skySpent", grouped(r.skySpent))})
 	}
 	return msg
 }

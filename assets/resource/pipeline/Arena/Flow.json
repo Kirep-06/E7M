@@ -8,6 +8,9 @@
                 "ScenePrepareHomeStart"
             ]
         },
+        "anchor": {
+            "BattleAutoState": "BattleAutoEnabled"
+        },
         "post_delay": 0,
         "next": [
             "ArenaNpc"
@@ -24,6 +27,12 @@
             "sub": [
                 "ScenePrepareHomeStart"
             ]
+        },
+        "anchor": {
+            "ArenaSelectedRow": "__ArenaPvpList",
+            "BattleAutoState": "BattleAutoEnabled",
+            "ArenaRefreshNext": "__ArenaRefreshWatch",
+            "ArenaAfterRefresh": "__ArenaPvpList"
         },
         "post_delay": 0,
         "next": [
@@ -51,14 +60,15 @@
             "ArenaStart": "__ArenaNpcStart"
         },
         "post_delay": 0,
-        "rate_limit": 500,
+        "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaPending",
+            "[Anchor]ArenaExit",
             "__ArenaNpcList"
         ]
     },
@@ -75,56 +85,57 @@
             "ArenaResume": "ArenaPvp",
             "ArenaPick": "__ArenaPvpList",
             "ArenaPrepare": "__ArenaPvpPrepare",
-            "ArenaAfterWin": "__ArenaChanged",
+            "ArenaAfterWin": "__ArenaPvpList",
             "ArenaStart": "__ArenaPvpStart"
         },
         "post_delay": 0,
-        "rate_limit": 500,
+        "rate_limit": 33,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaPending",
+            "[Anchor]ArenaExit",
+            "[Anchor]ArenaRefreshResume",
             "__ArenaPvpList"
         ]
     },
     "__ArenaInterrupted": {
-        "recognition": "Or",
-        "any_of": [
-            {
-                "recognition": "And",
-                "all_of": [
-                    "EnterGame",
-                    "InSceneClear"
-                ]
-            },
+        "desc": "断线后由公共流程关闭提示并等待回厅，不发送返回键。重入时沿用原模式和退出选择。",
+        "recognition": "And",
+        "all_of": [
             "InArenaDisconnected"
         ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaRecover",
-            "FailedNode"
-        ]
-    },
-    "__ArenaRecover": {
-        "desc": "与首次唤醒共享三次整项关闭额度。按模式重进，未确认提交先核对结果。",
-        "max_hit": 3,
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
         "custom_action_param": {
             "sub": [
-                "SceneCloseForRestart",
-                "OpenGame"
+                "SceneWaitDateHome"
             ]
         },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
+            "[Anchor]ArenaResume"
+        ]
+    },
+    "__ArenaRecover": {
+        "desc": "复核后交回原等待或按原模式重入。战斗和结算画面禁止重启。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneRecoverUnknown"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "[Anchor]SceneRecoveryRetry",
             "[Anchor]ArenaResume"
         ]
     },
@@ -140,8 +151,7 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ArenaNpcList": {
-        "desc": "结算返回时旧卡片仍有 NPC 徽标，等待碎裂换组结束，重新识别可选行",
+    "__ArenaNpcListSource": {
         "recognition": "And",
         "all_of": [
             "InArenaNpc"
@@ -154,27 +164,32 @@
                 695,
                 369
             ],
-            "threshold": 0.99
+            "threshold": 0.99,
+            "rate_limit": 600
         },
         "pre_delay": 0,
-        "anchor": {
-            "ArenaPending": "",
-            "ArenaCheckLoss": "",
-            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
-            "ArenaEquipment": "__ArenaEquipConfirm"
-        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaNpcList": {
+        "desc": "结算换组时先等列表稳定，再由下一轮选择并复核目标",
+        "recognition": "Custom",
+        "custom_recognition": "ArenaStableNpcList",
+        "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaNpcChallenge",
             "__ArenaNpcPick"
         ]
     },
-    "__ArenaNpcPick": {
+    "__ArenaNpcPickSource": {
         "recognition": "And",
         "all_of": [
             {
@@ -191,20 +206,33 @@
             },
             "InArenaNpc"
         ],
+        "box_index": 0
+    },
+    "__ArenaNpcPick": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaNpcPickSource"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaNpcChallenge",
+                "__ArenaNpcChallengeSource",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
                 "InCommonPopup",
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaNpcPick",
+            "input_after": [
+                "__ArenaNpcChallenge"
+            ],
+            "input_resume": "__ArenaNpcList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -212,13 +240,14 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaNpcChallenge"
+            "__ArenaNpcChallenge",
+            "__ArenaNpcPick"
         ]
     },
-    "__ArenaNpcChallenge": {
-        "desc": "用首个 NPC 徽标定位同一行的选中金边，避免上次选中其他行时误开战",
+    "__ArenaNpcChallengeSource": {
         "recognition": "And",
         "all_of": [
             {
@@ -259,35 +288,20 @@
                                     255
                                 ],
                                 "count": 1200
-                            },
-                            "InNetworkClear"
+                            }
                         ]
                     }
                 ]
             },
-            "__ArenaNpcPick",
-            {
-                "recognition": "ColorMatch",
-                "roi": "__ArenaNpcPick",
-                "roi_offset": [
-                    131,
-                    81,
-                    347,
-                    -12
-                ],
-                "method": 40,
-                "lower": [
-                    15,
-                    82,
-                    162
-                ],
-                "upper": [
-                    35,
-                    255,
-                    255
-                ],
-                "count": 2200
-            }
+            "InArenaNpc"
+        ],
+        "box_index": 0
+    },
+    "__ArenaNpcChallenge": {
+        "desc": "NPC 页已出现有效挑战或再挑战按钮时直接挑战当前对手。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaNpcChallengeSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -295,7 +309,7 @@
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaNpcPrepare",
+                "__ArenaNpcPrepareSource",
                 "__ArenaFlagDialog",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
@@ -303,7 +317,15 @@
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaNpcChallenge",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ],
+            "input_resume": "__ArenaNpcList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -311,13 +333,15 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaFlagOffer",
-            "[Anchor]ArenaPrepare"
+            "[Anchor]ArenaPrepare",
+            "__ArenaNpcChallenge"
         ]
     },
-    "__ArenaNpcPrepare": {
+    "__ArenaNpcPrepareSource": {
         "recognition": "And",
         "all_of": [
             "__ArenaNpcReward",
@@ -328,6 +352,12 @@
                     "__ArenaQuick"
                 ]
             }
+        ]
+    },
+    "__ArenaNpcPrepare": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaNpcPrepareSource"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -336,6 +366,7 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaDisableQuick",
@@ -354,14 +385,14 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaDisableQuick",
             "__ArenaPvpStart"
         ]
     },
-    "__ArenaDisableQuick": {
-        "desc": "只关闭已开启的白色闪电，等到普通开战按钮再提交。",
+    "__ArenaDisableQuickSource": {
         "recognition": "And",
         "all_of": [
             {
@@ -376,13 +407,27 @@
                 "threshold": 0.88
             },
             "__ArenaQuickStillOn"
+        ]
+    },
+    "__ArenaDisableQuick": {
+        "desc": "只关闭已开启的白色闪电，等到普通开战按钮再提交。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaDisableQuickSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaQuickStillOn"
+            "wait_node": "__ArenaQuickStillOn",
+            "position_risk": "normal",
+            "retry_node": "__ArenaDisableQuick",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -390,110 +435,42 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "[Anchor]ArenaStart"
         ]
     },
+    "__ArenaNpcStartSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaFight",
+            "__ArenaNpcReward"
+        ]
+    },
     "__ArenaNpcStart": {
         "recognition": "And",
         "all_of": [
-            "__ArenaFight",
-            "__ArenaNpcReward",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle",
-            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
-            "ArenaEquipment": "__ArenaEquipConfirm"
-        },
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaWaitLaunch"
-        ],
-        "on_error": [
-            "__ArenaRecheckLaunch"
-        ]
-    },
-    "__ArenaPvpStart": {
-        "recognition": "And",
-        "all_of": [
-            "__ArenaFight",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle",
-            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
-            "ArenaEquipment": "__ArenaEquipConfirm"
-        },
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaWaitLaunch"
-        ],
-        "on_error": [
-            "__ArenaRecheckLaunch"
-        ]
-    },
-    "__ArenaMissingHeroConfirm": {
-        "recognition": "And",
-        "all_of": [
-            "InBattleMissingHero",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle",
-            "ArenaMissingHero": ""
-        },
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaWaitLaunch"
-        ],
-        "on_error": [
-            "__ArenaRecheckLaunch"
-        ]
-    },
-    "__ArenaEquipConfirm": {
-        "recognition": "And",
-        "all_of": [
-            "InBattleUnequippedHero",
-            "InBusinessInputClear"
-        ],
-        "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle",
-            "ArenaEquipment": ""
-        },
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaWaitLaunch"
-        ],
-        "on_error": [
-            "__ArenaRecheckLaunch"
-        ]
-    },
-    "__ArenaEnableAuto": {
-        "recognition": "And",
-        "all_of": [
-            "__ArenaAutoOff",
-            "__ArenaField"
+            "__ArenaNpcStartSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaAutoOff"
+            "wait_node": "__ArenaNpcStart",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaNpcStart",
+            "input_resume": "__ArenaFlagOffer",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
+        },
+        "anchor": {
+            "ArenaMissingHeroConfirm": "__ArenaMissingHeroConfirm",
+            "ArenaEquipConfirm": "__ArenaEquipConfirm"
         },
         "post_delay": 0,
         "timeout": 300000,
@@ -502,6 +479,184 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaFlagOffer",
+            "[Anchor]ArenaMissingHeroConfirm",
+            "[Anchor]ArenaEquipConfirm",
+            "__ArenaAutoOn",
+            "__ArenaEnableAuto",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost"
+        ]
+    },
+    "__ArenaPvpStartSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaFight",
+            "InArenaTeamReady"
+        ]
+    },
+    "__ArenaPvpStart": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaPvpStartSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaPvpStart",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaPvpStart",
+            "input_resume": "__ArenaFlagOffer",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
+        },
+        "anchor": {
+            "ArenaMissingHeroConfirm": "__ArenaMissingHeroConfirm",
+            "ArenaEquipConfirm": "__ArenaEquipConfirm"
+        },
+        "post_delay": 0,
+        "timeout": 300000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaFlagOffer",
+            "[Anchor]ArenaMissingHeroConfirm",
+            "[Anchor]ArenaEquipConfirm",
+            "__ArenaAutoOn",
+            "__ArenaEnableAuto",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost"
+        ]
+    },
+    "__ArenaMissingHeroConfirmSource": {
+        "recognition": "And",
+        "all_of": [
+            "InBattleMissingHero"
+        ]
+    },
+    "__ArenaMissingHeroConfirm": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaMissingHeroConfirmSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaMissingHeroConfirm",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaMissingHeroConfirm",
+            "input_resume": "__ArenaFlagOffer",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
+        },
+        "anchor": {
+            "ArenaMissingHeroConfirm": ""
+        },
+        "post_delay": 0,
+        "timeout": 300000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaFlagOffer",
+            "[Anchor]ArenaEquipConfirm",
+            "__ArenaAutoOn",
+            "__ArenaEnableAuto",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost"
+        ]
+    },
+    "__ArenaEquipConfirmSource": {
+        "recognition": "And",
+        "all_of": [
+            "InBattleUnequippedHero"
+        ]
+    },
+    "__ArenaEquipConfirm": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaEquipConfirmSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaEquipConfirm",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaEquipConfirm",
+            "input_resume": "__ArenaFlagOffer",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
+        },
+        "anchor": {
+            "ArenaEquipConfirm": ""
+        },
+        "post_delay": 0,
+        "timeout": 300000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaFlagOffer",
+            "[Anchor]ArenaMissingHeroConfirm",
+            "__ArenaAutoOn",
+            "__ArenaEnableAuto",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost"
+        ]
+    },
+    "__ArenaAutoOn": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaField",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "BattleAutoConfirmed"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 300000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaQuickWon",
@@ -512,22 +667,75 @@
             "__ArenaCheckRecovery"
         ]
     },
+    "__ArenaEnableAutoSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaAutoOff",
+            "__ArenaField"
+        ]
+    },
+    "__ArenaEnableAuto": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaAutoSwitch",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaAutoOff",
+            "position_risk": "normal",
+            "retry_node": "__ArenaEnableAuto",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
+        },
+        "post_delay": 0,
+        "timeout": 300000,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost"
+        ],
+        "on_error": [
+            "__ArenaCheckRecovery"
+        ]
+    },
+    "__ArenaQuickWonSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaQuickResult"
+        ]
+    },
     "__ArenaQuickWon": {
         "recognition": "And",
         "all_of": [
-            "__ArenaQuickResult",
-            "InBusinessInputClear"
+            "__ArenaQuickWonSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaQuickWinVisible"
+            "wait_node": "__ArenaQuickWinVisible",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaQuickWon",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
         },
         "anchor": {
-            "ArenaPending": "__ArenaVerifyWin",
-            "ArenaAwaitFlags": ""
+            "ArenaSelectedRow": "__ArenaPvpList",
+            "BattleAutoState": "BattleAutoEnabled"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -535,21 +743,23 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ArenaPromotionReward",
+            "[JumpBack]__ArenaPromotionConfirm",
             "__ArenaNpcList"
         ],
         "on_error": [
-            "__ArenaCheckRecovery"
+            "__ArenaCheckWin"
         ]
     },
-    "__ArenaWon": {
+    "__ArenaWonSource": {
         "recognition": "And",
         "all_of": [
             "__ArenaResultButton",
             "__ArenaBattleReport",
-            "__ArenaVictory",
-            "InBusinessInputClear"
+            "__ArenaVictory"
         ],
         "pre_wait_freezes": {
             "time": 500,
@@ -558,18 +768,41 @@
                 170,
                 364,
                 469
-            ]
+            ],
+            "rate_limit": 500
+        }
+    },
+    "__ArenaWon": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaWonSource"
+        ],
+        "pre_wait_freezes": {
+            "time": 500,
+            "target": [
+                463,
+                170,
+                364,
+                469
+            ],
+            "rate_limit": 500
         },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaWinVisible"
+            "wait_node": "__ArenaWinVisible",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaWon",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
         },
         "anchor": {
-            "ArenaPending": "__ArenaVerifyWin",
-            "ArenaAwaitFlags": ""
+            "ArenaSelectedRow": "__ArenaPvpList",
+            "BattleAutoState": "BattleAutoEnabled"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -577,19 +810,157 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ArenaPromotionReward",
+            "[JumpBack]__ArenaPromotionConfirm",
             "[Anchor]ArenaAfterWin"
         ],
         "on_error": [
-            "__ArenaCheckRecovery"
+            "__ArenaCheckWin"
         ]
     },
-    "__ArenaPvpList": {
-        "desc": "先等列表动画结束，实际选敌或刷新前同帧记住三行对手。红色表示已败，金色仅表示选中",
+    "__ArenaPromotionRewardSource": {
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    580,
+                    500,
+                    120,
+                    48
+                ],
+                "template": "Arena/PromotionClose.png",
+                "threshold": 0.9
+            },
+            {
+                "recognition": "OCR",
+                "roi": [
+                    537,
+                    140,
+                    208,
+                    68
+                ],
+                "expected": [
+                    "^升级奖励$"
+                ]
+            }
+        ]
+    },
+    "__ArenaPromotionReward": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaPromotionRewardSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaPromotionReward",
+            "position_risk": "normal",
+            "retry_node": "__ArenaPromotionReward",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ArenaPromotionConfirmSource": {
+        "desc": "奖励遮罩下仍可匹配底层确认，复核同一按钮下沿的亮绿色。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    509,
+                    622,
+                    258,
+                    80
+                ],
+                "template": "Arena/PromotionConfirm.png",
+                "threshold": 0.95
+            },
+            {
+                "recognition": "ColorMatch",
+                "roi": [
+                    550,
+                    676,
+                    180,
+                    14
+                ],
+                "method": 40,
+                "lower": [
+                    45,
+                    130,
+                    83
+                ],
+                "upper": [
+                    90,
+                    255,
+                    255
+                ],
+                "count": 1800
+            }
+        ],
+        "pre_wait_freezes": {
+            "time": 100,
+            "target": [
+                509,
+                622,
+                258,
+                80
+            ],
+            "rate_limit": 100
+        },
+        "pre_delay": 0
+    },
+    "__ArenaPromotionConfirm": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaPromotionConfirmSource"
+        ],
+        "pre_wait_freezes": {
+            "time": 100,
+            "target": [
+                509,
+                622,
+                258,
+                80
+            ],
+            "rate_limit": 100
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaPromotionConfirm",
+            "position_risk": "normal",
+            "retry_node": "__ArenaPromotionConfirm",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 500
+    },
+    "__ArenaPvpListSource": {
         "recognition": "And",
         "all_of": [
             "InArenaPvp"
+        ]
+    },
+    "__ArenaPvpList": {
+        "desc": "等列表稳定后按行状态顺序选敌。红色表示已败，金色仅表示选中。主动刷新后比较防守头像。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaPvpListSource"
         ],
         "pre_wait_freezes": {
             "time": 500,
@@ -599,15 +970,12 @@
                 695,
                 369
             ],
-            "threshold": 0.99
+            "threshold": 0.99,
+            "rate_limit": 500
         },
         "pre_delay": 0,
         "anchor": {
-            "ArenaPending": "",
-            "ArenaCheckLoss": "",
-            "ArenaDefeat": "",
-            "ArenaMissingHero": "__ArenaMissingHeroConfirm",
-            "ArenaEquipment": "__ArenaEquipConfirm"
+            "ArenaDefeat": ""
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -615,22 +983,103 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaFirst",
-            "__ArenaSecond",
-            "__ArenaThird",
+            "__ArenaChosenFirst",
+            "__ArenaChosenSecond",
+            "__ArenaChosenThird",
+            "__ArenaTargetFirst",
+            "__ArenaTargetSecond",
+            "__ArenaTargetThird",
             "__ArenaRefresh"
+        ]
+    },
+    "__ArenaChoiceVisible": {
+        "recognition": "Or",
+        "any_of": [
+            "__ArenaSelectionVisible",
+            "__ArenaCanFirst",
+            "__ArenaCanSecond",
+            "__ArenaCanThird"
+        ]
+    },
+    "__ArenaChosenFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady1"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird"
+        ]
+    },
+    "__ArenaTargetFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaAimFirst",
+            "__ArenaUnselectedList"
+        ],
+        "pre_delay": 0,
+        "anchor": {
+            "ArenaSelectedRow": "__ArenaFirst"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird",
+            "__ArenaWaitFirst",
+            "__ArenaFirst"
+        ]
+    },
+    "__ArenaWaitFirst": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaSelectionVisible"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird"
+        ]
+    },
+    "__ArenaFirstSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRetryFirst"
         ]
     },
     "__ArenaFirst": {
         "recognition": "And",
         "all_of": [
-            "__ArenaCanFirst",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaFirstSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -638,14 +1087,22 @@
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaCheckFirst",
+                "__ArenaSelectionVisible",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
                 "InCommonPopup",
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaRetryFirst",
+            "input_after": [
+                "__ArenaCheckFirst",
+                "__ArenaCheckSecond",
+                "__ArenaCheckThird"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -653,17 +1110,26 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaCheckFirst"
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird",
+            "__ArenaWaitFirst",
+            "__ArenaFirst"
+        ]
+    },
+    "__ArenaCheckFirstSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady1"
         ]
     },
     "__ArenaCheckFirst": {
         "recognition": "And",
         "all_of": [
-            "__ArenaChallenge",
-            "__ArenaSelected1",
-            "InArenaPvp"
+            "__ArenaCheckFirstSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -679,11 +1145,17 @@
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaCheckFirst",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaLost"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "anchor": {
-            "ArenaDefeat": "__ArenaAfterFirst",
-            "ArenaCheckLoss": "__ArenaAfterFirst"
+            "ArenaDefeat": "__ArenaAfterFirst"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -691,17 +1163,25 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaFlagOffer",
-            "[Anchor]ArenaPrepare"
+            "[Anchor]ArenaPrepare",
+            "__ArenaCheckFirst"
         ]
     },
     "__ArenaAfterFirst": {
         "recognition": "And",
         "all_of": [
-            "__ArenaFullList",
-            "__ArenaRed1"
+            "__ArenaListAnchor",
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaRed1",
+                    "__ArenaUnselectedList"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -710,19 +1190,88 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaPvpList"
+        ]
+    },
+    "__ArenaChosenSecond": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady2"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird"
+        ]
+    },
+    "__ArenaTargetSecond": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaAimSecond",
+            "__ArenaUnselectedList"
+        ],
+        "pre_delay": 0,
+        "anchor": {
+            "ArenaSelectedRow": "__ArenaSecond"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird",
+            "__ArenaWaitSecond",
+            "__ArenaSecond"
+        ]
+    },
+    "__ArenaWaitSecond": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaSelectionVisible"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird"
+        ]
+    },
+    "__ArenaSecondSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRetrySecond"
         ]
     },
     "__ArenaSecond": {
         "recognition": "And",
         "all_of": [
-            "__ArenaCanSecond",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaSecondSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -730,14 +1279,22 @@
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaCheckSecond",
+                "__ArenaSelectionVisible",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
                 "InCommonPopup",
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaRetrySecond",
+            "input_after": [
+                "__ArenaCheckFirst",
+                "__ArenaCheckSecond",
+                "__ArenaCheckThird"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -745,17 +1302,26 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaCheckSecond"
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird",
+            "__ArenaWaitSecond",
+            "__ArenaSecond"
+        ]
+    },
+    "__ArenaCheckSecondSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady2"
         ]
     },
     "__ArenaCheckSecond": {
         "recognition": "And",
         "all_of": [
-            "__ArenaChallenge",
-            "__ArenaSelected2",
-            "InArenaPvp"
+            "__ArenaCheckSecondSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -771,11 +1337,17 @@
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaCheckSecond",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaLost"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "anchor": {
-            "ArenaDefeat": "__ArenaAfterSecond",
-            "ArenaCheckLoss": "__ArenaAfterSecond"
+            "ArenaDefeat": "__ArenaAfterSecond"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -783,17 +1355,25 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaFlagOffer",
-            "[Anchor]ArenaPrepare"
+            "[Anchor]ArenaPrepare",
+            "__ArenaCheckSecond"
         ]
     },
     "__ArenaAfterSecond": {
         "recognition": "And",
         "all_of": [
-            "__ArenaFullList",
-            "__ArenaRed2"
+            "__ArenaListAnchor",
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaRed2",
+                    "__ArenaUnselectedList"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -802,34 +1382,41 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaPvpList"
         ]
     },
-    "__ArenaThird": {
+    "__ArenaChosenThird": {
         "recognition": "And",
         "all_of": [
-            "__ArenaCanThird",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
-            }
+            "__ArenaChallengeReady3"
         ],
         "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "RepeatUntilFoundAction",
-        "custom_action_param": {
-            "action": "Click",
-            "wait_nodes": [
-                "__ArenaCheckThird",
-                "SceneArenaWaitNetworkExit",
-                "__ArenaInterrupted",
-                "InCommonPopup",
-                "InDateChange",
-                "InLogin"
-            ],
-            "interval_ms": 6000
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird"
+        ]
+    },
+    "__ArenaTargetThird": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaAimThird",
+            "__ArenaUnselectedList"
+        ],
+        "pre_delay": 0,
+        "anchor": {
+            "ArenaSelectedRow": "__ArenaThird"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -837,17 +1424,96 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird",
+            "__ArenaWaitThird",
+            "__ArenaThird"
+        ]
+    },
+    "__ArenaWaitThird": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaSelectionVisible"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
             "__ArenaCheckThird"
+        ]
+    },
+    "__ArenaThirdSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRetryThird"
+        ]
+    },
+    "__ArenaThird": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaThirdSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "__ArenaSelectionVisible",
+                "SceneArenaWaitNetworkExit",
+                "__ArenaInterrupted",
+                "InCommonPopup",
+                "InDateChange",
+                "InLogin"
+            ],
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaRetryThird",
+            "input_after": [
+                "__ArenaCheckFirst",
+                "__ArenaCheckSecond",
+                "__ArenaCheckThird"
+            ],
+            "input_resume": "__ArenaPvpList"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaCheckFirst",
+            "__ArenaCheckSecond",
+            "__ArenaCheckThird",
+            "__ArenaWaitThird",
+            "__ArenaThird"
+        ]
+    },
+    "__ArenaCheckThirdSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallengeReady3"
         ]
     },
     "__ArenaCheckThird": {
         "recognition": "And",
         "all_of": [
-            "__ArenaChallenge",
-            "__ArenaSelected3",
-            "InArenaPvp"
+            "__ArenaCheckThirdSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -863,11 +1529,17 @@
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaCheckThird",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaLost"
+            ],
+            "input_resume": "__ArenaPvpList"
         },
         "anchor": {
-            "ArenaDefeat": "__ArenaAfterThird",
-            "ArenaCheckLoss": "__ArenaAfterThird"
+            "ArenaDefeat": "__ArenaAfterThird"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -875,17 +1547,25 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaFlagOffer",
-            "[Anchor]ArenaPrepare"
+            "[Anchor]ArenaPrepare",
+            "__ArenaCheckThird"
         ]
     },
     "__ArenaAfterThird": {
         "recognition": "And",
         "all_of": [
-            "__ArenaFullList",
-            "__ArenaRed3"
+            "__ArenaListAnchor",
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ArenaRed3",
+                    "__ArenaUnselectedList"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -894,6 +1574,7 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaPvpList"
@@ -902,31 +1583,95 @@
     "__ArenaChanged": {
         "recognition": "And",
         "all_of": [
-            "__ArenaFullList",
+            "__ArenaUnselectedList",
+            "__ArenaListAnchor",
             {
                 "recognition": "Custom",
                 "custom_recognition": "ArenaNewOpponents"
             }
         ],
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ArenaRefreshReceipt",
+        "anchor": {
+            "ArenaSelectedRow": "__ArenaPvpList",
+            "ArenaRefreshResume": ""
+        },
         "post_delay": 0,
+        "rate_limit": 33,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ArenaAfterRefresh"
+        ]
+    },
+    "__ArenaRefreshSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaCanRefresh",
+            "__ArenaListClear"
+        ],
+        "box_index": 0
+    },
+    "__ArenaRefresh": {
+        "recognition": "Custom",
+        "custom_recognition": "ArenaRefreshTarget",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_nodes": [
+                "InCommonPopup",
+                "InDateChange",
+                "InLogin",
+                "EmptyNode"
+            ],
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaRefreshSource",
+            "input_after": [
+                "__ArenaChanged"
+            ],
+            "input_resume": "__ArenaPvpList",
+            "repeat_count": 1
+        },
+        "anchor": {
+            "ArenaRefreshResume": "__ArenaRefreshWatch",
+            "ArenaRefreshPhase": "__ArenaRefresh"
+        },
+        "post_delay": 1000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaPvpList"
+            "__ArenaRefreshWatch"
         ]
     },
-    "__ArenaRefresh": {
+    "__ArenaRefreshFreeSource": {
         "recognition": "And",
         "all_of": [
-            "__ArenaCanRefresh",
             {
                 "recognition": "Custom",
-                "custom_recognition": "ArenaRememberOpponents"
+                "custom_recognition": "ArenaRefreshFree"
+            }
+        ]
+    },
+    "__ArenaRefreshFree": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaRefreshFreeSource",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaRefreshInTime"
             }
         ],
         "pre_delay": 0,
@@ -934,91 +1679,94 @@
         "custom_action": "RepeatUntilFoundAction",
         "custom_action_param": {
             "action": "Click",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaRefreshFree",
+            "input_after": [
+                "__ArenaChanged"
+            ],
             "wait_nodes": [
-                "__ArenaRefreshConfirm",
-                "SceneArenaWaitNetworkExit",
-                "__ArenaInterrupted",
                 "InCommonPopup",
                 "InDateChange",
-                "InLogin"
+                "InLogin",
+                "EmptyNode"
             ],
+            "repeat_count": 1,
             "interval_ms": 6000
         },
-        "post_delay": 0,
+        "anchor": {
+            "ArenaRefreshResume": "__ArenaRefreshWatch",
+            "ArenaRefreshPhase": "__ArenaRefreshFree"
+        },
+        "post_delay": 1000,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaRefreshFree",
-            "__ArenaRefreshGold",
-            "__ArenaCancelRefresh"
+            "__ArenaRefreshWatch"
         ]
     },
-    "__ArenaRefreshFree": {
+    "__ArenaRefreshGoldSource": {
         "recognition": "And",
         "all_of": [
-            "__ArenaRefreshConfirm",
             {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    616,
-                    461,
-                    141,
-                    71
-                ],
-                "template": "Arena/Free.png",
-                "threshold": 0.88
+                "recognition": "Custom",
+                "custom_recognition": "ArenaRefreshGold"
             }
-        ],
-        "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyGroup"
-        },
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "__ArenaWaitRefresh"
-        ],
-        "on_error": [
-            "__ArenaRecheckRefresh"
         ]
     },
     "__ArenaRefreshGold": {
-        "max_hit": 10,
+        "desc": "排除免费报价，确认可用后仅点击一次。新头像换组后才计入金币额度。",
         "recognition": "And",
         "all_of": [
-            "__ArenaRefreshConfirm",
+            "__ArenaRefreshGoldSource",
             {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    594,
-                    455,
-                    89,
-                    85
-                ],
-                "template": "Arena/Gold.png",
-                "threshold": 0.88
+                "recognition": "Custom",
+                "custom_recognition": "ArenaRefreshInTime"
             }
         ],
         "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyGroup"
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaRefreshGold",
+            "input_after": [
+                "__ArenaChanged"
+            ],
+            "wait_nodes": [
+                "InCommonPopup",
+                "InDateChange",
+                "InLogin",
+                "EmptyNode"
+            ],
+            "repeat_count": 1,
+            "interval_ms": 6000
         },
-        "post_delay": 0,
+        "anchor": {
+            "ArenaRefreshResume": "__ArenaRefreshWatch",
+            "ArenaRefreshPhase": "__ArenaRefreshGold"
+        },
+        "post_delay": 1000,
         "rate_limit": 500,
         "next": [
-            "__ArenaWaitRefresh"
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__ArenaRefreshWatch"
         ],
-        "on_error": [
-            "__ArenaRecheckRefresh"
-        ]
+        "attach": {
+            "limit": 10
+        }
     },
-    "__ArenaCancelRefresh": {
+    "__ArenaCancelRefreshSource": {
         "recognition": "And",
         "all_of": [
             {
@@ -1032,18 +1780,27 @@
                 "template": "Arena/RefreshCancel.png",
                 "threshold": 0.88
             },
-            "__ArenaRefreshConfirm",
-            "InBusinessInputClear"
+            "__ArenaRefreshGoldSource"
+        ]
+    },
+    "__ArenaCancelRefresh": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaCancelRefreshSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaRefreshDialogVisible"
+            "wait_node": "__ArenaRefreshDialogVisible",
+            "position_risk": "normal",
+            "retry_node": "__ArenaCancelRefresh",
+            "input_after": []
         },
         "anchor": {
-            "ArenaPending": "__ArenaFinish"
+            "ArenaExit": "__ArenaFinish",
+            "ArenaRefreshResume": ""
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1051,6 +1808,7 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateFinishRelogin",
             "__ArenaDateFinish",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaLeaveList"
@@ -1068,61 +1826,97 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateFinishRelogin",
             "__ArenaDateFinish",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaFinish"
         ]
     },
     "__ArenaFlagOffer": {
-        "desc": "仅以游戏缺旗弹窗触发购旗。购后按实际画面接续战斗、备战或列表，取消后直接回厅",
+        "desc": "再次缺旗时按当前币种、用户设置和剩余次数判断购买、切换或取消。",
         "recognition": "And",
         "all_of": [
             "__ArenaFlagDialog"
         ],
         "pre_delay": 0,
+        "anchor": {
+            "ArenaMissingHeroConfirm": "__ArenaMissingHeroConfirm",
+            "ArenaEquipConfirm": "__ArenaEquipConfirm"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaAwaitFlags",
             "__ArenaBuyFriendship",
             "__ArenaSkyReady",
             "__ArenaSelectSky",
             "__ArenaCancelFlags"
         ]
     },
-    "__ArenaBuyFriendship": {
-        "max_hit": 1,
+    "__ArenaBuyFriendshipSource": {
         "recognition": "And",
         "all_of": [
             "__ArenaFlagDialog",
             "__ArenaFriendOffer"
+        ]
+    },
+    "__ArenaBuyFriendship": {
+        "enabled": false,
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            "__ArenaBuyFriendshipSource"
         ],
         "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle",
-            "ArenaAwaitFlags": "__ArenaUnverifiedFlags"
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaBuyFriendship",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaBuyFriendship",
+            "input_after": []
         },
         "post_delay": 0,
+        "timeout": 300000,
         "rate_limit": 500,
         "next": [
-            "__ArenaWaitPurchase"
-        ],
-        "on_error": [
-            "__ArenaRecheckPurchase"
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ArenaMissingHeroConfirm",
+            "[Anchor]ArenaEquipConfirm",
+            "__ArenaAutoOn",
+            "__ArenaEnableAuto",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost",
+            "[Anchor]ArenaPrepare",
+            "[Anchor]ArenaPick"
         ]
+    },
+    "__ArenaSelectSkySource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaFriendOffer",
+            "__ArenaSkyOffer",
+            "__ArenaFlagDialog"
+        ],
+        "box_index": 1
     },
     "__ArenaSelectSky": {
         "enabled": false,
         "recognition": "And",
         "all_of": [
-            "__ArenaSkyOffer",
-            "__ArenaFlagDialog"
+            "__ArenaSelectSkySource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -1130,14 +1924,21 @@
         "custom_action_param": {
             "action": "Click",
             "wait_nodes": [
-                "__ArenaSkyReady",
+                "__ArenaSkyReadySource",
                 "SceneArenaWaitNetworkExit",
                 "__ArenaInterrupted",
                 "InCommonPopup",
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "selection",
+            "retry_node": "__ArenaRetrySelectSky",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1145,9 +1946,28 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaSkyReady"
+        ]
+    },
+    "__ArenaRetrySelectSky": {
+        "desc": "两种选中状态下都能看到天空石报价。仅友情点仍选中且天空石未选中时，才用本帧的天空石选项补点。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaSelectSkySource"
+        ],
+        "box_index": 0,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaSkyReadySource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaOnlySky",
+            "__ArenaFlagDialog"
         ]
     },
     "__ArenaSkyReady": {
@@ -1155,9 +1975,7 @@
         "enabled": false,
         "recognition": "And",
         "all_of": [
-            "__ArenaSkySelected",
-            "__ArenaFlagDialog",
-            "__ArenaSkyOffer"
+            "__ArenaSkyReadySource"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -1166,36 +1984,62 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaBuySky",
             "__ArenaCancelFlags"
         ]
     },
+    "__ArenaBuySkySource": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaFlagDialog",
+            "__ArenaOnlySky"
+        ]
+    },
     "__ArenaBuySky": {
         "max_hit": 0,
         "recognition": "And",
         "all_of": [
-            "__ArenaFlagDialog",
-            "__ArenaSkyOffer",
-            "__ArenaSkySelected"
+            "__ArenaBuySkySource"
         ],
         "pre_delay": 0,
-        "action": "Click",
-        "anchor": {
-            "ArenaPending": "__ArenaVerifyBattle",
-            "ArenaAwaitFlags": "__ArenaUnverifiedFlags"
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "__ArenaBuySky",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaBuySky",
+            "input_after": [
+                "__ArenaWon",
+                "__ArenaQuickWon",
+                "__ArenaLost"
+            ]
         },
         "post_delay": 0,
+        "timeout": 300000,
         "rate_limit": 500,
         "next": [
-            "__ArenaWaitPurchase"
-        ],
-        "on_error": [
-            "__ArenaRecheckPurchase"
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ArenaMissingHeroConfirm",
+            "[Anchor]ArenaEquipConfirm",
+            "__ArenaAutoOn",
+            "__ArenaEnableAuto",
+            "__ArenaQuickWon",
+            "__ArenaWon",
+            "__ArenaLost",
+            "[Anchor]ArenaPrepare",
+            "[Anchor]ArenaPick"
         ]
     },
-    "__ArenaCancelFlags": {
+    "__ArenaCancelFlagsSource": {
         "recognition": "And",
         "all_of": [
             {
@@ -1210,17 +2054,26 @@
                 "threshold": 0.88
             },
             "__ArenaFlagDialog",
-            "InBusinessInputClear"
+            "__ArenaSingleOffer"
+        ]
+    },
+    "__ArenaCancelFlags": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaCancelFlagsSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaFlagDialogVisible"
+            "wait_node": "__ArenaFlagDialogVisible",
+            "position_risk": "normal",
+            "retry_node": "__ArenaCancelFlags",
+            "input_after": []
         },
         "anchor": {
-            "ArenaPending": "__ArenaFinish"
+            "ArenaExit": "__ArenaFinish"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1228,13 +2081,14 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateFinishRelogin",
             "__ArenaDateFinish",
             "[JumpBack]SceneHandleCommonPopup",
             "__ArenaLeaveList",
             "__ArenaBackFromTeam"
         ]
     },
-    "__ArenaBackFromTeam": {
+    "__ArenaBackFromTeamSource": {
         "recognition": "And",
         "all_of": [
             "InArenaTeamBack",
@@ -1245,6 +2099,12 @@
                     "__ArenaQuick"
                 ]
             }
+        ]
+    },
+    "__ArenaBackFromTeam": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaBackFromTeamSource"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -1259,10 +2119,14 @@
                 "InDateChange",
                 "InLogin"
             ],
-            "interval_ms": 6000
+            "interval_ms": 6000,
+            "position_risk": "normal",
+            "retry_node": "__ArenaBackFromTeam",
+            "input_after": []
         },
         "anchor": {
-            "ArenaPending": "__ArenaFinish"
+            "SceneOperationReenter": "__ArenaFinish",
+            "ArenaExit": "__ArenaFinish"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1270,19 +2134,19 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateFinishRelogin",
             "__ArenaDateFinish",
             "[JumpBack]SceneHandleCommonPopup",
+            "SceneOperationHome",
             "__ArenaLeaveList"
         ]
     },
-    "__ArenaLost": {
-        "desc": "普通战败须同帧命中确认、战斗结果和 DEFEAT。返回后复核对应红框或换组",
+    "__ArenaLostSource": {
         "recognition": "And",
         "all_of": [
             "__ArenaResultButton",
             "__ArenaBattleReport",
-            "__ArenaDefeat",
-            "InBusinessInputClear"
+            "__ArenaDefeat"
         ],
         "pre_wait_freezes": {
             "time": 500,
@@ -1291,18 +2155,42 @@
                 170,
                 364,
                 469
-            ]
+            ],
+            "rate_limit": 500
+        }
+    },
+    "__ArenaLost": {
+        "desc": "普通战败须同帧命中确认、战斗结果和 DEFEAT。优先识别对应红框，换组后按当前列表重新选行。",
+        "recognition": "And",
+        "all_of": [
+            "__ArenaLostSource"
+        ],
+        "pre_wait_freezes": {
+            "time": 500,
+            "target": [
+                463,
+                170,
+                364,
+                469
+            ],
+            "rate_limit": 500
         },
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "RepeatUntilNotFoundAction",
         "custom_action_param": {
             "action": "Click",
-            "wait_node": "__ArenaLossVisible"
+            "wait_node": "__ArenaLossVisible",
+            "position_risk": "irreversible",
+            "retry_node": "__ArenaLost",
+            "input_after": [
+                "__ArenaNpcPrepare",
+                "__ArenaPvpPrepare"
+            ]
         },
         "anchor": {
-            "ArenaPending": "__ArenaVerifyLoss",
-            "ArenaAwaitFlags": ""
+            "ArenaSelectedRow": "__ArenaPvpList",
+            "BattleAutoState": "BattleAutoEnabled"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -1310,48 +2198,19 @@
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaDefeat",
-            "__ArenaChanged"
+            "[Anchor]ArenaDefeat"
         ],
         "on_error": [
-            "__ArenaCheckRecovery"
-        ]
-    },
-    "__ArenaUnverifiedFlags": {
-        "desc": "购旗后没有实战结果，再遇购旗弹窗只允许取消。",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateFinish",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaCancelFlags"
-        ]
-    },
-    "__ArenaBlockedResult": {
-        "recognition": "Or",
-        "any_of": [
-            "InCommonPopup",
-            "InNetworkPrompt",
-            "InNetworkDiamond"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "FailedNode"
+            "__ArenaCheckLoss"
         ]
     },
     "__ArenaDateResume": {
         "recognition": "And",
         "all_of": [
-            "InDateChange",
-            "InNetworkClear"
+            "InDateChange"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -1370,8 +2229,7 @@
     "__ArenaDateFinish": {
         "recognition": "And",
         "all_of": [
-            "InDateChange",
-            "InNetworkClear"
+            "InDateChange"
         ],
         "pre_delay": 0,
         "action": "Custom",
@@ -1384,185 +2242,168 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "__ArenaVerifyBattle": {
-        "desc": "未确认购旗或开战时，须有原行战败或换组证据。无法确认的 NPC 不能直接重战。",
+    "__ArenaCheckRecovery": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ArenaCheckRecovery"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "__ArenaInterrupted",
             "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
             "__ArenaDateResume",
             "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaCheckLoss",
-            "__ArenaChanged"
-        ]
-    },
-    "__ArenaVerifyGroup": {
-        "desc": "刷新后不再使用旧选敌状态，只接受已换组的列表。",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaChanged"
-        ]
-    },
-    "__ArenaVerifyWin": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaAfterWin"
-        ]
-    },
-    "__ArenaVerifyLoss": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "[Anchor]ArenaDefeat",
-            "__ArenaChanged"
-        ]
-    },
-    "__ArenaWaitLaunch": {
-        "desc": "开战和战前确认均只单击。每次新提交允许各确认一次，动作失败也清除对应锚点，只等回执。",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "timeout": 300000,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaFlagOffer",
-            "[Anchor]ArenaMissingHero",
-            "[Anchor]ArenaEquipment",
-            "__ArenaEnableAuto",
-            "__ArenaQuickWon",
-            "__ArenaWon",
-            "__ArenaLost"
-        ]
-    },
-    "__ArenaWaitRefresh": {
-        "desc": "刷新尝试后只认换组结果。原确认框一直存在时超时失败。",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaChanged"
-        ]
-    },
-    "__ArenaWaitPurchase": {
-        "desc": "不把购旗框下方的列表或开战按钮当成购买结果。等待购旗框离场，超时不再购买。",
-        "pre_delay": 0,
-        "post_delay": 0,
-        "timeout": 300000,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaFlagStillVisible",
-            "[Anchor]ArenaMissingHero",
-            "[Anchor]ArenaEquipment",
-            "__ArenaEnableAuto",
             "__ArenaQuickWon",
             "__ArenaWon",
             "__ArenaLost",
-            "[Anchor]ArenaPrepare",
-            "[Anchor]ArenaPick"
-        ]
-    },
-    "__ArenaFlagStillVisible": {
-        "recognition": "And",
-        "all_of": [
-            "__ArenaFlagDialog"
+            "[Anchor]ArenaPick",
+            "__ArenaHomeResume"
         ],
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "[JumpBack]SceneArenaWaitNetworkExit",
-            "__ArenaDateResume",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__ArenaFlagGone"
-        ]
-    },
-    "__ArenaFlagGone": {
-        "recognition": "Or",
-        "any_of": [
-            "__ArenaFlagDialog"
-        ],
-        "inverse": true,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__ArenaWaitPurchase"
-        ]
-    },
-    "__ArenaRecheckLaunch": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__ArenaWaitLaunch"
-        ]
-    },
-    "__ArenaCheckRecovery": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "SceneLoginRequired",
-            "__ArenaInterrupted",
-            "__ArenaDateResume",
-            "__ArenaBlockedResult",
+        "on_error": [
             "__ArenaRecover",
             "FailedNode"
         ]
     },
-    "__ArenaRecheckRefresh": {
+    "__ArenaCheckWin": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ArenaCheckWin"
+        },
         "post_delay": 0,
-        "rate_limit": 0,
+        "rate_limit": 500,
         "next": [
-            "__ArenaWaitRefresh"
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ArenaPromotionReward",
+            "[JumpBack]__ArenaPromotionConfirm",
+            "[Anchor]ArenaAfterWin",
+            "__ArenaHomeResume"
+        ],
+        "on_error": [
+            "__ArenaRecover",
+            "FailedNode"
         ]
     },
-    "__ArenaRecheckPurchase": {
+    "__ArenaCheckLoss": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__ArenaCheckLoss"
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ArenaDefeat",
+            "__ArenaHomeResume"
+        ],
+        "on_error": [
+            "__ArenaRecover",
+            "FailedNode"
+        ]
+    },
+    "__ArenaHomeResume": {
+        "recognition": "And",
+        "all_of": [
+            "InHomeArrived"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "__ArenaWaitPurchase"
+            "[Anchor]ArenaResume"
+        ]
+    },
+    "__ArenaChallengeReady1": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallenge",
+            "__ArenaSelected1",
+            "__ArenaAvailable1",
+            "InArenaPvp"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaChallengeReady2": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallenge",
+            "__ArenaSelected2",
+            "__ArenaAvailable2",
+            "InArenaPvp"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaChallengeReady3": {
+        "recognition": "And",
+        "all_of": [
+            "__ArenaChallenge",
+            "__ArenaSelected3",
+            "__ArenaAvailable3",
+            "InArenaPvp"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaDateResumeRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[Anchor]ArenaResume"
+        ]
+    },
+    "__ArenaDateFinishRelogin": {
+        "recognition": "And",
+        "all_of": [
+            "EnterGame",
+            "InBusinessInputClear"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "BusinessRelogin",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ArenaRefreshWatch": {
+        "desc": "开窗和确认各发一次，交给本节点持续观察原批次。重登不重新申请次数。",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ArenaRefreshWatch",
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "__ArenaInterrupted",
+            "[JumpBack]SceneArenaWaitNetworkExit",
+            "__ArenaDateResumeRelogin",
+            "__ArenaDateResume",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[Anchor]ArenaRefreshNext",
+            "__ArenaRefreshWatch"
         ]
     }
 }

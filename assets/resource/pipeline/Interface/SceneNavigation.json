@@ -1,7 +1,31 @@
 {
+    "SceneReturnFromBusiness": {
+        "desc": "只用作目标页、原地恢复和直达入口之后的 JumpBack 候选。确认亮态返回箭头且无遮挡后交公共回厅，返回重认原目标。",
+        "recognition": "And",
+        "all_of": ["__ScenePrivateAnyExitSource"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "SceneEnterShopOrHome": {
+        "desc": "已在普通商店时交给业务重新定位分类，其他起点沿用严格回厅，回厅超时按公共规则复核。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateShopReached",
+            "SceneAnyEnterHome"
+        ]
+    },
     "SceneEnterMailbox": {
         "desc": "优先确认邮箱已就绪，入口缺失时留在大厅等待",
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterMailbox"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -18,15 +42,21 @@
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
-            "InMailbox",
+            "__ScenePrivateMailboxReached",
             "__ScenePrivateOpenMailbox",
             "__ScenePrivateShopOpenMailbox",
             "[JumpBack]__ScenePrivateMailboxViaHome"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverMailbox"
         ]
     },
     "SceneEnterSecretShop": {
         "desc": "优先确认秘密商店已就绪，入口缺失时留在大厅等待",
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterSecretShop"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -43,14 +73,20 @@
             "[JumpBack]__ScenePrivatePackClose",
             "[JumpBack]__ScenePrivateBuffEffectsClose",
             "[JumpBack]__ScenePrivateFriendshipArrivalClose",
-            "InSecretShop",
+            "__ScenePrivateSecretShopReached",
             "__ScenePrivateOpenSecretShop",
             "[JumpBack]__ScenePrivateMailboxExit",
             "[JumpBack]__ScenePrivateSecretShopViaHome"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverSecretShop"
         ]
     },
     "SceneEnterEpisode": {
         "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterEpisode"
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -63,22 +99,37 @@
             "[JumpBack]SceneRecoverDateChange",
             "[JumpBack]SceneHandleCommonPopup",
             "[JumpBack]SceneSkipTutorial",
-            "InEpisode",
-            "__ScenePrivateOpenEpisode"
+            "EpisodeDialogueReached",
+            "[Anchor]EpisodeDialogueBattleVisible",
+            "__ScenePrivateEpisodeReached",
+            "SceneRecoverEpisodeTitle",
+            "__ScenePrivateOpenEpisode",
+            "[JumpBack]SceneReturnFromBusiness"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverEpisode"
         ]
     },
     "SceneSkipTutorial": {
-        "desc": "仅由明确允许跳过教学的任务选项启用。单击教学按钮，等待按钮消失再交回原场景。",
+        "desc": "仅由明确允许跳过教学的任务选项启用。点击教学按钮，等待按钮消失再交回原场景。",
         "enabled": false,
         "recognition": "And",
-        "all_of": [
-            "InSkippableTutorial",
-            "InBusinessInputClear",
-            "InSceneClear"
-        ],
+        "all_of": ["SceneSkipTutorialSource"],
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "SceneSkipTutorial",
+            "retry_node": "SceneSkipTutorial",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -99,5 +150,61 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "SceneEnterSummon": {
+        "desc": "已到召唤页时直接返回。大厅入口暂缺时留在原页等待。",
+        "pre_delay": 0,
+        "anchor": {
+            "SceneNavigationWait": "SceneEnterSummon"
+        },
+        "post_delay": 0,
+        "rate_limit": 1000,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]__ScenePrivateLoginNetworkForeground",
+            "[JumpBack]__ScenePrivateDiamond",
+            "[JumpBack]__ScenePrivateRetry",
+            "[JumpBack]__ScenePrivateDisconnectClose",
+            "[JumpBack]__ScenePrivateNetworkWait",
+            "[JumpBack]SceneRecoverDateChange",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]__ScenePrivateCloseEventPopup",
+            "[JumpBack]__ScenePrivateSignInConfirm",
+            "[JumpBack]__ScenePrivatePackClose",
+            "[JumpBack]__ScenePrivateBuffEffectsClose",
+            "[JumpBack]__ScenePrivateFriendshipArrivalClose",
+            "__ScenePrivateSummonReached",
+            "__ScenePrivateOpenSummon",
+            "[JumpBack]__ScenePrivateSummonViaHome"
+        ],
+        "on_error": [
+            "__ScenePrivateRecoverSummon"
+        ]
+    },
+    "SceneSkipTutorialSource": {
+        "recognition": "And",
+        "all_of": ["InSkippableTutorial"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "SceneRecoverEpisodeTitle": {
+        "desc": "仅连续推图开启。导航中退回标题，确认回厅后从头进入章节。",
+        "enabled": false,
+        "recognition": "And",
+        "all_of": ["OpenGameTitle"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneAnyEnterHome"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneEnterEpisode"
+        ]
     }
 }

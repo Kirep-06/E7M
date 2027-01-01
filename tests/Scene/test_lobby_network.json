@@ -1,0 +1,90 @@
+{
+    "configs": {
+        "name": "网络弹窗拦截大厅六个入口",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "Home.png",
+            "hits": [
+                "InHome",
+                {
+                    "node": "__ScenePrivateOpenEpisodeSource",
+                    "box": [
+                        1135,
+                        164,
+                        110,
+                        45
+                    ]
+                },
+                {
+                    "node": "__ExploreOpenBattleSource",
+                    "box": [
+                        1186,
+                        311,
+                        50,
+                        25
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateArenaOpenSource",
+                    "box": [
+                        1163,
+                        376,
+                        72,
+                        26
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenForgeSource",
+                    "box": [
+                        789,
+                        620,
+                        41,
+                        41
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSecretShopSource",
+                    "box": [
+                        34,
+                        300,
+                        45,
+                        32
+                    ]
+                },
+                {
+                    "node": "__ScenePrivateOpenSanctuarySource",
+                    "box": [
+                        39,
+                        143,
+                        36,
+                        40
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Retry.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateNetworkVisible",
+                "InStartupOverlay",
+                "InSceneOverlay",
+                "InBusinessInputBlocked"
+            ]
+        },
+        {
+            "image": "ReturnTitle.png",
+            "hits": [
+                "InNetworkPrompt",
+                "__ScenePrivateNetworkVisible",
+                "InStartupOverlay",
+                "InSceneOverlay",
+                "InBusinessInputBlocked"
+            ]
+        }
+    ]
+}

@@ -5,18 +5,50 @@
     "properties": {
         "custom_recognition": {
             "enum": [
+                "ArenaAutoSwitch",
+                "ArenaPvpTab",
+                "ArenaNpcTab",
+                "ArenaOpponentRed",
+                "ArenaOpponentAvailable",
+                "ArenaOpponentAim",
+                "ArenaRefreshInTime",
+                "ArenaRefreshTitle",
+                "ArenaRefreshDialog",
+                "ArenaRefreshFree",
+                "ArenaRefreshGold",
+                "BattleAutoConfirmed",
+                "ExploreTarget",
                 "CurrencyAmount",
                 "EpisodeAutoSwitch",
-                "EpisodeCheckedProgress",
-                "EpisodeEnough",
+                "EpisodeButtonText",
+                "EpisodeClearArea",
                 "EpisodeProgress",
                 "EpisodeRemember",
                 "EpisodeSeekDown",
                 "EpisodeSeekUp",
-                "EpisodeShort",
                 "EpisodeSpeedSwitch",
+                "EpisodeStarterSkill",
                 "EpisodeStoryMotion",
-                "EpisodeWarnOnce",
+                "EpisodeVideoMotion",
+                "EpisodeSubmitExpired",
+                "EpisodeSubmitStable",
+                "EquipmentGridRecognition",
+                "EquipmentPanel",
+                "EquipmentBagReady",
+                "EquipmentPreview",
+                "EquipmentStartItem",
+                "EquipmentEvaluate",
+                "EquipmentAuto",
+                "EquipmentTier",
+                "EquipmentSubmit",
+                "EquipmentClosePowderRefund",
+                "EquipmentSale",
+                "EquipmentConfirm",
+                "EquipmentBack",
+                "EquipmentReturned",
+                "EquipmentSelect",
+                "EquipmentDone",
+                "EquipmentLost",
                 "EveryNthHit",
                 "ExpendableRecognition",
                 "ExpressionRecognition",
@@ -29,27 +61,76 @@
                 "ForgeClaimed",
                 "ForgeFeverInterval",
                 "ForgeFreshHints",
+                "ForgeInput",
                 "ForgeLost",
                 "ForgeProgress",
                 "ForgeSaleDue",
+                "ForgeSaleReady",
+                "ForgeSameHints",
+                "ForgeSamePanel",
                 "ForgeSold",
                 "ForgeStableCards",
                 "ForgeTimeUp",
                 "ForgeUpgradeTarget",
                 "IsWin32FrontController",
                 "ListCompleteRecognition",
-                "NotMatched",
+                "ArenaFriendCurrency",
+                "ArenaIdleList",
+                "ArenaSkyCurrency",
+                "ArenaWeeklyChoice",
+                "EpisodeGoldResult",
+                "EpisodeMissionList",
+                "EpisodeMvpInput",
+                "EpisodeDialogueOnly",
+                "EpisodeSkipInput",
+                "EpisodeStageComplete",
+                "EpisodeStageLocked",
+                "EpisodeStagePlayable",
+                "EpisodeStoryInput",
+                "EpisodeSupportReady",
+                "EpisodeTeamReady",
+                "EpisodeVictoryInput",
+                "EpisodeVideoInput",
+                "ForestCareCooling",
+                "ForestFinished",
+                "ForestMolaAvailable",
+                "ForgeHomeVisible",
+                "ForgeMissingRequirements",
+                "MailboxSettled",
+                "SceneHome",
+                "SceneHomeLoading",
+                "SceneEpisodeClear",
+                "BusinessInputClear",
+                "ShopEnergyFreeOffer",
+                "SummonFreeSingle",
+                "SummonTabMissing",
                 "ProcessRunningRecognition",
                 "RunOnce",
                 "ScrollbarCompleteRecognition",
                 "ScrollbarRecognition",
+                "SceneNoticeStable",
                 "ArenaNewOpponents",
-                "ArenaRememberOpponents",
+                "ArenaStableNpcList",
+                "ArenaRefreshTarget",
+                "SummonSameHero",
+                "SummonSameResult",
+                "ShopEnergyAfterPlus",
+                "ShopEnergyAfterMax",
+                "ShopEnergyScroll",
+                "SecretShopOfferRow",
+                "SecretShopScroll",
+                "SecretShopSameBottom",
                 "SecretShopRememberRows",
                 "SecretShopStableBottom",
                 "SecretShopStableTop",
+                "ShopGrid",
                 "TextInputExhaustedRecognition",
-                "WindowOcclusion"
+                "WindowOcclusion",
+                "ExploreStageSwitch",
+                "ExploreStageChoice",
+                "ExploreStageScroll",
+                "SceneGeneralNotice",
+                "SummonHeroResult"
             ]
         }
     },
@@ -306,41 +387,6 @@
                 "properties": {
                     "custom_recognition_param": {
                         "type": "object",
-                        "additionalProperties": false
-                    }
-                }
-            }
-        },
-        {
-            "if": {
-                "type": "object",
-                "required": [
-                    "custom_recognition"
-                ],
-                "properties": {
-                    "custom_recognition": {
-                        "const": "NotMatched"
-                    }
-                }
-            },
-            "then": {
-                "type": "object",
-                "required": [
-                    "custom_recognition_param"
-                ],
-                "properties": {
-                    "custom_recognition_param": {
-                        "type": "object",
-                        "required": [
-                            "node"
-                        ],
-                        "properties": {
-                            "node": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "Positive recognition node to exclude on the same frame."
-                            }
-                        },
                         "additionalProperties": false
                     }
                 }

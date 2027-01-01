@@ -8,58 +8,62 @@
             "controller": [
                 "ADB"
             ],
+            "pipeline_override": {
+                "EpisodePreview": {
+                    "enabled": false
+                },
+                "EpisodeReadStory": {
+                    "enabled": true
+                },
+                "EpisodePrepare": {
+                    "enabled": true
+                },
+                "SceneSkipTutorial": {
+                    "enabled": true
+                },
+                "EpisodeTutorialStop": {
+                    "enabled": false
+                },
+                "__EpisodeTitle": {
+                    "enabled": true
+                },
+                "SceneRecoverEpisodeTitle": {
+                    "enabled": true
+                },
+                "__EpisodeTimeout": {
+                    "enabled": true
+                }
+            },
             "option": [
-                "EpisodeAdvance"
+                "EpisodeMode"
             ]
         }
     ],
     "option": {
-        "EpisodeAdvance": {
-            "type": "switch",
-            "label": "$option.EpisodeAdvance.label",
+        "EpisodeMode": {
+            "type": "select",
+            "label": "$option.EpisodeMode.label",
             "cases": [
                 {
-                    "name": "Yes",
-                    "pipeline_override": {
-                        "EpisodePreview": {
-                            "enabled": false
-                        },
-                        "EpisodeReadStory": {
-                            "enabled": true
-                        },
-                        "EpisodePrepare": {
-                            "enabled": true
-                        },
-                        "SceneSkipTutorial": {
-                            "enabled": true
-                        },
-                        "EpisodeTutorialStop": {
-                            "enabled": false
-                        }
-                    }
+                    "name": "Auto",
+                    "label": "$option.EpisodeMode.cases.Auto.label",
+                    "pipeline_override": {}
                 },
                 {
-                    "name": "No",
+                    "name": "Starter",
+                    "label": "$option.EpisodeMode.cases.Starter.label",
                     "pipeline_override": {
-                        "EpisodePreview": {
-                            "enabled": true
-                        },
-                        "EpisodeReadStory": {
-                            "enabled": false
-                        },
-                        "EpisodePrepare": {
-                            "enabled": false
-                        },
-                        "SceneSkipTutorial": {
-                            "enabled": false
-                        },
-                        "EpisodeTutorialStop": {
-                            "enabled": true
+                        "EpisodePushStart": {
+                            "anchor": {
+                                "BattleAutoState": "BattleAutoEnabled",
+                                "EpisodeStarterAuto": "EpisodeStarterUnlocked",
+                                "EpisodeStarterTurn": "EpisodeStarterCast"
+                            }
                         }
                     }
                 }
             ],
-            "default_case": "No"
+            "default_case": "Auto"
         }
     }
 }

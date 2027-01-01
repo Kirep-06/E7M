@@ -1,25 +1,39 @@
 {
-    "EpisodeDismissVictory": {
-        "desc": "只在连续判胜后使用。点中央 CLEAR 区域一次，等待战果离场。",
+    "__EpisodeDismissVictorySource": {
         "recognition": "And",
         "all_of": [
-            "EpisodeClear",
-            "InSceneClear"
+            {"recognition": "Custom", "custom_recognition": "EpisodeClearArea"},
+            {"recognition": "Custom", "custom_recognition": "EpisodeVictoryInput"}
         ],
+        "box_index": 0
+    },
+    "EpisodeDismissVictory": {
+        "desc": "连续判胜后复核 CLEAR 中央区域，战果离场即交回结算。",
+        "recognition": "And",
+        "all_of": ["__EpisodeDismissVictorySource"],
         "pre_delay": 0,
-        "action": "Click",
-        "target": [
-            640,
-            446
-        ],
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeDismissVictory",
+            "retry_node": "EpisodeDismissVictory",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "action_param": {
+                "target": [
+                    640,
+                    446
+                ]
+            },
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__EpisodeDateSubmitted",
-            "[JumpBack]SceneHandleCommonPopup",
-            "__EpisodeVictoryGone"
+            "__EpisodeWaitVictoryExit"
         ]
     },
     "__EpisodeVictoryGone": {
@@ -66,37 +80,47 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "EpisodeCancelSupporter": {
-        "desc": "给予协助的朋友只点左侧取消，等标题消失再交回结算。",
+    "__EpisodeCancelSupporterSource": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
+            {"recognition": "TemplateMatch", "roi": [
                     434,
                     485,
                     193,
                     88
-                ],
-                "template": "EpisodePush/SupporterCancel.png",
-                "threshold": 0.9,
-                "pre_delay": 0,
-                "post_delay": 0,
-                "rate_limit": 0
-            },
-            "EpisodeSupporterTitle",
-            "InSceneClear",
-            "InBusinessInputClear"
-        ],
+                ], "template": "EpisodePush/SupporterCancel.png", "threshold": 0.9, "pre_delay": 0, "post_delay": 0, "rate_limit": 0},
+            "EpisodeSupporterTitle"
+        ]
+    },
+    "EpisodeCancelSupporter": {
+        "desc": "给予协助的朋友只点左侧取消，等标题消失再交回结算。",
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__EpisodeCancelSupporterSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "EpisodeCancelSupporter",
+            "retry_node": "EpisodeCancelSupporter",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwindRelogin",
             "__EpisodeDateUnwind",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "__EpisodeSupporterGone"
         ]
     },
@@ -107,62 +131,118 @@
         ],
         "inverse": true,
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "ClearHitCount",
+        "custom_action_param": {
+            "nodes": [
+                "EpisodeConfirmMvp"
+            ],
+            "strict": true
+        },
         "post_delay": 0,
         "rate_limit": 0
     },
-    "EpisodeConfirmMvp": {
-        "desc": "亲密度弹窗下仍可看到确认按钮，要求按钮亮起。",
+    "__EpisodeConfirmMvpSource": {
         "recognition": "And",
         "all_of": [
             "InBattleMvpBackdrop",
-            "EpisodeMvpLit",
-            "InSceneClear",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "NotMatched",
-                "custom_recognition_param": {
-                    "node": "EpisodeSupporterTitle"
-                }
-            }
+            {"recognition": "Custom", "custom_recognition": "EpisodeMvpInput"},
+            {"recognition": "Custom", "custom_recognition": "EpisodeButtonText", "roi": "InBattleMvpBackdrop"}
         ],
+        "box_index": 2
+    },
+    "EpisodeConfirmMvp": {
+        "desc": "亲密度弹窗下仍可看到确认按钮，要求按钮亮起。",
+        "max_hit": 3,
+        "recognition": "And",
+        "all_of": ["__EpisodeConfirmMvpSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "wait_node": "EpisodeConfirmMvp",
+            "position_risk": "irreversible",
+            "retry_node": "EpisodeConfirmMvp",
+            "input_after": [
+                "EpisodeAdvanced",
+                "__EpisodeSupporterGone"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwindRelogin",
             "__EpisodeDateUnwind",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "EpisodeSupporterTitle",
+            "__EpisodeMvpPending",
             "__EpisodeMvpGone"
         ]
+    },
+    "__EpisodeMvpPending": {
+        "desc": "确认按钮或战利品标题仍在，交回结算重新识别遮挡和可用按钮。",
+        "recognition": "Or",
+        "any_of": [
+            "InBattleLoot",
+            "InBattleMvpConfirm"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "__EpisodeMvpGone": {
         "recognition": "Or",
         "any_of": [
-            "InBattleMvpBackdrop"
+            "__EpisodeMvpPending"
         ],
         "inverse": true,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
     },
-    "EpisodeConfirmJoin": {
+    "__EpisodeConfirmJoinSource": {
         "recognition": "And",
         "all_of": [
             "EpisodeHeroJoin",
-            "InSceneClear"
+            {"recognition": "Custom", "custom_recognition": "EpisodeButtonText", "roi": "EpisodeHeroJoin"}
         ],
+        "box_index": 1
+    },
+    "EpisodeConfirmJoin": {
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": ["__EpisodeConfirmJoinSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "irreversible",
+            "wait_node": "EpisodeConfirmJoin",
+            "retry_node": "EpisodeConfirmJoin",
+            "input_after": [
+                "EpisodeAdvanced"
+            ],
+            "input_resume": "EpisodeSeek"
+        },
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
             "SceneLoginRequired",
             "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateUnwindRelogin",
             "__EpisodeDateUnwind",
             "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
             "__EpisodeJoinGone"
         ]
     },
@@ -186,9 +266,33 @@
             "EpisodeHeroJoin",
             "InStoryRewardTitle",
             "EpisodeSupporterTitle",
-            "InSanctuaryHeartNotice",
             "InFeatureUnlockNotice",
-            "InBondUnlock"
+            "InBondUnlock",
+            "InKromcruz",
+            "SceneDialogClickToClose"
+        ]
+    },
+    "__EpisodeWaitVictoryExit": {
+        "pre_delay": 0,
+        "anchor": {
+            "SceneRecoveryWait": "__EpisodeWaitVictoryExit"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__EpisodeDateSubmitted",
+            "[JumpBack]SceneHandleCommonPopup",
+            "[JumpBack]SceneCloseBuffEffects",
+            "[JumpBack]SceneCloseStoryReward",
+            "[JumpBack]SceneCloseClickNotice",
+            "__EpisodeTitle",
+            "__EpisodeVictoryGone"
+        ],
+        "on_error": [
+            "__EpisodeTimeout",
+            "FailedNode"
         ]
     }
 }

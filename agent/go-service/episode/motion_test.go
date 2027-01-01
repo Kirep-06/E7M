@@ -66,3 +66,22 @@ func TestStoryMotionResetsOnInterruption(t *testing.T) {
 		})
 	}
 }
+
+func TestMotionWaitBoundaries(t *testing.T) {
+	s := &storyMotion{observations: make(map[int64]storyObservation)}
+	start := func(name string) {
+		s.OnNodeNextList(nil, maa.EventStatusStarting, maa.NodeNextListDetail{TaskID: 1, Name: name})
+	}
+	for _, phase := range []string{"__EpisodeWaitStory", "EpisodeStoryReturn", "__EpisodeAwaitStart", "__EpisodeWaitExpired", "EpisodeWaitBattleResult"} {
+		for i, value := range []uint8{2, 4, 6} {
+			start(phase)
+			if s.observe(1, motionFrame(value)) || s.observations[1].changes != i {
+				t.Fatalf("%s inherited another phase or lost a sample at %d", phase, i)
+			}
+		}
+	}
+	start("EpisodeSettlement")
+	if _, found := s.observations[1]; found {
+		t.Fatal("settlement retained a dynamic hold candidate")
+	}
+}

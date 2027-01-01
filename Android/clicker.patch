@@ -1,7 +1,7 @@
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -75,6 +75,7 @@
+@@ -76,7 +76,11 @@
              android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
              android:exported="true"
              android:launchMode="singleTop"
@@ -9,43 +9,43 @@ diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
              android:supportsPictureInPicture="true"
              android:theme="@style/Theme.MaaFwApp.Starting"
              android:windowSoftInputMode="adjustResize">
++            <property
++                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
++                android:value="true" />
+             <intent-filter>
 diff --git a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
 --- a/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
 +++ b/app/src/main/aidl/com/aliothmoon/maafw/RemoteService.aidl
-@@ -179,6 +179,17 @@ interface RemoteService {
-     /** 当前帧编码成 JPEG 直接回传（长边缩到 1280）；无帧或失败返回 null。完成推送附图用 */
-     byte[] captureFrameJpeg(int quality) = 93;
+@@ -268,4 +268,14 @@
 
+     /** 项目脚本的结果已经写完，或页面提前结束。 */
+     oneway void finishWebView(long id, boolean success) = 111;
 +    // ── 连点器（仅限活跃后台虚拟屏，严禁回退主屏）──
 +
 +    /** 返回当前活跃后台虚拟屏信息 JSON（displayId/width/height/pid/generation），无活跃虚拟屏返回 null */
-+    String getActiveVirtualDisplayInfo() = 94;
++    String getActiveVirtualDisplayInfo() = 112;
 +
 +    /** 同步注入指定活跃后台虚拟屏按下事件；返回 0=DELIVERED, 1=DROPPED, -1=FAILED */
-+    int injectVirtualDisplayTouchDown(int expectedDisplayId, int pid, long generation, int expectedWidth, int expectedHeight, int x, int y, int contact) = 96;
++    int injectVirtualDisplayTouchDown(int expectedDisplayId, int pid, long generation, int expectedWidth, int expectedHeight, int x, int y, int contact) = 113;
 +
 +    /** 同步注入指定活跃后台虚拟屏抬起事件；仅用于原目标抬起清理，返回是否送达 */
-+    boolean injectVirtualDisplayTouchUp(int expectedDisplayId, int pid, long generation, int x, int y, int contact) = 97;
-+
-     /** 后台虚拟屏上的目标游戏帧率；未监控返回 -1 */
-     float getGameFps() = 76;
-     /** app 每轮开始前注册；InputText 里按键打不出来的文本经它交给无障碍写入 */
++    boolean injectVirtualDisplayTouchUp(int expectedDisplayId, int pid, long generation, int x, int y, int contact) = 114;
+ }
 diff --git a/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt b/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt
-@@ -58,6 +58,8 @@ import com.aliothmoon.maafw.runner.WatchdogNoticeHook
- import com.aliothmoon.maafw.service.AccessibilityTextInputSink
- import com.aliothmoon.maafw.service.ForegroundRunKeepAlive
- import com.aliothmoon.maafw.settings.AppSettingsManager
+@@ -1,5 +1,7 @@
+ package com.aliothmoon.maafw.di
+
 +import com.aliothmoon.maafw.tools.ClickerDisplayPort
 +import com.aliothmoon.maafw.tools.RemoteClickerDisplayPort
- import com.aliothmoon.maafw.util.LauncherApps
- import kotlinx.coroutines.Dispatchers
- import kotlinx.coroutines.flow.first
-@@ -150,6 +152,13 @@ val runnerModule = module {
-         )
-     }
+ import android.app.ActivityManager
+ import android.app.KeyguardManager
+ import android.os.Build
+@@ -81,6 +83,13 @@
+ import org.koin.dsl.module
 
+ val runnerModule = module {
 +    single<ClickerDisplayPort> {
 +        RemoteClickerDisplayPort(
 +            servicePort = get(),
@@ -53,21 +53,20 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/di/RunnerModule.kt b/app/src
 +        )
 +    }
 +
-     single<RunKeepAlive> { ForegroundRunKeepAlive(androidContext()) }
+     single { WebViewHost(androidContext(), get(), { get<RunScreenSaver>() }, get(named<AppCoroutineScope>())) }
 
-     single<RunScreenSaver> {
+     // StubRunnerPort 保留给测试与 Preview，不再进 DI
 diff --git a/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt b/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt
-@@ -11,6 +11,7 @@
- import com.aliothmoon.maafw.schedule.ScheduleAppBlacklistViewModel
- import com.aliothmoon.maafw.session.SessionViewModel
- import com.aliothmoon.maafw.settings.SettingsViewModel
+@@ -1,5 +1,6 @@
+ package com.aliothmoon.maafw.di
+
 +import com.aliothmoon.maafw.tools.ClickerViewModel
- import com.aliothmoon.maafw.ui.SessionMessagePresenter
- import com.aliothmoon.maafw.wallpaper.WallpaperViewModel
- import org.koin.android.ext.koin.androidContext
-@@ -21,6 +22,7 @@
+ import com.aliothmoon.maafw.log.AppLogDetailViewModel
+ import com.aliothmoon.maafw.log.AppLogViewModel
+ import com.aliothmoon.maafw.log.RunLogArchiveViewModel
+@@ -24,6 +25,7 @@
  import org.koin.dsl.module
 
  val viewModelModule = module {
@@ -78,7 +77,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/di/ViewModelModule.kt b/app/
 diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
-@@ -508,6 +508,50 @@ class RemoteServiceImpl : RemoteService.Stub() {
+@@ -689,6 +689,50 @@
          }
      }
 
@@ -92,15 +91,15 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt 
 +    // 会话校验与查询、注入都在显示生命周期锁内，禁止切换模式或重建时穿插执行。
 +    private fun matchesClickerTarget(id: Int, pid: Int, generation: Long): Boolean =
 +        id > 0 && pid == Process.myPid() && virtualDisplayMode.get() == DisplayMode.BACKGROUND &&
-+            VirtualDisplayManager.getDisplayId() == id && VirtualDisplayManager.generation == generation &&
++            BackgroundDisplay.displayId() == id && DisplayLifecycle.generation == generation &&
 +            isVirtualDisplayPresentOnSystem(id)
 +
 +    override fun getActiveVirtualDisplayInfo(): String? = synchronized(DisplayLifecycle.lock) {
-+        val id = VirtualDisplayManager.getDisplayId()
-+        val generation = VirtualDisplayManager.generation
++        val id = BackgroundDisplay.displayId()
++        val generation = DisplayLifecycle.generation
 +        val pid = Process.myPid()
 +        if (!matchesClickerTarget(id, pid, generation)) return@synchronized null
-+        val cfg = VirtualDisplayManager.getConfig()
++        val cfg = BackgroundDisplay.config()
 +        if (cfg.width <= 0 || cfg.height <= 0) return@synchronized null
 +        """{"displayId":$id,"width":${cfg.width},"height":${cfg.height},"pid":$pid,"generation":$generation}"""
 +    }
@@ -109,7 +108,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt 
 +        id: Int, pid: Int, generation: Long, expectedWidth: Int, expectedHeight: Int, x: Int, y: Int, contact: Int,
 +    ): Int = synchronized(DisplayLifecycle.lock) {
 +        if (!matchesClickerTarget(id, pid, generation)) return@synchronized TOUCH_RESULT_FAILED
-+        val cfg = VirtualDisplayManager.getConfig()
++        val cfg = BackgroundDisplay.config()
 +        if (cfg.width != expectedWidth || cfg.height != expectedHeight ||
 +            x !in 0 until cfg.width || y !in 0 until cfg.height
 +        ) return@synchronized TOUCH_RESULT_FAILED
@@ -129,7 +128,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt 
      override fun getGameFps(): Float = GameFpsMonitor.currentFps()
 
      override fun maaVersion(): String? = MaaFrameworkLoader.library?.MaaVersion()
-@@ -636,6 +680,9 @@ class RemoteServiceImpl : RemoteService.Stub() {
+@@ -820,6 +864,9 @@
 
      private companion object {
          private const val JPEG_MAX_EDGE = 1280
@@ -142,53 +141,32 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt 
 diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
-@@ -86,6 +86,10 @@ object VirtualDisplayManager {
-         }
-     }
-
-+    // 仅在 DisplayLifecycle.lock 内读取；即使系统复用相同 displayId，旧点位也不能跨代使用。
-+    var generation: Long = 0L
-+        private set
-+
-     fun getDisplayId(): Int = displayId.get()
-
-     /** 帧缓冲与触摸坐标空间都按它算，交给 native controller 的 screen_resolution 必须与之一致 */
-@@ -131,6 +135,7 @@ object VirtualDisplayManager {
+@@ -156,6 +156,7 @@
          }
          val flags = tiers[tier]
          flagTier.set(tier)
-+        generation++
++        DisplayLifecycle.generation++
          virtualDisplay.set(vd)
          val vdId = vd.display.displayId
          displayId.set(vdId)
 diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt b/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt
-@@ -16,6 +16,9 @@ import kotlinx.coroutines.CoroutineScope
- import kotlinx.coroutines.Job
- import kotlinx.coroutines.NonCancellable
- import kotlinx.coroutines.TimeoutCancellationException
-+import kotlinx.coroutines.flow.MutableStateFlow
-+import kotlinx.coroutines.flow.StateFlow
-+import kotlinx.coroutines.flow.asStateFlow
- import kotlinx.coroutines.flow.first
- import kotlinx.coroutines.launch
- import kotlinx.coroutines.sync.Mutex
-@@ -36,6 +39,11 @@ fun interface RunKeepAlive {
-     fun start()
- }
+@@ -29,6 +29,11 @@
+ import java.util.concurrent.atomic.AtomicInteger
+ import java.util.concurrent.atomic.AtomicReference
 
 +/** 宿主工具（如连点器）与普通任务共用进程级互斥通道的租约；必须在退出清理后释放 */
 +fun interface ExternalExecutionLease {
 +    fun release()
 +}
 +
- /** [RunLauncher.launch] 的结局；文案由调用方挑，这里只给分类 */
- sealed interface RunLaunchResult {
-     /** 已受理；进度与终态看 [RunnerPort.state] */
-@@ -137,6 +145,39 @@ class RunLauncher(
-     /** 正在投递的 launch 与在 [awaitTurn] 里等着的（排队的定时、等着重解 PI 的）个数 */
-     private val waiting = AtomicInteger(0)
+ /**
+  * 执行期间把 app 进程钉住的手段
+  *
+@@ -132,6 +137,39 @@
+     /** 只护投递这一段，不护整轮；运行中的第二次 Start 由 RunnerPort 拒 */
+     private val gate = Mutex()
 
 +    /** 外部工具（连点器）的独占态；与普通任务共用 gate 实现双向互斥 */
 +    private val externalBusy = MutableStateFlow(false)
@@ -223,10 +201,19 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt b/app/
 +        }
 +    }
 +
-     /**
-      * 后面还有一轮要上；收尾里要断开特权进程、收起界面的挂载物看它，免得把那一轮要用的连接断掉
-      *
-@@ -196,6 +237,9 @@ class RunLauncher(
+     /** 已受理过的请求 id；只留最近若干条，闹钟重投的间隔是秒级，不需要长记忆 */
+     private val handled = ArrayDeque<RunRequestId>()
+
+@@ -166,7 +204,7 @@
+     suspend fun <T> withShutdownGuard(block: suspend () -> T): T? {
+         if (!gate.tryLock()) return null
+         return try {
+-            if (hasWaiters || runnerPort.state.value.phase.isBusy) return null
++            if (hasWaiters || externalBusy.value || runnerPort.state.value.phase.isBusy) return null
+             block()
+         } finally {
+             gate.unlock()
+@@ -226,6 +264,9 @@
                  Timber.i("duplicate run request, skipping: %s", requestId.value)
                  return RunLaunchResult.DuplicateRequest
              }
@@ -236,7 +223,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt b/app/
              val project = projectRepository.state.value
              if (project !is ProjectState.Ready) return RunLaunchResult.ProjectNotReady
 
-@@ -327,7 +371,12 @@ class RunLauncher(
+@@ -357,7 +398,12 @@
              gate.lock()
              if (previousRoundSettled()) return
              gate.unlock()
@@ -250,7 +237,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt b/app/
              settling.get()?.join()
          }
      }
-@@ -348,7 +397,7 @@ class RunLauncher(
+@@ -378,7 +424,7 @@
      }
 
      private fun previousRoundSettled(): Boolean =
@@ -259,7 +246,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/runner/RunLauncher.kt b/app/
 
      /**
       * 掐掉在跑的那一轮并等它停稳，然后把它的收尾跑完
-@@ -357,6 +406,11 @@ class RunLauncher(
+@@ -387,6 +433,11 @@
       * engage 与旧一轮的 release 交错，屏保刚盖上就被上一轮撤掉
       */
      private suspend fun preemptRunning() {
@@ -1019,7 +1006,7 @@ new file mode 100644
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt
-@@ -38,10 +38,12 @@
+@@ -40,10 +40,12 @@
  import androidx.compose.foundation.selection.selectableGroup
  import androidx.compose.foundation.verticalScroll
  import androidx.compose.material.icons.Icons
@@ -1032,7 +1019,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
  import androidx.compose.material.icons.outlined.Checklist
  import androidx.compose.material.icons.outlined.ErrorOutline
  import androidx.compose.material.icons.outlined.Home
-@@ -151,6 +153,7 @@
+@@ -155,6 +157,7 @@
  import com.aliothmoon.maafw.ui.tasks.FullscreenPreview
  import com.aliothmoon.maafw.ui.tasks.TasksScreen
  import com.aliothmoon.maafw.ui.tasks.rememberMovablePreview
@@ -1040,7 +1027,46 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
  import com.aliothmoon.maafw.util.Misc
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.withContext
-@@ -172,6 +175,7 @@
+@@ -169,3 +172,38 @@
+ }
+
++@Composable
++private fun AssistantOrientation(fullscreen: Boolean) {
++    val activity = LocalContext.current.findActivity() ?: return
++    val landscape = !fullscreen && LocalConfiguration.current.orientation ==
++        android.content.res.Configuration.ORIENTATION_LANDSCAPE
++    // 正常切换不消耗纠偏机会。新 Activity 重新核对目标，系统忽略请求时不循环重试。
++    var pending by remember(activity, fullscreen) { mutableStateOf(false) }
++    var corrected by rememberSaveable(fullscreen) { mutableStateOf(false) }
++    LifecycleStartEffect(activity) {
++        onStopOrDispose {
++            pending = false
++            if (!activity.isChangingConfigurations) corrected = false
++        }
++    }
++    androidx.lifecycle.compose.LifecycleResumeEffect(activity, landscape) {
++        val target = if (fullscreen) {
++            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++        } else {
++            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++        }
++        if (activity.requestedOrientation != target) {
++            if (!pending) {
++                pending = true
++                activity.requestedOrientation = target
++            }
++        } else if (!landscape) {
++            pending = false
++        } else if (!pending && !corrected && !activity.isInMultiWindowMode) {
++            corrected = true
++            activity.requestedOrientation = target
++        }
++        onPauseOrDispose { }
++    }
++}
++
+ private enum class TopDestination(
+@@ -176,6 +214,7 @@
      Home(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home),
      Tasks(R.string.nav_tasks, Icons.Outlined.Checklist, Icons.Filled.Checklist),
      Schedule(R.string.nav_schedule, Icons.Outlined.Schedule, Icons.Filled.Schedule),
@@ -1048,32 +1074,43 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
      Settings(R.string.nav_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
  }
 
-@@ -249,19 +253,23 @@
-     // 预览面的所有权在这一层：全屏宿主必须在 Scaffold 之外才能盖住底部 tab 栏，
-     // 而 movableContent 要求内嵌与全屏两处调用点同属一棵组合树
-     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
-+    var clickerPreview by remember { mutableStateOf(false) }
-+    var toolsSurfaceReady by remember { mutableStateOf(false) }
-     var previewSurfaceReady by remember { mutableStateOf(false) }
-     val previewContent = state.previewResolution?.let { resolution ->
-         rememberMovablePreview(
-             resolution = resolution,
--            markers = { previewMarkersState.value },
-+            markers = { if (clickerPreview) emptyList() else previewMarkersState.value },
-             fps = { gameFpsState.value },
-             surfaceEpoch = { previewSurfaceEpochState.value },
-             // 画中画武装不等 setFixedSize 那一轮，搬家时少 50ms 空窗
-             onSurfaceCreated = { previewSurfaceReady = true },
-             onSurfaceAvailable = {
-                 viewModel.onIntent(SessionIntent.AttachPreviewSurface(it))
-+                toolsSurfaceReady = true
-             },
-             onSurfaceDestroyed = {
-+                toolsSurfaceReady = false
-                 previewSurfaceReady = false
-                 viewModel.onIntent(SessionIntent.DetachPreviewSurface)
-             },
-@@ -542,6 +550,10 @@
+@@ -270,6 +309,8 @@
+         // 预览面的所有权在这一层：全屏宿主必须在 Scaffold 之外才能盖住底部 tab 栏，
+         // 而 movableContent 要求内嵌与全屏两处调用点同属一棵组合树
+         var previewFullscreen by rememberSaveable { mutableStateOf(false) }
++        var clickerPreview by remember { mutableStateOf(false) }
++        var toolsSurfaceReady by remember { mutableStateOf(false) }
+         var previewSurfaceReady by remember { mutableStateOf(false) }
+         // pipEligible 已排除全屏态，但 setPictureInPictureParams 要跨进程生效，
+         // 点开全屏后立刻按 Home 仍可能带着全屏态进小窗，进去就退掉；同时切换 20 FPS 限频
+@@ -286,13 +327,13 @@
+         val previewContent = state.previewResolution?.let { resolution ->
+             rememberMovablePreview(
+                 resolution = resolution,
+-                markers = { previewMarkersState.value },
++                markers = { if (clickerPreview) emptyList() else previewMarkersState.value },
+                 fps = { gameFpsState.value },
+                 surfaceEpoch = { previewSurfaceEpochState.value },
+                 // 离页、进二级页或软件屏保盖着时隐藏 SurfaceView 让远端停投；全屏与画中画保持显示
+                 hidePreview = {
+                     !previewFullscreen && !isInPip && (
+-                        pagerState.settledPage != TopDestination.Tasks.ordinal ||
++                        (pagerState.settledPage != TopDestination.Tasks.ordinal && !clickerPreview) ||
+                             onSubPage ||
+                             screenSaverShowingState.value
+                     )
+@@ -301,8 +342,10 @@
+                 onSurfaceCreated = { previewSurfaceReady = true },
+                 onSurfaceAvailable = {
+                     viewModel.onIntent(SessionIntent.AttachPreviewSurface(it))
++                    toolsSurfaceReady = true
+                 },
+                 onSurfaceDestroyed = {
++                    toolsSurfaceReady = false
+                     previewSurfaceReady = false
+                     viewModel.onIntent(SessionIntent.DetachPreviewSurface)
+                 },
+@@ -565,6 +608,10 @@
                  }
              },
          ) { padding ->
@@ -1084,18 +1121,16 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
              HorizontalPager(
                  state = pagerState,
                  // 不预组合的话，整页的首次组合与测量全落在切页动画的第一帧里：
-@@ -566,8 +578,8 @@
-                     TopDestination.Tasks -> TasksScreen(
+@@ -590,7 +637,7 @@
                          state = state,
                          previewSurfaceReady = previewSurfaceReady,
--                        // 全屏时这里让位，同一份 previewContent 搬到下面的全屏宿主
+                         // 全屏时这里让位，同一份 previewContent 搬到下面的全屏宿主
 -                        previewContent = previewContent.takeUnless { previewFullscreen },
-+                        // 同一份实时预览只能挂载一次
 +                        previewContent = previewContent.takeUnless { previewFullscreen || toolsBorrowPreview },
                          // settledPage 只在滑动落定后翻页，手势中途弹回去仍是旧页——组合≠可见
                          isActivePage = pagerState.settledPage == page,
-                         backEnabled = pagerState.settledPage == page && !onSubPage,
-@@ -594,6 +606,12 @@
+                         screenSaverShowing = screenSaverShowingState.value,
+@@ -618,6 +665,12 @@
                          modifier = Modifier.fillMaxSize(),
                      )
 
@@ -1108,7 +1143,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
                      TopDestination.Settings -> SettingsScreen(
                          state = state,
                          onIntent = viewModel::onIntent,
-@@ -648,6 +666,7 @@
+@@ -673,6 +726,7 @@
                  composable(Routes.HOME) {}
                  composable(Routes.TASKS) {}
                  composable(Routes.SCHEDULE) {}
@@ -1116,10 +1151,21 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/AppRoot.kt b/app/src/main
                  composable(Routes.SETTINGS) {}
                  subPage(
                      route = Routes.SCHEDULE_EDIT,
+@@ -803,3 +857,4 @@
+         val fullscreenResolution = state.previewResolution
+         if (previewFullscreen && previewContent != null && fullscreenResolution != null) {
++            if (!isInPip) AssistantOrientation(fullscreen = true)
+             val canInjectInput by viewModel.previewCanInjectInput.collectAsStateWithLifecycle()
+@@ -829,3 +884,5 @@
+                 content = previewContent,
+             )
++        } else if (!isInPip) {
++            AssistantOrientation(fullscreen = false)
+         }
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt b/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt
-@@ -10,10 +10,11 @@ object Routes {
+@@ -10,10 +10,11 @@
      const val HOME = "home"
      const val TASKS = "tasks"
      const val SCHEDULE = "schedule"
@@ -1132,11 +1178,71 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/navigation/Routes.kt b/ap
 
      /** 定时编辑；strategyId 取 "new" 表示新建，省略也按新建处理 */
      const val SCHEDULE_EDIT_NEW = "schedule_edit?strategyId=new"
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/Sheets.kt
+@@ -157,6 +157,7 @@
+             val toggleTask: (String, Boolean) -> Unit = { taskName, checked ->
+                 selected.setPresent(taskName, checked)
+             }
++            val flatCatalog = catalog.singleOrNull()?.isUngrouped == true
+             when {
+                 filteredCatalog.isEmpty() -> Box(
+                     modifier = Modifier
+@@ -171,16 +172,18 @@
+                     )
+                 }
+
+-                query.isNotBlank() -> LazyColumn(
++                flatCatalog || query.isNotBlank() -> LazyColumn(
+                     modifier = Modifier.weight(1f),
+                     verticalArrangement = Arrangement.spacedBy(MaaDesignTokens.Spacing.sm),
+                 ) {
+                     filteredCatalog.forEach { group ->
+-                        item(key = "group-${group.groupName}") {
+-                            GroupHeader(
+-                                group = group,
+-                                tone = toneByGroup[group.groupName] ?: MaaTheme.palette.neutral,
+-                            )
++                        if (!flatCatalog) {
++                            item(key = "group-${group.groupName}") {
++                                GroupHeader(
++                                    group = group,
++                                    tone = toneByGroup[group.groupName] ?: MaaTheme.palette.neutral,
++                                )
++                            }
+                         }
+                         items(group.tasks, key = { "${group.groupName}/${it.taskName}" }) { item ->
+                             CatalogRow(
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/tasks/TasksPreviewSection.kt
+@@ -6,6 +6,4 @@
+ import android.content.Context
+ import android.content.ContextWrapper
+-import android.content.pm.ActivityInfo
+-import android.content.res.Configuration
+ import android.graphics.Rect
+ import androidx.activity.compose.BackHandler
+@@ -286,13 +284,4 @@
+     }
+
+-    // 虚拟屏是横的，竖着看只有中间一条；退出时还原用户原本的方向设置
+-    DisposableEffect(activity) {
+-        val original = activity?.requestedOrientation
+-        if (activity?.resources?.configuration?.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+-        }
+-        onDispose { if (original != null) activity.requestedOrientation = original }
+-    }
+-
+     BackHandler {
+         if (isInputBarVisible) {
 diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt
 new file mode 100644
 --- /dev/null
 +++ b/app/src/main/java/com/aliothmoon/maafw/ui/tools/ClickerScreen.kt
-@@ -0,0 +1,447 @@
+@@ -0,0 +1,448 @@
 +package com.aliothmoon.maafw.ui.tools
 +
 +import androidx.compose.animation.core.Animatable
@@ -1171,6 +1277,7 @@ new file mode 100644
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.OutlinedTextField
++import com.aliothmoon.maafw.ui.components.textFieldHeightCap
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.DisposableEffect
@@ -1517,7 +1624,7 @@ new file mode 100644
 +            suffix = { Text(stringResource(R.string.clicker_interval_unit)) },
 +            supportingText = intervalError?.let { msg -> { Text(msg) } },
 +            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-+            modifier = Modifier.fillMaxWidth(),
++            modifier = Modifier.fillMaxWidth().textFieldHeightCap(),
 +        )
 +
 +        OutlinedTextField(
@@ -1532,7 +1639,7 @@ new file mode 100644
 +                Text(stringResource(R.string.clicker_radius_hint, ClickerDefaults.MAX_RADIUS))
 +            },
 +            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-+            modifier = Modifier.fillMaxWidth(),
++            modifier = Modifier.fillMaxWidth().textFieldHeightCap(),
 +        )
 +
 +        Spacer(Modifier.height(MaaDesignTokens.Spacing.xxs))
@@ -1587,7 +1694,7 @@ new file mode 100644
 diff --git a/app/src/main/res/values-en/strings.xml b/app/src/main/res/values-en/strings.xml
 --- a/app/src/main/res/values-en/strings.xml
 +++ b/app/src/main/res/values-en/strings.xml
-@@ -456,6 +456,32 @@
+@@ -485,6 +485,32 @@
      <string name="nav_home">Home</string>
      <string name="nav_tasks">Tasks</string>
      <string name="nav_schedule">Schedule</string>
@@ -1623,7 +1730,7 @@ diff --git a/app/src/main/res/values-en/strings.xml b/app/src/main/res/values-en
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
-@@ -448,6 +448,32 @@
+@@ -477,6 +477,32 @@
      <string name="nav_home">首页</string>
      <string name="nav_tasks">任务</string>
      <string name="nav_schedule">定时</string>
@@ -1659,7 +1766,7 @@ diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strin
 diff --git a/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt b/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt
 --- a/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt
 +++ b/app/src/test/java/com/aliothmoon/maafw/privileged/FakePrivilegedService.kt
-@@ -88,6 +88,16 @@ open class FakePrivilegedService : RemoteService {
+@@ -89,6 +89,16 @@
      override fun destroy() = Unit
      override fun exit() = Unit
      override fun version(): String = "fake"
@@ -2582,3 +2689,25 @@ new file mode 100644
 +    }
 +
 +}
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VdmDisplayController.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VdmDisplayController.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VdmDisplayController.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VdmDisplayController.kt
+@@ -191,6 +191,7 @@
+             .onFailure { Ln.w("$TAG: getDeviceId failed: ${it.message}") }
+             .getOrDefault(DEVICE_ID_INVALID)
+         session = opened
++        DisplayLifecycle.generation++
+         displayId.set(display.displayId)
+         flagTier.set(tier)
+         displayGroupId.set(groupId)
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayLifecycle.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayLifecycle.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayLifecycle.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/DisplayLifecycle.kt
+@@ -8,4 +8,7 @@
+  */
+ internal object DisplayLifecycle {
+     val lock = Any()
++
++    // 在同一把锁内标记两种后台屏的每次创建，系统复用 displayId 时旧点位也必须失效。
++    var generation = 0L
+ }

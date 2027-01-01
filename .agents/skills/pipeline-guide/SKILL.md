@@ -14,12 +14,12 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 - 每次点击都基于识别结果，点击后用识别确认画面变了，不假设操作后的状态。
 - `next` 覆盖这一步有证据的正常去向和可处理的阻塞画面（弹窗、加载），力争一次截图命中；不预加不相关的全局兜底。
 - 不用 `pre_delay` / `post_delay` / `timeout` 换稳定，不靠重复点击、重试或 `max_hit` 掩盖识别问题。
-- 原版按识别结果停止的补点属于既有流程。核对 [RepeatUntil 组件](../../../docs/zh_cn/developers/custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction) 的等待条件、次数、窗口和失败去向，不擅自删减或改成单击等待。补点沿用首次识别框，轮询只判断是否停止。逐项核对调用点的停止条件与成功条件。原版明确对应的路径优先。其他页面导航和弹窗关闭按[跨模块补点授权](../../../docs/zh_cn/developers/coding-standards.md#跨模块补点授权)选择方案，禁止自行给可能重复提交的操作增加补点。
+- 原版按识别结果停止的补点属于既有流程。核对 [RepeatUntil 组件](../../../docs/zh_cn/developers/custom.md#repeatuntilfoundaction--repeatuntilnotfoundaction) 的等待条件、次数、窗口和失败去向，不擅自删减或改成单击等待。按[补点条件与上限](../../../docs/zh_cn/developers/coding-standards.md#补点条件与上限)核同一操作含首击最多三击。每击前重识别，使用最新可点击区域，核实身份、遮挡及消费价量。目标存疑即停。付款、刷新、购旗等消费操作即使原交易已经发生或未收到回执，只要原窗同一按钮持续可用，商品、币种、价格、数量和意图一致，网络正常、无遮挡且多次稳定复核无进展，仍允许按最新框补点。含首击跨重入最多三次，不能固定连点。出现结果页或正常转场就按新画面处理。竞技场恢复条件见[中断、消费和重启边界](../../../docs/zh_cn/developers/coding-standards.md#中断消费和重启边界)。
 - 不需要等待的节点显式写 `rate_limit` / `pre_delay` / `post_delay` 为 0：协议默认 `rate_limit=1000ms`、`pre_delay/post_delay=200ms`。`tools/add_node_defaults.py` 会为 Common 节点补齐这些字段。
 
 ## 业务恢复
 
-按[入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)选择首次唤醒、导航回厅和重启权限。用[业务模板](../../../tools/pipeline-generate/templates/business/)起步，在 [recovery-rules.mjs](../../../tools/pipeline-generate/recovery-rules.mjs) 登记任务、流程文件和例外。同目录多入口用 `entries`。核对 `interrupt`、`popup` 与阶段优先级，检查提交后等待和 `on_error` 是否可能重发。自动重启经 `SceneCloseForRestart` 共用整项额度。运行 `pnpm recovery:write` 并复核展开结果，再跑 `pnpm check` 和适用的节点测试。禁止为通过检查将业务整组排除。
+按[入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)选择首次唤醒、导航回厅和重启权限。用[业务模板](../../../tools/pipeline-generate/templates/business/)起步，在 [recovery-rules.mjs](../../../tools/pipeline-generate/recovery-rules.mjs) 登记任务、流程文件和例外。同目录多入口用 `entries`。核对 `interrupt`、`popup` 与阶段优先级，检查现有等待和 `on_error` 是否可能重发。遵循[中断、消费和重启边界](../../../docs/zh_cn/developers/coding-standards.md#中断消费和重启边界)，未经用户要求不得自行添加消费安全策略，实机测试预算不得写入正式流程。自动重启经 `SceneCloseForRestart` 共用整项额度。运行 `pnpm recovery:write` 并复核展开结果，再跑 `pnpm check` 和适用的节点测试。禁止为通过检查将业务整组排除。
 
 ## wait_freezes
 
@@ -31,7 +31,7 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 ## 命名与格式
 
 - 节点名用 PascalCase，以任务名或模块名为前缀。内部节点以 `__` 开头。
-- 坐标、ROI、图片以 1280×720 为基准；模板从无损原图裁剪。
+- 坐标、ROI、图片以 1280×720 为基准。优先使用无损截图，也可从清晰无遮挡的录屏帧裁剪正式模板，按[截图与录屏帧](../../../docs/zh_cn/developers/coding-standards.md#截图与录屏帧)标注来源并用其他正例和易混淆的反例验证。
 - 颜色匹配用 HSV（`method: 40`）或灰度（`method: 6`），不直接卡 RGB。
 
 ## OCR
@@ -52,9 +52,7 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 ## 先复用
 
-按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)，可独立使用 `InNetworkClear` 或 `InSceneClear`，可将 `InNetworkClear` 与正向识别组合，也可在不同业务步骤重新截图后复核遮挡。上述复用无需按新增 `NotMatched` 的条件重新论证。
-
-其他否定条件先核对节点级 `inverse` 和[参考实现](../../../docs/zh_cn/developers/README.md#上游参考)的 `next` 优先级、`[JumpBack]`。只有必须同帧排除且原版流程无法等价保护时，才使用 [NotMatched](../../../docs/zh_cn/developers/custom.md#notmatched)。`And`、`Or` 子识别不继承节点级 `inverse`，点击框取自正向条件。
+按[否定条件的选择](../../../docs/zh_cn/developers/coding-standards.md#否定条件的选择)核对独立节点的 `inverse` 和[参考实现](../../../docs/zh_cn/developers/README.md#上游参考)的 `next` 优先级、`[JumpBack]`。组合识别不继承子节点的 `inverse`。同帧互斥由对应业务判断，点击框取自正向条件。
 
 写新节点前先查[组件指南](../../../docs/zh_cn/developers/components-guide.md)，再核对控制器覆盖和实际注册的组件。业务节点只调用 [Interface](../../../assets/resource/pipeline/Interface/) 下的公共场景接口，禁止直接引用 `__ScenePrivate*`。
 
@@ -64,4 +62,4 @@ description: E7M Pipeline JSON 编写指南。基于 MaaFramework Pipeline 协�
 
 例如，[邮箱导航测试](../../../assets/tasks/SceneNavigationTest.json)直接把 `entry` 设为 `SceneEnterMailbox`。排查导航失败时，从这个节点的 `next` 顺序检查前景处理、目标页识别和回厅路径。
 
-新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。改动识别节点后运行 `pnpm test`，用例写法见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。
+新增任务还要同步 `assets/tasks/`、`assets/interface.json`、`assets/locales/interface/*.json`。新增正式任务或修改入口名时，按[业务入口与恢复候选](../../../docs/zh_cn/developers/coding-standards.md#业务入口与恢复候选)将实际 `entry` 登记到公共失败反馈并补测试。改动识别节点后运行 `pnpm test`，用例写法见[节点测试](../../../docs/zh_cn/developers/node-testing.md)。

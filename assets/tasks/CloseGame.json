@@ -5,14 +5,8 @@
             "label": "$task.CloseGame.label",
             "entry": "CloseGame",
             "description": "$task.CloseGame.description",
-            "group": [
-                "game_launch"
-            ],
             "controller": [
                 "ADB"
-            ],
-            "option": [
-                "ClientVersion"
             ]
         }
     ]

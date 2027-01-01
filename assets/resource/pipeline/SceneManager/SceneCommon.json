@@ -15,13 +15,20 @@
     },
     "__ScenePrivateGrowthExit": {
         "recognition": "And",
-        "all_of": [
-            "SceneClickToClose",
-            "__ScenePrivateGrowthTitle",
-            "InSceneClear"
-        ],
+        "all_of": ["__ScenePrivateGrowthExitSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateGrowthExit",
+            "retry_node": "__ScenePrivateGrowthExit",
+            "input_after": [
+                "__ScenePrivateForestReached",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -99,13 +106,20 @@
     },
     "__ScenePrivateForestExit": {
         "recognition": "And",
-        "all_of": [
-            "__ScenePrivateBackButton",
-            "__ScenePrivateForestTitle",
-            "InSceneClear"
-        ],
+        "all_of": ["__ScenePrivateForestExitSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateForestExit",
+            "retry_node": "__ScenePrivateForestExit",
+            "input_after": [
+                "__ScenePrivateSanctuaryReached",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -139,13 +153,19 @@
     },
     "__ScenePrivateMailboxExit": {
         "recognition": "And",
-        "all_of": [
-            "__ScenePrivateBackButton",
-            "__ScenePrivateMailboxTitle",
-            "InSceneClear"
-        ],
+        "all_of": ["__ScenePrivateMailboxExitSource"],
         "pre_delay": 0,
-        "action": "Click",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateMailboxExit",
+            "retry_node": "__ScenePrivateMailboxExit",
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
@@ -165,13 +185,22 @@
     },
     "__ScenePrivateBuffEffectsClose": {
         "recognition": "And",
-        "all_of": [
-            "SceneClickToClose",
-            "InBuffEffects"
-        ],
+        "all_of": ["__ScenePrivateBuffEffectsCloseSource"],
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateBuffEffectsClose",
+            "retry_node": "__ScenePrivateBuffEffectsClose",
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -191,14 +220,22 @@
     },
     "__ScenePrivateFriendshipArrivalClose": {
         "recognition": "And",
-        "all_of": [
-            "InFriendshipArrival",
-            "SceneDialogClickToClose"
-        ],
-        "box_index": 1,
+        "all_of": ["__ScenePrivateFriendshipArrivalCloseSource"],
         "pre_delay": 0,
-        "action": "Click",
-        "target_method": "Center",
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "wait_node": "__ScenePrivateFriendshipArrivalClose",
+            "retry_node": "__ScenePrivateFriendshipArrivalClose",
+            "input_after": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ],
+            "action_param": {
+                "target_method": "Center"
+            }
+        },
         "post_delay": 0,
         "rate_limit": 500,
         "next": [
@@ -216,11 +253,342 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "__ScenePrivateExitPage": {
+        "desc": "返回动作取同帧正向页标识。仅看到箭头时不能据此区分层级。",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateMailboxTitle",
+            "__ScenePrivateForestTitle",
+            "InArenaTeamReady",
+            "InArenaList",
+            "InArenaHub",
+            "InSanctuary",
+            "InGuild",
+            "InWorldBoss",
+            "InForge",
+            "InSummon",
+            "InSecretShop",
+            "InEpisode"
+        ]
+    },
     "__ScenePrivateAnyExit": {
-        "desc": "退出当前场景，触屏入口由 ADB 资源覆盖",
+        "desc": "末位回厅。识别亮态箭头后点击一次，回跳重认大厅和当前层。",
         "max_hit": 100,
-        "action": "ClickKey",
-        "key": 27,
-        "post_delay": 3000
+        "recognition": "And",
+        "all_of": ["__ScenePrivateAnyExitSource"],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SceneInput",
+        "custom_action_param": {
+            "mode": "back",
+            "input_after": ["__ScenePrivateAnyEnterHomeSuccess"]
+        },
+        "anchor": {
+            "SceneHomeArrival": "__ScenePrivateReturnHomeSeen"
+        },
+        "post_delay": 1000
+    },
+    "__ScenePrivateReturnHomeSeen": {
+        "desc": "返回箭头后首次看到大厅，短暂确认后回跳，由公共回厅重新截图并优先处理遮挡。",
+        "recognition": "And",
+        "all_of": ["InHomeArrived"],
+        "pre_delay": 0,
+        "post_delay": 100,
+        "rate_limit": 0,
+        "next": [
+            "SceneAnyEnterHome"
+        ]
+    },
+    "__ScenePrivateGrowthExitSource": {
+        "recognition": "And",
+        "all_of": [
+            "SceneClickToClose",
+            "__ScenePrivateGrowthTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForestExitSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateForestTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxExitSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            "__ScenePrivateMailboxTitle"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateBuffEffectsCloseSource": {
+        "recognition": "And",
+        "all_of": [
+            "SceneClickToClose",
+            "InBuffEffects"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateFriendshipArrivalCloseSource": {
+        "recognition": "And",
+        "all_of": [
+            "InFriendshipArrival",
+            "SceneDialogClickToClose"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateAnyExitSource": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateBackButton",
+            {
+                "recognition": "Or",
+                "any_of": [
+                    "__ScenePrivateExitPage",
+                    {
+                        "recognition": "DirectHit"
+                    }
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateNetworkClearReached": {
+        "recognition": "And",
+        "all_of": ["__ScenePrivateNetworkBlocked"],
+        "inverse": true,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "NetworkRecovered",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateBusinessInputClearReached": {
+        "recognition": "And",
+        "all_of": ["InBusinessInputBlocked"],
+        "inverse": true,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateArenaListReached": {
+        "recognition": "And",
+        "all_of": ["InArenaList"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateMailboxReached": {
+        "recognition": "And",
+        "all_of": ["InMailbox"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSecretShopReached": {
+        "recognition": "And",
+        "all_of": ["InSecretShop"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForgeReached": {
+        "recognition": "And",
+        "all_of": ["InForge"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateEpisodeReached": {
+        "recognition": "And",
+        "all_of": ["InEpisode"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSummonReached": {
+        "recognition": "And",
+        "all_of": ["InSummon"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateGuildReached": {
+        "recognition": "And",
+        "all_of": ["InGuild"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateForestReached": {
+        "recognition": "And",
+        "all_of": ["InForest"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateSanctuaryReached": {
+        "recognition": "And",
+        "all_of": ["InSanctuary"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateWorldBossReached": {
+        "recognition": "And",
+        "all_of": ["InWorldBoss"],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateCancelExit": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateCancelExitSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateCancelExit",
+            "wait_node": "__ScenePrivateCancelExit",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateCancelExitSource": {
+        "recognition": "Or",
+        "any_of": [
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ScenePrivateExitCancelButton",
+                    "__ScenePrivateExitTitle"
+                ],
+                "pre_delay": 0,
+                "post_delay": 0,
+                "rate_limit": 0
+            },
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ScenePrivateExitCancelButtonUpdated",
+                    "__ScenePrivateExitTitleUpdated"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitCancelButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            367,
+            379,
+            333,
+            173
+        ],
+        "template": "SceneManager/ExitCancel.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            433,
+            232,
+            467,
+            187
+        ],
+        "template": "SceneManager/ExitTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeBack": {
+        "desc": "仅登录和公共回厅末位使用，已知页面交回原分流。",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateHomeBackKnown"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "HomeBack",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeBackKnown": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateCancelExitSource",
+            "InHomeWakeKnown",
+            "InBusinessInputBlocked",
+            "InHomeArrived",
+            "__ScenePrivateAnyExitSource",
+            "__ArenaField",
+            "__ArenaFlagDialogVisible",
+            "__ArenaRefreshDialogVisible",
+            "InBattleMvpConfirm",
+            "InBattleLoot",
+            "__ExploreKnownScreen",
+            "EpisodeCombatVisible",
+            "__SecretShopPayment",
+            "__ShopEnergyBuySingleSource",
+            "__ShopEnergyBuyMaxSource"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitCancelButtonUpdated": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            367,
+            379,
+            333,
+            173
+        ],
+        "template": "SceneManager/ExitCancelUpdated.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitTitleUpdated": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            433,
+            232,
+            467,
+            187
+        ],
+        "template": "SceneManager/ExitTitleUpdated.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

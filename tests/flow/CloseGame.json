@@ -1,0 +1,42 @@
+{
+    "steps": {
+        "home": {
+            "image": "Home.png",
+            "stop_app": "com.stove.epic7.google",
+            "actions": [
+                "CloseGame"
+            ]
+        },
+        "closed": {
+            "closed": true
+        },
+        "cn-home": {
+            "image": "home.png",
+            "stop_app": "com.zlongame.cn.epicseven",
+            "actions": [
+                "CloseGame"
+            ]
+        }
+    },
+    "cases": [
+        {
+            "name": "close-game",
+            "maxCaptures": 1,
+            "entry": "CloseGame",
+            "steps": [
+                "home",
+                "closed"
+            ]
+        },
+        {
+            "name": "close-cn-game",
+            "resource": "CN",
+            "maxCaptures": 1,
+            "entry": "CloseGame",
+            "steps": [
+                "cn-home",
+                "closed"
+            ]
+        }
+    ]
+}

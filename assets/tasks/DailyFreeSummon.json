@@ -1,0 +1,13 @@
+{
+    "task": [
+        {
+            "name": "DailyFreeSummon",
+            "label": "$task.DailyFreeSummon.label",
+            "entry": "DailyFreeSummon",
+            "default_check": false,
+            "controller": [
+                "ADB"
+            ]
+        }
+    ]
+}

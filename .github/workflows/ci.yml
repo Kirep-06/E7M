@@ -1,6 +1,16 @@
 name: ci
 
 on:
+  workflow_dispatch:
+    inputs:
+      compare_pr:
+        description: Compare an open PR on its ci/* branch without signing or publishing
+        type: string
+        required: false
+      full:
+        description: Run an independent full regression on dev
+        type: boolean
+        default: false
   pull_request:
     branches: [dev, main]
   push:
@@ -15,51 +25,163 @@ concurrency:
 
 jobs:
   scope:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     outputs:
+      full: ${{ steps.scope.outputs.full }}
       jobs: ${{ steps.scope.outputs.jobs }}
+      reused: ${{ steps.scope.outputs.reused }}
+      windows: ${{ steps.scope.outputs.windows }}
+      android: ${{ steps.scope.outputs.android }}
+      coverage: ${{ steps.scope.outputs.coverage }}
+      proofs: ${{ steps.scope.outputs.proofs }}
       languages: ${{ steps.scope.outputs.languages }}
       assemble: ${{ steps.scope.outputs.assemble }}
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           fetch-depth: 0
           sparse-checkout: .github
           persist-credentials: false
       - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/ci_scope.py
 
   resource:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'resource')
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'resource') && !contains(fromJSON(needs.scope.outputs.reused), 'resource')
     uses: ./.github/workflows/check.yml
 
   test:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.jobs), 'test')
     uses: ./.github/workflows/test.yml
+    with:
+      coverage: ${{ needs.scope.outputs.coverage }}
+      proofs: ${{ needs.scope.outputs.proofs }}
 
   go:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'go')
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'go') && !contains(fromJSON(needs.scope.outputs.reused), 'go')
     uses: ./.github/workflows/go-check.yml
 
   lint:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'lint')
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'lint') && !contains(fromJSON(needs.scope.outputs.reused), 'lint')
     uses: ./.github/workflows/lint.yml
 
-  windows:
+  windows-candidate:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'windows')
+    if: needs.scope.outputs.windows != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ready: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v6
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Verify original PR build
+        id: fetch
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.scope.outputs.windows }}
+          PLATFORM: windows
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/ci_candidate.py
+      - name: Upload verified candidate
+        id: upload
+        uses: actions/upload-artifact@v6
+        if: steps.fetch.outcome == 'success'
+        with:
+          name: E7M-v2-win-x64
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  windows:
+    needs: [scope, windows-candidate]
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.windows-candidate.result != 'failure' && needs.windows-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'windows') }}
     uses: ./.github/workflows/install.yml
 
-  android:
+  android-candidate:
     needs: scope
-    if: contains(fromJSON(needs.scope.outputs.jobs), 'android')
+    if: needs.scope.outputs.android != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ready: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v6
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Verify original PR build
+        id: fetch
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.scope.outputs.android }}
+          PLATFORM: android
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/ci_candidate.py
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=candidate/app-debug.apk
+          "$tools/apksigner" verify "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep "^package: name='com.aliothmoon.maafw.e7m.debug' "
+      - name: Sign and verify distributable Debug APK
+        if: steps.fetch.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        env:
+          APK_PATH: candidate/app-debug.apk
+          KEYSTORE_BASE64: ${{ secrets.E7M_DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.E7M_DEBUG_KEYSTORE_PASSWORD }}
+        run: bash .github/scripts/sign_debug.sh
+      - name: Upload verified candidate
+        id: upload
+        uses: actions/upload-artifact@v6
+        if: steps.fetch.outcome == 'success'
+        with:
+          name: E7M-v2-android-arm64-v8a-debug
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  android:
+    needs: [scope, android-candidate]
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.android-candidate.result != 'failure' && needs.android-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'android') }}
     uses: ./.github/workflows/android.yml
     with:
       assemble: ${{ needs.scope.outputs.assemble }}
+    secrets:
+      E7M_DEBUG_KEYSTORE_BASE64: ${{ (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_BASE64 || '' }}
+      E7M_DEBUG_KEYSTORE_PASSWORD: ${{ (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_PASSWORD || '' }}
 
   codeql:
     needs: scope
@@ -69,14 +191,16 @@ jobs:
       languages: ${{ needs.scope.outputs.languages }}
 
   ci-gate:
-    if: always() && github.event_name == 'pull_request'
-    needs: [scope, resource, test, go, lint, windows, android]
+    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    needs: [scope, resource, test, go, lint, windows-candidate, android-candidate, windows, android]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Verify selected checks
         env:
           RESULTS: ${{ toJSON(needs) }}
+          ALLOW_REUSE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_attempt == 1 }}
+          FORCE_FULL: ${{ github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: python
         run: |
           import json
@@ -91,12 +215,38 @@ jobs:
           if not isinstance(selected, list):
               sys.exit("Invalid CI scope")
 
+          reused = set(json.loads(scope["outputs"]["reused"]))
+          if not reused <= {"go", "resource", "lint"} or not reused <= set(selected):
+              sys.exit("Invalid PR checks")
+          allow = os.environ["ALLOW_REUSE"] == "true" and os.environ["FORCE_FULL"] != "true"
+          if not allow and (reused or json.loads(scope["outputs"]["proofs"])):
+              sys.exit("Unexpected PR evidence")
+          if os.environ["FORCE_FULL"] == "true" or scope["outputs"]["full"] == "true":
+              if set(selected) != {"resource", "test", "go", "lint", "windows", "android"}:
+                  sys.exit("Incomplete regression plan")
+              if scope["outputs"]["coverage"] != "all":
+                  sys.exit("Expected all test shards")
+
+          for platform in ("windows", "android"):
+              candidate = results.pop(platform + "-candidate")
+              requested = bool(scope["outputs"].get(platform))
+              if requested and (not allow or platform not in selected):
+                  sys.exit(f"Unexpected {platform} candidate")
+              if candidate["result"] != ("success" if requested else "skipped"):
+                  sys.exit(f"Invalid {platform} candidate result")
+              if requested and candidate["outputs"].get("ready") == "true":
+                  reused.add(platform)
+          print("Verified PR results:", sorted(reused))
+
           # An empty selection is valid for docs. A missing selected job is not.
           failed = False
           for name in sorted(set(selected) | results.keys()):
-              expected = "success" if name in selected else "skipped"
+              expected = "success" if name in selected and name not in reused else "skipped"
               actual = results.get(name, {}).get("result", "missing")
               print(f"{name}: {actual} (expected {expected})")
               if actual != expected:
                   failed = True
           sys.exit(int(failed))
+      - name: Verified merge ${{ github.sha }}
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        run: echo "Verified PR merge tree"

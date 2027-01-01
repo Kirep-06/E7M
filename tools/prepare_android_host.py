@@ -1,8 +1,8 @@
 """Apply E7M changes to a clean MaaFwApp checkout and print the APK version code."""
 
+import argparse
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 
@@ -26,9 +26,19 @@ def replace(path: Path, old: str, new: str) -> None:
     path.write_text(source.replace(old, new), encoding="utf-8", newline="\n")
 
 
-def prepare(host: Path) -> None:
-    patch = Path(__file__).resolve().parents[1] / "Android/clicker.patch"
-    subprocess.run(["git", "apply", str(patch)], cwd=host, check=True)
+def prepare(host: Path, *, with_tests: bool = False) -> None:
+    patches = Path(__file__).resolve().parents[1] / "Android"
+    for name in (
+        "clicker.patch",
+        "host-wait.patch",
+        "host-permissions.patch",
+        "host-logs.patch",
+        "host-startup.patch",
+        "host-debug-recording.patch",
+    ):
+        subprocess.run(["git", "apply", str(patches / name)], cwd=host, check=True)
+    if with_tests:
+        subprocess.run(["git", "apply", str(patches / "host-profile-tests.patch")], cwd=host, check=True)
     app = host / "app/src/main/java/com/aliothmoon/maafw"
     gradle = host / "build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle"
     replace(app / "constant/MiscConstants.kt", 'const val UA = "MaaFwApp"', 'const val UA = "e7m_android"')
@@ -48,8 +58,8 @@ def prepare(host: Path) -> None:
     # 调试签名不能覆盖正式版。只隔离 debug，保留 release 的升级路径。
     replace(
         convention,
-        'getByName("debug") {',
-        'getByName("debug") {\n                    applicationIdSuffix = ".debug"',
+        'const val DEBUG_APP_ID_SUFFIX = ".dev"',
+        'const val DEBUG_APP_ID_SUFFIX = ".debug"',
     )
     installer = app / "project/PiInstaller.kt"
     replace(
@@ -84,6 +94,11 @@ def prepare(host: Path) -> None:
 
 
 if __name__ == "__main__":
-    code = version_code(sys.argv[2])
-    prepare(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("host", type=Path)
+    parser.add_argument("tag")
+    parser.add_argument("--with-tests", action="store_true", help="Adapt upstream unit tests to the E7M profile")
+    args = parser.parse_args()
+    code = version_code(args.tag)
+    prepare(args.host, with_tests=args.with_tests)
     print(code)

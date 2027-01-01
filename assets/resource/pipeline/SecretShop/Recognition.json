@@ -13,8 +13,7 @@
                 "template": "SecretShop/Refresh.png",
                 "method": 10001,
                 "threshold": 0.9
-            },
-            "InSecretShop"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -87,17 +86,7 @@
     "__SecretShopRefreshDialog": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    517,
-                    305,
-                    247,
-                    35
-                ],
-                "template": "SecretShop/Question.png",
-                "threshold": 0.88
-            },
+            "__SecretShopRefreshQuestion",
             {
                 "recognition": "TemplateMatch",
                 "roi": [
@@ -109,9 +98,7 @@
                 "template": "SecretShop/Confirm.png",
                 "method": 10001,
                 "threshold": 0.88
-            },
-            "InNetworkClear",
-            "InDateChangeClear"
+            }
         ],
         "box_index": 1,
         "pre_delay": 0,
@@ -148,17 +135,7 @@
     "__SecretShopBottomLayout": {
         "recognition": "And",
         "all_of": [
-            {
-                "recognition": "TemplateMatch",
-                "roi": [
-                    1068,
-                    165,
-                    38,
-                    36
-                ],
-                "template": "SceneManager/SecretShopCoin.png",
-                "threshold": 0.84
-            },
+            "__SecretShopBottomFirstCoin",
             {
                 "recognition": "TemplateMatch",
                 "roi": [
@@ -197,5 +174,30 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__SecretShopBottomFirstCoin": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            1068,
+            165,
+            38,
+            36
+        ],
+        "template": "SceneManager/SecretShopCoin.png",
+        "threshold": 0.84,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__SecretShopRefreshQuestion": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            517,
+            305,
+            247,
+            35
+        ],
+        "template": "SecretShop/Question.png",
+        "threshold": 0.88
     }
 }

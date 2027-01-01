@@ -9,7 +9,6 @@
                 "ADB"
             ],
             "option": [
-                "ClientVersion",
                 "ForgeThreshold",
                 "ForgeMinutes"
             ]

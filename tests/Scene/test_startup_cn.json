@@ -1,0 +1,84 @@
+{
+    "configs": {
+        "name": "国服启动标题",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "title.png",
+            "hits": [
+                "OpenGameTitleSource",
+                {
+                    "node": "EnterGame",
+                    "box": [
+                        582,
+                        585,
+                        116,
+                        22
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "dark.png",
+            "hits": []
+        },
+        {
+            "image": "intro.png",
+            "hits": []
+        },
+        {
+            "image": "account.png",
+            "hits": []
+        },
+        {
+            "image": "welcome.png",
+            "hits": []
+        },
+        {
+            "image": "version.png",
+            "hits": []
+        },
+        {
+            "image": "fade.png",
+            "hits": []
+        },
+        {
+            "image": "early.png",
+            "hits": []
+        },
+        {
+            "image": "home.png",
+            "hits": []
+        },
+        {
+            "image": "Loading12.png",
+            "hits": []
+        },
+        {
+            "image": "Title12.png",
+            "hits": [
+                "OpenGameTitleSource",
+                {
+                    "node": "EnterGame",
+                    "box": [
+                        582,
+                        585,
+                        116,
+                        22
+                    ]
+                }
+            ]
+        },
+        {
+            "image": "Home12.png",
+            "hits": []
+        },
+        {
+            "image": "Home12Ready.png",
+            "hits": []
+        }
+    ]
+}

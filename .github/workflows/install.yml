@@ -8,7 +8,7 @@ on:
   workflow_call:
 
 concurrency:
-  group: install-${{ github.ref }}
+  group: install-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -17,17 +17,30 @@ env:
 jobs:
   build_and_install:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/E7MTestset/
+            ${{ (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')) && '/tests/E7MTestset/' || '' }}
 
       - name: Start resource monitor
         continue-on-error: true
         run: node .github/scripts/resources.mjs start
 
       - name: Initialize Windows build dependencies
-        run: git submodule update --init --depth 1 assets/resource/model agent/cpp-algo/MaaUtils
+        run: python .github/scripts/ci_git.py submodule update --init --depth 1 agent/cpp-algo/MaaUtils
+
+      - uses: ./.github/actions/model
+        timeout-minutes: 6
 
       - uses: astral-sh/setup-uv@v10.3.0
         with:
@@ -35,6 +48,7 @@ jobs:
           cache-python: true
 
       - name: Setup Windows 10 SDK
+        timeout-minutes: 5
         uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5
         with:
           sdk-version: 26100
@@ -51,10 +65,11 @@ jobs:
         uses: actions/cache@v5
         with:
           path: agent/cpp-algo/MaaUtils/MaaDeps
-          key: maadeps-win-x64-${{ hashFiles('tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
+          key: maadeps-v2-win-x64-${{ hashFiles('.gitmodules', 'tools/maadeps-download.py', 'agent/cpp-algo/MaaUtils/tools/maadeps_download.py') }}
         id: cache-maadeps
 
       - name: Bootstrap MaaDeps
+        timeout-minutes: 5
         if: steps.cache-maadeps.outputs.cache-hit != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -62,6 +77,7 @@ jobs:
           uv run tools/maadeps-download.py x64-windows
 
       - name: Download MaaFramework
+        timeout-minutes: 4
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
@@ -74,38 +90,25 @@ jobs:
       - name: Select scene test tasks for this build
         run: node tools/pipeline-generate/scene-tests.mjs --ci
 
-      - name: Install resources and both agents
-        shell: pwsh
-        run: |
-          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
-          uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
-
-      - name: Prepare agent runtimes for tests and packaging
-        shell: pwsh
-        run: |
-          Copy-Item deps/bin/* install/maafw -Recurse -Force
-          foreach ($dll in 'MaaAgentServer.dll','MaaUtils.dll','opencv_world4_maa.dll') {
-            Copy-Item -LiteralPath "deps/bin/$dll" -Destination install/agent -Force
-          }
-
-      # PR 和分支推送由 test.yml 独立验证。保留发版和手动构建的 Windows 测试。
-      - uses: pnpm/action-setup@v6
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-
-      - uses: actions/setup-node@v6
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+      # Drop this backport when upstream synchronizes Transceiver::poll and set_timeout.
+      - name: Checkout matching MaaAgentClient source
+        uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
-          node-version: 22
-          cache: "pnpm"
-
-      - name: Run node recognition tests
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm test
+          repository: MaaXYZ/MaaFramework
+          ref: 166dad1d067860fc83b380cba1b2bfc8e226ee56
+          path: framework
+          persist-credentials: false
 
       - name: Checkout MFAAvalonia v2.16.6
         uses: actions/checkout@v6
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           repository: MaaXYZ/MFAAvalonia
           ref: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a
@@ -120,8 +123,27 @@ jobs:
         run: python tools/prepare_windows_host.py mfa
 
       - name: Archive corresponding Windows host source
-        if: github.ref_type == 'tag'
-        run: tar --exclude=.git -czf windows-host.tar.gz -C mfa .
+        shell: python
+        run: |
+          import tarfile
+          from pathlib import PurePosixPath
+
+          def exclude_git(member):
+              return None if ".git" in PurePosixPath(member.name).parts else member
+
+          # Exercise the release archive on every Windows build. Only tags upload it.
+          path = "windows-host.tar.gz"
+          with tarfile.open(path, "w:gz") as archive:
+              archive.add("mfa", arcname=".", filter=exclude_git)
+              archive.add("framework", filter=exclude_git)
+              archive.add("tools/patches/mfa-agent-client", filter=exclude_git)
+
+          with tarfile.open(path, "r:gz") as archive:
+              files = {m.name.removeprefix("./") for m in archive if m.isfile() and m.size}
+              required = {"LICENSE", "framework/LICENSE.md", "tools/patches/mfa-agent-client/timeout.patch"}
+              if missing := required - files:
+                  raise SystemExit(f"Missing source files: {sorted(missing)}")
+              print(f"Validated {len(files)} non-empty source files")
 
       - uses: actions/upload-artifact@v6
         if: github.ref_type == 'tag'
@@ -131,9 +153,65 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Build MFAAvalonia with E7M updates
-        working-directory: mfa
-        run: dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-x64
+      - name: Cache Windows host NuGet packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-win-x64-${{ hashFiles('mfa/**/*.csproj', 'mfa/**/*.props', 'mfa/**/*.targets', 'mfa/**/NuGet.Config') }}
+
+      - name: Publish Windows host alongside resources and agents
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
+          $publish = Start-Process dotnet -WorkingDirectory mfa -NoNewWindow -PassThru -ArgumentList @(
+            'publish', 'MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj', '-c', 'Release', '-r', 'win-x64'
+          )
+          try {
+            uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
+            if ($LASTEXITCODE) { throw "Agent build failed ($LASTEXITCODE)" }
+          } finally {
+            if (!$publish.WaitForExit(300000)) {
+              $publish.Kill($true)
+              throw 'Windows host publish timed out'
+            }
+          }
+          if ($publish.ExitCode) { throw "Windows host build failed ($($publish.ExitCode))" }
+
+      - name: Build Windows client with atomic Agent cancellation
+        shell: pwsh
+        run: |
+          if ($env:MAAFW_VERSION -ne 'v6.1.0-rc.1') { throw 'Review the MaaAgentClient timeout backport before upgrading' }
+          $build = "$env:RUNNER_TEMP/agent-client"
+          cmake -S tools/patches/mfa-agent-client -B $build -A x64 "-DMAA_HASH_VERSION=$env:MAAFW_VERSION"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build $build --config RelWithDebInfo --target MaaAgentClient
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item "$build/bin/RelWithDebInfo/MaaAgentClient.dll" deps/bin/MaaAgentClient.dll -Force
+
+      - name: Prepare agent runtimes for tests and packaging
+        shell: pwsh
+        run: |
+          Copy-Item deps/bin/* install/maafw -Recurse -Force
+          foreach ($dll in 'MaaAgentServer.dll','MaaUtils.dll','opencv_world4_maa.dll') {
+            Copy-Item -LiteralPath "deps/bin/$dll" -Destination install/agent -Force
+          }
+
+      # PR 和分支推送由 test.yml 独立验证。保留发版和手动构建的 Windows 测试。
+      - uses: pnpm/action-setup@v6
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')
+
+      - uses: actions/setup-node@v6
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Run node recognition tests
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.workflow == 'install')
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
 
       - name: Assemble MFAAvalonia and matching host runtime
         shell: pwsh
@@ -149,16 +227,42 @@ jobs:
           $native = 'install/runtimes/win-x64/native'
           Move-Item -LiteralPath $native -Destination original-native
           Copy-Item -LiteralPath deps/bin -Destination $native -Recurse
+          $client = (Get-FileHash "$env:RUNNER_TEMP/agent-client/bin/RelWithDebInfo/MaaAgentClient.dll").Hash
+          foreach ($dir in 'install/maafw', $native) {
+            if ((Get-FileHash "$dir/MaaAgentClient.dll").Hash -ne $client) { throw "Wrong MaaAgentClient in $dir" }
+          }
           foreach ($file in 'E7M.exe','MFAAvalonia.dll','MFAAvalonia.runtimeconfig.json','interface.json','agent/go-service.exe','agent/cpp-algo.exe','maafw/MaaFramework.dll','runtimes/win-x64/native/MaaFramework.dll') {
             if (!(Test-Path -LiteralPath "install/$file" -PathType Leaf)) { throw "Missing $file" }
           }
 
-      - uses: actions/upload-artifact@v6
+      - name: Upload package
+        id: package
+        uses: actions/upload-artifact@v6
         with:
           name: E7M-v2-win-x64
           path: install/
+          compression-level: 1
           if-no-files-found: error
           retention-days: 7
+
+      - name: Identify original build
+        id: identity
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        continue-on-error: true
+        env:
+          PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
+          PACKAGE_DIGEST: ${{ steps.package.outputs.artifact-digest }}
+        run: python .github/scripts/ci_build.py windows
+
+      - name: Record original build
+        if: steps.identity.outputs.hash != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-v1-windows-${{ steps.package.outputs.artifact-id }}-${{ github.sha }}-${{ steps.identity.outputs.hash }}
+          path: build-proof.json
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Summarize runner resources
         if: always()

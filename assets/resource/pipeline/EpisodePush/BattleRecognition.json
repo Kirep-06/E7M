@@ -150,7 +150,8 @@
         "template": [
             "EpisodePush/StorySkip.png"
         ],
-        "threshold": 0.95
+        "green_mask": true,
+        "threshold": 0.9
     },
     "EpisodeStoryConfirm": {
         "recognition": "TemplateMatch",
@@ -168,9 +169,12 @@
     "EpisodeMotionExcluded": {
         "recognition": "Or",
         "any_of": [
+            "EpisodeWaitDialogue",
             "EpisodePauseIcon",
             "EpisodeBattlePause",
             "EpisodeBattleAuto",
+            "InBattleMvpConfirm",
+            "InNetworkDisconnected",
             "EpisodeVideoHint",
             "EpisodeVideoDownload",
             "EpisodeStorySkip",
@@ -199,7 +203,8 @@
             "EpisodeSupportLoading",
             "EpisodeStageFocus",
             "InSkippableTutorial",
-            "InBattleTeamWarning"
+            "InBattleTeamWarning",
+            "EpisodeGoldClear"
         ]
     },
     "EpisodeStoryPrompt": {
@@ -224,6 +229,14 @@
         "template": "EpisodePush/Pause.png",
         "threshold": 0.9
     },
+    "__EpisodeBattleOrResult": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeCombatVisible",
+            "EpisodeClear",
+            "EpisodeFailed"
+        ]
+    },
     "EpisodeSkipBlocked": {
         "recognition": "Or",
         "any_of": [
@@ -234,7 +247,75 @@
             "EpisodeVideoDownload",
             "InBattleTeamWarning",
             "EpisodePowerWarning",
-            "EpisodeSettlementVisible"
+            "EpisodeSettlementVisible",
+            "__EpisodeBattleOrResult"
         ]
+    },
+    "EpisodeAnyMission": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeMissionLeft",
+            "EpisodeMissionCenter",
+            "EpisodeMissionRight"
+        ]
+    },
+    "EpisodeGoldClear": {
+        "desc": "无任务栏的单星金色胜利图案，包含完整星芒、光环和 CLEAR。",
+        "recognition": "TemplateMatch",
+        "roi": [
+            377,
+            24,
+            526,
+            332
+        ],
+        "template": "EpisodePush/GoldClear.png",
+        "threshold": 0.95
+    },
+    "EpisodeGoldVisible": {
+        "recognition": "And",
+        "all_of": [
+            "EpisodeGoldClear",
+            {"recognition": "Custom", "custom_recognition": "EpisodeGoldResult"}
+        ]
+    },
+    "EpisodeDialogueReached": {
+        "recognition": "Or",
+        "any_of": [
+            "EpisodeWaitDialogue",
+            "__EpisodeConfirmStorySource",
+            "__EpisodeSkipStoryVisible"
+        ],
+        "pre_delay": 0,
+        "anchor": {
+            "EpisodeDialogueBattle": "__EpisodeInCombat",
+            "EpisodeDialogueReturn": "__EpisodeResumeSeek",
+            "EpisodeDialogueBattleVisible": "EpisodeCombatVisible"
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "EpisodeWaitDialogue": {
+        "desc": "只有剧情记录图标时只观察，跳过、确认、视频提示和战果仍由原分支处理。",
+        "recognition": "And",
+        "all_of": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
+                    1075,
+                    14,
+                    52,
+                    51
+                ],
+                "template": "EpisodePush/Dialogue.png",
+                "threshold": 0.9
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "EpisodeDialogueOnly"
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

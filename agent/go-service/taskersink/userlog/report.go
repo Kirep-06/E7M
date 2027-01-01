@@ -47,7 +47,7 @@ func (s *recovery) action(name string, starting bool) Message {
 				s.network = true
 				return Message{{Text: Text("network"), Style: "warn"}}
 			}
-		case "SceneWaitDateHome", "SceneRecoverDateChange", "__ScenePrivateDateClose", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__ForgeDateChange",
+		case "__ExploreDate", "__WorldBossDate", "__WorldBossRoundDate", "SceneRecoverDateChange", "__ScenePrivateDateClose", "__SecretShopDateChange", "__SecretShopDateExitPurchase", "__ForgeDateChange",
 			"__ArenaDateResume", "__ArenaDateFinish", "__EpisodeDateSeek", "__EpisodeDateEnter", "__EpisodeDateSubmitted", "__EpisodeDateUnwind", "__EpisodeDateDefeat":
 			if !s.date {
 				s.date = true
@@ -60,7 +60,7 @@ func (s *recovery) action(name string, starting bool) Message {
 	// A disappearing retry button alone does not establish connectivity.
 	if s.network {
 		switch name {
-		case "InNetworkClear", "__ScenePrivateAnyEnterHomeSuccess", "__SecretShopFresh", "__SecretShopPurchased", "__SecretShopTopReady", "__SecretShopBottomReady",
+		case "__ScenePrivateNetworkClearReached", "__ScenePrivateAnyEnterHomeSuccess", "__SecretShopFresh", "__SecretShopPurchased", "__SecretShopTopReady", "__SecretShopBottomReady",
 			"__ArenaQuickWon", "__ArenaWon", "__ArenaLost", "__ArenaNpcList", "__ArenaPvpList",
 			"__ForgeHome", "__ForgeFinish", "EpisodePush", "EpisodeStart", "SecretShop", "ArenaNpc", "ArenaPvp", "ArtenaForge":
 			s.network = false

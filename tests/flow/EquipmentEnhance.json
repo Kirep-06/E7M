@@ -1,0 +1,389 @@
+{
+    "imageRoot": ".",
+    "steps": {
+        "rare": {
+            "image": "EquipmentEnhance/Rare.png",
+            "click": [
+                1111,
+                655,
+                95,
+                42
+            ],
+            "actions": [
+                "__EquipmentStartItem"
+            ]
+        },
+        "base": {
+            "image": "EquipmentEnhance/Base.png",
+            "actions": [
+                "__EquipmentEvaluate",
+                "__EquipmentDone"
+            ]
+        },
+        "login": {
+            "image": "Scene/Login.png"
+        },
+        "gray": {
+            "image": "EquipmentEnhance/GrayBag.png",
+            "click": [
+                1115,
+                659,
+                87,
+                34
+            ],
+            "actions": [
+                "__EquipmentStartItem"
+            ]
+        },
+        "grayDisabled": {
+            "image": "EquipmentEnhance/GrayPanel.png",
+            "actions": [
+                "__EquipmentEvaluate",
+                "__EquipmentDone"
+            ]
+        },
+        "grayBack": {
+            "image": "EquipmentEnhance/GrayPanel.png",
+            "click": [
+                14,
+                10,
+                45,
+                47
+            ],
+            "actions": [
+                "__EquipmentEvaluate",
+                "__EquipmentBack"
+            ]
+        },
+        "grayLimit": {
+            "image": "EquipmentEnhance/GrayBag.png",
+            "actions": [
+                "__EquipmentReturned",
+                "__EquipmentDone"
+            ]
+        },
+        "graySelect": {
+            "image": "EquipmentEnhance/GrayBag.png",
+            "click": [
+                513,
+                177,
+                42,
+                42
+            ],
+            "actions": [
+                "__EquipmentReturned",
+                "__EquipmentSelect"
+            ]
+        },
+        "nextItem": {
+            "image": "EquipmentEnhance/GrayNextBag.png",
+            "click": [
+                1115,
+                659,
+                87,
+                34
+            ],
+            "actions": [
+                "__EquipmentStartItem"
+            ]
+        },
+        "nextPanel": {
+            "image": "EquipmentEnhance/GrayNextPanel.png",
+            "stopAfter": 1
+        },
+        "powderBag": {
+            "image": "EquipmentEnhance/PowderBag.png",
+            "click": [
+                1115,
+                659,
+                87,
+                34
+            ],
+            "actions": [
+                "__EquipmentStartItem"
+            ]
+        },
+        "powderNine": {
+            "image": "EquipmentEnhance/PowderNine.png",
+            "click": [
+                1006,
+                643,
+                124,
+                36
+            ],
+            "actions": [
+                "__EquipmentEvaluate",
+                "__EquipmentAuto"
+            ]
+        },
+        "powderPick12": {
+            "image": "EquipmentEnhance/PowderPick12.png",
+            "click": [
+                1012,
+                397,
+                112,
+                32
+            ],
+            "actions": [
+                "__EquipmentTier"
+            ]
+        },
+        "powderPreview12": {
+            "image": "EquipmentEnhance/PowderPreview12.png",
+            "click": [
+                723,
+                643,
+                80,
+                34
+            ],
+            "actions": [
+                "__EquipmentSubmit"
+            ]
+        },
+        "powderTwelve": {
+            "image": "EquipmentEnhance/PowderTwelve.png",
+            "click": [
+                1006,
+                643,
+                124,
+                36
+            ],
+            "actions": [
+                "__EquipmentEvaluate",
+                "__EquipmentAuto"
+            ]
+        },
+        "powderPick15": {
+            "image": "EquipmentEnhance/PowderPick15.png",
+            "click": [
+                1012,
+                340,
+                112,
+                32
+            ],
+            "actions": [
+                "__EquipmentTier"
+            ]
+        },
+        "powderPreview15": {
+            "image": "EquipmentEnhance/PowderPreview15.png",
+            "click": [
+                723,
+                643,
+                80,
+                34
+            ],
+            "actions": [
+                "__EquipmentSubmit"
+            ]
+        },
+        "powderRefund": {
+            "image": "EquipmentEnhance/PowderRefund.png",
+            "click": [
+                598,
+                514,
+                84,
+                26
+            ],
+            "actions": [
+                "__EquipmentClosePowderRefund"
+            ]
+        },
+        "powderMax": {
+            "image": "EquipmentEnhance/PowderMax.png",
+            "actions": [
+                "__EquipmentEvaluate",
+                "__EquipmentDone"
+            ]
+        },
+        "network": {
+            "image": "Scene/Diamond.png",
+            "hold": 2
+        }
+    },
+    "cases": [
+        {
+            "name": "equip-powder-network",
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "powderBag",
+                "powderNine",
+                "powderPick12",
+                "powderPreview12",
+                "network",
+                "powderTwelve",
+                "powderPick15",
+                "powderPreview15",
+                "powderRefund",
+                "powderMax"
+            ],
+            "options": {
+                "EquipmentLimit": 1,
+                "EquipmentContinue": "No",
+                "EquipmentSell": "No"
+            },
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 1,
+                    "Continue": false,
+                    "Sell": false
+                }
+            },
+            "messages": [
+                "已检查 1 件，保留 1，建议重铸 0。强化 2 次，出售 0 件",
+                "建议保留，已停止",
+                "当前 +15，副属性分 66.00"
+            ],
+            "expectedNodes": [
+                "SceneWaitNetworkExit"
+            ]
+        },
+        {
+            "name": "equip-no-sale",
+            "maxCaptures": 5,
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "rare",
+                "base"
+            ],
+            "options": {
+                "EquipmentLimit": 1,
+                "EquipmentContinue": "Yes",
+                "EquipmentSell": "No"
+            },
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 1,
+                    "Continue": true,
+                    "Sell": false
+                }
+            },
+            "messages": [
+                "已检查 1 件，保留 0，建议重铸 0。强化 0 次，出售 0 件",
+                "建议淘汰，已停止，未出售"
+            ]
+        },
+        {
+            "name": "equip-login",
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "rare",
+                "login"
+            ],
+            "result": "failure",
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 50,
+                    "Continue": false,
+                    "Sell": false
+                }
+            }
+        },
+        {
+            "name": "equip-gray-disabled",
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "gray",
+                "grayDisabled"
+            ],
+            "options": {
+                "EquipmentLimit": 2,
+                "EquipmentContinue": "No",
+                "EquipmentSell": "No"
+            },
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 2,
+                    "Continue": false,
+                    "Sell": false
+                }
+            },
+            "messages": [
+                "已检查 1 件，保留 0，建议重铸 0。强化 0 次，出售 0 件",
+                "建议淘汰，已停止，未出售",
+                "当前 +0，副属性分 19.75，预计重铸分 23.38"
+            ]
+        },
+        {
+            "name": "equip-gray-limit",
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "gray",
+                "grayBack",
+                "grayLimit"
+            ],
+            "options": {
+                "EquipmentLimit": 1,
+                "EquipmentContinue": "Yes",
+                "EquipmentSell": "Yes"
+            },
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 1,
+                    "Continue": true,
+                    "Sell": true
+                }
+            },
+            "messages": [
+                "已检查 1 件，保留 1，建议重铸 0。强化 0 次，出售 0 件",
+                "已达件数上限"
+            ]
+        },
+        {
+            "name": "equip-gray-next",
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "gray",
+                "grayBack",
+                "graySelect",
+                "nextItem",
+                "nextPanel"
+            ],
+            "options": {
+                "EquipmentLimit": 2,
+                "EquipmentContinue": "No",
+                "EquipmentSell": "Yes"
+            },
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 2,
+                    "Continue": false,
+                    "Sell": true
+                }
+            },
+            "result": "stop"
+        },
+        {
+            "name": "equip-powder-refund",
+            "entry": "EquipmentEnhanceStart",
+            "steps": [
+                "powderBag",
+                "powderNine",
+                "powderPick12",
+                "powderPreview12",
+                "powderTwelve",
+                "powderPick15",
+                "powderPreview15",
+                "powderRefund",
+                "powderMax"
+            ],
+            "options": {
+                "EquipmentLimit": 1,
+                "EquipmentContinue": "No",
+                "EquipmentSell": "No"
+            },
+            "attach": {
+                "EquipmentEnhanceStart": {
+                    "Limit": 1,
+                    "Continue": false,
+                    "Sell": false
+                }
+            },
+            "messages": [
+                "已检查 1 件，保留 1，建议重铸 0。强化 2 次，出售 0 件",
+                "建议保留，已停止",
+                "当前 +15，副属性分 66.00"
+            ]
+        }
+    ]
+}

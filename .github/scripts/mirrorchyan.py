@@ -20,7 +20,7 @@ def version(tag):
     return int(major), int(minor), int(patch), ("alpha", "beta", "rc", None).index(stage), int(serial or 0)
 
 
-def latest(platform, channel):
+def latest(platform, channel, target):
     arch, _ = PLATFORMS[platform]
     query = urlencode({"os": platform, "arch": arch, "channel": channel, "user_agent": "e7m_ci", "cdk": ""})
     request = f"https://mirrorchyan.com/api/resources/E7M/latest?{query}"
@@ -35,7 +35,10 @@ def latest(platform, channel):
     ):
         raise SystemExit(f"Cannot confirm {platform}/{channel}. Check the MirrorChyan dashboard.")
     print(f"{platform}/{channel}: {data['version_name']}")
-    return version(data["version_name"])
+    current = version(data["version_name"])
+    if current == target and data["channel"] != channel:
+        raise SystemExit(f"Expected the exact {platform}/{channel} record, got a fallback")
+    return current
 
 
 def check_release(tag):
@@ -57,7 +60,7 @@ def preflight(tag, operation):
     channel = "stable" if stage == 3 else "beta"
     if operation == "prepare":
         # Allow a main hotfix while dev is testing the next minor release.
-        # Beta clients see stable too, but never receive alpha from MirrorChyan.
+        # Beta clients also see stable. Alpha uploads are never automatic.
         first_stage = 3 if stage == 3 else min(stage, 1)
         for previous in subprocess.check_output(["git", "tag", "--list", "v*"], text=True).splitlines():
             if previous == tag or not VERSION.fullmatch(previous):
@@ -68,14 +71,21 @@ def preflight(tag, operation):
         if stage == 0 or os.environ["DISTRIBUTE"] != "true":
             return
     else:
-        if stage == 0 or operation not in ("all", "notes", *PLATFORMS):
-            raise SystemExit("Alpha is GitHub-only or unsupported operation")
+        if operation not in ("all", "notes", *PLATFORMS):
+            raise SystemExit("Unsupported distribution operation")
+        if stage == 0 and not (
+            tag == "v2.0.0-alpha.1"
+            and channel == "beta"
+            and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+            and os.environ.get("GITHUB_REF") == "refs/heads/dev"
+        ):
+            raise SystemExit("Only v2.0.0-alpha.1 may be manually distributed from dev to beta")
         check_release(tag)
 
     selected = [operation] if operation in PLATFORMS else PLATFORMS
     missing = []
     for platform in selected:
-        current = latest(platform, channel)
+        current = latest(platform, channel, target)
         if current > target or (current == target and operation == "prepare"):
             raise SystemExit(f"{platform} already has {tag} or newer")
         if current < target:

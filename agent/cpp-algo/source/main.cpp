@@ -13,11 +13,15 @@
 #include <MaaUtils/SafeWindows.hpp>
 #endif
 
+#include "Arena/Opponent.h"
+#include "Arena/Refresh.h"
 #include "Common/CrashHandler.h"
 #include "Common/MacAppHost.h"
 #include "Common/ParentProcessWatcher.h"
 #include "Common/SystemMonitor.h"
 #include "Common/paths.h"
+#include "EquipmentGrid/EquipmentGrid.h"
+#include "ShopGrid/ShopGrid.h"
 #include "utils.h"
 
 namespace
@@ -109,6 +113,26 @@ int main(int argc, char** argv)
     }
 
     if (!initialize_logging()) {
+        return -1;
+    }
+    for (const char* name : { "ArenaOpponentRed", "ArenaOpponentAvailable" }) {
+        if (!MaaAgentServerRegisterCustomRecognition(name, arena::Recognize, nullptr)) {
+            std::cerr << "Failed to register " << name << std::endl;
+            return -1;
+        }
+    }
+    for (const char* name : { "ArenaRefreshTitle", "ArenaRefreshDialog", "ArenaRefreshFree", "ArenaRefreshGold" }) {
+        if (!MaaAgentServerRegisterCustomRecognition(name, arena::RecognizeRefresh, nullptr)) {
+            std::cerr << "Failed to register " << name << std::endl;
+            return -1;
+        }
+    }
+    if (!MaaAgentServerRegisterCustomRecognition("ShopGrid", shopgrid::Recognize, nullptr)) {
+        std::cerr << "Failed to register ShopGrid" << std::endl;
+        return -1;
+    }
+    if (!MaaAgentServerRegisterCustomRecognition("EquipmentGridRecognition", equipmentgrid::Recognize, nullptr)) {
+        std::cerr << "Failed to register EquipmentGridRecognition" << std::endl;
         return -1;
     }
 
