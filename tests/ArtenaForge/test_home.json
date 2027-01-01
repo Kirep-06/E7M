@@ -9,7 +9,6 @@
         {
             "image": "Full.png",
             "hits": [
-                "ForgeQuestGlow",
                 "ForgeClaimable",
                 "ForgeStock",
                 "ForgeFull",
@@ -55,7 +54,6 @@
         {
             "image": "SaleUpdated.png",
             "hits": [
-                "ForgeQuestGlow",
                 "ForgeClaimable",
                 "ForgeCharged"
             ]

@@ -328,30 +328,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "ForgeQuestGlow": {
-        "recognition": "ColorMatch",
-        "roi": [
-            998,
-            64,
-            233,
-            3
-        ],
-        "method": 40,
-        "lower": [
-            10,
-            60,
-            162
-        ],
-        "upper": [
-            36,
-            205,
-            255
-        ],
-        "count": 225,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "ForgeEnabledStart": {
         "recognition": "ColorMatch",
         "roi": [
@@ -615,8 +591,12 @@
         "rate_limit": 0
     },
     "ForgeClaimable": {
-        "recognition": "Custom",
-        "custom_recognition": "ForgeClaimable",
+        "recognition": "And",
+        "all_of": [
+            "__ForgeClaimSource",
+            {"recognition": "Custom", "custom_recognition": "ForgeClaimable"}
+        ],
+        "box_index": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -861,8 +841,6 @@
     "__ForgeClaimSource": {
         "recognition": "And",
         "all_of": [
-            "ForgeQuestGlow",
-            "ForgeAuto",
             "__ForgeRetryHome"
         ]
     },

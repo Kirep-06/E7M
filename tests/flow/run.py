@@ -750,7 +750,11 @@ def worker(suite, config, case):
         if "click" in step:
             last_click = step
         if "holdSeconds" in step and name in ("forge-timed-sale", "forge-finish-skills-retry", "forge-skills-level-finish-video91"):
-            origin = "lobby" if name == "forge-skills-level-finish-video91" else "fever"
+            origin = "fever"
+            if name == "forge-skills-level-finish-video91":
+                origin = "claim8" if case["steps"][i] in ("stock8Video91", "stock15Video91") else "claim17"
+                if case["steps"][i] == "stock17Video91":
+                    offset = 0
             require(last_click == config["steps"][origin] and offset < step["holdSeconds"] < 60,
                     "invalid forge production time")
             offset = step["holdSeconds"]

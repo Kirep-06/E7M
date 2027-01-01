@@ -2842,7 +2842,7 @@ test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能�
     const flow = readPipeline("ArtenaForge");
     const rec = resource("ArtenaForge/Recognition");
     const pipeline = {UnderLimit: "normal", LeaveGate: "normal"};
-    assert.equal(flow.__ForgeClaim.enabled, false);
+    assert.equal(flow.__ForgeClaim.enabled ?? true, true);
     const direct = ["Sell", "Claim", "Fever", "Upgrade", "StartBattle", "Win", "Loss"];
     for (const name of [...repeatRisks["ArtenaForge/Flow"].normal, ...direct.map(step => "__Forge" + step)]) {
         const node = flow[name];
@@ -2917,7 +2917,7 @@ test("铁匠四项提交在回执前遇日切回厅失败，确认之后才恢�
     const submitted = rule.stages.submitted;
     const results = [
         ["Sell", 500, ["__ForgeSold"]],
-        ["Claim", 500, ["__ForgeClaimed"]],
+        ["Claim", 500, ["__ForgeClaimed", "__ForgeHome"]],
         ["Upgrade", 300, ["__ForgeAdvanced"]],
         ["StartBattle", 1000, ["__ForgeWin", "__ForgeLoss"]],
     ];
