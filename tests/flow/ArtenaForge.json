@@ -16,7 +16,31 @@
         },
         "cnQuest36": {
             "image": "Forge/Quest36.png",
+            "click": [
+                1000,
+                90,
+                38,
+                28
+            ],
+            "actions": [
+                "__ForgeClaim"
+            ]
+        },
+        "cnQuest36Pending": {
+            "image": "Forge/Quest36.png",
             "stopAfter": 10
+        },
+        "claim44": {
+            "image": "Forge/SaleUpdated.png",
+            "click": [
+                1000,
+                90,
+                38,
+                28
+            ],
+            "actions": [
+                "__ForgeClaim"
+            ]
         },
         "cnUpgrade": {
             "imageResource": "CN",
@@ -154,11 +178,11 @@
         },
         "stock17Video91": {
             "image": "Forge/Stock17Video91.png",
-            "holdSeconds": 39
+            "holdSeconds": 9
         },
         "stock18Video91": {
             "image": "Forge/Stock18Video91.png",
-            "holdSeconds": 51
+            "holdSeconds": 20
         },
         "finishSkillsCN": {
             "image": "Forge/SkillsUpgradeCN1.png",
@@ -685,18 +709,90 @@
         "emptyVideo72": {
             "image": "Forge/Fever99Video72.png",
             "stopAfter": 4
+        },
+        "claimUpgrade": {
+            "image": "Forge/UpgradeVideo91.png",
+            "click": [
+                1000,
+                90,
+                38,
+                28
+            ],
+            "actions": [
+                "__ForgeClaim"
+            ],
+            "imageResource": "CN"
+        },
+        "claimSkills": {
+            "image": "Forge/SkillsBeforeVideo91.png",
+            "click": [
+                1000,
+                90,
+                38,
+                28
+            ],
+            "actions": [
+                "__ForgeClaim"
+            ]
+        },
+        "claim8": {
+            "image": "Forge/Stock8Video91.png",
+            "click": [
+                1000,
+                90,
+                38,
+                28
+            ],
+            "actions": [
+                "__ForgeClaim"
+            ]
+        },
+        "claim17": {
+            "image": "Forge/Stock17Video91.png",
+            "click": [
+                1000,
+                90,
+                38,
+                28
+            ],
+            "actions": [
+                "__ForgeClaim"
+            ],
+            "minDelay": 29
         }
     },
     "cases": [
         {
-            "name": "forge-cn-quest36-skip",
+            "name": "forge-cn-quest36-claim",
             "resource": "CN",
             "entry": "ArtenaForgeStart",
             "steps": [
-                "cnQuest36"
+                "cnQuest36",
+                "cnQuest36Pending"
             ],
             "result": "stop",
             "expectedNodes": [
+                "__ForgeClaim",
+                "__ForgeWaitClaim"
+            ],
+            "attach": {
+                "ArtenaForge": {
+                    "count": 25,
+                    "minutes": 0
+                }
+            }
+        },
+        {
+            "name": "forge-quest44-claim",
+            "entry": "ArtenaForgeStart",
+            "steps": [
+                "claim44",
+                "started"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ForgeClaim",
+                "__ForgeClaimed",
                 "__ForgeProgress"
             ],
             "attach": {
@@ -711,6 +807,7 @@
             "resource": "CN",
             "entry": "ArtenaForgeStart",
             "steps": [
+                "claimUpgrade",
                 "cnUpgrade",
                 "cnLevel28",
                 "cnLevel28Home",
@@ -796,6 +893,7 @@
             "resource": "CN",
             "imageResource": "Default",
             "steps": [
+                "claimSkills",
                 "skillsBefore91",
                 "cnLevel28",
                 "skillsReturn91",
@@ -829,6 +927,7 @@
             "resource": "CN",
             "imageResource": "Default",
             "steps": [
+                "claimSkills",
                 "skillsBefore91",
                 "cnLevel28",
                 "upgradeCN",
@@ -861,6 +960,7 @@
             "resource": "CN",
             "imageResource": "Default",
             "steps": [
+                "claimSkills",
                 "skillsBefore91",
                 "cnLevel28",
                 "skillsUnreadable91",
@@ -895,6 +995,7 @@
             "resource": "CN",
             "imageResource": "Default",
             "steps": [
+                "claimSkills",
                 "skillsBefore91",
                 "cnLevel28",
                 "skillsReturn91",
@@ -931,6 +1032,7 @@
             "resource": "CN",
             "imageResource": "Default",
             "steps": [
+                "claimSkills",
                 "skillsBefore91",
                 "cnLevel28",
                 "skillsReturn91",
@@ -961,6 +1063,7 @@
             "resource": "CN",
             "imageResource": "Default",
             "steps": [
+                "claimSkills",
                 "skillsBefore91",
                 "cnLevel28",
                 "cnRightAnvil",
@@ -997,8 +1100,10 @@
             "imageResource": "Default",
             "steps": [
                 "lobby",
+                "claim8",
                 "stock8Video91",
                 "stock15Video91",
+                "claim17",
                 "stock17Video91",
                 "stock18Video91",
                 "skillsBefore91",
@@ -1010,6 +1115,8 @@
             ],
             "result": "success",
             "expectedNodes": [
+                "__ForgeClaim",
+                "__ForgeClaim",
                 "__ForgeOpenSkills",
                 "ForgeCloseLevel",
                 "__ForgeInspect",

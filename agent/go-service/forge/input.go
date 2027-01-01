@@ -216,6 +216,9 @@ func (op operation) evaluate(a *maa.CustomRecognitionArg, before memory, text fu
 	}
 	if ok && op.check == "ForgeClaimable" {
 		p.anchor, ok = questAnchor(a.Img, box)
+		if !ok {
+			p.state = before
+		}
 	}
 	if op.check == "ForgeStableCards" {
 		// 每拍对照稳定观察，公共 Verify 另核首拍和末拍。三对都通过才满足全段极差。
@@ -264,6 +267,10 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 	if !ok {
 		return nil, false
 	}
+	checkingQuest := op.check == "ForgeClaimable"
+	if checkingQuest && !before.questDue(time.Now().UnixMilli()) {
+		return nil, false
+	}
 	source := a.CurrentTaskName + "Source"
 	var observed *memory
 	var firstID int64
@@ -307,6 +314,11 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 		}
 		frame := *a
 		frame.Img, frame.Roi = img, d.Box
+		if checkingQuest && firstID == 0 {
+			checked := before
+			checked.QuestAt = time.Now().UnixMilli()
+			observed = &checked
+		}
 		valid := true
 		p, hit := op.evaluate(&frame, before, func(name string) string {
 			v, known := readFrame(ctx, img, name)
@@ -321,6 +333,10 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 			if hit && (op.check == "ForgeSaleDue" || op.check == "ForgeFull") {
 				opened = p.state
 			}
+			if checkingQuest && !hit {
+				p.state.QuestAt = observed.QuestAt
+				observed = &p.state
+			}
 			if !hit && retainObservation(op.check) {
 				observed = &p.state
 			}
@@ -332,8 +348,8 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 		return p, p.anchor, hit
 	}
 	var last proposal
-	if op.check == "ForgeFeverInterval" {
-		// 单击后立即回首页。临发复拍仍由公共组件校验。
+	if op.check == "ForgeFeverInterval" || op.check == "ForgeClaimable" {
+		// 狂热与领奖在点击前复拍，领奖还需核对同一任务和进度。
 		last, _, ok = recogtarget.VerifySeries(ctx, a, op.risk, read, sameProposal, func() image.Image { return recogtarget.FreshImage(ctx.GetTasker()) })
 	} else if op.freeze == (maa.Rect{}) {
 		last, _, ok = read(a.Img)
@@ -353,6 +369,9 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 	if !ok {
 		observed.save(ctx, &guard, before)
 		return nil, false
+	}
+	if checkingQuest {
+		last.state.QuestAt = time.Now().UnixMilli()
 	}
 	if op.check == "ForgeBoxDue" {
 		last.state.submitSale(boxCount)

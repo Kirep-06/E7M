@@ -363,3 +363,45 @@ func TestUpgradeFrames(t *testing.T) {
 		})
 	}
 }
+
+func TestQuestIntervalAndReceipt(t *testing.T) {
+	s := memory{}
+	if !s.questDue(1) {
+		t.Fatal("first check should be immediate")
+	}
+	s.QuestAt = 1000
+	if s.questDue(30999) || !s.questDue(31000) {
+		t.Fatal("expected 30 second interval")
+	}
+	check := func(name, id, count string) bool {
+		_, hit := s.questCheck(name, maa.Rect{}, func(key string) string {
+			if key == "ForgeQuestCount" {
+				return count
+			}
+			return id
+		})
+		return hit
+	}
+	for _, count := range []string{"", "0/0", "1/10", "2/1"} {
+		if check("ForgeClaimable", "", count) {
+			t.Fatalf("invalid progress %q", count)
+		}
+	}
+	for n := 1; n <= 3; n++ {
+		if !check("ForgeClaimable", "", "2/2") || s.QuestClicks != n {
+			t.Fatalf("missing number blocked click %d", n)
+		}
+	}
+	if check("ForgeClaimable", "任务36", "2/2") || s.Quest != "36" || check("ForgeClaimed", "任务36", "2/2") {
+		t.Fatal("same reward must keep its click count")
+	}
+	if !check("ForgeClaimable", "任务37", "2/2") || s.QuestClicks != 1 {
+		t.Fatal("new task with same total")
+	}
+	if !check("ForgeClaimed", "", "0/2") || s.QuestClicks != 0 {
+		t.Fatal("progress alone should confirm")
+	}
+	if !check("ForgeClaimable", "任务38", "1/1") || !check("ForgeClaimed", "任务39", "") {
+		t.Fatal("number alone should confirm")
+	}
+}

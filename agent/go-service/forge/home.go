@@ -30,6 +30,8 @@ type memory struct {
 	SaleStock, SaleCapacity       int
 	SaleReady                     bool
 	Quest                         string
+	QuestAt                       int64
+	QuestTotal, QuestClicks       int
 	NewSeen, Gate, Verified, Lost bool
 	Arrow                         bool
 	Stable, Changed               page
@@ -63,7 +65,11 @@ func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		return false
 	}
 	// 战败后须等技能升级才能再挑战。日切只清空画面缓存，不解除这一限制。
-	progress := memory{Count: s.Count, Minutes: s.Minutes, Started: s.Started, FeverAt: s.FeverAt, FeverClicks: s.FeverClicks, Lost: s.Lost, Last: -1}
+	progress := memory{
+		Count: s.Count, Minutes: s.Minutes, Started: s.Started, Last: -1, Lost: s.Lost,
+		QuestAt: s.QuestAt, Quest: s.Quest, QuestTotal: s.QuestTotal, QuestClicks: s.QuestClicks,
+		FeverAt: s.FeverAt, FeverClicks: s.FeverClicks,
+	}
 	if err := ctx.OverridePipeline(map[string]any{
 		"ArtenaForge": map[string]any{"attach": progress},
 	}); err != nil {
@@ -293,21 +299,39 @@ func (s *memory) progress(img image.Image) bool {
 	return true
 }
 
+func (s memory) questDue(now int64) bool {
+	return s.QuestAt == 0 || now-s.QuestAt >= (30*time.Second).Milliseconds()
+}
+
 func (s *memory) questCheck(name string, b maa.Rect, text func(string) string) (maa.Rect, bool) {
-	if name == "ForgeClaimable" {
-		x, y := fraction(text("ForgeQuestCount"))
-		if y == 0 || x != y {
-			return b, false
-		}
-		s.Quest = strings.TrimSpace(strings.TrimPrefix(text("ForgeQuest"), "任务"))
-		return maa.Rect{1000, 90, 38, 28}, s.Quest != ""
-	}
-	q := strings.TrimSpace(strings.TrimPrefix(text("ForgeQuest"), "任务"))
-	if q == "" || s.Quest == "" || q == s.Quest {
+	x, y := fraction(text("ForgeQuestCount"))
+	if name == "ForgeClaimable" && s.QuestTotal == 0 && (y == 0 || x != y) {
 		return b, false
 	}
-	s.Verified, s.Gate, s.Quest = false, false, ""
-	return b, true
+	q := strings.TrimSpace(strings.TrimPrefix(text("ForgeQuest"), "任务"))
+	// 编号可缺失。上次点击时进度为满额，任一有效变化都可确认。
+	changed := s.QuestTotal > 0 && ((q != "" && s.Quest != "" && q != s.Quest) ||
+		(y > 0 && (x != s.QuestTotal || y != s.QuestTotal)))
+	if changed {
+		s.Verified, s.Gate = false, false
+		s.Quest, s.QuestTotal, s.QuestClicks = "", 0, 0
+	}
+	if name == "ForgeClaimed" {
+		return b, changed
+	}
+	if s.QuestTotal > 0 && s.Quest == "" && q != "" {
+		// 编号首次可读只能补齐原记录，不能据此重置同一笔的点击次数。
+		s.Quest = q
+	}
+	if y == 0 || x != y || s.QuestClicks >= 3 {
+		return b, false
+	}
+	if q != "" {
+		s.Quest = q
+	}
+	s.QuestTotal = y
+	s.QuestClicks++
+	return maa.Rect{1000, 90, 38, 28}, true
 }
 
 func (s *memory) challengeCheck(name string, text func(string) string) bool {
