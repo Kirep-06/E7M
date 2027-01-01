@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"sync"
 
 	"e7m/agent/go-service/pkg/recogtarget"
 	"e7m/agent/go-service/pkg/resource"
@@ -92,12 +93,63 @@ func (f *frame) recruitTemplate(name string) image.Image {
 		f.invalid = true
 		return nil
 	}
-	ref, err := png.Decode(bytes.NewReader(raw))
+	ref, err := templateImages.decode(raw)
 	if err != nil {
 		f.invalid = true
 		return nil
 	}
 	return ref
+}
+
+// 始终读取当前资源，按完整内容复用只读像素。替换同名文件或删除资源时不能复用旧图。
+var templateImages templateCache
+
+const templateBudget = 8 << 20
+
+type templateCache struct {
+	mu    sync.Mutex
+	items []decodedTemplate
+	size  int
+}
+
+type decodedTemplate struct {
+	raw  []byte
+	img  image.Image
+	size int
+}
+
+// 仅断开缓存引用，已取到图像的并发识别仍能完成原有校验。
+func (c *templateCache) clear() {
+	c.mu.Lock()
+	c.items = nil
+	c.size = 0
+	c.mu.Unlock()
+}
+
+func (c *templateCache) decode(raw []byte) (image.Image, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, item := range c.items {
+		if bytes.Equal(raw, item.raw) {
+			return item.img, nil
+		}
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	// PNG can have up to four 16-bit channels. Bound retained data and entry count.
+	size := cap(raw) + 8*img.Bounds().Dx()*img.Bounds().Dy()
+	if size <= templateBudget {
+		for len(c.items) >= 32 || c.size+size > templateBudget {
+			c.size -= c.items[0].size
+			c.items[0] = decodedTemplate{}
+			c.items = c.items[1:]
+		}
+		c.items = append(c.items, decodedTemplate{raw, img, size})
+		c.size += size
+	}
+	return img, nil
 }
 
 // EAB observer.py:136–159 uses mean absolute channel error / 255 <= 0.09.
@@ -111,9 +163,9 @@ func (f *frame) portraitColor(b box, ref image.Image) bool {
 	total := 0
 	for y := 0; y < b[3]; y++ {
 		for x := 0; x < b[2]; x++ {
-			red, green, blue, _ := f.img.At(b[0]+x, b[1]+y).RGBA()
-			rr, gg, bb, _ := ref.At(r.Min.X+x, r.Min.Y+y).RGBA()
-			total += abs(int(red>>8)-int(rr>>8)) + abs(int(green>>8)-int(gg>>8)) + abs(int(blue>>8)-int(bb>>8))
+			red, green, blue := f.rgb(b[0]+x, b[1]+y)
+			rr, gg, bb := pixelRGB(ref, r.Min.X+x, r.Min.Y+y)
+			total += abs(red-rr) + abs(green-gg) + abs(blue-bb)
 		}
 	}
 	return 100*total <= 9*255*3*b[2]*b[3]

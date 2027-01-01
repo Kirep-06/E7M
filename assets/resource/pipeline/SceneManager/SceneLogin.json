@@ -117,8 +117,7 @@
         "rate_limit": 0
     },
     "__ScenePrivateSignInConfirm": {
-        "desc": "同一任务只进入一次签到确认。补点复核签到、按钮和网络遮挡，取当前确认框。",
-        "max_hit": 1,
+        "desc": "连续签到按页计次，和登录观察共享同页四次确认额度。",
         "recognition": "And",
         "all_of": ["__ScenePrivateSignInConfirmSource"],
         "pre_delay": 0,
@@ -194,12 +193,15 @@
     "__ScenePrivateLoginObserve": {
         "desc": "登录期间按秒观察，重回标题时在同一登录流程内重新进入",
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "HomeBack",
         "anchor": {
             "LoginSignIn": "__ScenePrivateSignInConfirm"
         },
         "post_delay": 0,
         "rate_limit": 1000,
         "next": [
+            "[JumpBack]__ScenePrivateCancelExit",
             "SceneLoginRequired",
             "[JumpBack]__ScenePrivateDiamond",
             "[JumpBack]__ScenePrivateLoginNetworkError",
@@ -217,8 +219,11 @@
             "__ScenePrivateLoginContinueExhausted",
             "__ScenePrivateLoginHomeStable",
             "[JumpBack]SceneWaitBlackScreenLoadingExit",
-            "[JumpBack]SceneWaitLoadingExit"
-        ]
+            "[JumpBack]SceneWaitLoadingExit",
+            "[JumpBack]__ScenePrivateAnyExit",
+            "[JumpBack]__ScenePrivateHomeBack"
+        ],
+        "on_error": ["__ScenePrivateLoginObserve"]
     },
     "__ScenePrivateLoginHomeStable": {
         "desc": "仅登录后观察完整大厅，连续五秒未出现中断才复核",

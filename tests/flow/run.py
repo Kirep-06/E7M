@@ -99,7 +99,7 @@ class Events(ContextEventSink):
                     self.scores.append((self.screen(), message))
         if noti_type == NotificationType.Starting and detail.name:
             self.actions.append((self.screen(), detail.name))
-            if self.suite in ("EpisodePush", "ArtenaForge") and detail.name == "SceneObserveUnknown":
+            if self.suite in ("EpisodePush", "ArtenaForge", "Mailbox") and detail.name == "SceneObserveUnknown":
                 with self.device.lock:
                     step = self.device.steps[self.device.index]
                     if step.get("afterNode") == detail.name:
@@ -127,6 +127,12 @@ class Events(ContextEventSink):
             self.failures.append(detail.name)
         if noti_type == NotificationType.Succeeded:
             self.nodes.append(detail.name)
+            if self.suite == "Arena" and detail.name == "__ArenaRefreshWatch":
+                with self.device.lock:
+                    step = self.device.steps[self.device.index]
+                    quote = step.get("untilQuote")
+                    if quote and context.get_anchor("ArenaRefreshNext") == quote:
+                        step["hold"] = self.device.reads
             if self.suite in ("SecretShop", "Mailbox", "EpisodePush", "DailyFreeSummon") and detail.name:
                 # Switch on the next capture, without guessing how many frames OCR needs.
                 with self.device.lock:
@@ -182,16 +188,19 @@ def agent(name, resource, device, tasker, env):
             require(status == 0, f"{label} {exit_status(status)}")
 
 
-def check_equipment_unlisted(interface):
+HIDDEN_TASKS = {"EquipmentEnhance", "DimensionalExploration"}
+
+
+def check_task_unlisted(interface, suite):
     pending = [interface]
     seen = set()
     while pending:
         data = pending.pop()
         for task in data.get("task", []):
-            require(task["name"] != "EquipmentEnhance", "equipment registered")
-            require(task["entry"] != "EquipmentEnhanceStart", "equipment entry registered")
+            require(task["name"] != suite, f"{suite} registered")
+            require(task["entry"] != f"{suite}Start", f"{suite} entry registered")
         for path in data.get("import", []):
-            require(path != "tasks/EquipmentEnhance.json", "equipment imported")
+            require(path != f"tasks/{suite}.json", f"{suite} imported")
             if path not in seen:
                 seen.add(path)
                 pending.append(read(ASSETS / path))
@@ -201,8 +210,8 @@ def check_equipment_unlisted(interface):
 def engine(device, events, directory, suite, region):
     resource, tasker = Resource(), Tasker()
     interface = read(ASSETS / "interface.json")
-    if suite == "EquipmentEnhance":
-        check_equipment_unlisted(interface)
+    if suite in HIDDEN_TASKS:
+        check_task_unlisted(interface, suite)
     else:
         require(f"tasks/{suite}.json" in interface["import"], f"missing {suite} import")
     ctrl = next(c for c in interface["controller"] if c["name"] == "ADB")
@@ -226,7 +235,7 @@ def engine(device, events, directory, suite, region):
         require({"SubTask", "ClearHitCount"} <= set(client.custom_action_list), "missing Go actions")
         recognition = {
             "SecretShop": {"SecretShopStableTop", "SecretShopRememberRows", "SecretShopStableBottom", "SecretShopOfferRow"},
-            "Arena": {"ArenaSelectionAllowed", "ArenaObserveSelection", "ArenaNewOpponents", "ArenaSameOpponents"},
+            "Arena": {"ArenaOpponentAim", "ArenaPvpTab", "ArenaNpcTab", "ArenaNewOpponents", "ArenaRefreshTarget"},
         }.get(suite, set())
         require(recognition <= set(client.custom_recognition_list), f"missing {suite} recognition")
         for path in bundle["path"] + ctrl["attach_resource_path"]:
@@ -270,8 +279,8 @@ def options(suite, case):
         selected = dict(case.get("options", {}))
     entry = case.get("entry", "SecretShopStart")
     task = next(t for t in config["task"] if t["entry"] == entry)
-    if suite == "EquipmentEnhance":
-        require(task["name"] == suite and entry == "EquipmentEnhanceStart", "unexpected equipment task or entry")
+    if suite in HIDDEN_TASKS:
+        require(task["name"] == suite and entry == f"{suite}Start", f"unexpected {suite} task or entry")
     require("ADB" in task["controller"], f"ADB unavailable for {entry}")
     override = task.get("pipeline_override", {})
     if suite == "EpisodePush" and case.get("previewFixture"):
@@ -351,7 +360,10 @@ def check_arena(events, steps, result, case):
         "__ArenaNpcStart", "__ArenaPvpStart", "__ArenaMissingHeroConfirm", "__ArenaEquipConfirm",
         "__ArenaWon", "__ArenaLost", "__ArenaQuickWon", "__ArenaChanged", "__ArenaSkyReady",
     }
-    actions = [(i, name) for i, name in events.actions if name in watched]
+    # The polling node runs once per observation. Only its terminal failure is a business event.
+    actions = [(i, name) for i, name in events.actions if name in watched and name != "__ArenaRefreshWatch"]
+    if case.get("failedAction") == "__ArenaRefreshWatch":
+        actions.append(next(e for e in reversed(events.actions) if e[1] == "__ArenaRefreshWatch"))
     require(actions == expected, f"arena actions by frame: {actions} != {expected}")
     completed = [n for _, n in expected]
     if "stopDuring" in case:
@@ -361,7 +373,7 @@ def check_arena(events, steps, result, case):
         failed = case["failedAction"]
         require(events.failures.count(failed) == 1, f"expected exhausted {failed}")
         require(completed.pop() == failed, "wrong final failed arena action")
-    actual = [n for n in events.nodes if n in watched]
+    actual = [n for n in events.nodes if n in watched and n != "__ArenaRefreshWatch"]
     require(actual == completed, f"completed arena actions: {actual} != {completed}")
     wins = losses = 0
     scores = []
@@ -410,7 +422,15 @@ LONG_EXPLORATION = {
     "explore-investment-clip-retry", "explore-investment-clip-network",
     "explore-battle-rank-complete", "explore-battle-rank-recover", "explore-battle-english-loot-login",
     "explore-investment-popups", "explore-investment-popup-groups", "explore-investment-battle-popups",
+    "explore-investment-insufficient", "explore-event-warning-return",
     "explore-investment-insufficient-after-pay", "explore-investment-wrong-item",
+}
+
+
+# Two verified Back attempts, observation and a possible restart share the real production timeouts.
+HOME_RECOVERY = {
+    "start-back-unchanged", "start-login-back-restart", "start-back-exhausted",
+    "mailbox-unknown-progress", "mailbox-unknown-stop", "mailbox-unknown-unchanged",
 }
 
 
@@ -420,10 +440,31 @@ def run(suite, case, steps, images, directory):
     refreshes = case.get("refreshes", 0)
     result = case.get("result", "success")
     entry, override = options(suite, case)
+    if case["name"].startswith("arena-pvp-only-row-no-points-"):
+        row = int(case["name"][-1])
+        override[f"__ArenaPoints{row}"] = {"roi": [380, 85, 88, 48]}
+        # Leave only the intended row available in the unselected list.
+        for other in range(row + 1, 4):
+            override[f"__ArenaAvailable{other}"] = {"roi": [20, 110, 80, 40]}
+    if case["name"] == "arena-pvp-refresh-points-missing":
+        # Exclude the points icon from row 3 before and after a paid refresh.
+        override["__ArenaPoints3"] = {"roi": [380, 85, 88, 48]}
+    if case["name"] == "arena-pvp-unknown-first":
+        # Use an entirely masked part of Players.png to make row 1 unknown.
+        # Its normal red detector also misses. Leave points and the other rows intact.
+        override["__ArenaAvailable1"] = {"roi": [20, 110, 80, 40]}
+    if case["name"] == "arena-pvp-two-marks":
+        # Reuse the actual gold edge to reproduce two simultaneous selection hits.
+        override["__ArenaSelected2"] = {"roi": [440, 261, 376, 17]}
     if case["name"] == "episode-star-close-retry":
         # Only the log survived the missed close prompt. Separate two real frames
         # (1.0 vs 0.99975) for this test only, keeping the popup body detector intact.
         override["SceneRewardClickToClose"] = {"threshold": 0.9999}
+    if case["name"] == "start-back-exhausted":
+        # Simulate a root task with no remaining close attempts.
+        startup = read(ASSETS / "resource/pipeline/OpenGame.json")
+        require(startup["__RestartClose"]["max_hit"] == 3, "unexpected root close budget")
+        override["__RestartClose"] = {"max_hit": 0}
     if suite == "AndroidOpenGame" and case.get("shortStartupWait"):
         # Exercise the real timeout path within the worker's 60-second limit.
         startup = read(ASSETS / "resource/pipeline/OpenGame.json")
@@ -438,7 +479,7 @@ def run(suite, case, steps, images, directory):
             "shop-refresh-31": 1200, "episode-repair-exhausted": 90, "episode-story-restart-limit": 90,
             # Keep the initial wait and the full 90 s recovery window inside the replay deadline.
             "mailbox-navigation-timeout": 150, "episode-start-exhausted": 150,
-        }.get(case["name"], 120 if case["name"].startswith("shop-date-") or case["name"] in LONG_EXPLORATION else 60)
+        }.get(case["name"], 120 if case["name"].startswith("shop-date-") or case["name"] in LONG_EXPLORATION | HOME_RECOVERY else 60)
         stopped = False
         while not job.done:
             if device.error or time.monotonic() >= deadline:
@@ -527,6 +568,10 @@ def run(suite, case, steps, images, directory):
             daily.check(suite, case, steps, events)
             return
         if suite == "Arena":
+            if case.get("failureNode") == "__ArenaRefreshWatch":
+                # The batch deadline starts at opening, including a reconnect or a persistent quote.
+                opened, = (at for index, at in device.boundaries if steps[index].get("node") == "__ArenaRefresh")
+                require(29 <= ended - opened < 40, f"unexpected refresh batch duration: {ended - opened:.2f}s")
             check_arena(events, steps, result, case)
             return
         if result == "success":
@@ -696,7 +741,7 @@ def worker(suite, config, case):
         check_duplicate(steps, images, case["duplicateClick"])
         return
     require(case.get("result", "success") in ("success", "failure", "stop"), "unknown result")
-    advances = {"click", "swipe", "longPress", "start_app", "stop_app", "hold", "holdSeconds"}
+    advances = {"click_key", "click", "swipe", "longPress", "start_app", "stop_app", "hold", "holdSeconds"}
     require(not (advances & steps[-1].keys()), "last screen must be terminal")
     # Production frames use cumulative offsets from the initiating click, not retry windows.
     last_click = None
@@ -724,6 +769,9 @@ def worker(suite, config, case):
         elif "holdSeconds" in step and name == "episode-dialogue-story":
             require(i == 1 and case["steps"][0] == "read" and step["image"] == "EpisodePush/Dialogue.png"
                     and step["holdSeconds"] == 23, "expected dialogue beyond the 20 s timeout")
+        elif "holdSeconds" in step and suite == "Arena" and case["steps"][i] == "networkThroughDeadline":
+            require(last_click == config["steps"]["refresh"] and steps[i - 1].get("untilQuote")
+                    and step["holdSeconds"] == 31, "expected network interruption after quote selection")
         elif "holdSeconds" in step:
             require(i and "click" in steps[i - 1] and 0 < step["holdSeconds"] < 3, "invalid short delay")
     run(suite, case, steps, images, directory)
@@ -737,7 +785,7 @@ def home_suites():
             "options": {"ForgeThreshold": 999, "ForgeMinutes": 3},
             "attach": {"ArtenaForge": {"count": 999, "minutes": 3}},
         }),
-        ("DailyFreeSummon", "summon", "DailyFreeSummon", [1177, 437, 65, 35], {}),
+        ("DailyFreeSummon", "summon", "DailyFreeSummon", [1193, 445, 33, 18], {}),
         ("DimensionalExploration", "explore", "DimensionalExplorationStart", [1186, 311, 50, 25], {}),
         ("EpisodePush", "episode", "EpisodePushStart", [1126, 155, 122, 57], {}),
         ("Forest", "forest", "ForestStart", [36, 141, 42, 43], {}),
@@ -859,7 +907,7 @@ def main():
     for name in queue:
         try:
             command = [sys.executable, "-B", "-X", "faulthandler", __file__, "--worker", name]
-            timeout = 1250 if name == "shop-refresh-31" else 160 if name.startswith("shop-date-") or name in LONG_EXPLORATION else 100
+            timeout = 1250 if name == "shop-refresh-31" else 160 if name.startswith("shop-date-") or name in LONG_EXPLORATION | HOME_RECOVERY else 100
             if name in ("mailbox-navigation-timeout", "episode-start-exhausted"):
                 timeout = 190
             result = subprocess.run(command, timeout=timeout)

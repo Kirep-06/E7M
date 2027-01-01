@@ -16,9 +16,17 @@ func TestStageReport(t *testing.T) {
 			t.Fatal("unexpected stage text or lost progress")
 		}
 	}
-	for _, n := range []string{"EpisodeTutorialStop", "EpisodeDefeatStop"} {
-		if r.Action(n, true) == nil || r.Finish(n, true) != nil || r.Finish("FailedNode", false) != nil {
+	if r.Action("EpisodeDefeatStop", true) != nil {
+		t.Fatal("reported return before reaching home")
+	}
+	for _, n := range []string{"EpisodeHomeAfterDefeat", "__EpisodeDateDefeat", "__EpisodeDefeatTitle"} {
+		msg := r.Finish(n, true)
+		if len(msg) != 1 || msg[0].Style != "warn" || r.Finish(n, false) != nil {
 			t.Fatal(n)
 		}
+	}
+	n := "EpisodeTutorialStop"
+	if r.Action(n, true) == nil || r.Finish(n, true) != nil || r.Finish("FailedNode", false) != nil {
+		t.Fatal(n)
 	}
 }

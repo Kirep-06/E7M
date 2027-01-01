@@ -28,8 +28,8 @@ func (f *frame) rewardMatches(name string, limit float64, mask box, area ...box)
 					continue
 				}
 				r, g, v := f.rgb(b[0]+x, b[1]+y)
-				rr, gg, vv, _ := ref.At(x, y).RGBA()
-				for _, d := range [...]int{r - int(rr>>8), g - int(gg>>8), v - int(vv>>8)} {
+				rr, gg, vv := pixelRGB(ref, x, y)
+				for _, d := range [...]int{r - rr, g - gg, v - vv} {
 					delta += int64(abs(d))
 					squared += int64(d * d)
 					n++

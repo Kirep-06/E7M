@@ -63,6 +63,12 @@ func checkRetryReentry(t *testing.T, name string, p repeatParams) {
 		limit = p.RepeatCount
 	}
 	want := 3
+	if name == loginSignIn || name == publicSignIn {
+		want = 4
+	}
+	if name == "__ArenaRefresh" || name == "__ArenaRefreshFree" || name == "__ArenaRefreshGold" {
+		want = 1
+	}
 	if name == "__ExploreCostReturn" {
 		want = 6
 	}

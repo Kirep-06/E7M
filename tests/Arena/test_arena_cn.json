@@ -110,7 +110,6 @@
             "hits": [
                 "InArenaList",
                 "InArenaNpc",
-                "__ScenePrivateArenaSelectNpcSource",
                 {
                     "node": "__ScenePrivateArenaSelectPvpSource",
                     "box": [
@@ -136,7 +135,6 @@
             "hits": [
                 "InArenaList",
                 "InArenaNpc",
-                "__ScenePrivateArenaSelectNpcSource",
                 {
                     "node": "__ScenePrivateArenaSelectPvpSource",
                     "box": [

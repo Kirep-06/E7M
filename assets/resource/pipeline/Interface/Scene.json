@@ -21,6 +21,8 @@
     "SceneAnyEnterHome": {
         "desc": "只在请求回厅时处理前景，每次操作后重新判断当前画面",
         "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "HomeBack",
         "anchor": {
             "SceneNavigationWait": "SceneAnyEnterHome",
             "SceneHomeArrival": "__ScenePrivateAnyEnterHomeSuccess"
@@ -28,6 +30,7 @@
         "post_delay": 0,
         "rate_limit": 250,
         "next": [
+            "[JumpBack]__ScenePrivateCancelExit",
             "SceneLoginRequired",
             "[JumpBack]__ScenePrivateLoginNetworkForeground",
             "[JumpBack]__ScenePrivateDiamond",
@@ -50,7 +53,8 @@
             "[JumpBack]__ScenePrivateForestExit",
             "[JumpBack]SceneWaitLoadingExit",
             "[JumpBack]__ScenePrivateMailboxExit",
-            "[JumpBack]__ScenePrivateAnyExit"
+            "[JumpBack]__ScenePrivateAnyExit",
+            "[JumpBack]__ScenePrivateHomeBack"
         ],
         "on_error": [
             "__ScenePrivateRecoverHome"

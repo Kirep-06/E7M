@@ -1,19 +1,68 @@
 package arena
 
 import (
-	"bytes"
 	"encoding/json"
 	"image"
+	"image/draw"
 	"image/png"
 	"os"
 	"slices"
 	"testing"
-
-	maa "github.com/MaaXYZ/maa-framework-go/v4"
+	"time"
 )
 
+func refreshList(t testing.TB) *image.RGBA {
+	t.Helper()
+	f, err := os.Open("../../../tests/E7MTestset/ADB/Default/Arena/OpponentList.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	src, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewRGBA(src.Bounds())
+	draw.Draw(img, img.Rect, src, src.Bounds().Min, draw.Src)
+	return img
+}
+
+func TestRefreshIndependentFrames(t *testing.T) {
+	img := refreshList(t)
+	var s refresh
+	now := time.Now()
+	if s.stable(img, now) || s.stable(img, now) || !s.stable(img, now) {
+		t.Fatal("expected two unchanged comparisons")
+	}
+	for i := range img.Pix {
+		img.Pix[i] ^= 255
+	}
+	if s.stable(img, now) || s.stable(img, now) || !s.stable(img, now) {
+		t.Fatal("a changed list must restart observation")
+	}
+	if s.stable(image.NewRGBA(image.Rect(0, 0, 640, 360)), now) {
+		t.Fatal("resizing must reset the reference")
+	}
+	s.finish(true)
+	if s.stable(img, now) {
+		t.Fatal("a new batch must start with no reference")
+	}
+}
+
+func BenchmarkRefreshStable(b *testing.B) {
+	img := refreshList(b)
+	var s refresh
+	now := time.Now()
+	s.stable(img, now)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		s.stable(img, now)
+	}
+}
+
 // The roster and refresh button can stay identical while a row turns gold.
-// The refresh recognizer checks the choice on the same frame before saving rows.
+// The refresh recognizer checks the choice on the same frame before saving portraits.
 func TestRefreshSourceRejectsNewChoice(t *testing.T) {
 	nodes := map[string]struct {
 		Recognition string
@@ -46,9 +95,11 @@ func TestRefreshSourceRejectsNewChoice(t *testing.T) {
 	}
 }
 
-func TestNPCNameAtSameBadge(t *testing.T) {
-	badge := maa.Rect{309, 180, 29, 29}
-	read := func(name string) image.Image {
+func TestTabAndPortraitEvidence(t *testing.T) {
+	if !exclusiveTab(true, 60, 7) || !exclusiveTab(false, 7, 60) || exclusiveTab(true, 60, 8) || exclusiveTab(false, 60, 60) || exclusiveTab(true, 60, 60) || exclusiveTab(false, 0, 0) {
+		t.Fatal("页签互斥边界错误")
+	}
+	read := func(name string) []byte {
 		f, err := os.Open("../../../tests/E7MTestset/ADB/Default/Arena/" + name + ".png")
 		if err != nil {
 			t.Fatal(err)
@@ -58,145 +109,38 @@ func TestNPCNameAtSameBadge(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return img
+		return portraits(img)
 	}
-	selected := read("Selected")
-	first := npcName(read("Npc"), badge)
-	if len(first) == 0 || !bytes.Equal(first, npcName(selected, badge)) {
-		t.Fatal("选中金边不应改变同一 NPC 名称")
+	a, b := read("ThreeLosses"), read("Players")
+	if changedPortraits(a, nil) || changedPortraits(a, a) || !changedPortraits(a, b) {
+		t.Fatal("头像缺失、重复或整组变化判定错误")
 	}
-	for _, name := range []string{"OtherNpc", "Zero"} {
-		if other := npcName(read(name), badge); len(other) == 0 || bytes.Equal(first, other) {
-			t.Fatal("同一行同徽标不得代替原对手", name)
+	c := slices.Clone(a)
+	for _, i := range []int{0, 1, 4, 5} {
+		copy(c[i*portraitBytes:(i+1)*portraitBytes], b[i*portraitBytes:(i+1)*portraitBytes])
+		if changedPortraits(a, c) != (i == 5) {
+			t.Fatalf("两行各两个头像边界错误: %d", i)
 		}
-	}
-	if npcName(selected, maa.Rect{}) != nil || npcName(nil, badge) != nil {
-		t.Fatal("缺少有效来源")
-	}
-	near := bytes.Clone(first)
-	near[len(near)/2] ^= 1
-	var known [][]byte
-	for i, name := range [][]byte{first, npcName(selected, badge), near, npcName(read("Zero"), badge), first} {
-		sample := listSample{NPC: name}
-		if !sample.rememberNPC(known) || sample.Identity != []int{1, 1, 1, 2, 1}[i] {
-			t.Fatalf("第 %d 次重入错误分配 NPC 次数 %d", i, sample.Identity)
-		}
-		known = sample.Known
-	}
-	if sameTarget(listSample{NPC: first}, listSample{NPC: near}) {
-		t.Fatal("近似名称只可并账，不得授权点击")
-	}
-	const challenge = "__ArenaNpcChallenge"
-	d := &maa.RecognitionDetail{Name: challenge + "Source", Hit: true, CombinedResult: []*maa.RecognitionDetail{
-		{CombinedResult: []*maa.RecognitionDetail{{Name: "__ArenaChallenge"}}},
-		{Name: "__ArenaNpcPickSource", Box: badge}, {},
-	}}
-	a, ok := readTarget(challenge, selected, d, first)
-	if !ok || !sameTarget(a, a) {
-		t.Fatal("同一对手的挑战被拒绝")
-	}
-	if _, ok := readTarget(challenge, selected, d, nil); ok {
-		t.Fatal("未记忆原对手")
-	}
-	if _, ok := readTarget(challenge, selected, d, npcName(read("OtherNpc"), badge)); ok {
-		t.Fatal("不同对手使用相同挑战按钮")
-	}
-	d.CombinedResult[0].CombinedResult = append(d.CombinedResult[0].CombinedResult, &maa.RecognitionDetail{})
-	if b, ok := readTarget(challenge, selected, d, first); !ok || sameTarget(a, b) {
-		t.Fatal("挑战和再挑战不能作为同一次稳定观察")
 	}
 }
 
-func TestMatchOpponents(t *testing.T) {
-	// 每行各有 20 个亮点，交集分别为 13 和 12，覆盖原 Dice 65% 的等号及下界。
-	row := []byte{0xff, 0xff, 0x0f, 0}
-	atLimit := []byte{0xff, 0x1f, 0, 0x7f}
-	below := []byte{0xff, 0x0f, 0, 0xff}
-	before := names{row, row, row}
-	for _, tc := range []struct {
-		name          string
-		before, after names
-		same, fresh   bool
-	}{
-		{"no attach", names{}, before, false, false},
-		{"missing row", before, names{row, nil, row}, false, false},
-		{"invalid width", names{row, row, {1}}, before, false, false},
-		{"empty masks", names{{0}, row, row}, names{{0}, row, row}, false, false},
-		{"unchanged", before, before, true, false},
-		{"at threshold", before, names{atLimit, row, row}, true, false},
-		{"one replacement", before, names{row, below, row}, false, false},
-		{"two replacements", before, names{below, row, below}, false, true},
-		{"new group", before, names{below, below, below}, false, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, same := matchOpponents("ArenaSameOpponents", tc.before, tc.after)
-			if sameTarget(listSample{Rows: tc.before}, listSample{Rows: tc.after}) != tc.same {
-				t.Fatal("刷新前两次名单复核不一致")
-			}
-			_, fresh := matchOpponents("ArenaNewOpponents", tc.before, tc.after)
-			_, conflict := matchOpponents("ArenaRosterUnconfirmed", tc.before, tc.after)
-			if conflict == same {
-				t.Fatal("opponent mismatch did not stop refresh")
-			}
-			if same != tc.same || fresh != tc.fresh {
-				t.Fatalf("same=%v fresh=%v, want %v %v", same, fresh, tc.same, tc.fresh)
-			}
-		})
+func TestRefreshReceiptAndDeadline(t *testing.T) {
+	now := time.Now()
+	s := refresh{phase: "__ArenaRefreshGold", limit: 1, batches: 1, batchEnd: now.Add(batchWindow), end: now.Add(65 * time.Second), progress: now}
+	if s.expired(now.Add(29*time.Second)) || !s.expired(now.Add(batchWindow)) || s.paid != 0 {
+		t.Fatal("确认未生效不能计次或重开批次")
 	}
-}
-
-func TestSelectionProgress(t *testing.T) {
-	for _, rank := range []string{"First", "Second", "Third"} {
-		t.Run(rank, func(t *testing.T) {
-			o := &opponents{}
-			observe := func(id int64, conflict, selected bool) bool {
-				return o.observe(id, "__ArenaObserve"+rank, func(node string) (bool, bool) {
-					switch node {
-					case "__ArenaConflict" + rank + "Source":
-						return conflict, true
-					case "__ArenaSelectionVisible":
-						if conflict {
-							t.Fatal("conflict must take priority over a visible selection")
-						}
-						return selected, true
-					default:
-						t.Fatalf("unexpected node %s", node)
-					}
-					return false, false
-				})
-			}
-			if observe(1, false, false) || !observe(1, false, true) || o.blocked(1) {
-				t.Fatal("unchanged row or valid selection misclassified")
-			}
-			if !observe(1, true, true) || !observe(1, false, true) || !o.blocked(1) {
-				t.Fatal("a later correct row must not release the original conflict")
-			}
-			if observe(2, false, false) || o.blocked(2) {
-				t.Fatal("conflict leaked into another task")
-			}
-		})
+	s.phase = "__ArenaRefreshFree"
+	if s.finish(false) != "__ArenaPvpList" || s.paid != 0 {
+		t.Fatal("免费换组不能扣金币次数")
 	}
-}
-
-func TestSelectionUnknownAndCleanup(t *testing.T) {
-	for i, status := range []maa.EventStatus{maa.EventStatusFailed, maa.EventStatusCancelled, maa.EventStatusSucceeded} {
-		o := &opponents{}
-		node := "__ArenaObserveFirst"
-		if i == 2 {
-			node = ""
-		}
-		if !o.observe(1, node, func(name string) (bool, bool) {
-			return false, i == 1 && name == "__ArenaConflictFirstSource"
-		}) || !o.blocked(1) || !o.blocked(0) {
-			t.Fatal("unknown result or missing task identity allowed selection")
-		}
-		o.OnTaskerTask(nil, status, maa.TaskerTaskDetail{TaskID: 2})
-		if !o.blocked(1) {
-			t.Fatal("another task cleared conflict")
-		}
-		o.OnTaskerTask(nil, status, maa.TaskerTaskDetail{TaskID: 1})
-		if o.blocked(1) {
-			t.Fatalf("conflict retained after %v", status)
-		}
+	s.phase = "__ArenaRefreshGold"
+	s.batches++
+	if s.finish(false) != "__ArenaLeaveList" || s.paid != 1 {
+		t.Fatal("最后一组仍无目标时应结束")
+	}
+	s = refresh{phase: "__ArenaRefreshGold", limit: 1, batches: 1}
+	if s.finish(true) != "__ArenaPvpList" || s.paid != 1 || s.batches != 0 {
+		t.Fatal("最后一组有目标时仍可挑战")
 	}
 }

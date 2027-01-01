@@ -18,9 +18,8 @@ test("双端 CI 拒绝导入或直接注册公共场景测试，本地仍可显�
     }
 });
 
-test("铁匠之路必须正式导入，装备自动强化只做独立回归，导航手测开关不放宽校验", () => {
+test("铁匠之路必须正式导入，装备自动强化和次元探查只做独立回归，导航手测开关不放宽校验", () => {
     const read = (path) => JSON.parse(readFileSync(new URL(`../../assets/${path}`, import.meta.url), "utf8"));
-    const equipment = "tasks/EquipmentEnhance.json";
     const config = read("interface.json");
     const verify = (path, value) =>
         checkTaskImports((file) => (file === "interface.json" ? config : file === path ? value : read(file)));
@@ -30,16 +29,20 @@ test("铁匠之路必须正式导入，装备自动强化只做独立回归，�
     verify();
     assert.throws(() => verify("tasks/Mailbox.json", {task: []}), /MailboxClaimAll/);
     assert.throws(() => verify("tasks/ArtenaForge.json", {task: []}), /ArtenaForge/);
-    assert.throws(() => verify(equipment, {task: [{name: "EquipmentEnhance", entry: "Wrong"}]}), /入口/);
-    assert.throws(() => verify("tasks/Mailbox.json", {import: [equipment]}), /装备自动强化/);
-    config.import.push(equipment);
-    assert.throws(() => verify(equipment, {task: []}), /装备自动强化/);
-    config.import.pop();
-    config.task.push({name: "Other", entry: "EquipmentEnhanceStart"});
-    assert.throws(() => verify(), /装备自动强化/);
-    config.task.pop();
-    config.task.push({name: "EquipmentEnhance", entry: "Other"});
-    assert.throws(() => verify(), /装备自动强化/);
+    for (const [name, label] of [["EquipmentEnhance", /装备自动强化/], ["DimensionalExploration", /次元探查/]]) {
+        const path = `tasks/${name}.json`;
+        assert.throws(() => verify(path, {task: [{name, entry: "Wrong"}]}), /入口/);
+        assert.throws(() => verify("tasks/Mailbox.json", {import: [path]}), label);
+        config.import.push(path);
+        assert.throws(() => verify(path, {task: []}), label);
+        config.import.pop();
+        config.task.push({name: "Other", entry: modules[name].entry});
+        assert.throws(() => verify(), label);
+        config.task.pop();
+        config.task.push({name, entry: "Other"});
+        assert.throws(() => verify(), label);
+        config.task.pop();
+    }
 });
 
 const expand = (source, rule) => expandModule([{name: "Flow.json", source}], rule)[0];
@@ -69,7 +72,7 @@ const businessWait = (date) => ["SceneLoginRequired", network, date + "Relogin",
 // 风险按业务用途声明，单击与可补点操作分别保留各自的次数和回执约束。
 const repeatRisks = {
     "SceneManager/SceneNetwork": { normal: ["__ScenePrivateRetry"], irreversible: ["__ScenePrivateDisconnectClose"]},
-    "SceneManager/SceneCommon": { normal: ["__ScenePrivateGrowthExit", "__ScenePrivateForestExit", "__ScenePrivateMailboxExit", "__ScenePrivateBuffEffectsClose", "__ScenePrivateFriendshipArrivalClose"]},
+    "SceneManager/SceneCommon": { normal: ["__ScenePrivateCancelExit", "__ScenePrivateGrowthExit", "__ScenePrivateForestExit", "__ScenePrivateMailboxExit", "__ScenePrivateBuffEffectsClose", "__ScenePrivateFriendshipArrivalClose"]},
     "Interface/SceneRewards": { normal: ["SceneCloseAccountRankUp", "SceneCloseRewardPopup", "SceneCloseBondUnlock"]},
     "Interface/SceneNavigation": { irreversible: ["SceneSkipTutorial"]},
     "OpenGame": { irreversible: ["OpenGamePatchDownload"]},
@@ -182,7 +185,7 @@ const repeatRisks = {
         ],
     },
     "DailyFreeSummon/Flow": {
-        selection: ["__SummonChoose"], normal: ["__SummonDismissVoice", "__SummonReturn"], irreversible: ["__SummonDraw"],
+        selection: ["__SummonChoose"], normal: ["__SummonScroll", "__SummonDismissVoice", "__SummonReturn"], irreversible: ["__SummonDraw"],
     },
     "Mailbox/Flow": {normal: ["__MailboxClose"], irreversible: ["__MailboxClaim", "__MailboxConfirm"]},
     "ShopEnergy/Flow": {
@@ -252,7 +255,7 @@ function checkNativeRouting(nodes) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 231);
+    assert.equal(riskByNode.size, 233);
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -294,7 +297,7 @@ test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核�
         for (const name of Object.values(groups).flat()) sceneTargets.set(name, riskByNode.get(name));
     }
     sceneTargets.set("__ScenePrivateAnyExit", "normal");
-    assert.equal(sceneTargets.size, 48);
+    assert.equal(sceneTargets.size, 49);
     for (const [name, position_risk] of sceneTargets) {
         const target = base.get(name);
         checkRoundSource(target, (name.endsWith("Kromcruz") ? "__" : "") + name + "Source");
@@ -383,11 +386,11 @@ function checkRepeat(node, name, wait, source = name, box = 0, after, peer, resu
         result.fast_first_poll = true;
     }
     if (name === "__WorldBossConfigure") delete result.interval_ms;
+    if (name.startsWith("__ArenaRefresh")) result.repeat_count = 1;
     const policy = source === null ? {repeat_count: 1} : {retry_node: source};
     if (after !== undefined) policy.input_after = after;
     if (peer !== undefined) policy.input_peer = peer;
     if (resume !== undefined) policy.input_resume = resume;
-    if (name === "__ArenaNpcPick" || name === "__ArenaNpcChallenge") policy.input_identity = true;
     assert.deepEqual(node.custom_action_param, {action: "Click", ...result, ...policy, ...riskParam(name)}, name);
 }
 
@@ -605,7 +608,9 @@ test("每日召唤只提交免费单抽，点击报错仍只等结果，动画�
     assert.deepEqual(submitted.nodes, ["__SummonWait"]);
     assert.deepEqual(rule.stages.choose, {date: submitted.date, relogin: "__SummonDateRelogin", nodes: ["__SummonChoose"]});
     const choices = ["__SummonWishPrompt", "__SummonPaid", "__SummonSetup", "__SummonDraw"];
-    assert.deepEqual(flow.__SummonEnter.next, [...businessWait(rule.date), ...choices, "__SummonChoose"]);
+    assert.deepEqual(flow.__SummonEnter.next, [...businessWait(rule.date), ...choices, "__SummonChoose", "__SummonScroll"]);
+    assert.deepEqual(flow.__SummonScroll.next, flow.__SummonEnter.next);
+    assert.equal(flow.__SummonScroll.custom_action_param.action, "Swipe");
     assert.deepEqual(flow[rule.date].next, ["DailyFreeSummon"]);
     assert.deepEqual(flow.__SummonChoose.next, [...businessWait(submitted.date).with(2, rule.stages.choose.relogin), ...choices]);
     assert.equal(flow.__SummonChoose.on_error, undefined);
@@ -1231,10 +1236,14 @@ test("世界首领战按轮次补点，跳过耗尽后仍等待奖励，不重�
 test("竞技场复拍绑定原档位，后排仅本轮有效时取原目标框", () => {
     const flow = readPipeline("Arena");
     for (const name of Object.values(repeatRisks["Arena/Flow"]).flat()) {
-        if (["__ArenaNpcPick", "__ArenaNpcChallenge", "__ArenaRefresh"].includes(name)) continue;
+        if (name === "__ArenaRefresh") continue;
         const node = flow[name];
         const source = name + "Source";
-        if (name === "__ArenaEnableAuto") {
+        if (name === "__ArenaRefreshFree" || name === "__ArenaRefreshGold") {
+            assert.equal(node.recognition, "And");
+            assert.deepEqual(node.all_of, [source, business("ArenaRefreshInTime")]);
+            assert.equal(node.box_index ?? 0, 0);
+        } else if (name === "__ArenaEnableAuto") {
             assert.equal(node.recognition, "Custom");
             assert.equal(node.custom_recognition, "ArenaAutoSwitch");
             assert.deepEqual(flow[source].all_of, ["__ArenaAutoOff", "__ArenaField"]);
@@ -1329,15 +1338,18 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         if (["NpcStart", "PvpStart", "MissingHeroConfirm", "EquipConfirm"].includes(name)) {
             policy.input_resume = "__ArenaFlagOffer";
         }
-        verifiedSubmit(submit, node, policy);
+        if (name.startsWith("Refresh")) {
+            checkRepeat(submit, node, ["InCommonPopup", "InDateChange", "InLogin", "EmptyNode"], node, 0, after);
+            assert.equal(submit.anchor.ArenaRefreshPhase, node);
+        } else verifiedSubmit(submit, node, policy);
         assert.equal(submit.anchor?.ArenaPending, undefined);
         if (name.startsWith("Buy")) assert.equal(submit.anchor?.ArenaFlagsPending, undefined);
         const checks = flow[node + "Source"].all_of;
         if (name.startsWith("Buy")) assert.ok(checks.includes("__ArenaFlagDialog"));
-        if (name.startsWith("Refresh")) assert.ok(checks.includes("__ArenaRefreshConfirm"));
+        if (name.startsWith("Refresh")) assert.deepEqual(checks, [business("Arena" + name)]);
         assert.deepEqual(submit.next.slice(0, prefix.length), prefix);
         if (name.startsWith("Refresh")) {
-            assert.deepEqual(submit.next.slice(prefix.length), ["__ArenaChanged"]);
+            assert.deepEqual(submit.next.slice(prefix.length), ["__ArenaRefreshWatch"]);
         } else {
             // 购旗后先回列表、备战或进入战斗。原框短暂被遮挡时不能直接再次消耗外层次数。
             assert.equal(submit.next.includes("__ArenaFlagOffer"), !name.startsWith("Buy"));
@@ -1386,12 +1398,12 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         assert.equal(flow[key].anchor?.ArenaFlagsPending, undefined);
     }
     assert.equal(flow.__ArenaChanged.anchor?.ArenaPending, undefined);
-    assert.equal(flow.__ArenaChanged.all_of[1].custom_recognition, "ArenaNewOpponents");
+    assert.equal(flow.__ArenaChanged.all_of[2].custom_recognition, "ArenaNewOpponents");
     const recognition = resource("Arena/Recognition");
     const ranks = ["First", "Second", "Third"];
     const selected = ranks.map((_, i) => "__ArenaSelected" + (i + 1));
     const visible = "__ArenaSelectionVisible";
-    const allowed = "__ArenaSelectionAllowed";
+    const checks = ranks.map(rank => "__ArenaCheck" + rank);
     const clear = ["InArenaPvp"];
     function source(name, conditions, type = "And") {
         const node = recognition[name];
@@ -1400,73 +1412,47 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
         assert.deepEqual(node[type === "And" ? "all_of" : "any_of"], conditions, name);
         for (const key of ["action", "next", "on_error", "anchor"]) assert.equal(node[key], undefined, name);
     }
-    source("__ArenaFullList", ["InArenaPvp", "__ArenaRow1", "__ArenaRow2", "__ArenaRow3"]);
+    assert.deepEqual(flow.__ArenaChanged.all_of.slice(0, 2), ["__ArenaUnselectedList", "__ArenaListAnchor"]);
+    assert.deepEqual(recognition.__ArenaCanRefresh.all_of.slice(1), ["__ArenaRed1", "__ArenaRed2", "__ArenaRed3"]);
     source("__ArenaListClear", clear);
     assert.ok(flow.__ArenaPvpList.next.indexOf("__ArenaInterrupted") < flow.__ArenaPvpList.next.indexOf("__ArenaRefresh"));
     source(visible, [...selected, "__ArenaChallenge"], "Or");
     source("__ArenaUnselectedList", ["__ArenaListClear", business("ArenaIdleList")]);
-    assert.deepEqual(recognition[allowed], {recognition: "Custom", custom_recognition: "ArenaSelectionAllowed"});
     assert.equal(flow.ArenaPvp.anchor.ArenaAfterWin, "__ArenaPvpList");
-    assert.deepEqual(recognition.__ArenaSavedNames, {recognition: "Custom", custom_recognition: "ArenaSameOpponents"});
-    source("__ArenaIdentityLost", [
-        {recognition: "Or", any_of: ["__ArenaFullList", visible]}, business("ArenaRosterUnconfirmed"),
-    ]);
+    assert.equal(flow.__ArenaChanged.custom_action, "ArenaRefreshReceipt");
     assert.deepEqual(flow.__ArenaPvpList.next, [
         ...prefix, ...ranks.map(rank => "__ArenaChosen" + rank), ...ranks.map(rank => "__ArenaTarget" + rank),
-        "__ArenaInvalidChoice", "__ArenaRefresh",
+        "__ArenaRefresh",
     ]);
-    function reject(name, condition, source = name) {
-        const node = flow[name];
-        assert.equal(node.recognition, "And", name);
-        assert.equal(flow[source].recognition, "And", source);
-        assert.deepEqual(flow[source].all_of, ["__ArenaListClear", condition], source);
-        if (source !== name) {
-            assert.deepEqual(node.all_of, [source]);
-            assert.equal(node.box_index ?? 0, 0);
-            assert.equal(flow[source].action, undefined);
-        }
-        assert.equal(node.action, "Custom", name);
-        assert.equal(node.custom_action, "FalseAction", name);
-        assert.equal(node.next, undefined, name);
-        assert.equal(node.on_error, undefined, name);
-    }
     assert.deepEqual(flow.__ArenaChoiceVisible, {
         recognition: "Or", any_of: [visible, ...ranks.map(rank => "__ArenaCan" + rank)],
     });
-    reject("__ArenaInvalidChoice", "__ArenaChoiceVisible");
     assert.deepEqual(flow.__ArenaRefreshSource.all_of, ["__ArenaCanRefresh", "__ArenaListClear"]);
     for (const [index, rank] of ranks.entries()) {
         const ready = "__ArenaChallengeReady" + (index + 1);
         assert.equal(flow[ready].recognition, "And");
         assert.equal(flow[ready].box_index ?? 0, 0);
-        assert.deepEqual(flow[ready].all_of, ["__ArenaChallenge", selected[index], ...clear]);
+        assert.deepEqual(flow[ready].all_of, ["__ArenaChallenge", selected[index], "__ArenaAvailable" + (index + 1), ...clear]);
         assert.equal(flow[ready].action ?? "DoNothing", "DoNothing");
         const can = "__ArenaCan" + rank;
-        const other = "__ArenaOther" + rank;
-        const chosen = "__ArenaChosenReady" + rank;
         const retry = "__ArenaRetry" + rank;
         source(can, [
-            "__ArenaRow" + (index + 1), "__ArenaAvailable" + (index + 1),
-            ...ranks.slice(0, index).map((_, i) => "__ArenaRed" + (i + 1)), "__ArenaFullList",
+            "__ArenaAvailable" + (index + 1),
+            "InArenaPvp", "__ArenaListAnchor",
         ]);
-        source(other, selected.filter((_, i) => i !== index), "Or");
-        source(chosen, [ready, business("Arena" + rank + "Only")]);
-        source(retry, [can, "__ArenaUnselectedList", allowed]);
+        const aim = "__ArenaAim" + rank;
+        assert.equal(recognition[aim].custom_recognition, "ArenaOpponentAim");
+        source(retry, [aim, "__ArenaUnselectedList"]);
         assert.equal(recognition[retry].box_index, 0);
-        assert.deepEqual(recognition["__ArenaObserve" + rank], {
-            recognition: "Custom", custom_recognition: "ArenaObserveSelection",
-        });
         const pick = "__Arena" + rank;
         const check = "__ArenaCheck" + rank;
-        const conflict = "__ArenaConflict" + rank;
         const wait = "__ArenaWait" + rank;
-        const confirmed = [...prefix, check, conflict];
+        const confirmed = [...prefix, ...checks];
         const pending = [...confirmed, wait, pick];
-        reject(conflict, {recognition: "Or", any_of: [other, {recognition: "Custom", custom_recognition: "ArenaSelectionRejected"}]}, conflict + "Source");
         // 已经选中或刚出现金边时，只能核对结果，不能再次点选。
         for (const [name, conditions, next] of [
-            ["__ArenaChosen" + rank, [chosen, allowed], confirmed],
-            ["__ArenaTarget" + rank, [can, "__ArenaUnselectedList", allowed], pending],
+            ["__ArenaChosen" + rank, [ready], confirmed],
+            ["__ArenaTarget" + rank, [aim, "__ArenaUnselectedList"], pending],
             [wait, [visible], confirmed],
         ]) {
             const node = flow[name];
@@ -1475,22 +1461,22 @@ test("竞技场双入口同窗按需补点，日切及中断按原模式恢复�
             assert.deepEqual(node.next, next, name);
             assert.equal(node.action, undefined, name);
             assert.equal(node.on_error, undefined, name);
-            assert.deepEqual(node.anchor, undefined, name);
+            assert.deepEqual(node.anchor, name === "__ArenaTarget" + rank ? {ArenaSelectedRow: pick} : undefined, name);
         }
         assert.equal(flow[wait].box_index ?? 0, 0);
         assert.deepEqual(flow[pick + "Source"].all_of, [retry]);
         assert.deepEqual(flow[pick].next, pending);
-        assert.deepEqual(flow[check + "Source"].all_of, [chosen, allowed]);
+        assert.deepEqual(flow[check + "Source"].all_of, [ready]);
         assert.equal(flow[check].anchor.ArenaDefeat, "__ArenaAfter" + rank);
         assert.deepEqual(flow["__ArenaAfter" + rank].all_of, [
-            "__ArenaFullList", {recognition: "Or", any_of: ["__ArenaRed" + (index + 1), "__ArenaUnselectedList"]},
+            "__ArenaListAnchor", {recognition: "Or", any_of: ["__ArenaRed" + (index + 1), "__ArenaUnselectedList"]},
         ]);
-        assert.deepEqual(flow[check].next, [...prefix, "__ArenaFlagOffer", "[Anchor]ArenaPrepare", conflict, check]);
+        assert.deepEqual(flow[check].next, [...prefix, "__ArenaFlagOffer", "[Anchor]ArenaPrepare", check]);
     }
     for (const mode of ["Npc", "Pvp"]) {
         const entry = flow["Arena" + mode];
         assert.equal(entry.anchor.ArenaResume, "Arena" + mode);
-        assert.deepEqual(entry.next.slice(prefix.length), ["[Anchor]ArenaExit", "__Arena" + mode + "List"]);
+        assert.deepEqual(entry.next.slice(prefix.length), ["[Anchor]ArenaExit", ...(mode === "Pvp" ? ["[Anchor]ArenaRefreshResume"] : []), "__Arena" + mode + "List"]);
     }
     const first = flow.__ArenaNpcStart.next;
     first.splice(1, 1);
@@ -1534,26 +1520,20 @@ test("竞技场优先友情点和免费刷新，用户次数只绑定外层购�
     ]);
     assert.deepEqual(flow.__ArenaSkyReady.next.slice(6), ["__ArenaBuySky", "__ArenaCancelFlags"]);
     assert.deepEqual(flow.__ArenaPvpList.next.at(-1), "__ArenaRefresh");
-    assert.deepEqual(flow.__ArenaRefresh.next.slice(6), ["__ArenaRefreshFree", "__ArenaRefreshGold", "__ArenaCancelRefresh", "__ArenaRefreshConflict", "__ArenaRefresh"]);
+    assert.deepEqual(flow.__ArenaRefresh.next.slice(6), ["__ArenaRefreshWatch"]);
     assert.deepEqual(flow.__ArenaBuyFriendshipSource.all_of.slice(0, 2), ["__ArenaFlagDialog", "__ArenaFriendOffer"]);
     assert.deepEqual(flow.__ArenaBuySkySource.all_of.slice(0, 2), ["__ArenaFlagDialog", "__ArenaOnlySky"]);
-    for (const kind of ["Free", "Gold"]) {
-        const [dialog, price] = flow["__ArenaRefresh" + kind + "Source"].all_of;
-        assert.equal(dialog, "__ArenaRefreshConfirm");
-        assert.equal(price.template, "Arena/" + kind + ".png");
+    const rec = resource("Arena/Recognition");
+    assert.equal(rec.__ArenaRefreshConfirm.custom_recognition, "ArenaRefreshDialog");
+    for (const [key, text] of [["Title", "更新交战对手"], ["Free", "免费"], ["OK", "确认"]]) {
+        assert.deepEqual(rec["__ArenaRefresh" + key + "Text"].expected, ["^" + text + "$"]);
     }
     assert.equal(flow.__ArenaBuyFriendship.max_hit, 1);
-    const gold = flow.__ArenaRefreshGoldSource.all_of;
-    assert.deepEqual(gold[1].roi, [594, 455, 89, 85]);
-    assert.equal(gold[2].recognition, "OCR");
-    assert.deepEqual(gold[2].roi, [652, 475, 113, 47]);
-    assert.equal(gold[2].expected.length, 1);
-    const amount = new RegExp(gold[2].expected[0]);
-    for (const valid of ["1", "10000", "12,345", "1,000,000"]) assert.match(valid, amount);
-    for (const invalid of ["", "0", "00", "-1", "1.5", "1,00", "10天空石", "免费"]) assert.doesNotMatch(invalid, amount);
-    assert.equal(gold.length, 3);
     assert.equal(flow.__ArenaRefreshFree.max_hit, undefined);
-    for (const [key, node] of [["ArenaSkyLimit", "__ArenaBuySky"], ["ArenaGoldLimit", "__ArenaRefreshGold"]]) {
+    assert.equal(option.ArenaGoldLimit.pipeline_override.__ArenaRefreshGold.attach.limit, "{Count}");
+    assert.equal(flow.__ArenaRefreshGold.attach.limit, Number(option.ArenaGoldLimit.inputs[0].default));
+    assert.equal(flow.__ArenaRefreshGold.max_hit, undefined);
+    for (const [key, node] of [["ArenaSkyLimit", "__ArenaBuySky"]]) {
         assert.equal(option[key].pipeline_override[node].max_hit, "{Count}");
         assert.equal(flow[node].max_hit, Number(option[key].inputs[0].default));
     }
@@ -2223,7 +2203,9 @@ test("主线嵌套回跳优先交还日切，已判败仍失败，回到列表�
         all.EpisodeVictoryConfirmed,
     ])
         assert.deepEqual(n.all_of, ["EpisodeClear"]);
-    assert.deepEqual(all.__EpisodeDateDefeat.next, ["FailedNode"]);
+    for (const name of ["EpisodeHomeAfterDefeat", "__EpisodeDateDefeat", "__EpisodeDefeatTitle"]) {
+        assert.equal(all[name].next, undefined, name);
+    }
     assert.deepEqual(all.__EpisodeWaitReconcile.next.slice(-2), ["EpisodeAdvanced", "__EpisodeResumeSeek"]);
     assert.equal(all.EpisodeStoryAlreadyChecked, undefined);
     assert.deepEqual(all.__EpisodeWaitStory.next.slice(3), [
@@ -2432,7 +2414,9 @@ test("标题最多三击，原页未消失时失败，确认到厅才清零", ()
 test("双端回厅共用有效箭头，页名只辅助判断换层", () => {
     const common = resource("SceneManager/SceneCommon");
     const key = "__ScenePrivateAnyExit";
-    assert.equal(resource("Interface/Scene").SceneAnyEnterHome.next.at(-1), "[JumpBack]" + key);
+    const last = "[JumpBack]__ScenePrivateHomeBack";
+    assert.deepEqual(resource("Interface/Scene").SceneAnyEnterHome.next.slice(-2), ["[JumpBack]" + key, last]);
+    assert.equal(resource("SceneManager/SceneLogin").__ScenePrivateLoginObserve.next.at(-1), last);
     assert.deepEqual(common[key + "Source"].all_of, [
         "__ScenePrivateBackButton",
         {recognition: "Or", any_of: ["__ScenePrivateExitPage", {recognition: "DirectHit"}]},
@@ -2614,27 +2598,12 @@ test("主线先预览再定位，章节输入保留原滑动和点击，战斗�
     }
 });
 
-test("竞技场 NPC 与刷新仅在正式入口复核，等待和金边定位只读同一行", () => {
+test("竞技场 NPC 页直接挑战当前可用对手，未选中时才点徽标，刷新只保存头像", () => {
     const flow = readPipeline("Arena");
-    for (const [key, recognition] of Object.entries({
-        NpcPick: "ArenaNpcTarget", NpcChallenge: "ArenaNpcTarget", Refresh: "ArenaRefreshTarget",
-    })) {
-        const name = "__Arena" + key;
-        const node = flow[name];
-        assert.equal(node.recognition, "Custom", name);
-        assert.equal(node.custom_recognition, recognition, name);
-        assert.equal(node.custom_recognition_param, undefined, name);
-        assert.equal(node.all_of, undefined, name);
-        const source = flow[name + "Source"];
-        assert.equal(source.recognition, "And", name);
-        assert.equal(source.box_index, 0, name);
-        for (const field of ["action", "custom_action", "anchor", "next", "on_error"]) {
-            assert.equal(source[field], undefined, name);
-        }
-    }
-    assert.equal(flow.__ArenaNpcList.next.at(-1), "__ArenaNpcPick");
-    assert.deepEqual(flow.__ArenaNpcPick.next.slice(6), ["__ArenaNpcChallenge", "__ArenaNpcChanged", "__ArenaNpcPick"]);
-    assert.deepEqual(flow.__ArenaNpcChallenge.next.slice(6), ["__ArenaFlagOffer", "[Anchor]ArenaPrepare", "__ArenaNpcChanged", "__ArenaNpcChallenge"]);
+    assert.equal(flow.__ArenaRefresh.custom_recognition, "ArenaRefreshTarget");
+    assert.deepEqual(flow.__ArenaNpcList.next.slice(6), ["__ArenaNpcChallenge", "__ArenaNpcPick"]);
+    assert.deepEqual(flow.__ArenaNpcPick.next.slice(6), ["__ArenaNpcChallenge", "__ArenaNpcPick"]);
+    assert.deepEqual(flow.__ArenaNpcChallenge.next.slice(6), ["__ArenaFlagOffer", "[Anchor]ArenaPrepare", "__ArenaNpcChallenge"]);
     assert.deepEqual(flow.__ArenaNpcPickSource.all_of, [
         {recognition: "TemplateMatch", roi: [297, 164, 70, 355], template: "Arena/NpcBadge.png", threshold: 0.84, order_by: "Vertical"},
         "InArenaNpc",
@@ -2648,13 +2617,7 @@ test("竞技场 NPC 与刷新仅在正式入口复核，等待和金边定位只
     assert.equal(retry.all_of[0].template, "Arena/RetryNpc.png");
     assert.equal(retry.all_of[1].recognition, "ColorMatch");
     assert.equal(retry.all_of.length, 2);
-    assert.deepEqual(challenge.slice(1), [
-        "__ArenaNpcPickSource",
-        {
-            recognition: "ColorMatch", roi: "__ArenaNpcPickSource", roi_offset: [131, 81, 347, -12],
-            method: 40, lower: [15, 82, 162], upper: [35, 255, 255], count: 2200,
-        },
-    ]);
+    assert.deepEqual(challenge.slice(1), ["InArenaNpc"]);
 });
 
 test("竞技场选行复核可用行和未选状态，挑战、NPC 选敌与刷新开窗跨网络恢复共用次数", () => {
@@ -2663,28 +2626,27 @@ test("竞技场选行复核可用行和未选状态，挑战、NPC 选敌与刷�
     const picks = {
         NpcPick: ["__ArenaNpcChallengeSource"],
         NpcChallenge: ["__ArenaNpcPrepareSource", "__ArenaFlagDialog"],
-        Refresh: ["__ArenaRefreshConfirm"],
+
     };
     for (const rank of ["First", "Second", "Third"]) {
         const name = "__Arena" + rank;
-        checkRepeat(flow[name], name, ["__ArenaObserve" + rank, ...stop], "__ArenaRetry" + rank, 0, ["__ArenaCheck" + rank], undefined, "__ArenaPvpList");
+        checkRepeat(flow[name], name, ["__ArenaSelectionVisible", ...stop], "__ArenaRetry" + rank, 0, ["__ArenaCheckFirst", "__ArenaCheckSecond", "__ArenaCheckThird"], undefined, "__ArenaPvpList");
         assert.equal(flow[name].on_error, undefined, name);
-        picks["Check" + rank] = ["InArenaTeamReady", "__ArenaFlagDialog"];
+        const check = "__ArenaCheck" + rank;
+        checkRepeat(flow[check], check, ["InArenaTeamReady", "__ArenaFlagDialog", ...stop], check, 0,
+            ["__ArenaWon", "__ArenaLost"], undefined, "__ArenaPvpList");
+        assert.equal(flow[check].on_error, undefined);
     }
     for (const [key, waits] of Object.entries(picks)) {
         const name = "__Arena" + key;
-        const npc = key.startsWith("Npc");
-        const conflict = npc ? "__ArenaNpcChanged" : key === "Refresh" ? "__ArenaRefreshConflictSource" : name.replace("Check", "Conflict") + "Source";
-        const retry = key.startsWith("Check") ? name : "__ArenaRetry" + key;
-        assert.deepEqual(flow[name + "Settled"], {recognition: "Or", any_of: [waits[0], conflict]});
-        const progress = {
-            NpcPick: ["__ArenaNpcChallenge"], NpcChallenge: ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"],
-            Refresh: ["__ArenaChanged"],
-        }[key] ?? ["__ArenaWon", "__ArenaLost"];
-        checkRepeat(flow[name], name, [name + "Settled", ...waits.slice(1), ...stop], retry, 0, progress, undefined,
-            npc ? "__ArenaNpcList" : "__ArenaPvpList");
+        const progress = key === "NpcPick" ? ["__ArenaNpcChallenge"] : ["__ArenaWon", "__ArenaQuickWon", "__ArenaLost"];
+        checkRepeat(flow[name], name, [...waits, ...stop], name, 0, progress, undefined, "__ArenaNpcList");
         assert.equal(flow[name].on_error, undefined);
     }
+    assert.equal(flow.__ArenaRefreshWatch.custom_action, "ArenaRefreshWatch");
+    checkRepeat(flow.__ArenaRefresh, "__ArenaRefresh", ["InCommonPopup", "InDateChange", "InLogin", "EmptyNode"], "__ArenaRefreshSource",
+        0, ["__ArenaChanged"], undefined, "__ArenaPvpList");
+    assert.equal(flow.__ArenaRefresh.on_error, undefined);
     for (const [key, wait] of Object.entries({
         DisableQuick: "__ArenaQuickStillOn", EnableAuto: "__ArenaAutoOff",
         QuickWon: "__ArenaQuickWinVisible", Won: "__ArenaWinVisible", Lost: "__ArenaLossVisible",
@@ -2787,7 +2749,7 @@ test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
     const sign = "__ScenePrivateSignInConfirm";
     const node = resource("SceneManager/SceneLogin")[sign];
     checkRepeat(node, sign, sign, sign, 0, []);
-    assert.equal(node.max_hit, 1);
+    assert.equal(node.max_hit, undefined);
 });
 
 test("只有独立启动的登录观察按确认按钮处理连续签到，公共签到仍要求活动标题", () => {

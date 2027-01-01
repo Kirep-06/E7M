@@ -34,7 +34,72 @@
             "__SummonPaid",
             "__SummonSetup",
             "__SummonDraw",
-            "__SummonChoose"
+            "__SummonChoose",
+            "__SummonScroll"
+        ]
+    },
+    "__SummonScroll": {
+        "recognition": "And",
+        "all_of": [
+            "InSummon",
+            "__SummonTabMissing",
+            "InBusinessInputClear"
+        ],
+        "pre_wait_freezes": {
+            "time": 200,
+            "target": [
+                25,
+                80,
+                170,
+                640
+            ],
+            "threshold": 0.98,
+            "rate_limit": 100
+        },
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilFoundAction",
+        "custom_action_param": {
+            "action": "Swipe",
+            "action_param": {
+                "begin": [
+                    120,
+                    510
+                ],
+                "end": [
+                    120,
+                    260
+                ],
+                "duration": 300
+            },
+            "position_risk": "normal",
+            "wait_nodes": [
+                "__SummonTab",
+                "__SummonSelected",
+                "InNetworkDiamond",
+                "InNetworkPrompt",
+                "InDateChange",
+                "InLogin",
+                "InCommonPopup",
+                "__SummonWishEditor"
+            ],
+            "retry_node": "__SummonScroll",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 500,
+        "next": [
+            "SceneLoginRequired",
+            "[JumpBack]SceneWaitNetworkExit",
+            "__SummonDateRelogin",
+            "__SummonDate",
+            "[JumpBack]SceneHandleCommonPopup",
+            "__SummonWishPrompt",
+            "__SummonPaid",
+            "__SummonSetup",
+            "__SummonDraw",
+            "__SummonChoose",
+            "__SummonScroll"
         ]
     },
     "__SummonChoose": {

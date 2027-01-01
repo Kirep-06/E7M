@@ -32,6 +32,8 @@ func (*observeUnknown) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	switch entry {
 	case "SceneRecoverUnknown":
 		source = "SceneRecoveryWait"
+	case "__ScenePrivateRecoverHomeBack":
+		source = "SceneHomeBackWait"
 	case "SceneRecoverNavigation":
 		source = "SceneNavigationWait"
 	case "SceneRecoverOperation":
@@ -54,8 +56,16 @@ func (*observeUnknown) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 	if deadline.IsZero() {
 		return false
 	}
+	home := source == "SceneHomeBackWait"
+	until := deadline
+	if home {
+		until = homeRecoveryDeadline(ctx, deadline)
+	}
+	active := func() bool {
+		return !task.Stopping() && (!home || (ctrl.Connected() && time.Now().Before(until)))
+	}
 	route := func(reason, action, retry string) bool {
-		if task.Stopping() {
+		if !active() {
 			return false
 		}
 		// 不发放一轮超出剩余预算的完整等待。导航由原调用者决定下一步，不能覆盖业务续接点。
@@ -65,18 +75,22 @@ func (*observeUnknown) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 			retry = ""
 			reason = "无进展等待额度耗尽"
 		}
-		if source == "SceneNavigationWait" || source == "SceneOperationWait" {
+		if source == "SceneNavigationWait" || source == "SceneOperationWait" || home {
 			retry = ""
 		}
 		log.Info().Int64("task_id", arg.TaskID).Str("stage", stage).Str("reason", reason).Str("action", action).Str("resume", retry).Msg("业务等待超时复核")
-		return ctx.SetAnchor("SceneRecoveryRetry", retry) == nil && ctx.SetAnchor("SceneRecoveryDecision", action) == nil && !task.Stopping()
+		return ctx.SetAnchor("SceneRecoveryRetry", retry) == nil && active() && ctx.SetAnchor("SceneRecoveryDecision", action) == nil && active()
 	}
 	var first, frame *image.RGBA
 	for sample := 0; sample <= 7; sample++ {
 		if sample > 0 {
-			time.Sleep(time.Second)
+			delay := time.Second
+			if home {
+				delay = min(delay, time.Until(until))
+			}
+			time.Sleep(delay)
 		}
-		if task.Stopping() {
+		if !active() {
 			return false
 		}
 		job, err := ctrl.PostScreencap()
@@ -84,7 +98,7 @@ func (*observeUnknown) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 			return false
 		}
 		job.Wait()
-		if !job.Success() || task.Stopping() {
+		if !job.Success() || !active() {
 			return false
 		}
 		frame, err = ctrl.CacheImageInto(frame)
@@ -106,7 +120,14 @@ func (*observeUnknown) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 				return route("操作来源或后继已可识别", "EmptyNode", "")
 			}
 		}
-		known, err := ctx.RunRecognition("SceneRecoveryKnown", frame)
+		knownNode := "SceneRecoveryKnown"
+		if home {
+			if !validHomeFrame(frame) {
+				return route("加载画面，交回回厅候选", "EmptyNode", "")
+			}
+			knownNode = "__ScenePrivateRecoverHomeBackKnown"
+		}
+		known, err := ctx.RunRecognition(knownNode, frame)
 		if err != nil || known == nil || task.Stopping() {
 			return false
 		}
@@ -130,7 +151,7 @@ func (*observeUnknown) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 					return route("已回大厅，按业务记录重入", "EmptyNode", "")
 				}
 			}
-			if repeated && stage != "SceneAnyEnterHome" && time.Now().Before(deadline) {
+			if repeated && !home && stage != "SceneAnyEnterHome" && time.Now().Before(deadline) {
 				exit, err := ctx.RunRecognition("SceneRecoveryCanReturn", frame)
 				if err != nil || exit == nil {
 					return false

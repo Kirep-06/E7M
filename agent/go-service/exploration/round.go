@@ -81,6 +81,15 @@ func (t *target) progress(id int64) {
 	delete(t.eventRounds, id)
 }
 
+// 回到主页并提交 credit 后，新回执已不引用旧战斗采样。
+// Again 仍可能需要补点，保留请求、候选轮次和框架识别详情。
+func (t *target) releaseSettlement(id int64) {
+	t.mu.Lock()
+	delete(t.motion, id)
+	t.mu.Unlock()
+	templateImages.clear()
+}
+
 // A missing control, network layer or blank frame is never a card change.
 func (t *target) observeCard(id int64, p evidence) bool {
 	t.mu.Lock()
@@ -182,6 +191,9 @@ func (t *target) OnTaskerTask(task *maa.Tasker, status maa.EventStatus, d maa.Ta
 		delete(t.loot, d.TaskID)
 		delete(t.eventRounds, d.TaskID)
 		t.mu.Unlock()
+		if d.Entry == root {
+			templateImages.clear()
+		}
 		if ok {
 			outcome := "task_failed"
 			if status == maa.EventStatusCancelled || task != nil && task.Stopping() {

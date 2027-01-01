@@ -24,18 +24,34 @@ func TestLoginSignInIdentity(t *testing.T) {
 	meru := readPageBody(t, "Scene/Meru")
 	novice := readPageBody(t, "Scene/Novice")
 	u := inputUsage{Sent: map[string]int{}}
-	a := u.signInIdentity(meru)
+	a := u.signInIdentity(signInPage{Body: meru})
 	u.Sent[a] = 3
-	b := u.signInIdentity(novice)
+	b := u.signInIdentity(signInPage{Body: novice})
 	u.Sent[b] = 1
-	if a == "" || b == "" || a == b || u.Sent[u.signInIdentity(meru)] != 3 {
+	if a == "" || b == "" || a == b || u.Sent[u.signInIdentity(signInPage{Body: meru})] != 3 {
 		t.Fatal("consecutive sign-ins must retain independent budgets across reentry")
 	}
-	if u.signInIdentity(nil) != "" || len(u.SignIns) != 2 {
+	if u.signInIdentity(signInPage{Body: nil}) != "" || len(u.SignIns) != 2 {
 		t.Fatal("missing evidence created a new sign-in")
 	}
-	if id := u.signInIdentity(readPageBody(t, "Scene/NoviceLevelLocked")); id != "" && id != b {
+	if id := u.signInIdentity(signInPage{Body: readPageBody(t, "Scene/NoviceLevelLocked")}); id != "" && id != b {
 		t.Fatal("reward state change created a new sign-in")
+	}
+}
+
+func TestSignInTitleAndReentry(t *testing.T) {
+	// 已确认同一标题时，奖励区域变化不能丢失补点机会或重新取得次数。
+	meru := signInPage{Title: "__ScenePrivateMeruSignIn", Body: readPageBody(t, "Scene/Meru")}
+	achievement := signInPage{Title: meru.Title, Body: readPageBody(t, "../CN/Scene/MeruAchievement")}
+	returning := signInPage{Title: "__ScenePrivateReturnSignIn", Body: readPageBody(t, "../CN/Scene/ReturnSignIn")}
+	usage := inputUsage{Sent: map[string]int{}}
+	id := usage.signInIdentity(meru)
+	usage.Sent[id] = 4
+	if id == "" || usage.signInIdentity(achievement) != id || meru.changed(achievement) {
+		t.Fatal("same sign-in lost its budget")
+	}
+	if next := usage.signInIdentity(returning); next == "" || next == id || !achievement.changed(returning) {
+		t.Fatal("return event needs its own sign-in")
 	}
 }
 

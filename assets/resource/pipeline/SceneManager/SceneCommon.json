@@ -455,5 +455,140 @@
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ScenePrivateCancelExit": {
+        "recognition": "And",
+        "all_of": [
+            "__ScenePrivateCancelExitSource"
+        ],
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "RepeatUntilNotFoundAction",
+        "custom_action_param": {
+            "action": "Click",
+            "position_risk": "normal",
+            "retry_node": "__ScenePrivateCancelExit",
+            "wait_node": "__ScenePrivateCancelExit",
+            "input_after": []
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateCancelExitSource": {
+        "recognition": "Or",
+        "any_of": [
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ScenePrivateExitCancelButton",
+                    "__ScenePrivateExitTitle"
+                ],
+                "pre_delay": 0,
+                "post_delay": 0,
+                "rate_limit": 0
+            },
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ScenePrivateExitCancelButtonUpdated",
+                    "__ScenePrivateExitTitleUpdated"
+                ]
+            }
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitCancelButton": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            367,
+            379,
+            333,
+            173
+        ],
+        "template": "SceneManager/ExitCancel.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitTitle": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            433,
+            232,
+            467,
+            187
+        ],
+        "template": "SceneManager/ExitTitle.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeBack": {
+        "desc": "仅登录和公共回厅末位使用，已知页面交回原分流。",
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateHomeBackKnown"
+        ],
+        "inverse": true,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "HomeBack",
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateHomeBackKnown": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateCancelExitSource",
+            "InHomeWakeKnown",
+            "InBusinessInputBlocked",
+            "InHomeArrived",
+            "__ScenePrivateAnyExitSource",
+            "__ArenaField",
+            "__ArenaFlagDialogVisible",
+            "__ArenaRefreshDialogVisible",
+            "InBattleMvpConfirm",
+            "InBattleLoot",
+            "__ExploreKnownScreen",
+            "EpisodeCombatVisible",
+            "__SecretShopPayment",
+            "__ShopEnergyBuySingleSource",
+            "__ShopEnergyBuyMaxSource"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitCancelButtonUpdated": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            367,
+            379,
+            333,
+            173
+        ],
+        "template": "SceneManager/ExitCancelUpdated.png",
+        "threshold": 0.82,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "__ScenePrivateExitTitleUpdated": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            433,
+            232,
+            467,
+            187
+        ],
+        "template": "SceneManager/ExitTitleUpdated.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

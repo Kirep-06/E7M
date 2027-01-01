@@ -23,12 +23,11 @@ type inputUsage struct {
 	AwaitingFirst bool             `json:"AwaitingFirst,omitempty"`
 	Deadlines     map[string]int64 `json:"Deadlines,omitempty"`
 	Body          pageBody         `json:"Body,omitempty"`
-	SignIns       []pageBody       `json:"SignIns,omitempty"`
+	SignIns       []signInPage     `json:"SignIns,omitempty"`
 	Layer         string           `json:"Layer,omitempty"`
 	Pending       *pendingRetry    `json:"Pending,omitempty"`
 	LoginEpoch    uint64           `json:"LoginEpoch,omitempty"`
 	ResumeHits    uint64           `json:"ResumeHits,omitempty"`
-	ChangedNPC    string           `json:"ChangedNPC,omitempty"`
 	Progress      []uint64
 	Sent          map[string]int
 	NoticeUntil   map[string]int64 `json:"NoticeUntil,omitempty"`
@@ -108,8 +107,8 @@ func videoHoldAvailable(ctx inputContext) bool {
 	return u != nil && u.Sent[""] < defaultRepeatCount
 }
 
-func arenaPromotion(name string) bool {
-	return name == "__ArenaPromotionConfirm" || name == "__ArenaPromotionReward"
+func verifyBeforeInput(name string) bool {
+	return name == "__SummonScroll" || name == "__ArenaPromotionConfirm" || name == "__ArenaPromotionReward"
 }
 
 func (p inputPolicy) readUsage(ctx inputContext, name string, limit int, first bool, count uint64) *inputUsage {
@@ -126,9 +125,9 @@ func (p inputPolicy) readUsage(ctx inputContext, name string, limit int, first b
 	} else if json.Unmarshal([]byte(raw), &u) != nil || len(u.Progress) != len(p.After) || u.Sent == nil {
 		return nil
 	} else if u.AwaitingFirst {
-		// 晋升回跳使用父节点的等待窗口，没有独立的操作截止时间。
+		// 晋升与召唤侧栏回跳使用父节点的等待窗口，没有独立的操作截止时间。
 		validWindow := len(u.Deadlines) == 1 && u.Deadlines[""] > 0
-		if arenaPromotion(name) {
+		if verifyBeforeInput(name) {
 			validWindow = len(u.Deadlines) == 0
 		}
 		if p.Identity || len(u.Sent) != 0 || !validWindow {
@@ -154,7 +153,6 @@ func (p inputPolicy) readUsage(ctx inputContext, name string, limit int, first b
 			u.Layer = ""
 			u.Body = nil
 			u.Pending = nil
-			u.ChangedNPC = ""
 			u.Progress[i] = hits
 		}
 	}
@@ -302,6 +300,10 @@ func inputBox(name string, box maa.Rect) (maa.Rect, bool) {
 	case "SceneCloseAccountRankUp":
 		inner := maa.Rect{637, 692, 1, 1}
 		return inner, sceneTarget(name, box, inner)
+	case "__ScenePrivateOpenSummon":
+		// 只收窄落点，稳定性仍按最新原始识别框复核。奇数宽高向上取整。
+		w, h := (box[2]+1)/2, (box[3]+1)/2
+		return maa.Rect{box[0] + (box[2]-w)/2, box[1] + (box[3]-h)/2, w, h}, true
 	case "__ScenePrivateOpenSecretShop":
 		return maa.Rect{box[0] + 12, box[1] + 18, 21, 12}, box[2] == 45 && box[3] == 32
 	}

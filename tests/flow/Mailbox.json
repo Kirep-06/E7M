@@ -61,11 +61,12 @@
                 "__MailboxReturn"
             ]
         },
-        "unknownUntilRecovery": {"image": "View.png", "afterNode": "SceneRecoverNavigation"},
-        "unknownSample": {"image": "View.png", "hold": 4},
-        "unknownStop": {"image": "View.png", "stopAfter": 4},
+        "unknownBack": {"image": "../EpisodePush/StoryReturnScene.png", "click_key": 4},
+        "unknownAgain": {"image": "../EpisodePush/StoryReturnScene.png", "click_key": 4, "minDelay": 16},
+        "unknownSample": {"image": "../EpisodePush/StoryReturnScene.png", "afterNode": "SceneObserveUnknown"},
+        "unknownStop": {"image": "../EpisodePush/StoryReturnScene.png", "stopAfter": 1},
         "unknownFrozen": {
-            "image": "View.png",
+            "image": "../EpisodePush/StoryReturnScene.png",
             "stop_app": "com.stove.epic7.google",
             "actions": ["CloseGame"]
         },
@@ -411,7 +412,8 @@
             "name": "mailbox-unknown-progress",
             "entry": "MailboxClaimAll",
             "steps": [
-                "unknownUntilRecovery",
+                "unknownBack",
+                "unknownAgain",
                 "unknownSample",
                 "lobby",
                 "empty",
@@ -427,16 +429,20 @@
             "name": "mailbox-unknown-stop",
             "entry": "MailboxClaimAll",
             "steps": [
-                "unknownUntilRecovery",
+                "unknownBack",
+                "unknownAgain",
+                "unknownSample",
                 "unknownStop"
             ],
             "result": "stop",
             "stopDuring": "SceneObserveUnknown"
         },
         {
-            "name": "mailbox-unknown-restart",
+            "name": "mailbox-unknown-unchanged",
             "entry": "MailboxClaimAll",
             "steps": [
+                "unknownBack",
+                "unknownAgain",
                 "unknownFrozen",
                 "relaunch",
                 "reloginTitle",
@@ -446,7 +452,7 @@
             ],
             "expectedNodes": [
                 "SceneObserveUnknown",
-                "SceneRecoverNavigation",
+                "__ScenePrivateHomeBack",
                 "__RestartClose",
                 "__ScenePrivateLoginContinue",
                 "__ScenePrivateMailboxReached",

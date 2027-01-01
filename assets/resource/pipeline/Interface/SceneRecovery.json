@@ -185,15 +185,31 @@
             "__ScenePrivateExitPage"
         ]
     },
-    "__ScenePrivateRecoverHome": {
+    "__ScenePrivateRecoverHomeBack": {
+        "desc": "仅受控返回连续两次无效后复核，交回原登录或回厅候选，不覆盖业务导航续接点。",
         "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "SubTask",
-        "custom_action_param": {
-            "sub": [
-                "SceneRecoverNavigation"
-            ]
+        "anchor": {
+            "SceneRecoverySource": "__ScenePrivateRecoverHomeBack",
+            "SceneHomeBackWait": "__ScenePrivateHomeBack",
+            "SceneRecoveryRetry": "",
+            "SceneRecoveryDecision": "FailedNode"
         },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "SceneObserveUnknown"
+        ]
+    },
+    "__ScenePrivateRecoverHomeBackKnown": {
+        "recognition": "Or",
+        "any_of": [
+            "__ScenePrivateHomeBackKnown",
+            "SceneRecoveryKnown"
+        ]
+    },
+    "__ScenePrivateRecoverHome": {
+        "desc": "重新观察回厅候选，沿用本轮 120 秒截止时间。",
+        "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
         "next": [

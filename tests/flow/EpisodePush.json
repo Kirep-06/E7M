@@ -855,6 +855,10 @@
                 "SceneCloseClickNotice"
             ]
         },
+        "manualTutorial": {
+            "image": "EpisodePush/EpisodeTwoTutorial.png",
+            "actions": ["EpisodeTutorialStop"]
+        },
         "episodeTwoTutorial": {
             "image": "EpisodePush/EpisodeTwoTutorial.png",
             "click": [
@@ -1230,6 +1234,18 @@
                 "__ScenePrivateLoginContinue"
             ]
         },
+        "dateChange": {
+            "image": "Scene/DateChange.png",
+            "click": [
+                600,
+                468,
+                81,
+                22
+            ],
+            "actions": [
+                "__ScenePrivateDateClose"
+            ]
+        },
         "defeatTitle": {
             "image": "EpisodePush/BloodAndIronTitle.png",
             "click": [
@@ -1585,8 +1601,7 @@
                 "__EpisodeResetAfterRecovery",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-dialogue-stop",
@@ -1639,8 +1654,7 @@
                 "EpisodeWaitBattleResult",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-dialogue-story",
@@ -1693,8 +1707,7 @@
             "expectedNodes": [
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-locked-hero-entry",
@@ -1712,8 +1725,7 @@
             "expectedNodes": [
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-relogin",
@@ -1756,8 +1768,7 @@
                 "__EpisodeAwaitStart",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-victory-story-battle",
@@ -1789,8 +1800,7 @@
                 "EpisodeVictoryConfirmed",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-story",
@@ -1810,6 +1820,18 @@
                 "fight"
             ],
             "previewFixture": true
+        },
+        {
+            "name": "episode-manual-tutorial",
+            "entry": "EpisodePushStart",
+            "previewFixture": true,
+            "steps": [
+                "dialogue",
+                "manualTutorial"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode",
+            "messages": ["请手动完成新手教学后重试。"]
         },
         {
             "name": "episode-cn-tutorial-prepare",
@@ -2216,8 +2238,7 @@
             "expectedNodes": [
                 "SceneWaitNetworkExit"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-start-dark-story",
@@ -2256,8 +2277,7 @@
                 "defeat",
                 "lobby"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-start-glow",
@@ -2274,8 +2294,7 @@
                 "__EpisodeAwaitStart",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-start-glow-combat",
@@ -2315,8 +2334,7 @@
             "expectedNodes": [
                 "__EpisodeAwaitStart"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-start-retry",
@@ -2332,8 +2350,7 @@
                 "EpisodeDefeatStop",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-start-error-retry",
@@ -2349,8 +2366,7 @@
                 "EpisodeDefeatStop",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-start-exhausted",
@@ -2384,8 +2400,7 @@
                 "__ScenePrivateNetworkClearReached",
                 "__EpisodeAwaitStart"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-start-reconnect",
@@ -3009,8 +3024,7 @@
                 "__EpisodeInCombat",
                 "EpisodeHomeAfterDefeat"
             ],
-            "result": "failure",
-            "failureNode": "FailedNode"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-timeout-repair",
@@ -3105,6 +3119,32 @@
             "result": "failure"
         },
         {
+            "name": "episode-defeat-login",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "start",
+                "defeat",
+                "login"
+            ],
+            "result": "failure"
+        },
+        {
+            "name": "episode-defeat-date",
+            "entry": "EpisodePushStart",
+            "steps": [
+                "guard",
+                "start",
+                "defeat",
+                "dateChange",
+                "returnedHome"
+            ],
+            "expectedNodes": [
+                "__EpisodeDateDefeat"
+            ],
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
+        },
+        {
             "name": "episode-defeat-title",
             "entry": "EpisodePushStart",
             "steps": [
@@ -3117,8 +3157,7 @@
             "expectedNodes": [
                 "__ScenePrivateLoginHomeRecheck"
             ],
-            "failureNode": "FailedNode",
-            "result": "failure"
+            "messages": ["战斗失败，已返回大厅，停止推图。"]
         },
         {
             "name": "episode-wake-tutorial",

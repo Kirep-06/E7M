@@ -594,6 +594,9 @@ func (v *verify) Run(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		if ok && (step != "CloseLoot" || seen.Kind == "nextCard") {
 			v.target.progress(arg.TaskID)
 		}
+		if ok && step == "Again" && s.Settled {
+			v.target.releaseSettlement(arg.TaskID)
+		}
 		if ok && step == "CloseLoot" && seen.Next.Close.Delivered {
 			v.target.checkGap(ctx, task, arg.TaskID, cfg, seen.Next)
 		}

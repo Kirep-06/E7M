@@ -41,12 +41,32 @@ Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
 +            if (!ReferenceEquals(maa, MaaTasker)) return (MaaJobStatus.Invalid, false);
              if (ShouldUseQueueHold(maa) && _queueHold.Outstanding == null)
                  _queueHold.Replace(PostQueueHold(maa, param));
-@@ -4432,6 +4442,7 @@
+@@ -4432,6 +4442,27 @@
          finally { _posting.Release(); }
          TelemetryService.SetActiveTaskId(InstanceId, job.Id);
 -        return await TaskManager.RunTaskAsync(() => job.Wait(), CancellationToken.None, (ex) => throw ex,
 +        var result = await TaskManager.RunTaskAsync(() => job.Wait(), CancellationToken.None, (ex) => throw ex,
              name: "队列任务", catchException: true, shouldLog: false);
++        // Wait has consumed the status. Never drain an active Win32 queue hold or
++        // invalidate IDs needed by another waiter, a stop, or a replacement tasker.
++        if (job.Id != 0 && result is (MaaJobStatus.Succeeded or MaaJobStatus.Failed)
++            && _posting.Wait(0))
++        {
++            try
++            {
++                bool exclusive;
++                lock (_lifetime)
++                    exclusive = _users.Count == 1 && ReferenceEquals(maa, MaaTasker);
++                if (exclusive && !token.IsCancellationRequested && _queueHold.Outstanding == null
++                    && !maa.IsStopping && !maa.IsRunning && !maa.ClearCache())
++                    LoggerHelper.Warning("Tasker history cleanup failed.");
++            }
++            catch (Exception ex)
++            {
++                LoggerHelper.Warning($"Tasker history cleanup failed: {ex.GetType().Name}");
++            }
++            finally { _posting.Release(); }
++        }
 +        return (result, job.Id != 0 && Interlocked.CompareExchange(ref _loginBlockedRootId, 0, job.Id) == job.Id);
      }
 

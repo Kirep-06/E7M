@@ -24,10 +24,14 @@ func Register() {
 	}
 	maaregister.Recognition("BattleAutoConfirmed", &battleauto.Confirmed{})
 	maaregister.Recognition("SceneNoticeStable", &sceneNoticeStable{})
+	maaregister.Action("HomeBack", maa.CustomActionFunc(homeBack))
 	maaregister.Action("ObserveUnknown", &observeUnknown{})
 	maaregister.Action("CheckRecoveryDeadline", maa.CustomActionFunc(func(ctx *maa.Context, arg *maa.CustomActionArg) bool {
 		if arg == nil || ctx == nil {
 			return false
+		}
+		if active, ok := homeLoading(ctx); active {
+			return ok
 		}
 		if userlog.RecoveryExpired(arg.TaskID, time.Now()) {
 			log.Warn().Str("stage", arg.CurrentTaskName).Msg("加载期间恢复时限耗尽")

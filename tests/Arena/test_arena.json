@@ -28,6 +28,7 @@
             "hits": [
                 "InArenaNpc",
                 "__ArenaNpcPickSource",
+                "__ArenaNpcChallengeSource",
                 "__ScenePrivateHomeStartKnown"
             ]
         },
@@ -35,8 +36,9 @@
             "image": "Players.png",
             "hits": [
                 "InArenaPvp",
-                "__ArenaFullList",
                 "__ArenaCanFirst",
+                "__ArenaCanSecond",
+                "__ArenaCanThird",
                 "__ArenaPvpListSource",
                 "__ScenePrivateHomeStartKnown"
             ]
@@ -45,8 +47,8 @@
             "image": "Red.png",
             "hits": [
                 "InArenaPvp",
-                "__ArenaFullList",
                 "__ArenaCanSecond",
+                "__ArenaCanThird",
                 "__ArenaRed1",
                 "__ArenaPvpListSource",
                 "__ScenePrivateHomeStartKnown"
@@ -147,7 +149,7 @@
             "image": "Free.png",
             "hits": [
                 "__ArenaRefreshFreeSource",
-                "__ArenaCancelRefreshSource",
+                "__ArenaRefreshTitle",
                 "__ArenaRefreshDialogVisible",
                 "__ScenePrivateHomeStartKnown"
             ]
@@ -156,6 +158,7 @@
             "image": "Gold.png",
             "hits": [
                 "__ArenaRefreshGoldSource",
+                "__ArenaRefreshTitle",
                 "__ArenaCancelRefreshSource",
                 "__ArenaRefreshDialogVisible",
                 "__ScenePrivateHomeStartKnown"
@@ -242,8 +245,9 @@
             "image": "PlayerSelected.png",
             "hits": [
                 "InArenaPvp",
-                "__ArenaFullList",
                 "__ArenaCanFirst",
+                "__ArenaCanSecond",
+                "__ArenaCanThird",
                 {
                     "node": "__ArenaChallengeReady1",
                     "box": [
@@ -293,8 +297,9 @@
             "image": "Refilled.png",
             "hits": [
                 "InArenaPvp",
-                "__ArenaFullList",
                 "__ArenaCanFirst",
+                "__ArenaCanSecond",
+                "__ArenaCanThird",
                 "__ArenaPvpListSource",
                 "__ScenePrivateHomeStartKnown"
             ]
@@ -352,7 +357,6 @@
             "image": "TwoLosses.png",
             "hits": [
                 "InArenaPvp",
-                "__ArenaFullList",
                 "__ArenaCanThird",
                 "__ArenaRed1",
                 "__ArenaPvpListSource",
@@ -363,7 +367,6 @@
             "image": "ThreeLosses.png",
             "hits": [
                 "InArenaPvp",
-                "__ArenaFullList",
                 "__ArenaCanRefresh",
                 "__ArenaRed1",
                 "__ArenaPvpListSource",
@@ -393,6 +396,24 @@
                 "__ArenaField",
                 "__ArenaAutoOff",
                 "__ArenaEnableAutoSource",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "OpponentList.png",
+            "hits": [
+                "InArenaPvp",
+                "__ArenaCanFirst",
+                "__ArenaCanSecond",
+                "__ArenaCanThird",
+                "__ArenaPvpListSource",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "OpponentLoading.png",
+            "hits": [
+                "InNetworkDiamond",
                 "__ScenePrivateHomeStartKnown"
             ]
         }

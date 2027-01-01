@@ -119,7 +119,6 @@
         "tasks/ShopEnergy.json",
         "tasks/Arena.json",
         "tasks/WorldBoss.json",
-        "tasks/DimensionalExploration.json",
         "tasks/EpisodePush.json",
         "tasks/ArtenaForge.json",
         "tasks/Forest.json"

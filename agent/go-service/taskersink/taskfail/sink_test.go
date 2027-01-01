@@ -157,6 +157,35 @@ func TestClearSession(t *testing.T) {
 	}
 }
 
+func TestManualActionFeedback(t *testing.T) {
+	defer Clear()
+	for _, controller := range []string{"adb", "native_android"} {
+		for _, c := range []struct {
+			entry, node string
+			wantHint    bool
+		}{
+			{"DailyFreeSummon", "__SummonSetup", false},
+			{"DailyFreeSummon", "__SummonWishPrompt", false},
+			{"EpisodePushStart", "EpisodeTutorialStop", false},
+			{"EpisodePushStart", "SceneSkipTutorial", true},
+			{"DailyFreeSummon", "EpisodeTutorialStop", true},
+			{"EpisodePushStart", "__SummonSetup", true},
+			{"DailyFreeSummon", "__SummonDraw", true},
+		} {
+			d := maa.TaskerTaskDetail{TaskID: 42, Entry: c.entry, Status: maa.StatusFailure, Reason: "action_failed"}
+			active.consume(maa.EventStatusStarting, d, controller)
+			ManualActionReported(d.TaskID, c.node)
+			if _, hint := active.consume(maa.EventStatusFailed, d, controller); hint != c.wantHint {
+				t.Errorf("%s %s %s: hint=%t", controller, c.entry, c.node, hint)
+			}
+			active.consume(maa.EventStatusStarting, d, controller)
+			if _, hint := active.consume(maa.EventStatusFailed, d, controller); !hint {
+				t.Fatal("suppressed next run")
+			}
+		}
+	}
+}
+
 func TestLoginConsumesOnlyThisRun(t *testing.T) {
 	defer Clear()
 	login := maa.TaskerTaskDetail{TaskID: 42, Entry: "DailyFreeSummon", Status: maa.StatusFailure, Reason: "action_failed"}

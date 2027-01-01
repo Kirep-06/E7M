@@ -423,6 +423,161 @@
             "actions": [
                 "__ScenePrivateDisconnectClose"
             ]
+        },
+        "cn-meru": {
+            "click": [
+                1048,
+                650,
+                47,
+                26
+            ],
+            "image": "Scene/MeruAchievement.png",
+            "actions": [
+                "__ScenePrivateLoginSignInConfirm"
+            ]
+        },
+        "cn-return": {
+            "click": [
+                1029,
+                617,
+                47,
+                26
+            ],
+            "image": "Scene/ReturnSignIn.png",
+            "actions": [
+                "__ScenePrivateLoginSignInConfirm"
+            ]
+        },
+        "cn-title-seen": {
+            "hold": 2,
+            "actions": [
+                "OpenGameTitle"
+            ],
+            "image": "Scene/title.png"
+        },
+        "cn-public-meru": {
+            "click": [
+                1048,
+                650,
+                47,
+                26
+            ],
+            "image": "Scene/MeruAchievement.png",
+            "actions": [
+                "__ScenePrivateSignInConfirm"
+            ]
+        },
+        "cn-public-return": {
+            "click": [
+                1029,
+                617,
+                47,
+                26
+            ],
+            "image": "Scene/ReturnSignIn.png",
+            "actions": [
+                "__ScenePrivateSignInConfirm"
+            ]
+        },
+        "cn-meru-retry": {
+            "retry": "cn-meru"
+        },
+        "unknownBack": {
+            "image": "Scene/ArkySpectator.png",
+            "click_key": 4,
+            "actions": [
+                "__ScenePrivateHomeBack"
+            ]
+        },
+        "exitCancel": {
+            "image": "Scene/ArkyExit.png",
+            "click": [
+                500,
+                442,
+                66,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateCancelExit"
+            ]
+        },
+        "storyBack": {
+            "image": "EpisodePush/StoryReturnScene.png",
+            "click_key": 4,
+            "actions": ["__ScenePrivateHomeBack"]
+        },
+        "storyAgain": {
+            "image": "EpisodePush/StoryReturnScene.png",
+            "click_key": 4,
+            "minDelay": 16
+        },
+        "storyClose": {
+            "image": "EpisodePush/StoryReturnScene.png",
+            "stop_app": "com.stove.epic7.google",
+            "actions": ["CloseGame"]
+        },
+        "storyStill": {"image": "EpisodePush/StoryReturnScene.png"},
+        "exitUpdated": {
+            "image": "Scene/ArkyExitUpdated.png",
+            "click": [
+                500,
+                442,
+                66,
+                35
+            ],
+            "actions": [
+                "__ScenePrivateCancelExit"
+            ]
+        },
+        "afterBackArrow": {
+            "image": "Scene/MailboxUnavailable.png",
+            "click": [
+                16,
+                8,
+                43,
+                49
+            ],
+            "actions": [
+                "__ScenePrivateAnyExit"
+            ]
+        },
+        "persistentBlack": {
+            "image": "Scene/fade.png",
+            "actions": [
+                "SceneWaitBlackScreenLoadingExit"
+            ]
+        },
+        "stopBack": {
+            "image": "Scene/ArkySpectator.png",
+            "stopAfter": 1
+        },
+        "meruBannerRetry": {
+            "image": "Scene/MeruAchievementAsia.png",
+            "click": [
+                1048,
+                650,
+                47,
+                26
+            ],
+            "minDelay": 3
+        },
+        "publicMeru": {
+            "image": "Scene/Meru.png",
+            "click": [
+                1048,
+                650,
+                47,
+                26
+            ],
+            "actions": [
+                "__ScenePrivateSignInConfirm"
+            ]
+        },
+        "meruBannerExhausted": {
+            "image": "Scene/MeruAchievementAsia.png",
+            "actions": [
+                "__ScenePrivateLoginSignInConfirm"
+            ]
         }
     },
     "cases": [
@@ -690,6 +845,7 @@
                 "publicNovice",
                 "noviceRetry",
                 "noviceRetry",
+                "noviceRetry",
                 "continueTitle",
                 "noviceExhausted"
             ],
@@ -703,6 +859,7 @@
                 "title",
                 "meru",
                 "novice",
+                "noviceRetry",
                 "noviceRetry",
                 "noviceRetry",
                 "noviceStill"
@@ -1046,6 +1203,217 @@
                 "__ScenePrivateLoginHomeRecheck",
                 "OpenGameToHome"
             ]
+        },
+        {
+            "steps": [
+                "cn-title",
+                "cn-fade",
+                "cn-meru",
+                "cn-return",
+                "cn-home"
+            ],
+            "homeVisits": 2,
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ],
+            "name": "start-cn-signin-chain",
+            "entry": "OpenGameToHome",
+            "resource": "CN"
+        },
+        {
+            "entry": "OpenGameToHome",
+            "name": "start-cn-public-signin",
+            "resource": "CN",
+            "expectedNodes": [
+                "OpenGameToHome"
+            ],
+            "steps": [
+                "cn-title-seen",
+                "cn-public-meru",
+                "cn-public-return",
+                "cn-home"
+            ]
+        },
+        {
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ],
+            "entry": "OpenGameToHome",
+            "homeVisits": 2,
+            "resource": "CN",
+            "name": "start-cn-signin-retry",
+            "steps": [
+                "cn-title",
+                "cn-fade",
+                "cn-meru",
+                "cn-meru-retry",
+                "cn-return",
+                "cn-home"
+            ]
+        },
+        {
+            "name": "start-back-cancel",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "unknownBack",
+                "exitCancel",
+                "home"
+            ],
+            "expectedNodes": [
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-public-back",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "unknownBack",
+                "publicNovice",
+                "home"
+            ],
+            "expectedNodes": [
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-back-unchanged",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "storyBack",
+                "storyAgain",
+                "storyClose",
+                "launch",
+                "title",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneObserveUnknown",
+                "__RestartClose",
+                "SceneBusinessRestart",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-login-back-restart",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "storyBack",
+                "storyAgain",
+                "storyClose",
+                "launch",
+                "title",
+                "home"
+            ],
+            "expectedNodes": [
+                "SceneObserveUnknown",
+                "__RestartClose",
+                "SceneBusinessRestart",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-back-exhausted",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "storyBack",
+                "storyAgain",
+                "storyStill"
+            ],
+            "result": "failure",
+            "failureNode": "FailedNode",
+            "failedAction": "__ScenePrivateHomeBack",
+            "expectedNodes": [
+                "SceneObserveUnknown"
+            ]
+        },
+        {
+            "name": "start-back-updated",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "unknownBack",
+                "exitUpdated",
+                "home"
+            ],
+            "expectedNodes": [
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-back-arrow",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "unknownBack",
+                "afterBackArrow",
+                "home"
+            ],
+            "expectedNodes": [
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-back-stop",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "unknownBack",
+                "stopBack"
+            ],
+            "result": "stop",
+            "stopDuring": "__ScenePrivateHomeBack"
+        },
+        {
+            "name": "start-back-black",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "cn-title-seen",
+                "persistentBlack"
+            ],
+            "result": "failure",
+            "failureNode": "SceneWaitBlackScreenLoadingExit",
+            "failedAction": "SceneWaitBlackScreenLoadingExit",
+            "resource": "CN",
+            "expectedCaptures": [
+                2,
+                90
+            ]
+        },
+        {
+            "name": "start-asia-signin-achievement",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "title",
+                "meru",
+                "meruBannerRetry",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateLoginHomeRecheck",
+                "OpenGameToHome"
+            ]
+        },
+        {
+            "name": "start-asia-signin-budget",
+            "entry": "OpenGameToHome",
+            "steps": [
+                "titleSeen",
+                "publicMeru",
+                "meruBannerRetry",
+                "meruBannerRetry",
+                "meruBannerRetry",
+                "continueTitle",
+                "meruBannerExhausted"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateLoginSignInConfirm"
         }
     ],
     "sources": {
@@ -1075,6 +1443,17 @@
             },
             "template": "InterruptedPrefixCN.png 62.8s [538,311,174,24]，避开句尾触摸光效",
             "note": "组合真帧，倒计时取 CNVersionRetry，关闭仅用亚服 DisconnectControl 对照，标题和大厅取 Lawnchair(12)。未复现系统网络面板，未从录像推断点击或重启。"
+        },
+        "2027-01-01 MuMu ADB": {
+            "resource": "CN",
+            "resolution": "1280×720",
+            "MeruAchievement.png": "07:49:39.184 登录签到失败帧，遮挡左上和右上角",
+            "ReturnSignIn.png": "07:50:35.433 回归纪念签到，标题裁切 [111,48,258,36]"
+        },
+        "2027-01-01 MuMu ADB Asia": {
+            "resource": "Default",
+            "resolution": "1280×720",
+            "MeruAchievementAsia.png": "08:26:53.692 签到首击后的报错帧，遮挡左上和右上角。首击前复用既有 Meru.png，组合回归。"
         }
     }
 }

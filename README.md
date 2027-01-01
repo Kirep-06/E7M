@@ -35,7 +35,6 @@
 | [竞技场](docs/zh_cn/users/README.md#普通竞技场) | 支持 PVE 与 PVP。 |
 | [骑士团世界首领战](docs/zh_cn/users/README.md#骑士团世界首领战) | 根据剩余次数自动配置并出战，每场消耗 20 体力。 |
 | [阿蒂娜的铁匠之路](docs/zh_cn/users/README.md#阿蒂娜的铁匠之路) | 自动锻造、出售活动保管箱内的物品、领奖、升级和挑战突破。 |
-| [次元探查](docs/zh_cn/users/README.md#次元探查) | 从大厅、已选难度页或地图开始，按目标通关次数运行。 |
 | [主线自动推图](docs/zh_cn/users/README.md#主线自动推图) | 适用于简体中文游戏界面。部分新手关卡尚未适配。进入 EP 后，请确认当前章节是你要推进的章节。 |
 | [连点器](docs/zh_cn/users/README.md#虚拟屏单点连点器) | 手机支持，可用于过月光剧场。 |
 

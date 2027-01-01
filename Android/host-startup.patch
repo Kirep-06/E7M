@@ -100,12 +100,26 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
                          activeTasker = currentTasker
                          lib.MaaTaskerPostTask(currentTasker, task.entry, overrides)
                      }
-@@ -354,6 +386,8 @@
+@@ -354,6 +386,22 @@
                  // 停止请求晚于任务收尾才到时任务不是 Cancelled，但请求跑完前 Tasker 拒收新任务
                  if (status == MaaStatus.CANCELLED || lib.MaaTaskerStopping(currentTasker).toInt() != 0) {
                      cancelled = true
 +                } else if (loginBlock.blocksQueue(status)) {
 +                    loginRequired = true
++                } else if (index < payload.tasks.lastIndex && currentTasker != null) {
++                    runCatching {
++                        val cleared = clearCompletedTask(lib, currentTasker, status) {
++                            synchronized(lifecycleLock) {
++                                if (closing || stopRequested || stopId != INVALID_ID || activeTasker !== currentTasker) {
++                                    false
++                                } else {
++                                    activeTasker = null
++                                    true
++                                }
++                            }
++                        }
++                        if (cleared) submitted = null
++                    }.onFailure { Ln.w("MaaRunner: task cache clear failed: $it") }
                  }
              }
 

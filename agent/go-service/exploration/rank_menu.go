@@ -20,7 +20,7 @@ func (f *frame) rankMenu() rankRows {
 	var icons [4]box
 	var owners [4]int
 	for i, role := range roles {
-		d := f.read("Class"+role, box{350, 75, 60, 395})
+		d, offset := f.patchMatch("Class"+role, box{350, 75, 60, 395})
 		if d == nil {
 			continue
 		}
@@ -34,10 +34,13 @@ func (f *frame) rankMenu() rankRows {
 				f.invalid = true
 				return rankRows{}
 			}
-			row := (a.Box[1] - 75) / 105
-			if row >= 0 && row < 4 && a.Box[1]+a.Box[3] <= 75+105*row+80 && float64(a.Score) > scores[row] {
+			b := a.Box
+			b[0] += offset.X
+			b[1] += offset.Y
+			row := (b[1] - 75) / 105
+			if row >= 0 && row < 4 && b[1]+b[3] <= 75+105*row+80 && float64(a.Score) > scores[row] {
 				scores[row] = float64(a.Score)
-				icons[row] = a.Box
+				icons[row] = b
 				owners[row] = i
 			}
 		}
@@ -94,11 +97,7 @@ func (f *frame) rankDigit(b box) int {
 			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = blend(r0, r1, r2, r3), blend(g0, g1, g2, g3), blend(b0, b1, b2, b3), 255
 		}
 	}
-	crop := frame{ctx: f.ctx, img: img}
-	d := crop.read("RankDigit", box{0, 0, img.Bounds().Dx(), img.Bounds().Dy()})
-	f.invalid = f.invalid || crop.invalid
-	f.reads.total += crop.reads.total
-	f.reads.ocr += crop.reads.ocr
+	d := f.recognizeImage(prefix+"PatchRankDigit", img)
 	if d == nil || d.Results == nil || len(d.Results.Filtered) != 1 {
 		return 0
 	}
