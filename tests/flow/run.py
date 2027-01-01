@@ -772,6 +772,10 @@ def worker(suite, config, case):
         elif "holdSeconds" in step and suite == "Arena" and case["steps"][i] == "networkThroughDeadline":
             require(last_click == config["steps"]["refresh"] and steps[i - 1].get("untilQuote")
                     and step["holdSeconds"] == 31, "expected network interruption after quote selection")
+        elif "holdSeconds" in step and name == "forge-fever-next-charge":
+            require(i and case["steps"][i] == "stillCharged" and step["holdSeconds"] == 7
+                    and step["image"] == steps[i - 1]["image"] and steps[i - 1].get("minDelay") == 5,
+                    "keep the same charged button beyond the five-second retry interval")
         elif "holdSeconds" in step:
             require(i and "click" in steps[i - 1] and 0 < step["holdSeconds"] < 3, "invalid short delay")
     run(suite, case, steps, images, directory)

@@ -44,7 +44,6 @@
                 "__ForgeSold",
                 "__ForgeClaimed",
                 "__ForgeAdvanced",
-                "__ForgeFeverStarted",
                 "__ForgeWin",
                 "__ForgeLoss"
             ],

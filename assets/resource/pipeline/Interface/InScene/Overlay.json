@@ -148,7 +148,10 @@
             128,
             48
         ],
-        "template": "SceneManager/BuffTitle.png",
+        "template": [
+            "SceneManager/BuffTitle.png",
+            "SceneManager/BuffTitleCN.png"
+        ],
         "threshold": 0.9,
         "pre_delay": 0,
         "post_delay": 0,

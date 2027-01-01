@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readdirSync, readFileSync} from "node:fs";
 import test from "node:test";
 import {parse} from "jsonc-parser";
-import {checkTaskImports, checkTasks, expandModule} from "./recovery.mjs";
+import {checkNoWakeBackrefs, checkTaskImports, checkTasks, expandModule, wakeEntries} from "./recovery.mjs";
 import {modules} from "./recovery-rules.mjs";
 import {checkSceneTests, sceneTestImport} from "./scene-tests.mjs";
 
@@ -49,6 +49,78 @@ const expand = (source, rule) => expandModule([{name: "Flow.json", source}], rul
 
 const network = "[JumpBack]SceneWaitNetworkExit";
 const shop = modules.SecretShop;
+
+test("正式业务入口统一受首次唤醒规则约束，生成壳与内部重入隔离", () => {
+    const wakeFile = resource("Interface/WakeEntries.generated");
+    assert.deepEqual(Object.keys(wakeFile).sort(), [
+        "DailyFreeSummon",
+        "ForestStart",
+        "MailboxClaimAll",
+        "ShopEnergy",
+        "WorldBossStart",
+    ]);
+    for (const [entry, target] of [
+        ["WorldBossStart", "WorldBoss"],
+        ["DailyFreeSummon", "__SummonStart"],
+        ["MailboxClaimAll", "__MailboxStart"],
+        ["ForestStart", "__ForestStart"],
+        ["ShopEnergy", "__ShopEnergyStart"],
+    ]) {
+        assert.deepEqual(wakeFile[entry], {
+            pre_delay: 0,
+            action: "Custom",
+            custom_action: "SubTask",
+            custom_action_param: {sub: ["ScenePrepareHomeStart"]},
+            post_delay: 0,
+            rate_limit: 0,
+            next: [target],
+        });
+    }
+    const homeKnown = resource("SceneManager/SceneHome").__ScenePrivateHomeStartKnown.any_of;
+    for (const scene of ["InShop", "InGuild", "InWorldBossTitle", "__ScenePrivateSummonTitle", "__ScenePrivateForestTitle"]) {
+        assert.ok(homeKnown.includes(scene), scene);
+    }
+    const assets = new URL("../../assets/", import.meta.url);
+    assert.deepEqual(wakeEntries(assets).changed, []);
+    checkNoWakeBackrefs(assets);
+    // 缺唤醒子任务、内部回跳唤醒入口、无原因豁免均报错。
+    const base = {
+        DemoStart: {next: ["DemoBody"]},
+        DemoBody: {next: ["__DemoDate", "DemoDone"]},
+        __DemoDate: {next: ["DemoBody"]},
+        DemoDone: {},
+    };
+    assert.throws(
+        () => expand(JSON.stringify(base), {entry: "DemoStart", date: "__DemoDate", skip: ["DemoStart"], requireWake: true}),
+        /缺少唤醒子任务/,
+    );
+    assert.throws(
+        () =>
+            expand(JSON.stringify(base), {
+                entry: "DemoStart",
+                date: "__DemoDate",
+                skip: ["DemoStart"],
+                wake: {disabled: true},
+                requireWake: true,
+            }),
+        /唤醒豁免缺少原因/,
+    );
+    const badBack = {
+        DemoBody: {next: ["__DemoDate", "DemoDone"]},
+        __DemoDate: {next: ["DemoStart"]},
+        DemoDone: {},
+    };
+    assert.throws(
+        () =>
+            expand(JSON.stringify(badBack), {
+                entry: "DemoStart",
+                date: "__DemoDate",
+                wake: {target: "DemoBody"},
+                requireWake: true,
+            }),
+        /禁止跳回首次唤醒入口/,
+    );
+});
 
 test("正式模块的重登出口必须存在，删掉候选可重新生成，未导入的装备强化保持原样", () => {
     const flow = readPipeline("SecretShop");
@@ -112,7 +184,7 @@ const repeatRisks = {
         selection: ["__ExploreOpenCard", "__ExplorePickFirst", "__ExploreConfirmStage"],
     },
     "ArtenaForge/Flow": {
-        irreversible: ["__ForgeSell", "__ForgeFever", "__ForgeUpgrade", "__ForgeStartBattle", "__ForgeWin", "__ForgeLoss"],
+        irreversible: ["__ForgeSell", "__ForgeUpgrade", "__ForgeStartBattle", "__ForgeWin", "__ForgeLoss"],
         normal: [
             "__ForgeOpenFull", "__ForgeOpenBox", "__ForgeUnderLimit", "__ForgeOpenSkills",
             "__ForgeFinishSkills", "__ForgeCloseSkills", "__ForgeOpenGate", "__ForgeLeaveGate",
@@ -255,7 +327,7 @@ function checkNativeRouting(nodes) {
 }
 
 test("新增 Pipeline 和平台覆盖不得绕过 Repeat 清单，前置复核只能指向只读来源", () => {
-    assert.equal(riskByNode.size, 233);
+    assert.equal(riskByNode.size, 232);
     const assets = new URL("../../assets/", import.meta.url);
     const base = new Map();
     const registered = new Set(Object.keys(repeatRisks).map((file) => `resource/pipeline/${file}.json`));
@@ -611,7 +683,7 @@ test("每日召唤只提交免费单抽，点击报错仍只等结果，动画�
     assert.deepEqual(flow.__SummonEnter.next, [...businessWait(rule.date), ...choices, "__SummonChoose", "__SummonScroll"]);
     assert.deepEqual(flow.__SummonScroll.next, flow.__SummonEnter.next);
     assert.equal(flow.__SummonScroll.custom_action_param.action, "Swipe");
-    assert.deepEqual(flow[rule.date].next, ["DailyFreeSummon"]);
+    assert.deepEqual(flow[rule.date].next, ["__SummonStart"]);
     assert.deepEqual(flow.__SummonChoose.next, [...businessWait(submitted.date).with(2, rule.stages.choose.relogin), ...choices]);
     assert.equal(flow.__SummonChoose.on_error, undefined);
     const draw = flow.__SummonDraw;
@@ -647,7 +719,7 @@ test("体力付款前先核余额且不重置滑动次数，付款后只等对�
     const prefix = businessWait(modules.ShopEnergy.date);
     const date = flow[modules.ShopEnergy.date];
     assert.deepEqual(date.custom_action_param.sub, ["SceneWaitDateHome"]);
-    assert.deepEqual(date.next, ["ShopEnergy"]);
+    assert.deepEqual(date.next, ["__ShopEnergyStart"]);
     assert.equal(date.on_error, undefined);
     for (const kind of ["Friendship", "Conquest"]) {
         const base = "__ShopEnergy" + kind;
@@ -691,7 +763,7 @@ test("体力付款前先核余额且不重置滑动次数，付款后只等对�
 
 test("精灵之森启动先处理遗留回执，再尝试导航，关闭次数与业务扫描共用", () => {
     const flow = JSON.parse(readFlow("Forest"));
-    const start = flow[modules.Forest.entry];
+    const start = flow[modules.Forest.wake.target];
     const receipts = ["__ForestClosePenguin", "__ForestCloseFlower", "__ForestCloseMola"];
     assert.equal(start.action ?? "DoNothing", "DoNothing");
     assert.deepEqual(start.next, [
@@ -773,7 +845,7 @@ test("精灵之森只在页面就绪且无可用按钮和奖励回执时回厅",
         .filter(([, node]) => node.anchor?.ForestCareEntry !== undefined)
         .map(([name, node]) => [name, node.anchor.ForestCareEntry]));
     assert.deepEqual(anchors, {
-        ForestStart: "__ForestCare",
+        __ForestStart: "__ForestCare",
         __ForestCare: "__ForestCareResume",
         __ForestCareFrom0: "__ForestCare",
         __ForestCareFrom1: "__ForestCare",
@@ -1098,13 +1170,13 @@ test("骑士团与首领分流回执、网络和日切，重登后仍核原开�
     assert.equal(flow.__WorldBossLoading, undefined);
     assert.equal(modules.WorldBoss.network, undefined);
     assert.equal(flow.__WorldBossInterrupted.action, undefined);
-    assert.equal(flow.WorldBossStart.on_error, undefined);
+    assert.equal(flow.WorldBoss.on_error, undefined);
     assert.deepEqual(flow.__WorldBossAwaitCount.on_error, ["__WorldBossUnknown"]);
     assert.deepEqual(flow.__WorldBossUnknown.custom_action_param.sub, ["SceneRecoverUnknown"]);
-    assert.deepEqual(flow.__WorldBossRoundDate.anchor, {WorldBossReselect: "WorldBossStart"});
-    assert.deepEqual(flow.__WorldBossDate.next, ["WorldBossStart"]);
+    assert.deepEqual(flow.__WorldBossRoundDate.anchor, {WorldBossReselect: "WorldBoss"});
+    assert.deepEqual(flow.__WorldBossDate.next, ["WorldBoss"]);
     for (const scene of [guild.__ScenePrivateDateToGuild, guild.__ScenePrivateDateToWorldBoss]) {
-        assert.equal(scene.anchor.WorldBossNavigationDate, "WorldBossStart");
+        assert.equal(scene.anchor.WorldBossNavigationDate, "WorldBoss");
     }
     assert.equal(flow.__WorldBossAwaitCount.anchor.WorldBossNavigationDate, "");
     for (const stage of ["First", "Last", "FirstReloginResume", "LastReloginResume", "OneReloginResume", "EmptyReloginResume"]) {
@@ -1751,7 +1823,7 @@ test("体力免费卡只按原商品复核，冷却或奖励出现后禁止补�
     assert.deepEqual(cooldown.expected, ["^[0-9]+(?:小时|分钟|秒)后可购买$"]);
     assert.deepEqual(guards, ["__ShopEnergyGeneral"]);
     assert.deepEqual(energy[stage.date].custom_action_param.sub, ["SceneWaitDateHome"]);
-    assert.deepEqual(energy[stage.date].next, ["ShopEnergy"]);
+    assert.deepEqual(energy[stage.date].next, ["__ShopEnergyStart"]);
     assert.equal(sources.__ShopEnergyCloseRewardSource.all_of[1], "__ShopEnergyReward");
 });
 
@@ -2730,7 +2802,7 @@ test("公共弹窗复认同一弹窗并使用关闭按钮框", () => {
     for (const [path, nodes, after] of [
         ["Interface/Scene", {SceneCloseStartupNotice: 0}, [homeSuccess]],
         ["Interface/SceneForge", {ForgeCloseLevel: 1}, [
-            "__ForgeSold", "__ForgeClaimed", "__ForgeAdvanced", "__ForgeFeverStarted", "__ForgeWin", "__ForgeLoss",
+            "__ForgeSold", "__ForgeClaimed", "__ForgeAdvanced", "__ForgeWin", "__ForgeLoss",
         ]],
         ["Interface/SceneGuild", {SceneCloseGuildSupportReceipt: 2, SceneCloseGuildSignInReceipt: 2}, []],
         ["SceneManager/SceneArena", {__ScenePrivateArenaRankClose: 1, __ScenePrivateArenaHallClose: 1}, ["__ScenePrivateArenaListReached"]],
@@ -2779,7 +2851,7 @@ test("铁匠十五个动作分别绑定纯识别来源，未发撤回后不能�
         const risk = pipeline[step];
         if (risk) checkRoundSource(node, source);
         else assert.equal(node.custom_recognition, "ForgeInput", name);
-        assert.equal(node.action, step === "Claim" ? "Click" : "Custom", name);
+        assert.equal(node.action, ["Claim", "Fever"].includes(step) ? "Click" : "Custom", name);
         assert.equal(node.repeat ?? 1, 1, name);
         assert.deepEqual(node.pre_wait_freezes, rec[source].pre_wait_freezes, name);
         assert.equal(rec[source].recognition, "And", source);
@@ -2839,14 +2911,13 @@ test("铁匠复认使用只读入口，等待条件不充当目标，不重复�
     assert.deepEqual(rec.__ForgeRetryOpenGate.all_of.slice(0, 3), ["ForgeChallengeButton", "__ForgeRetryHome", "ForgeGate"]);
 });
 
-test("铁匠五项提交在回执前遇日切回厅失败，确认之后才恢复正常循环", () => {
+test("铁匠四项提交在回执前遇日切回厅失败，确认之后才恢复正常循环", () => {
     const rule = modules.ArtenaForge;
     const flow = readPipeline("ArtenaForge");
     const submitted = rule.stages.submitted;
     const results = [
         ["Sell", 500, ["__ForgeSold"]],
         ["Claim", 500, ["__ForgeClaimed"]],
-        ["Fever", 500, ["__ForgeFeverStarted"]],
         ["Upgrade", 300, ["__ForgeAdvanced"]],
         ["StartBattle", 1000, ["__ForgeWin", "__ForgeLoss"]],
     ];
@@ -2882,7 +2953,6 @@ test("铁匠五项提交在回执前遇日切回厅失败，确认之后才恢�
         ["__ForgeFinish", ["ForgeTimeUp", "ForgeReady"]],
         ["__ForgeSold", ["ForgeReady", "ForgeSold"]],
         ["__ForgeClaimed", ["ForgeReady", "ForgeClaimed"]],
-        ["__ForgeFeverStarted", ["__ForgeFeverStartedSource"]],
         ["__ForgeInspect", ["ForgePanel", "ForgeStableCards"]],
         ["__ForgeAdvanced", ["ForgePanel", "ForgeAdvanced"]],
     ]) {
@@ -2895,9 +2965,10 @@ test("铁匠五项提交在回执前遇日切回厅失败，确认之后才恢�
     }
     assert.equal(flow.__ForgeSell.custom_recognition, "ForgeInput");
     const rec = resource("ArtenaForge/Recognition");
-    assert.deepEqual(rec.__ForgeFeverStartedSource, {
-        recognition: "And", all_of: ["ForgeFlame", "ForgeFeverLit", "ForgeAuto"],
-    });
+    assert.deepEqual(rec.__ForgeFeverSource.all_of, ["ForgeCharged", "__ForgeFeverHome"]);
+    assert.deepEqual(rec.__ForgeFeverHome.all_of, ["__ForgeRetryHome", "InBusinessInputClear"]);
+    assert.deepEqual(flow.__ForgeFever.next, flow.__ForgeProgress.next);
+    assert.equal(flow.__ForgeWaitFever, undefined);
     assert.deepEqual(rec.__ForgeSellSource.all_of, [
         "ForgeSellButton", "ForgeStorageTitle",
     ]);

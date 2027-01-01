@@ -1,0 +1,34 @@
+{
+    "configs": {
+        "name": "体力商店首次唤醒已知页面",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "ShopEnergy"
+    },
+    "cases": [
+        {
+            "image": "Store.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "FriendshipDialog.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Maximum.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
+            "image": "Reward.png",
+            "hits": [
+                "__ScenePrivateHomeStartKnown"
+            ]
+        }
+    ]
+}

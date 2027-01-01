@@ -239,7 +239,7 @@ func (op operation) evaluate(a *maa.CustomRecognitionArg, before memory, text fu
 // 只允许首帧正常未命中时保留它们，复拍撤销永远不提交任何一帧。
 func retainObservation(name string) bool {
 	switch name {
-	case "ForgeSaleDue", "ForgeFreshHints", "ForgeCanChallenge", "ForgeTimeUp", "ForgeStableCards", "ForgeChecked":
+	case "ForgeFeverInterval", "ForgeSaleDue", "ForgeFreshHints", "ForgeCanChallenge", "ForgeTimeUp", "ForgeStableCards", "ForgeChecked":
 		return true
 	}
 	return false
@@ -276,6 +276,19 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 			name = "__ForgeOpenBoxSource"
 		}
 		d, err := ctx.RunRecognition(name, img)
+		// 只用正常首页轮询划分充能轮次。单帧漏识别、遮挡和离开首页不清次数。
+		if name == "__ForgeFeverSource" && firstID == 0 && before.FeverClicks > 0 && err == nil && d != nil && !d.Hit {
+			clear, homeKnown := readFrame(ctx, img, "__ForgeFeverHome")
+			charged, chargeKnown := readFrame(ctx, img, "ForgeCharged")
+			if homeKnown && clear != "" && chargeKnown && charged == "" {
+				next := before
+				if next.FeverMissing {
+					next.FeverClicks = 0
+				}
+				next.FeverMissing = next.FeverClicks > 0
+				observed = &next
+			}
+		}
 		if err != nil || d == nil || !d.Hit || d.ID <= 0 || d.ID == firstID || d.Name != name {
 			return proposal{}, maa.Rect{}, false
 		}
@@ -319,7 +332,10 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 		return p, p.anchor, hit
 	}
 	var last proposal
-	if op.freeze == (maa.Rect{}) {
+	if op.check == "ForgeFeverInterval" {
+		// 单击后立即回首页。临发复拍仍由公共组件校验。
+		last, _, ok = recogtarget.VerifySeries(ctx, a, op.risk, read, sameProposal, func() image.Image { return recogtarget.FreshImage(ctx.GetTasker()) })
+	} else if op.freeze == (maa.Rect{}) {
 		last, _, ok = read(a.Img)
 	} else {
 		last, _, ok = recogtarget.VerifySeries(ctx, a, op.risk, read, sameProposal, func() image.Image { return settledFrame(ctx, op.freeze) })
@@ -348,7 +364,7 @@ func (*input) Run(ctx *maa.Context, a *maa.CustomRecognitionArg) (*maa.CustomRec
 }
 
 // retryInput 仅检查当前截图，同一笔的库存、技能与战果沿用首击保存的依据。
-// 不能重新调用 save、submitSale 或把一次补点当成新一次 FEVER。
+// 不能重新调用 save 或 submitSale。
 func retryInput(ctx *maa.Context, a *maa.CustomRecognitionArg, name string) (*maa.CustomRecognitionResult, bool) {
 	source := name + "Source"
 	d, err := ctx.RunRecognition(source, a.Img)
@@ -369,9 +385,6 @@ func retryInput(ctx *maa.Context, a *maa.CustomRecognitionArg, name string) (*ma
 		cards := inspect(a.Img)
 		ok = cards.Target > 0 && cards.PriceHeight > 0 && cards.sameCards(state.Stable) && cards.priceBox() == box
 		box = maa.Rect{box[0], box[1] + box[3]/2 - 8, 50, 16}
-	case "__ForgeFever":
-		full, known := readFrame(ctx, a.Img, "ForgeFull")
-		ok = known && full == ""
 	case "__ForgeWin", "__ForgeStartBattle":
 		box, ok = buttonLabel(a.Img, box)
 	case "__ForgeLoss":

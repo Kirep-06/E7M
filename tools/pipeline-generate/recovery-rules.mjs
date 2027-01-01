@@ -14,6 +14,7 @@ export const modules = {
     DimensionalExploration: {
         skip: ["__ExploreUnknown", "__ExploreRetryEntry"],
         entry: "DimensionalExplorationStart",
+        wake: {disabled: true, reason: "暂未上线，独立回归模块"},
         files: [
             "Flow.json",
             "Lobby.json",
@@ -156,6 +157,7 @@ export const modules = {
     },
     Mailbox: {
         entries: {MailboxClaimAll: "MailboxClaimAll"},
+        wake: {target: "__MailboxStart"},
         popup: true,
         date: "__MailboxDate",
         // 点击正常返回及报错均只转交同一个结果等待。
@@ -171,7 +173,7 @@ export const modules = {
             "__MailboxRecheckClose",
         ],
         stages: {
-            navigate: {nodes: ["MailboxClaimAll"]},
+            navigate: {nodes: ["__MailboxStart"]},
             pending: {
                 date: "__MailboxDatePending",
                 nodes: [
@@ -185,6 +187,7 @@ export const modules = {
     },
     EquipmentEnhance: {
         entry: "EquipmentEnhanceStart",
+        wake: {disabled: true, reason: "暂未上线，独立回归模块"},
         date: "__EquipmentDate",
         jumpBack: ["__EquipmentClosePowderRefund"],
         stages: {
@@ -220,6 +223,7 @@ export const modules = {
     },
     Forest: {
         entry: "ForestStart",
+        wake: {target: "__ForestStart"},
         date: "__ForestDateResume",
         popup: true,
         // 领取和照料各自转入专属结果等待，动作报错仅转接，不重新提交。
@@ -247,7 +251,7 @@ export const modules = {
             "__ForestCareTo3",
         ],
         stages: {
-            navigate: {nodes: ["ForestStart"]},
+            navigate: {nodes: ["__ForestStart"]},
             verify: {nodes: ["__ForestScan"]},
             pending: {
                 date: "__ForestUnconfirmedDate",
@@ -263,6 +267,7 @@ export const modules = {
     },
     DailyFreeSummon: {
         entry: "DailyFreeSummon",
+        wake: {target: "__SummonStart"},
         date: "__SummonDate",
         popup: true,
         // 纯过渡和终止分支不展开，抽取的 on_error 只进入结果等待。
@@ -275,7 +280,7 @@ export const modules = {
             "__SummonRecheckDraw",
         ],
         stages: {
-            navigate: {nodes: ["DailyFreeSummon", "__SummonEnter", "__SummonScroll"]},
+            navigate: {nodes: ["__SummonStart", "__SummonEnter", "__SummonScroll"]},
             choose: {date: "__SummonUnconfirmedDate", relogin: "__SummonDateRelogin", nodes: ["__SummonChoose"]},
             submitted: {
                 date: "__SummonUnconfirmedDate",
@@ -290,10 +295,11 @@ export const modules = {
     // 世界首领按所在轮次恢复，提交失败和成功共用回执等待。
     WorldBoss: {
         entry: "WorldBossStart",
+        wake: {target: "WorldBoss"},
         popup: true,
         date: "__WorldBossDate",
         skip: [
-            "WorldBossStart",
+            "WorldBoss",
             "__WorldBossUnknown",
             "__WorldBossLaunch",
             "__WorldBossSkip",
@@ -419,6 +425,7 @@ export const modules = {
     // 子链先交还唯一的回跳，保留主线的教学、战败和已确认胜利优先级。
     EpisodePush: {
         entry: "EpisodePushStart",
+        wake: {sub: "ScenePrepareEpisodeStart"},
         files: [
             "Push.json",
             "Battle.json",
@@ -562,6 +569,7 @@ export const modules = {
     SecretShop: {
         popup: true,
         entry: "SecretShopStart",
+        wake: {nodes: ["__SecretShopPrepare"]},
         date: "__SecretShopDateChange",
         skip: ["SecretShopStart", "__SecretShopPrepare", "__SecretShopSlideFailed"],
         stages: {
@@ -621,12 +629,13 @@ export const modules = {
             "Search.json",
         ],
         entry: "ShopEnergy",
+        wake: {target: "__ShopEnergyStart"},
         popup: true,
         date: "__ShopEnergyDate",
         stages: {
             navigate: {
                 nodes: [
-                    "ShopEnergy",
+                    "__ShopEnergyStart",
                     "__ShopEnergyOpen",
                     "__ShopEnergyToGeneral",
                     "__ShopEnergyToExchange",
@@ -691,8 +700,6 @@ export const modules = {
             "__ForgeRecheckSell",
             "__ForgeClaim",
             "__ForgeRecheckClaim",
-            "__ForgeFever",
-            "__ForgeRecheckFever",
             "__ForgeUpgrade",
             "__ForgeRecheckUpgrade",
             "__ForgeStartBattle",
@@ -704,6 +711,7 @@ export const modules = {
             navigate: {
                 nodes: [
                     "ArtenaForge",
+                    "__ForgeFever",
                     "__ForgeOpenFull",
                     "__ForgeOpenBox",
                     "__ForgeUnderLimit",
@@ -714,7 +722,6 @@ export const modules = {
                 nodes: [
                     "__ForgeWaitSell",
                     "__ForgeWaitClaim",
-                    "__ForgeWaitFever",
                     "__ForgeWaitUpgrade",
                     "__ForgeWaitStartBattle",
                 ],

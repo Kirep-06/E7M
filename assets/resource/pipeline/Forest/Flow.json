@@ -1,5 +1,5 @@
 {
-    "ForestStart": {
+    "__ForestStart": {
         "desc": "遗留的成长回执会遮暗森林返回箭头。先复用业务关闭节点，无回执时再导航。",
         "pre_delay": 0,
         "anchor": {

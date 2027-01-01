@@ -11,7 +11,7 @@ type report struct {
 func (r *report) Action(name string, starting bool) userlog.Message {
 	if !starting {
 		switch name {
-		case "WorldBossStart":
+		case "WorldBoss":
 			r.stage = "Attempts"
 		case "__WorldBossFirst", "__WorldBossLast":
 			r.stage = "Receipt"

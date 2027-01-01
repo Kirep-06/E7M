@@ -2,6 +2,28 @@ package worldboss
 
 import "testing"
 
+func TestAttemptsAfterNavigation(t *testing.T) {
+	r := &report{stage: "Navigation"}
+	r.Action("WorldBossStart", true)
+	r.Action("WorldBossStart", false)
+	if r.stage != "Navigation" {
+		t.Fatal("wake completion is not arrival")
+	}
+	for _, before := range []string{"Navigation", "Date"} {
+		if before == "Date" {
+			r.Recovery("__WorldBossDate")
+		}
+		r.Action("WorldBoss", true)
+		if r.stage != before {
+			t.Fatalf("stage changed before arrival: %s", r.stage)
+		}
+		r.Action("WorldBoss", false)
+		if r.stage != "Attempts" || r.confirmed != 0 {
+			t.Fatalf("unexpected arrival: %+v", r)
+		}
+	}
+}
+
 func TestReceiptAndReturn(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

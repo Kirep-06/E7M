@@ -1,5 +1,5 @@
 {
-    "MailboxClaimAll": {
+    "__MailboxStart": {
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -202,7 +202,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "MailboxClaimAll"
+            "__MailboxStart"
         ]
     },
     "__MailboxDatePending": {
@@ -365,7 +365,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "MailboxClaimAll"
+            "__MailboxStart"
         ]
     },
     "__MailboxDatePendingRelogin": {

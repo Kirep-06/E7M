@@ -48,6 +48,7 @@
             "label": "$resource.Bilibili.label",
             "path": [
                 "./resource",
+                "./resource_client/CN",
                 "./resource_client/Bilibili"
             ]
         },
@@ -56,6 +57,7 @@
             "label": "$resource.Xiaomi.label",
             "path": [
                 "./resource",
+                "./resource_client/CN",
                 "./resource_client/Xiaomi"
             ]
         },
@@ -72,6 +74,7 @@
             "label": "$resource.Vivo.label",
             "path": [
                 "./resource",
+                "./resource_client/CN",
                 "./resource_client/Vivo"
             ]
         },
@@ -80,6 +83,7 @@
             "label": "$resource.OPPO.label",
             "path": [
                 "./resource",
+                "./resource_client/CN",
                 "./resource_client/OPPO"
             ]
         },
@@ -88,6 +92,7 @@
             "label": "$resource.HuaweiCN.label",
             "path": [
                 "./resource",
+                "./resource_client/CN",
                 "./resource_client/HuaweiCN"
             ]
         },
@@ -96,6 +101,7 @@
             "label": "$resource.Honor.label",
             "path": [
                 "./resource",
+                "./resource_client/CN",
                 "./resource_client/Honor"
             ]
         }

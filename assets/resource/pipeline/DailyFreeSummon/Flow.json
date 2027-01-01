@@ -1,5 +1,5 @@
 {
-    "DailyFreeSummon": {
+    "__SummonStart": {
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -378,7 +378,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "DailyFreeSummon"
+            "__SummonStart"
         ]
     },
     "__SummonUnconfirmedDate": {
@@ -428,7 +428,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "DailyFreeSummon"
+            "__SummonStart"
         ]
     },
     "__SummonUnconfirmedDateRelogin": {

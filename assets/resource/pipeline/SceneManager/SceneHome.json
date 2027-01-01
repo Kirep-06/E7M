@@ -35,6 +35,11 @@
             "__ScenePrivateMailboxTitle",
             "__ScenePrivateSecretShopTitle",
             "__ScenePrivateForgeTitle",
+            "InShop",
+            "InGuild",
+            "InWorldBossTitle",
+            "__ScenePrivateSummonTitle",
+            "__ScenePrivateForestTitle",
             {
                 "recognition": "TemplateMatch",
                 "roi": [

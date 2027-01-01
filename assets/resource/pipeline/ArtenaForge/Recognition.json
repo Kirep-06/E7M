@@ -352,30 +352,6 @@
         "post_delay": 0,
         "rate_limit": 0
     },
-    "ForgeFeverLit": {
-        "recognition": "ColorMatch",
-        "roi": [
-            992,
-            678,
-            78,
-            19
-        ],
-        "method": 40,
-        "lower": [
-            12,
-            90,
-            216
-        ],
-        "upper": [
-            34,
-            255,
-            255
-        ],
-        "count": 400,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
     "ForgeEnabledStart": {
         "recognition": "ColorMatch",
         "roi": [
@@ -396,30 +372,6 @@
             139
         ],
         "count": 1500,
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0
-    },
-    "ForgeFlame": {
-        "recognition": "ColorMatch",
-        "roi": [
-            310,
-            408,
-            74,
-            49
-        ],
-        "method": 40,
-        "lower": [
-            0,
-            170,
-            222
-        ],
-        "upper": [
-            30,
-            255,
-            255
-        ],
-        "count": 300,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
@@ -918,16 +870,14 @@
         "recognition": "And",
         "all_of": [
             "ForgeCharged",
-            "ForgeReady",
-            "__ForgeRetryHome"
+            "__ForgeFeverHome"
         ]
     },
-    "__ForgeFeverStartedSource": {
+    "__ForgeFeverHome": {
         "recognition": "And",
         "all_of": [
-            "ForgeFlame",
-            "ForgeFeverLit",
-            "ForgeAuto"
+            "__ForgeRetryHome",
+            "InBusinessInputClear"
         ]
     },
     "__ForgeOpenSkillsSource": {

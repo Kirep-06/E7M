@@ -1,6 +1,6 @@
 // node tools/pipeline-generate/recovery.mjs [--check | --write]
 // 开发、调试和打包共用展开后的原生 Pipeline。
-import {existsSync, readFileSync, writeFileSync} from "node:fs";
+import {existsSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {getNodeValue, parseTree, printParseErrorCode} from "jsonc-parser";
 
@@ -60,10 +60,98 @@ export function checkTasks(tasks, managed = modules, exempt = exceptions) {
 
 const login = "SceneLoginRequired";
 const commonPopup = "[JumpBack]SceneHandleCommonPopup";
+const defaultWakeSub = "ScenePrepareHomeStart";
+
+function resolveWakeTargets({entry, entries, wake}) {
+    const entryNames = entries ? Object.values(entries) : entry ? [entry] : [];
+    if (wake?.targets) return Object.entries(wake.targets);
+    if (wake?.target) {
+        if (entryNames.length !== 1) throw new Error("多入口模块须使用 wake.targets 分别指定目标");
+        return [[entryNames[0], wake.target]];
+    }
+    return [];
+}
+
+function checkWakePolicy(nodes, {entry, entries, wake}) {
+    const entryNames = entries ? Object.values(entries) : entry ? [entry] : [];
+    if (wake?.disabled) {
+        if (!wake.reason?.trim()) throw new Error(`${entryNames.join(", ")} 唤醒豁免缺少原因`);
+        return;
+    }
+    const sub = wake?.sub ?? defaultWakeSub;
+    const generated = resolveWakeTargets({entry, entries, wake});
+    const protectedEntries = new Set(entryNames);
+    if (generated.length) {
+        for (const [entryName, target] of generated) {
+            if (!entryNames.includes(entryName)) throw new Error(`唤醒生成入口未在模块登记 ${entryName}`);
+            if (nodes.has(entryName)) throw new Error(`自动生成唤醒入口不得在业务文件重复定义 ${entryName}`);
+            if (!nodes.has(target)) throw new Error(`唤醒目标节点不存在 ${target}`);
+        }
+    } else {
+        const wakeNodes = wake?.nodes ?? entryNames;
+        if (!wakeNodes.length) throw new Error("缺少首次唤醒入口配置");
+        for (const name of wakeNodes) {
+            protectedEntries.add(name);
+            const node = nodes.get(name);
+            if (!node) throw new Error(`唤醒节点不存在 ${name}`);
+            const actualSub = node.custom_action_param?.sub;
+            if (
+                node.action !== "Custom" ||
+                node.custom_action !== "SubTask" ||
+                !Array.isArray(actualSub) ||
+                actualSub.length !== 1 ||
+                actualSub[0] !== sub
+            ) {
+                throw new Error(`${name} 首次启动入口缺少唤醒子任务 ${sub}`);
+            }
+        }
+    }
+    assertNoWakeBackrefs(nodes, protectedEntries);
+}
+function assertNoWakeBackrefs(nodes, protectedEntries, fileLabel = "") {
+    const prefix = fileLabel ? `${fileLabel}: ` : "";
+    for (const [name, node] of nodes) {
+        if (protectedEntries.has(name)) continue;
+        for (const field of ["next", "on_error"]) {
+            for (const candidate of node[field] ?? []) {
+                const raw = typeof candidate === "string" ? candidate : candidate?.name;
+                const bare = raw?.replace(/^(?:\[(?:JumpBack|Anchor)\])+/, "");
+                if (bare && protectedEntries.has(bare)) {
+                    throw new Error(`${prefix}${name}.${field} 禁止跳回首次唤醒入口 ${bare}`);
+                }
+            }
+        }
+        if (node.anchor && typeof node.anchor === "object") {
+            for (const [anchorName, target] of Object.entries(node.anchor)) {
+                if (typeof target === "string" && protectedEntries.has(target)) {
+                    throw new Error(`${prefix}${name}.anchor.${anchorName} 禁止指向首次唤醒入口 ${target}`);
+                }
+            }
+        }
+    }
+}
+
+export function checkNoWakeBackrefs(assets, managed = modules) {
+    const protectedEntries = new Set();
+    for (const rule of Object.values(managed)) {
+        if (rule.wake?.disabled) continue;
+        const entryNames = rule.entries ? Object.values(rule.entries) : rule.entry ? [rule.entry] : [];
+        for (const name of entryNames) protectedEntries.add(name);
+        for (const name of rule.wake?.nodes ?? []) protectedEntries.add(name);
+    }
+    const dir = new URL("resource/pipeline/", assets);
+    for (const rel of readdirSync(dir, {recursive: true})) {
+        const file = String(rel).replaceAll("\\", "/");
+        if (!file.endsWith(".json") || file.endsWith(".generated.json")) continue;
+        const root = parseObject(readFileSync(new URL(file, dir), "utf8"), file);
+        const nodes = new Map(root.children.map(({children: [k, v]}) => [k.value, getNodeValue(v)]));
+        assertNoWakeBackrefs(nodes, protectedEntries, file);
+    }
+}
 
 export function expandModule(
     files,
-    {entry, entries, date, requireRelogin = false, network = defaultNetwork, interrupt, popup = false, popupWait = "InCommonPopup", skip = [], stages = {}, jumpBack = []},
+    {entry, entries, wake, date, requireRelogin = false, requireWake = false, network = defaultNetwork, interrupt, popup = false, popupWait = "InCommonPopup", skip = [], stages = {}, jumpBack = []},
 ) {
     const nodes = new Map();
     const parsed = files.map((file) => {
@@ -92,15 +180,17 @@ export function expandModule(
             selected.set(name, stage);
         }
     }
+    const generatedEntries = new Set(resolveWakeTargets({entry, entries, wake}).map(([name]) => name));
     for (const name of [
         ...dates,
         ...skip,
         ...selected.keys(),
-        ...(entries ? Object.values(entries) : entry ? [entry] : []),
+        ...(entries ? Object.values(entries) : entry ? [entry] : []).filter((item) => !generatedEntries.has(item)),
         ...(interrupt ? [interrupt] : []),
     ]) {
         if (!nodes.has(name)) throw new Error(`规则引用了不存在的节点 ${name}`);
     }
+    if (requireWake) checkWakePolicy(nodes, {entry, entries, wake});
     // 删除阶段声明后，旧日切出口不能降级成普通候选，否则默认出口会抢在它前面。
     for (const [
         name,
@@ -326,6 +416,39 @@ function explorationPatches(assets) {
     return {name: "次元探查裁图", file, source, count: keys.length, changed: changed ? ["Patch.generated.json"] : []};
 }
 
+// 统一生成标准首次唤醒入口壳，业务模块只写纯业务节点，避免重复样板与漏接。
+export function wakeEntries(assets, managed = modules) {
+    const entries = {};
+    for (const rule of Object.values(managed)) {
+        if (rule.wake?.disabled) continue;
+        const sub = rule.wake?.sub ?? defaultWakeSub;
+        for (const [entryName, target] of resolveWakeTargets(rule)) {
+            if (entries[entryName]) throw new Error(`重复生成唤醒入口 ${entryName}`);
+            entries[entryName] = {
+                pre_delay: 0,
+                action: "Custom",
+                custom_action: "SubTask",
+                custom_action_param: {
+                    sub: [sub],
+                },
+                post_delay: 0,
+                rate_limit: 0,
+                next: [target],
+            };
+        }
+    }
+    const file = new URL("resource/pipeline/Interface/WakeEntries.generated.json", assets);
+    const source = JSON.stringify(entries, null, 4) + "\n";
+    const changed = !existsSync(file) || readFileSync(file, "utf8").replaceAll("\r\n", "\n") !== source;
+    return {
+        name: "首次唤醒入口",
+        file,
+        source,
+        count: Object.keys(entries).length,
+        changed: changed ? ["WakeEntries.generated.json"] : [],
+    };
+}
+
 function main(args) {
     if (
         args.length > 1 ||
@@ -357,10 +480,12 @@ function main(args) {
                 const file = new URL(`resource/pipeline/${name}/${path}`, assets);
                 return {name: `${name}/${path}`, file, source: readFileSync(file, "utf8")};
             });
-            return expandModule(files, {...rule, requireRelogin: name !== "EquipmentEnhance"});
+            return expandModule(files, {...rule, requireRelogin: name !== "EquipmentEnhance", requireWake: true});
         },
     );
     plans.push(explorationPatches(assets));
+    plans.push(wakeEntries(assets));
+    checkNoWakeBackrefs(assets);
     for (const {name, file, count, source, changed} of plans) {
         console.log(`${name} 检查 ${count} 个节点，${write ? "展开" : "待展开"} ${changed.length} 个`, ...changed);
         if (!changed.length) continue;
