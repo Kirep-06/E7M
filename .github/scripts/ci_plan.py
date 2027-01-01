@@ -126,9 +126,13 @@ def flow_count(selection):
 
 
 def shards(selection):
+    # Small module runs leave room to split expensive grid recognition without
+    # expanding the already wide nightly and release matrices.
+    count = flow_count(selection)
+    nodes = 5 if selection.startswith("modules:") and count <= 6 else 3
     return [
         {"suite": suite, "index": index, "total": total}
-        for suite, total in (("flow", flow_count(selection)), ("nodes", 3))
+        for suite, total in (("flow", count), ("nodes", nodes))
         if selection in ("all", suite) or selection.startswith("modules:")
         for index in range(total)
     ]

@@ -59,7 +59,8 @@ class PlanTest(unittest.TestCase):
                 self.assertTrue({c["name"] for c in source["cases"] if not c.get("local")} <= names)
                 count = plan.flow_count(selection)
                 self.assertTrue(1 <= count <= min(12, len(names)))
-                self.assertEqual(plan.expected(selection), {f"flow-{i}" for i in range(count)} | plan.expected("nodes"))
+                nodes = {f"nodes-{i}" for i in range(5 if count <= 6 else 3)}
+                self.assertEqual(plan.expected(selection), {f"flow-{i}" for i in range(count)} | nodes)
 
     def test_invalid_selection(self):
         for selection in ("", "modules:", "modules:Unknown", "modules:Arena,Arena", "bad:Arena"):

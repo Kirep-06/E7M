@@ -101,7 +101,7 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 
 ### 增量与回归
 
-向 `dev` 的 PR 和推送使用[模块规划](../../../.github/scripts/ci_plan.py)。Go 业务包、Pipeline、独占模板及流程用例按模块取并集，保留动态生成用例、跨模块恢复反例和全部三个节点分片。根据[历史耗时](../../../tests/flow/ci_seconds.tsv)估计分片数，按本次实际注册用例分配，最多十二片。共享加载器、公共入口、未知归属或生产文件增删、移动使用完整测试。修改铁匠计时断言请维护 [forge.py](../../../tests/flow/forge.py)，共享逻辑仍在 [run.py](../../../tests/flow/run.py)。
+向 `dev` 的 PR 和推送使用[模块规划](../../../.github/scripts/ci_plan.py)。Go 业务包、Pipeline、独占模板及流程用例按模块取并集，保留动态生成用例、跨模块恢复反例和全部节点检查。根据[历史耗时](../../../tests/flow/ci_seconds.tsv)估计分片数，按本次实际注册用例分配，最多十二片。共享加载器、公共入口、未知归属或生产文件增删、移动使用完整测试。修改铁匠计时断言请维护 [forge.py](../../../tests/flow/forge.py)，共享逻辑仍在 [run.py](../../../tests/flow/run.py)。
 
 只改已识别的模块 Pipeline 或专用模板时，检查测试入口、资源归档、Android 目录约束、配置及 Schema，无需生成双端安装包。普通模块源码改动在 Windows 编译目标 Agent 并检查资源和运行库，在 Android 交叉编译并检查 ELF 架构、加载器及依赖，不构建 GUI 或 APK。识别被公共回厅等逻辑引用时仍运行全量流程。共享代码、注册入口、未知来源、构建契约或依赖变更保留完整适用构建。各端独立取并集，例如模块源码和 Android 宿主一起改，Android 出包，Windows 验证 Agent。普通 Android 构建生成 arm64-v8a Debug 包，PR 不使用分发密钥。需要指定版本时手动运行 `install` 或 `android`。同仓日常 PR 分别核验由 dev 生成的 Windows 宿主和 MaaAgentClient 缓存，源码、补丁、SDK、编译配置或环境不匹配时重新构建对应部分。MSVC 编译单元使用 ccache，Go 沿用工具链缓存。关闭同仓 PR 时仅清理该 PR 的合并引用缓存。
 

@@ -92,7 +92,7 @@ export async function fetchCases(): Promise<TestCases[]> {
   }
   const shard = process.env.E7M_NODE_SHARD
   if (shard === undefined) return result
-  if (!/^[0-2]\/3$/.test(shard)) throw new Error(`Invalid E7M_NODE_SHARD: ${shard}`)
+  if (!/^(?:[0-2]\/3|[0-4]\/5)$/.test(shard)) throw new Error(`Invalid E7M_NODE_SHARD: ${shard}`)
 
   const [part, total] = shard.split('/').map(Number)
   const selected = partition(result, total)[part]
