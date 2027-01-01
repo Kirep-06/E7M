@@ -23,7 +23,7 @@ pnpm test --controller ADB --resource Default
 
 内置识别不需要运行游戏或启动 Agent。待测节点含 Custom 识别时，[测试配置](../../../maatools.config.mts)会启动 `install/agent/` 下的 `cpp-algo` 和 `go-service`。先按项目构建环境准备依赖，再用 `uv run build-and-install --cpp-algo` 生成两个 Agent 和 `install/maafw/` 运行库。Windows 使用 `.exe` 文件。
 
-涉及测试、资源、Agent 等路径的 PR 和分支推送会触发[独立测试](../../../.github/workflows/test.yml)。Linux x64 分别构建两个 Agent 后运行 `pnpm test`，测试失败时上传 `tests/maatools` 日志并保留三天。可在 Actions 手动运行 `test`。[Windows 构建](../../../.github/workflows/install.yml)在手动运行和正式发版时仍执行截图测试，失败会阻止发布。
+涉及测试、资源、Agent 等路径的 PR 和分支推送会触发[独立测试](../../../.github/workflows/test.yml)。Linux x64 分别构建两个 Agent 后运行 `pnpm test`，测试失败时上传 `tests/maatools` 日志并保留三天。节点分为三片，按识别数量及历史慢用例分配，同组同图的所有正反例留在同一片。复用测试结果时校验节点清单指纹。可在 Actions 手动运行 `test`。[Windows 构建](../../../.github/workflows/install.yml)在手动运行和正式发版时仍执行截图测试，失败会阻止发布。
 
 ## 测试文件与图片
 

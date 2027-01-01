@@ -356,7 +356,11 @@ jobs:
       - name: Install dependencies
         timeout-minutes: 5
         if: matrix.suite == 'nodes'
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Check node shard coverage
+        if: matrix.suite == 'nodes' && matrix.index == 0
+        run: node --experimental-strip-types --test tests/scripts/loader.test.mts
 
       - name: Setup uv for flow tests
         if: matrix.suite == 'flow'

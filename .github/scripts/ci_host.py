@@ -38,16 +38,93 @@ def restore(cache, publish, identity):
     source.rename(publish)
 
 
+def check_pe(path):
+    with path.open("rb") as stream:
+        header = stream.read(64)
+        if len(header) != 64 or header[:2] != b"MZ":
+            raise ValueError(f"Missing DOS header: {path}")
+        stream.seek(int.from_bytes(header[60:], "little"))
+        pe = stream.read(26)
+        # PE signature, IMAGE_FILE_MACHINE_AMD64 and PE32+ optional header.
+        if pe[:6] != b"PE\0\0\x64\x86" or pe[24:] != b"\x0b\x02":
+            raise ValueError(f"Expected x64 PE: {path}")
+
+
+def check_agents(assets, install):
+    interface = (install / "interface.json").read_bytes()
+    if interface != (assets / "interface.json").read_bytes():
+        raise ValueError("Wrong packaged interface")
+    config = json.loads(interface)
+    agents = {"agent/go-service.exe", "agent/cpp-algo.exe"}
+    if {item["child_exec"] for item in config["agent"]} != agents:
+        raise ValueError("Unexpected Windows agents")
+    for binary in sorted(
+        agents
+        | {"maafw/MaaFramework.dll", "agent/MaaAgentServer.dll", "agent/MaaUtils.dll", "agent/opencv_world4_maa.dll"}
+    ):
+        check_pe(install / binary)
+    for name in [*config["import"], *config["languages"].values()]:
+        if (assets / name).read_bytes() != (install / name).read_bytes():
+            raise ValueError(f"Wrong packaged configuration: {name}")
+    for entry in config["resource"]:
+        for name in entry["path"]:
+            if not (install / name).is_dir():
+                raise ValueError(f"Missing resource directory: {name}")
+
+
+def client_record(path, identity):
+    if path.is_symlink():
+        raise ValueError("Unexpected client link")
+    check_pe(path)
+    return {"identity": identity, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 def main():
     env = os.environ
     mode = sys.argv[1]
     cache = Path(env["RUNNER_TEMP"]) / "windows-host"
-    if mode == "key":
-        identity = key([
-            command("git", "-C", "mfa", "rev-parse", "HEAD"),
-            command("dotnet", "--version"),
-            env["ImageVersion"], env["RUNNER_ARCH"], env["MAAFW_VERSION"], env["HOST_INPUTS"],
-        ])
+    client_cache = cache.with_name("windows-client")
+    dll = cache.parent / "agent-client/bin/RelWithDebInfo/MaaAgentClient.dll"
+    cached = client_cache / dll.name
+    if mode == "client-key":
+        identity = key(
+            [
+                command("git", "-C", "framework", "rev-parse", "HEAD"),
+                command("git", "-C", "agent/cpp-algo/MaaUtils", "rev-parse", "HEAD"),
+                command("cmake", "--version"),
+                inventory(Path("deps/lib")),
+                inventory(Path("agent/cpp-algo/MaaUtils/MaaDeps")),
+                env["ImageVersion"],
+                env["RUNNER_ARCH"],
+                env["MAAFW_VERSION"],
+                env["CLIENT_INPUTS"],
+            ]
+        )
+        with open(env["GITHUB_OUTPUT"], "a") as output:
+            print(f"key=win-client-v1-{identity}", file=output)
+    elif mode == "client-save":
+        data = client_record(dll, env["CLIENT_KEY"])
+        client_cache.mkdir()
+        shutil.copyfile(dll, cached)
+        (client_cache / "manifest.json").write_text(json.dumps(data))
+    elif mode == "client-restore":
+        if client_record(cached, env["CLIENT_KEY"]) != json.loads((client_cache / "manifest.json").read_text()):
+            raise ValueError("Windows client identity or digest mismatch")
+        dll.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cached, dll)
+    elif mode == "agents":
+        check_agents(Path("assets"), Path("install"))
+    elif mode == "key":
+        identity = key(
+            [
+                command("git", "-C", "mfa", "rev-parse", "HEAD"),
+                command("dotnet", "--version"),
+                env["ImageVersion"],
+                env["RUNNER_ARCH"],
+                env["MAAFW_VERSION"],
+                env["HOST_INPUTS"],
+            ]
+        )
         with open(env["GITHUB_OUTPUT"], "a") as output:
             print(f"key=win-host-v1-{identity}", file=output)
     elif mode == "restore":

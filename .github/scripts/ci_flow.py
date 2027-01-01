@@ -5,6 +5,7 @@ import importlib.metadata
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +45,23 @@ def node_dependencies():
             raise ValueError("empty node dependency tree")
         trees.append(files)
     os.environ["E7M_CI_MAA_NODE"] = version
+    plan = subprocess.check_output(
+        [
+            "node",
+            "--experimental-strip-types",
+            "--input-type=module",
+            "-e",
+            "import {fetchCases,nodePlanDigest} from './tests/scripts/loader.mts';"
+            "console.log(nodePlanDigest(await fetchCases()))",
+        ],
+        text=True,
+        timeout=60,
+    ).splitlines()[-1]
+    if not re.fullmatch("[0-9a-f]{64}", plan):
+        raise ValueError("missing node plan")
+    os.environ["E7M_NODE_PLAN"] = plan
     return [
+        plan,
         version,
         digest(Path(subprocess.check_output(["which", "node"], text=True).strip())),
         subprocess.check_output(["pnpm", "--version"], text=True),
@@ -127,6 +144,7 @@ def flow_dependencies():
 def main():
     os.environ.pop("E7M_CI_MAA_NODE", None)
     os.environ.pop("E7M_FLOW_PLAN", None)
+    os.environ.pop("E7M_NODE_PLAN", None)
     if sys.argv[1:] == ["--verify-flow"]:
         if os.getenv("E7M_BALANCE_FLOW") != "true":
             raise ValueError("unexpected comparison environment")

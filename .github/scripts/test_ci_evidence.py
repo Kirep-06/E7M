@@ -94,6 +94,14 @@ class ReceiptTest(unittest.TestCase):
             f"git/commits/{MERGE}": self.merge,
         }[path]
 
+    def test_agent_receipt_is_not_a_package(self):
+        self.job("android / agents (arm64-v8a)", "Verified agent build")
+        result = evidence.compare(BASE, None, "all")
+        self.assertEqual(result["agents"], ["android"])
+        self.assertNotIn("android", result["packages"])
+        self.jobs[-1]["steps"][-1]["conclusion"] = "skipped"
+        self.assertEqual(evidence.compare(BASE, None, "all")["agents"], [])
+
     def test_partial_rerun_with_inherited_success(self):
         inherited = self.jobs[-1]
         inherited["started_at"] = self.created
@@ -139,7 +147,7 @@ class ReceiptTest(unittest.TestCase):
         self.artifacts[0]["created_at"] = self.created
         self.jobs[1]["steps"].pop()
         result = evidence.compare(BASE, None, "all")
-        self.assertEqual(result, {"tests": {}, "packages": {}, "checks": []})
+        self.assertEqual(result, {"tests": {}, "packages": {}, "checks": [], "agents": []})
 
     def test_format_falls_back_on_push_retry_or_missing_step(self):
         self.job(

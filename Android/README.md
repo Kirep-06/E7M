@@ -106,7 +106,8 @@ uv run Android/MaaFwApp/scripts/setup_maa_framework.py --abi all --tag v6.1.0-rc
 
 | 入口 | 构建结果 |
 | --- | --- |
-| [按影响选中 Android](../docs/zh_cn/developers/git-workflow.md#增量与回归)的普通推送、PR 或手动选择 `debug` | arm64-v8a Debug |
+| 已登记业务模块的普通源码变更 | 编译 arm64-v8a Agent 并检查原生库，不生成 APK |
+| [按影响选中 Android 完整构建](../docs/zh_cn/developers/git-workflow.md#增量与回归)的普通推送、PR 或手动选择 `debug` | arm64-v8a Debug |
 | 手动选择 `release` | arm64-v8a、x86_64 和通用未签名 Release，另存通用包 R8 映射 |
 | [发版工作流](../.github/workflows/release.yml) 调用 | 构建上述 Release 并归档适配后的宿主源码。仅 arm64-v8a 进入现有签名、证书校验和发布流程 |
 

@@ -228,7 +228,15 @@ def receipts(base, probe, coverage):
                     ),
                 )
             )
-    return {"tests": proofs, "packages": packages, "checks": checks}
+    agents = [
+        platform
+        for platform, name in (
+            ("windows", "windows / build_and_install"),
+            ("android", "android / agents (arm64-v8a)"),
+        )
+        if passed(jobs.get(name, {}), {"Verified agent build"})
+    ]
+    return {"tests": proofs, "packages": packages, "checks": checks, "agents": agents}
 
 
 def compare(base, probe, coverage):

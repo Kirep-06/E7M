@@ -1,4 +1,5 @@
 import type { TestCases } from '@nekosu/maa-tools'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -94,19 +95,61 @@ export async function fetchCases(): Promise<TestCases[]> {
   if (!/^[0-2]\/3$/.test(shard)) throw new Error(`Invalid E7M_NODE_SHARD: ${shard}`)
 
   const [part, total] = shard.split('/').map(Number)
-
-  // Freeze the full node set before selecting images, as maa-tools does for filtered runs.
-  // The EP group alone took 210 s on run 52414694406. Keep every negative check on each image.
-  const selected: TestCases[] = []
-  let checks = 0
-  for (const group of result) {
-    const nodes = [...new Set(group.cases.flatMap(item => item.hits.map(hit => typeof hit === 'string' ? hit : hit.node)))]
-    const cases = group.cases.filter((_, index) => index % total === part)
-    if (!cases.length) continue
-    selected.push({ ...group, nodes, cases })
-    checks += nodes.length * cases.length
+  const selected = partition(result, total)[part]
+  const digest = nodePlanDigest(selected)
+  if (process.env.E7M_NODE_PLAN !== undefined && process.env.E7M_NODE_PLAN !== digest) {
+    throw new Error('Node shard manifest changed')
   }
-  if (!selected.length) throw new Error('Empty node shard')
-  console.log(`Node shard ${shard}: ${selected.length} groups, ${checks} checks`)
+  const checks = selected.reduce((sum, group) => sum + group.nodes.length * group.cases.length, 0)
+  console.log(`Node shard ${shard}: ${selected.length} groups, ${checks} checks, manifest ${digest}`)
   return selected
+}
+
+export function nodePlanDigest(groups: TestCases[]) {
+  return createHash('sha256').update(JSON.stringify(groups)).digest('hex')
+}
+
+// Approximate milliseconds per image in run 53105694320. Custom grid and map
+// searches dominate the cost despite the map group having just two nodes.
+function weight(file: string, nodes: number, positive: boolean) {
+  if (file.endsWith('/ShopEnergy/test_shop.json')) return 6500
+  if (file.endsWith('/DimensionalExploration/test_route.json') && positive) return 5000
+  return nodes * 20
+}
+
+export function partition(groups: TestCases[], total: number) {
+  // Freeze every group's full node list before filtering. maa-tools runs one
+  // recognition per unique image and evaluates all its matching cases together.
+  const plans = groups.map(group => {
+    const file = group.cases[0].origin.file.replaceAll('\\', '/')
+    const nodes = [...new Set(group.cases.flatMap(item => item.hits.map(hit => typeof hit === 'string' ? hit : hit.node)))]
+    const images = new Map<string, number>()
+    for (const item of group.cases) {
+      const cost = weight(file, nodes.length, item.hits.length > 0)
+      images.set(item.image, Math.max(cost, images.get(item.image) ?? 0))
+    }
+    return { group, file, nodes, images, owner: new Map<string, number>() }
+  })
+  // Glob order varies by filesystem. Keep group order stable for both planning and replay.
+  plans.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0)
+  const tasks = plans.flatMap(plan => [...plan.images].map(([image, cost]) => ({ plan, image, cost })))
+  const loads = Array<number>(total).fill(0)
+  // Keep equally expensive images of each group within one image of each
+  // other. Give the residual work to the least loaded shards across groups.
+  let previous: typeof tasks[number] | undefined
+  const used = new Set<number>()
+  for (const task of tasks.sort((a, b) => b.cost - a.cost)) {
+    if (used.size === total || task.plan !== previous?.plan || task.cost !== previous.cost) used.clear()
+    const available = loads.map((load, index) => used.has(index) ? Infinity : load)
+    const index = available.indexOf(Math.min(...available))
+    loads[index] += task.cost
+    task.plan.owner.set(task.image, index)
+    used.add(index)
+    previous = task
+  }
+  if (loads.includes(0)) throw new Error('Empty node shard')
+  return loads.map((_, part) => plans.flatMap(({ group, nodes, owner }) => {
+    const cases = group.cases.filter(item => owner.get(item.image) === part)
+    return cases.length ? [{ ...group, nodes, cases }] : []
+  }))
 }

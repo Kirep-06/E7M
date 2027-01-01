@@ -18,11 +18,27 @@ GO = {
     "shopenergy": "ShopEnergy",
     "worldboss": "WorldBoss",
 }
+CPP = {"Arena": "Arena", "ShopGrid": "ShopEnergy", "EquipmentGrid": "EquipmentEnhance"}
 MODULES = {*GO.values(), "DailyFreeSummon", "Mailbox", "Forest"}
 # These modules also supply negative predicates to shared recovery, battle and navigation.
 # A false positive can block a different module on a frame outside the owner's directory.
 SHARED = {"Arena", "EpisodePush", "SecretShop", "ShopEnergy", "DimensionalExploration", "Mailbox", "WorldBoss"}
 SUITES = MODULES | {"AndroidOpenGame", "CloseGame"}
+
+
+def agent_module(path):
+    p = PurePosixPath(path)
+    if (
+        p.parts[:2] == ("agent", "go-service")
+        and len(p.parts) == 4
+        and p.suffix == ".go"
+        and p.name not in ("register.go", "registry.go")
+        and not p.name.endswith("_test.go")
+    ):
+        return GO.get(p.parts[2])
+    if p.parts[:3] == ("agent", "cpp-algo", "source") and len(p.parts) == 5 and p.suffix in (".cpp", ".h"):
+        return CPP.get(p.parts[3])
+    return None
 
 
 def owner(path):
@@ -32,8 +48,7 @@ def owner(path):
             return "ArtenaForge"
         if p.suffix == ".json" and p.stem in SUITES and (ROOT / p).is_file():
             return p.stem
-    if p.parts[:2] == ("agent", "go-service") and len(p.parts) == 4 and p.suffix == ".go":
-        suite = GO.get(p.parts[2])
+    if suite := agent_module(path):
         return None if suite in SHARED else suite
     if p.match("tests/*/test_*.json") and len(p.parts) == 3 and p.parts[1] in MODULES:
         return p.parts[1]
@@ -65,7 +80,7 @@ def coverage(paths):
         # The live runner also supports JSON5. The bare scope job cannot parse
         # those files, so let the full suite resolve them with its own parser.
         flow_count(selection)
-    except (OSError, ValueError, TypeError, KeyError):
+    except OSError, ValueError, TypeError, KeyError:
         return "all"
     return selection
 

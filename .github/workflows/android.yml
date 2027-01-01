@@ -14,12 +14,18 @@ on:
           - release
         default: debug
   workflow_call:
+    outputs:
+      mode:
+        value: ${{ jobs.apk.outputs.mode || jobs.agents.outputs.mode }}
     secrets:
       E7M_DEBUG_KEYSTORE_BASE64:
         required: false
       E7M_DEBUG_KEYSTORE_PASSWORD:
         required: false
     inputs:
+      agents_only:
+        type: boolean
+        default: false
       assemble:
         type: string
         default: release
@@ -42,6 +48,10 @@ jobs:
       variants: ${{ steps.mode.outputs.variants }}
       abis: ${{ steps.mode.outputs.abis }}
     steps:
+      - name: Reject partial release builds
+        if: inputs.agents_only && (inputs.assemble != 'debug' || github.ref_type == 'tag' || github.base_ref == 'main' || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/ci/')))
+        run: exit 1
+
       - id: mode
         env:
           ASSEMBLE: ${{ inputs.assemble || 'debug' }}
@@ -60,6 +70,8 @@ jobs:
           echo "assemble=$ASSEMBLE" >> "$GITHUB_OUTPUT"
 
   agents:
+    outputs:
+      mode: ${{ steps.verified.outputs.mode }}
     needs: meta
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -127,7 +139,7 @@ jobs:
       - name: Identify native build inputs
         id: native
         continue-on-error: true
-        if: needs.meta.outputs.assemble == 'debug'
+        if: ${{ !inputs.agents_only && needs.meta.outputs.assemble == 'debug' }}
         env:
           ABI: ${{ matrix.abi }}
         run: |
@@ -189,7 +201,9 @@ jobs:
           set -euo pipefail
           readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           machine=${{ matrix.abi == 'arm64-v8a' && 'AArch64' || 'X86-64' }}
-          for elf in Android/agent-dist/${{ matrix.abi }}/jniLibs/*.so; do
+          libs=Android/agent-dist/${{ matrix.abi }}/jniLibs
+          test -s "$libs/libcpp-algo.so" && test -s "$libs/libgo-service.so" || exit 1
+          for elf in "$libs"/*.so; do
             "$readelf" -h "$elf" | grep -q "Machine:.*$machine"
             "$readelf" -l "$elf" | grep "/system/bin/linker64"
             "$readelf" -d "$elf" | grep NEEDED
@@ -206,6 +220,7 @@ jobs:
 
       # 只含本 ABI，产物内布局为 <abi>/jniLibs/lib*.so，可直接合并进 agent-dist
       - uses: actions/upload-artifact@v6
+        if: ${{ !inputs.agents_only }}
         with:
           name: agent-dist-${{ matrix.abi }}
           path: Android/agent-dist
@@ -218,7 +233,15 @@ jobs:
         continue-on-error: true
         run: node .github/scripts/resources.mjs summary "Android Agent ${{ matrix.abi }}"
 
+      - name: Verified agent build
+        id: verified
+        if: inputs.agents_only
+        run: echo "mode=agents" >> "$GITHUB_OUTPUT"
+
   apk:
+    if: ${{ !inputs.agents_only }}
+    outputs:
+      mode: ${{ steps.complete.outputs.mode }}
     needs: [meta, agents]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -280,6 +303,7 @@ jobs:
           key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v3-jdk17-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml', 'Android/MaaFwApp/**/gradle.properties', 'tools/prepare_android_host.py') }}
           restore-keys: |
             gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v3-jdk17-${{ env.BUILD_NDK_VERSION }}-
+            gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-
 
       - uses: actions/download-artifact@v7
         timeout-minutes: 4
@@ -422,3 +446,8 @@ jobs:
         if: always()
         continue-on-error: true
         run: node .github/scripts/resources.mjs summary "Android APK"
+
+      - name: Verified Android package
+        id: complete
+        if: steps.package.outcome == 'success'
+        run: echo "mode=package" >> "$GITHUB_OUTPUT"

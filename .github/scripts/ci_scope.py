@@ -55,6 +55,8 @@ def checks(path):
         return set()
     if path.startswith("tests/"):
         return {"test"}
+    if path.startswith("agent/go-service/") and path.endswith("_test.go"):
+        return {"go"}
     if path.startswith("agent/go-service/"):
         return BUILD | {"test", "go"}
     if path.startswith("agent/cpp-algo/"):
@@ -112,6 +114,8 @@ def select(paths, *, release=False):
 
 
 def requires_regression(path):
+    if path.startswith("agent/go-service/") and path.endswith("_test.go"):
+        return False
     return (
         path.startswith(
             (
@@ -132,10 +136,32 @@ def requires_regression(path):
     )
 
 
+def compile_only(paths, jobs, coverage, incremental):
+    # Flow ownership and binary compatibility are separate. A shared recognition
+    # can require every Flow without changing the host or the packaging contract.
+    if not incremental or not any(ci_plan.agent_module(path) for path in paths):
+        return []
+    result = []
+    for platform in sorted(BUILD.intersection(jobs)):
+        for path in paths:
+            if platform not in checks(path) or ci_plan.agent_module(path):
+                continue
+            if coverage.startswith("modules:") and path.startswith(
+                ("assets/resource/pipeline/", "assets/resource/image/")
+            ):
+                continue
+            break
+        else:
+            result.append(platform)
+    return result
+
+
 def plan(paths, *, full=False, incremental=True):
     jobs, languages = select(paths, release=full)
     if full or not incremental or "test" not in jobs:
         return jobs, languages, "all"
+    if any(ci_plan.agent_module(path) for path in paths):
+        jobs = sorted({*jobs, "resource"})
     tests = [path for path in paths if "test" in checks(path)]
     if all(
         Path(p).match("tests/*/test_*.json") and len(Path(p).parts) == 3 and not p.startswith("tests/flow/")
@@ -241,26 +267,34 @@ def main():
             ]
         )
     jobs, languages, coverage = plan(paths, full=full, incremental=incremental)
+    agents = compile_only(paths, jobs, coverage, incremental and not full)
     evidence = {}
     if (push or probe) and jobs and os.environ.get("GITHUB_RUN_ATTEMPT") == "1":
         evidence = ci_evidence.compare(base, probe, coverage)
     proofs = evidence.get("tests", {})
     packages = evidence.get("packages", {})
     reused = sorted(set(jobs).intersection(evidence.get("checks", []))) if push or probe else []
+    if agents:
+        reused.extend(sorted(set(agents).intersection(evidence.get("agents", []))))
     if probe and not proofs:
         raise SystemExit("Comparison requires complete matching PR evidence")
     if summary := os.getenv("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as report:
             mode = "Sample only" if sample else "Comparison" if probe else "Full" if full else "Impact"
-            print(f"### {mode} · {len(paths)} paths", file=report)
+            print(f"### {mode} · {len(paths)} paths · Agent builds {agents}", file=report)
             print(
                 f"Selected `{jobs}` · Coverage `{coverage}` · Reused `{reused}` · Candidate shards {len(proofs)}",
                 file=report,
             )
+    print("Compile only:", agents)
     print("Test coverage:", coverage, "comparable shards:", len(proofs))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        print("agents=" + json.dumps(agents), file=output)
         for platform in ("windows", "android"):
-            print(f"{platform}={packages.get(platform, '') if platform in jobs else ''}", file=output)
+            print(
+                f"{platform}={packages.get(platform, '') if platform in jobs and platform not in agents else ''}",
+                file=output,
+            )
         print("reused=" + json.dumps(reused), file=output)
         print("full=" + json.dumps(full), file=output)
         print("proofs=" + json.dumps(proofs), file=output)

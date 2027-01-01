@@ -89,6 +89,8 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 | 普通文档、说明、AI 指令 | 标题、格式、范围识别与汇总 | 不打包 |
 | 根目录的 Markdownlint、Prettier 配置，或仅调整 GitHub 语言统计的 `.gitattributes` | 标题、格式、范围识别与汇总 | 不打包 |
 | 已登记的独立 Pipeline 或模板 | 资源归档与校验、Linux 节点和相关流程测试 | 按实际变更运行集成检查 |
+| 单独修改 Go 单元测试 | Go 检查和对应质量报告 | 不打包 |
+| 已登记的业务 Go 或 C++ 源文件 | 资源校验、Linux 测试、Windows x64 和 Android ARM64 Agent 编译与验证，Go 变更另跑 Go 检查 | 按实际变更运行集成检查 |
 | 单独修改节点测试定义 | Linux 节点测试 | 不单独触发打包 |
 | 任务、语言资源、公共 Go 或 C++ Agent | 节点及流程测试、双端构建，Go 变更另跑 `go vet` 和单元测试 | 保留对应检查 |
 | 宿主补丁、平台专用构建脚本 | 构建对应平台，Python 文件另跑 Ruff 和配置测试 | 保留对应检查 |
@@ -101,7 +103,7 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 
 向 `dev` 的 PR 和推送使用[模块规划](../../../.github/scripts/ci_plan.py)。Go 业务包、Pipeline、独占模板及流程用例按模块取并集，保留动态生成用例、跨模块恢复反例和全部三个节点分片。根据[历史耗时](../../../tests/flow/ci_seconds.tsv)估计分片数，按本次实际注册用例分配，最多十二片。共享加载器、公共入口、未知归属或生产文件增删、移动使用完整测试。修改铁匠计时断言请维护 [forge.py](../../../tests/flow/forge.py)，共享逻辑仍在 [run.py](../../../tests/flow/run.py)。
 
-只改已识别的模块 Pipeline 或专用模板时，检查测试入口、资源归档、Android 目录约束、配置及 Schema，无需生成双端安装包。混有原生代码、宿主、打包脚本或接口改动时，保留相应平台构建。普通 Android 构建生成 arm64-v8a Debug 包，PR 不使用分发密钥。需要指定版本时手动运行 `install` 或 `android`。同仓日常 PR 可读取由 dev 生成、源码和环境匹配的 Windows 宿主缓存，未命中或校验失败即重新发布宿主。关闭同仓 PR 时仅清理该 PR 的合并引用缓存。
+只改已识别的模块 Pipeline 或专用模板时，检查测试入口、资源归档、Android 目录约束、配置及 Schema，无需生成双端安装包。普通模块源码改动在 Windows 编译目标 Agent 并检查资源和运行库，在 Android 交叉编译并检查 ELF 架构、加载器及依赖，不构建 GUI 或 APK。识别被公共回厅等逻辑引用时仍运行全量流程。共享代码、注册入口、未知来源、构建契约或依赖变更保留完整适用构建。各端独立取并集，例如模块源码和 Android 宿主一起改，Android 出包，Windows 验证 Agent。普通 Android 构建生成 arm64-v8a Debug 包，PR 不使用分发密钥。需要指定版本时手动运行 `install` 或 `android`。同仓日常 PR 分别核验由 dev 生成的 Windows 宿主和 MaaAgentClient 缓存，源码、补丁、SDK、编译配置或环境不匹配时重新构建对应部分。MSVC 编译单元使用 ccache，Go 沿用工具链缓存。关闭同仓 PR 时仅清理该 PR 的合并引用缓存。
 
 同一 PR 新提交取消过时检查。分支推送、手动测试和发布使用各自的执行编号隔离重型作业。`dev` 推送涉及[高影响路径](../../../.github/scripts/ci_scope.py)时选择全部六项。手动选择 `dev` 的 `ci` 并启用 `full` 可独立全量回归。每天北京时间 03:17 由默认分支的[定时工作流](../../../.github/workflows/nightly.yml)调度，摘要链接到实际运行并跟踪结果。凌晨、同仓 dev 至 main 的发版 PR、[正式版 Tag](release-process.md)独立执行六项，包含十二个流程分片和三个节点分片，不复用 PR 结果。
 
@@ -110,6 +112,7 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 首次推送检查允许复用同仓 dev 单次 Squash 或 dev 至 main 双亲合并对应的 [PR 证据](../../../.github/scripts/ci_evidence.py)。要求六小时内启动、最新运行成功、作业和关键步骤成功、合并双亲及文件树一致。失败任务重跑成功后只看 GitHub 返回的最新完整作业集合，核对回执所属作业及时间。证据缺失、过期或冲突时重新执行受影响的检查。
 
 - 格式、资源、Go 和 Python 逐项核验。测试清单须完整，按实际依赖、Agent、环境指纹及分片清单匹配，未命中的分片重跑。
+- 编译验证只可复用对应平台的 Agent 成功步骤，不能代替安装包。汇总检查逐端比对实际构建模式与计划。
 - 仅 dev 可以接收 PR 的原始构建。分别校验包、构建记录、产物编号和摘要。Android 在 dev 上重新签名并验证 Debug 证书。候选无效回退构建，签名或上传失败阻止通过。main 的 Debug 构建不能使用发版 PR 的 Release 包。
 - 手动重跑全部作业可避开回执复用。在 `ci/*` 分支手动调度时，填入 `compare_pr` 对照同一分支上已通过的开放 PR，或用 `sample_paths` 提供 JSON 路径数组（如 `["assets/resource/pipeline/ArtenaForge/Flow.json"]`）测量当前代码的指定范围。两项互斥，不能与 `full` 并用。对照运行不使用分发签名，只产生 `ci-comparison`，不能替代合入验收。
 

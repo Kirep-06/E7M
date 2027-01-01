@@ -26,6 +26,34 @@ class ScopeTest(unittest.TestCase):
                 jobs, _, _ = scope.plan([FORGE, extra])
                 self.assertEqual(scope.BUILD.intersection(jobs), required)
 
+    def test_agent_mode_and_mixed_changes(self):
+        forge = "agent/go-service/forge/input.go"
+        for source in (
+            forge,
+            "agent/cpp-algo/source/EquipmentGrid/EquipmentGrid.cpp",
+            "agent/cpp-algo/source/Arena/Opponent.cpp",
+        ):
+            with self.subTest(source=source):
+                jobs, _, coverage = scope.plan([source])
+                self.assertTrue({"test", "resource", *scope.BUILD}.issubset(jobs))
+                self.assertEqual(scope.compile_only([source], jobs, coverage, True), ["android", "windows"])
+                self.assertEqual(scope.compile_only([source], jobs, coverage, False), [])
+        for extra, expected in (
+            ("Android/profile.yaml", ["windows"]),
+            ("tools/prepare_windows_host.py", ["android"]),
+            ("agent/go-service/forge/register.go", []),
+            ("agent/go-service/common/network.go", []),
+            ("agent/cpp-algo/source/main.cpp", []),
+            ("assets/interface.json", []),
+            ("assets/resource/pipeline/SecretShop/Items.json", []),
+            ("agent/go-service/go.sum", []),
+            ("unknown", []),
+        ):
+            paths = [forge, extra]
+            jobs, _, coverage = scope.plan(paths)
+            self.assertEqual(scope.compile_only(paths, jobs, coverage, True), expected, extra)
+        self.assertEqual(scope.plan(["agent/go-service/forge/input_test.go"])[0], ["go"])
+
     def test_unknown_and_shared(self):
         for extra in ("tests/flow/run.py", "assets/resource/pipeline/Common/Battle.json", "unknown"):
             jobs, _, coverage = scope.plan([FORGE, extra])
@@ -64,7 +92,13 @@ class ScopeTest(unittest.TestCase):
         ci = "refs/heads/ci/example"
         sample = json.dumps([FORGE])
         self.assertEqual(self.dispatch(ci, sample_paths=sample)["coverage"], "modules:ArtenaForge")
+        paths = [FORGE, "agent/go-service/forge/input.go", "tests/flow/forge.py", "tests/flow/ArtenaForge.json"]
+        sample_result = self.dispatch(ci, sample_paths=json.dumps(paths))
+        self.assertEqual(json.loads(sample_result["agents"]), ["android", "windows"])
+        for platform in scope.BUILD:
+            self.assertEqual(sample_result[platform], "")
         nightly = self.dispatch(dev, full="true")
+        self.assertEqual(nightly["agents"], "[]")
         self.assertEqual(set(json.loads(nightly["jobs"])), scope.ALL)
         self.assertEqual(nightly["proofs"], "{}")
         for branch, inputs in (
