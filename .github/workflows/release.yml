@@ -117,27 +117,29 @@ jobs:
       - uses: android-actions/setup-android@v4
       - run: sdkmanager "build-tools;36.0.0"
 
-      - name: Sign Android release and match the previous certificate
+      - name: Sign Android release and verify the V2 certificate
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.E7M_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.E7M_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.E7M_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.E7M_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
           umask 077
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
+          "$signer" sign --v4-signing-enabled false --ks "$key" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --out android/app-release.apk android/app-release-unsigned.apk
           "$signer" verify --print-certs android/app-release.apk > signed.txt
-          # apksigner 36.0.0, v1.3.4 and v1.3.5-beta.1. See release-process.md.
-          expected=079644794e67c4ba3dfa088c26aa900a335361c17226c8adddf6c76f79a5aeee
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 android/app-release.apk
+          expected=c023c3127db727d7e946ccd2f94fcfce69598125bea2ca1cf9fa1050e1feeecb
           actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' signed.txt)
           [[ "$actual" == "$expected" ]] || { echo "::error::Unexpected Android signing certificate"; exit 1; }
+          echo "Verified Android certificate SHA-256 $actual"
 
       - name: Publish binaries and corresponding sources
         env:
