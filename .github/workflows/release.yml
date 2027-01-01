@@ -56,9 +56,13 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: git-cliff@2.14.2
-      - name: Generate notes since the previous stable release
+      - name: Use approved Beta 1 notes or generate release notes
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF_NAME" == "v2.0.0-beta.1" ]]; then
+            cp .github/release-notes/v2.0.0-beta.1.md notes.md
+            exit 0
+          fi
           previous=$(git tag --merged HEAD --sort=-version:refname |
             awk -v current="$GITHUB_REF_NAME" '$0 != current && /^v[0-9]+\.[0-9]+\.[0-9]+$/ && !seen++ {print}')
           range=()
