@@ -61,6 +61,13 @@
                 "__MailboxReturn"
             ]
         },
+        "knownStart": {"image": "HomeNavigation.png", "afterNode": "__ScenePrivateHomeStartKnown"},
+        "unknownWake": {"image": "../EpisodePush/StoryReturnScene.png", "click": [
+                640,
+                360,
+                1,
+                1
+            ], "actions": ["__ScenePrivateHomeWake"]},
         "unknownBack": {"image": "../EpisodePush/StoryReturnScene.png", "click_key": 4},
         "unknownAgain": {"image": "../EpisodePush/StoryReturnScene.png", "click_key": 4, "minDelay": 16},
         "unknownSample": {"image": "../EpisodePush/StoryReturnScene.png", "afterNode": "SceneObserveUnknown"},
@@ -409,9 +416,30 @@
             ]
         },
         {
+            "name": "mailbox-wake-unknown",
+            "entry": "MailboxClaimAll",
+            "steps": [
+                "unknownWake",
+                "unknownFrozen",
+                "relaunch",
+                "reloginTitle",
+                "lobby",
+                "empty",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ScenePrivateHomeWakeRestart",
+                "__RestartClose",
+                "__ScenePrivateLoginContinue",
+                "__ScenePrivateMailboxReached",
+                "__MailboxEmpty"
+            ]
+        },
+        {
             "name": "mailbox-unknown-progress",
             "entry": "MailboxClaimAll",
             "steps": [
+                "knownStart",
                 "unknownBack",
                 "unknownAgain",
                 "unknownSample",
@@ -429,6 +457,7 @@
             "name": "mailbox-unknown-stop",
             "entry": "MailboxClaimAll",
             "steps": [
+                "knownStart",
                 "unknownBack",
                 "unknownAgain",
                 "unknownSample",
@@ -441,6 +470,7 @@
             "name": "mailbox-unknown-unchanged",
             "entry": "MailboxClaimAll",
             "steps": [
+                "knownStart",
                 "unknownBack",
                 "unknownAgain",
                 "unknownFrozen",
