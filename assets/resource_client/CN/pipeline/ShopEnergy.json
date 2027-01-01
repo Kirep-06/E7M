@@ -1,0 +1,22 @@
+{
+    "__ShopEnergyGeneralTab": {
+        "template": [
+            "ShopEnergy/GeneralTab.png",
+            "ShopEnergy/GeneralTabCN.png"
+        ],
+        "threshold": [
+            0.8,
+            0.8
+        ]
+    },
+    "__ShopEnergyExchangeTab": {
+        "template": [
+            "ShopEnergy/ExchangeTab.png",
+            "ShopEnergy/ExchangeTabCN.png"
+        ],
+        "threshold": [
+            0.8,
+            0.8
+        ]
+    }
+}

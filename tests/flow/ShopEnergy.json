@@ -360,6 +360,73 @@
         "pendingOpenFriend": {
             "image": "ShopEnergy/Friendship.png",
             "stopAfter": 1
+        },
+        "cnGeneral": {
+            "image": "ShopEnergy/Store.png",
+            "imageResource": "CN",
+            "click": [
+                68,
+                538,
+                46,
+                26
+            ],
+            "actions": [
+                "__ShopEnergyToGeneral"
+            ]
+        },
+        "unmatchedBack": {
+            "image": "ShopEnergy/Store.png",
+            "imageResource": "CN",
+            "swipe": [
+                [
+                    115,
+                    228,
+                    1,
+                    1
+                ],
+                [
+                    115,
+                    559,
+                    1,
+                    1
+                ]
+            ],
+            "actions": [
+                "__ShopEnergySideBack"
+            ]
+        },
+        "unmatchedForward": {
+            "image": "ShopEnergy/Store.png",
+            "imageResource": "CN",
+            "swipe": [
+                [
+                    115,
+                    559,
+                    1,
+                    1
+                ],
+                [
+                    115,
+                    228,
+                    1,
+                    1
+                ]
+            ],
+            "actions": [
+                "__ShopEnergySideForward"
+            ]
+        },
+        "leftBottom": {
+            "image": "ShopEnergy/LeftBottom.png",
+            "click": [
+                57,
+                515,
+                54,
+                23
+            ],
+            "actions": [
+                "__ShopEnergyToGeneral"
+            ]
         }
     },
     "cases": [
@@ -829,6 +896,50 @@
                 "buyMax",
                 "rewardMax",
                 "home"
+            ]
+        },
+        {
+            "name": "energy-cn-buy",
+            "resource": "CN",
+            "imageResource": "Default",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "cnGeneral",
+                "free",
+                "reward",
+                "friend",
+                "buy",
+                "generalReward",
+                "exchange",
+                "max",
+                "buyMax",
+                "rewardMax",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergyFree",
+                "__ShopEnergyBuyFriendship",
+                "__ShopEnergyBuyMax"
+            ]
+        },
+        {
+            "name": "energy-side-boundary",
+            "entry": "ShopEnergy",
+            "steps": [
+                "open",
+                "unmatchedBack",
+                "unmatchedForward",
+                "leftBottom",
+                "generalSold",
+                "sold",
+                "home"
+            ],
+            "expectedNodes": [
+                "__ShopEnergySideStart",
+                "__ShopEnergySideBack",
+                "__ShopEnergySideForward",
+                "__ShopEnergyConquestSold"
             ]
         }
     ]
