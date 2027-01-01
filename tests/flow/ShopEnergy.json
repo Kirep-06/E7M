@@ -1,6 +1,18 @@
 {
     "imageRoot": ".",
     "steps": {
+        "wakeReward": {
+            "image": "ShopEnergy/Reward.png",
+            "stopAfter": 3
+        },
+        "wakeMaximum": {
+            "image": "ShopEnergy/Maximum.png",
+            "stopAfter": 3
+        },
+        "wakeFriendship": {
+            "image": "ShopEnergy/FriendshipDialog.png",
+            "stopAfter": 3
+        },
         "exchangeLobby": {
             "image": "Scene/HomeNavigation.png",
             "click": [
@@ -352,6 +364,42 @@
     },
     "cases": [
         {
+            "name": "energy-wake-reward",
+            "entry": "ShopEnergy",
+            "steps": [
+                "wakeReward"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart"
+            ]
+        },
+        {
+            "name": "energy-wake-maximum",
+            "entry": "ShopEnergy",
+            "steps": [
+                "wakeMaximum"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart"
+            ]
+        },
+        {
+            "name": "energy-wake-friendship",
+            "entry": "ShopEnergy",
+            "steps": [
+                "wakeFriendship"
+            ],
+            "result": "stop",
+            "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart"
+            ]
+        },
+        {
             "name": "energy-exchange-lobby-resume",
             "entry": "ShopEnergy",
             "steps": [
@@ -473,6 +521,8 @@
                 "home"
             ],
             "expectedNodes": [
+                "__ScenePrivateHomeStartKnown",
+                "ScenePrepareHomeStart",
                 "__ShopEnergyToGeneral",
                 "__ShopEnergyFreeSold",
                 "__ShopEnergyFriendshipSold"

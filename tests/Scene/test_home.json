@@ -666,6 +666,33 @@
             ]
         },
         {
+            "image": "BuffEffectsCN.png",
+            "hits": [
+                "InBuffEffects",
+                {
+                    "node": "__ScenePrivateBuffEffectsCloseSource",
+                    "box": [
+                        595,
+                        685,
+                        89,
+                        17
+                    ]
+                },
+                "__ScenePrivateLoginForeground",
+                {
+                    "node": "SceneClickToClose",
+                    "box": [
+                        595,
+                        685,
+                        89,
+                        17
+                    ]
+                },
+                "InSceneOverlay",
+                "__ScenePrivateHomeStartKnown"
+            ]
+        },
+        {
             "image": "FriendshipArrival.png",
             "hits": [
                 "InFriendshipArrival",

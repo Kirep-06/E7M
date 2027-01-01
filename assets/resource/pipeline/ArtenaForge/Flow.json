@@ -349,58 +349,7 @@
         "recognition": "Custom",
         "custom_recognition": "ForgeInput",
         "pre_delay": 0,
-        "action": "Custom",
-        "custom_action": "RepeatUntilNotFoundAction",
-        "custom_action_param": {
-            "action": "Click",
-            "position_risk": "irreversible",
-            "wait_node": "__ForgeRetryFever",
-            "retry_node": "__ForgeRetryFever",
-            "input_after": [
-                "__ForgeFeverStarted"
-            ]
-        },
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__ForgeWaitFever"
-        ],
-        "on_error": [
-            "__ForgeRecheckFever"
-        ]
-    },
-    "__ForgeRecheckFever": {
-        "pre_delay": 0,
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__ForgeWaitFever"
-        ]
-    },
-    "__ForgeWaitFever": {
-        "pre_delay": 0,
-        "anchor": {
-            "SceneReceiptWait": "__ForgeWaitFever"
-        },
-        "post_delay": 0,
-        "rate_limit": 500,
-        "next": [
-            "SceneLoginRequired",
-            "[JumpBack]SceneWaitNetworkExit",
-            "__ForgeUnconfirmedDateRelogin",
-            "__ForgeUnconfirmedDate",
-            "[JumpBack]SceneHandleCommonPopup",
-            "[JumpBack]ForgeCloseLevel",
-            "__ForgeFeverStarted"
-        ],
-        "on_error": [
-            "SceneWaitForReceipt"
-        ]
-    },
-    "__ForgeFeverStarted": {
-        "recognition": "And",
-        "all_of": ["__ForgeFeverStartedSource"],
-        "pre_delay": 0,
+        "action": "Click",
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
@@ -817,10 +766,6 @@
         ]
     },
     "__ForgeRetrySell": {
-        "recognition": "Custom",
-        "custom_recognition": "ForgeInput"
-    },
-    "__ForgeRetryFever": {
         "recognition": "Custom",
         "custom_recognition": "ForgeInput"
     },

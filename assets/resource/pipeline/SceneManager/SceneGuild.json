@@ -337,7 +337,7 @@
             ]
         },
         "anchor": {
-            "WorldBossNavigationDate": "WorldBossStart"
+            "WorldBossNavigationDate": "WorldBoss"
         },
         "post_delay": 0,
         "rate_limit": 0,
@@ -371,7 +371,7 @@
             ]
         },
         "anchor": {
-            "WorldBossNavigationDate": "WorldBossStart"
+            "WorldBossNavigationDate": "WorldBoss"
         },
         "post_delay": 0,
         "rate_limit": 0,

@@ -84,11 +84,16 @@ func TestSaleNeedsStockDrop(t *testing.T) {
 		if !s.boxDue(a, func(string) string { return tc.box }) {
 			t.Fatalf("sale not registered for %s", tc.box)
 		}
+		s.FeverClicks, s.FeverMissing, s.FeverAt = 3, true, 12345
 		pending := s
 		if got := s.sold(tc.home); got != tc.want || !got && s != pending {
 			t.Errorf("%s -> %q got=%v", tc.box, tc.home, got)
 		}
-		if tc.want && s.sold(tc.home) {
+		if tc.want && (s.FeverClicks != 0 || s.FeverMissing || s.FeverAt != pending.FeverAt) {
+			t.Errorf("sale must reset FEVER attempts but keep the last click time for %q", tc.home)
+		}
+		s.FeverClicks = 1
+		if tc.want && (s.sold(tc.home) || s.FeverClicks != 1) {
 			t.Errorf("same sale credited twice for %q", tc.home)
 		}
 	}

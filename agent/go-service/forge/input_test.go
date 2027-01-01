@@ -38,7 +38,7 @@ func TestInputPlans(t *testing.T) {
 		if n.Action != "Click" && !repeat {
 			continue
 		}
-		if (name == "__ForgeClaim") != (n.Action == "Click") {
+		if (name == "__ForgeClaim" || name == "__ForgeFever") != (n.Action == "Click") {
 			t.Errorf("%s unexpected input route", name)
 		}
 		switch name {

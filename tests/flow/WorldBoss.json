@@ -834,12 +834,30 @@
             "failedAction": "SceneCloseGuildSignInReceipt"
         },
         {
+            "name": "boss-support-blocked-start",
+            "entry": "WorldBossStart",
+            "steps": [
+                "supportBlocked"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateGuildBlocked"
+        },
+        {
             "name": "boss-support-blocked",
             "entry": "WorldBossStart",
             "steps": [
                 "menu",
                 "guild",
                 "supportBlocked"
+            ],
+            "result": "failure",
+            "failureNode": "__ScenePrivateGuildBlocked"
+        },
+        {
+            "name": "boss-sign-blocked-start",
+            "entry": "WorldBossStart",
+            "steps": [
+                "signBlocked"
             ],
             "result": "failure",
             "failureNode": "__ScenePrivateGuildBlocked"

@@ -1,6 +1,6 @@
 {
-    "ShopEnergy": {
-        "desc": "优先接续普通商店的分类查找，否则从大厅进入，不点中心唤醒，回厅超时按公共规则复核",
+    "__ShopEnergyStart": {
+        "desc": "优先接续普通商店的分类查找，否则从大厅进入，回厅超时按公共规则复核",
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -39,7 +39,7 @@
         },
         "post_delay": 0,
         "next": [
-            "ShopEnergy"
+            "__ShopEnergyStart"
         ]
     },
     "__ShopEnergyOpen": {
@@ -108,7 +108,7 @@
             "input_resume": "__ShopEnergyDate"
         },
         "anchor": {
-            "SceneOperationReenter": "ShopEnergy"
+            "SceneOperationReenter": "__ShopEnergyStart"
         },
         "post_delay": 0,
         "rate_limit": 500,
@@ -837,7 +837,7 @@
         },
         "post_delay": 0,
         "next": [
-            "ShopEnergy"
+            "__ShopEnergyStart"
         ]
     },
     "__ShopEnergyDateRelogin": {
@@ -852,7 +852,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "ShopEnergy"
+            "__ShopEnergyStart"
         ]
     },
     "__ShopEnergyUnconfirmedDateRelogin": {
@@ -867,7 +867,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "ShopEnergy"
+            "__ShopEnergyStart"
         ]
     }
 }

@@ -1,0 +1,47 @@
+E7M remote welcome for MaaXYZ/MFAAvalonia v2.16.6
+Base: 8646e0c34fa1fc52cd32505bc2020bae7da9d76a (GPL-3.0)
+
+--- a/MFAAvalonia/ViewModels/Windows/AnnouncementViewModel.cs
++++ b/MFAAvalonia/ViewModels/Windows/AnnouncementViewModel.cs
+@@ -158,4 +158,15 @@
+             declarations.Select(item => new { item.Label, item.Content, item.IsLegacyString }).ToList(),
+             Formatting.None);
++        // E7M keeps one stable URL. Only a successful response can change its read state.
++        string? remoteBody = null;
++        if (declarations.Count == 1 && declarations[0].Content == "https://e7m.kirep.top/anno.md")
++        {
++            remoteBody = await declarations[0].Content.FetchUrlContentAsync().ConfigureAwait(false);
++            if (string.IsNullOrWhiteSpace(remoteBody))
++                return;
++
++            snapshot = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
++                System.Text.Encoding.UTF8.GetBytes(remoteBody)));
++        }
+         var previousSnapshot = GlobalConfiguration.GetValue(
+             ConfigurationKeys.WelcomeAnnouncementSnapshot, string.Empty);
+@@ -177,5 +188,5 @@
+             }
+
+-            var resolvedContent = await declaration.Content.ResolveContentAsync(projectDir)
++            var resolvedContent = remoteBody ?? await declaration.Content.ResolveContentAsync(projectDir)
+                 .ConfigureAwait(false);
+             if (string.IsNullOrWhiteSpace(resolvedContent))
+--- a/MFAAvalonia/Views/Windows/RootView.axaml.cs
++++ b/MFAAvalonia/Views/Windows/RootView.axaml.cs
+@@ -533,8 +533,4 @@
+                             ToastHelper.Info(MaaProcessor.Interface.Message);
+                         }
+-
+-                        await AnnouncementViewModel.SetWelcomeAnnouncementsAsync(
+-                            MaaProcessor.Interface?.Welcome,
+-                            AppPaths.DataRoot);
+                     }));
+
+@@ -557,4 +553,7 @@
+
+                     await Task.Delay(300);
++                    await AnnouncementViewModel.SetWelcomeAnnouncementsAsync(
++                        MaaProcessor.Interface?.Welcome,
++                        AppPaths.DataRoot);
+                     await AnnouncementViewModel.CheckAnnouncement();
+                 }, name: "公告和最新版本检测");

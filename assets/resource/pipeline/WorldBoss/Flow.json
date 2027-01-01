@@ -1,5 +1,5 @@
 {
-    "WorldBossStart": {
+    "WorldBoss": {
         "desc": "严格入口。按当前次数走 2→1→0、1→0 或 0。跨日后重新识别次数。",
         "pre_delay": 0,
         "action": "Custom",
@@ -27,7 +27,7 @@
         "post_delay": 0,
         "next": [
             "[Anchor]SceneRecoveryRetry",
-            "WorldBossStart"
+            "WorldBoss"
         ]
     },
     "__WorldBossAwaitCount": {
@@ -775,7 +775,7 @@
             ]
         },
         "anchor": {
-            "WorldBossReselect": "WorldBossStart"
+            "WorldBossReselect": "WorldBoss"
         },
         "post_delay": 0,
         "rate_limit": 0
@@ -794,7 +794,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "WorldBossStart"
+            "WorldBoss"
         ]
     },
     "__WorldBossDateRelogin": {
@@ -809,7 +809,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
-            "WorldBossStart"
+            "WorldBoss"
         ]
     },
     "__WorldBossExitRelogin": {

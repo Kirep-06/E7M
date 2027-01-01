@@ -28,6 +28,7 @@ def prepare(root: Path) -> None:
         "mfa-cli-adb.patch",
         "mfa-login-queue.patch",
         "mfa-mumu-dedup.patch",
+        "mfa-anno.patch",
     ):
         subprocess.run(["git", "apply", "--no-index", str(patches / name)], cwd=root, check=True)
 

@@ -23,6 +23,8 @@ type memory struct {
 	Count                         int `json:"count"`
 	Minutes                       int `json:"minutes"`
 	Started, FeverAt              int64
+	FeverClicks                   int
+	FeverMissing                  bool
 	StockMask, WorkMask           uint64
 	Stock, Capacity, Last         int
 	SaleStock, SaleCapacity       int
@@ -61,7 +63,7 @@ func (*resetView) Run(ctx *maa.Context, _ *maa.CustomActionArg) bool {
 		return false
 	}
 	// 战败后须等技能升级才能再挑战。日切只清空画面缓存，不解除这一限制。
-	progress := memory{Count: s.Count, Minutes: s.Minutes, Started: s.Started, Lost: s.Lost, Last: -1}
+	progress := memory{Count: s.Count, Minutes: s.Minutes, Started: s.Started, FeverAt: s.FeverAt, FeverClicks: s.FeverClicks, Lost: s.Lost, Last: -1}
 	if err := ctx.OverridePipeline(map[string]any{
 		"ArtenaForge": map[string]any{"attach": progress},
 	}); err != nil {
@@ -185,10 +187,12 @@ func (s *memory) check(a *maa.CustomRecognitionArg, text func(string) string) (m
 		return b, s.Minutes > 0 && time.Now().UnixMilli()-s.Started >= int64(s.Minutes)*60000
 	case "ForgeFeverInterval":
 		// 有效命中后框架的 rate_limit 不负责限频。只在当前截图仍可启动时接受下一击。
+		s.FeverMissing = false
 		now := time.Now().UnixMilli()
-		if now-s.FeverAt < 1000 || text("ForgeFull") != "" {
+		if s.FeverClicks >= 3 || now-s.FeverAt < (5*time.Second).Milliseconds() || text("ForgeFull") != "" {
 			return b, false
 		}
+		s.FeverClicks++
 		s.FeverAt = now
 		return b, true
 	case "ForgeSaleDue":
@@ -268,6 +272,8 @@ func (s *memory) sold(stock string) bool {
 		return false
 	}
 	s.SaleStock, s.SaleCapacity = 0, 0
+	// 每次确认售出都重置狂热次数，点击间隔仍从上次点击算起。
+	s.FeverClicks, s.FeverMissing = 0, false
 	s.SaleReady = false
 	s.Verified, s.Gate, s.Capacity = false, false, 0
 	s.Last = -1
