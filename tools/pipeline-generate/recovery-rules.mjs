@@ -275,7 +275,7 @@ export const modules = {
             "__SummonRecheckDraw",
         ],
         stages: {
-            navigate: {nodes: ["DailyFreeSummon", "__SummonEnter"]},
+            navigate: {nodes: ["DailyFreeSummon", "__SummonEnter", "__SummonScroll"]},
             choose: {date: "__SummonUnconfirmedDate", relogin: "__SummonDateRelogin", nodes: ["__SummonChoose"]},
             submitted: {
                 date: "__SummonUnconfirmedDate",
@@ -344,7 +344,7 @@ export const modules = {
         },
     },
     // 双入口共享策略。重启、失败及无条件过渡不插入识别。
-    // 购旗、换组和开战复用原按钮补点，耗尽后走公共恢复。
+    // 购旗和开战复用原按钮补点，换组开窗和确认各输入一次。
     Arena: {
         entries: {ArenaNpc: "ArenaNpcStart", ArenaPvp: "ArenaPvpStart"},
         interrupt: "__ArenaInterrupted",
@@ -375,6 +375,8 @@ export const modules = {
                     "__ArenaThird",
                     "__ArenaCheckThird",
                     "__ArenaRefresh",
+                    "__ArenaRefreshWatch",
+                    "__ArenaChanged",
                     "__ArenaSelectSky",
                 ],
             },

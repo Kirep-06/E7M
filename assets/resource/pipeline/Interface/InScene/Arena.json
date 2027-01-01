@@ -74,6 +74,10 @@
                 ],
                 "count": 58
             },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaNpcTab"
+            },
             "InArenaList"
         ],
         "pre_delay": 0,
@@ -114,6 +118,10 @@
                     255
                 ],
                 "count": 58
+            },
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaPvpTab"
             },
             "InArenaList"
         ],

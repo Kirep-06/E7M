@@ -57,6 +57,7 @@
             "image": "Video101Gold.png",
             "hits": [
                 "__ArenaRefreshGoldSource",
+                "__ArenaRefreshTitle",
                 "__ArenaCancelRefreshSource"
             ]
         }

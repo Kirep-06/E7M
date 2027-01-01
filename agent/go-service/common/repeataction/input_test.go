@@ -1,6 +1,7 @@
 package repeataction
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -300,4 +301,68 @@ func TestOperationInterruptedBeforeFirstInput(t *testing.T) {
 	if u = p.usage(r, name, 3, true); u == nil || len(u.Deadlines) != 0 || len(u.Sent) != 0 {
 		t.Fatal("progress did not release operation")
 	}
+}
+
+func TestHomeBackWindow(t *testing.T) {
+	start := time.Now()
+	var s homeBackState
+	for i := 0; i < 8; i++ {
+		now := start.Add(time.Duration(i) * time.Second)
+		if !s.begin(0, now) || !s.reserve(now) {
+			t.Fatalf("Back %d blocked", i+1)
+		}
+	}
+	if s.reserve(start.Add(9*time.Second)) || s.begin(0, start.Add(120*time.Second)) {
+		t.Fatal("reentry reset the return limit")
+	}
+	now := start.Add(121 * time.Second)
+	if !s.begin(1, now) || !s.reserve(now) || s.Sent != 1 || s.reserve(now.Add(120*time.Second)) {
+		t.Fatal("wrong deadline after arriving home")
+	}
+}
+
+func TestHomeBackRecoverySurvivesReentry(t *testing.T) {
+	now := time.Now()
+	var state homeBackState
+	if !state.begin(5, now) || !state.reserve(now) || !state.reserve(now) {
+		t.Fatal("initial return attempts blocked")
+	}
+	state.RecoveryOnly = true
+	if !state.begin(5, now.Add(time.Second)) || state.reserve(now.Add(time.Second)) || state.Sent != 2 || !state.Deadline.Equal(now.Add(homeTimeout)) {
+		t.Fatal("reentry renewed a failed return")
+	}
+	if !state.begin(6, now.Add(time.Second)) || state.RecoveryOnly || !state.reserve(now.Add(time.Second)) || state.Sent != 1 {
+		t.Fatal("arriving home did not clear recovery")
+	}
+}
+
+func TestHomeRecoveryDeadline(t *testing.T) {
+	now := time.Now()
+	state := homeBackState{Arrival: 3, Deadline: now.Add(4 * time.Second), Sent: 2, RecoveryOnly: true}
+	r := &inputRecord{key: homeBackKey, hits: map[string]uint64{"__ScenePrivateAnyEnterHomeSuccess": 3}}
+	check := func(taskUntil, want time.Time) {
+		t.Helper()
+		if got := homeRecoveryDeadline(r, taskUntil); !got.Equal(want) {
+			t.Fatalf("got %s, want %s", got, want)
+		}
+	}
+	taskUntil := now.Add(90 * time.Second)
+	check(taskUntil, time.Time{})
+	raw, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.raw = string(raw)
+	check(taskUntil, state.Deadline)
+	check(now.Add(time.Second), now.Add(time.Second))
+	check(time.Time{}, time.Time{})
+	// 观察 7 秒结束时，根任务虽有额度，原回厅期限已耗尽。
+	if now.Add(7 * time.Second).Before(homeRecoveryDeadline(r, taskUntil)) {
+		t.Fatal("late restart would escape the home deadline")
+	}
+	r.readErr = true
+	check(taskUntil, time.Time{})
+	r.readErr = false
+	r.hits["__ScenePrivateAnyEnterHomeSuccess"]++
+	check(taskUntil, time.Time{})
 }

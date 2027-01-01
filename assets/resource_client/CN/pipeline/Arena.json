@@ -78,7 +78,11 @@
                     }
                 ]
             },
-            "InArenaList"
+            "InArenaList",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaNpcTab"
+            }
         ]
     }
 }

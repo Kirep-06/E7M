@@ -1,0 +1,191 @@
+{
+    "__ExplorePatchNodeBattle": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/NodeBattle.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchNodeElite": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/NodeElite.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchNodeRest": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/NodeRest.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchNodeSupply": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/NodeSupply.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchNodeEvent": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/NodeEvent.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchNodeShop": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/NodeShop.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchNodeBoss": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/NodeBoss.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchClassKnight": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/ClassKnight.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExplorePatchClassWarrior": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/ClassWarrior.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExplorePatchClassSoulWeaver": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/ClassSoulWeaver.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExplorePatchClassThief": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/ClassThief.png",
+        "method": 5,
+        "threshold": 0.8
+    },
+    "__ExplorePatchForbidden": {
+        "recognition": "TemplateMatch",
+        "template": [
+            "DimensionalExploration/Forbidden0.png",
+            "DimensionalExploration/Forbidden0x50.png",
+            "DimensionalExploration/Forbidden0x60.png",
+            "DimensionalExploration/Forbidden0x70.png",
+            "DimensionalExploration/Forbidden0x80.png",
+            "DimensionalExploration/Forbidden0x85.png",
+            "DimensionalExploration/Forbidden0x90.png",
+            "DimensionalExploration/Forbidden0x110.png",
+            "DimensionalExploration/Forbidden1.png",
+            "DimensionalExploration/Forbidden1x50.png",
+            "DimensionalExploration/Forbidden1x60.png",
+            "DimensionalExploration/Forbidden1x70.png",
+            "DimensionalExploration/Forbidden1x80.png",
+            "DimensionalExploration/Forbidden1x85.png",
+            "DimensionalExploration/Forbidden1x90.png",
+            "DimensionalExploration/Forbidden1x110.png",
+            "DimensionalExploration/Forbidden1x72.png",
+            "DimensionalExploration/Forbidden2.png",
+            "DimensionalExploration/Forbidden2x50.png",
+            "DimensionalExploration/Forbidden2x60.png",
+            "DimensionalExploration/Forbidden2x70.png",
+            "DimensionalExploration/Forbidden2x80.png",
+            "DimensionalExploration/Forbidden2x85.png",
+            "DimensionalExploration/Forbidden2x90.png",
+            "DimensionalExploration/Forbidden2x110.png",
+            "DimensionalExploration/Forbidden2x79.png"
+        ],
+        "method": 5,
+        "threshold": 0.88
+    },
+    "__ExplorePatchRewardEdge": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/RewardEdge.png",
+        "method": 5,
+        "threshold": 0.86
+    },
+    "__ExplorePatchShopName": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/ShopName.png",
+        "method": 5,
+        "threshold": 0.92
+    },
+    "__ExplorePatchRankDigit": {
+        "recognition": "OCR",
+        "expected": [
+            "^.+$"
+        ],
+        "only_rec": true
+    },
+    "__ExplorePatchBalance": {
+        "recognition": "OCR",
+        "expected": [
+            "^[0-9,]+$"
+        ],
+        "only_rec": true
+    },
+    "__ExplorePatchOfferCost": {
+        "recognition": "OCR",
+        "expected": [
+            "^[0-9,]+$"
+        ],
+        "only_rec": true
+    },
+    "__ExplorePatchPayCost": {
+        "recognition": "OCR",
+        "expected": [
+            "^[0-9,]+$"
+        ],
+        "only_rec": true
+    },
+    "__ExplorePatchEventConfirmFrame": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/EventConfirmFrame.png",
+        "green_mask": true,
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchEventCancelFrame": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/EventCancelFrame.png",
+        "green_mask": true,
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchRestDone": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/RestDone.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExplorePatchSupplyDone": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/SupplyDone.png",
+        "method": 5,
+        "threshold": 0.85
+    },
+    "__ExplorePatchShopSold": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/ShopSold.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchShopSoldKR": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/ShopSoldKR.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchBattleLootIcon": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/BattleLootIcon.png",
+        "method": 5,
+        "threshold": 0.9
+    },
+    "__ExplorePatchBattleRankIcon": {
+        "recognition": "TemplateMatch",
+        "template": "DimensionalExploration/BattleRankIcon.png",
+        "method": 5,
+        "threshold": 0.9
+    }
+}

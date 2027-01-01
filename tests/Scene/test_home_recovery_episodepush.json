@@ -1,0 +1,20 @@
+{
+    "configs": {
+        "name": "回厅时区分战斗与停滞的剧情转场",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "EpisodePush"
+    },
+    "cases": [
+        {
+            "image": "Combat.png",
+            "hits": [
+                "__ScenePrivateRecoverHomeBackKnown"
+            ]
+        },
+        {
+            "image": "StoryReturnScene.png",
+            "hits": []
+        }
+    ]
+}

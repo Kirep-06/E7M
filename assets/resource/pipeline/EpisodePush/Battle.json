@@ -502,10 +502,7 @@
         "all_of": ["InHomeArrived"],
         "pre_delay": 0,
         "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "FailedNode"
-        ]
+        "rate_limit": 0
     },
     "EpisodeRewardsArrived": {
         "recognition": "And",
@@ -595,10 +592,7 @@
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "BusinessRelogin",
-        "post_delay": 0,
-        "next": [
-            "FailedNode"
-        ]
+        "post_delay": 0
     },
     "__EpisodeWaitVictory": {
         "pre_delay": 0,

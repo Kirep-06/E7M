@@ -80,6 +80,8 @@ class ScreenController(CustomController):
                     elapsed = args[1] - start
                     self.inputs[-1] = ("touch_up", args[0], elapsed, "ns")
                     valid = args[0] == contact and elapsed >= expected["duration"] * 1_000_000
+            elif self.reads and kind == "click_key":
+                valid = step.get("click_key") == args[0]
             elif self.reads and kind == "click" and "click" in step:
                 valid = inside(*args, step["click"])
                 if valid and step.get("doubleTap"):
@@ -126,7 +128,10 @@ class ScreenController(CustomController):
     def stop_app(self, intent):
         return self._input("stop_app", intent)
 
-    click_key = input_text = key_down = key_up = reject
+    def click_key(self, key):
+        return self._input("click_key", key)
+
+    input_text = key_down = key_up = reject
     touch_move = scroll = relative_move = reject
 
     def shell(self, *args):

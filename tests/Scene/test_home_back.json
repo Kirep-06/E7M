@@ -1,0 +1,69 @@
+{
+    "configs": {
+        "name": "回厅未知页和退出游戏确认",
+        "controller": "ADB",
+        "resource": "Default",
+        "imageRoot": "Scene"
+    },
+    "cases": [
+        {
+            "image": "ArkySpectator.png",
+            "hits": []
+        },
+        {
+            "image": "ArkyExit.png",
+            "hits": [
+                "__ScenePrivateExitTitle",
+                "__ScenePrivateExitCancelButton",
+                "__ScenePrivateCancelExitSource",
+                "__ScenePrivateHomeBackKnown"
+            ]
+        },
+        {
+            "image": "Title.png",
+            "hits": [
+                "__ScenePrivateHomeBackKnown"
+            ]
+        },
+        {
+            "image": "Meru.png",
+            "hits": [
+                "__ScenePrivateHomeBackKnown"
+            ]
+        },
+        {
+            "image": "ArkyExitUpdated.png",
+            "hits": [
+                "__ScenePrivateExitTitleUpdated",
+                "__ScenePrivateExitCancelButtonUpdated",
+                "__ScenePrivateCancelExitSource",
+                "__ScenePrivateHomeBackKnown"
+            ]
+        },
+        {
+            "image": "ShopBookDialog.png",
+            "hits": [
+                "__ScenePrivateHomeBackKnown",
+                "__ScenePrivateExitCancelButtonUpdated"
+            ]
+        },
+        {
+            "image": "Diamond.png",
+            "hits": [
+                "__ScenePrivateHomeBackKnown"
+            ]
+        },
+        {
+            "image": "Black.png",
+            "hits": [
+                "__ScenePrivateHomeBackKnown"
+            ]
+        },
+        {
+            "image": "Home.png",
+            "hits": [
+                "__ScenePrivateHomeBackKnown"
+            ]
+        }
+    ]
+}

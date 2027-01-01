@@ -44,7 +44,7 @@
             "image": "CNRefreshFree.png",
             "hits": [
                 "__ArenaRefreshConfirm",
-                "__ArenaCancelRefreshSource",
+                "__ArenaRefreshTitle",
                 "__ArenaRefreshFreeSource"
             ]
         },
@@ -52,6 +52,7 @@
             "image": "CNRefreshGold.png",
             "hits": [
                 "__ArenaRefreshConfirm",
+                "__ArenaRefreshTitle",
                 "__ArenaCancelRefreshSource",
                 "__ArenaRefreshGoldSource"
             ]
@@ -146,6 +147,22 @@
             "hits": [
                 "InBattleFriendshipTitle"
             ]
+        },
+        {
+            "hits": [
+                "__ScenePrivateLoginSignInConfirmSource",
+                "__ScenePrivateSignInConfirmSource",
+                "InLoginSignIn"
+            ],
+            "image": "MeruAchievement.png"
+        },
+        {
+            "hits": [
+                "__ScenePrivateLoginSignInConfirmSource",
+                "__ScenePrivateSignInConfirmSource",
+                "InLoginSignIn"
+            ],
+            "image": "ReturnSignIn.png"
         }
     ]
 }

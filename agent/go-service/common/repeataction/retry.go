@@ -60,6 +60,9 @@ func (f *retryFrame) readEvidence() bool {
 // Only returning from an over-budget exploration hire has six attempts.
 // The same root-task ledger, deadline and position checks still apply.
 func inputLimit(name string) int {
+	if name == loginSignIn || name == publicSignIn {
+		return 4
+	}
 	if name == "__ExploreCostReturn" {
 		return 6
 	}

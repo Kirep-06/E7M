@@ -77,7 +77,15 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
          // 跑着的那轮先叫停，worker 才腾得出手来拆
          stop()
          // 拆 native 排到 worker 上：handle 只归它管，而且它一退 child 就被 PDEATHSIG 收走，得拆完再停
-@@ -287,6 +304,8 @@
+@@ -279,6 +296,7 @@
+     private fun runPlan(payload: RunPlanPayload) {
+         var outcome = RunOutcome.FAILED
+         var reason = ""
++        var submitted: Pointer? = null
+         try {
+             val lib = MaaFrameworkLoader.library
+             if (lib == null) {
+@@ -287,6 +305,8 @@
                  reason = PrepareFailureCode.FRAMEWORK_NOT_LOADED
                  return
              }
@@ -86,7 +94,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
              val prepared = prepare(lib, payload)
              if (prepared != null) {
                  if (isStopRequested()) {
-@@ -303,7 +322,7 @@
+@@ -303,7 +323,7 @@
              var cancelled = false
              payload.tasks.forEachIndexed { index, task ->
                  if (cancelled) return@forEachIndexed
@@ -95,7 +103,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
                      cancelled = true
                      return@forEachIndexed
                  }
-@@ -311,17 +330,20 @@
+@@ -311,17 +331,21 @@
 
                  val overrides = JsonArray(task.pipelineOverrides).toString()
                  val currentTasker = synchronized(lifecycleLock) { tasker }
@@ -117,10 +125,11 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
                  }
 -                // 叫停若落在上面的检查与投递之间，空闲 Tasker 已把停止请求跑完，刚投的任务停不下来
 -                if (isStopRequested()) lib.MaaTaskerPostStop(currentTasker)
++                submitted = currentTasker
                  val status = lib.MaaTaskerWait(currentTasker, taskId)
                  val success = status == MaaStatus.SUCCEEDED
                  if (!success) anyFailed = true
-@@ -344,8 +366,14 @@
+@@ -344,8 +368,17 @@
              reason = "${e.javaClass.simpleName}: ${e.message}"
              Ln.e("MaaRunner: run failed: $reason")
          } finally {
@@ -132,12 +141,15 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
 +                stopId.also { stopId = INVALID_ID }
 +            }
 +            runCatching {
-+                tasker?.let { awaitIdle(checkNotNull(MaaFrameworkLoader.library), it, pending) }
-+            }.onFailure { Ln.w("MaaRunner: waiting for tasker to stop aborted: $it") }
++                tasker?.let { handle ->
++                    val lib = checkNotNull(MaaFrameworkLoader.library)
++                    finishTaskerBatch(lib, handle, submitted) { awaitIdle(lib, handle, pending) }
++                }
++            }.onFailure { Ln.w("MaaRunner: tasker drain or cache clear failed: $it") }
              synchronized(lifecycleLock) {
                  running = false
                  stopRequested = false
-@@ -359,27 +387,29 @@
+@@ -359,27 +392,29 @@
          }
      }
 
@@ -184,7 +196,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
      }
 
      /** 返回 null 表示就绪，否则返回失败原因 */
-@@ -451,7 +481,7 @@
+@@ -451,7 +486,7 @@
              }
              // Tasker 手里是旧 controller 的裸指针，跟着一起退
              retired = RetiredHandles(controller, takeTasker())
@@ -193,7 +205,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
              boundDisplayId = displayId
          }
 
-@@ -718,23 +748,24 @@
+@@ -718,23 +753,24 @@
       * 登记在它上面的 agent 排在等完之后、销毁之前收：退出前的任务可能还在调 agent
       */
      private fun destroyTasker(lib: MaaFrameworkLibrary, handle: Pointer) {
@@ -222,7 +234,7 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
      }
 
      /** 拆对象前还有 agent 登记在它上面，又没法改登记到别处时，只能连 agent 整批收掉，下一轮重拉 */
-@@ -751,7 +782,10 @@
+@@ -751,7 +787,10 @@
      private fun releaseResource(lib: MaaFrameworkLibrary) {
          releaseTasker(lib)
          releaseAgents()
@@ -234,6 +246,51 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
          resource = null
          loadedResourcePaths = emptyList()
      }
+@@ -805,5 +841,33 @@
+ }
+
++// Wait 和宿主终态通知都已返回。原生队列空闲后在锁内复核停止请求并撤销投递资格。
++internal fun clearCompletedTask(
++    lib: MaaFrameworkLibrary,
++    handle: Pointer,
++    status: Int,
++    detach: () -> Boolean,
++): Boolean {
++    if (status != MaaStatus.SUCCEEDED && status != MaaStatus.FAILED) return false
++    if (lib.MaaTaskerStopping(handle).toInt() != 0 || lib.MaaTaskerRunning(handle).toInt() != 0) return false
++    if (!detach()) return false
++    check(lib.MaaTaskerClearCache(handle).toInt() != 0) { "MaaTaskerClearCache failed" }
++    return true
++}
++
++// 末项、取消及中间未清理的任务统一在批末等待停止和终态回调后清理。
++// 准备失败、未投递或句柄已更换时只等待，不清理另一批的历史。
++internal fun finishTaskerBatch(
++    lib: MaaFrameworkLibrary,
++    handle: Pointer,
++    submitted: Pointer?,
++    awaitIdle: () -> Unit,
++) {
++    awaitIdle()
++    if (handle === submitted) {
++        check(lib.MaaTaskerClearCache(handle).toInt() != 0) { "MaaTaskerClearCache failed" }
++    }
++}
++
+ /** JNA Pointer 按地址判等 */
+ internal data class SinkTargets(val resource: Pointer, val controller: Pointer, val tasker: Pointer)
+
+diff --git a/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt b/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt
+--- a/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/maa/MaaFrameworkLibrary.kt
+@@ -65,5 +65,7 @@
+
+     fun MaaTaskerDestroy(tasker: Pointer?)
+
++    fun MaaTaskerClearCache(tasker: Pointer?): Byte
++
+     fun MaaTaskerAddSink(tasker: Pointer?, sink: MaaEventCallback?, transArg: Pointer?): Long
+
 diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
 --- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
 +++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
@@ -405,3 +462,97 @@ diff --git a/app/src/test/java/com/aliothmoon/maafw/runner/MaaFrameworkRunnerPor
      fun `stop during prepare is retried after start returns`() = runTest(dispatcher) {
          val service = FakePrivilegedService()
          val hold = CompletableDeferred<Unit>()
+diff --git a/app/src/test/java/com/aliothmoon/maafw/remote/TaskerBatchTest.kt b/app/src/test/java/com/aliothmoon/maafw/remote/TaskerBatchTest.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/test/java/com/aliothmoon/maafw/remote/TaskerBatchTest.kt
+@@ -0,0 +1,89 @@
++package com.aliothmoon.maafw.remote
++
++import com.aliothmoon.maafw.maa.MaaFrameworkLibrary
++import com.aliothmoon.maafw.maa.MaaStatus
++import com.sun.jna.Pointer
++import io.mockk.every
++import io.mockk.mockk
++import io.mockk.verify
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertThrows
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class TaskerBatchTest {
++    private val lib = mockk<MaaFrameworkLibrary>()
++    private val handle = Pointer.createConstant(12L)
++
++    @Test
++    fun `independent tasks release history once before a rejected next submission`() {
++        every { lib.MaaTaskerStopping(handle) } returns 0
++        every { lib.MaaTaskerRunning(handle) } returns 0
++        var active = true
++        every { lib.MaaTaskerClearCache(handle) } answers {
++            assertFalse(active)
++            1
++        }
++        for (status in listOf(MaaStatus.SUCCEEDED, MaaStatus.FAILED)) {
++            active = true
++            val cleared = clearCompletedTask(lib, handle, status) {
++                active = false
++                true
++            }
++            assertTrue(cleared)
++            finishTaskerBatch(lib, handle, if (cleared) null else handle) {}
++        }
++        verify(exactly = 2) { lib.MaaTaskerClearCache(handle) }
++    }
++
++    @Test
++    fun `cancellation pending stop or live callbacks leave history to the batch drain`() {
++        assertFalse(clearCompletedTask(lib, handle, MaaStatus.CANCELLED) { error("unexpected detach") })
++        every { lib.MaaTaskerStopping(handle) } returns 1
++        assertFalse(clearCompletedTask(lib, handle, MaaStatus.SUCCEEDED) { true })
++        every { lib.MaaTaskerStopping(handle) } returns 0
++        every { lib.MaaTaskerRunning(handle) } returns 1
++        assertFalse(clearCompletedTask(lib, handle, MaaStatus.FAILED) { true })
++        every { lib.MaaTaskerRunning(handle) } returns 0
++        assertFalse(clearCompletedTask(lib, handle, MaaStatus.SUCCEEDED) { false })
++        verify(exactly = 0) { lib.MaaTaskerClearCache(any()) }
++    }
++
++    @Test
++    fun `clear exactly once after the final callback has returned`() {
++        var idle = false
++        every { lib.MaaTaskerClearCache(handle) } answers {
++            assertTrue(idle)
++            1
++        }
++        finishTaskerBatch(lib, handle, handle) { idle = true }
++        verify(exactly = 1) { lib.MaaTaskerClearCache(handle) }
++    }
++
++    @Test
++    fun `no submission or a replaced handle only drains the worker`() {
++        for (submitted in listOf(null, Pointer.createConstant(13L))) {
++            var drained = false
++            finishTaskerBatch(lib, handle, submitted) { drained = true }
++            assertTrue(drained)
++        }
++        verify(exactly = 0) { lib.MaaTaskerClearCache(any()) }
++    }
++
++    @Test
++    fun `interrupted drain leaves live IDs intact`() {
++        assertThrows(InterruptedException::class.java) {
++            finishTaskerBatch(lib, handle, handle) { throw InterruptedException() }
++        }
++        verify(exactly = 0) { lib.MaaTaskerClearCache(any()) }
++    }
++
++    @Test
++    fun `native rejection is reported to the batch finalizer without retrying`() {
++        every { lib.MaaTaskerClearCache(handle) } returns 0
++        assertThrows(IllegalStateException::class.java) {
++            finishTaskerBatch(lib, handle, handle) {}
++        }
++        verify(exactly = 1) { lib.MaaTaskerClearCache(handle) }
++    }
++}

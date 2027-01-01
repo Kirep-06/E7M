@@ -50,6 +50,25 @@ func LoginReported(id int64) {
 	delete(active.roots, id)
 }
 
+// ManualActionReported skips the generic hint only for the root that
+// completed a manual intervention prompt before its FailedNode.
+func ManualActionReported(id int64, node string) {
+	var entry string
+	switch node {
+	case "__SummonSetup", "__SummonWishPrompt":
+		entry = "DailyFreeSummon"
+	case "EpisodeTutorialStop":
+		entry = "EpisodePushStart"
+	default:
+		return
+	}
+	active.Lock()
+	defer active.Unlock()
+	if active.roots[id].entry == entry {
+		delete(active.roots, id)
+	}
+}
+
 // RecordSubTaskError records only a malformed root launch with no recovery path.
 func RecordSubTaskError(ctx *maa.Context, arg *maa.CustomActionArg, err error) {
 	if ctx != nil {

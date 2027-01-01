@@ -2,6 +2,7 @@ package repeataction
 
 import (
 	"encoding/json"
+	"image"
 	"slices"
 	"strings"
 	"time"
@@ -268,12 +269,9 @@ func runRepeatUntil(
 	limit := repeatCount
 	// 有业务进度记录的同一操作跨重登入账。连续剧情每段单独计数，沿用五段上限。
 	var usage *inputUsage
-	var signPage pageBody
+	var signPage signInPage
 	identity := ""
-	peer, err := signInPeer(ctx, name)
-	if err != nil {
-		return false
-	}
+	peer := signInPeer(name)
 	if peer != "" {
 		p.Peer = peer
 	}
@@ -290,14 +288,14 @@ func runRepeatUntil(
 			if err != nil || img == nil {
 				return false
 			}
-			signPage = sampleBody(img)
+			signPage = readSignIn(ctx, img)
 			identity = usage.signInIdentity(signPage)
 			if identity == "" {
 				return false
 			}
 		} else if p.Identity {
 			identity = inputIdentity(detail)
-			if identity == "" || (name == "__ArenaNpcPick" && usage.ChangedNPC == identity) {
+			if identity == "" {
 				return false
 			}
 		}
@@ -323,7 +321,8 @@ func runRepeatUntil(
 	}
 	shopTab := name == "__ShopEnergyToGeneral" || name == "__ShopEnergyToExchange"
 	arenaAuto := name == "__ArenaEnableAuto"
-	promotion := arenaPromotion(name)
+	precheck := verifyBeforeInput(name)
+	popup := peer != "" || name == "__ScenePrivateCancelExit"
 	autoSent := resumeInput
 	// 原生点击补点复用最后一次轮询。导航、重登和自动开关已有专门复核。
 	latestClick := operation == "" && !resumeInput && !arenaAuto && p.Action == "Click" && p.RetryNode != "" && p.PositionRisk != ""
@@ -337,14 +336,14 @@ func runRepeatUntil(
 		batchNodes = slices.DeleteFunc(slices.Clone(waitNodes), func(n string) bool { return n == "InNetworkDiamond" || n == "InNetworkPrompt" })
 	}
 	batch := shopObservation(name, untilFound, batchNodes)
-	checkWindowEnd := batch != nil || resumeInput || arenaAuto || name == "__ArenaBuyFriendship" || name == "__ExploreConfirmStage"
+	checkWindowEnd := batch != nil || name == "__SummonScroll" || resumeInput || arenaAuto || name == "__ArenaBuyFriendship" || name == "__ExploreConfirmStage"
 
 	act := func() (*maa.ActionDetail, error) {
 		if expired() {
 			rejected = operation == ""
 			return nil, nil
 		}
-		if (resumeInput || promotion) && !arenaAuto && !resumedSamples.fresh(time.Duration(intervalMs)*time.Millisecond) {
+		if (resumeInput || precheck || popup && clickSent) && !arenaAuto && !resumedSamples.fresh(time.Duration(intervalMs)*time.Millisecond) {
 			rejected = true
 			return nil, nil
 		}
@@ -446,10 +445,12 @@ func runRepeatUntil(
 	}
 	recoverable := !networkControl && !slices.Contains(waitNodes, "InArenaDisconnected") && (!untilFound || slices.Contains(waitNodes, networkVisible) || slices.Contains(waitNodes, "InNetworkDiamond") && slices.Contains(waitNodes, "InNetworkPrompt"))
 	var blackUntil time.Time
+	// 只复用本次动作的写入缓冲。下一轮先丢弃依赖旧帧的补点闭包，再重新截图。
+	var pixels *image.RGBA
 	observe := func() (result observation) {
 		lastClick = nil
 		frame := retryFrame{started: time.Now(), source: p.RetryNode}
-		if resumeInput || operation != "" || promotion {
+		if resumeInput || operation != "" || precheck || popup {
 			defer func() {
 				if result != unsatisfied {
 					resumedSamples.reset()
@@ -468,13 +469,14 @@ func runRepeatUntil(
 			return unknown
 		}
 		job.Wait()
-		if ((batch != nil || operation != "" || resumeInput || latestClick || arenaAuto) && !job.Success()) || (batch != nil && stopping()) {
+		if ((batch != nil || operation != "" || resumeInput || latestClick || arenaAuto || name == "__SummonScroll") && !job.Success()) || (batch != nil && stopping()) {
 			return unknown
 		}
-		img, err := ctrl.CacheImage()
+		img, err := ctrl.CacheImageInto(pixels)
 		if err != nil || img == nil {
 			return unknown
 		}
+		pixels = img
 		if latestClick {
 			// 包括商店批量识别直接返回的未到页结果。中断、遮挡和失败帧不参与补点。
 			defer func() {
@@ -567,16 +569,6 @@ func runRepeatUntil(
 						source, detail, box = node, d, d.Box
 					}
 				}
-				if node == "__ArenaNpcPickSettled" && name == "__ArenaNpcPick" {
-					if changed, err := ctx.RunRecognition("__ArenaNpcChanged", img); err != nil || changed == nil {
-						rejected = true
-					} else if changed.Hit {
-						usage.ChangedNPC = identity
-						if !usage.save(ctx) {
-							rejected = true
-						}
-					}
-				}
 				if arenaAuto {
 					field, err := ctx.RunRecognition("__ArenaField", img)
 					if err != nil || field == nil || !field.Hit {
@@ -621,8 +613,8 @@ func runRepeatUntil(
 			}
 			frame.detail = d
 		}
-		if state == unsatisfied && signPage != nil {
-			body := sampleBody(img)
+		if state == unsatisfied && peer != "" {
+			body := readSignIn(ctx, img)
 			if signPage.changed(body) {
 				return satisfied
 			}
@@ -630,19 +622,12 @@ func runRepeatUntil(
 				return unknown
 			}
 		}
-		if state == unsatisfied && name == "__ArenaNpcPick" {
-			if d, err := ctx.RunRecognition(p.RetryNode, img); err == nil && d != nil && d.Hit && inputIdentity(d) == identity {
-				frame.detail = d
-			} else {
-				return aborted
-			}
-		}
 		// 重登后只用原轮询帧重新确认同一操作；等待节点已经识别过的目标不再重复识别。
-		if (operation != "" || resumeInput || promotion) && !arenaAuto && state == unsatisfied {
+		if (operation != "" || resumeInput || precheck || popup) && !arenaAuto && state == unsatisfied {
 			frame.bounds = img.Bounds()
 			frame.recognize = func(node string) (*maa.RecognitionDetail, error) { return ctx.RunRecognition(node, img) }
-			if !inputClear(operation, targets, frame.recognize) {
-				if promotion {
+			if !popup && !inputClear(operation, targets, frame.recognize) {
+				if precheck {
 					return satisfied // 遮挡交回外层优先分流，不向底层发出点击。
 				}
 				return unknown
@@ -668,11 +653,11 @@ func runRepeatUntil(
 			latest, ok := inputBox(name, target)
 			// 耗尽后的只读恢复保留连续观察，给迟到的结果留出原有窗口。
 			accept := resumedSamples.accept
-			if promotion || operation != "" && (usage.Sent[""] >= limit || expired()) {
+			if precheck || popup || operation != "" && (usage.Sent[""] >= limit || expired()) {
 				accept = resumedSamples.record
 			}
 			if !ok || !accept(&frame) {
-				if promotion && resumedSamples.rebuilding && !clickSent && !resumeInput {
+				if precheck && resumedSamples.rebuilding && !clickSent && !resumeInput {
 					return satisfied // 首击前位置发生变化，丢弃本轮候选。
 				}
 				return unknown
@@ -715,8 +700,8 @@ func runRepeatUntil(
 			waits: waitNodes, retry: p.RetryNode, usage: usage, limit: limit, deadline: deadline, window: window,
 		}, stopping, act, observe, &resumedSamples)
 	}
-	// 晋升确认可能被奖励盖住。首击与补点共用只读复拍，转场交回胜利分支重新识别。
-	if promotion && !resumeInput {
+	// 晋升确认和召唤侧栏可能在输入前发生变化。首击与补点共用只读复拍，转场交回外层分支重新识别。
+	if precheck && !resumeInput {
 		if usage == nil {
 			return false
 		}
@@ -745,7 +730,7 @@ func runRepeatUntil(
 			if repeatCount <= 0 {
 				return false
 			}
-			if signPage != nil || resumeInput {
+			if peer != "" || resumeInput {
 				// 重登或重入同一签到页，重新观察完整窗口后才允许再发。
 				repeatCount++
 				clickSent = latestClick

@@ -18,26 +18,49 @@ const (
 	publicSignIn = "__ScenePrivateSignInConfirm"
 )
 
-// 独立启动可能在标题前后分别走公共回厅和登录观察。只共享同页次数，
-// 公共入口仍用原本的标题和按钮复核，其他任务不启用页面计次。
-func signInPeer(ctx inputContext, name string) (string, error) {
+// 登录和公共回厅跨重入共享同页次数。已识别标题优先，避免成就飘条改变签到页身份。
+func signInPeer(name string) string {
 	switch name {
 	case loginSignIn:
-		return publicSignIn, nil
+		return publicSignIn
 	case publicSignIn:
-		hits, err := ctx.GetHitCount("OpenGameToHome")
-		if err != nil || hits == 0 {
-			return "", err
-		}
-		return loginSignIn, nil
+		return loginSignIn
 	}
-	return "", nil
+	return ""
+}
+
+type signInPage struct {
+	Title string
+	Body  pageBody
+}
+
+func readSignIn(ctx *maa.Context, img image.Image) signInPage {
+	page := signInPage{Body: sampleBody(img)}
+	if r, err := ctx.RunRecognition("InLoginSignIn", img); err == nil && r != nil && r.Hit && len(r.CombinedResult) > 0 {
+		if title := r.CombinedResult[len(r.CombinedResult)-1]; title != nil {
+			page.Title = title.Name
+		}
+	}
+	return page
+}
+
+func (a signInPage) stable(b signInPage) bool {
+	if a.Title != "" && b.Title != "" {
+		return a.Title == b.Title
+	}
+	return a.Body.stable(b.Body)
+}
+func (a signInPage) changed(b signInPage) bool {
+	if a.Title != "" && b.Title != "" {
+		return a.Title != b.Title
+	}
+	return a.Body.changed(b.Body)
 }
 
 // 同一根任务可能重新看到旧签到。保留每页首次稳定的主体，按钮位移、局部动画
-// 和暂时失认均不能开新额度。只有所有分区都换过结构才认作下一页。
-func (u *inputUsage) signInIdentity(body pageBody) string {
-	if u == nil || !body.stable(body) || len(u.SignIns) != len(u.Sent) {
+// 和暂时失认均不能开新额度。标题不明时仍要求所有分区都换过结构。
+func (u *inputUsage) signInIdentity(body signInPage) string {
+	if u == nil || !body.Body.stable(body.Body) || len(u.SignIns) != len(u.Sent) {
 		return ""
 	}
 	for i, previous := range u.SignIns {

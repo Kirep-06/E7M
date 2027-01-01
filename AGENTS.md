@@ -11,10 +11,17 @@
 - 用户询问、要求核查或讨论风险、授权实机消费、要求提高稳定性，以及参考实现或历史规范中存在类似处理，均不能代替新增消费保护的明确指令。发现风险时只报告现状、影响和建议，待用户明确要求后再实施并记录指令出处。不得据此擅自删除或放宽已有逻辑。
 - 先读[贡献指南](CONTRIBUTING.md)。从任务文件的 `entry` 跟踪实际调用，检查平台覆盖、异常恢复和退出条件。维护团队默认从本机 `dev-local` 创建任务短分支与独立工作区。主控按[本地集成与批量 PR](docs/zh_cn/developers/git-workflow.md#本地集成与批量-pr)汇总验证，获准后以 `batch/*` 向 `dev` 提 PR。禁止推送 `dev-local`。
 - 设计变更先核对[上游参考](docs/zh_cn/developers/README.md#上游参考)和已有组件。按[设计审批与独立审计](docs/zh_cn/developers/coding-standards.md#设计审批与独立审计)记录行为差异及影响。未参与设计与实现的审查者按[模块审计指南](.agents/skills/e7m-module-audit/SKILL.md)独立复核。
-- 启动和回厅见[公共场景](docs/zh_cn/developers/startup-scene-manager.md)。涉及输入时核对[补点条件与上限](docs/zh_cn/developers/coding-standards.md#补点条件与上限)，覆盖网络中断、遮挡、停止和重入。仅次元探查招募超费返回职业卡（`__ExploreCostReturn`）例外，含首击跨重入最多六次，保留位置复核。
+- 启动和回厅见[公共场景](docs/zh_cn/developers/startup-scene-manager.md)。涉及输入时核对[补点条件与上限](docs/zh_cn/developers/coding-standards.md#补点条件与上限)，覆盖网络中断、遮挡、停止和重入。登录与公共回厅的同页签到确认共享四次额度，次元探查招募超费返回职业卡（`__ExploreCostReturn`）最多六次，均含首击并保留位置复核。
 - 实机操作前确认设备、账号和消费范围。报告实际验证的平台、用例和未验证的路径，区分截图命中与完整流程结果。
 - 排查反馈参考[日志分析](.agents/skills/e7m-issue-log-analysis/SKILL.md)和[Windows 转储分析](.agents/skills/windows-dmp-analysis/SKILL.md)。导入测试图片前按[截图维护指南](.agents/skills/e7m-test-image/SKILL.md)脱敏。
 - 提交和 PR 遵循[Git 协作规范](docs/zh_cn/developers/git-workflow.md)及[维护指南](.agents/skills/git-workflow/SKILL.md)。发布步骤见[发版流程](docs/zh_cn/developers/release-process.md)。
+
+## 业务安全限制与测试审批
+
+- **新增或扩大业务安全限制须事前审批。** 禁止输入、锁定目标或跨重入状态、强制唯一选中、增加必过条件、减少重试或提前终止等变更，须先说明现有行为、风险证据、参考项目处理、预期收益及可能阻断的正常场景，取得用户本人明确同意并记录出处。已明确批准的范围无需重复确认。未经批准也不得删除或放宽已有保护。消费保护仍须用户明确要求。
+- 按用户的业务目标确定需要核对的对象。允许任意合格目标时，不自行增加指定身份或固定顺序限制。新增识别方式应明确用于替代、辅助还是强制复核，不默认要求新旧判据同时命中。保留既有公共输入复核。
+- **历史测试不能单独作为业务需求依据。** 异常用例须说明继续、跳过、重试或停止的依据。发现旧断言固化了未经确认的限制，先提交用户审核，不将推测写成必须失败的断言。获准调整行为后同步更新预期，保留有效回归覆盖。
+- 验收同时检查正常流程能否完成、中断后能否恢复及误操作风险。不得用提前退出、禁止正常输入或减少测试覆盖换取通过。
 
 ## 工作方式
 

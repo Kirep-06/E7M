@@ -5,6 +5,8 @@
     "properties": {
         "custom_action": {
             "enum": [
+                "ArenaRefreshWatch",
+                "ArenaRefreshReceipt",
                 "ExploreVerify",
                 "AttachToExpectedRegexAction",
                 "AutoAltClickAction",
@@ -25,6 +27,7 @@
                 "ForgeResetView",
                 "NetworkRecovered",
                 "ObserveUnknown",
+                "HomeBack",
                 "PipelineOverride",
                 "PostStop",
                 "RepeatUntilFoundAction",

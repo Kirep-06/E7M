@@ -26,8 +26,6 @@ func (r *stageReport) Action(name string, starting bool) userlog.Message {
 		log.Warn().Msg("敌方战斗力较高，选择今日不再显示并继续战斗")
 	case "EpisodeTutorialStop":
 		return userlog.Message{{Text: userlog.Text("tutorial"), Style: "warn"}}
-	case "EpisodeDefeatStop":
-		return userlog.Message{{Text: userlog.Text("loss"), Style: "loss"}}
 	}
 	return nil
 }
@@ -37,8 +35,14 @@ func (r *stageReport) Partial() userlog.Message {
 }
 
 func (r *stageReport) Finish(name string, success bool) userlog.Message {
-	if !success || name != "EpisodePreview" {
+	if !success {
 		return nil
 	}
-	return userlog.Message{{Text: userlog.Text("preview"), Bold: true}}
+	switch name {
+	case "EpisodePreview":
+		return userlog.Message{{Text: userlog.Text("preview"), Bold: true}}
+	case "EpisodeHomeAfterDefeat", "__EpisodeDateDefeat", "__EpisodeDefeatTitle":
+		return userlog.Message{{Text: userlog.Text("episodeDefeat"), Style: "warn"}}
+	}
+	return nil
 }

@@ -16,7 +16,7 @@ SUITES = (
     "AndroidOpenGame",
     "CloseGame",
 )
-CPP = {"EquipmentEnhance": "EquipmentGridRecognition", "ShopEnergy": "ShopGrid"}
+CPP = {"Arena": "ArenaOpponentRed", "EquipmentEnhance": "EquipmentGridRecognition", "ShopEnergy": "ShopGrid"}
 WATCH = {
     "DimensionalExploration": {
         "__ExploreResumeMap",
@@ -124,7 +124,7 @@ def check(suite, case, steps, events):
         if events.failures.count(failed) != 1 or completed.count(failed) != 1 or expected[-1] != (len(steps) - 1, failed):
             raise AssertionError(f"unexpected chapter reentry: {completed}, {events.failures}")
         expected = expected[:-1]
-    if suite in ("WorldBoss", "ArtenaForge") and "failedAction" in case:
+    if suite in ("WorldBoss", "ArtenaForge", "AndroidOpenGame") and "failedAction" in case:
         action = case["failedAction"]
         if events.failures.count(action) != 1 or [n for _, n in expected].count(action) != 1 or action in completed:
             raise AssertionError(f"expected one failed {action}: {events.failures}")
@@ -134,6 +134,7 @@ def check(suite, case, steps, events):
         "__ShopEnergyBuyFriendship",
         "__ShopEnergyBuyMax",
     }) or (suite == "EpisodePush" and failed in {"EpisodeSkipStory", "EpisodeConfirmMvp"})
+    exhausted = exhausted or (suite == "DailyFreeSummon" and failed == "__SummonScroll")
     exhausted = exhausted or (suite == "DimensionalExploration" and failed in {"__ExploreStart", "__ExploreBuy"})
     if case.get("result") == "failure" and exhausted:
         failures = [n for n in events.failures if n in watched]

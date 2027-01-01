@@ -16,8 +16,17 @@ type box = maa.Rect
 const prefix = "__Explore"
 const root = "DimensionalExplorationStart"
 
+type frameContext interface {
+	RunRecognition(string, image.Image, ...any) (*maa.RecognitionDetail, error)
+	GetAnchor(string) (string, error)
+	SetAnchor(string, string) error
+	GetHitCount(string) (uint64, error)
+	GetNode(string) (*maa.Node, error)
+}
+
 type frame struct {
-	ctx                 *maa.Context
+	ctx                 frameContext
+	visual              map[string]*maa.RecognitionDetail
 	img                 image.Image
 	invalid             bool
 	clearChecked, clear bool
@@ -33,18 +42,36 @@ func (f *frame) read(key string, roi ...box) *maa.RecognitionDetail {
 	if key == "InNetworkDiamond" || key == "InNetworkPrompt" {
 		name = key
 	}
-	var overrides []any
 	if len(roi) > 0 {
-		overrides = append(overrides, map[string]any{name: map[string]any{"roi": roi[0]}})
+		return f.recognize(name, map[string]any{name: map[string]any{"roi": roi[0]}})
 	}
-	return f.recognize(name, overrides...)
+	// 同一回调、同一张原图，只复用固定参数的纯视觉判据。复拍始终创建新 frame。
+	switch key {
+	case "Modal", "LootChoice", "EventLootClose", "RankResult", "Choose", "TeamEntry", "EventContinue":
+		if d, ok := f.visual[key]; ok {
+			return d
+		}
+		d := f.recognize(name)
+		if !f.invalid {
+			if f.visual == nil {
+				f.visual = make(map[string]*maa.RecognitionDetail)
+			}
+			f.visual[key] = d
+		}
+		return d
+	}
+	return f.recognize(name)
 }
 func (f *frame) recognize(name string, overrides ...any) *maa.RecognitionDetail {
+	return f.recognizeImage(name, f.img, overrides...)
+}
+
+func (f *frame) recognizeImage(name string, img image.Image, overrides ...any) *maa.RecognitionDetail {
 	if f.invalid {
 		return nil
 	}
 	f.reads.total++
-	d, err := f.ctx.RunRecognition(name, f.img, overrides...)
+	d, err := f.ctx.RunRecognition(name, img, overrides...)
 	if err != nil || d == nil {
 		f.invalid = true
 		log.Error().Err(err).Str("node", name).Msg("次元探查识别失败")
@@ -90,8 +117,30 @@ func (f *frame) unique(d *maa.RecognitionDetail) box {
 	return box{}
 }
 func (f *frame) all(k string, roi ...box) []box {
-	return f.templateBoxes(f.read(k, roi...))
+	if len(roi) == 0 {
+		return f.templateBoxes(f.read(k))
+	}
+	// Every template with a caller-specified ROI has a matching Patch node.
+	d, offset := f.patchMatch(k, roi[0])
+	hits := f.templateBoxes(d)
+	for i := range hits {
+		hits[i][0] += offset.X
+		hits[i][1] += offset.Y
+	}
+	return hits
 }
+
+// Patch nodes use the same matching parameters on the entire lossless
+// crop. Keep the original path if we cannot take that exact view.
+func (f *frame) patchMatch(key string, area box) (*maa.RecognitionDetail, image.Point) {
+	r := image.Rect(area[0], area[1], area[0]+area[2], area[1]+area[3])
+	src, ok := f.img.(*image.RGBA)
+	if !ok || area[2] <= 0 || area[3] <= 0 || !r.In(src.Bounds()) {
+		return f.read(key, area), image.Point{}
+	}
+	return f.recognizeImage(prefix+"Patch"+key, src.SubImage(r)), r.Min
+}
+
 func (f *frame) templateBoxes(d *maa.RecognitionDetail) []box {
 	if d == nil {
 		return nil
@@ -136,7 +185,20 @@ func abs(i int) int {
 	return i
 }
 func (f *frame) rgb(x, y int) (int, int, int) {
-	r, g, b, _ := f.img.At(x, y).RGBA()
+	return pixelRGB(f.img, x, y)
+}
+
+// Avoid boxing a color for every pixel. NRGBA still needs premultiplication.
+func pixelRGB(img image.Image, x, y int) (int, int, int) {
+	switch src := img.(type) {
+	case *image.RGBA:
+		c := src.RGBAAt(x, y)
+		return int(c.R), int(c.G), int(c.B)
+	case *image.NRGBA:
+		r, g, b, _ := src.NRGBAAt(x, y).RGBA()
+		return int(r >> 8), int(g >> 8), int(b >> 8)
+	}
+	r, g, b, _ := img.At(x, y).RGBA()
 	return int(r >> 8), int(g >> 8), int(b >> 8)
 }
 func (f *frame) light(b box) int {

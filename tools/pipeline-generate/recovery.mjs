@@ -1,6 +1,6 @@
 // node tools/pipeline-generate/recovery.mjs [--check | --write]
-// 只维护已登记的 Flow.json，开发、调试和打包共用展开后的原生 Pipeline。
-import {readFileSync, writeFileSync} from "node:fs";
+// 开发、调试和打包共用展开后的原生 Pipeline。
+import {existsSync, readFileSync, writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {getNodeValue, parseTree, printParseErrorCode} from "jsonc-parser";
 
@@ -290,20 +290,40 @@ export function checkTaskImports(read) {
         }
     }
     loadTasks("interface.json");
-    const equipmentImport = "tasks/EquipmentEnhance.json";
-    const {EquipmentEnhance, ...released} = modules;
-    if (
-        seen.has(equipmentImport) ||
-        tasks.some((task) => task.name === "EquipmentEnhance" || task.entry === EquipmentEnhance.entry)
-    ) {
-        throw new Error("装备自动强化暂未上线，正式任务不能注册或借用其入口");
+    const {EquipmentEnhance, DimensionalExploration, ...released} = modules;
+    const hidden = {EquipmentEnhance: "装备自动强化", DimensionalExploration: "次元探查"};
+    for (const [name, label] of Object.entries(hidden)) {
+        const path = `tasks/${name}.json`;
+        const rule = modules[name];
+        if (seen.has(path) || tasks.some((task) => task.name === name || task.entry === rule.entry)) {
+            throw new Error(`${label}暂未上线，正式任务不能注册或借用其入口`);
+        }
+        // 单独校验测试任务，防止其他文件代为提供入口。
+        checkTasks(read(path).task, {[name]: rule}, {});
     }
     checkTasks(tasks, released);
-
-    // 单独核对延期任务，防止其他文件代为提供入口。仍按原规则检查其全部流程。
-    checkTasks(read(equipmentImport).task, {EquipmentEnhance}, {});
     loadTasks(sceneTestImport);
     checkTasks(tasks, released, {...exceptions, ...sceneTestExceptions});
+}
+
+// 裁图已限定搜索范围。识别参数只在原图节点维护，避免每次识别覆盖 ROI 触发全图校验。
+function explorationPatches(assets) {
+    const dir = new URL("resource/pipeline/DimensionalExploration/", assets);
+    const original = getNodeValue(parseObject(readFileSync(new URL("Recognition.json", dir), "utf8"), "DimensionalExploration"));
+    const keys = `NodeBattle NodeElite NodeRest NodeSupply NodeEvent NodeShop NodeBoss
+        ClassKnight ClassWarrior ClassSoulWeaver ClassThief Forbidden RewardEdge ShopName
+        RankDigit Balance OfferCost PayCost EventConfirmFrame EventCancelFrame RestDone SupplyDone
+        ShopSold ShopSoldKR BattleLootIcon BattleRankIcon`.split(/\s+/);
+    const patches = {};
+    for (const key of keys) {
+        const {roi, ...recognition} = original["__Explore" + key];
+        if (!roi) throw new Error(`__Explore${key} 缺少原图 ROI`);
+        patches["__ExplorePatch" + key] = recognition;
+    }
+    const file = new URL("Patch.generated.json", dir);
+    const source = JSON.stringify(patches, null, 4) + "\n";
+    const changed = !existsSync(file) || readFileSync(file, "utf8").replaceAll("\r\n", "\n") !== source;
+    return {name: "次元探查裁图", file, source, count: keys.length, changed: changed ? ["Patch.generated.json"] : []};
 }
 
 function main(args) {
@@ -340,8 +360,9 @@ function main(args) {
             return expandModule(files, {...rule, requireRelogin: name !== "EquipmentEnhance"});
         },
     );
+    plans.push(explorationPatches(assets));
     for (const {name, file, count, source, changed} of plans) {
-        console.log(`${name} 检查 ${count} 个等待节点，${write ? "展开" : "待展开"} ${changed.length} 个`, ...changed);
+        console.log(`${name} 检查 ${count} 个节点，${write ? "展开" : "待展开"} ${changed.length} 个`, ...changed);
         if (!changed.length) continue;
         if (write) writeFileSync(file, source);
         else process.exitCode = 1;

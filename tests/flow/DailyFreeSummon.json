@@ -31,10 +31,10 @@
         "open": {
             "image": "Scene/HomeNavigation.png",
             "click": [
-                1177,
-                437,
-                65,
-                35
+                1193,
+                445,
+                33,
+                18
             ]
         },
         "featured": {
@@ -123,6 +123,19 @@
         },
         "artifact": {
             "image": "DailyFreeSummon/Artifact.png",
+            "click": [
+                125,
+                643,
+                66,
+                34
+            ],
+            "actions": [
+                "__SummonLogArtifact",
+                "__SummonReturn"
+            ]
+        },
+        "artifactMemo": {
+            "image": "DailyFreeSummon/ArtifactMemo.png",
             "click": [
                 125,
                 643,
@@ -229,10 +242,10 @@
         "cn-open": {
             "image": "Scene/home.png",
             "click": [
-                1177,
-                437,
-                65,
-                35
+                1193,
+                445,
+                33,
+                18
             ],
             "actions": [
                 "__ScenePrivateOpenSummon"
@@ -297,14 +310,66 @@
         "openPartial": {
             "image": "Scene/HomePartial.png",
             "click": [
-                1177,
-                437,
-                65,
-                35
+                1193,
+                445,
+                33,
+                18
             ],
             "actions": [
                 "__ScenePrivateOpenSummon"
             ]
+        },
+        "scroll": {
+            "image": "DailyFreeSummon/TabBelowFold.png",
+            "swipe": [
+                [
+                    120,
+                    510,
+                    1,
+                    1
+                ],
+                [
+                    120,
+                    260,
+                    1,
+                    1
+                ]
+            ],
+            "actions": [
+                "__SummonScroll"
+            ]
+        },
+        "scrolled": {
+            "image": "DailyFreeSummon/TabAfterSwipe.png",
+            "click": [
+                50,
+                439,
+                116,
+                35
+            ],
+            "actions": [
+                "__SummonChoose"
+            ]
+        },
+        "scrollAgain": {
+            "image": "DailyFreeSummon/TabBelowFold.png",
+            "swipe": [
+                [
+                    120,
+                    510,
+                    1,
+                    1
+                ],
+                [
+                    120,
+                    260,
+                    1,
+                    1
+                ]
+            ]
+        },
+        "scrollEnd": {
+            "image": "DailyFreeSummon/TabBelowFold.png"
         }
     },
     "cases": [
@@ -432,6 +497,25 @@
                 "home"
             ],
             "expectedNodes": [
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-cn-artifact-memo",
+            "resource": "CN",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "cn-open",
+                "cn-tab",
+                "cn-free",
+                "cn-animation",
+                "artifactMemo",
+                "cn-remaining",
+                "cn-home"
+            ],
+            "expectedNodes": [
+                "__SummonDraw",
+                "__SummonLogArtifact",
                 "__ScenePrivateAnyEnterHomeSuccess"
             ]
         },
@@ -623,6 +707,64 @@
                 "__SummonLogArtifact",
                 "__ScenePrivateAnyEnterHomeSuccess"
             ]
+        },
+        {
+            "name": "summon-scroll",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "scroll",
+                "scrolled",
+                "free",
+                "wait",
+                "hero",
+                "after",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonScroll",
+                "__SummonChoose",
+                "__SummonWait",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-scroll-network",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "scroll",
+                "network",
+                "scrolled",
+                "paid",
+                "home"
+            ],
+            "expectedNodes": [
+                "__SummonScroll",
+                "__SummonChoose",
+                "__ScenePrivateAnyEnterHomeSuccess"
+            ]
+        },
+        {
+            "name": "summon-scroll-limit",
+            "entry": "DailyFreeSummon",
+            "steps": [
+                "open",
+                "scroll",
+                "scrollAgain",
+                "scrollAgain",
+                "scrollEnd"
+            ],
+            "failureNode": "__SummonScroll",
+            "result": "failure"
         }
-    ]
+    ],
+    "sources": {
+        "2027-01-01 MuMu ADB Asia": {
+            "resource": "Default",
+            "resolution": "1280×720",
+            "TabBelowFold.png": "亚服 1 的 08:27:20.446 召唤超时帧。左栏底部只露出免费标记。",
+            "TabAfterSwipe.png": "录屏《第七史诗(113).mp4》5.25 秒，原始 1280×720，未缩放。上滑后圣约标签可见，后续抽取和回厅复用已有真帧。"
+        }
+    }
 }

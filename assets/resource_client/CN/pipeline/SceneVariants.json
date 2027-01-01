@@ -83,5 +83,26 @@
             "SceneManager/SkipTutorial.png",
             "SceneManager/SkipTutorialCN.png"
         ]
+    },
+    "InLoginSignIn": {
+        "any_of": [
+            "__ScenePrivateNoviceSignIn",
+            "__ScenePrivateMeruSignIn",
+            "__ScenePrivateReturnSignIn"
+        ]
+    },
+    "__ScenePrivateReturnSignIn": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            94,
+            33,
+            315,
+            66
+        ],
+        "template": "SceneManager/ReturnSignIn.png",
+        "threshold": 0.9,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     }
 }

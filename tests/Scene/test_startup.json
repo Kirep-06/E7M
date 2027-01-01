@@ -309,6 +309,22 @@
             ]
         },
         {
+            "image": "MeruAchievementAsia.png",
+            "hits": [
+                {
+                    "node": "InLoginSignIn",
+                    "box": [
+                        245,
+                        50,
+                        407,
+                        37
+                    ]
+                },
+                "OpenGameWaitingSource",
+                "OpenGameBlockedSource"
+            ]
+        },
+        {
             "image": "Pack.png",
             "hits": [
                 {

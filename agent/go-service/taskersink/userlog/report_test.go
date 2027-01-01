@@ -267,3 +267,30 @@ func TestRecoveryWindow(t *testing.T) {
 		t.Fatal("orphan recovery")
 	}
 }
+
+func TestStandaloneHomeBackRecovery(t *testing.T) {
+	old := active
+	defer func() { active = old }()
+	now := time.Now()
+	for _, entry := range []string{"OpenGameToHome", "CloseGame", "EquipmentEnhanceStart"} {
+		active = &sink{tasks: map[int64]*run{}}
+		active.OnTaskerTask(nil, maa.EventStatusStarting, maa.TaskerTaskDetail{TaskID: 1, Entry: entry})
+		active.OnContextTask(nil, maa.EventStatusStarting, maa.ContextTaskDetail{TaskID: 2, ContextEventDetail: maa.ContextEventDetail{ParentTaskID: 1}})
+		if d, _, _ := RecoveryWindow(2, "SceneAnyEnterHome", now, time.Second); !d.IsZero() {
+			t.Fatalf("%s: ordinary navigation must not restart", entry)
+		}
+		until, again, episode := RecoveryWindow(2, "__ScenePrivateHomeBack", now, time.Second)
+		if entry != "OpenGameToHome" {
+			if !until.IsZero() {
+				t.Fatalf("%s: incorrectly allowed recovery", entry)
+			}
+			continue
+		}
+		if until != now.Add(90*time.Second) || again || episode {
+			t.Fatal("missing launch recovery budget")
+		}
+		if d, repeated, _ := RecoveryWindow(1, "__ScenePrivateHomeBack", until, time.Second); d != until || !repeated || !RecoveryExpired(2, until) {
+			t.Fatal("nested launch recovery renewed the budget")
+		}
+	}
+}

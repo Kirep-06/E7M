@@ -370,7 +370,11 @@
                 "template": "Arena/NpcTab.png",
                 "threshold": 0.88
             },
-            "InArenaList"
+            "InArenaList",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaPvpTab"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -390,7 +394,11 @@
                 "template": "Arena/PvpTab.png",
                 "threshold": 0.88
             },
-            "InArenaList"
+            "InArenaList",
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ArenaNpcTab"
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,

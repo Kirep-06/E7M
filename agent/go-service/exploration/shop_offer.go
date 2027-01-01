@@ -25,7 +25,7 @@ func shopAmount(text string, confidence float64) int {
 }
 
 // cv2.resize(fx=3, fy=3) samples at (destination-1)/3 with clamped edges.
-// Only enlarge the digit patch. The recognition override covers its full extent.
+// Only enlarge the digit patch. The OCR node covers its full extent.
 func (f *frame) shopDigits(b box) *image.RGBA {
 	out := image.NewRGBA(image.Rect(0, 0, 3*b[2], 3*b[3]))
 	for y := range out.Rect.Dy() {
@@ -51,11 +51,7 @@ func (f *frame) shopNumber(key string, area box) int {
 	if f.invalid {
 		return -1
 	}
-	patch := frame{ctx: f.ctx, img: f.shopDigits(area)}
-	d := patch.read(key, box{0, 0, 3 * area[2], 3 * area[3]})
-	f.invalid = patch.invalid
-	f.reads.total += patch.reads.total
-	f.reads.ocr += patch.reads.ocr
+	d := f.recognizeImage(prefix+"Patch"+key, f.shopDigits(area))
 	if d == nil || d.Results == nil || len(d.Results.Filtered) != 1 {
 		return -1
 	}

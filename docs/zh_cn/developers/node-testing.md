@@ -83,9 +83,9 @@ pnpm test --controller ADB --resource Default
 
 ## 连续画面测试
 
-`v2.0.0-alpha.1` 的 13 项正式任务包括[阿蒂娜的铁匠之路](../../../assets/tasks/ArtenaForge.json)。`pnpm test:flow forge-full` 要求正式接口导入该任务，从 `ArtenaForgeStart` 验证背包已满后的中断路径。
+正式任务包括[阿蒂娜的铁匠之路](../../../assets/tasks/ArtenaForge.json)。`pnpm test:flow forge-full` 要求正式接口导入该任务，从 `ArtenaForgeStart` 验证背包已满后的中断路径。
 
-[装备自动强化](../../../assets/tasks/EquipmentEnhance.json)暂缓上线。仅此套件从保留的任务文件独立加载，确认正式接口没有直接或间接注册该任务或借用其入口后，再执行 `EquipmentEnhanceStart`。其他套件仍须由正式接口导入。`pnpm check` 先核对正式任务，再单独校验装备自动强化入口，并检查所有模块的恢复规则。无需打开导航手测开关。以下命令可单独运行 6 条装备用例。
+[装备自动强化](../../../assets/tasks/EquipmentEnhance.json)和[次元探查](../../../assets/tasks/DimensionalExploration.json)暂缓上线。两套离线测试先确认正式接口未直接或间接导入对应文件、注册任务或借用入口，再从各自的任务文件加载配置。其他套件仍须由正式接口导入。`pnpm check` 单独校验这两项入口，并检查所有模块的恢复规则。无需打开导航手测开关。以下命令可单独运行 6 条装备用例。
 
 ```sh
 pnpm test:flow equip-no-sale equip-login equip-gray-disabled equip-gray-limit equip-gray-next equip-powder-refund
@@ -120,12 +120,13 @@ uv run --no-project --python 3.14 --with maafw==6.1.0rc1 --with "pillow>=11,<13"
 
 竞技场从[任务配置](../../../assets/tasks/Arena.json)读取入口覆盖和选项默认值。用例的 `options` 只写需要调整的选项。开启天空石后才能指定 `ArenaSkyLimit`，只有玩家对战能指定 `ArenaGoldLimit`。步骤中的 `node` 核对该帧动作，`before` 核对同帧先发生的条件判断。`retry` 只允许在相同画面和按钮上间隔至少 3 秒补点，补点不另计一次外层动作。胜负通知必须出现在对应的结算帧，正常结束时还要在大厅核对累计场次。
 
-玩家对战按行状态顺序选人，挑战前核对当前行可用、唯一选中和挑战按钮。只有主动刷新用三行昵称确认列表变化。将 `E7M_ARENA_RAW` 指向本机素材库的 `arena/raw` 目录即可运行本机用例。程序按 SHA256 核对原图，未设置目录时默认跳过本机用例，点名执行会报错。原图和相关输出仅留在本机。
+玩家对战从上到下跳过未知和已败行，补点记住行号。当前玩家页有选中的可挑战行且挑战按钮可用时即可挑战。刷新后至少两行各有两个防守头像区域变化才确认换组。NPC 页已有可用挑战或再挑战按钮时直接挑战，选人和刷新均不读取名称。将 `E7M_ARENA_RAW` 指向本机素材库的 `arena/raw` 目录即可运行本机用例。程序按 SHA256 核对原图，未设置目录时默认跳过本机用例，点名执行会报错。原图和相关输出仅留在本机。
 
-- `arena-pvp-flash` 使用录屏 60 的点击特效和选中帧。三条 `arena-pvp-mismatch-*` 验证同排换人后仍可挑战。`arena-pvp-wrong-row` 验证错排立即停止，`arena-pvp-out-of-order` 验证前两排未败时不挑战第三排，随后由测试请求停止。
+- `arena-pvp-flash` 使用录屏 60 的点击特效和选中帧。三条 `arena-pvp-mismatch-*` 验证同排换人后仍可挑战。`arena-pvp-wrong-row` 验证选中其他可挑战行时继续挑战，`arena-pvp-out-of-order` 验证前两排未败时也能挑战已选中的第三排。
 - `arena-pvp-rank-win` 使用录屏 61 的选人、装备提示、灵魂等级提升、胜利和下一场开战画面，再用已有缺旗和回厅画面完成退出。`episode-soul-rank` 用同一灵魂等级提升画面验证自动推图的公共关闭流程。
 - 公共模板 `RankDiamond.png` 取自 `AccountRankUp.png` 的上方装饰区域 `[573, 131, 130, 60]`。录屏 61 的 197.16 秒和 198.5 秒分别用于动画反例 `SoulRankMotion.png` 和稳定画面 `SoulRankUp.png`。两段录屏均为 1280×720，未缩放。
-- `arena-pvp-loss` 和 `arena-pvp-retry` 默认执行。亚服录屏 `第七史诗(101).mp4` 为 1280×720，未缩放。59.2 秒前两排已战败，60 秒第三排唯一选中且挑战可用，61.2 秒进入普通备战，73 秒战败，79 秒同组三排全红，81 秒出现金币刷新确认。三行系统对手的 BOT 代号用于核对名单。
+- 刷新开窗和确认每批各点击一次。`arena-pvp-open-exhausted`、`arena-pvp-free-exhausted`、`arena-pvp-gold-exhausted` 核对 30 秒内原画面持续不变时没有重复输入。`arena-pvp-free-then-gold` 和 `arena-pvp-gold-limit` 核对免费不占金币次数、换组后计次，以及额度耗尽时有无可挑战对手的分流。
+- `arena-pvp-loss` 和 `arena-pvp-retry` 默认执行。亚服录屏 `第七史诗(101).mp4` 为 1280×720，未缩放。59.2 秒前两排已战败，60 秒第三排唯一选中且挑战可用，61.2 秒进入普通备战，73 秒战败，79 秒同组三排全红，81 秒出现金币刷新确认。刷新后用防守头像区域核对换组。
 - `arena-pvp-loss` 组合已有的关闭快速战斗、开启自动战斗、战斗中和回厅画面，核对取消金币刷新及回厅战果。`arena-pvp-retry` 组合已有的免费刷新和断网画面，用 81 秒的金币确认模拟刷新弹窗变化，验证恢复网络后仍见原对手组时按预期停止。
 
 正常购买使用同一批货架的上屏、弹窗、售罄和底屏。断网、登录失效、弹窗滞留和刷新等场景由现有画面组合，只验证这些画面下的程序行为。失败时按终端给出的步骤、实际输入和节点排查。框架输出在 `tests/maatools/flow/`。

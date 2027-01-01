@@ -166,3 +166,13 @@ in the same test directory are user-provided CN recording frames from
 第七史诗(91).mp4 at 89.10 and 94.75 seconds, respectively.
 Stock8Video91.png, Stock15Video91.png, Stock17Video91.png and Stock18Video91.png
 are frames from the same recording at 0, 6.5, 12 and 17 seconds, respectively.
+
+Arky assistant, https://github.com/Kangkangnice/epic7-arky-assistant at 59b4f0c35e58b1d09492da4a22d38f1fe5bceeba.
+Reference: games/epic7/home_return.py and tests/test_home_return_unknown_escape.py.
+Game images remain the property of the respective rights holders, outside the MIT license.
+tests/fixtures/epic7_navigation/{exit_dialog,exit_dialog_updated,lobby_spectator_live_20261122}.png:
+area resize to 1280x720 for Scene/{ArkyExit,ArkyExitUpdated,ArkySpectator}.png (profile masked on exit).
+SceneManager/ExitTitle.png exit_dialog 551 305 178 36
+SceneManager/ExitCancel.png exit_dialog 501 442 63 35
+SceneManager/ExitTitleUpdated.png exit_dialog_updated 551 305 178 36
+SceneManager/ExitCancelUpdated.png exit_dialog_updated 501 442 63 35

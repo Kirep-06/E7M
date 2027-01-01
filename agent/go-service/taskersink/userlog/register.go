@@ -33,6 +33,7 @@ type run struct {
 	loggingIn     bool
 	loginEpoch    uint64
 	standalone    bool
+	openGameOnly  bool
 	episode       bool
 	recoveryUntil time.Time
 	stalledStage  string
@@ -83,7 +84,8 @@ func (s *sink) OnTaskerTask(_ *maa.Tasker, event maa.EventStatus, d maa.TaskerTa
 		}
 		if r := s.tasks[d.TaskID]; r != nil {
 			r.episode = d.Entry == "EpisodePushStart"
-			r.standalone = d.Entry == "OpenGameToHome" || d.Entry == "CloseGame" || d.Entry == "EquipmentEnhanceStart"
+			r.openGameOnly = d.Entry == "OpenGameToHome"
+			r.standalone = r.openGameOnly || d.Entry == "CloseGame" || d.Entry == "EquipmentEnhanceStart"
 		}
 		return
 	}
@@ -164,6 +166,9 @@ func (s *sink) OnNodeAction(ctx *maa.Context, event maa.EventStatus, d maa.NodeA
 		r.observe(ctx, d)
 	}
 	login := starting && (d.Name == "OpenGameLoginRequired" || d.Name == "SceneLoginRequired")
+	if root && !starting {
+		taskfail.ManualActionReported(r.id, d.Name)
+	}
 	if r.business == nil && !login {
 		return
 	}
@@ -264,7 +269,8 @@ func RecoveryWindow(id int64, stage string, now time.Time, wait time.Duration) (
 	active.Lock()
 	defer active.Unlock()
 	r := active.tasks[id]
-	if r == nil || r.standalone || stage == "" {
+	// 独立启动只在受控返回连续两次无效后复用恢复预算，其他独立任务仍不参与。
+	if r == nil || stage == "" || (r.standalone && !(r.openGameOnly && stage == "__ScenePrivateHomeBack")) {
 		return time.Time{}, false, false
 	}
 	if r.recoveryUntil.IsZero() {

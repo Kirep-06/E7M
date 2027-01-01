@@ -647,10 +647,10 @@ diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/MaaRunner.kt b/app/sr
              var anyFailed = false
              var cancelled = false
              var loginRequired = false
-@@ -405,6 +415,7 @@
-             runCatching {
-                 tasker?.let { awaitIdle(checkNotNull(MaaFrameworkLoader.library), it, pending) }
-             }.onFailure { Ln.w("MaaRunner: waiting for tasker to stop aborted: $it") }
+@@ -410,6 +420,7 @@
+                     finishTaskerBatch(lib, handle, submitted) { awaitIdle(lib, handle, pending) }
+                 }
+             }.onFailure { Ln.w("MaaRunner: tasker drain or cache clear failed: $it") }
 +            if (BuildConfig.DEBUG) Recording.finish(outcome.toString())
              synchronized(lifecycleLock) {
                  running = false
