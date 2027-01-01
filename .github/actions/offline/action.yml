@@ -1,53 +1,53 @@
 name: Verify offline PR runtime
 description: Compare the exact PR agents, resolved dependencies and all shard plans on one runner.
 inputs:
-    run:
-        required: true
-        description: Validated PR run ID
-    coverage:
-        required: true
-        description: Current test selection
-    proofs:
-        required: true
-        description: Complete PR shard fingerprints
+  run:
+    required: true
+    description: Validated PR run ID
+  coverage:
+    required: true
+    description: Current test selection
+  proofs:
+    required: true
+    description: Complete PR shard fingerprints
 runs:
-    using: composite
-    steps:
-        - uses: actions/download-artifact@v7
-          with:
-              github-token: ${{ github.token }}
-              run-id: ${{ inputs.run }}
-              name: e7m-cpp-algo-linux-x86_64
-              path: install
-        - uses: actions/download-artifact@v7
-          with:
-              github-token: ${{ github.token }}
-              run-id: ${{ inputs.run }}
-              name: e7m-go-service-linux-x86_64
-              path: install
-        - uses: ./.github/actions/model
-        - uses: pnpm/action-setup@v6
-        - uses: actions/setup-node@v6
-          with:
-              node-version: 22
-              cache: "pnpm"
-        - uses: astral-sh/setup-uv@v10.3.0
-        - shell: bash
-          env:
-              PROOFS: ${{ inputs.proofs }}
-              COVERAGE: ${{ inputs.coverage }}
-              E7M_BALANCE_FLOW: "true"
-              UV_HTTP_TIMEOUT: 30
-              UV_HTTP_RETRIES: 2
-          run: |
-              set -euo pipefail
-              chmod +x install/agent/cpp-algo install/agent/go-service
-              ln -s ../assets/resource install/resource
-              ln -s ../assets/locales install/locales
-              MAAFW_VERSION=$(python3 -c 'import sys; sys.path.insert(0, ".github/scripts"); import maintenance; print(maintenance.framework_version())')
-              export MAAFW_VERSION
-              pnpm install --frozen-lockfile --prefer-offline
-              python3 -B .github/scripts/ci_flow.py --offline nodes
-              uv venv --python 3.14 "$RUNNER_TEMP/flow-venv"
-              uv pip install --python "$RUNNER_TEMP/flow-venv/bin/python" "maafw==${MAAFW_VERSION#v}" "pillow>=11,<13" json5
-              "$RUNNER_TEMP/flow-venv/bin/python" -B .github/scripts/ci_flow.py --offline flow
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v7
+      with:
+        github-token: ${{ github.token }}
+        run-id: ${{ inputs.run }}
+        name: e7m-cpp-algo-linux-x86_64
+        path: install
+    - uses: actions/download-artifact@v7
+      with:
+        github-token: ${{ github.token }}
+        run-id: ${{ inputs.run }}
+        name: e7m-go-service-linux-x86_64
+        path: install
+    - uses: ./.github/actions/model
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 22
+        cache: "pnpm"
+    - uses: astral-sh/setup-uv@v10.3.0
+    - shell: bash
+      env:
+        PROOFS: ${{ inputs.proofs }}
+        COVERAGE: ${{ inputs.coverage }}
+        E7M_BALANCE_FLOW: "true"
+        UV_HTTP_TIMEOUT: 30
+        UV_HTTP_RETRIES: 2
+      run: |
+        set -euo pipefail
+        chmod +x install/agent/cpp-algo install/agent/go-service
+        ln -s ../assets/resource install/resource
+        ln -s ../assets/locales install/locales
+        MAAFW_VERSION=$(python3 -c 'import sys; sys.path.insert(0, ".github/scripts"); import maintenance; print(maintenance.framework_version())')
+        export MAAFW_VERSION
+        pnpm install --frozen-lockfile --prefer-offline
+        python3 -B .github/scripts/ci_flow.py --offline nodes
+        uv venv --python 3.14 "$RUNNER_TEMP/flow-venv"
+        uv pip install --python "$RUNNER_TEMP/flow-venv/bin/python" "maafw==${MAAFW_VERSION#v}" "pillow>=11,<13" json5
+        "$RUNNER_TEMP/flow-venv/bin/python" -B .github/scripts/ci_flow.py --offline flow
