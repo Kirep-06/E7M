@@ -76,8 +76,7 @@ MaaBool MAA_CALL Recognize(
         const int red = cv::countNonZero(low) + cv::countNonZero(high);
         const std::string_view name(custom_recognition_name);
         // 5% 和 50% 之间为未知，两种节点均不命中。
-        if (!((name == "ArenaOpponentRed" && red * 2 >= visible)
-              || (name == "ArenaOpponentAvailable" && red * 20 <= visible))) {
+        if (!((name == "ArenaOpponentRed" && red * 2 >= visible) || (name == "ArenaOpponentAvailable" && red * 20 <= visible))) {
             return false;
         }
         *out_box = *roi;

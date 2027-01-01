@@ -110,8 +110,8 @@ std::optional<cv::Point> Literal(MaaContext* context, const MaaImageBuffer* imag
     MaaRect box {};
     MaaBool hit = false;
     ScopedStringBuffer detail;
-    if (id == MaaInvalidId || !MaaTaskerGetRecognitionDetail(
-            MaaContextGetTasker(context), id, nullptr, nullptr, &hit, &box, detail.Get(), nullptr, nullptr)
+    if (id == MaaInvalidId
+        || !MaaTaskerGetRecognitionDetail(MaaContextGetTasker(context), id, nullptr, nullptr, &hit, &box, detail.Get(), nullptr, nullptr)
         || !hit) {
         return std::nullopt;
     }
@@ -192,8 +192,16 @@ MaaBool MAA_CALL RecognizeRefresh(
         if (frame.size() != cv::Size(1280, 720) || frame.type() != CV_8UC3) {
             return false;
         }
-        static const Anchor title { { 467, 165, 366, 107 }, "__ArenaRefreshTitleText", Load("RefreshTitle.png"), { 0, 0, 140 }, { 179, 110, 255 } };
-        static const Anchor confirm { { 700, 432, 267, 120 }, "__ArenaRefreshOKText", Load("RefreshOK.png"), { 0, 0, 140 }, { 179, 110, 255 } };
+        static const Anchor title { { 467, 165, 366, 107 },
+                                    "__ArenaRefreshTitleText",
+                                    Load("RefreshTitle.png"),
+                                    { 0, 0, 140 },
+                                    { 179, 110, 255 } };
+        static const Anchor confirm { { 700, 432, 267, 120 },
+                                      "__ArenaRefreshOKText",
+                                      Load("RefreshOK.png"),
+                                      { 0, 0, 140 },
+                                      { 179, 110, 255 } };
         static const Anchor offer { { 567, 432, 233, 120 }, "__ArenaRefreshFreeText", Load("Free.png"), { 15, 80, 100 }, { 45, 255, 255 } };
         if (title.image.empty() || confirm.image.empty() || offer.image.empty()) {
             LogError << "Missing arena refresh template";
@@ -218,7 +226,9 @@ MaaBool MAA_CALL RecognizeRefresh(
             return true;
         }
         const auto heading = Direct(frame, title);
-        const auto text = [&](const Anchor& anchor) { return Compensate(context, image, frame, anchor); };
+        const auto text = [&](const Anchor& anchor) {
+            return Compensate(context, image, frame, anchor);
+        };
         if (!heading && !text(title)) {
             return false;
         }
