@@ -21,7 +21,7 @@ E7M 使用 `dev` 集成开发，`main` 承接正式发布。参考 [MaaEnd 发�
 本地按需开启见[场景测试](startup-scene-manager.md#本地导航测试)。提交前关闭测试入口。[发布工作流](../../../.github/workflows/release.yml)仍会拦截正式版误导入的 `SceneHomeTest.json`、`SceneNavigationTest.json` 和直接注册的 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。
 
 1. 更新版本并检查变更范围。正式版用合并提交将 `dev` 合入 `main`，保留每个功能的标题。核对上个正式 Tag 至候选提交的差异、未回合修复和已知问题。
-2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。[Android 工作流](../../../Android/README.md#linux-ci)在推送和 PR 检查中生成带调试签名的独立 Debug 包。Release 构建产出未签名 APK，安装前需签名。正式覆盖升级须使用原正式证书。首次发布前特别核实实际可用的任务和说明。
+2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。[Android 工作流](../../../Android/README.md#linux-ci)在推送和 PR 检查中生成带调试签名的独立 Debug 包。Release 构建产出未签名 APK，安装前需签名。发布说明须标明 Android 首次切换签名需要重新安装。首次发布前特别核实实际可用的任务和说明。
 3. 从远端核对目标分支和提交号，确保版本递增、同名 Tag 和 Release 不存在。获得发布授权后，按下例替换版本和已验收的提交号，只推送该 Tag。
 
 ```bash
@@ -31,7 +31,7 @@ git tag -a v2.0.0 "已验收的提交号" -m "E7M v2.0.0"
 git push origin refs/tags/v2.0.0
 ```
 
-1. [发布工作流](../../../.github/workflows/release.yml)检查版本与分支归属，调用资源检查、Windows 构建与节点测试、Android 构建。正式版还须在该 Tag 上独立跑完全部 Linux 节点与流程分片、Go 和 Python 检查，不复用 PR 回执。任一必需检查未通过时不进入签名和发布。发布任务使用仓库原有的 Android 签名，验签并比对旧正式证书指纹。通过后自动创建 GitHub Release，附 Windows x64 压缩包和 Android arm64-v8a 已签名 APK 以及两份宿主源码。带阶段后缀的版本标为预发布。推送 Tag 即触发发布，流程没有单独的人工确认步骤。
+1. [发布工作流](../../../.github/workflows/release.yml)检查版本与分支归属，调用资源检查、Windows 构建与节点测试、Android 构建。正式版还须在该 Tag 上独立跑完全部 Linux 节点与流程分片、Go 和 Python 检查，不复用 PR 回执。任一必需检查未通过时不进入签名和发布。发布任务使用公开仓库的 V2 正式签名，检查 APK 对齐并比对 V2 证书指纹。通过后自动创建 GitHub Release，附 Windows x64 压缩包和 Android arm64-v8a 已签名 APK 以及两份宿主源码。带阶段后缀的版本标为预发布。推送 Tag 即触发发布，流程没有单独的人工确认步骤。
 2. 检查 Release 指向的提交、预发布标记、附件和更新日志。私有期间仅仓库有权访问的用户可下载。发布流程不改变仓库可见性。
 
 [git-cliff 配置](../../../.github/cliff.toml)按提交类型分组。首次发版读取当前提交的完整历史，后续从可达的最高正式版本 Tag 之后开始，忽略中间预发布 Tag，避免正式版遗漏候选阶段的改动。合并标题以 `Merge` 开头的提交和标有跳过日志的同步记录会被过滤。
@@ -42,7 +42,7 @@ git push origin refs/tags/v2.0.0
 
 - Alpha 默认只发 GitHub。仅 `v2.0.0-alpha.1` 允许从 `dev` 手动补发到 Mirror 酱 `beta`，使用已发布的双端附件，两个平台都返回该版本和 `beta` 渠道后再同步日志。禁止为补发重建已发布的 Tag 或重复创建 Release。Beta、RC 上传到 beta，正式版和补丁版上传到 stable。
 - [版本预检](../../../.github/scripts/mirrorchyan.py)核对渠道内可见的既有 Tag。较高的开发预发布不阻塞正式版补丁。公开分发前再查 Windows 和 Android 的 Mirror 酱最新版本。目标版本必须更高，查询异常时停止。用户已安装较高测试版时，请等待更高版本，勿强行降级。
-- 仓库 Secret 为 `MirrorChyanUploadToken`、`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。Android 工作流的 Release 构建只出未签名 APK。发布时缺少签名或证书不符会阻止创建 Release。
+- 仓库 Secret 为 `MirrorChyanUploadToken`、`E7M_RELEASE_KEYSTORE_BASE64`、`E7M_RELEASE_KEYSTORE_PASSWORD`、`E7M_RELEASE_KEY_ALIAS` 和 `E7M_RELEASE_KEY_PASSWORD`。Android 工作流的 Release 构建只出未签名 APK。发布时缺少签名或证书不符会阻止创建 Release。
 - [统一分发工作流](../../../.github/workflows/mirrorchyan_release.yml)按完整 Tag 校验 Release、预发布标记、双端安装包和两份宿主源码。自动模式仅补缺失平台。两端各自检查后独立上传，一个失败仍允许另一端完成。两端的公开版本都等于目标版本后才同步更新日志。
 - 使用官方 [上传 Action](https://github.com/MirrorChyan/uploading-action/tree/65d6a715a242c8c37216347e238b99a4928717f4) 和 [日志 Action](https://github.com/MirrorChyan/release-note-action/tree/5bf59f3b46948f2cfd10d55996110834c33cdee0)。预置同提交的官方脚本，启用 TLS 证书校验。安装包每端每次至多提交一次，仍保留官方服务端处理状态轮询。
 - 验收时检查实际 E7M 更新请求的 `user_agent` 及购买链接的 `source`。Windows 两项应为 `e7m_win`，平台为 `windows/amd64`。Android 两项应为 `e7m_android`，平台为 `android/arm64`。分别用 Mirror 酱和 GitHub 源验证检查、下载、安装及升级后再次检查。
@@ -70,13 +70,15 @@ gh workflow run mirrorchyan_release.yml --ref dev -f tag=v2.0.0 -f mode=notes
 
 ### 升级验收与证书
 
-升级前备份数据并暂停旧任务。分别从 `v1.3.4`、`v1.3.5-beta.1` 升级到 V2，再覆盖安装下一个 V2 版本。检查旧配置原件仍在、新资源实际生效、旧任务没有自动执行、重新建立的任务可以正常运行。不能只检查包内文件或关于页版本。
+升级前备份数据并暂停旧任务。Windows 分别从 `v1.3.4`、`v1.3.5-beta.1` 升级到 V2，再覆盖安装下一个 V2 版本。检查旧配置原件仍在、新资源实际生效、旧任务没有自动执行、重新建立的任务可以正常运行。不能只检查包内文件或关于页版本。
 
 - Windows 通过 E7M 整包升级，禁用独立 MFA 软件检查、软件更新和 MaaFramework 更新。V2 使用 `E7M-v2/config` 与 `E7M-v2/appsettings.json`，仅选择性继承语言、主题、来源、加密 CDK 和遥测偏好。旧系统计划任务（例如 `E7M_MFA_Hourly`）由用户先在 Windows 任务计划程序停用，宿主无法区分无参数的外部启动。
-- Android 暂用旧应用标识 `com.aliothmoon.maafw.e7m`、名称 `E7M` 和旧正式证书覆盖升级。保留应用设置，为 V2 单独存放运行配置、定时策略和 PI 文件。不要直接导入旧定时备份。先验证系统重启、旧闹钟触发和首次启动均不会执行旧任务。曾安装的 `e7mv2` 测试包属于不同应用。
+- Android 沿用 `com.aliothmoon.maafw.e7m`。旧签名版本（含 `v2.0.0-alpha.1`）无法直接覆盖安装新签名版本。先停用定时任务，把需保留的数据备份到应用外并核实可读，再卸载旧版、安装新版、重新授权并配置任务。卸载会清除应用私有数据。不要直接导入旧定时备份。检查重启及首次启动不会执行旧任务，再用同一新证书的后续版本验证覆盖安装和设置保留。
 - [Android 适配脚本](../../../tools/prepare_android_host.py)支持主版本 2 至 20，次版本和补丁号 0 至 99，预发布序号 1 至 999。版本码按主、次、补丁、Alpha、Beta、RC、正式版的顺序递增。两份旧包均为 `1119`，`v2.0.0` 为 `200009999`。PI 解包标记还包含 `assets/pi.zip` 的 CRC。
 
-发布证书 SHA-256 为 `079644794e67c4ba3dfa088c26aa900a335361c17226c8adddf6c76f79a5aeee`。使用 Android Build Tools 36.0.0 的 `apksigner verify --print-certs` 独立核对下列 APK 的签名者证书，再用 `aapt2 dump badging` 检查应用标识与版本码。工作流只比对已确认的证书指纹，无需下载历史 APK。
+V2 新正式证书 SHA-256 为 `c023c3127db727d7e946ccd2f94fcfce69598125bea2ca1cf9fa1050e1feeecb`。密钥库、密码及独立加密备份由维护者在仓库外保管，恢复口令分开保存。变更前先恢复备份并试签，在隔离分支用相同签名步骤演练，禁止上传演练包、打 Tag 或发布。校验失败时暂停发布，不得回退到 Debug 或其他证书。
+
+下表历史版本证书 SHA-256 为 `079644794e67c4ba3dfa088c26aa900a335361c17226c8adddf6c76f79a5aeee`。使用 Android Build Tools 36.0.0 的 `apksigner verify --print-certs` 独立核对下列 APK 的签名者证书，再用 `aapt2 dump badging` 检查应用标识与版本码。工作流只比对已确认的证书指纹，无需下载历史 APK。
 
 | 旧版 APK | 文件 SHA-256 |
 | --- | --- |
