@@ -7,9 +7,8 @@ on:
 permissions:
   contents: read
 
-# dev 的每次推送独立验证，其他分支沿用原取消策略。
 concurrency:
-  group: go-check-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
+  group: go-check-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

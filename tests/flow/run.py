@@ -18,6 +18,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import daily
+import forge
 import numpy as np
 import performance
 import shop_date
@@ -475,7 +476,7 @@ def run(suite, case, steps, images, directory):
         job = tasker.post_task(entry, override)
         # The shortest enabled forge timer takes a full minute after reaching the forge.
         deadline = time.monotonic() + {
-            "forge-timed-sale": 85, "forge-finish-skills-retry": 85, "forge-skills-level-finish-video91": 85,
+            **dict.fromkeys(forge.TIMED, 85),
             "shop-refresh-31": 1200, "episode-repair-exhausted": 90, "episode-story-restart-limit": 90,
             # Keep the initial wait and the full 90 s recovery window inside the replay deadline.
             "mailbox-navigation-timeout": 150, "episode-start-exhausted": 150,
@@ -512,7 +513,7 @@ def run(suite, case, steps, images, directory):
         captures = sum(device.captures)
         elapsed = round((ended - started) * 1000)
         print(f"METRIC {suite} {case['name']} captures={captures} elapsed_ms={elapsed}", flush=True)
-        if case["name"] in ("forge-timed-sale", "forge-finish-skills-retry", "forge-skills-level-finish-video91"):
+        if case["name"] in forge.TIMED:
             require(elapsed >= 60000, "forge finished before the configured minute")
         if "expectedCaptures" in case:
             # Include the previous action's read-only receipt on the next screen.
@@ -749,15 +750,8 @@ def worker(suite, config, case):
     for i, step in enumerate(steps):
         if "click" in step:
             last_click = step
-        if "holdSeconds" in step and name in ("forge-timed-sale", "forge-finish-skills-retry", "forge-skills-level-finish-video91"):
-            origin = "fever"
-            if name == "forge-skills-level-finish-video91":
-                origin = "claim8" if case["steps"][i] in ("stock8Video91", "stock15Video91") else "claim17"
-                if case["steps"][i] == "stock17Video91":
-                    offset = 0
-            require(last_click == config["steps"][origin] and offset < step["holdSeconds"] < 60,
-                    "invalid forge production time")
-            offset = step["holdSeconds"]
+        if "holdSeconds" in step and name in forge.TIMED:
+            offset = forge.production_offset(case, case["steps"][i], config, last_click, offset, step["holdSeconds"])
         elif "holdSeconds" in step and suite == "SecretShop" and case["steps"][i] in ("slowDateBlack", "slowDateNetwork"):
             expected = 12 if case["steps"][i] == "slowDateBlack" else 21
             require(last_click == config["steps"]["dateChange"] and offset < step["holdSeconds"] == expected,
@@ -876,15 +870,25 @@ def main():
         worker(*cases[sys.argv[2]])
         return
     requested = sys.argv[1:]
-    plan_only = requested == ["--ci-plan"]
-    if plan_only:
-        requested = []
+    plan_only = requested[:1] == ["--ci-plan"]
     shard = None
-    if requested[:1] == ["--ci-shard"]:
-        require(len(requested) == 3 and requested[2] in ("4", "12")
-                and requested[1] in map(str, range(int(requested[2]))),
-                "usage: --ci-shard INDEX TOTAL (0 <= INDEX < TOTAL, TOTAL 4 or 12)")
-        shard, total = map(int, requested[1:])
+    total = 12
+    suites = set()
+    if plan_only or requested[:1] == ["--ci-shard"]:
+        if requested[-1].startswith("modules:"):
+            sys.path.insert(0, str(ROOT / ".github/scripts"))
+            import ci_plan
+
+            selection = requested.pop()
+            suites = ci_plan.modules(selection)
+            total = ci_plan.flow_count(selection)
+        if plan_only:
+            require(len(requested) == 1, "usage: --ci-plan [modules:SUITES]")
+        else:
+            require(len(requested) == 3, "usage: --ci-shard INDEX TOTAL [modules:SUITES]")
+            shard, count = map(int, requested[1:])
+            require(0 <= shard < count and (count == total if suites else count in (4, 12)), "invalid CI shard")
+            total = count
         requested = []
     selected = requested or names.copy()
     require(set(selected) <= set(names), f"unknown case, available: {names}")
@@ -895,8 +899,13 @@ def main():
             print(f"SKIP (no {key})", *local, flush=True)
             selected = [name for name in selected if name not in local]
     queue = [*checks, *selected]
-    if plan_only or (shard is not None and total == 12 and os.getenv("E7M_BALANCE_FLOW") == "true"):
-        plan = balanced_shards(queue, 12)
+    if suites:
+        # Keep generated home, date and channel cases, plus dependent recovery paths.
+        related = set(ci_plan.affected_cases(suites))
+        queue = [name for name in queue if cases[name][0] in suites or name in related]
+        require(related <= set(queue) and suites <= {cases[name][0] for name in queue}, "missing selected tests")
+    if plan_only or suites or (shard is not None and total == 12 and os.getenv("E7M_BALANCE_FLOW") == "true"):
+        plan = balanced_shards(queue, total)
         encoded = json.dumps(plan, separators=(",", ":"))
         if plan_only:
             print(encoded)

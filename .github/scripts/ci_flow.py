@@ -5,9 +5,12 @@ import importlib.metadata
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+import ci_plan
 
 
 def digest(path):
@@ -42,12 +45,33 @@ def node_dependencies():
             raise ValueError("empty node dependency tree")
         trees.append(files)
     os.environ["E7M_CI_MAA_NODE"] = version
+    plan = subprocess.check_output(
+        [
+            "node",
+            "--experimental-strip-types",
+            "--input-type=module",
+            "-e",
+            "import {fetchCases,nodePlanDigest} from './tests/scripts/loader.mts';"
+            "console.log(nodePlanDigest(await fetchCases()))",
+        ],
+        text=True,
+        timeout=60,
+    ).splitlines()[-1]
+    if not re.fullmatch("[0-9a-f]{64}", plan):
+        raise ValueError("missing node plan")
+    os.environ["E7M_NODE_PLAN"] = plan
     return [
+        plan,
         version,
         digest(Path(subprocess.check_output(["which", "node"], text=True).strip())),
         subprocess.check_output(["pnpm", "--version"], text=True),
         trees,
     ]
+
+
+def selection_args():
+    selection = os.environ.get("COVERAGE", "all")
+    return [selection] if ci_plan.modules(selection) else []
 
 
 def runtime(suite):
@@ -68,10 +92,10 @@ def runtime(suite):
         raise ValueError("inconsistent node shard")
     if suite == "flow" and os.getenv("E7M_BALANCE_FLOW") == "true":
         manifest = subprocess.check_output(
-            [sys.executable, "-B", "tests/flow/run.py", "--ci-plan"], timeout=60
+            [sys.executable, "-B", "tests/flow/run.py", "--ci-plan", *selection_args()], timeout=60
         ).splitlines()[-1]
         plan = json.loads(manifest)
-        if len(plan) != 12 or not all(plan):
+        if len(plan) != ci_plan.flow_count(os.environ.get("COVERAGE", "all")) or not all(plan):
             raise ValueError("incomplete Flow plan")
         os.environ["E7M_FLOW_PLAN"] = hashlib.sha256(manifest).hexdigest()
         print("Flow manifest", os.environ["E7M_FLOW_PLAN"], flush=True)
@@ -120,12 +144,14 @@ def flow_dependencies():
 def main():
     os.environ.pop("E7M_CI_MAA_NODE", None)
     os.environ.pop("E7M_FLOW_PLAN", None)
+    os.environ.pop("E7M_NODE_PLAN", None)
     if sys.argv[1:] == ["--verify-flow"]:
         if os.getenv("E7M_BALANCE_FLOW") != "true":
             raise ValueError("unexpected comparison environment")
         # One complete local runtime per job. Only whole shard fingerprints leave the runner.
         parts = runtime("flow")
-        keys = [fingerprint(parts, ["flow", str(index), "12"]) for index in range(12)]
+        total = ci_plan.flow_count(os.environ["COVERAGE"])
+        keys = [fingerprint(parts, ["flow", str(index), str(total)]) for index in range(total)]
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print(f"runner{int(os.environ['SLOT'])}={json.dumps(keys)}", file=output)
         return
@@ -141,7 +167,9 @@ def main():
     if suite == "nodes":
         subprocess.run(["pnpm", "test"], check=True)
     elif suite == "flow":
-        subprocess.run([sys.executable, "-B", "tests/flow/run.py", "--ci-shard", index, total], check=True)
+        subprocess.run(
+            [sys.executable, "-B", "tests/flow/run.py", "--ci-shard", index, total, *selection_args()], check=True
+        )
     else:
         raise ValueError(suite)
     if key and os.environ["GITHUB_EVENT_NAME"] == "pull_request":

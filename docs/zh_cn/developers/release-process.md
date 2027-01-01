@@ -21,7 +21,7 @@ E7M 使用 `dev` 集成开发，`main` 承接正式发布。参考 [MaaEnd 发�
 本地按需开启见[场景测试](startup-scene-manager.md#本地导航测试)。提交前关闭测试入口。[发布工作流](../../../.github/workflows/release.yml)仍会拦截正式版误导入的 `SceneHomeTest.json`、`SceneNavigationTest.json` 和直接注册的 `SceneHomeTest`、`SceneMailboxTest`、`SceneSecretShopTest`。
 
 1. 更新版本并检查变更范围。正式版用合并提交将 `dev` 合入 `main`，保留每个功能的标题。核对上个正式 Tag 至候选提交的差异、未回合修复和已知问题。
-2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。[Android 工作流](../../../Android/README.md#linux-ci)在推送和 PR 检查中生成带调试签名的独立 Debug 包。Release 构建产出未签名 APK，安装前需签名。发布说明须标明 Android 首次切换签名需要重新安装。首次发布前特别核实实际可用的任务和说明。
+2. 确认相关 CI、资源检查、[节点测试](node-testing.md)通过，分别记录 Windows 与 Android 的实机验收情况。[Android 工作流](../../../Android/README.md#linux-ci)在[按影响选中 Android 完整构建](git-workflow.md#增量与回归)的普通推送和 PR 检查中生成带调试签名的独立 Debug 包。Release 构建产出未签名 APK，安装前需签名。发布说明须标明 Android 首次切换签名需要重新安装。首次发布前特别核实实际可用的任务和说明。
 3. 从远端核对目标分支和提交号，确保版本递增、同名 Tag 和 Release 不存在。获得发布授权后，按下例替换版本和已验收的提交号，只推送该 Tag。
 
 ```bash

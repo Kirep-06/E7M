@@ -15,9 +15,9 @@ on:
 permissions:
   contents: read
 
-# dev 的每次推送独立验证，其他分支沿用原取消策略。
+# 仅取消同一 PR 的过时测试。
 concurrency:
-  group: test-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -184,25 +184,10 @@ jobs:
         env:
           COVERAGE: ${{ inputs.coverage || 'all' }}
         id: plan
-        shell: python
-        run: |
-          import json
-          import os
-
-          coverage = os.environ["COVERAGE"]
-          if coverage not in ("all", "flow", "nodes"):
-              raise SystemExit("Invalid test selection")
-          shards = [
-              {"suite": suite, "index": index, "total": total}
-              for suite, total in (("flow", 12), ("nodes", 3))
-              if coverage in ("all", suite)
-              for index in range(total)
-          ]
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              print("shards=" + json.dumps(shards), file=output)
+        run: python3 .github/scripts/ci_plan.py
 
   verify-flow:
-    if: (github.ref == 'refs/heads/dev' && github.event_name == 'push' || github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')) && inputs.coverage == 'all' && fromJSON(inputs.proofs || '{}')['flow-0'] != ''
+    if: ((github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.event_name == 'push' || github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/')) && (inputs.coverage == 'all' || startsWith(inputs.coverage, 'modules:')) && fromJSON(inputs.proofs || '{}')['flow-0'] != ''
     needs: [build-cpp-agent, build-go-agent]
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -269,6 +254,7 @@ jobs:
       - id: verify
         env:
           SLOT: ${{ matrix.slot }}
+          COVERAGE: ${{ inputs.coverage }}
           E7M_BALANCE_FLOW: "true"
           MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
         run: '"$RUNNER_TEMP/flow-venv/bin/python" -B .github/scripts/ci_flow.py --verify-flow'
@@ -294,13 +280,14 @@ jobs:
           expected = json.loads(os.environ["EXPECTED"])
           actual = json.loads(os.environ["ACTUAL"])
           reports = [json.loads(actual[f"runner{i}"]) for i in range(4)]
+          total = sum(shard["suite"] == "flow" for shard in shards)
           for report in reports:
-              if not isinstance(report, list) or len(report) != 12 or not all(re.fullmatch("[0-9a-f]{64}", x) for x in report):
+              if not isinstance(report, list) or len(report) != total or not all(re.fullmatch("[0-9a-f]{64}", x) for x in report):
                   raise ValueError("Invalid runner report")
           pending = []
           for shard in shards:
               index = shard["index"]
-              if shard["suite"] == "flow" and shard["total"] == 12:
+              if shard["suite"] == "flow" and shard["total"] == total:
                   hits = [i for i, keys in enumerate(reports) if keys[index] == expected[f"flow-{index}"]]
                   print(f"Flow {index} matching runners: {hits}")
                   if hits:
@@ -369,7 +356,11 @@ jobs:
       - name: Install dependencies
         timeout-minutes: 5
         if: matrix.suite == 'nodes'
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Check node shard coverage
+        if: matrix.suite == 'nodes' && matrix.index == 0
+        run: node --experimental-strip-types --test tests/scripts/loader.test.mts
 
       - name: Setup uv for flow tests
         if: matrix.suite == 'flow'
@@ -392,7 +383,8 @@ jobs:
         env:
           MAAFW_VERSION: ${{ needs.build-cpp-agent.outputs.maafw_version }}
           EXPECTED_PROOF: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(inputs.proofs || '{}')[format('{0}-{1}', matrix.suite, matrix.index)] || '' }}
-          E7M_BALANCE_FLOW: ${{ github.base_ref == 'dev' || github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/heads/ci/') }}
+          COVERAGE: ${{ inputs.coverage || 'all' }}
+          E7M_BALANCE_FLOW: "true"
         run: |
           python=python3
           if [[ '${{ matrix.suite }}' == flow ]]; then
@@ -403,7 +395,7 @@ jobs:
           "$python" -B .github/scripts/ci_flow.py ${{ matrix.suite }} ${{ matrix.index }} ${{ matrix.total }}
 
       - name: Record successful shard
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev' && steps.shard.outputs.fingerprint != ''
+        if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.base_ref == 'main') && steps.shard.outputs.fingerprint != ''
         uses: actions/upload-artifact@v6
         timeout-minutes: 2
         continue-on-error: true

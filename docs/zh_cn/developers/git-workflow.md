@@ -88,32 +88,39 @@ Squash 时建议以 PR 标题和描述为基础，人工复核最终提交的标
 | --- | --- | --- |
 | 普通文档、说明、AI 指令 | 标题、格式、范围识别与汇总 | 不打包 |
 | 根目录的 Markdownlint、Prettier 配置，或仅调整 GitHub 语言统计的 `.gitattributes` | 标题、格式、范围识别与汇总 | 不打包 |
-| Pipeline、模板、任务、语言资源 | 资源检查、Linux 节点与流程测试、双端构建 | 按实际变更运行集成检查 |
-| 节点测试用例和截图 | Linux 节点测试 | 不单独触发打包 |
-| 公共 Go 或 C++ Agent | 节点测试、双端构建，Go 变更另跑 `go vet` 和单元测试 | 保留对应检查 |
+| 已登记的独立 Pipeline 或模板 | 资源归档与校验、Linux 节点和相关流程测试 | 按实际变更运行集成检查 |
+| 单独修改 Go 单元测试 | Go 检查和对应质量报告 | 不打包 |
+| 已登记的业务 Go 或 C++ 源文件 | 资源校验、Linux 测试、Windows x64 和 Android ARM64 Agent 编译与验证，Go 变更另跑 Go 检查 | 按实际变更运行集成检查 |
+| 单独修改节点测试定义 | Linux 节点测试 | 不单独触发打包 |
+| 任务、语言资源、公共 Go 或 C++ Agent | 节点及流程测试、双端构建，Go 变更另跑 `go vet` 和单元测试 | 保留对应检查 |
 | 宿主补丁、平台专用构建脚本 | 构建对应平台，Python 文件另跑 Ruff 和配置测试 | 保留对应检查 |
 | `assets/interface.json`、模型指针 | 资源检查、节点测试、双端构建 | 保留对应检查 |
 | 同仓 `dev` 到 `main` 的发版 PR | 全部六项检查，Android 构建未签名的多架构 Release 包 | 按实际变更运行集成检查 |
 
 根目录 `.gitattributes` 的新增行和删除行都要符合语言统计规则、注释或空行的条件。涉及换行符、二进制、过滤器或无法识别的规则时，仍执行全部六项检查。
 
-普通 PR 的 Android 构建生成 arm64-v8a Debug 包。Release 专用验证只在 Release 构建执行。提交 Tag 的[发布流程](release-process.md)独立运行。资源 PR 提前并行构建 Windows 和 Android。PR 的 APK 使用临时签名，分发签名只在受信任分支执行。
+### 增量与回归
 
-推送到 `dev` 时按推送前后的实际差异选择检查。普通文档只做范围识别与汇总，平台改动只检查受影响的平台。工作流、CI 分流脚本、公共 Agent 组件、公共场景和测试框架等高影响改动按 [分流脚本](../../../.github/scripts/ci_scope.py) 的 `requires_regression` 规则覆盖全部六项。连续推送的六项检查互不取消。
+向 `dev` 的 PR 和推送使用[模块规划](../../../.github/scripts/ci_plan.py)。Go 业务包、Pipeline、独占模板及流程用例按模块取并集，保留动态生成用例、跨模块恢复反例和全部节点检查。根据[历史耗时](../../../tests/flow/ci_seconds.tsv)估计分片数，按本次实际注册用例分配，最多十二片。共享加载器、公共入口、未知归属或生产文件增删、移动使用完整测试。修改铁匠计时断言请维护 [forge.py](../../../tests/flow/forge.py)，共享逻辑仍在 [run.py](../../../tests/flow/run.py)。
 
-`dev` 推送首次运行时，可复用同仓单次 Squash 对应的 [PR 回执](../../../.github/scripts/ci_evidence.py)，包括高影响改动。要求 PR 首次运行成功且距启动不超过六小时，测试合并提交的两个父提交分别匹配原基线和 PR 头，文件树与 `dev` 合并结果一致。缺少可信证据时执行原检查。
+只改已识别的模块 Pipeline 或专用模板时，检查测试入口、资源归档、Android 目录约束、配置及 Schema，无需生成双端安装包。普通模块源码改动在 Windows 编译目标 Agent 并检查资源和运行库，在 Android 交叉编译并检查 ELF 架构、加载器及依赖，不构建 GUI 或 APK。识别被公共回厅等逻辑引用时仍运行全量流程。共享代码、注册入口、未知来源、构建契约或依赖变更保留完整适用构建。各端独立取并集，例如模块源码和 Android 宿主一起改，Android 出包，Windows 验证 Agent。普通 Android 构建生成 arm64-v8a Debug 包，PR 不使用分发密钥。需要指定版本时手动运行 `install` 或 `android`。同仓日常 PR 分别核验由 dev 生成的 Windows 宿主和 MaaAgentClient 缓存，源码、补丁、SDK、编译配置或环境不匹配时重新构建对应部分。MSVC 编译单元使用 ccache，Go 沿用工具链缓存。关闭同仓 PR 时仅清理该 PR 的合并引用缓存。
 
-- 格式检查单独核验。资源、Go 和 Python 检查逐项核实 PR 作业及关键步骤。节点和流程测试仍要求完整分片回执，运行环境指纹不匹配的分片重新执行。
-- Windows 和 Android 分别核实原构建记录、产物编号、摘要及包结构。Android 在受信任的 `dev` 上重签并验证 Debug 证书。候选包缺失或校验未通过时重新构建该平台。签名或上传失败会阻止通过。`ci/*` 手动对照不生成分发签名。
-- 排查复用问题时可重新运行全部作业，重新执行的范围识别不会复用 PR 回执。
+同一 PR 新提交取消过时检查。分支推送、手动测试和发布使用各自的执行编号隔离重型作业。`dev` 推送涉及[高影响路径](../../../.github/scripts/ci_scope.py)时选择全部六项。手动选择 `dev` 的 `ci` 并启用 `full` 可独立全量回归。每天北京时间 03:17 由默认分支的[定时工作流](../../../.github/workflows/nightly.yml)调度，摘要链接到实际运行并跟踪结果。凌晨、同仓 dev 至 main 的发版 PR、[正式版 Tag](release-process.md)独立执行六项，包含十二个流程分片和三个节点分片，不复用 PR 结果。
 
-[凌晨回归](../../../.github/workflows/nightly.yml) 随工作流进入默认分支 `main` 后生效。每天北京时间 03:17（前一天 UTC 19:17）从 `main` 调度 `dev` 上的 `ci.yml`，也可在 `dev` 手动选择 `full` 并留空 `compare_pr`。调度成功只说明已发起，回归结果看对应的 `ci` 运行及 `ci-gate`。凌晨、发版 PR 和[正式版 Tag 发布前](release-process.md)均独立跑资源、节点与流程、Go、Python、Windows、Android 六项，不复用 PR 回执。流程按[历史耗时](../../../tests/flow/ci_seconds.tsv)分为 12 片，节点分为 3 片。
+### 合入后的复用
+
+首次推送检查允许复用同仓 dev 单次 Squash 或 dev 至 main 双亲合并对应的 [PR 证据](../../../.github/scripts/ci_evidence.py)。要求六小时内启动、最新运行成功、作业和关键步骤成功、合并双亲及文件树一致。失败任务重跑成功后只看 GitHub 返回的最新完整作业集合，核对回执所属作业及时间。证据缺失、过期或冲突时重新执行受影响的检查。
+
+- 格式、资源、Go 和 Python 逐项核验。测试清单须完整，按实际依赖、Agent、环境指纹及分片清单匹配，未命中的分片重跑。
+- 编译验证只可复用对应平台的 Agent 成功步骤，不能代替安装包。汇总检查逐端比对实际构建模式与计划。
+- 仅 dev 可以接收 PR 的原始构建。分别校验包、构建记录、产物编号和摘要。Android 在 dev 上重新签名并验证 Debug 证书。候选无效回退构建，签名或上传失败阻止通过。main 的 Debug 构建不能使用发版 PR 的 Release 包。
+- 手动重跑全部作业可避开回执复用。在 `ci/*` 分支手动调度时，填入 `compare_pr` 对照同一分支上已通过的开放 PR，或用 `sample_paths` 提供 JSON 路径数组（如 `["assets/resource/pipeline/ArtenaForge/Flow.json"]`）测量当前代码的指定范围。两项互斥，不能与 `full` 并用。对照运行不使用分发签名，只产生 `ci-comparison`，不能替代合入验收。
 
 合并前按[目标分支的保护规则](#仓库设置)核实 GitHub 必需检查，并查看本次实际触发的 CI。
 
 1. `check-title` 校验标题及子模块声明。只编辑标题会重新检查声明。
 2. `format` 检查仓库格式。
-3. `ci-gate` 在 PR、`dev` 推送和 `dev` 全量调度时运行。它核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。仅 `dev` 首次推送允许用已验证的 PR 检查或成功上传的候选包替代对应作业。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得通过。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
+3. `ci-gate` 在 PR、`dev` 与 `main` 推送和 `dev` 全量调度时运行。它核对资源、节点、Go、Python、Windows、Android 六项的计划和结果。首次推送运行按上述规则核验复用项。范围识别失败，或应执行的检查缺失、取消、跳过、失败，均不得通过。计划外的检查应为跳过。若改动分类有误，先修正分流规则。
 
 CodeQL 按改动语言生成报告。修改分流入口或 CodeQL 工作流、发版 PR 和手动运行 CodeQL 时扫描全部三种语言。CodeQL、clang-tidy 和 golangci-lint 仅提供报告，不参与 `ci-gate` 判定。
 

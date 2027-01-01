@@ -7,6 +7,8 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import ci_plan
+
 CHECKS = {
     "resource": (
         "resource / resource",
@@ -15,10 +17,11 @@ CHECKS = {
             "Reject resource directories omitted by Android packaging",
             "Check Android profile",
             "Validate JSON Schema",
+            "Check packaged resources",
         },
     ),
     "go": ("go / go-service", {"Run go vet", "Run go test"}),
-    "lint": ("lint / ruff", {"Run ruff", "Test Android profile checks"}),
+    "lint": ("lint / ruff", {"Run ruff", "Test Android profile checks", "Test CI contracts"}),
 }
 
 
@@ -36,28 +39,41 @@ def git(*args):
 def original_run(base, probe, workflow):
     repo = os.environ["GITHUB_REPOSITORY"]
     sha = os.environ["GITHUB_SHA"]
+    target = "dev" if probe else os.environ["GITHUB_REF"].removeprefix("refs/heads/")
     if probe:
         prs = [api(f"pulls/{int(probe)}")]
     else:
-        # Only an ordinary one-commit squash. Never bridge a batch push or hotfix merge.
-        if git("show", "-s", "--format=%P", sha) != base:
-            return None
         prs = [p for p in api(f"commits/{sha}/pulls") if p["merged_at"] and p["merge_commit_sha"] == sha]
     if len(prs) != 1:
         return None
     pr = prs[0]
-    if pr["base"]["ref"] != "dev" or pr["base"]["sha"] != base or pr["head"]["repo"]["full_name"] != repo:
+    if (
+        pr["base"]["ref"] != target
+        or pr["base"]["repo"]["full_name"] != repo
+        or pr["base"]["sha"] != base
+        or pr["head"]["repo"]["full_name"] != repo
+    ):
         return None
     head = pr["head"]["sha"]
-    if probe and (pr["state"] != "open" or head != sha):
-        return None
+    if probe:
+        if pr["state"] != "open" or head != sha:
+            return None
+    else:
+        # One squash on dev, or one dev -> main merge. Never bridge a batch push or hotfix.
+        if target == "main" and pr["head"]["ref"] != "dev":
+            return None
+        parents = [base, head] if target == "main" else [base]
+        if git("show", "-s", "--format=%P", sha).split() != parents:
+            return None
     runs = api(f"actions/workflows/{workflow}/runs?event=pull_request&head_sha={head}&per_page=1")["workflow_runs"]
     (run,) = runs
     if (
         run["event"] != "pull_request"
         or run["path"] != f".github/workflows/{workflow}"
         or run["conclusion"] != "success"
-        or run["run_attempt"] != 1
+        or run["status"] != "completed"
+        or run["run_attempt"] < 1
+        or run["repository"]["full_name"] != repo
         or run["head_repository"]["full_name"] != repo
         or run["head_sha"] != head
         or run["head_branch"] != pr["head"]["ref"]
@@ -65,7 +81,24 @@ def original_run(base, probe, workflow):
     ):
         return None
     root = f"actions/runs/{run['id']}"
-    jobs = {j["name"]: j for j in api(f"{root}/jobs?per_page=100")["jobs"]}
+    # GitHub's latest snapshot includes inherited successful jobs with their original
+    # timestamps and the current attempt number. Never union results across attempts.
+    snapshot = api(f"{root}/jobs?filter=latest&per_page=100")
+    jobs = {j["name"]: j for j in snapshot["jobs"]}
+    if len(jobs) != snapshot["total_count"] or len(jobs) != len(snapshot["jobs"]):
+        return None
+    for job in jobs.values():
+        if (job["run_id"], job["run_attempt"], job["head_sha"], job["status"]) != (
+            run["id"],
+            run["run_attempt"],
+            head,
+            "completed",
+        ):
+            return None
+        if job["conclusion"] == "success" and not (
+            run["created_at"] <= job["started_at"] <= job["completed_at"] <= run["updated_at"]
+        ):
+            return None
     if run["pull_requests"] and not any(
         p["number"] == pr["number"] and p["base"]["sha"] == base and p["head"]["sha"] == head
         for p in run["pull_requests"]
@@ -78,6 +111,23 @@ def passed(job, steps):
     return job.get("conclusion") == "success" and steps <= {
         s["name"] for s in job["steps"] if s["conclusion"] == "success"
     }
+
+
+def uploaded(item, run, job, step):
+    # A previous failed attempt can leave an artifact with the expected name.
+    uploads = [s for s in job["steps"] if s["name"] == step and s["conclusion"] == "success"]
+    return (
+        len(uploads) == 1
+        and not item["expired"]
+        and item["workflow_run"]["id"] == run["id"]
+        and item["workflow_run"]["head_sha"] == run["head_sha"]
+        and re.fullmatch(r"sha256:[a-f0-9]{64}", item["digest"])
+        and job["started_at"]
+        <= uploads[0]["started_at"]
+        <= item["created_at"]
+        <= uploads[0]["completed_at"]
+        <= job["completed_at"]
+    )
 
 
 def matching_tree(commit, base, head):
@@ -103,28 +153,32 @@ def receipts(base, probe, coverage):
     pr, run, jobs = original
     head = pr["head"]["sha"]
     root = f"actions/runs/{run['id']}"
-    if jobs["ci-gate"]["conclusion"] != "success":
+    if not passed(jobs["ci-gate"], {"Verify selected checks"}):
         return {}
     proofs = {}
     # Platform-only PRs have no shard artifacts. The gate also records the tested merge SHA.
     commits = recorded_commits(jobs["ci-gate"])
-    artifacts = api(f"{root}/artifacts?per_page=100")["artifacts"]
+    if len(commits) != 1:
+        return {}
+    listing = api(f"{root}/artifacts?per_page=100")
+    artifacts = listing["artifacts"]
+    if len(artifacts) != listing["total_count"]:
+        return {}
     for item in artifacts:
         match = re.fullmatch(r"test-v2-((?:nodes|flow)-\d+)-([a-f0-9]{40})-([a-f0-9]{64})", item["name"])
         if not match or item["expired"]:
             continue
         index, commit, fingerprint = match.groups()
         job = jobs[f"test / maa-tools-test ({index})"]
-        if index in proofs or not passed(job, {"Run test shard", "Record successful shard"}):
+        if (
+            index in proofs
+            or not passed(job, {"Run test shard"})
+            or not uploaded(item, run, job, "Record successful shard")
+        ):
             return {}
         proofs[index] = fingerprint
         commits.add(commit)
-    expected = {
-        f"{suite}-{i}"
-        for suite, count in (("flow", 12), ("nodes", 3))
-        if coverage in ("all", suite)
-        for i in range(count)
-    }
+    expected = ci_plan.expected(coverage)
     if len(commits) != 1:
         return {}
     if set(proofs) != expected:
@@ -134,6 +188,10 @@ def receipts(base, probe, coverage):
     if not tree:
         return {}
     print(f"Comparable PR #{pr['number']} run {run['id']}, tree {tree}")
+    checks = [key for key, (name, steps) in CHECKS.items() if passed(jobs.get(name, {}), steps)]
+    if pr["base"]["ref"] == "main":
+        # Release PR builds are not candidates for main's Debug packages.
+        return {"tests": proofs, "packages": {}, "checks": checks}
     # Promote the original build, never a rebuilt approximation or a PR cache.
     packages = {}
     for platform, job_name, name in (
@@ -155,12 +213,7 @@ def receipts(base, probe, coverage):
         fingerprint = record["name"].removeprefix(prefix)
         if not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
             continue
-        if all(
-            artifact["workflow_run"]["id"] == run["id"]
-            and artifact["workflow_run"]["head_sha"] == head
-            and job["started_at"] <= artifact["created_at"] <= job["completed_at"]
-            for artifact in (item, record)
-        ) and re.fullmatch(r"sha256:[a-f0-9]{64}", item["digest"]):
+        if uploaded(item, run, job, "Upload package") and uploaded(record, run, job, "Record original build"):
             packages[platform] = ":".join(
                 map(
                     str,
@@ -175,12 +228,19 @@ def receipts(base, probe, coverage):
                     ),
                 )
             )
-    checks = [key for key, (name, steps) in CHECKS.items() if passed(jobs.get(name, {}), steps)]
-    return {"tests": proofs, "packages": packages, "checks": checks}
+    agents = [
+        platform
+        for platform, name in (
+            ("windows", "windows / build_and_install"),
+            ("android", "android / agents (arm64-v8a)"),
+        )
+        if passed(jobs.get(name, {}), {"Verified agent build"})
+    ]
+    return {"tests": proofs, "packages": packages, "checks": checks, "agents": agents}
 
 
 def compare(base, probe, coverage):
-    if not probe and os.environ.get("GITHUB_REF") != "refs/heads/dev":
+    if not probe and os.environ.get("GITHUB_REF") not in ("refs/heads/dev", "refs/heads/main"):
         return {}
     try:
         return receipts(base, probe, coverage)
@@ -190,10 +250,10 @@ def compare(base, probe, coverage):
 
 
 def reuse_format():
-    if (os.getenv("GITHUB_EVENT_NAME"), os.getenv("GITHUB_REF"), os.getenv("GITHUB_RUN_ATTEMPT")) != (
-        "push",
-        "refs/heads/dev",
-        "1",
+    if (
+        os.getenv("GITHUB_EVENT_NAME") != "push"
+        or os.getenv("GITHUB_REF") not in ("refs/heads/dev", "refs/heads/main")
+        or os.getenv("GITHUB_RUN_ATTEMPT") != "1"
     ):
         return False
     base = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))["before"]

@@ -14,19 +14,25 @@ on:
           - release
         default: debug
   workflow_call:
+    outputs:
+      mode:
+        value: ${{ jobs.apk.outputs.mode || jobs.agents.outputs.mode }}
     secrets:
       E7M_DEBUG_KEYSTORE_BASE64:
         required: false
       E7M_DEBUG_KEYSTORE_PASSWORD:
         required: false
     inputs:
+      agents_only:
+        type: boolean
+        default: false
       assemble:
         type: string
         default: release
 
 concurrency:
-  group: android-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+  group: android-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   MAAFW_VERSION: v6.1.0-rc.1
@@ -42,6 +48,10 @@ jobs:
       variants: ${{ steps.mode.outputs.variants }}
       abis: ${{ steps.mode.outputs.abis }}
     steps:
+      - name: Reject partial release builds
+        if: inputs.agents_only && (inputs.assemble != 'debug' || github.ref_type == 'tag' || github.base_ref == 'main' || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/ci/')))
+        run: exit 1
+
       - id: mode
         env:
           ASSEMBLE: ${{ inputs.assemble || 'debug' }}
@@ -60,6 +70,8 @@ jobs:
           echo "assemble=$ASSEMBLE" >> "$GITHUB_OUTPUT"
 
   agents:
+    outputs:
+      mode: ${{ steps.verified.outputs.mode }}
     needs: meta
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -127,7 +139,7 @@ jobs:
       - name: Identify native build inputs
         id: native
         continue-on-error: true
-        if: needs.meta.outputs.assemble == 'debug'
+        if: ${{ !inputs.agents_only && needs.meta.outputs.assemble == 'debug' }}
         env:
           ABI: ${{ matrix.abi }}
         run: |
@@ -137,7 +149,8 @@ jobs:
           deps=agent/cpp-algo/MaaUtils/MaaDeps
           if [[ ! -d "$sdk" || ! -d "$deps" || -z ${ImageVersion:-} ]]; then exit 0; fi
           key=$({
-            git ls-files -s -z -- . ':!assets/resource/pipeline/**' ':!assets/resource_adb/pipeline/**' ':!assets/resource/image/**'
+            # Test fixtures and documentation are not native inputs. Keep tools, sources and submodule pins.
+            git ls-files -s -z -- . ':!assets/resource/pipeline/**' ':!assets/resource_adb/pipeline/**' ':!assets/resource/image/**' ':!docs/**' ':!tests/**'
             go version
             cmake --version
             ninja --version
@@ -184,14 +197,32 @@ jobs:
             --version "$(jq -er '.version | ltrimstr("v")' assets/interface.json)"
 
       - name: Validate agent ELF files
+        env:
+          AGENTS_ONLY: ${{ inputs.agents_only }}
         run: |
           set -euo pipefail
           readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           machine=${{ matrix.abi == 'arm64-v8a' && 'AArch64' || 'X86-64' }}
-          for elf in Android/agent-dist/${{ matrix.abi }}/jniLibs/*.so; do
+          libs=Android/agent-dist/${{ matrix.abi }}/jniLibs
+          test -s "$libs/libcpp-algo.so" && test -s "$libs/libgo-service.so" || exit 1
+          for elf in "$libs"/*.so; do
             "$readelf" -h "$elf" | grep -q "Machine:.*$machine"
             "$readelf" -l "$elf" | grep "/system/bin/linker64"
-            "$readelf" -d "$elf" | grep NEEDED
+            needed=$("$readelf" -d "$elf" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}')
+            [[ -n "$needed" ]]
+            echo "$elf requires $needed"
+            if [[ "$AGENTS_ONLY" == true ]]; then
+              # The ARM64 executable targets API 23. Resolve every direct dependency
+              # against the same NDK platform stubs and pinned MaaFramework link SDK.
+              sysroot="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/23"
+              while read -r lib; do
+                [[ "$lib" =~ ^lib[A-Za-z0-9._+-]+\.so$ ]]
+                if [[ ! -s "$sysroot/$lib" ]] && ! find deps-android/arm64-v8a -name "$lib" -size +0c -print -quit | grep -q .; then
+                  echo "::error::Missing Android Agent dependency $lib"
+                  exit 1
+                fi
+              done <<< "$needed"
+            fi
           done
 
       - name: Save validated Debug agents
@@ -205,6 +236,7 @@ jobs:
 
       # 只含本 ABI，产物内布局为 <abi>/jniLibs/lib*.so，可直接合并进 agent-dist
       - uses: actions/upload-artifact@v6
+        if: ${{ !inputs.agents_only }}
         with:
           name: agent-dist-${{ matrix.abi }}
           path: Android/agent-dist
@@ -217,7 +249,15 @@ jobs:
         continue-on-error: true
         run: node .github/scripts/resources.mjs summary "Android Agent ${{ matrix.abi }}"
 
+      - name: Verified agent build
+        id: verified
+        if: inputs.agents_only
+        run: echo "mode=agents" >> "$GITHUB_OUTPUT"
+
   apk:
+    if: ${{ !inputs.agents_only }}
+    outputs:
+      mode: ${{ steps.complete.outputs.mode }}
     needs: [meta, agents]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -269,21 +309,16 @@ jobs:
         timeout-minutes: 5
         run: sdkmanager "ndk;$BUILD_NDK_VERSION" "build-tools;36.0.0" "cmake;3.22.1" "platforms;android-37.0"
 
-      - name: Identify Android host and build logic
-        id: host
-        if: env.ASSEMBLE == 'debug'
-        run: |
-          key=$(git ls-tree HEAD Android tools/prepare_android_host.py assets/interface.json .github/workflows/android.yml | sha256sum | cut -d' ' -f1)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
+      # Gradle fingerprints the app inputs itself. Keep the dependency cache independent of task options.
       - name: Cache Gradle
         uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml') }}${{ steps.host.outputs.key }}
+          key: gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v3-jdk17-${{ env.BUILD_NDK_VERSION }}-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/**/gradle-wrapper.properties', 'Android/MaaFwApp/**/libs.versions.toml', 'Android/MaaFwApp/**/gradle.properties', 'tools/prepare_android_host.py') }}
           restore-keys: |
+            gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v3-jdk17-${{ env.BUILD_NDK_VERSION }}-
             gradle-${{ runner.os }}-${{ env.ASSEMBLE }}-v2-
 
       - uses: actions/download-artifact@v7
@@ -427,3 +462,8 @@ jobs:
         if: always()
         continue-on-error: true
         run: node .github/scripts/resources.mjs summary "Android APK"
+
+      - name: Verified Android package
+        id: complete
+        if: steps.package.outcome == 'success'
+        run: echo "mode=package" >> "$GITHUB_OUTPUT"

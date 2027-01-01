@@ -7,6 +7,10 @@ on:
         description: Compare an open PR on its ci/* branch without signing or publishing
         type: string
         required: false
+      sample_paths:
+        description: Run a JSON list of changed paths on ci/* without signing or publishing
+        type: string
+        required: false
       full:
         description: Run an independent full regression on dev
         type: boolean
@@ -31,8 +35,10 @@ jobs:
       pull-requests: read
     runs-on: ubuntu-latest
     outputs:
+      attempt: ${{ steps.scope.outputs.attempt }}
       full: ${{ steps.scope.outputs.full }}
       jobs: ${{ steps.scope.outputs.jobs }}
+      agents: ${{ steps.scope.outputs.agents }}
       reused: ${{ steps.scope.outputs.reused }}
       windows: ${{ steps.scope.outputs.windows }}
       android: ${{ steps.scope.outputs.android }}
@@ -48,12 +54,17 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           fetch-depth: 0
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            tests/flow
+            assets/resource/pipeline
           persist-credentials: false
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/ci_scope.py
+        run: |
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/ci_scope.py
 
   resource:
     needs: scope
@@ -119,8 +130,11 @@ jobs:
 
   windows:
     needs: [scope, windows-candidate]
-    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.windows-candidate.result != 'failure' && needs.windows-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'windows') }}
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.windows-candidate.result != 'failure' && needs.windows-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'windows') && !contains(fromJSON(needs.scope.outputs.reused), 'windows') }}
     uses: ./.github/workflows/install.yml
+    with:
+      agents_only: ${{ contains(fromJSON(needs.scope.outputs.agents), 'windows') }}
+      reuse_host: ${{ needs.scope.outputs.full != 'true' }}
 
   android-candidate:
     needs: scope
@@ -175,13 +189,14 @@ jobs:
 
   android:
     needs: [scope, android-candidate]
-    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.android-candidate.result != 'failure' && needs.android-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'android') }}
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.android-candidate.result != 'failure' && needs.android-candidate.outputs.ready != 'true' && contains(fromJSON(needs.scope.outputs.jobs), 'android') && !contains(fromJSON(needs.scope.outputs.reused), 'android') }}
     uses: ./.github/workflows/android.yml
     with:
+      agents_only: ${{ contains(fromJSON(needs.scope.outputs.agents), 'android') }}
       assemble: ${{ needs.scope.outputs.assemble }}
     secrets:
-      E7M_DEBUG_KEYSTORE_BASE64: ${{ (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_BASE64 || '' }}
-      E7M_DEBUG_KEYSTORE_PASSWORD: ${{ (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_PASSWORD || '' }}
+      E7M_DEBUG_KEYSTORE_BASE64: ${{ !contains(fromJSON(needs.scope.outputs.agents), 'android') && (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_BASE64 || '' }}
+      E7M_DEBUG_KEYSTORE_PASSWORD: ${{ !contains(fromJSON(needs.scope.outputs.agents), 'android') && (github.event_name == 'push' || (github.ref == 'refs/heads/dev' && inputs.full)) && secrets.E7M_DEBUG_KEYSTORE_PASSWORD || '' }}
 
   codeql:
     needs: scope
@@ -191,7 +206,8 @@ jobs:
       languages: ${{ needs.scope.outputs.languages }}
 
   ci-gate:
-    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    name: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/') && 'ci-comparison' || 'ci-gate' }}
+    if: always()
     needs: [scope, resource, test, go, lint, windows-candidate, android-candidate, windows, android]
     runs-on: ubuntu-latest
     permissions: {}
@@ -199,8 +215,8 @@ jobs:
       - name: Verify selected checks
         env:
           RESULTS: ${{ toJSON(needs) }}
-          ALLOW_REUSE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_attempt == 1 }}
-          FORCE_FULL: ${{ github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+          ALLOW_REUSE: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.compare_pr != '' && startsWith(github.ref, 'refs/heads/ci/'))) && needs.scope.outputs.attempt == '1' }}
+          FORCE_FULL: ${{ (github.event_name == 'workflow_dispatch' && inputs.full) || (github.base_ref == 'main' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: python
         run: |
           import json
@@ -216,7 +232,12 @@ jobs:
               sys.exit("Invalid CI scope")
 
           reused = set(json.loads(scope["outputs"]["reused"]))
-          if not reused <= {"go", "resource", "lint"} or not reused <= set(selected):
+          agents = set(json.loads(scope["outputs"]["agents"]))
+          if not agents <= {"windows", "android"}.intersection(selected):
+              sys.exit("Invalid Agent plan")
+          if agents and not {"resource", "test"} <= set(selected):
+              sys.exit("Agent builds require resource and runtime checks")
+          if not reused <= ({"go", "resource", "lint"} | agents) or not reused <= set(selected):
               sys.exit("Invalid PR checks")
           allow = os.environ["ALLOW_REUSE"] == "true" and os.environ["FORCE_FULL"] != "true"
           if not allow and (reused or json.loads(scope["outputs"]["proofs"])):
@@ -224,18 +245,22 @@ jobs:
           if os.environ["FORCE_FULL"] == "true" or scope["outputs"]["full"] == "true":
               if set(selected) != {"resource", "test", "go", "lint", "windows", "android"}:
                   sys.exit("Incomplete regression plan")
-              if scope["outputs"]["coverage"] != "all":
+              if agents or scope["outputs"]["coverage"] != "all":
                   sys.exit("Expected all test shards")
 
           for platform in ("windows", "android"):
               candidate = results.pop(platform + "-candidate")
               requested = bool(scope["outputs"].get(platform))
-              if requested and (not allow or platform not in selected):
+              if requested and (not allow or platform not in selected or platform in agents):
                   sys.exit(f"Unexpected {platform} candidate")
               if candidate["result"] != ("success" if requested else "skipped"):
                   sys.exit(f"Invalid {platform} candidate result")
               if requested and candidate["outputs"].get("ready") == "true":
                   reused.add(platform)
+              if platform in selected and platform not in reused:
+                  expected_mode = "agents" if platform in agents else "package"
+                  if results[platform]["outputs"].get("mode") != expected_mode:
+                      sys.exit(f"Expected {platform} {expected_mode}")
           print("Verified PR results:", sorted(reused))
 
           # An empty selection is valid for docs. A missing selected job is not.
@@ -248,5 +273,5 @@ jobs:
                   failed = True
           sys.exit(int(failed))
       - name: Verified merge ${{ github.sha }}
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        if: github.event_name == 'pull_request'
         run: echo "Verified PR merge tree"

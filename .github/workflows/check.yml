@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
   workflow_call:
 
-# dev 的每次推送独立验证，其他分支沿用原取消策略。
 concurrency:
-  group: check-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
+  group: check-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +21,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_LIMIT: "1024"
           GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v6
 
@@ -40,6 +39,12 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm run check
+
+      - name: Check packaged resources
+        run: |
+          node tools/pipeline-generate/scene-tests.mjs --ci
+          git archive --format=zip -o "$RUNNER_TEMP/resources.zip" HEAD assets
+          python3 -m zipfile -t "$RUNNER_TEMP/resources.zip"
 
       - name: Reject resource directories omitted by Android packaging
         run: |

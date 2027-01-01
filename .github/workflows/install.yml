@@ -6,19 +6,36 @@ permissions:
 on:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      mode:
+        value: ${{ jobs.build_and_install.outputs.mode }}
+    inputs:
+      agents_only:
+        type: boolean
+        default: false
+      reuse_host:
+        type: boolean
+        default: false
 
 concurrency:
-  group: install-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: install-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   MAAFW_VERSION: v6.1.0-rc.1
+  CCACHE_MAXSIZE: 512M
 
 jobs:
   build_and_install:
+    outputs:
+      mode: ${{ steps.agents.outputs.mode || steps.complete.outputs.mode }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
+      - name: Reject partial release builds
+        if: inputs.agents_only && (github.ref_type == 'tag' || github.base_ref == 'main' || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/ci/')))
+        run: exit 1
+
       - uses: actions/checkout@v6
         timeout-minutes: 4
         env:
@@ -92,6 +109,7 @@ jobs:
 
       # Drop this backport when upstream synchronizes Transceiver::poll and set_timeout.
       - name: Checkout matching MaaAgentClient source
+        if: ${{ !inputs.agents_only }}
         uses: actions/checkout@v6
         timeout-minutes: 4
         env:
@@ -104,6 +122,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout MFAAvalonia v2.16.6
+        if: ${{ !inputs.agents_only }}
         uses: actions/checkout@v6
         timeout-minutes: 4
         env:
@@ -116,13 +135,16 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v5
+        if: ${{ !inputs.agents_only }}
         with:
           dotnet-version: 10.0.x
 
       - name: Prepare E7M Windows host
+        if: ${{ !inputs.agents_only }}
         run: python tools/prepare_windows_host.py mfa
 
       - name: Archive corresponding Windows host source
+        if: ${{ !inputs.agents_only }}
         shell: python
         run: |
           import tarfile
@@ -153,14 +175,53 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Nightly builds can warm the cache but never consume it. Tags and release PRs always publish.
+      - name: Identify patched Windows host
+        id: host
+        if: ${{ !inputs.agents_only && (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+        continue-on-error: true
+        env:
+          HOST_INPUTS: ${{ hashFiles('mfa/**', '!mfa/.git/**', 'tools/prepare_windows_host.py', 'tools/patches/mfa-*', 'tools/E7M.ico', '.github/workflows/install.yml', '.github/scripts/ci_host.py', '.github/scripts/ci_build.py') }}
+        run: python .github/scripts/ci_host.py key
+
+      - name: Restore Windows host
+        id: cached
+        if: inputs.reuse_host && steps.host.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/windows-host
+          key: ${{ steps.host.outputs.key }}
+
+      - name: Verify cached Windows host
+        id: verified
+        if: steps.cached.outputs.cache-hit == 'true'
+        continue-on-error: true
+        env:
+          HOST_KEY: ${{ steps.host.outputs.key }}
+        run: python .github/scripts/ci_host.py restore
+
       - name: Cache Windows host NuGet packages
+        if: ${{ !inputs.agents_only && steps.verified.outcome != 'success' }}
         uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
           key: nuget-win-x64-${{ hashFiles('mfa/**/*.csproj', 'mfa/**/*.props', 'mfa/**/*.targets', 'mfa/**/NuGet.Config') }}
 
+      # The setup script detects MSVC-capable ccache and uses embedded debug information.
+      - name: Cache MSVC compilation units
+        if: github.ref == 'refs/heads/dev' || (github.base_ref == 'dev' && github.event_name == 'pull_request') || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/ci/'))
+        continue-on-error: true
+        uses: actions/cache@v5
+        with:
+          path: .cache/ccache
+          key: msvc-x64-v1-${{ env.MAAFW_VERSION }}-${{ hashFiles('agent/cpp-algo/source/**', 'agent/cpp-algo/CMake*', 'tools/setup/build_and_install.py', 'agent/cpp-algo/MaaUtils/MaaUtils.cmake') }}
+          restore-keys: |
+            msvc-x64-v1-${{ env.MAAFW_VERSION }}-
+
       - name: Publish Windows host alongside resources and agents
         timeout-minutes: 12
+        if: ${{ !inputs.agents_only && steps.verified.outcome != 'success' }}
         shell: pwsh
         run: |
           $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
@@ -178,7 +239,41 @@ jobs:
           }
           if ($publish.ExitCode) { throw "Windows host build failed ($($publish.ExitCode))" }
 
+      - name: Build resources and agents without publishing the host
+        if: inputs.agents_only || steps.verified.outcome == 'success'
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw assets/interface.json | ConvertFrom-Json).version
+          uv run -m tools.setup.build_and_install --cpp-algo --ci --os win --arch x86_64 --version "$version"
+          if ($LASTEXITCODE) { throw "Agent build failed ($LASTEXITCODE)" }
+
+      - name: Identify patched client
+        id: client
+        if: steps.host.outputs.key != ''
+        continue-on-error: true
+        env:
+          CLIENT_INPUTS: ${{ hashFiles('tools/patches/mfa-agent-client/**', '.github/workflows/install.yml', '.github/scripts/ci_host.py', '.github/scripts/ci_build.py') }}
+        run: python .github/scripts/ci_host.py client-key
+
+      - name: Restore patched client
+        id: client_cache
+        if: inputs.reuse_host && steps.client.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/windows-client
+          key: ${{ steps.client.outputs.key }}
+
+      - name: Verify patched client
+        id: client_verified
+        if: steps.client_cache.outputs.cache-hit == 'true'
+        continue-on-error: true
+        env:
+          CLIENT_KEY: ${{ steps.client.outputs.key }}
+        run: python .github/scripts/ci_host.py client-restore
+
       - name: Build Windows client with atomic Agent cancellation
+        if: ${{ !inputs.agents_only && steps.client_verified.outcome != 'success' }}
         shell: pwsh
         run: |
           if ($env:MAAFW_VERSION -ne 'v6.1.0-rc.1') { throw 'Review the MaaAgentClient timeout backport before upgrading' }
@@ -187,7 +282,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build $build --config RelWithDebInfo --target MaaAgentClient
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item "$build/bin/RelWithDebInfo/MaaAgentClient.dll" deps/bin/MaaAgentClient.dll -Force
+
+      - name: Install patched client
+        if: ${{ !inputs.agents_only }}
+        run: Copy-Item "$env:RUNNER_TEMP/agent-client/bin/RelWithDebInfo/MaaAgentClient.dll" deps/bin/MaaAgentClient.dll -Force
 
       - name: Prepare agent runtimes for tests and packaging
         shell: pwsh
@@ -214,6 +312,7 @@ jobs:
           pnpm test
 
       - name: Assemble MFAAvalonia and matching host runtime
+        if: ${{ !inputs.agents_only }}
         shell: pwsh
         run: |
           Get-ChildItem -LiteralPath mfa/bin/AnyCPU/Release/win-x64/publish -Force |
@@ -236,6 +335,7 @@ jobs:
           }
 
       - name: Upload package
+        if: ${{ !inputs.agents_only }}
         id: package
         uses: actions/upload-artifact@v6
         with:
@@ -247,7 +347,7 @@ jobs:
 
       - name: Identify original build
         id: identity
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        if: steps.package.outcome == 'success' && github.event_name == 'pull_request' && github.base_ref == 'dev'
         continue-on-error: true
         env:
           PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
@@ -264,7 +364,52 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Record freshly built client
+        id: client_record
+        if: github.ref == 'refs/heads/dev' && steps.client.outputs.key != '' && steps.client_verified.outcome != 'success'
+        continue-on-error: true
+        env:
+          CLIENT_KEY: ${{ steps.client.outputs.key }}
+        run: python .github/scripts/ci_host.py client-save
+
+      - name: Save verified Windows client from dev
+        if: steps.client_record.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/windows-client
+          key: ${{ steps.client.outputs.key }}
+
+      - name: Record freshly published Windows host
+        id: record
+        if: github.ref == 'refs/heads/dev' && steps.host.outputs.key != '' && steps.verified.outcome != 'success'
+        continue-on-error: true
+        env:
+          HOST_KEY: ${{ steps.host.outputs.key }}
+        run: python .github/scripts/ci_host.py save
+
+      - name: Save verified Windows host from dev
+        if: steps.record.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/windows-host
+          key: ${{ steps.host.outputs.key }}
+
       - name: Summarize runner resources
         if: always()
         continue-on-error: true
         run: node .github/scripts/resources.mjs summary "Windows x64"
+
+      - name: Verified Windows package
+        id: complete
+        if: steps.package.outcome == 'success'
+        run: echo "mode=package" >> $env:GITHUB_OUTPUT
+
+      - name: Verified agent build
+        id: agents
+        if: inputs.agents_only
+        run: |
+          python .github/scripts/ci_host.py agents
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          echo "mode=agents" >> $env:GITHUB_OUTPUT
