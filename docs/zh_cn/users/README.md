@@ -6,6 +6,8 @@
 
 ## 下载与升级
 
+国内用户可通过 [夸克网盘（国内免费下载）](https://pan.quark.cn/s/ce5148915778) 下载正式版。Alpha 仅通过 GitHub 分发。
+
 在 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 选择需要的 V2 版本，展开 Assets。`<Tag>` 代表版本标签。标有 Pre-release 的版本供测试使用，只有发布页已列出的版本才有对应下载。
 
 | 使用场景 | 图文教程 | 下载文件 |

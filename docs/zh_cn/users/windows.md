@@ -4,7 +4,7 @@
 
 ## 下载与升级
 
-从 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载 V2 正式版中以 `-win-x64.zip` 结尾的文件，完整解压到新文件夹。
+从 [夸克网盘（国内免费下载）](https://pan.quark.cn/s/ce5148915778) 或 [GitHub Releases](https://github.com/Kirep-06/E7M/releases) 下载 V2 正式版中以 `-win-x64.zip` 结尾的文件，完整解压到新文件夹。
 
 用过旧版每小时查店脚本的玩家，请先在 Windows 任务计划程序中停用 `E7M_MFA_Hourly`，避免它继续启动旧程序。
 
