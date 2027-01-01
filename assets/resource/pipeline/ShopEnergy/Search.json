@@ -1,18 +1,20 @@
 {
     "__ShopEnergyFindGeneral": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyShop"],
+        "all_of": [
+            "__ShopEnergyShop"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
         "custom_action_param": {
             "patch": {
-                "__ShopEnergySideStart": {
+                "__ShopEnergySideStartCheck": {
                     "attach": {
                         "ready": false
                     }
                 },
-                "__ShopEnergySideEnd": {
+                "__ShopEnergySideEndCheck": {
                     "attach": {
                         "ready": false
                     }
@@ -36,18 +38,20 @@
     },
     "__ShopEnergyFindExchange": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyShop"],
+        "all_of": [
+            "__ShopEnergyShop"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
         "custom_action_param": {
             "patch": {
-                "__ShopEnergySideStart": {
+                "__ShopEnergySideStartCheck": {
                     "attach": {
                         "ready": false
                     }
                 },
-                "__ShopEnergySideEnd": {
+                "__ShopEnergySideEndCheck": {
                     "attach": {
                         "ready": false
                     }
@@ -71,18 +75,20 @@
     },
     "__ShopEnergyFindFree": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyGeneral"],
+        "all_of": [
+            "__ShopEnergyGeneral"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
         "custom_action_param": {
             "patch": {
-                "__ShopEnergyShelfStart": {
+                "__ShopEnergyShelfStartCheck": {
                     "attach": {
                         "ready": false
                     }
                 },
-                "__ShopEnergyShelfEnd": {
+                "__ShopEnergyShelfEndCheck": {
                     "attach": {
                         "ready": false
                     }
@@ -107,18 +113,20 @@
     },
     "__ShopEnergyFindFriendship": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyGeneral"],
+        "all_of": [
+            "__ShopEnergyGeneral"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
         "custom_action_param": {
             "patch": {
-                "__ShopEnergyShelfStart": {
+                "__ShopEnergyShelfStartCheck": {
                     "attach": {
                         "ready": false
                     }
                 },
-                "__ShopEnergyShelfEnd": {
+                "__ShopEnergyShelfEndCheck": {
                     "attach": {
                         "ready": false
                     }
@@ -143,18 +151,20 @@
     },
     "__ShopEnergyFindConquest": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyExchange"],
+        "all_of": [
+            "__ShopEnergyExchange"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "PipelineOverride",
         "custom_action_param": {
             "patch": {
-                "__ShopEnergyShelfStart": {
+                "__ShopEnergyShelfStartCheck": {
                     "attach": {
                         "ready": false
                     }
                 },
-                "__ShopEnergyShelfEnd": {
+                "__ShopEnergyShelfEndCheck": {
                     "attach": {
                         "ready": false
                     }
@@ -179,7 +189,9 @@
     },
     "__ShopEnergyMissingGeneral": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyShop"],
+        "all_of": [
+            "__ShopEnergyShop"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -194,7 +206,9 @@
     },
     "__ShopEnergyMissingExchange": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyShop"],
+        "all_of": [
+            "__ShopEnergyShop"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -208,7 +222,9 @@
     },
     "__ShopEnergyMissingFree": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyGeneral"],
+        "all_of": [
+            "__ShopEnergyGeneral"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -223,7 +239,9 @@
     },
     "__ShopEnergyMissingFriendship": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyGeneral"],
+        "all_of": [
+            "__ShopEnergyGeneral"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -238,7 +256,9 @@
     },
     "__ShopEnergyMissingConquest": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyExchange"],
+        "all_of": [
+            "__ShopEnergyExchange"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "SubTask",
@@ -252,7 +272,9 @@
     },
     "__ShopEnergyResetSide": {
         "recognition": "And",
-        "all_of": ["__ShopEnergyShop"],
+        "all_of": [
+            "__ShopEnergyShop"
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "ShopEnergyResetSearch",
@@ -270,7 +292,9 @@
     "__ShopEnergyRewindSide": {
         "desc": "当前屏优先，未找到则向列表起点查找。到头或额度耗尽后换方向",
         "recognition": "And",
-        "all_of": ["__ShopEnergyShop"],
+        "all_of": [
+            "__ShopEnergyShop"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -290,17 +314,7 @@
         "recognition": "And",
         "all_of": [
             "__ShopEnergyShop",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ListCompleteRecognition",
-                "custom_recognition_param": {"threshold": 0.95},
-                "roi": [
-                    58,
-                    122,
-                    134,
-                    573
-                ]
-            }
+            "__ShopEnergySideStartCheck"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -312,10 +326,7 @@
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyScanSide"
-        ],
-        "attach": {
-            "ready": false
-        }
+        ]
     },
     "__ShopEnergySideBack": {
         "max_hit": 2,
@@ -348,7 +359,9 @@
     "__ShopEnergyScanSide": {
         "desc": "逐屏查找，末端或滑动额度用尽后通知当前目标缺失",
         "recognition": "And",
-        "all_of": ["__ShopEnergyShop"],
+        "all_of": [
+            "__ShopEnergyShop"
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -368,17 +381,7 @@
         "recognition": "And",
         "all_of": [
             "__ShopEnergyShop",
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ListCompleteRecognition",
-                "custom_recognition_param": {"threshold": 0.95},
-                "roi": [
-                    58,
-                    122,
-                    134,
-                    573
-                ]
-            }
+            "__ShopEnergySideEndCheck"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -390,10 +393,7 @@
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[Anchor]ShopEnergyMissing"
-        ],
-        "attach": {
-            "ready": false
-        }
+        ]
     },
     "__ShopEnergySideForward": {
         "max_hit": 2,
@@ -425,10 +425,15 @@
     },
     "__ShopEnergyResetShelf": {
         "recognition": "And",
-        "all_of": [{"recognition": "Or", "any_of": [
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
                     "__ShopEnergyGeneral",
                     "__ShopEnergyExchange"
-                ]}],
+                ]
+            }
+        ],
         "pre_delay": 0,
         "action": "Custom",
         "custom_action": "ShopEnergyResetSearch",
@@ -446,10 +451,15 @@
     "__ShopEnergyRewindShelf": {
         "desc": "当前屏优先，未找到则向列表起点查找。到头或额度耗尽后换方向",
         "recognition": "And",
-        "all_of": [{"recognition": "Or", "any_of": [
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
                     "__ShopEnergyGeneral",
                     "__ShopEnergyExchange"
-                ]}],
+                ]
+            }
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -469,21 +479,14 @@
     "__ShopEnergyShelfStart": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "Or", "any_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
                     "__ShopEnergyGeneral",
                     "__ShopEnergyExchange"
-                ]},
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ListCompleteRecognition",
-                "custom_recognition_param": {"threshold": 0.95},
-                "roi": [
-                    323,
-                    150,
-                    926,
-                    472
                 ]
-            }
+            },
+            "__ShopEnergyShelfStartCheck"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -495,10 +498,7 @@
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "__ShopEnergyScanShelf"
-        ],
-        "attach": {
-            "ready": false
-        }
+        ]
     },
     "__ShopEnergyShelfBack": {
         "max_hit": 3,
@@ -531,10 +531,15 @@
     "__ShopEnergyScanShelf": {
         "desc": "逐屏查找，末端或滑动额度用尽后通知当前目标缺失",
         "recognition": "And",
-        "all_of": [{"recognition": "Or", "any_of": [
+        "all_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
                     "__ShopEnergyGeneral",
                     "__ShopEnergyExchange"
-                ]}],
+                ]
+            }
+        ],
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0,
@@ -554,21 +559,14 @@
     "__ShopEnergyShelfEnd": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "Or", "any_of": [
+            {
+                "recognition": "Or",
+                "any_of": [
                     "__ShopEnergyGeneral",
                     "__ShopEnergyExchange"
-                ]},
-            {
-                "recognition": "Custom",
-                "custom_recognition": "ListCompleteRecognition",
-                "custom_recognition_param": {"threshold": 0.95},
-                "roi": [
-                    323,
-                    150,
-                    926,
-                    472
                 ]
-            }
+            },
+            "__ShopEnergyShelfEndCheck"
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -580,10 +578,7 @@
             "__ShopEnergyDate",
             "[JumpBack]SceneHandleCommonPopup",
             "[Anchor]ShopEnergyMissing"
-        ],
-        "attach": {
-            "ready": false
-        }
+        ]
     },
     "__ShopEnergyShelfForward": {
         "max_hit": 3,
@@ -612,5 +607,69 @@
         },
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ShopEnergySideStartCheck": {
+        "recognition": "Custom",
+        "custom_recognition": "ListCompleteRecognition",
+        "custom_recognition_param": {
+            "threshold": 0.95
+        },
+        "roi": [
+            58,
+            122,
+            134,
+            573
+        ],
+        "attach": {
+            "ready": false
+        }
+    },
+    "__ShopEnergySideEndCheck": {
+        "recognition": "Custom",
+        "custom_recognition": "ListCompleteRecognition",
+        "custom_recognition_param": {
+            "threshold": 0.95
+        },
+        "roi": [
+            58,
+            122,
+            134,
+            573
+        ],
+        "attach": {
+            "ready": false
+        }
+    },
+    "__ShopEnergyShelfStartCheck": {
+        "recognition": "Custom",
+        "custom_recognition": "ListCompleteRecognition",
+        "custom_recognition_param": {
+            "threshold": 0.95
+        },
+        "roi": [
+            323,
+            150,
+            926,
+            472
+        ],
+        "attach": {
+            "ready": false
+        }
+    },
+    "__ShopEnergyShelfEndCheck": {
+        "recognition": "Custom",
+        "custom_recognition": "ListCompleteRecognition",
+        "custom_recognition_param": {
+            "threshold": 0.95
+        },
+        "roi": [
+            323,
+            150,
+            926,
+            472
+        ],
+        "attach": {
+            "ready": false
+        }
     }
 }

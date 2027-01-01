@@ -1,0 +1,18 @@
+{
+    "configs": {
+        "name": "国服商店分类",
+        "controller": "ADB",
+        "resource": "CN",
+        "imageRoot": "ShopEnergy"
+    },
+    "cases": [
+        {
+            "image": "Store.png",
+            "name": "国服录屏 120 第 39 秒，圣诞节精选页，模板取自第 33.5 秒",
+            "hits": [
+                "__ShopEnergyToGeneralSource",
+                "__ShopEnergyToExchangeSource"
+            ]
+        }
+    ]
+}

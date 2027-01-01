@@ -2,12 +2,18 @@
     "__ShopEnergyOpenSource": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "OCR", "roi": [
+            {
+                "recognition": "OCR",
+                "roi": [
                     1149,
                     478,
                     129,
                     76
-                ], "expected": ["^商店$"]},
+                ],
+                "expected": [
+                    "^商店$"
+                ]
+            },
             "InHome"
         ],
         "pre_delay": 0,
@@ -17,12 +23,17 @@
     "__ShopEnergyToGeneralSelected": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "TemplateMatch", "roi": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
                     49,
                     87,
                     149,
                     633
-                ], "template": "ShopEnergy/GeneralSelectedTab.png", "threshold": 0.8},
+                ],
+                "template": "ShopEnergy/GeneralSelectedTab.png",
+                "threshold": 0.8
+            },
             "__ShopEnergyShop"
         ],
         "rate_limit": 0
@@ -31,15 +42,13 @@
         "recognition": "Or",
         "any_of": [
             "__ShopEnergyToGeneralSelected",
-            {"recognition": "And", "all_of": [
-                    {"recognition": "TemplateMatch", "roi": [
-                            49,
-                            87,
-                            149,
-                            633
-                        ], "template": "ShopEnergy/GeneralTab.png", "threshold": 0.8},
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ShopEnergyGeneralTab",
                     "__ShopEnergyShop"
-                ]}
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -48,21 +57,43 @@
     "__ShopEnergyFreeSource": {
         "recognition": "And",
         "all_of": [
-            {"sub_name": "title", "recognition": "OCR", "roi": [
+            {
+                "sub_name": "title",
+                "recognition": "OCR",
+                "roi": [
                     305,
                     149,
                     975,
                     292
-                ], "expected": ["^普琳每日免费商品$"]},
-            {"sub_name": "card", "recognition": "Custom", "custom_recognition": "ShopGrid", "roi": "title"},
-            {"recognition": "OCR", "roi": "card", "roi_offset": [
+                ],
+                "expected": [
+                    "^普琳每日免费商品$"
+                ]
+            },
+            {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
+                "recognition": "OCR",
+                "roi": "card",
+                "roi_offset": [
                     33,
                     178,
                     -66,
                     -183
-                ], "expected": ["^免费$"]},
+                ],
+                "expected": [
+                    "^免费$"
+                ]
+            },
             "__ShopEnergyGeneral",
-            {"recognition": "Custom", "custom_recognition": "ShopEnergyFreeOffer"}
+            {
+                "recognition": "Custom",
+                "custom_recognition": "ShopEnergyFreeOffer"
+            }
         ],
         "box_index": 2,
         "pre_delay": 0,
@@ -72,12 +103,18 @@
     "__ShopEnergyCloseRewardSource": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "OCR", "roi": [
+            {
+                "recognition": "OCR",
+                "roi": [
                     546,
                     488,
                     199,
                     73
-                ], "expected": ["^点击关闭$"]},
+                ],
+                "expected": [
+                    "^点击关闭$"
+                ]
+            },
             "__ShopEnergyReward"
         ],
         "pre_delay": 0,
@@ -91,7 +128,9 @@
             {
                 "recognition": "Custom",
                 "custom_recognition": "ExpressionRecognition",
-                "custom_recognition_param": {"expression": "{__ShopEnergyFriendshipBalance} >= 100"}
+                "custom_recognition_param": {
+                    "expression": "{__ShopEnergyFriendshipBalance} >= 100"
+                }
             }
         ],
         "pre_delay": 0,
@@ -144,12 +183,17 @@
     "__ShopEnergyToExchangeSelected": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "TemplateMatch", "roi": [
+            {
+                "recognition": "TemplateMatch",
+                "roi": [
                     49,
                     87,
                     149,
                     633
-                ], "template": "ShopEnergy/ExchangeSelectedTab.png", "threshold": 0.8},
+                ],
+                "template": "ShopEnergy/ExchangeSelectedTab.png",
+                "threshold": 0.8
+            },
             "__ShopEnergyShop"
         ],
         "rate_limit": 0
@@ -158,15 +202,13 @@
         "recognition": "Or",
         "any_of": [
             "__ShopEnergyToExchangeSelected",
-            {"recognition": "And", "all_of": [
-                    {"recognition": "TemplateMatch", "roi": [
-                            49,
-                            87,
-                            149,
-                            633
-                        ], "template": "ShopEnergy/ExchangeTab.png", "threshold": 0.8},
+            {
+                "recognition": "And",
+                "all_of": [
+                    "__ShopEnergyExchangeTab",
                     "__ShopEnergyShop"
-                ]}
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -179,7 +221,9 @@
             {
                 "recognition": "Custom",
                 "custom_recognition": "ExpressionRecognition",
-                "custom_recognition_param": {"expression": "{__ShopEnergyConquestBalance} >= 90"}
+                "custom_recognition_param": {
+                    "expression": "{__ShopEnergyConquestBalance} >= 90"
+                }
             }
         ],
         "pre_delay": 0,
@@ -221,19 +265,31 @@
     "__ShopEnergyMaxSource": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "OCR", "roi": [
+            {
+                "recognition": "OCR",
+                "roi": [
                     846,
                     437,
                     117,
                     75
-                ], "expected": ["^最多$"]},
+                ],
+                "expected": [
+                    "^最多$"
+                ]
+            },
             "__ShopEnergySingle",
-            {"recognition": "OCR", "roi": [
+            {
+                "recognition": "OCR",
+                "roi": [
                     562,
                     393,
                     155,
                     61
-                ], "expected": ["^1/[23]$"]}
+                ],
+                "expected": [
+                    "^1/[23]$"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -242,19 +298,31 @@
     "__ShopEnergyPlusSource": {
         "recognition": "And",
         "all_of": [
-            {"recognition": "OCR", "roi": [
+            {
+                "recognition": "OCR",
+                "roi": [
                     805,
                     441,
                     56,
                     64
-                ], "expected": ["^\\+1$"]},
+                ],
+                "expected": [
+                    "^\\+1$"
+                ]
+            },
             "__ShopEnergySingle",
-            {"recognition": "OCR", "roi": [
+            {
+                "recognition": "OCR",
+                "roi": [
                     562,
                     393,
                     155,
                     61
-                ], "expected": ["^1/[23]$"]}
+                ],
+                "expected": [
+                    "^1/[23]$"
+                ]
+            }
         ],
         "pre_delay": 0,
         "post_delay": 0,
@@ -472,19 +540,38 @@
     "__ShopEnergyFreeSoldSource": {
         "recognition": "And",
         "all_of": [
-            {"sub_name": "title", "recognition": "OCR", "roi": [
+            {
+                "sub_name": "title",
+                "recognition": "OCR",
+                "roi": [
                     305,
                     149,
                     975,
                     292
-                ], "expected": ["^普琳每日免费商品$"]},
-            {"sub_name": "card", "recognition": "Custom", "custom_recognition": "ShopGrid", "roi": "title"},
-            {"recognition": "OCR", "roi": "card", "roi_offset": [
+                ],
+                "expected": [
+                    "^普琳每日免费商品$"
+                ]
+            },
+            {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
+                "recognition": "OCR",
+                "roi": "card",
+                "roi_offset": [
                     4,
                     177,
                     -8,
                     -182
-                ], "expected": ["^[0-9]+(?:小时|分钟|秒)后可购买$"]},
+                ],
+                "expected": [
+                    "^[0-9]+(?:小时|分钟|秒)后可购买$"
+                ]
+            },
             "__ShopEnergyGeneral"
         ],
         "box_index": 2,
@@ -510,19 +597,38 @@
     "__ShopEnergyConquestSoldSource": {
         "recognition": "And",
         "all_of": [
-            {"sub_name": "title", "recognition": "OCR", "roi": [
+            {
+                "sub_name": "title",
+                "recognition": "OCR",
+                "roi": [
                     305,
                     149,
                     975,
                     292
-                ], "expected": ["^40\\s*点行动力$"]},
-            {"sub_name": "card", "recognition": "Custom", "custom_recognition": "ShopGrid", "roi": "title"},
-            {"recognition": "OCR", "roi": "card", "roi_offset": [
+                ],
+                "expected": [
+                    "^40\\s*点行动力$"
+                ]
+            },
+            {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
+                "recognition": "OCR",
+                "roi": "card",
+                "roi_offset": [
                     4,
                     177,
                     -8,
                     -182
-                ], "expected": ["^[0-9]+(?:小时|分钟|秒)后可购买$"]},
+                ],
+                "expected": [
+                    "^[0-9]+(?:小时|分钟|秒)后可购买$"
+                ]
+            },
             "__ShopEnergyExchange"
         ],
         "box_index": 2,
@@ -533,24 +639,65 @@
     "__ShopEnergyFriendshipSoldSource": {
         "recognition": "And",
         "all_of": [
-            {"sub_name": "title", "recognition": "OCR", "roi": [
+            {
+                "sub_name": "title",
+                "recognition": "OCR",
+                "roi": [
                     305,
                     149,
                     975,
                     292
-                ], "expected": ["^40\\s*点行动力$"]},
-            {"sub_name": "card", "recognition": "Custom", "custom_recognition": "ShopGrid", "roi": "title"},
-            {"recognition": "OCR", "roi": "card", "roi_offset": [
+                ],
+                "expected": [
+                    "^40\\s*点行动力$"
+                ]
+            },
+            {
+                "sub_name": "card",
+                "recognition": "Custom",
+                "custom_recognition": "ShopGrid",
+                "roi": "title"
+            },
+            {
+                "recognition": "OCR",
+                "roi": "card",
+                "roi_offset": [
                     4,
                     177,
                     -8,
                     -182
-                ], "expected": ["^[0-9]+(?:小时|分钟|秒)后可购买$"]},
+                ],
+                "expected": [
+                    "^[0-9]+(?:小时|分钟|秒)后可购买$"
+                ]
+            },
             "__ShopEnergyGeneral"
         ],
         "box_index": 2,
         "pre_delay": 0,
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "__ShopEnergyGeneralTab": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            49,
+            87,
+            149,
+            633
+        ],
+        "template": "ShopEnergy/GeneralTab.png",
+        "threshold": 0.8
+    },
+    "__ShopEnergyExchangeTab": {
+        "recognition": "TemplateMatch",
+        "roi": [
+            49,
+            87,
+            149,
+            633
+        ],
+        "template": "ShopEnergy/ExchangeTab.png",
+        "threshold": 0.8
     }
 }
